@@ -72,25 +72,28 @@ if (!existingWave) {
   ]));
 }
 
-// Sincroniza roster oficial
-if (fs.existsSync(ROSTER_PATH)) {
-  try {
-    const roster = JSON.parse(fs.readFileSync(ROSTER_PATH, 'utf-8'));
-    const upsertStmt = db.prepare(`
-      INSERT INTO agents (id, slug, name, role, category, last_seen_at)
-      VALUES (?, ?, ?, ?, ?, 0)
-      ON CONFLICT(id) DO UPDATE SET
-        slug = excluded.slug,
-        name = excluded.name,
-        role = excluded.role,
-        category = excluded.category;
-    `);
-    for (const item of roster) {
-      upsertStmt.run(item.id, item.slug, item.name, item.role, item.category);
-    }
-  } catch (err) {
-    console.error('Erro ao ler roster.json:', err.message);
+// Sincroniza roster oficial (idempotente — pode ser chamado no boot e sob demanda)
+function syncRoster() {
+  if (!fs.existsSync(ROSTER_PATH)) return { synced: 0 };
+  const roster = JSON.parse(fs.readFileSync(ROSTER_PATH, 'utf-8'));
+  const upsertStmt = db.prepare(`
+    INSERT INTO agents (id, slug, name, role, category, last_seen_at)
+    VALUES (?, ?, ?, ?, ?, 0)
+    ON CONFLICT(id) DO UPDATE SET
+      slug = excluded.slug,
+      name = excluded.name,
+      role = excluded.role,
+      category = excluded.category;
+  `);
+  for (const item of roster) {
+    upsertStmt.run(item.id, item.slug, item.name, item.role, item.category);
   }
+  return { synced: roster.length };
+}
+try {
+  syncRoster();
+} catch (err) {
+  console.error('Erro ao ler roster.json:', err.message);
 }
 
 // Clientes SSE
@@ -249,6 +252,16 @@ const server = http.createServer(async (req, res) => {
 
       broadcastEvent('agent_status_changed', { id, status, last_seen_at: lastSeen });
       return sendJson(res, 200, { ok: true, id, status });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  // API: Recarrega roster.json sem reiniciar o servidor
+  if (req.method === 'POST' && pathname === '/api/reload-roster') {
+    try {
+      const result = syncRoster();
+      return sendJson(res, 200, { ok: true, ...result });
     } catch (err) {
       return sendJson(res, 500, { error: err.message });
     }
