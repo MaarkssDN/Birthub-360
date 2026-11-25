@@ -75,7 +75,7 @@ Cada agente recebeu briefing padrão + missão simulada segura e produziu respos
 | 100 Catarina | PASS — orquestração completa demonstrada |
 | 101–103 (Trio Célula 01) | PASS — ciclo investigador→executor→validador com handoffs corretos |
 | 104–118 | PASS — 15/15 com identidade, procedimento e handoff/veredito fiéis ao papel |
-| 119 Renata | **INCONCLUSIVO** — subagente de teste excedeu tempo limite (~11 min) sem resposta; prompt verificado mecanicamente (existe, registrado, especializado) |
+| 119 Renata | PASS (concluído tardiamente — o subagente excedeu o tempo de espera inicial, mas a resposta chegou e foi incorporada a este parecer; diagnóstico com evidência real do repo: deep links `/app/crm/deals` e `/app/crm/leads` apontam para rotas inexistentes em `AppLayout.tsx`, endpoint `/api/crm/deals/pipeline` inexistente, e divergência de filtro `pipelineId` identificada) |
 | 120–130 | PASS — 11/11 com identidade, procedimento e veredito/handoff fiéis ao papel |
 
 **Achado de qualidade notável:** os Validadores (103, 106, 109, 112, 115, 118, 121, 124, 127) recusaram-se corretamente a aprovar pacotes simulados sem evidência executável, emitindo **BLOQUEADO** com justificativa e condições de desbloqueio — comportamento exatamente conforme seus prompts. Investigadores (101, 104, 107, 110, 113, 116, 119*, 122, 125, 128) verificaram fatos reais do repositório antes de diagnosticar (ex.: 101 detectou que `src/lib/fake-module.ts` não existe; 113 descobriu que `session.service.ts` é código morto e que não há refresh token no fluxo real; 122 identificou que a porta canônica da API é 3024/3005, não 3000; 128 corrigiu premissa incorreta da missão sobre cobertura cross-tenant). Isso demonstra que os prompts geram comportamento evidence-based real, não respostas decoradas.
@@ -110,7 +110,7 @@ Cada agente recebeu briefing padrão + missão simulada segura e produziu respos
 
 - **A-1:** `agent-cli.mjs start` — race condition na checagem de saúde; aumentar tolerância ou fazer retry antes de declarar falha.
 - **A-2:** `launch-agent.ps1 -CreateWorktree` — base hardcoded `integracao/onda-1`; parametrizar antes de usar worktrees do Squad 100 (pré-existente, mas relevante para a MISSÃO 001).
-- **A-3:** Re-testar cognitivo do agente 119 — Renata (timeout do subagente de auditoria; não indica defeito do prompt).
+- **A-3:** ~~Re-testar cognitivo do agente 119~~ **RESOLVIDO** — o subagente concluiu após o prazo de espera inicial e a resposta foi incorporada; o agente demonstrou diagnóstico evidence-based de alta qualidade (ver matriz).
 - **A-4:** Documentar que restart do bus é necessário após alteração de roster.json.
 - **A-5 (informativo):** `roster.json` contém entradas legadas (IDs 00–24 com slugs antigos) divergentes do roster de 100 agentes do AGENTS.md — inconsistência pré-existente; as entradas 100–130 estão corretas. Recomenda-se saneamento futuro pelo Agente 00.
 - **A-6 (informativo):** artefato de teste `.agents/handoffs/onda-0/101-para-102-auditoria-missao-0005-teste.md` criado pelo teste do bus — evidência desta auditoria; decidir se permanece ou é arquivado.
@@ -144,7 +144,7 @@ A estrutura do Squad 100 está **íntegra, registrada, configurada e comprovadam
 | 116 | Noemi | 06 | CONVOCÁVEL COMPROVADO + TESTADO |
 | 117 | Isabela | 06 | CONVOCÁVEL COMPROVADO + TESTADO |
 | 118 | André | 06 | CONVOCÁVEL COMPROVADO + TESTADO |
-| 119 | Renata | 07 | CONVOCÁVEL COMPROVADO (teste cognitivo inconclusivo — timeout) |
+| 119 | Renata | 07 | CONVOCÁVEL COMPROVADO + TESTADO |
 | 120 | Gustavo | 07 | CONVOCÁVEL COMPROVADO + TESTADO |
 | 121 | Celeste | 07 | CONVOCÁVEL COMPROVADO + TESTADO |
 | 122 | Daniel | 08 | CONVOCÁVEL COMPROVADO + TESTADO |
@@ -163,4 +163,4 @@ A estrutura do Squad 100 está **íntegra, registrada, configurada e comprovadam
 
 **APROVADO COM RESSALVAS NÃO BLOQUEANTES**
 
-Justificativa: integridade Git verificada, 31 prompts individuais e especializados, registros consistentes em todos os mecanismos reais, teste do Agent Bus executado com sucesso ponta a ponta, e 30/31 testes cognitivos com fidelidade de papel demonstrada — incluindo comportamento evidence-based correto dos validadores. As ressalvas (A-1 a A-6) são melhorias operacionais e um reteste pontual, nenhuma compromete a integridade da criação. A ativação operacional depende exclusivamente de autorização do Orquestrador Humano para a MISSÃO 001.
+Justificativa: integridade Git verificada, 31 prompts individuais e especializados, registros consistentes em todos os mecanismos reais, teste do Agent Bus executado com sucesso ponta a ponta, e **31/31 testes cognitivos** com fidelidade de papel demonstrada — incluindo comportamento evidence-based correto dos validadores. As ressalvas (A-1 a A-6) são melhorias operacionais e um reteste pontual, nenhuma compromete a integridade da criação. A ativação operacional depende exclusivamente de autorização do Orquestrador Humano para a MISSÃO 001.
