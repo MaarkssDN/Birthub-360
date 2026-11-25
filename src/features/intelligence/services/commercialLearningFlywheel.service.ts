@@ -72,6 +72,37 @@ export interface FlywheelPurgeResult {
   persistedFewShotPurged: number;
 }
 
+/**
+ * REMED-06 / Ajuste 1 — expurgo durável do Flywheel ao revogar consentimento.
+ * Delegates estruturais dos models `FlywheelApproachRecord` e `FlywheelFewShotExample`
+ * (ainda inexistentes no schema — handoff ao Agente 01). Exclusão física (deleteMany),
+ * nunca soft-delete: o texto da abordagem é dado pessoal derivado do titular.
+ */
+export interface FlywheelPersistencePurger {
+  $transaction<T>(fn: (tx: FlywheelPurgeTx) => Promise<T>): Promise<T>;
+}
+export interface FlywheelPurgeTx {
+  /** Opcional: seta app.current_tenant_id (RLS tenant_isolation do PR #35) na transação. */
+  $executeRaw?(query: TemplateStringsArray, ...values: unknown[]): Promise<number>;
+  flywheelFewShotExample: {
+    deleteMany(args: {
+      where: { organizationId: string; leadId: string };
+    }): Promise<{ count: number }>;
+  };
+  flywheelApproachRecord: {
+    deleteMany(args: {
+      where: { organizationId: string; leadId: string };
+    }): Promise<{ count: number }>;
+  };
+}
+
+export interface FlywheelPurgeResult {
+  approachesPurged: number;
+  fewShotPurged: number;
+  persistedApproachesPurged: number;
+  persistedFewShotPurged: number;
+}
+
 export interface ApproachRecord {
   id: string;
   organizationId: string;

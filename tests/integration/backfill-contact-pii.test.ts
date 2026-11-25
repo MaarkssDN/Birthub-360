@@ -39,10 +39,13 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await requestContext.run({ bypassRls: true }, async () => {
+  // Contact e Company exigem tenantId real sob FORCE RLS; bypass sozinho não remove
+  // os dados de teste e poderia deixar PII residual sem percebermos.
+  await requestContext.run({ tenantId: ORG }, async () => {
     await prisma.contact.deleteMany({ where: { organizationId: ORG } });
     await prisma.company.deleteMany({ where: { organizationId: ORG } });
-    await prisma.organization.delete({ where: { id: ORG } });
+    // Organization permanece como fixture no banco exclusivamente de teste: o app não tem DELETE
+    // após o hardening LGPD; a remoção administrativa não pertence ao papel prospector_app.
   });
   await pool.end();
 });
@@ -113,5 +116,5 @@ describe('backfill-contact-pii — migra Contact legado (texto puro) para cifrad
       contactId,
     ]);
     expect(afterSecondRun.rows[0].email).toBe(migrated.rows[0].email);
-  }, 30_000);
+  }, 60_000); // Onda 6 / MEL-44: cada runBackfill() spawna `node --import tsx` (grafo inteiro do script) — ~10-20s por execução, 2 execuções por teste; 30s era margem fina sob carga do enxame.
 });

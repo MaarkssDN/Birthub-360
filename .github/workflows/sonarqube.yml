@@ -129,6 +129,15 @@ jobs:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           IS_FORK_PR: ${{ github.event.pull_request.head.repo.fork == true && 'true' || 'false' }}
 
+      - name: Validate SonarQube Configuration
+        run: node scripts/ci/validate-sonarqube-config.mjs
+        env:
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          IS_FORK_PR: ${{ github.event.pull_request.head.repo.fork == true && 'true' || 'false' }}
+
       - name: Install dependencies
         run: npm ci
 

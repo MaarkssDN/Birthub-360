@@ -79,6 +79,23 @@ vi.mock('../../../lib/auth-client.js', () => ({
   },
 }));
 
+vi.mock('@/features/landing/services/submitLead', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/landing/services/submitLead')>();
+  return {
+    ...actual,
+    submitLead: submitLeadMock,
+  };
+});
+
+vi.mock('@/lib/analytics/conversionTelemetry', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/lib/analytics/conversionTelemetry')>();
+  return {
+    ...actual,
+    trackLeadFormSubmitted: trackLeadFormSubmittedMock,
+  };
+});
+
 describe('Landing360', () => {
   beforeEach(() => {
     sessionStorage.clear();
@@ -113,6 +130,31 @@ describe('Landing360', () => {
         </ThemeProvider>
       </MemoryRouter>,
     );
+  };
+
+  const fillValidLeadForm = (
+    container: HTMLElement,
+    options?: { consent?: boolean; whatsapp?: string },
+  ) => {
+    fireEvent.change(container.querySelector('#lead-nome') as HTMLInputElement, {
+      target: { value: 'Mariana Albuquerque' },
+    });
+    fireEvent.change(container.querySelector('#lead-email') as HTMLInputElement, {
+      target: { value: 'mariana@vanguarda.com.br' },
+    });
+    fireEvent.change(container.querySelector('#lead-whatsapp') as HTMLInputElement, {
+      target: { value: options?.whatsapp ?? '(11) 99999-9999' },
+    });
+    const consent = container.querySelector('#lead-consent') as HTMLInputElement;
+    if ((options?.consent ?? true) && !consent.checked) {
+      fireEvent.click(consent);
+    }
+  };
+
+  const submitLeadForm = () => {
+    const submitBtn = screen.getByRole('button', { name: /GARANTIR MINHA DEMONSTRAÇÃO GRATUITA/i });
+    fireEvent.submit(submitBtn.closest('form') as HTMLFormElement);
+    return submitBtn;
   };
 
   it('deve renderizar a tela inicial com o slogan oficial e botões de ação', () => {
@@ -470,6 +512,11 @@ describe('Landing360', () => {
 
   it('deve submeter o formulário de lead via API real e alternar a variante A/B', async () => {
     const { container } = renderWithProviders('/', 'intro');
+    const consent = container.querySelector('#lead-consent') as HTMLInputElement;
+    expect(consent).toBeInTheDocument();
+    expect(consent.checked).toBe(false);
+    expect(consent).toHaveAttribute('required');
+    expect(consent).toHaveAttribute('aria-required', 'true');
 
     // Endpoint público real: POST /api/public/demo-leads (Agente 01).
     const fetchSpy = vi
@@ -509,16 +556,201 @@ describe('Landing360', () => {
 
     fetchSpy.mockRestore();
 
-    // 8. Teste A/B: alternar para Variante B
     const varBBtn = screen.getAllByRole('button', { name: /Variante B/i })[0];
     fireEvent.click(varBBtn);
 
     await waitFor(
       () => {
-        expect(screen.getByText(/Multiplique a capacidade de vendas da sua equipe/i)).toBeInTheDocument();
+        expect(
+          screen.getByText(/Multiplique a capacidade de vendas da sua equipe/i),
+        ).toBeInTheDocument();
       },
       { timeout: 3000 },
     );
+  });
+
+  it('deve exibir erro genérico em 4xx, preservar os dados e permitir nova tentativa', async () => {
+    const { LeadSubmitError } = await import('@/features/landing/services/submitLead');
+    submitLeadMock.mockRejectedValueOnce(
+      new LeadSubmitError('validation', 'Não foi possível enviar seus dados. Revise as informações e tente novamente.', 400),
+    );
+
+    const { container } = renderWithProviders('/', 'intro');
+    fillValidLeadForm(container);
+    submitLeadForm();
+
+    await waitFor(() => {
+      expect(container.querySelector('#lead-form-alert')).toHaveTextContent(
+        /Não foi possível enviar seus dados/i,
+      );
+    });
+    expect(container.querySelector('#lead-form-alert')).toHaveAttribute('role', 'alert');
+    expect(container.querySelector('#lead-form-alert')).toHaveAttribute('aria-live', 'assertive');
+    expect(container.querySelector('#lead-form-alert')).toHaveTextContent(
+      /tentar novamente sem perder os dados/i,
+    );
+    expect((container.querySelector('#lead-email') as HTMLInputElement).value).toBe(
+      'mariana@vanguarda.com.br',
+    );
+    expect(trackLeadFormSubmittedMock).not.toHaveBeenCalled();
+
+    submitLeadMock.mockResolvedValueOnce(undefined);
+    submitLeadForm();
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Recebemos seus dados\. Nossa equipe vai entrar em contato\./i),
+      ).toBeInTheDocument();
+    });
+    expect(trackLeadFormSubmittedMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve exibir erro específico em 503 unavailable sem disparar telemetria de sucesso', async () => {
+    const { LeadSubmitError } = await import('@/features/landing/services/submitLead');
+    submitLeadMock.mockRejectedValueOnce(
+      new LeadSubmitError('unavailable', 'O envio está temporariamente indisponível. Tente novamente em instantes.', 503),
+    );
+
+    const { container } = renderWithProviders('/', 'intro');
+    fillValidLeadForm(container);
+    submitLeadForm();
+
+    await waitFor(() => {
+      expect(container.querySelector('#lead-form-alert')).toHaveTextContent(
+        /temporariamente indisponível/i,
+      );
+    });
+    expect(screen.getByRole('button', { name: /GARANTIR MINHA DEMONSTRAÇÃO GRATUITA/i })).toBeEnabled();
+    expect(trackLeadFormSubmittedMock).not.toHaveBeenCalled();
+  });
+
+  it('deve exibir erro de rede quando o envio falha por conexão', async () => {
+    const { LeadSubmitError } = await import('@/features/landing/services/submitLead');
+    submitLeadMock.mockRejectedValueOnce(
+      new LeadSubmitError('network', 'Não foi possível conectar. Verifique sua conexão e tente novamente.'),
+    );
+
+    const { container } = renderWithProviders('/', 'intro');
+    fillValidLeadForm(container);
+    submitLeadForm();
+
+    await waitFor(() => {
+      expect(container.querySelector('#lead-form-alert')).toHaveTextContent(/Não foi possível conectar/i);
+    });
+    expect(trackLeadFormSubmittedMock).not.toHaveBeenCalled();
+  });
+
+  it('deve exibir erro de limite quando o endpoint responde 429', async () => {
+    const { LeadSubmitError } = await import('@/features/landing/services/submitLead');
+    submitLeadMock.mockRejectedValueOnce(
+      new LeadSubmitError('rate_limit', 'Muitas tentativas. O limite é de 5 envios a cada 15 minutos. Aguarde e tente novamente.', 429),
+    );
+
+    const { container } = renderWithProviders('/', 'intro');
+    fillValidLeadForm(container);
+    submitLeadForm();
+
+    await waitFor(() => {
+      expect(container.querySelector('#lead-form-alert')).toHaveTextContent(/Muitas tentativas/i);
+    });
+    expect(trackLeadFormSubmittedMock).not.toHaveBeenCalled();
+  });
+
+  it('deve exibir erro observável quando o endpoint ainda está pendente do contrato', async () => {
+    const { LeadSubmitError, LEAD_SUBMIT_USER_MESSAGES } = await import(
+      '@/features/landing/services/submitLead'
+    );
+    submitLeadMock.mockRejectedValueOnce(
+      new LeadSubmitError('endpoint_unavailable', LEAD_SUBMIT_USER_MESSAGES.endpoint_unavailable),
+    );
+
+    const { container } = renderWithProviders('/', 'intro');
+    fillValidLeadForm(container);
+    submitLeadForm();
+
+    await waitFor(() => {
+      expect(container.querySelector('#lead-form-alert')).toHaveTextContent(
+        /envio ainda não está disponível/i,
+      );
+    });
+    expect(screen.queryByText(/Recebemos seus dados/i)).not.toBeInTheDocument();
+    expect(trackLeadFormSubmittedMock).not.toHaveBeenCalled();
+  });
+
+  it('deve mapear 400 com fields para erros nos campos e preservar os dados', async () => {
+    const { LeadSubmitError } = await import('@/features/landing/services/submitLead');
+    submitLeadMock.mockRejectedValueOnce(
+      new LeadSubmitError(
+        'validation',
+        'Não foi possível enviar seus dados. Revise as informações e tente novamente.',
+        400,
+        { email: 'invalid' },
+      ),
+    );
+
+    const { container } = renderWithProviders('/', 'intro');
+    fillValidLeadForm(container);
+    submitLeadForm();
+
+    const emailError = await screen.findByText(/informe um e-mail válido/i, {
+      selector: '#lead-email-error',
+    });
+    expect(emailError).toBeInTheDocument();
+    expect((container.querySelector('#lead-email') as HTMLInputElement).value).toBe(
+      'mariana@vanguarda.com.br',
+    );
+    expect(document.activeElement).toBe(container.querySelector('#lead-email'));
+    expect(trackLeadFormSubmittedMock).not.toHaveBeenCalled();
+  });
+
+  it('deve enviar o honeypot website como string vazia e fora do fluxo de teclado', async () => {
+    const { container } = renderWithProviders('/', 'intro');
+    const honeypot = container.querySelector('#lead-website') as HTMLInputElement;
+    expect(honeypot).toBeInTheDocument();
+    expect(honeypot).toHaveAttribute('tabindex', '-1');
+    expect(honeypot.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(honeypot.value).toBe('');
+
+    fillValidLeadForm(container);
+    submitLeadForm();
+
+    await waitFor(() => {
+      expect(submitLeadMock).toHaveBeenCalledTimes(1);
+    });
+    expect(submitLeadMock.mock.calls[0][0].website).toBe('');
+    expect(submitLeadMock.mock.calls[0][0].consent).toBe(true);
+    expect(submitLeadMock.mock.calls[0][0].consentTextVersion).toBe('landing-demo-v1');
+  });
+
+  it('não deve permitir duplo envio enquanto a requisição está em andamento', async () => {
+    let resolveSubmit: () => void = () => {};
+    submitLeadMock.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSubmit = resolve;
+        }),
+    );
+
+    const { container } = renderWithProviders('/', 'intro');
+    fillValidLeadForm(container);
+    const submitBtn = submitLeadForm();
+
+    await waitFor(() => {
+      expect(submitLeadMock).toHaveBeenCalledTimes(1);
+    });
+    expect(submitBtn).toBeDisabled();
+    expect(submitBtn).toHaveAttribute('aria-busy', 'true');
+    expect(submitBtn).toHaveTextContent(/Enviando/i);
+
+    fireEvent.submit(submitBtn.closest('form') as HTMLFormElement);
+    expect(submitLeadMock).toHaveBeenCalledTimes(1);
+
+    resolveSubmit();
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Recebemos seus dados\. Nossa equipe vai entrar em contato\./i),
+      ).toBeInTheDocument();
+    });
   });
 
   it('deve abrir e fechar o menu de navegação mobile com aria-expanded correto', () => {

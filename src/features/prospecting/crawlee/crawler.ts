@@ -1,5 +1,5 @@
 import { PlaywrightCrawler } from 'crawlee';
-import type { CrawledPageSignals } from '../domain/prospectTypes.js';
+import type { CrawledPageSignals } from '../../../shared/contracts/webCrawl.contract.js';
 import { webScraperService } from '../services/enrichment/webScraper.service.js';
 import { logger } from '../../../lib/logger.js';
 

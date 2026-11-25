@@ -26,15 +26,7 @@ import type {
   CrmDocumentUpdateInput,
   CrmProductInput,
 } from '../crm360.schema.js';
-import type {
-  CrmCommercialDocument,
-  CrmCommercialDocumentVersionDTO,
-  CrmDealItem,
-  CrmOverviewData,
-  CrmPipeline,
-  CrmProduct,
-  CrmPublicDocumentView,
-} from '../crm360.types.js';
+import type { CrmDealItem, CrmOverviewData, CrmPipeline, CrmProduct } from '../crm360.types.js';
 import type { ICrm360Repository } from '../domain/ICrm360Repository.js';
 import { roundMoney } from './crm360Calculations.js';
 import { DEAL_STAGES, type DefaultStage, LEAD_STAGES } from './defaultPipelineStages.js';

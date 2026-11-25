@@ -14,6 +14,10 @@
  * - `fallbackId` aponta para um personagem sempre existente ('core').
  * - Nenhum personagem é um agente de IA: o processamento permanece no
  *   Supervisor/AgentBus. Este catálogo é puramente declarativo/visual.
+ *
+ * Modularização (gate check:hotspots): tipos em `characterTypes.ts`,
+ * pilares em `characterPillarCatalog.ts` e agentes/canais/orquestração em
+ * `characterAgentCatalog.ts`. Este arquivo preserva a API pública original.
  */
 import type { CharacterDefinition, CharacterLayer } from './characterCatalog.shared.js';
 import { PILLAR_CHARACTERS } from './characterCatalogPillars.js';

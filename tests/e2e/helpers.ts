@@ -152,7 +152,7 @@ export async function signUp(
       }
     }
     await expect(page).toHaveURL(/\/app(?:[/?#]|$)/, { timeout: 20_000 });
-    await expect.poll(async () => new URL(page.url()).pathname, { timeout: 5_000 }).not.toBe('/setup');
+    await expect.poll(async () => new URL(page.url()).pathname, { timeout: 15_000 }).toMatch(/^\/app(?:\/|$)/);
   } else {
     await expect(page).toHaveURL(/\/setup(?:[/?#]|$)/, { timeout: 15_000 });
   }

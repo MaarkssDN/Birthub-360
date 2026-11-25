@@ -136,7 +136,12 @@ export class ActivityUseCases {
     to.setDate(to.getDate() + 90);
 
     const activities = await this.activityRepository.findRange(organizationId, from, to);
-    const filtered = owner ? activities.filter((a) => a.owner === owner) : activities;
+    // Match case-insensitive/trim — `owner` é texto livre e o front manda o nome como
+    // digitado; comparação exata já devolvia feed vazio por diferença de caixa/espaço.
+    const normalizedOwner = owner?.trim().toLowerCase();
+    const filtered = normalizedOwner
+      ? activities.filter((a) => a.owner?.trim().toLowerCase() === normalizedOwner)
+      : activities;
 
     const formatIcsDate = (d: Date) => {
       return `${d.toISOString().replace(/[-:]/g, '').split('.')[0]}Z`;

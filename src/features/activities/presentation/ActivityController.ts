@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { hasRequiredRole } from '../../../lib/auth/authorization.js';
 import type { ActivityStatus, ActivityType } from '../../../lib/zod.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';

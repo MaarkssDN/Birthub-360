@@ -17,6 +17,7 @@ import {
   Headset,
   Layers,
   LineChart,
+  type LucideIcon,
   MessageSquare,
   MessageSquareText,
   Mic,

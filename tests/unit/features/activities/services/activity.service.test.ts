@@ -13,6 +13,9 @@ vi.mock('@/lib/prisma', () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
+    lead: {
+      findFirst: vi.fn(),
+    },
     timelineEvent: {
       create: vi.fn(),
     },
@@ -94,7 +97,7 @@ describe('ActivityService', () => {
     );
   });
 
-  it('should create an activity and a timeline event', async () => {
+  it('should create an activity and a timeline event in a single transaction', async () => {
     const input = {
       type: 'Ligação' as const,
       owner: 'John',
@@ -104,9 +107,47 @@ describe('ActivityService', () => {
     };
     vi.mocked(prisma.activity.create).mockResolvedValue(mockActivity as never);
     const result = await activityService.create('test-org-id', input);
+    // Activity + TimelineEvent vão na MESMA $transaction — antes eram awaits soltos e uma
+    // falha no timeline deixava a Activity gravada sem evento (estado inconsistente).
+    expect(prisma.$transaction).toHaveBeenCalled();
     expect(prisma.activity.create).toHaveBeenCalled();
     expect(prisma.timelineEvent.create).toHaveBeenCalled();
     expect(result).toEqual(mockActivity);
+  });
+
+  it('should interpret date-only (YYYY-MM-DD) as civil day in the user timezone, not UTC', async () => {
+    const input = {
+      type: 'Ligação' as const,
+      owner: 'John',
+      date: '2026-11-23',
+      leadId: 'lead-1',
+      status: 'Pendente' as const,
+    };
+    vi.mocked(prisma.activity.create).mockResolvedValue(mockActivity as never);
+    await activityService.create('test-org-id', input);
+    // Regressão off-by-one: '2026-11-23' NÃO pode virar 2026-11-23T00:00:00Z (que em
+    // America/Sao_Paulo renderiza 22/11). O correto é 03:00Z (meia-noite local).
+    expect(prisma.activity.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ date: new Date('2026-11-23T03:00:00.000Z') }),
+      }),
+    );
+  });
+
+  it('should reject leadId from another tenant (or soft-deleted) before writing', async () => {
+    vi.mocked(prisma.lead.findFirst).mockResolvedValue(null);
+    const input = {
+      type: 'Ligação' as const,
+      owner: 'John',
+      date: '2024-01-01T10:00:00Z',
+      leadId: 'lead-de-outro-tenant',
+      status: 'Pendente' as const,
+    };
+    await expect(activityService.create('test-org-id', input)).rejects.toThrow(
+      /não encontrado nesta organização/,
+    );
+    expect(prisma.activity.create).not.toHaveBeenCalled();
+    expect(prisma.timelineEvent.create).not.toHaveBeenCalled();
   });
 
   // Achado da auditoria de forecast/BI (Onda 7): ferramenta de IA em
@@ -160,6 +201,10 @@ describe('ActivityService', () => {
 
   it('should soft-delete an activity (mesmo comportamento do PrismaActivityRepository)', async () => {
     vi.mocked(prisma.activity.findFirst).mockResolvedValue(mockActivity as never);
+    vi.mocked(prisma.activity.update).mockResolvedValue({
+      ...mockActivity,
+      deletedAt: new Date(),
+    } as never);
     await activityService.delete('test-org-id', '1');
     expect(prisma.activity.update).toHaveBeenCalledWith({
       where: { id: '1' },

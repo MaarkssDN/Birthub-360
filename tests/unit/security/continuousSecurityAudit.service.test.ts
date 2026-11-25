@@ -295,3 +295,48 @@ describe('ContinuousSecurityAuditService — canal global de eventos de seguran�
     await expect(svc.runSecuritySweep()).rejects.toThrow('sink down');
   });
 });
+
+describe('ContinuousSecurityAuditService — canal global de eventos de segurança', () => {
+  it('emite SECURITY_AUDIT_SWEEP_COMPLETED pelo canal global, sem organizationId sentinela', async () => {
+    const { ContinuousSecurityAuditService } =
+      await import('../../../src/lib/security/services/continuousSecurityAudit.service.js');
+    const { InMemoryGlobalSecurityEventSink } =
+      await import('../../../src/lib/security/events/loggerGlobalSecurityEventSink.js');
+    const sink = new InMemoryGlobalSecurityEventSink();
+    const svc = new ContinuousSecurityAuditService(sink);
+    const report = await svc.runSecuritySweep();
+
+    expect(sink.events).toHaveLength(1);
+    const ev = sink.events[0]!;
+    expect(ev.eventType).toBe('SECURITY_AUDIT_SWEEP_COMPLETED');
+    expect(ev.aggregateId).toBe(report.sweepId);
+    expect(ev.payload.sbomHash).toBe(report.sbomSummary.sha256Digest);
+    expect(JSON.stringify(ev)).not.toContain('global-security-governance');
+    expect(ev).not.toHaveProperty('organizationId');
+  });
+
+  it('não publica na outbox por tenant (domainEventMesh)', async () => {
+    const { domainEventMesh } = await import('../../../src/lib/queue/domainEventMesh.service.js');
+    const spy = vi.spyOn(domainEventMesh, 'publish');
+    const { ContinuousSecurityAuditService } =
+      await import('../../../src/lib/security/services/continuousSecurityAudit.service.js');
+    const { InMemoryGlobalSecurityEventSink } =
+      await import('../../../src/lib/security/events/loggerGlobalSecurityEventSink.js');
+    await new ContinuousSecurityAuditService(
+      new InMemoryGlobalSecurityEventSink(),
+    ).runSecuritySweep();
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('propaga falha do canal (fail-closed: não reporta varredura sem evento)', async () => {
+    const { ContinuousSecurityAuditService } =
+      await import('../../../src/lib/security/services/continuousSecurityAudit.service.js');
+    const svc = new ContinuousSecurityAuditService({
+      emit: async () => {
+        throw new Error('sink down');
+      },
+    });
+    await expect(svc.runSecuritySweep()).rejects.toThrow('sink down');
+  });
+});

@@ -529,7 +529,7 @@ test.describe('Kanban do CRM — Filtros', () => {
     expect(payload.updates.owner).not.toMatch(/\s/);
 
     // O rodapé do card (data + dono) fica FORA da div com role="button" (é uma div irmã dela,
-    // dentro do wrapper externo "rounded-2xl") — por isso a checagem de conteúdo sobe até esse
+    // dentro do wrapper externo "rounded-card") — por isso a checagem de conteúdo sobe até esse
     // wrapper em vez de usar o locator de role="button" (que só cobre a área arrastável/clicável).
     const cardContainer = page
       .locator('h4', { hasText: company.tradeName })
