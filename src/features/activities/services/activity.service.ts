@@ -133,24 +133,30 @@ export class ActivityService {
     // Mesmo guard do repositório: leadId cross-tenant/soft-deletado não pode ser gravado.
     await assertActivityLeadInTenant(organizationId, validated.leadId);
     const activityDate = parseActivityDate(validated.date);
-    const activity = await prisma.activity.create({
-      data: {
-        ...validated,
-        type: toPrismaActivityType(validated.type) as unknown as Prisma.ActivityCreateInput['type'],
-        status: toPrismaActivityStatus(
-          validated.status,
-        ) as unknown as Prisma.ActivityCreateInput['status'],
-        organizationId,
-        date: activityDate,
-      },
-    });
-    await prisma.timelineEvent.create({
-      data: {
-        type: 'activity',
-        description: `Atividade '${validated.type}' agendada para ${activityDate.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`,
-        leadId: validated.leadId,
-      },
-    });
+    // Activity + TimelineEvent na mesma $transaction (padrao do PrismaActivityRepository):
+    // antes eram awaits soltos — se o timeline falhasse, a Activity ficava gravada sem evento.
+    const [activity] = await prisma.$transaction([
+      prisma.activity.create({
+        data: {
+          ...validated,
+          type: toPrismaActivityType(
+            validated.type,
+          ) as unknown as Prisma.ActivityCreateInput['type'],
+          status: toPrismaActivityStatus(
+            validated.status,
+          ) as unknown as Prisma.ActivityCreateInput['status'],
+          organizationId,
+          date: activityDate,
+        },
+      }),
+      prisma.timelineEvent.create({
+        data: {
+          type: 'activity',
+          description: `Atividade '${validated.type}' agendada para ${activityDate.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`,
+          leadId: validated.leadId,
+        },
+      }),
+    ]);
     return serializeActivity(activity);
   }
 
@@ -176,19 +182,32 @@ export class ActivityService {
 
     // organizationId também no `where` do update em si (mesmo padrão de PrismaLeadRepository)
     // — hardening, não corrige falha explorável (pré-check acima + RLS já bloqueiam).
-    const activity = await prisma.activity.update({
-      where: { id, organizationId },
-      data: updateData,
-    });
+    const statusChanged = !!data.status && updateData.status !== currentActivity.status;
+    // Update + TimelineEvent (quando o status muda) na mesma $transaction — antes o update
+    // ja estava gravado quando o timeline falhava, deixando status novo sem evento.
+    const transactionOps: Prisma.PrismaPromise<unknown>[] = [
+      prisma.activity.update({
+        where: { id, organizationId },
+        data: updateData,
+      }),
+    ];
+    if (statusChanged) {
+      transactionOps.push(
+        prisma.timelineEvent.create({
+          data: {
+            type: 'activity',
+            description: `Status da atividade '${fromPrismaActivityType(currentActivity.type)}' alterado para '${data.status}'`,
+            leadId: currentActivity.leadId,
+          },
+        }),
+      );
+    }
+    const [activity] = (await prisma.$transaction(transactionOps)) as [
+      Awaited<ReturnType<typeof prisma.activity.update>>,
+      ...unknown[],
+    ];
 
-    if (data.status && updateData.status !== currentActivity.status) {
-      await prisma.timelineEvent.create({
-        data: {
-          type: 'activity',
-          description: `Status da atividade '${fromPrismaActivityType(currentActivity.type)}' alterado para '${data.status}'`,
-          leadId: currentActivity.leadId,
-        },
-      });
+    if (statusChanged) {
 
       // Gatilho de automação. Sem await: automação é efeito colateral e não pode atrasar nem
       // derrubar a conclusão da atividade em si. Achado real (auditoria de release-readiness,

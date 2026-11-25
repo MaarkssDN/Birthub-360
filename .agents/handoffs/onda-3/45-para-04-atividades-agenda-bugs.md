@@ -1,7 +1,7 @@
 De: 45 — Otto (Tarefas, Agendas e Atividades)
 Para: 04 — CRM e BI
 Onda: 3
-Status: aberto
+Status: RESOLVIDO — correções da main + delta recuperado na branch `recovery/agente-45-crm-agenda-20261125` (despacho-09, execução técnica Devin 2026-11-25). Ver `.agents/runs/onda-3/45-relatorio-round2.md`.
 Prioridade: alto
 Bloqueador-ref: ONDA3-45-CRM-AGENDA
 Sprint destino: onda-3

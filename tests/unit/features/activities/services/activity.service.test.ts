@@ -104,9 +104,31 @@ describe('ActivityService', () => {
     };
     vi.mocked(prisma.activity.create).mockResolvedValue(mockActivity as never);
     const result = await activityService.create('test-org-id', input);
+    // Activity + TimelineEvent vão na MESMA $transaction — antes eram awaits soltos e uma
+    // falha no timeline deixava a Activity gravada sem evento (estado inconsistente).
+    expect(prisma.$transaction).toHaveBeenCalled();
     expect(prisma.activity.create).toHaveBeenCalled();
     expect(prisma.timelineEvent.create).toHaveBeenCalled();
     expect(result).toEqual(mockActivity);
+  });
+
+  it('should interpret date-only (YYYY-MM-DD) as civil day in the user timezone, not UTC', async () => {
+    const input = {
+      type: 'Ligação' as const,
+      owner: 'John',
+      date: '2026-11-23',
+      leadId: 'lead-1',
+      status: 'Pendente' as const,
+    };
+    vi.mocked(prisma.activity.create).mockResolvedValue(mockActivity as never);
+    await activityService.create('test-org-id', input);
+    // Regressão off-by-one (handoff 45): '2026-11-23' NÃO pode virar 2026-11-23T00:00:00Z
+    // (que em America/Sao_Paulo renderiza 22/11). O correto é 03:00Z (meia-noite local).
+    expect(prisma.activity.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ date: new Date('2026-11-23T03:00:00.000Z') }),
+      }),
+    );
   });
 
   // Achado da auditoria de forecast/BI (Onda 7): ferramenta de IA em
