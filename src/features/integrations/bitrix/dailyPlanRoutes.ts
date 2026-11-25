@@ -75,13 +75,18 @@ router.post(
   '/daily-plan/complete',
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { organizationId, id: userId } = (req as AuthRequest).user;
+      const { organizationId, id: userId, email, role } = (req as AuthRequest).user;
       const { itemType, itemId } = req.body;
       if (!itemType || !itemId) {
         res.status(400).json({ success: false, error: 'itemType e itemId são obrigatórios.' });
         return;
       }
-      const result = await completeDailyPlanItem(organizationId, userId, itemType, itemId);
+      const result = await completeDailyPlanItem(
+        organizationId,
+        { id: userId, email, role },
+        itemType,
+        itemId,
+      );
       res.json({ success: true, message: result.message });
     } catch (error: any) {
       next(error);
@@ -93,7 +98,7 @@ router.post(
   '/daily-plan/note',
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { organizationId, id: userId } = (req as AuthRequest).user;
+      const { organizationId, id: userId, email, role } = (req as AuthRequest).user;
       const { itemType, itemId, note, entityType, entityId } = req.body;
       if (!itemType || !itemId || !note) {
         res.status(400).json({
@@ -104,7 +109,7 @@ router.post(
       }
       const result = await addDailyPlanItemNote(
         organizationId,
-        userId,
+        { id: userId, email, role },
         itemType,
         itemId,
         note,
@@ -122,7 +127,7 @@ router.get(
   '/daily-plan/notes',
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { organizationId } = (req as AuthRequest).user;
+      const { organizationId, id: userId, email, role } = (req as AuthRequest).user;
       const { itemType, itemId, entityType, entityId } = req.query;
       if (!itemType || !itemId) {
         res.status(400).json({ success: false, error: 'itemType e itemId são obrigatórios.' });
@@ -130,6 +135,7 @@ router.get(
       }
       const notes = await fetchDailyPlanItemNotes(
         organizationId,
+        { id: userId, email, role },
         itemType as DailyPlanItemOrigin,
         String(itemId),
         entityType ? String(entityType) : undefined,

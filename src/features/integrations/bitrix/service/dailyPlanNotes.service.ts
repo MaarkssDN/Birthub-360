@@ -1,5 +1,10 @@
 import { logger } from '../../../../lib/logger.js';
 import type { DailyPlanItemOrigin } from '../../../../shared/contracts/dailyPlan.contract.js';
+import {
+  assertDailyPlanItemAccess,
+  assertTimelineEntityType,
+  type DailyPlanUserContext,
+} from './dailyPlanAuthz.js';
 import { callBitrix, getConnectionWebhookUrl } from './client.js';
 import { parseDate, resolvePlanConnection, toPlanDate, toPlanTime } from './dailyPlan.service.js';
 import { getBitrixUsers } from './deals.js';
@@ -26,6 +31,7 @@ function formatBitrixCommentDate(value: string | undefined): string {
  */
 export async function fetchDailyPlanItemNotes(
   organizationId: string,
+  user: DailyPlanUserContext,
   itemType: DailyPlanItemOrigin,
   itemId: string,
   entityType?: string,
@@ -38,6 +44,19 @@ export async function fetchDailyPlanItemNotes(
 
   const webhookUrl = await getConnectionWebhookUrl(organizationId, connection.id);
   const rawId = itemId.replace(/^(bitrix_task_|bitrix_act_|bitrix_lead_)/, '');
+
+  // Autorização de LEITURA também (IDOR): sem isto qualquer usuário da org lia os comentários de
+  // tarefa/atividade/lead de qualquer colega — o itemId é enumerável. Fora do try/catch abaixo de
+  // propósito: 403/404 de autorização precisam propagar, não virar lista vazia silenciosa.
+  assertTimelineEntityType(entityType);
+  await assertDailyPlanItemAccess(
+    organizationId,
+    connection.id,
+    webhookUrl,
+    user,
+    itemType,
+    rawId,
+  );
 
   try {
     if (itemType === 'BITRIX_TASK') {

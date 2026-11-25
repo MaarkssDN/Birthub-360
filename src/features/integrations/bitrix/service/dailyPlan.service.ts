@@ -18,6 +18,12 @@ import {
   resolveCrmEnrichment,
 } from './dailyPlanEnrichment.service.js';
 import { getBitrixUsers } from './deals.js';
+import {
+  assertDailyPlanItemAccess,
+  assertTimelineEntityType,
+  isDailyPlanManager,
+  type DailyPlanUserContext,
+} from './dailyPlanAuthz.js';
 import { resolveOwnBitrixUserId } from './userMapping.js';
 
 export type {
@@ -641,7 +647,7 @@ export async function fetchUserDailyPlan(
  */
 export async function completeDailyPlanItem(
   organizationId: string,
-  _userId: string,
+  user: DailyPlanUserContext,
   itemType: DailyPlanItemOrigin,
   itemId: string,
 ): Promise<{ success: boolean; message: string }> {
@@ -649,8 +655,18 @@ export async function completeDailyPlanItem(
 
   if (itemType === 'LOCAL_ACTIVITY') {
     const rawId = itemId.replace(/^local_/, '');
-    await prisma.activity.update({
+    // Autorização por dono (IDOR): `Activity.owner` é o `User.id` da Central. Antes o update ia
+    // direto por {id, organizationId} — qualquer usuário da org concluía a atividade de colega.
+    const activity = await prisma.activity.findFirst({
       where: { id: rawId, organizationId },
+      select: { id: true, owner: true },
+    });
+    if (!activity) throw new AppError('Atividade não encontrada nesta organização.', 404);
+    if (!isDailyPlanManager(user.role) && activity.owner !== user.id) {
+      throw new AppError('Você não tem permissão para alterar esta atividade.', 403);
+    }
+    await prisma.activity.update({
+      where: { id: rawId },
       data: { status: 'Concluida' },
     });
     return { success: true, message: 'Atividade marcada como realizada na Central.' };
@@ -662,6 +678,17 @@ export async function completeDailyPlanItem(
 
   const webhookUrl = await getConnectionWebhookUrl(organizationId, connection.id);
   const rawId = itemId.replace(/^(bitrix_task_|bitrix_act_|bitrix_lead_)/, '');
+
+  // Autorização ANTES de mutar no portal (IDOR intra-portal — itemId enumerável; handoff
+  // 50-para-00-hubtasks-authz, onda 3). Ver dailyPlanAuthz.ts para a regra completa.
+  await assertDailyPlanItemAccess(
+    organizationId,
+    connection.id,
+    webhookUrl,
+    user,
+    itemType,
+    rawId,
+  );
 
   if (itemType === 'BITRIX_TASK') {
     await callBitrix(webhookUrl, 'tasks.task.complete', { taskId: rawId });
@@ -695,7 +722,7 @@ export async function completeDailyPlanItem(
  */
 export async function addDailyPlanItemNote(
   organizationId: string,
-  _userId: string,
+  user: DailyPlanUserContext,
   itemType: DailyPlanItemOrigin,
   itemId: string,
   noteText: string,
@@ -706,13 +733,22 @@ export async function addDailyPlanItemNote(
   entityId?: string,
 ): Promise<{ success: boolean; message: string }> {
   if (!noteText.trim()) throw new AppError('A observação não pode ser vazia.', 400);
+  // entityType/entityId vêm do cliente e vão direto para crm.timeline.comment.* — allowlist
+  // impede postar comentário em entidade arbitrária do portal (ver dailyPlanAuthz.ts).
+  assertTimelineEntityType(entityType);
 
   const connection = await resolvePlanConnection(organizationId);
 
   if (itemType === 'LOCAL_ACTIVITY') {
     const rawId = itemId.replace(/^local_/, '');
-    const act = await prisma.activity.findUnique({ where: { id: rawId, organizationId } });
+    const act = await prisma.activity.findFirst({
+      where: { id: rawId, organizationId },
+      select: { id: true, owner: true, observations: true },
+    });
     if (!act) throw new AppError('Atividade local não encontrada.', 404);
+    if (!isDailyPlanManager(user.role) && act.owner !== user.id) {
+      throw new AppError('Você não tem permissão para alterar esta atividade.', 403);
+    }
 
     const updatedObs = act.observations
       ? `${act.observations}\n[${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}] ${noteText}`
@@ -731,6 +767,16 @@ export async function addDailyPlanItemNote(
 
   const webhookUrl = await getConnectionWebhookUrl(organizationId, connection.id);
   const rawId = itemId.replace(/^(bitrix_task_|bitrix_act_|bitrix_lead_)/, '');
+
+  // Mesma autorização do complete (IDOR intra-portal) — nota/comentário também é mutação.
+  await assertDailyPlanItemAccess(
+    organizationId,
+    connection.id,
+    webhookUrl,
+    user,
+    itemType,
+    rawId,
+  );
 
   if (itemType === 'BITRIX_TASK') {
     await callBitrix(webhookUrl, 'task.commentitem.add', {
@@ -779,6 +825,15 @@ export async function createDailyPlanActivity(
   const connection = await resolvePlanConnection(organizationId);
 
   if (input.leadId) {
+    // Tenancy: o leadId vem do body do cliente — sem este filtro, uma Activity podia ser criada
+    // apontando para Lead de OUTRA organização e o plano (`fetchUserDailyPlan` inclui
+    // act.lead.contact/company) vazaria nome/telefone/e-mail do lead alheio na UI.
+    const lead = await prisma.lead.findFirst({
+      where: { id: input.leadId, organizationId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!lead) throw new AppError('Lead não encontrado nesta organização.', 404);
+
     const actType =
       input.channel === 'MEETING'
         ? 'Reuniao'
