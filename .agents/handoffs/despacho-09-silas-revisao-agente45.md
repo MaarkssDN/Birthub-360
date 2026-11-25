@@ -93,7 +93,7 @@ foi criada.
 
 ## 7. SHA e rastreabilidade
 
-- Commit de recuperação: _(preencher após commit)_
+- Commit de recuperação: `65440f69b3` (branch `recovery/agente-45-crm-agenda-20261125`, local — sem push)
 - Branch original: `agente/45-crm-agenda-onda3` @ `2bf6ffe312aa390da8e36112c964f0ae8318619f`
 - Bundle de preservação: `_backups/saneamento-20261124/birthub360-cloneC-unpushed-20261124.bundle`
   (restore-test OK — 152 refs / 6.814 commits)
