@@ -14,8 +14,10 @@ Catarina (100) a partir dos diagnósticos das células na MISSÃO 001.
 
 ## Backlog inicial
 
-_Aguardando primeiro diagnóstico das células — MISSÃO 001._
-
 | ID | Pri | Célula | Falha | Evidência | Estado |
 |:---|:---:|:---:|:---|:---|:---:|
-| — | — | — | (a preencher pelas células) | — | — |
+| SQ100-01 | P2 | 01 | `handleFunnelChange` apagava query params (owner/q/enrichment/temp) ao alternar funil no board CRM | `src/hooks/useCrmBoardUrlParams.ts:32` (antes da correção); diagnóstico `.agents/runs/squad-100/celula-01/101-rafael-*.md` | em-validação (commit `fb6d5f201e`, veredito 103: APROVADO c/ ressalva ambiental — teste pendente) |
+| SQ100-02 | P2 | 07 | Deep links mobile `/app/crm/deals` e `/app/crm/leads` apontam para rotas inexistentes (código morto hoje — handler não importado; contrato novo `birthhub360://<tab>` em andamento pelo Agente 84) | `.agents/runs/squad-100/celula-07/119-reteste-operacional-20261125.md` | diagnosticado — handoff provável Squad 80/84 |
+| SQ100-03 | P2 | 07 | Cliente mobile usa prefixo `/api/crm360/*` mas o router monta em `/api/crm` — 7 endpoints 404 (dead code) | idem | diagnosticado — confirmar dono de `src/features/crm360/**` |
+| SQ100-04 | P2 | 07 | `PrismaCrm360Repository.getBoardLeads` exclui deals com `pipelineId=null` (board `/api/crm/board` sem consumidor frontend — defeito latente) | idem | diagnosticado — confirmar dono |
+| SQ100-05 | P3 | — | Divergência legada do roster do bus: 57 entradas (26 legadas pré-131 + 31 Squad 100); Squads 10–90 nunca registrados | `.agents/runs/squad-100/diagnostico-ressalva-05-roster-divergencia.md` | diagnosticado — decisão do Agente 00 |
