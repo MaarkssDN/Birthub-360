@@ -6,6 +6,19 @@ import { AppLayout, PageFallback } from './components/layout/AppLayout.js';
 import { ProtectedRoute } from './components/layout/ProtectedRoute.js';
 import { RequireModuleAccess } from './components/layout/RequireModuleAccess.js';
 import { RequireRole } from './components/layout/RequireRole.js';
+import { AuthenticatedAppLayout } from './components/routing/AuthenticatedLayout.js';
+import {
+  DesignLabPage,
+  Landing360,
+  LandingInnovative,
+  PrivacyPolicy,
+  PublicBookingPage,
+  ResetPasswordScreen,
+  SetupWizard,
+  SocialSellingHub,
+  TermsOfUse,
+} from './components/routing/lazyPages.js';
+import { PageFallback } from './components/routing/PageFallback.js';
 import { ClickSpark } from './components/ui/ClickSpark.js';
 import { ActiveRecordProvider } from './contexts/ActiveRecordContext.js';
 import { AuthProvider } from './contexts/AuthContext.js';

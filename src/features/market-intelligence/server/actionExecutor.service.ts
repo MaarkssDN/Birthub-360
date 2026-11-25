@@ -3,6 +3,8 @@ import { toE164BR } from '../../../lib/phone.js';
 import { withRlsContext } from '../../../lib/prisma.js';
 import type { CadenceChannel } from '../../../shared/domain/optOut.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
+import { ANONYMIZED_CONTACT_NAME } from '../../../shared/services/dataSubjectErasure.service.js';
+import { checkOptOutStatus } from '../../../shared/services/optOutCheck.service.js';
 import { callBitrix } from '../../integrations/bitrix/service/client.js';
 
 /**

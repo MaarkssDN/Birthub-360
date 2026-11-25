@@ -20,6 +20,8 @@ genérico — não é link de agendamento e não carrega dados do lead.
 - `src/features/landing/pages/Landing360.tsx` — `handleLeadSubmit` (~L575-587),
   bloco do form (~L2072-2182), tela de sucesso (~L2039-2070)
 - Dependência: `02-para-01-endpoint-captura-lead.md` (endpoint real)
+- Cliente isolado: `src/features/landing/services/submitLead.ts`
+- Validação de cliente: `src/features/landing/services/leadFormValidation.ts`
 
 ## Alteração necessária
 
@@ -44,14 +46,12 @@ genérico — não é link de agendamento e não carrega dados do lead.
 - O consentimento LGPD do form está pré-marcado — ver handoff
   `02-para-21-validacao-consentimento-lgpd.md`. Não fazer merge sem essa validação.
 
-## Resolução parcial (Agente 02 — 2026-11-12, commit `510bce4bd`)
+## Resolução
 
-Feito:
-- `setTimeout` fake removido: submit agora faz `POST /api/public/demo-requests` real; qualquer falha exibe `role="alert"` observável — nunca sucesso falso.
-- Consentimento LGPD inicia desmarcado e é exigido no submit (validação formal do texto fica com Agente 21).
-- WhatsApp validado (10–13 dígitos); e-mail `type="email" required"`.
-- Copy de sucesso honesta (sem "em até 15 minutos"/"confirmação enviada"); botão genérico "Abrir Google Agenda" removido (rota real `/book/:slug` exige slug de tenant).
-- Teste unitário atualizado mockando 200 do contrato + marcando consent.
+Cliente da landing ligado ao contrato final do Agente 01 (PR #216,
+`POST /api/public/demo-leads`) na branch `agente-02/landing-form-lead-real`.
+O funcionamento ponta a ponta depende do #216 estar na `main` (ainda não
+mesclado neste momento).
 
 Bloqueado em: endpoint público de captação (Agente 01 — handoff `01-para-02-contrato-api-leads`) e validação LGPD do consent (Agente 21). Até lá o form falha observavelmente.
 

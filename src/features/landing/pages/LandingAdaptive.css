@@ -1842,7 +1842,7 @@ html:not(.dark) .b360-adaptive-landing .b360-footer,
 html.light .b360-adaptive-landing .b360-footer,
 [data-theme="light"] .b360-adaptive-landing .b360-footer {
   border-top: 1px solid rgba(226, 232, 240, 0.9);
-  color: #94a3b8;
+  color: #64748b;
 }
 
 /* Dialog Modals Light */
@@ -3350,7 +3350,7 @@ html.light .b360-adaptive-landing .b360-footer-grid,
 html:not(.dark) .b360-adaptive-landing .b360-footer-col h4,
 html.light .b360-adaptive-landing .b360-footer-col h4,
 [data-theme="light"] .b360-adaptive-landing .b360-footer-col h4 {
-  color: #38bdf8;
+  color: #0369a1;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-footer-col ul button,
@@ -3362,7 +3362,7 @@ html.light .b360-adaptive-landing .b360-footer-col ul span,
 [data-theme="light"] .b360-adaptive-landing .b360-footer-col ul button,
 [data-theme="light"] .b360-adaptive-landing .b360-footer-col ul a,
 [data-theme="light"] .b360-adaptive-landing .b360-footer-col ul span {
-  color: #94a3b8;
+  color: #64748b;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-footer-col ul button:hover,

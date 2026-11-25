@@ -127,6 +127,15 @@ interface NewActivityForm {
   leadId: string;
 }
 
+/**
+ * `YYYY-MM-DD` de uma data no fuso LOCAL do navegador (default: hoje). Métodos baseados em
+ * `toISOString()` devolvem a data UTC — depois das 21h em São Paulo já é "amanhã", e tanto o
+ * formulário quanto os templates abriam com o dia errado.
+ */
+function localDateInputValue(date: Date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 function leadLabel(lead: Lead): string {
   const company = lead.company?.tradeName || lead.company?.legalName;
   return [lead.title || 'Negócio sem título', company].filter(Boolean).join(' — ');
@@ -303,6 +312,19 @@ export function ActivityList() {
     }
     setIsSaving(true);
     try {
+      // `form.date` é YYYY-MM-DD (date-only) e `form.time` é horário de parede do usuário.
+      // Enviar a data crua fazia `new Date('YYYY-MM-DD')` no backend virar meia-noite UTC —
+      // em America/Sao_Paulo a atividade caía no dia ANTERIOR (off-by-one). Aqui a data de
+      // parede é convertida para o instante UTC correto já no fuso do navegador.
+      const clientTimeZone =
+        Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo';
+      let activityDateIso: string;
+      try {
+        activityDateIso = wallTimeInZoneToUtcIso(form.date, form.time || null, clientTimeZone);
+      } catch {
+        toast.error('Data ou horário inválido para a atividade.');
+        return;
+      }
       await createActivity({
         type: form.type as import('../../../lib/zod.js').ActivityType,
         // `form.date` é YYYY-MM-DD do <input type="date"> — enviá-lo cru virava meia-noite UTC

@@ -31,7 +31,10 @@ info:
 
     **Envelope de resposta**: a maior parte dos endpoints devolve
     `{ "success": true, "data": ... }` (e opcionalmente `meta` para paginação) em
-    caso de sucesso, ou `{ "success": false, "error": "..." }` em caso de falha.
+    caso de sucesso, ou o envelope de erro padronizado emitido pelo middleware global
+    `src/shared/middlewares/errorHandler.ts` — `{ "success": false, "error": "<mensagem>",
+    "code": "<código estável>", "retryable": <bool>, "requestId": "<x-request-id>",
+    "details"?: ... }` (ver schema `ErrorResponse` e `src/shared/contracts/apiEnvelope.contract.ts`).
     Alguns endpoints legados de `/api/intelligence` fogem do padrão e devolvem
     `{ "result": ... }` diretamente — isso está anotado endpoint a endpoint.
 
@@ -45,6 +48,12 @@ info:
       válida **e** papel `ADMIN` (`authenticateToken, requireTenant, requireRole(['ADMIN'])`).
       Expõe jobs de todas as organizações (as filas são globais, não por tenant) — risco residual
       documentado em `docs/security/SECURITY_GUIDE.md`.
+
+    **Versionamento**: `info.version` é a versão de contrato publicada (semver de API).
+    Todas as rotas sob `/api/*` constituem a "API v1" — não existe prefixo `/api/vN`.
+    Política completa de versão e depreciação em `docs/api/API_VERSIONING_POLICY.md`;
+    changelog de contrato em `docs/api/CHANGELOG.md`. Operações a descontinuar são
+    marcadas `deprecated: true` aqui e anunciadas no changelog antes da remoção.
   contact:
     name: Birth Hub 360
     email: comercial@birthhub360.com.br
@@ -4820,6 +4829,7 @@ paths:
         '400':
           description: 'Query inválida (`days` fora do intervalo 1-90)'
 
+
   /agent/evaluation-metrics:
     get:
       tags: [Agent]
@@ -8650,7 +8660,13 @@ paths:
         `alreadyRecorded: true` sem nova escrita; decisão/payload divergente → 409 com
         `data.existing`. A decisão é gravada no AuditLog; `appliedToCrm` é sempre false.
         Schema Zod: `rebalanceApprovalRequestSchema` (strict; `toOwner` ≠ `fromOwner`).
-        Evite dados pessoais em `note` (texto livre, persistido no AuditLog).
+        LGPD: `note` (≤ 280) é redigida (CPF/CNPJ/e-mail/telefone) e o texto NÃO é persistido nem
+        devolvido — só `noteLength`, `noteHash` (HMAC-SHA256 de `organizationId\0redigido`, chave `PII_BLIND_INDEX_KEY`) e `noteRef: null`.
+        Anti-estado obsoleto/forjado: `recommendationId` precisa ser o hash de (org|leadId|fromOwner|toOwner)
+        devolvido por GET /rebalance/recommendations (senão 422 `RECOMMENDATION_MISMATCH`); `fromOwner`
+        precisa ser o owner atual do lead (senão 409 `STALE_OWNER`); `toOwner` precisa ser `User.id` do
+        tenant (senão 422 `INVALID_OWNER`). Decisões valem por 30 dias (REBALANCE_DECISION_TTL_DAYS):
+        depois disso a recomendação volta a pendente e um novo POST grava nova decisão (201).
       requestBody:
         required: true
         content:
@@ -8666,7 +8682,8 @@ paths:
                 toOwner:
                   { type: string, minLength: 1, maxLength: 200, description: 'Deve ser diferente de fromOwner' }
                 decision: { type: string, enum: [APPROVED, REJECTED] }
-                note: { type: string, maxLength: 1000 }
+                note:
+                  { type: string, maxLength: 280, description: 'Redigida (CPF/CNPJ/e-mail/telefone) e não persistida; só noteLength/noteHash' }
       responses:
         '200':
           description: Replay idempotente — mesma decisão já registrada (alreadyRecorded=true)
@@ -8682,12 +8699,79 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Já existe decisão divergente para esta recommendationId (data.existing traz o registro)
+          description: >-
+            `CONFLICT` — já existe decisão válida divergente para esta recommendationId (data.existing traz o
+            registro) — ou `STALE_OWNER` — fromOwner não é mais o owner atual do lead
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         '422':
-          description: Payload inválido (Zod) — `details` traz fieldErrors
+          description: >-
+            Payload inválido (Zod, `details` traz fieldErrors), `RECOMMENDATION_MISMATCH` (recommendationId não
+            é o hash de org|leadId|fromOwner|toOwner) ou `INVALID_OWNER` (toOwner não é User.id desta organização)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /commercial-intelligence/predictive/rebalance/recommendations:
+    get:
+      tags: [Comercial Inteligente]
+      summary: Recomendações de rebalanceamento calculadas da carteira real do tenant (não altera o CRM) — somente ADMIN/GESTOR
+      description: |
+        Regra (rebalanceRecommendation.service.ts): backlogDays = abertos ÷ (encerrados em 90d ÷ 90)
+        por owner (`Lead.owner` = `User.id` do tenant, ≥ 3 encerrados em 90d). Doador: backlogDays >
+        1,5 × mediana e ≥ 5 abertos; receptor: backlogDays após receber ≤ mediana. Move os negócios
+        abertos mais antigos, até 5 por doador. Menos de 2 owners elegíveis → `status: insufficient_data`
+        e `recommendations: []`. `recommendationId` é determinístico (hash de tenant, lead, from, to) e
+        os ids devolvidos são exatamente os aceitos por POST /rebalance/approvals; decisões já gravadas
+        aparecem em `decision`/`approvalStatus` só enquanto válidas: mesmo recommendationId (lead/owners
+        inalterados) e decididas há ≤ 30 dias; registros corrompidos no AuditLog são ignorados (log).
+      responses:
+        '200':
+          description: OK (inclusive insufficient_data)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RebalanceRecommendationsEnvelope' }
+        '401': { description: Não autenticado }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /commercial-intelligence/predictive/what-if:
+    post:
+      tags: [Comercial Inteligente]
+      summary: Simulação What-If determinística sobre a baseline real do Revenue Oracle — somente ADMIN/GESTOR
+      description: |
+        simulada = baseline.revenue × (1 + pipelineVolumeDeltaPercent/100) × ((winRate + winRateDeltaPp/100) / winRate)
+        × (1 + avgTicketDeltaPercent/100). baseline.revenue = P50 do Oracle no horizonte; winRate e ticket
+        médio dos encerrados do funil Negócio nos últimos 24 meses. Sem elasticidades nem multiplicadores
+        ocultos. Sem baseline (ou < 10 encerrados) → `status: insufficient_data`, `baseline`/`result` null.
+        Schema Zod: `whatIfRequestSchema` (strict, inclusive `levers`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [horizonDays, levers]
+              properties:
+                horizonDays: { type: integer, enum: [30, 90, 180] }
+                name: { type: string, minLength: 1, maxLength: 120 }
+                levers:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    pipelineVolumeDeltaPercent: { type: number, minimum: -100, maximum: 500 }
+                    winRateDeltaPp:
+                      { type: number, minimum: -100, maximum: 100, description: 'Pontos percentuais; winRate resultante deve ficar em 0..100%' }
+                    avgTicketDeltaPercent: { type: number, minimum: -100, maximum: 500 }
+      responses:
+        '200':
+          description: OK (inclusive insufficient_data)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WhatIfEnvelope' }
+        '401': { description: Não autenticado }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422':
+          description: Payload inválido (Zod) ou winRate resultante fora de 0..100% — `details` traz fieldErrors
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -9094,6 +9178,92 @@ paths:
                   result: { type: object }
         '403':
           $ref: '#/components/responses/Forbidden'
+
+  /lgpd/consentimentos:
+    post:
+      tags: [LGPD]
+      summary: >-
+        Registra consentimento na cadeia criptográfica (LGPD art. 7º I e art. 8º). Somente
+        ADMIN/GESTOR; organizationId da sessão. subjectRef é pseudonimizado (HMAC) antes de gravar.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subjectRef, purpose, termsVersion]
+              properties:
+                subjectRef: { type: string, maxLength: 128 }
+                purpose: { type: string, pattern: '^[A-Z0-9_]+$' }
+                termsVersion: { type: string }
+                retentionDays: { type: integer, minimum: 1, maximum: 3650 }
+      responses:
+        '201':
+          description: Evento registrado
+          content:
+            application/json:
+              schema: { type: object }
+        '400':
+          description: Payload inválido
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Titular esquecido (crypto-shredding) — operação recusada
+        '503':
+          description: Cadeia indisponível (migração pendente ou pepper ausente) — falha fechada
+
+  /lgpd/consentimentos/{subjectRef}/revogacao:
+    parameters:
+      - name: subjectRef
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [LGPD]
+      summary: >-
+        Revoga consentimento (LGPD art. 8º §5º, art. 18 IX). Grava REVOCATION e a tarefa de
+        expurgo na mesma transação; ERASURE_REQUEST aplica crypto-shredding da chave do titular.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reasonCode]
+              properties:
+                reasonCode:
+                  type: string
+                  enum: [TITULAR_REQUEST, ERASURE_REQUEST, PURPOSE_FULFILLED, LEGAL_OBLIGATION, OPERATOR_CORRECTION]
+                detail: { type: string, maxLength: 500, description: Fica fora da cadeia, em tabela expurgável }
+      responses:
+        '202':
+          description: Revogação registrada e expurgo enfileirado
+          content:
+            application/json:
+              schema: { type: object }
+        '400':
+          description: reasonCode inválido
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Titular esquecido (crypto-shredding) — operação recusada
+        '503':
+          description: Cadeia indisponível (migração pendente ou pepper ausente) — falha fechada
+
+  /lgpd/consentimentos/verificacao:
+    get:
+      tags: [LGPD]
+      summary: Verifica integridade da cadeia do tenant (adulteração, reordenação, lacunas, truncamento).
+      responses:
+        '200':
+          description: Resultado da verificação
+          content:
+            application/json:
+              schema: { type: object }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Cadeia indisponível (migração pendente)
 
   /lgpd/audit-logs:
     get:
@@ -12815,6 +12985,25 @@ components:
       required: true
       schema: { type: string }
 
+  headers:
+    Deprecation:
+      description: >-
+        Header RFC 8594 emitido em respostas de endpoints/versões deprecadas.
+        Formato `@<unix-timestamp>` (ou HTTP-date). Presente somente quando o
+        middleware de depreciação estiver montado — ver
+        `docs/api/API_VERSIONING_POLICY.md` §4.
+      schema: { type: string, example: '@1767225600' }
+    Sunset:
+      description: >-
+        Header RFC 8594/9745 com a data HTTP após a qual o endpoint deprecado
+        pode ser removido (responder 410/404). Só aparece junto de `Deprecation`.
+      schema: { type: string, example: 'Thu, 15 Jan 2027 00:00:00 GMT' }
+    LinkDeprecation:
+      description: >-
+        Header `Link` com `rel="deprecation"` apontando o endpoint/documento
+        substituto, quando houver um direto.
+      schema: { type: string, example: '</api/new-resource>; rel="deprecation"' }
+
   responses:
     AccountIntelligenceBadRequest:
       description: Parâmetros inválidos (validação Zod; `details` traz as issues)
@@ -13063,7 +13252,7 @@ components:
             alreadyRecorded: { type: boolean }
             approval:
               type: object
-              required: [approvalId, organizationId, decidedBy, decidedAt, appliedToCrm, recommendationId, leadId, fromOwner, toOwner, decision]
+              required: [approvalId, organizationId, decidedBy, decidedAt, appliedToCrm, recommendationId, leadId, fromOwner, toOwner, decision, noteLength, noteHash, noteRef]
               properties:
                 approvalId: { type: string }
                 organizationId: { type: string }
@@ -13075,7 +13264,129 @@ components:
                 fromOwner: { type: string, nullable: true }
                 toOwner: { type: string }
                 decision: { type: string, enum: [APPROVED, REJECTED] }
-                note: { type: string }
+                noteLength: { type: integer, nullable: true }
+                noteHash: { type: string, nullable: true, description: 'HMAC-SHA256 hex de organizationId + NUL + nota redigida (chave PII_BLIND_INDEX_KEY, domínio rebalance-approval-note:v1); não correlacionável entre tenants' }
+                noteRef: { type: string, nullable: true, description: Reservado; sempre null (nenhum texto é armazenado) }
+    RebalanceOwnerStats:
+      type: object
+      required: [id, name, openDeals, closedInWindow, backlogDays]
+      properties:
+        id: { type: string, description: User.id (= Lead.owner) }
+        name: { type: string }
+        openDeals: { type: integer }
+        closedInWindow: { type: integer }
+        backlogDays: { type: number }
+    RebalanceRecommendationsEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          required: [status, insufficientDataReason, generatedAt, rule, teamMedianBacklogDays, owners, diagnostics, recommendations]
+          properties:
+            status: { type: string, enum: [ok, insufficient_data] }
+            insufficientDataReason: { type: string, nullable: true }
+            generatedAt: { type: string, format: date-time }
+            rule:
+              type: object
+              properties:
+                description: { type: string }
+                throughputWindowDays: { type: integer }
+                minOwners: { type: integer }
+                minClosedPerOwner: { type: integer }
+                overloadRatio: { type: number }
+                minOpenDealsToDonate: { type: integer }
+                maxMovesPerOwner: { type: integer }
+            teamMedianBacklogDays: { type: number, nullable: true }
+            owners: { type: array, items: { $ref: '#/components/schemas/RebalanceOwnerStats' } }
+            diagnostics:
+              type: object
+              properties:
+                openDealsTotal: { type: integer }
+                unassignedOpenDeals: { type: integer }
+                unresolvedOwnerOpenDeals: { type: integer }
+            recommendations:
+              type: array
+              items:
+                type: object
+                required: [recommendationId, leadId, leadTitle, account, amount, fromOwner, toOwner, reason, evidence, approvalStatus, decision]
+                properties:
+                  recommendationId: { type: string }
+                  leadId: { type: string }
+                  leadTitle: { type: string, nullable: true }
+                  account:
+                    type: object
+                    properties:
+                      companyId: { type: string, nullable: true }
+                      name: { type: string, nullable: true }
+                  amount: { type: number, nullable: true }
+                  fromOwner: { type: object, properties: { id: { type: string }, name: { type: string } } }
+                  toOwner: { type: object, properties: { id: { type: string }, name: { type: string } } }
+                  reason: { type: string }
+                  evidence:
+                    type: object
+                    properties:
+                      from: { $ref: '#/components/schemas/RebalanceOwnerStats' }
+                      to: { $ref: '#/components/schemas/RebalanceOwnerStats' }
+                      teamMedianBacklogDays: { type: number }
+                      dealOpenSinceDays: { type: integer }
+                  approvalStatus: { type: string, enum: [PENDING_HUMAN_REVIEW, APPROVED, REJECTED] }
+                  decision:
+                    nullable: true
+                    description: Registro de POST /rebalance/approvals (mesmo shape de RebalanceApprovalEnvelope.data.approval)
+                    type: object
+    WhatIfEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          required: [status, insufficientDataReason, name, horizonDays, levers, baseline, result, formula, assumptions, simulatedAt]
+          properties:
+            status: { type: string, enum: [ok, insufficient_data] }
+            insufficientDataReason: { type: string, nullable: true }
+            name: { type: string, nullable: true }
+            horizonDays: { type: integer, enum: [30, 90, 180] }
+            levers:
+              type: object
+              properties:
+                pipelineVolumeDeltaPercent: { type: number }
+                winRateDeltaPp: { type: number }
+                avgTicketDeltaPercent: { type: number }
+            baseline:
+              type: object
+              nullable: true
+              properties:
+                revenue: { type: number }
+                closedDeals: { type: integer }
+                wonDeals: { type: integer }
+                winRate: { type: number }
+                avgTicket: { type: number }
+                lookbackMonths: { type: integer }
+                sampleWindows: { type: integer }
+            result:
+              type: object
+              nullable: true
+              properties:
+                simulatedRevenue: { type: number }
+                netRevenueDelta: { type: number }
+                deltaPercent: { type: number }
+                factors:
+                  type: object
+                  properties: { volume: { type: number }, winRate: { type: number }, ticket: { type: number } }
+                simulatedWinRate: { type: number }
+                simulatedAvgTicket: { type: number }
+                breakdown:
+                  type: object
+                  properties:
+                    volumeImpact: { type: number }
+                    winRateImpact: { type: number }
+                    ticketImpact: { type: number }
+            formula: { type: string }
+            assumptions: { type: array, items: { type: string } }
+            simulatedAt: { type: string, format: date-time }
     DataEnvelope:
       type: object
       description: Envelope de resposta genérico usado pela maioria dos endpoints

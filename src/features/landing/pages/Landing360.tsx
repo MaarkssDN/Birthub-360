@@ -52,7 +52,7 @@ import {
   trackHeroRoiSimulatorOpened,
   trackHeroVariantImpression,
   trackHeroVariantSwitched,
-  trackLeadFormSubmitted,
+  trackLeadCaptureOpened,
 } from '@/lib/analytics/conversionTelemetry';
 import { authClient } from '@/lib/auth-client';
 import { SoundFX } from '@/lib/soundEffects';
@@ -519,9 +519,22 @@ export function Landing360({
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
   const { currentUser, isPending: isAuthPending } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const tone = (color: string) =>
+    theme === 'dark'
+      ? color
+      : ({
+          '#00D4FF': '#0369a1',
+          '#FF2D9B': '#be185d',
+          '#F59E0B': '#92400e',
+          '#8B7DFF': '#6d28d9',
+        }[color] ?? color);
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
+  const targetDestination = (location.state as { from?: { pathname?: string; search?: string } })
+    ?.from?.pathname
+    ? `${(location.state as { from: { pathname: string; search?: string } }).from.pathname}${(location.state as { from: { search?: string } }).from.search || ''}`
+    : '/app';
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Destino pós-autenticação: o ProtectedRoute envia `state.from` ao redirecionar para
@@ -832,7 +845,7 @@ export function Landing360({
     if (currentUser) {
       void navigate(postLoginTargetRef.current, { replace: true });
     }
-  }, [currentUser, navigate]);
+  }, [currentUser, navigate, targetDestination]);
 
   // Limpeza de estado de modais e simuladores em mudanças de rota
   useEffect(() => {

@@ -40,7 +40,7 @@ afterAll(async () => {
     await prisma.copilotoTranscriptSegment.deleteMany({ where: { organizationId: ORG } });
     await prisma.copilotoConversation.deleteMany({ where: { organizationId: ORG } });
     await prisma.voiceCallLog.deleteMany({ where: { organizationId: ORG } });
-    await prisma.organization.delete({ where: { id: ORG } });
+    // Mantém apenas o registro da organização no banco isolado: DELETE foi revogado do app.
   });
   await pool.end();
 });
@@ -141,5 +141,5 @@ describe('backfill-voice-transcript-pii — migra VoiceCallLog/CopilotoTranscrip
       [voiceCallLogId],
     );
     expect(afterSecondRun.rows[0].transcript).toBe(migratedCall.rows[0].transcript);
-  }, 30_000);
+  }, 60_000); // Onda 6 / MEL-44: cada runBackfill() spawna `node --import tsx` (grafo inteiro do script) — ~10-20s por execução, 2 execuções por teste; 30s era margem fina sob carga do enxame.
 });

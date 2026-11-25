@@ -43,14 +43,7 @@ import {
 import { ContextualTip } from './ui/ContextualTip.js';
 import { EmptyState } from './ui/EmptyState.js';
 
-// dnd-kit ativa drag por teclado em Space E Enter por padrão — mas KanbanCard também usa Enter pra
-// abrir o LeadDetailDrawer (mesma tecla, dois significados). Restringindo o sensor a Space, Enter
-// fica livre e sem ambiguidade pra "abrir detalhes"; Space vira exclusivamente "pegar/soltar o card".
-const KEYBOARD_DRAG_CODES = {
-  start: [KeyboardCode.Space],
-  cancel: [KeyboardCode.Esc],
-  end: [KeyboardCode.Space],
-};
+export { formatStageLabel, STAGE_DISPLAY_LABELS } from './crm-board/stageLabels.js';
 
 const LEAD_COLUMNS: LeadStatus[] = [
   'Lead Recebido',
@@ -192,12 +185,6 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
   // em useState local) para que a URL seja a fonte de verdade — compartilhável, sobrevive a
   // reload, e o botão Voltar do navegador fecha o drawer antes de sair da tela (Onda A, Agente 00).
   const selectedLeadId = searchParams.get('lead');
-  const [activeLead, setActiveLead] = useState<Lead | null>(null);
-  const keyboardDragStatusRef = useRef<LeadStatus | null>(null);
-
-  // Multi-seleção e ações em lote
-  const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
-  const [selectionMode, setSelectionMode] = useState(false);
   const [isBitrixModalOpen, setIsBitrixModalOpen] = useState(false);
   const [isSavedViewsOpen, setIsSavedViewsOpen] = useState(false);
   const [users, setUsers] = useState<{ id: string; name: string }[]>([]);
@@ -208,11 +195,6 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
   const searchQuery = searchParams.get('q') ?? '';
   const enrichmentFilter = searchParams.get('enrichment') ?? '';
   const temperatureFilter = searchParams.get('temp') ?? '';
-
-  const ownerNameById = useMemo(
-    () => Object.fromEntries(users.map((u) => [u.id, u.name])),
-    [users],
-  );
 
   const filteredLeads = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -254,15 +236,25 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
     };
   }, [leads]);
 
-  useEffect(() => {
-    // /api/users nunca existiu como rota (404 silencioso todo carregamento — achado do teste
-    // de console limpo em crm.spec.ts) — o endpoint real de nome/id de usuários da organização
-    // pra reatribuição é /api/team/assignable (ver team.routes.ts).
-    api
-      .get<{ owners: { id: string; name: string }[] }>('/api/team/assignable')
-      .then((res) => setUsers(res.owners))
-      .catch(() => setUsers([]));
-  }, []);
+  const {
+    selectedLeadIds,
+    setSelectedLeadIds,
+    selectionMode,
+    setSelectionMode,
+    isBatchUpdating,
+    users,
+    ownerNameById,
+    handleToggleSelect,
+    handleSelectAll,
+    handleClearSelection,
+    handleBatchMoveStage,
+    handleBatchReassignOwner,
+    handleBatchExportBitrix,
+    handleBatchEnrichSelected,
+  } = useCrmBoardBulkActions({ filteredLeads, fetchLeads });
+
+  const { activeLead, sensors, announcements, handleDragStart, handleDragEnd, handleDragCancel } =
+    useCrmBoardDnD({ leads, setLeads, fetchLeads, columns });
 
   useEffect(() => {
     const eventSource = new EventSource('/api/notifications/stream', { withCredentials: true });

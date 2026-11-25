@@ -157,6 +157,7 @@ requerem exceção porque não quebram o gate, só ficam registrados aqui para n
 
 - `src/features/market-intelligence/server/accountIntelligence.service.ts` (857 linhas)
 - `src/features/intelligence/components/SwarmDashboard.tsx` (modularizado em 2026-11-10: 933 linhas, meta < 1000 atingida)
+- `src/features/intelligence/components/IntelligenceHub.tsx` (modularizado em 2026-11-12 — TAREFA-SANEAMENTO-006: 1296 → ~200 linhas; catálogo em `intelligenceHub.catalog.ts`, visões em `IntelligenceHubOverview.tsx`/`IntelligenceHubToolView.tsx`)
 - `src/features/crm/components/LeadDetailDrawer.tsx` (726 linhas)
 - `src/components/CrmBoard.tsx` (modularizado em 2026-11-12: 886 linhas + `CrmBoardToolbar.tsx`; nova extração em 2026-11-15 para `useCrmBoardBatchActions`/`useCrmBoardUrlParams` em `src/hooks/` — 687 linhas, abaixo do limite de aviso)
 

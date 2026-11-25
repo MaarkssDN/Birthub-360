@@ -151,6 +151,54 @@ export class TransactionTenantMismatchError extends Error {
   }
 }
 
+/**
+ * Transação interativa ativa (propagação de tx — parecer 15 U1/U2). Enquanto `runInTransaction`
+ * estiver executando, TODA operação de model do client estendido (`prisma`) roda nesta mesma
+ * transação/conexão em vez de abrir uma nova — mantendo cifragem, índice cego, injeção de tenant,
+ * soft delete e auditoria, e tornando-as atômicas com SQL cru (outbox, advisory lock) do mesmo tx.
+ */
+interface ActiveTransaction {
+  tx: Prisma.TransactionClient;
+  tenantId: string;
+  /** Efeitos colaterais externos (ex.: fila de busca) adiados para depois do COMMIT. */
+  afterCommit: Array<() => void>;
+  /**
+   * X2 (parecer 15 #40): true depois que a transação terminou (COMMIT ou ROLLBACK). Promessas não
+   * aguardadas criadas dentro do `fn` herdam o ALS; se rodarem depois do fim, lançam
+   * `TransactionClosedError` (fail-closed, mensagem clara) em vez de usar um tx encerrado.
+   */
+  closed: boolean;
+}
+const activeTransaction = new AsyncLocalStorage<ActiveTransaction>();
+
+/** Operação disparada (sem await) dentro de `runInTransaction` executou depois do fim do tx. */
+export class TransactionClosedError extends Error {
+  constructor(what: string) {
+    super(
+      `runInTransaction: ${what} executado depois do fim da transação (promessa não aguardada dentro do fn?). Aguarde todas as operações antes de retornar.`,
+    );
+    this.name = 'TransactionClosedError';
+  }
+}
+
+/**
+ * true se o código corrente roda dentro de um `runInTransaction` ainda aberto. Usado pelo
+ * AuditService (X1): dentro do tx, falha de audit precisa propagar (o tx já está abortado).
+ */
+export function isInActiveTransaction(): boolean {
+  const a = activeTransaction.getStore();
+  return a !== undefined && !a.closed;
+}
+
+export class TransactionTenantMismatchError extends Error {
+  constructor(active: string, requested: string) {
+    super(
+      `runInTransaction: tenant da operação (${requested || '<vazio>'}) difere do tenant da transação ativa (${active})`,
+    );
+    this.name = 'TransactionTenantMismatchError';
+  }
+}
+
 const basePrisma =
   globalForPrisma.prisma ||
   new PrismaClient({
@@ -205,6 +253,27 @@ const extendedPrisma = basePrisma.$extends({
         applyPiiEncryptionToWriteArgs(args, model as string, operation);
         applySoftDeleteReadFilter(args, model as string, operation);
         const injectedDeletedAt = injectSoftDeleteSelect(args, model as string, operation);
+
+        // findUnique/findUniqueOrThrow não passam pelo filtro de where do soft delete
+        // (applySoftDeleteReadFilter só cobre findFirst/findMany/count/aggregate/groupBy) — a
+        // proteção deles é o pós-check de `result.deletedAt` mais abaixo. Esse pós-check só é
+        // confiável se a coluna vier no resultado: com `select` parcial sem `deletedAt`,
+        // `result.deletedAt` volta `undefined` e `undefined !== null` escondia QUALQUER registro
+        // existente (achado do E2E mesa-tratamento — findUnique com select retornava null para
+        // lead vivo). Injeta a coluna na query e remove do resultado quando o caller não a pediu.
+        const isFindUniqueOp = operation === 'findUnique' || operation === 'findUniqueOrThrow';
+        let stripInjectedDeletedAt = false;
+        if (isAuditable && isFindUniqueOp) {
+          const selArgs = args as { select?: Record<string, unknown> };
+          if (
+            selArgs.select &&
+            typeof selArgs.select === 'object' &&
+            selArgs.select.deletedAt !== true
+          ) {
+            selArgs.select = { ...selArgs.select, deletedAt: true };
+            stripInjectedDeletedAt = true;
+          }
+        }
 
         // IMPORTANTE (Onda 9, bug crítico de RLS — ver .agents/runs/onda-9.md): `executeWithRls`
         // costumava combinar o `SET LOCAL` de tenant com a query real via `basePrisma.$transaction([
@@ -374,21 +443,33 @@ const extendedPrisma = basePrisma.$extends({
             await executeWithRls((client) =>
               client.lead.updateMany({
                 where: { companyId: { in: affectedIds } },
-                data: buildSoftDeleteData('Lead', userId, cascadeReason) as Prisma.LeadUpdateManyMutationInput,
+                data: buildSoftDeleteData(
+                  'Lead',
+                  userId,
+                  cascadeReason,
+                ) as Prisma.LeadUpdateManyMutationInput,
               }),
             );
           } else if (model === 'Contact') {
             await executeWithRls((client) =>
               client.lead.updateMany({
                 where: { contactId: { in: affectedIds } },
-                data: buildSoftDeleteData('Lead', userId, cascadeReason) as Prisma.LeadUpdateManyMutationInput,
+                data: buildSoftDeleteData(
+                  'Lead',
+                  userId,
+                  cascadeReason,
+                ) as Prisma.LeadUpdateManyMutationInput,
               }),
             );
           } else if (model === 'Lead') {
             await executeWithRls((client) =>
               client.activity.updateMany({
                 where: { leadId: { in: affectedIds } },
-                data: buildSoftDeleteData('Activity', userId, cascadeReason) as Prisma.ActivityUpdateManyMutationInput,
+                data: buildSoftDeleteData(
+                  'Activity',
+                  userId,
+                  cascadeReason,
+                ) as Prisma.ActivityUpdateManyMutationInput,
               }),
             );
           }
@@ -474,6 +555,12 @@ const extendedPrisma = basePrisma.$extends({
         // (`decryptField` já trata qualquer outro valor como texto legado/sem cifra e devolve
         // sem alteração) — idempotente mesmo quando já decifrado pelo passo 6 acima.
         result = decryptNestedContactPii(result) as typeof result;
+
+        if (stripInjectedDeletedAt && result) {
+          const { deletedAt: _strippedDeletedAt, ...rest } = result as Record<string, unknown>;
+          void _strippedDeletedAt;
+          result = rest;
+        }
 
         return result;
       },

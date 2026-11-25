@@ -176,20 +176,33 @@ export class ActivityService {
 
     // organizationId também no `where` do update em si (mesmo padrão de PrismaLeadRepository)
     // — hardening, não corrige falha explorável (pré-check acima + RLS já bloqueiam).
-    const activity = await prisma.activity.update({
+    const statusChanged = !!data.status && updateData.status !== currentActivity.status;
+    const activityUpdate = prisma.activity.update({
       where: { id, organizationId },
       data: updateData,
     });
+    // Update + TimelineEvent na mesma transação (padrão do repositório) — antes o update
+    // já estava gravado quando o timeline falhava, deixando status novo sem evento.
+    let activity: Awaited<ReturnType<typeof prisma.activity.update>>;
+    if (statusChanged) {
+      // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
+      const [updated] = await prisma.$transaction([
+        activityUpdate,
+        prisma.timelineEvent.create({
+          data: {
+            type: 'activity',
+            description: `Status da atividade '${fromPrismaActivityType(currentActivity.type)}' alterado para '${data.status}'`,
+            leadId: currentActivity.leadId,
+          },
+        }),
+      ]);
+      activity = updated;
+    } else {
+      // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
+      [activity] = await prisma.$transaction([activityUpdate]);
+    }
 
-    if (data.status && updateData.status !== currentActivity.status) {
-      await prisma.timelineEvent.create({
-        data: {
-          type: 'activity',
-          description: `Status da atividade '${fromPrismaActivityType(currentActivity.type)}' alterado para '${data.status}'`,
-          leadId: currentActivity.leadId,
-        },
-      });
-
+    if (statusChanged) {
       // Gatilho de automação. Sem await: automação é efeito colateral e não pode atrasar nem
       // derrubar a conclusão da atividade em si. Achado real (auditoria de release-readiness,
       // error-resilience): o catch engolia qualquer falha real do motor de automação (ex.: regra

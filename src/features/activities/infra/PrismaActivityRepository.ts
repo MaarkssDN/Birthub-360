@@ -48,6 +48,25 @@ function serializeActivity<
   };
 }
 
+/**
+ * Filtro `?date=`: date-only (`YYYY-MM-DD`) cobre o dia civil inteiro no fuso do usuário
+ * (America/Sao_Paulo) — antes usava `setHours` no fuso do SERVIDOR, que em produção (UTC)
+ * deslocava a janela em -3h e podia excluir/incluir atividades da borda do dia. Formatos
+ * com hora/offset mantêm o comportamento anterior (dia do servidor).
+ */
+function activityDateFilter(dateStr: string): Prisma.ActivityWhereInput['date'] {
+  const trimmed = dateStr.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const { start, end } = civilDayRangeInZoneToUtcIso(trimmed);
+    return { gte: new Date(start), lt: new Date(end) };
+  }
+  const searchDate = new Date(trimmed);
+  return {
+    gte: new Date(new Date(searchDate).setHours(0, 0, 0, 0)),
+    lt: new Date(new Date(searchDate).setHours(23, 59, 59, 999)),
+  };
+}
+
 export class PrismaActivityRepository implements ActivityRepository {
   async findAllPaginated(
     organizationId: string,
