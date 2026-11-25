@@ -212,5 +212,284 @@
     "role": "Auditor obrigatório antes de qualquer merge ou release",
     "prompt": ".agents/prompts/24-revisao-independente.md",
     "category": "Governança"
+  },
+  {
+    "id": "100",
+    "slug": "catarina-orquestradora",
+    "name": "Catarina",
+    "role": "Orquestradora Independente de Recuperação e Estabilização — comando sobre 101-130",
+    "prompt": ".agents/prompts/100-production-recovery-quality/100-papel-especifico.md",
+    "category": "Coordenação",
+    "squad": "100"
+  },
+  {
+    "id": "101",
+    "slug": "rafael-diagnostico-codigo",
+    "name": "Rafael",
+    "role": "Especialista em Diagnóstico de Código — Célula 01 (Investigador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/101-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "102",
+    "slug": "helena-correcao-codigo",
+    "name": "Helena",
+    "role": "Engenheira de Correção de Código — Célula 01 (Executor)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/102-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "103",
+    "slug": "breno-validacao-arquitetural",
+    "name": "Breno",
+    "role": "Engenheiro de Validação Arquitetural — Célula 01 (Validador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/103-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "104",
+    "slug": "marina-diagnostico-testes",
+    "name": "Marina",
+    "role": "Especialista em Diagnóstico de Testes — Célula 02 (Investigador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/104-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "105",
+    "slug": "caio-correcao-testes",
+    "name": "Caio",
+    "role": "Engenheiro de Correção de Testes — Célula 02 (Executor)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/105-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "106",
+    "slug": "bianca-validacao-testes",
+    "name": "Bianca",
+    "role": "Especialista em Validação de Testes — Célula 02 (Validador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/106-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "107",
+    "slug": "lucas-diagnostico-e2e",
+    "name": "Lucas",
+    "role": "Especialista em Diagnóstico E2E — Célula 03 (Investigador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/107-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "108",
+    "slug": "ester-correcao-regressoes",
+    "name": "Ester",
+    "role": "Engenheira de Correção de Regressões — Célula 03 (Executor)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/108-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "109",
+    "slug": "otavio-estabilidade-e2e",
+    "name": "Otávio",
+    "role": "Especialista em Estabilidade E2E — Célula 03 (Validador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/109-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "110",
+    "slug": "frederico-diagnostico-pipelines",
+    "name": "Frederico",
+    "role": "Especialista em Diagnóstico de Pipelines — Célula 04 (Investigador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/110-papel-especifico.md",
+    "category": "Infraestrutura",
+    "squad": "100"
+  },
+  {
+    "id": "111",
+    "slug": "valentina-automacao-cicd",
+    "name": "Valentina",
+    "role": "Engenheira de Automação CI/CD — Célula 04 (Executor)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/111-papel-especifico.md",
+    "category": "Infraestrutura",
+    "squad": "100"
+  },
+  {
+    "id": "112",
+    "slug": "miguel-validacao-builds",
+    "name": "Miguel",
+    "role": "Especialista em Validação de Builds — Célula 04 (Validador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/112-papel-especifico.md",
+    "category": "Infraestrutura",
+    "squad": "100"
+  },
+  {
+    "id": "113",
+    "slug": "yasmin-autenticacao-sessoes",
+    "name": "Yasmin",
+    "role": "Especialista em Autenticação e Sessões — Célula 05 (Investigador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/113-papel-especifico.md",
+    "category": "Segurança",
+    "squad": "100"
+  },
+  {
+    "id": "114",
+    "slug": "samuel-autorizacao-isolamento",
+    "name": "Samuel",
+    "role": "Engenheiro de Autorização e Isolamento — Célula 05 (Executor)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/114-papel-especifico.md",
+    "category": "Segurança",
+    "squad": "100"
+  },
+  {
+    "id": "115",
+    "slug": "laura-validacao-seguranca",
+    "name": "Laura",
+    "role": "Especialista em Validação de Segurança — Célula 05 (Validador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/115-papel-especifico.md",
+    "category": "Segurança",
+    "squad": "100"
+  },
+  {
+    "id": "116",
+    "slug": "noemi-diagnostico-persistencia",
+    "name": "Noemi",
+    "role": "Especialista em Diagnóstico de Persistência — Célula 06 (Investigador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/116-papel-especifico.md",
+    "category": "Engenharia",
+    "squad": "100"
+  },
+  {
+    "id": "117",
+    "slug": "isabela-recuperacao-servicos",
+    "name": "Isabela",
+    "role": "Engenheira de Recuperação de Serviços — Célula 06 (Executor)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/117-papel-especifico.md",
+    "category": "Engenharia",
+    "squad": "100"
+  },
+  {
+    "id": "118",
+    "slug": "andre-validacao-integracoes",
+    "name": "André",
+    "role": "Especialista em Validação de Integrações — Célula 06 (Validador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/118-papel-especifico.md",
+    "category": "Engenharia",
+    "squad": "100"
+  },
+  {
+    "id": "119",
+    "slug": "renata-diagnostico-frontend",
+    "name": "Renata",
+    "role": "Especialista em Diagnóstico de Frontend — Célula 07 (Investigador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/119-papel-especifico.md",
+    "category": "Produto",
+    "squad": "100"
+  },
+  {
+    "id": "120",
+    "slug": "gustavo-correcao-interfaces",
+    "name": "Gustavo",
+    "role": "Engenheiro de Correção de Interfaces — Célula 07 (Executor)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/120-papel-especifico.md",
+    "category": "Produto",
+    "squad": "100"
+  },
+  {
+    "id": "121",
+    "slug": "celeste-acessibilidade-validacao",
+    "name": "Celeste",
+    "role": "Especialista em Acessibilidade e Validação — Célula 07 (Validador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/121-papel-especifico.md",
+    "category": "Design",
+    "squad": "100"
+  },
+  {
+    "id": "122",
+    "slug": "daniel-diagnostico-infra",
+    "name": "Daniel",
+    "role": "Especialista em Diagnóstico de Infraestrutura — Célula 08 (Investigador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/122-papel-especifico.md",
+    "category": "Infraestrutura",
+    "squad": "100"
+  },
+  {
+    "id": "123",
+    "slug": "priscila-performance-resiliencia",
+    "name": "Priscila",
+    "role": "Engenheira de Performance e Resiliência — Célula 08 (Executor)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/123-papel-especifico.md",
+    "category": "Infraestrutura",
+    "squad": "100"
+  },
+  {
+    "id": "124",
+    "slug": "felipe-observabilidade-operacional",
+    "name": "Felipe",
+    "role": "Especialista em Observabilidade e Validação Operacional — Célula 08 (Validador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/124-papel-especifico.md",
+    "category": "Infraestrutura",
+    "squad": "100"
+  },
+  {
+    "id": "125",
+    "slug": "teresa-diagnostico-qualidade",
+    "name": "Teresa",
+    "role": "Especialista em Diagnóstico de Qualidade Estática — Célula 09 (Investigador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/125-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "126",
+    "slug": "vinicius-correcao-qualidade",
+    "name": "Vinícius",
+    "role": "Engenheiro de Correção de Qualidade — Célula 09 (Executor)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/126-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "127",
+    "slug": "manuela-validacao-qualidade",
+    "name": "Manuela",
+    "role": "Especialista em Validação de Qualidade Estática — Célula 09 (Validador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/127-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "128",
+    "slug": "beatriz-diagnostico-prontidao",
+    "name": "Beatriz",
+    "role": "Especialista em Diagnóstico de Prontidão — Célula 10 (Investigador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/128-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
+  },
+  {
+    "id": "129",
+    "slug": "henrique-preparacao-release",
+    "name": "Henrique",
+    "role": "Engenheiro de Preparação de Release — Célula 10 (Executor)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/129-papel-especifico.md",
+    "category": "Operações",
+    "squad": "100"
+  },
+  {
+    "id": "130",
+    "slug": "joana-validacao-release",
+    "name": "Joana",
+    "role": "Especialista em Validação de Release — Célula 10 (Validador)",
+    "prompt": ".agents/prompts/100-production-recovery-quality/130-papel-especifico.md",
+    "category": "Qualidade",
+    "squad": "100"
   }
 ]
