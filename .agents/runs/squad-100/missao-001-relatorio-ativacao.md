@@ -60,8 +60,11 @@ dos testes) bloqueada por `npm install` concorrente no checkout principal.
 
 ## 7. Pendências (nenhuma bloqueia a fase, todas registradas)
 
-1. **Executar** `vitest` do teste novo + `npx tsc --noEmit` quando o
-   `node_modules` estabilizar; se falhar → veredito do 103 reverte.
+1. ~~**Executar** `vitest` do teste novo + `npx tsc --noEmit`~~ —
+   **RESOLVIDO em 2026-11-26**: node_modules reparado (npm install
+   completo); vitest 3/3 PASS; tsc com 543 erros pré-existentes/ambientais
+   e ZERO nos arquivos do diff. Evidência:
+   `celula-01/gate-execucao-fb6d5f2.md`.
 2. **Handoff de ciência ao Agente 04** (dono de `useCrmBoard*`) antes de
    qualquer merge de `agente/102-celula-01-urlparams`.
 3. **Decisão do Agente 00** sobre roster legado do bus.
