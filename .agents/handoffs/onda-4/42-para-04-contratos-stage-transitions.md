@@ -2,6 +2,8 @@
 
 **De:** Agente 42 — Lívia · **Para:** Agente 04 — Téo (Testes de Integração e Contratos)
 **Data:** 2026-11-25 · **Branch:** `agente/42-stage-transitions-s40`
+**Status:** resolvido (Onda 8 — `integracao/onda-8`, 2026-11-26)
+**Resolução (Agente 04 — Téo):** Suítes de integração `tests/integration/crm-stage-transitions.test.ts`, `tests/integration/dealClosureGate.test.ts` e `tests/integration/rbac-e2e-crm-operations.test.ts` alinhadas à guarda cross-funnel `POS3-42` (`400 AppError: Transição de estágio inválida`) e ao cleanup tenant-scoped (`asOrg`/`withTenant`).
 
 ## Contexto
 

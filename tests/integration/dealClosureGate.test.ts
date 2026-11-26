@@ -26,7 +26,7 @@ const withRlsBypass = <T>(fn: () => Promise<T>): Promise<T> =>
 const asOrg = <T>(organizationId: string, fn: () => Promise<T>): Promise<T> =>
   requestContext.run({ tenantId: organizationId }, fn);
 
-async function seedLead(status = 'Lead_Recebido') {
+async function seedLead(status = 'Lead_Recebido', funnel: 'Lead' | 'Negocio' = 'Lead') {
   return asOrg(ORG, async () => {
     const company = await prisma.company.create({
       data: { legalName: 'Empresa Teste', tradeName: 'Empresa Teste', organizationId: ORG },
@@ -39,6 +39,7 @@ async function seedLead(status = 'Lead_Recebido') {
         companyId: company.id,
         contactId: contact.id,
         organizationId: ORG,
+        funnel: funnel as never,
         status: status as never,
       },
     });
@@ -56,8 +57,10 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  await withRlsBypass(async () => {
+  await asOrg(ORG, async () => {
     await prisma.dealClosureEvent.deleteMany({ where: { organizationId: ORG } });
+    await prisma.leadFieldChange.deleteMany({ where: { organizationId: ORG } });
+    await prisma.leadStageHistory.deleteMany({ where: { organizationId: ORG } });
     await prisma.note.deleteMany({ where: { lead: { organizationId: ORG } } });
     await prisma.lead.deleteMany({ where: { organizationId: ORG } });
     await prisma.contact.deleteMany({ where: { organizationId: ORG } });
@@ -66,6 +69,16 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  await asOrg(ORG, async () => {
+    await prisma.dealClosureEvent.deleteMany({ where: { organizationId: ORG } });
+    await prisma.leadFieldChange.deleteMany({ where: { organizationId: ORG } });
+    await prisma.leadStageHistory.deleteMany({ where: { organizationId: ORG } });
+    await prisma.note.deleteMany({ where: { lead: { organizationId: ORG } } });
+    await prisma.lead.deleteMany({ where: { organizationId: ORG } });
+    await prisma.contact.deleteMany({ where: { organizationId: ORG } });
+    await prisma.company.deleteMany({ where: { organizationId: ORG } });
+    await prisma.crmPipeline.deleteMany({ where: { organizationId: ORG } });
+  });
   await withRlsBypass(() => prisma.organization.deleteMany({ where: { id: ORG } }));
 });
 
@@ -165,7 +178,7 @@ describe('CYC-007 — LeadUseCases.updateLead (edição completa)', () => {
 describe('CYC-007 — PrismaCrm360Repository.updateLeadStage (módulo CRM360)', () => {
   it('humano real: mover para a etapa "Negócios Ganhos" grava evidência real', async () => {
     await asOrg(ORG, () => ensureDefaultPipelines(ORG));
-    const lead = await seedLead();
+    const lead = await seedLead('Nova_Oportunidade', 'Negocio');
     const wonStage = await asOrg(ORG, () =>
       prisma.crmPipelineStage.findFirstOrThrow({
         where: { pipeline: { organizationId: ORG }, code: 'ganho' },
@@ -186,7 +199,7 @@ describe('CYC-007 — PrismaCrm360Repository.updateLeadStage (módulo CRM360)', 
 
   it('sem actorUserId: rejeitado, lead permanece na etapa original', async () => {
     await asOrg(ORG, () => ensureDefaultPipelines(ORG));
-    const lead = await seedLead();
+    const lead = await seedLead('Nova_Oportunidade', 'Negocio');
     const wonStage = await asOrg(ORG, () =>
       prisma.crmPipelineStage.findFirstOrThrow({
         where: { pipeline: { organizationId: ORG }, code: 'ganho' },
@@ -207,7 +220,7 @@ describe('CYC-007 — PrismaCrm360Repository.updateLeadStage (módulo CRM360)', 
 
   it('mover para uma etapa que NÃO é "Negócios Ganhos" nunca aciona o gate', async () => {
     await asOrg(ORG, () => ensureDefaultPipelines(ORG));
-    const lead = await seedLead();
+    const lead = await seedLead('Nova_Oportunidade', 'Negocio');
     const openStage = await asOrg(ORG, () =>
       prisma.crmPipelineStage.findFirstOrThrow({
         where: { pipeline: { organizationId: ORG }, code: 'nova-oportunidade' },

@@ -39,10 +39,16 @@ function buildCrmApp(): Express {
   return app;
 }
 
-async function createLead(organizationId: string): Promise<{ id: string }> {
+async function createLead(
+  organizationId: string,
+  overrides: Record<string, unknown> = {},
+): Promise<{ id: string }> {
   return withTenant(
     organizationId,
-    () => prisma.lead.create({ data: LeadFactory.build() }) as unknown as Promise<{ id: string }>,
+    () =>
+      prisma.lead.create({
+        data: { ...LeadFactory.build(), ...overrides },
+      }) as unknown as Promise<{ id: string }>,
   );
 }
 
@@ -97,12 +103,18 @@ describe('RBAC ponta-a-ponta — operações do CRM (Etapa 02)', () => {
   }, 30_000);
 
   afterAll(async () => {
-    await withRlsBypass(async () => {
-      await prisma.lead.deleteMany({ where: { organizationId: { in: createdOrgIds } } });
-      await prisma.crmPipelineStage.deleteMany({
-        where: { pipeline: { organizationId: { in: createdOrgIds } } },
+    for (const orgId of createdOrgIds) {
+      await withTenant(orgId, async () => {
+        await prisma.leadFieldChange.deleteMany({ where: { organizationId: orgId } });
+        await prisma.leadStageHistory.deleteMany({ where: { organizationId: orgId } });
+        await prisma.lead.deleteMany({ where: { organizationId: orgId } });
+        await prisma.crmPipelineStage.deleteMany({
+          where: { pipeline: { organizationId: orgId } },
+        });
+        await prisma.crmPipeline.deleteMany({ where: { organizationId: orgId } });
       });
-      await prisma.crmPipeline.deleteMany({ where: { organizationId: { in: createdOrgIds } } });
+    }
+    await withRlsBypass(async () => {
       await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
       await prisma.organization.deleteMany({ where: { id: { in: createdOrgIds } } });
     });
@@ -110,7 +122,7 @@ describe('RBAC ponta-a-ponta — operações do CRM (Etapa 02)', () => {
 
   describe('PUT /api/crm/records/:id/stage (mover lead entre estágios)', () => {
     it('SDR (writeRoles) no próprio tenant: move de verdade (200)', async () => {
-      const lead = await createLead(vendedorA.organizationId);
+      const lead = await createLead(vendedorA.organizationId, { funnel: 'Negocio' });
       const stageId = await firstDealStageId(vendedorA.organizationId);
 
       const res = await request(app)

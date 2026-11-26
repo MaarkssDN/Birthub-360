@@ -109,8 +109,8 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  await withRlsBypass(async () => {
-    for (const orgId of [ORG, ORG_OTHER]) {
+  for (const orgId of [ORG, ORG_OTHER]) {
+    await asOrg(orgId, async () => {
       await prisma.dealClosureEvent.deleteMany({ where: { organizationId: orgId } });
       await prisma.leadFieldChange.deleteMany({ where: { organizationId: orgId } });
       await prisma.leadStageHistory.deleteMany({ where: { organizationId: orgId } });
@@ -120,19 +120,23 @@ afterEach(async () => {
       await prisma.crmPipeline.deleteMany({
         where: { organizationId: orgId, isDefault: false },
       });
-    }
-  });
+    });
+  }
 });
 
 afterAll(async () => {
-  await withRlsBypass(async () => {
-    for (const orgId of [ORG, ORG_OTHER]) {
+  for (const orgId of [ORG, ORG_OTHER]) {
+    await asOrg(orgId, async () => {
       await prisma.dealClosureEvent.deleteMany({ where: { organizationId: orgId } });
       await prisma.leadFieldChange.deleteMany({ where: { organizationId: orgId } });
       await prisma.leadStageHistory.deleteMany({ where: { organizationId: orgId } });
       await prisma.note.deleteMany({ where: { lead: { organizationId: orgId } } });
       await prisma.lead.deleteMany({ where: { organizationId: orgId } });
       await prisma.crmPipeline.deleteMany({ where: { organizationId: orgId } });
+    });
+  }
+  await withRlsBypass(async () => {
+    for (const orgId of [ORG, ORG_OTHER]) {
       await prisma.organization.deleteMany({ where: { id: orgId } });
     }
   });
@@ -282,22 +286,21 @@ describe('CRM360 — updateLeadStage (PUT /api/crm/records/:id/stage)', () => {
     expect(open[0].stageName).toBe('Etapa Custom Qualificada');
   });
 
-  it('cross-entity: mover para etapa do funil de Leads muda o funnel para Lead (contrato: entity da etapa manda)', async () => {
+  it('cross-entity: rejeita (400) mover Negócio para etapa do funil de Leads (POS3-42)', async () => {
     const lead = await seedDealLead(ORG);
     const leadStage = await stageByCode(ORG, 'qualificacao-sdr', 'Lead');
 
-    await asOrg(ORG, () =>
-      crm360Repository.updateLeadStage(ORG, lead.id, leadStage.id, undefined, 'u'),
-    );
+    await expect(
+      asOrg(ORG, () =>
+        crm360Repository.updateLeadStage(ORG, lead.id, leadStage.id, undefined, 'u'),
+      ),
+    ).rejects.toThrow(/Transição de estágio inválida/);
 
     const persisted = await asOrg(ORG, () =>
       prisma.lead.findUniqueOrThrow({ where: { id: lead.id } }),
     );
-    expect(persisted.funnel).toBe(LeadFunnel.Lead);
-    expect(persisted.pipelineId).toBe(leadStage.pipelineId);
-    expect(persisted.pipelineStageId).toBe(leadStage.id);
-    expect(persisted.status).toBe(LeadStatus.Qualificacao_SDR);
-    expect(persisted.closedAt).toBeNull();
+    expect(persisted.funnel).toBe(LeadFunnel.Negocio);
+    expect(persisted.pipelineStageId).toBe(lead.pipelineStageId);
   });
 
   it('etapa de perda fecha o negócio (closedAt) e reabertura limpa closedAt', async () => {

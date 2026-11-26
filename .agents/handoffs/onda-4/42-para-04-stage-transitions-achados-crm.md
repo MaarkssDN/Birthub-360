@@ -3,7 +3,7 @@
 De: Agente 42 — Lívia (Pipelines, Deals e Estágios, Squad 40)
 Para: Agente 04 — CRM e BI
 Onda: 4 (continuação do handoff `onda-3/42-para-04-kanban-transicoes-sem-maquina-de-estados.md`)
-Status: aberto
+Status: resolvido (Achado 1 alinhado em `tests/integration/rbac-e2e-crm-operations.test.ts`, `dealClosureGate.test.ts` e `crm-stage-transitions.test.ts` na Onda 8 — `integracao/onda-8`, 2026-11-26)
 Prioridade: alto
 Bloqueador-ref: nenhum
 Sprint destino: a definir pelo coordenador
