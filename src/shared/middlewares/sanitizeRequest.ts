@@ -31,18 +31,42 @@ export function sanitizeValue<T>(val: T): T {
   return val;
 }
 
+function sanitizeInPlace(target: Record<string, unknown>): void {
+  for (const [k, v] of Object.entries(target)) {
+    if (FORBIDDEN_KEYS.has(k)) {
+      delete target[k];
+    } else {
+      target[k] = sanitizeValue(v);
+    }
+  }
+}
+
 /**
  * Defensive Middleware for Prototype Pollution and String Poisoning Prevention
  */
 export const sanitizeRequest = (req: Request, _res: Response, next: NextFunction): void => {
   if (req.body && typeof req.body === 'object') {
-    req.body = sanitizeValue(req.body);
+    try {
+      req.body = sanitizeValue(req.body);
+    } catch {
+      sanitizeInPlace(req.body as Record<string, unknown>);
+    }
   }
   if (req.query && typeof req.query === 'object') {
-    req.query = sanitizeValue(req.query) as any;
+    try {
+      req.query = sanitizeValue(req.query) as any;
+    } catch {
+      // In Express / Node.js IncomingMessage, req.query is getter-only.
+      // Modifying in-place prevents TypeError: Cannot set property query of #<IncomingMessage> which has only a getter
+      sanitizeInPlace(req.query as Record<string, unknown>);
+    }
   }
   if (req.params && typeof req.params === 'object') {
-    req.params = sanitizeValue(req.params) as any;
+    try {
+      req.params = sanitizeValue(req.params) as any;
+    } catch {
+      sanitizeInPlace(req.params as Record<string, unknown>);
+    }
   }
   next();
 };

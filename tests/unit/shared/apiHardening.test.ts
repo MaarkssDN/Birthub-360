@@ -86,6 +86,25 @@ describe('API Hardening & Defensive Middlewares (Fase 2.3)', () => {
       expect(req.query.search).toBe('queryattack');
       expect(req.params.id).toBe('clean-id');
     });
+
+    it('handles getter-only req.query gracefully without throwing', () => {
+      const queryObj: any = { search: 'query\0attack', evil: 'malicious\0param' };
+      const req: any = {};
+      Object.defineProperty(req, 'query', {
+        get() {
+          return queryObj;
+        },
+        enumerable: true,
+        configurable: true,
+      });
+      const res: any = {};
+      const next = vi.fn();
+
+      expect(() => sanitizeRequest(req, res, next)).not.toThrow();
+      expect(next).toHaveBeenCalledWith();
+      expect(req.query.search).toBe('queryattack');
+      expect(req.query.evil).toBe('maliciousparam');
+    });
   });
 
   describe('TenantRateLimiter', () => {
