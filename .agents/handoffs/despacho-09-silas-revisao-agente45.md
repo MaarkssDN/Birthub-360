@@ -42,36 +42,72 @@ foi criada.
 
 ## 3. O que foi implementado (diff da branch de recuperação)
 
+> **Atualização pós-reprovação do Silas (B1):** o parecer reprovou o uso de
+> `prisma.$transaction` (array) em `create()`/`update()` — viola a regra
+> estática `no-prisma-tx-escape` (severity error) e o baseline congelado.
+> Correção aplicada no commit `f6a12560b1`: ambas as escritas migraram para
+> `runInTransaction(fn, { organizationId })` de `src/lib/prisma.ts` (mesmo
+> padrão de `publicLead.service.ts`), que executa as operações no tx real com
+> `app.current_tenant_id` setado. Semântica preservada: timeline só quando o
+> status muda; automação "Atividade concluída" continua best-effort pós-commit
+> com `.catch(logger.error)`; validações/pre-checks do `update()` seguem fora
+> da transação.
+
 1. `src/features/activities/services/activity.service.ts`
-   - `create()`: `activity.create` + `timelineEvent.create` agora dentro de
-     `prisma.$transaction([...])` (mesmo padrão do `PrismaActivityRepository`).
-   - `update()`: quando `data.status` muda, `activity.update` +
-     `timelineEvent.create` na mesma `$transaction`; caso contrário update simples.
+   - `create()`: `tx.activity.create` + `tx.timelineEvent.create` dentro de
+     `runInTransaction(..., { organizationId })`.
+   - `update()`: `tx.activity.update` + `tx.timelineEvent.create` (só quando
+     `data.status` muda) na mesma `runInTransaction`; automação best-effort
+     mantida fora/após o commit.
+   - `findAll()` mantém o `$transaction` array-form legado já coberto pelo
+     baseline (`biome-ignore` + entrada em `no-prisma-tx-escape.baseline.json`).
 2. `tests/unit/features/activities/services/activity.service.test.ts`
-   - Novo teste: create persiste Activity+TimelineEvent via `$transaction`.
-   - Novo teste de regressão: data date-only `'2026-11-23'` → `2026-11-23T03:00:00.000Z`
-     (meia-noite America/Sao_Paulo em UTC).
+   - Mock de `@/lib/prisma` passou a exportar `runInTransaction` (executa o
+     callback com um tx que delega aos mesmos mocks de model).
+   - Asserts atualizados: `create` e `update` verificam chamada de
+     `runInTransaction` com `{ organizationId }` e as duas escritas dentro do
+     tx (cobre R2 do parecer — update() agora tem assert direto de transação).
 3. `tests/unit/features/automation-triggers.test.ts`
-   - Mock do prisma ganhou `$transaction: vi.fn((ops) => Promise.all(ops))`
-     (necessário porque `update()` passou a usá-lo).
-4. Documentação da branch original portada (relatório round-2 + status do handoff).
+   - Mesmo ajuste de mock (`runInTransaction` no lugar do `$transaction`
+     array-form, que não é mais usado por `update()`).
+4. `src/features/activities/__tests__/activityTenantAndDate.test.ts`
+   - Mock de `../../../lib/prisma.js` passou a exportar `runInTransaction`
+     (necessário: o teste chama `activityService.create` do serviço legado).
+5. Documentação da branch original portada (relatório round-2 + status do handoff).
 
 ## 4. Validação
 
-- `npx tsc --noEmit`: pendente de execução (node_modules local incompleto —
-  ver §5).
-- `vitest run -c vitest.unit.config.ts activity.service.test.ts automation-triggers.test.ts`:
-  **BLOQUEADO POR AMBIENTE** — o `node_modules` compartilhado do clone principal
-  estava incompleto (jsdom ausente) e uma tentativa de `npm install` expôs rede
-  com latência de ~30 min por packument. Sem jsdom, o worker jsdom do vitest não
-  sobe; os testes-alvo são lógica pura e devem rodar em CI.
+Re-executada após a correção do B1 (commit `f6a12560b1`), neste worktree:
+
+- `npx biome lint` nos arquivos alterados (`activity.service.ts`,
+  `activity.service.test.ts`, `automation-triggers.test.ts`,
+  `activityTenantAndDate.test.ts`): **LIMPO** — zero diagnósticos,
+  nenhum `no-prisma-tx-escape`.
+- `npx tsc --noEmit`: **executado** — 2 erros, ambos em arquivos NÃO
+  alterados e pré-existentes/ambientais:
+  `src/features/intelligence/services/swarmAudit.service.ts(5,38)`
+  (`swarmAuditLog` ausente no PrismaClient — client Prisma desatualizado no
+  node_modules) e `src/lib/auth/cookie-security.ts(20,3)` (tipos de env).
+  Nenhum erro novo nos arquivos desta correção.
+- `npx vitest run -c vitest.unit.config.ts tests/unit/features/activities/services/activity.service.test.ts tests/unit/features/automation-triggers.test.ts`:
+  **15/15 PASS** (11 + 4).
+- `npx vitest run -c vitest.unit.config.ts src/features/activities/__tests__/activityTenantAndDate.test.ts`:
+  **9/9 PASS**.
+- `npx vitest run -c vitest.unit.config.ts tests/unit/architecture/prisma-tx-escape-baseline.test.ts`:
+  **13/14 PASS**. Todos os asserts do baseline estático passaram
+  ("nenhum uso suprimido fora do baseline", "paridade com o .grit", "cada
+  supressão cobre exatamente 1 uso"). A única falha é o fixture S3 do Biome:
+  `node_modules/@biomejs/biome` está em **2.5.14** mas o `package-lock.json`
+  exige **2.6.8** — **BLOQUEADO POR AMBIENTE** (node_modules divergente do
+  lockfile; o teste aborta no assert de versão antes de qualquer lint).
+  Não é regressão da correção.
 - Testes de integração: **BLOQUEADOS POR AMBIENTE** (Docker daemon offline) —
   executar no CI.
 - Incidente ambiental registrado: durante a reparação do `node_modules`, 95
   pacotes foram restaurados a partir de `C:\Github_ORIGEM_TEMP_MIGRACAO` (cópia
   pré-migração intacta). Lista em `_backups/saneamento-20261124/reports/nm-missing.txt`.
-  **Ação pendente:** validar `npm install`/`npm ci` completo quando a rede
-  permitir, pois o node_modules permanece parcialmente divergente do lockfile.
+  **Ação pendente:** `npm ci` para alinhar node_modules ao lockfile (Biome
+  2.6.8) quando a rede permitir — o teste S3 do baseline só passará após isso.
 
 ## 5. Itens que NÃO foram portados (decisão registrada)
 
@@ -87,13 +123,18 @@ foi criada.
 
 1. Verificar integridade do delta (§2–§3) — nenhuma duplicação de regra de datas.
 2. Revisar a decisão de NÃO portar `?owner=` (alinhar com produto/segurança).
-3. Emitir parecer em `.agents/reviews/` quando os testes rodarem no CI.
+3. **Re-revisão do bloqueio B1:** a correção do `prisma.$transaction` para
+   `runInTransaction` está no commit `f6a12560b1` (§3/§4). Aguardando novo
+   parecer em `.agents/reviews/`; a única pendência ambiental é o fixture S3
+   do baseline (Biome 2.5.14 instalado vs 2.6.8 no lockfile), que exige
+   `npm ci` — não relacionado ao código.
 4. Confirmar que o serviço legado `activity.service.ts` ainda é o caminho
    ativo (se estiver morto, o delta pode ser descartado sem custo).
 
 ## 7. SHA e rastreabilidade
 
 - Commit de recuperação: `65440f69b3` (branch `recovery/agente-45-crm-agenda-20261125`, local — sem push)
+- Commit da correção B1 (runInTransaction): `f6a12560b1` (mesma branch, local — sem push)
 - Branch original: `agente/45-crm-agenda-onda3` @ `2bf6ffe312aa390da8e36112c964f0ae8318619f`
 - Bundle de preservação: `_backups/saneamento-20261124/birthub360-cloneC-unpushed-20261124.bundle`
   (restore-test OK — 152 refs / 6.814 commits)
