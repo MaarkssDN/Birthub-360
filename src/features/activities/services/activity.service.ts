@@ -9,7 +9,7 @@ import {
   toPrismaActivityType,
 } from '../../../lib/enumMap.js';
 import { logger } from '../../../lib/logger.js';
-import { prisma } from '../../../lib/prisma.js';
+import { prisma, runInTransaction } from '../../../lib/prisma.js';
 import { type ActivityStatus, type ActivityType, activitySchema } from '../../../lib/zod.js';
 import { automationEngine } from '../../automations/automation.engine.js';
 import { civilDayRangeUtc, parseActivityDate } from '../domain/activityDate.js';
@@ -133,30 +133,35 @@ export class ActivityService {
     // Mesmo guard do repositório: leadId cross-tenant/soft-deletado não pode ser gravado.
     await assertActivityLeadInTenant(organizationId, validated.leadId);
     const activityDate = parseActivityDate(validated.date);
-    // Activity + TimelineEvent na mesma $transaction (padrao do PrismaActivityRepository):
-    // antes eram awaits soltos — se o timeline falhasse, a Activity ficava gravada sem evento.
-    const [activity] = await prisma.$transaction([
-      prisma.activity.create({
-        data: {
-          ...validated,
-          type: toPrismaActivityType(
-            validated.type,
-          ) as unknown as Prisma.ActivityCreateInput['type'],
-          status: toPrismaActivityStatus(
-            validated.status,
-          ) as unknown as Prisma.ActivityCreateInput['status'],
-          organizationId,
-          date: activityDate,
-        },
-      }),
-      prisma.timelineEvent.create({
-        data: {
-          type: 'activity',
-          description: `Atividade '${validated.type}' agendada para ${activityDate.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`,
-          leadId: validated.leadId,
-        },
-      }),
-    ]);
+    // Activity + TimelineEvent na mesma transação (runInTransaction — parecer 15 #40 L1, B1 do
+    // despacho-09): antes eram awaits soltos — se o timeline falhasse, a Activity ficava gravada
+    // sem evento. Sem `prisma.$transaction` no client global (escapa do tx/RLS).
+    const activity = await runInTransaction(
+      async (tx) => {
+        const created = await tx.activity.create({
+          data: {
+            ...validated,
+            type: toPrismaActivityType(
+              validated.type,
+            ) as unknown as Prisma.ActivityCreateInput['type'],
+            status: toPrismaActivityStatus(
+              validated.status,
+            ) as unknown as Prisma.ActivityCreateInput['status'],
+            organizationId,
+            date: activityDate,
+          },
+        });
+        await tx.timelineEvent.create({
+          data: {
+            type: 'activity',
+            description: `Atividade '${validated.type}' agendada para ${activityDate.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`,
+            leadId: validated.leadId,
+          },
+        });
+        return created;
+      },
+      { organizationId },
+    );
     return serializeActivity(activity);
   }
 
@@ -183,29 +188,28 @@ export class ActivityService {
     // organizationId também no `where` do update em si (mesmo padrão de PrismaLeadRepository)
     // — hardening, não corrige falha explorável (pré-check acima + RLS já bloqueiam).
     const statusChanged = !!data.status && updateData.status !== currentActivity.status;
-    // Update + TimelineEvent (quando o status muda) na mesma $transaction — antes o update
-    // ja estava gravado quando o timeline falhava, deixando status novo sem evento.
-    const transactionOps: Prisma.PrismaPromise<unknown>[] = [
-      prisma.activity.update({
-        where: { id, organizationId },
-        data: updateData,
-      }),
-    ];
-    if (statusChanged) {
-      transactionOps.push(
-        prisma.timelineEvent.create({
-          data: {
-            type: 'activity',
-            description: `Status da atividade '${fromPrismaActivityType(currentActivity.type)}' alterado para '${data.status}'`,
-            leadId: currentActivity.leadId,
-          },
-        }),
-      );
-    }
-    const [activity] = (await prisma.$transaction(transactionOps)) as [
-      Awaited<ReturnType<typeof prisma.activity.update>>,
-      ...unknown[],
-    ];
+    // Update + TimelineEvent (quando o status muda) na mesma transação (runInTransaction — B1 do
+    // despacho-09). Antes o update ja estava gravado quando o timeline falhava, deixando status
+    // novo sem evento. `prisma.$transaction` no client global é proibido (escapa do tx/RLS).
+    const activity = await runInTransaction(
+      async (tx) => {
+        const updated = await tx.activity.update({
+          where: { id, organizationId },
+          data: updateData,
+        });
+        if (statusChanged) {
+          await tx.timelineEvent.create({
+            data: {
+              type: 'activity',
+              description: `Status da atividade '${fromPrismaActivityType(currentActivity.type)}' alterado para '${data.status}'`,
+              leadId: currentActivity.leadId,
+            },
+          });
+        }
+        return updated;
+      },
+      { organizationId },
+    );
 
     if (statusChanged) {
 

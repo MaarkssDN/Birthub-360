@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { activityService } from '@/features/activities/services/activity.service';
-import { prisma } from '@/lib/prisma';
+import { prisma, runInTransaction } from '@/lib/prisma';
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
+vi.mock('@/lib/prisma', () => {
+  const prismaMock = {
     activity: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
@@ -20,8 +20,18 @@ vi.mock('@/lib/prisma', () => ({
     automation: { findMany: vi.fn().mockResolvedValue([]) },
     // assertActivityLeadInTenant (Agente 41, ONDA3) valida leadId contra organizationId.
     lead: { findFirst: vi.fn() },
-  },
-}));
+  };
+  return {
+    prisma: prismaMock,
+    // create()/update() usam runInTransaction (B1 do despacho-09, parecer 15 #40 L1): o mock
+    // executa o callback com um tx que delega aos mesmos mocks de model — os asserts em
+    // prisma.activity.*/prisma.timelineEvent.* continuam cobrindo as escritas "dentro do tx".
+    runInTransaction: vi.fn(
+      (fn: (tx: { activity: unknown; timelineEvent: unknown }) => unknown) =>
+        fn({ activity: prismaMock.activity, timelineEvent: prismaMock.timelineEvent }),
+    ),
+  };
+});
 
 describe('ActivityService', () => {
   beforeEach(() => {
@@ -104,9 +114,11 @@ describe('ActivityService', () => {
     };
     vi.mocked(prisma.activity.create).mockResolvedValue(mockActivity as never);
     const result = await activityService.create('test-org-id', input);
-    // Activity + TimelineEvent vão na MESMA $transaction — antes eram awaits soltos e uma
-    // falha no timeline deixava a Activity gravada sem evento (estado inconsistente).
-    expect(prisma.$transaction).toHaveBeenCalled();
+    // Activity + TimelineEvent vão na MESMA transação via runInTransaction (B1 do despacho-09) —
+    // antes eram awaits soltos e uma falha no timeline deixava a Activity gravada sem evento.
+    expect(runInTransaction).toHaveBeenCalledWith(expect.any(Function), {
+      organizationId: 'test-org-id',
+    });
     expect(prisma.activity.create).toHaveBeenCalled();
     expect(prisma.timelineEvent.create).toHaveBeenCalled();
     expect(result).toEqual(mockActivity);
@@ -167,6 +179,11 @@ describe('ActivityService', () => {
 
     const result = await activityService.update('test-org-id', '1', {
       status: 'Concluída' as const,
+    });
+    // R2 do parecer Silas: assert direto de que update executa Activity.update +
+    // TimelineEvent.create DENTRO de runInTransaction (mesmo tx), não em promises soltas.
+    expect(runInTransaction).toHaveBeenCalledWith(expect.any(Function), {
+      organizationId: 'test-org-id',
     });
     expect(prisma.activity.update).toHaveBeenCalled();
     expect(prisma.timelineEvent.create).toHaveBeenCalled();

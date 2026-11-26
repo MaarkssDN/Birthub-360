@@ -11,15 +11,23 @@ vi.mock('@/features/automations/automation.engine', () => ({
   automationEngine: { handle: (e: unknown) => handleMock(e) },
 }));
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
+vi.mock('@/lib/prisma', () => {
+  const prismaMock = {
     activity: { findFirst: vi.fn(), update: vi.fn() },
     timelineEvent: { create: vi.fn() },
-    // update() passou a gravar Activity + TimelineEvent na mesma $transaction
-    // (padrao do repositorio) — o mock resolve as ops como Promise.all.
     $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
-  },
-}));
+  };
+  return {
+    prisma: prismaMock,
+    // update() grava Activity.update + TimelineEvent.create na mesma transação via
+    // runInTransaction (B1 do despacho-09) — o mock executa o callback com um tx que
+    // delega aos mesmos mocks de model.
+    runInTransaction: vi.fn(
+      (fn: (tx: { activity: unknown; timelineEvent: unknown }) => unknown) =>
+        fn({ activity: prismaMock.activity, timelineEvent: prismaMock.timelineEvent }),
+    ),
+  };
+});
 
 import { prisma } from '@/lib/prisma';
 import { activityService } from '@/features/activities/services/activity.service';
