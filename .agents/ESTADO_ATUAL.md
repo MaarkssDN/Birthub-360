@@ -1,15 +1,19 @@
 # ESTADO DA ONDA ATUAL — BIRTH HUB 360
-*Última atualização: 2026-11-20 11:28:00 BRT*
-*Atualizado por: Agente 00 (Astra) & Agente 09 (Silas)*
+*Última atualização: 2026-11-27 10:08:00 BRT*
+*Atualizado por: Agente 00 (Astra), Agente 01 (Ória) & Agente 09 (Silas)*
 
 > **Atenção Runtimes:** Consulte este ficheiro para obter o contexto de execução atual sem necessidade de varrer os relatórios da pasta `.agents/runs/`.
 
 ## 1. Contexto da Onda
-- **Onda Ativa:** Ondas 1 a 5 — Resolução Integral das 100 Dívidas Técnicas (100 Agentes)
-- **Fase Atual:** `GATE_VERDE`
-- **Branch de Integração:** `integracao/onda-3`
-- **Objetivo Principal:** Conclusão integral e validação automatizada dos 100 itens de dívida técnica (Ondas 1, 2, 3, 4 e 5) com parecer `APROVADO` do Agente 09 (Silas).
-- **Checklist Mestre da Onda:** `.agents/audits/technical-debt/2026-11-19/CHECKLIST_RESOLUCAO_ONDAS.md`
+- **Onda Ativa:** Onda 8 — Saneamento Pós-Onda 7 e Passagem ao Squad Git (`GIT` / `AUD`)
+- **Fase Atual:** `HANDOFF_SQUAD_GIT_HOMOLOGACAO_NUVEM` (`NO-GO` para produção mantido até aprovação integral na esteira remota)
+- **Branch Candidata Oficial do Saneamento Pós-Onda 7:** `integracao/onda-8`
+- **Ancestralidade Preservada:**
+  - Base `origin/main` (Pós-PR #544): `14656580bf9817fb426245aef560f1f43429312e`
+  - Commit de Código Auditado (Onda 8): `e6f315b198b8e103b2f3aea29296b62d7a9ccda3`
+  - Commit do Parecer Independente (Agente 09 — Silas): `9c91977e962f4721212edb6f16976b4afbba1032`
+- **Objetivo Principal:** Preservação da candidata `integracao/onda-8` (com incorporação comprovada dos PRs #545 e #546, saneamento dos 9 testes de integração CRM/RLS e 28 testes E2E, opt-in seguro de feature flags V2 com cobertura unitária e E2E V1/V2, e resiliência SSR/Storage bloqueado) e entrega do Plano de Integração e Matriz de Rastreabilidade ao Squad Git (`.agents/handoffs/onda-8/00-para-squad-git-plano-integracao-onda8-20261127.md`).
+- **Checklist Mestre da Onda:** `.agents/handoffs/onda-8/00-para-squad-git-plano-integracao-onda8-20261127.md`
 
 ## 2. Esquadrões (Squads) Concluídos (100/100 Agentes)
 - **Squad 00** · Comando Global, QA, LGPD e Auditoria (`00` a `09`) — **100% CONCLUÍDA**

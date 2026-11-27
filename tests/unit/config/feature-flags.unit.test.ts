@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DESIGN_V2_FLAGS,
   disableAllDesignV2,
@@ -8,16 +8,21 @@ import {
   toggleDesignV2Flag,
 } from '../../../src/config/feature-flags';
 
-describe('DESIGN_V2_FLAGS — governança estritamente opt-in', () => {
+describe('DESIGN_V2_FLAGS — governança estritamente opt-in (DEV, TEST, PROD, SSR e Storage bloqueado)', () => {
   beforeEach(() => {
-    localStorage.clear();
+    if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.clear === 'function') {
+      localStorage.clear();
+    }
   });
 
   afterEach(() => {
-    localStorage.clear();
+    vi.restoreAllMocks();
+    if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.clear === 'function') {
+      localStorage.clear();
+    }
   });
 
-  it('retorna false por padrão para todas as flags quando localStorage está vazio (inclusive em DEV/TEST)', () => {
+  it('retorna false por padrão para todas as 10 flags quando localStorage está vazio (inclusive em DEV/TEST)', () => {
     for (const flag of Object.values(DESIGN_V2_FLAGS)) {
       expect(isDesignV2Enabled(flag)).toBe(false);
     }
@@ -44,5 +49,34 @@ describe('DESIGN_V2_FLAGS — governança estritamente opt-in', () => {
     for (const flag of Object.values(DESIGN_V2_FLAGS)) {
       expect(isDesignV2Enabled(flag)).toBe(false);
     }
+  });
+
+  it('retorna false com segurança em SSR (window ou localStorage indefinidos) sem lançar erro', () => {
+    const originalWindow = globalThis.window;
+    try {
+      // Simula ambiente SSR onde window não está definido
+      vi.stubGlobal('window', undefined);
+      expect(isDesignV2Enabled(DESIGN_V2_FLAGS.NEW_LANDING)).toBe(false);
+      expect(() => setDesignV2Flag(DESIGN_V2_FLAGS.NEW_LANDING, true)).not.toThrow();
+      expect(() => enableAllDesignV2()).not.toThrow();
+      expect(() => disableAllDesignV2()).not.toThrow();
+    } finally {
+      vi.stubGlobal('window', originalWindow);
+    }
+  });
+
+  it('retorna false (fail-closed) quando o navegador bloqueia Web Storage (SecurityError / modo privado restrito)', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('QuotaExceededError or SecurityError', 'SecurityError');
+    });
+
+    for (const flag of Object.values(DESIGN_V2_FLAGS)) {
+      expect(isDesignV2Enabled(flag)).toBe(false);
+    }
+    expect(() => setDesignV2Flag(DESIGN_V2_FLAGS.NEW_LANDING, true)).not.toThrow();
+    expect(() => toggleDesignV2Flag(DESIGN_V2_FLAGS.NEW_LANDING)).not.toThrow();
   });
 });

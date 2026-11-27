@@ -35,12 +35,16 @@ export type DesignV2Flag = (typeof DESIGN_V2_FLAGS)[keyof typeof DESIGN_V2_FLAGS
  */
 export function isDesignV2Enabled(flag: DesignV2Flag): boolean {
   // Strictly opt-in across all environments (DEV, TEST, PROD)
-  if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined' || !localStorage) {
     return false;
   }
 
-  const enabled = localStorage.getItem(flag);
-  return enabled === 'true';
+  try {
+    const enabled = localStorage.getItem(flag);
+    return enabled === 'true';
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -49,7 +53,15 @@ export function isDesignV2Enabled(flag: DesignV2Flag): boolean {
  * @param enabled - Whether to enable or disable the flag
  */
 export function setDesignV2Flag(flag: DesignV2Flag, enabled: boolean): void {
-  localStorage.setItem(flag, enabled.toString());
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined' || !localStorage) {
+    return;
+  }
+
+  try {
+    localStorage.setItem(flag, enabled.toString());
+  } catch {
+    // No-op when Web Storage is disabled or blocked by browser privacy policy
+  }
 }
 
 /**

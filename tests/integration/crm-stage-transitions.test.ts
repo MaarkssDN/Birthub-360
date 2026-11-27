@@ -114,6 +114,7 @@ afterEach(async () => {
       await prisma.dealClosureEvent.deleteMany({ where: { organizationId: orgId } });
       await prisma.leadFieldChange.deleteMany({ where: { organizationId: orgId } });
       await prisma.leadStageHistory.deleteMany({ where: { organizationId: orgId } });
+      await prisma.timelineEvent.deleteMany({ where: { lead: { organizationId: orgId } } });
       await prisma.note.deleteMany({ where: { lead: { organizationId: orgId } } });
       await prisma.lead.deleteMany({ where: { organizationId: orgId } });
       // Pipelines customizados criados por testes específicos (o funil padrão fica — é fixture).
@@ -130,6 +131,7 @@ afterAll(async () => {
       await prisma.dealClosureEvent.deleteMany({ where: { organizationId: orgId } });
       await prisma.leadFieldChange.deleteMany({ where: { organizationId: orgId } });
       await prisma.leadStageHistory.deleteMany({ where: { organizationId: orgId } });
+      await prisma.timelineEvent.deleteMany({ where: { lead: { organizationId: orgId } } });
       await prisma.note.deleteMany({ where: { lead: { organizationId: orgId } } });
       await prisma.lead.deleteMany({ where: { organizationId: orgId } });
       await prisma.crmPipeline.deleteMany({ where: { organizationId: orgId } });
@@ -301,6 +303,46 @@ describe('CRM360 — updateLeadStage (PUT /api/crm/records/:id/stage)', () => {
     );
     expect(persisted.funnel).toBe(LeadFunnel.Negocio);
     expect(persisted.pipelineStageId).toBe(lead.pipelineStageId);
+  });
+
+  it('ciclo completo Lead → Conversão (convertLead) → Negócio → rejeição 409 reentrante → avanço no funil de Negócios', async () => {
+    const initialLeadStage = await stageByCode(ORG, 'novo-lead', 'Lead');
+    const dealTargetStage = await stageByCode(ORG, 'proposta-enviada', 'Negocio');
+
+    const rawLead = await asOrg(ORG, () =>
+      prisma.lead.create({
+        data: {
+          organizationId: ORG,
+          funnel: LeadFunnel.Lead,
+          status: LeadStatus.Lead_Recebido,
+          pipelineId: initialLeadStage.pipelineId,
+          pipelineStageId: initialLeadStage.id,
+          title: `Lead Ciclo ${RUN_ID}`,
+        },
+      }),
+    );
+
+    // 1. Tentar mover Lead direto para etapa de Negócio sem convertLead é bloqueado (400)
+    await expect(
+      asOrg(ORG, () =>
+        crm360Repository.updateLeadStage(ORG, rawLead.id, dealTargetStage.id, undefined, 'u'),
+      ),
+    ).rejects.toThrow(/Transição de estágio inválida/);
+
+    // 2. Conversão oficial Lead → Negócio via convertLead
+    const converted = await asOrg(ORG, () => crm360Repository.convertLead(ORG, rawLead.id));
+    expect(converted.funnel).toBe(LeadFunnel.Negocio);
+
+    // 3. Re-conversão de registro já convertido em Negócio é rejeitada com 409 (POS3-42)
+    await expect(
+      asOrg(ORG, () => crm360Repository.convertLead(ORG, rawLead.id)),
+    ).rejects.toThrow(/Apenas registros do funil de Leads podem ser convertidos/);
+
+    // 4. Agora como Negócio, o avanço dentro do pipeline de Negócios sucede normalmente
+    const moved = await asOrg(ORG, () =>
+      crm360Repository.updateLeadStage(ORG, rawLead.id, dealTargetStage.id, undefined, 'u'),
+    );
+    expect((moved as { status: string }).status).toBe('Proposta Enviada');
   });
 
   it('etapa de perda fecha o negócio (closedAt) e reabertura limpa closedAt', async () => {
