@@ -388,8 +388,14 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       });
     }
 
+    const pipelineFilter: Prisma.LeadWhereInput = pipeline
+      ? !pipelineId || pipeline.isDefault
+        ? { OR: [{ pipelineId: pipeline.id }, { pipelineId: null }] }
+        : { pipelineId: pipeline.id }
+      : {};
+
     const leads = await prisma.lead.findMany({
-      where: { organizationId, funnel, ...(pipeline ? { pipelineId: pipeline.id } : {}) },
+      where: { organizationId, funnel, ...pipelineFilter },
       // MEL-16 follow-up (DEM-20261114-003): sem `dealItems` — ver comentário em getDeals.
       include: { company: true, contact: true, pipelineStage: true },
       orderBy: [{ probability: 'desc' }, { updatedAt: 'desc' }],

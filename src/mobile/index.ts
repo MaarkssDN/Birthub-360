@@ -1,11 +1,17 @@
+/**
+ * Mapa de paridade entre capacidades móveis do CRM 360 e os endpoints HTTP reais
+ * montados em `src/bootstrap/routes.ts` e nos routers de domínio (`crm360.routes.ts`,
+ * `lead.routes.ts`, `note.routes.ts`, `activity.routes.ts`, `copilotoIa.routes.ts`,
+ * `notification.routes.ts`). Nenhum caminho usa o prefixo legado inexistente `/api/crm360`.
+ */
 export const CRM360_PARITY_ENDPOINT_MAP = {
-  overview: '/api/crm360/overview',
-  leadDetail: '/api/crm360/leads/:leadId',
-  leadTimeline: '/api/crm360/leads/:leadId/timeline',
-  dealsPipeline: '/api/crm360/deals/pipeline',
-  activitiesFeed: '/api/crm360/activities',
-  customerHealthScore: '/api/crm360/leads/:leadId/health-score',
-  omnichannelInbox: '/api/crm360/inbox',
+  overview: '/api/crm/overview',
+  leadDetail: '/api/leads/:leadId',
+  leadTimeline: '/api/leads/:leadId/notes',
+  dealsPipeline: '/api/crm/pipelines',
+  activitiesFeed: '/api/activities',
+  customerHealthScore: '/api/copiloto-ia/leads/:leadId/deal-health',
+  omnichannelInbox: '/api/notifications',
 } as const;
 
 export type Crm360ParityCapability = keyof typeof CRM360_PARITY_ENDPOINT_MAP;

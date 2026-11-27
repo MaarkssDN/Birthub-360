@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  decodeHtmlEntities,
   detectPiiCategories,
   sanitizeFreeTextVariable,
   sanitizeOutboundMessageBody,
@@ -192,6 +193,82 @@ describe('[67 · Teca] Sanitização de templates e mensagens outbound (LGPD)', 
     it('retorna lista vazia para texto sem PII', () => {
       expect(detectPiiCategories('mensagem comercial comum')).toEqual([]);
       expect(detectPiiCategories('')).toEqual([]);
+    });
+  });
+
+  describe('ACH-03 / C-1 — decodificação de entidades HTML antes da varredura de PII', () => {
+    it('decodeHtmlEntities decodifica entidades decimais, hexadecimais e nomeadas', () => {
+      expect(decodeHtmlEntities('user&#64;example&#46;com')).toBe('user@example.com');
+      expect(decodeHtmlEntities('user&#x40;example&#x2e;com')).toBe('user@example.com');
+      expect(decodeHtmlEntities('user&commat;example&period;com')).toBe('user@example.com');
+      expect(decodeHtmlEntities('123&period;&lt;b&gt;456&lt;&sol;b&gt;&period;789&hyphen;01')).toBe(
+        '123.<b>456</b>.789-01',
+      );
+      expect(decodeHtmlEntities('&lpar;11&rpar;&nbsp;99999&dash;8888')).toBe('(11) 99999-8888');
+    });
+
+    it('redige e-mail ofuscado com &#64;, &#x40; e entidades nomeadas (&commat;, &period;)', () => {
+      const decEmail = sanitizeFreeTextVariable('contato user&#64;example&#46;com');
+      expect(decEmail.cleanValue).toBe('contato [EMAIL_REDACTED]');
+      expect(decEmail.wasRedacted).toBe(true);
+      expect(decEmail.redactedCategories).toContain('email');
+
+      const hexEmail = sanitizeFreeTextVariable('contato user&#x40;example&#x2E;com');
+      expect(hexEmail.cleanValue).toBe('contato [EMAIL_REDACTED]');
+      expect(hexEmail.wasRedacted).toBe(true);
+      expect(hexEmail.redactedCategories).toContain('email');
+
+      const namedEmail = sanitizeFreeTextVariable('contato user&commat;example&period;com');
+      expect(namedEmail.cleanValue).toBe('contato [EMAIL_REDACTED]');
+      expect(namedEmail.redactedCategories).toContain('email');
+    });
+
+    it('redige CPF e telefone ofuscados com entidades decimais/hexadecimais e tags encodadas (&lt;b&gt;)', () => {
+      const obfuscatedCpf = sanitizeFreeTextVariable(
+        'CPF 123&#46;&lt;b&gt;456&lt;/b&gt;&#46;789&#45;01',
+      );
+      expect(obfuscatedCpf.cleanValue).toBe('CPF [CPF_REDACTED]');
+      expect(obfuscatedCpf.wasRedacted).toBe(true);
+      expect(obfuscatedCpf.redactedCategories).toContain('cpf');
+
+      const numericDigitsCpf = sanitizeFreeTextVariable(
+        'CPF &#49;&#50;&#51;.&#52;&#53;&#54;.&#55;&#56;&#57;-&#48;&#49;',
+      );
+      expect(numericDigitsCpf.cleanValue).toBe('CPF [CPF_REDACTED]');
+      expect(numericDigitsCpf.redactedCategories).toContain('cpf');
+
+      const obfuscatedPhone = sanitizeFreeTextVariable(
+        'Ligue &#40;11&#41;&nbsp;99999&#45;8888 ou &plus;55&nbsp;11&nbsp;98888&hyphen;7777',
+      );
+      expect(obfuscatedPhone.cleanValue).not.toContain('99999');
+      expect(obfuscatedPhone.cleanValue).not.toContain('98888');
+      expect(obfuscatedPhone.redactedCategories).toContain('phone');
+    });
+
+    it('sanitizeOutboundMessageBody (stripHtml true e false) e detectPiiCategories detectam PII com entidades HTML', () => {
+      const payload = 'Email user&#64;example&#46;com e CPF 123&period;&lt;b&gt;456&lt;/b&gt;&period;789&#45;01';
+
+      expect(detectPiiCategories(payload)).toEqual(expect.arrayContaining(['email', 'cpf']));
+
+      const stripped = sanitizeOutboundMessageBody(payload, { stripHtml: true });
+      expect(stripped.sanitizedBody).not.toContain('example');
+      expect(stripped.sanitizedBody).not.toContain('123');
+      expect(stripped.redactedPiiCategories).toEqual(expect.arrayContaining(['email', 'cpf']));
+
+      const htmlMode = sanitizeOutboundMessageBody(`<p>${payload}</p>`, { stripHtml: false });
+      expect(htmlMode.sanitizedBody).not.toContain('example');
+      expect(htmlMode.sanitizedBody).not.toContain('123');
+      expect(htmlMode.redactedPiiCategories).toEqual(expect.arrayContaining(['email', 'cpf']));
+    });
+
+    it('bloqueia bypasses avançados: zeros à esquerda (&#0000064;), ausência de ponto-e-vírgula (&#64 / &#x40 / &commat) e caracteres zero-width/soft-hyphen', () => {
+      const zeroPaddedAndNoSemi = sanitizeFreeTextVariable(
+        'contato maria&#0000064empresa&#0046com e CPF 123\u200B.456\u00AD.789\uFEFF-01',
+      );
+      expect(zeroPaddedAndNoSemi.cleanValue).toBe('contato [EMAIL_REDACTED] e CPF [CPF_REDACTED]');
+      expect(zeroPaddedAndNoSemi.redactedCategories).toEqual(
+        expect.arrayContaining(['email', 'cpf']),
+      );
     });
   });
 });

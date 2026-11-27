@@ -28,8 +28,18 @@ export function useCrmBoardUrlParams({
       SoundFX.play('navigate');
       clearSelection();
       // remove `lead` junto — evita manter aberto o drawer de um lead que já não está no funil
-      // visível (mesmo comportamento de antes, agora expresso na URL em vez de em state local).
-      setSearchParams(next === 'Lead' ? {} : { funnel: next }, { replace: true });
+      // visível (mesmo comportamento de antes, agora expresso na URL em vez de em state local),
+      // preservando os demais filtros ativos (`owner`, `q`, `enrichment`, `temp`).
+      setSearchParams(
+        (prev) => {
+          const nextParams = new URLSearchParams(prev);
+          nextParams.delete('lead');
+          if (next === 'Lead') nextParams.delete('funnel');
+          else nextParams.set('funnel', next);
+          return nextParams;
+        },
+        { replace: true },
+      );
     },
     [funnelProp, setSearchParams, clearSelection],
   );

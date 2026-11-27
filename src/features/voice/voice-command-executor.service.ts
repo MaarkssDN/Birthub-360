@@ -1,4 +1,4 @@
-import { AuditService, type AuditAction } from '../../lib/audit/audit.service.js';
+import { type AuditAction, AuditService } from '../../lib/audit/audit.service.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
 import { recordOptOut } from '../integrations/birth-voice/callSuppression.service.js';
@@ -340,14 +340,98 @@ export class VoiceCommandExecutorService {
   private async handleTransferCall(
     command: VoiceCommandRequest,
   ): Promise<VoiceCommandExecutionResult> {
-    const targetExtension = (command.parameters.targetExtension as string) || '100';
+    const { organizationId, leadId, parameters } = command;
+    const dealId = (parameters.dealId as string | undefined) || undefined;
+    const effectiveLeadId = leadId || (parameters.leadId as string | undefined) || dealId;
+
+    if (!organizationId?.trim()) {
+      return {
+        commandId: command.id,
+        type: 'TRANSFER_CALL',
+        executed: false,
+        verified: false,
+        message: 'Organization ID obrigatório para registrar transferência de chamada.',
+        error: 'MISSING_ORGANIZATION_ID',
+      };
+    }
+
+    if (!effectiveLeadId) {
+      return {
+        commandId: command.id,
+        type: 'TRANSFER_CALL',
+        executed: false,
+        verified: false,
+        message: 'Lead ID ou Deal ID obrigatório para registrar transferência de chamada.',
+        error: 'MISSING_LEAD_ID',
+      };
+    }
+
+    const targetExtension = (parameters.targetExtension as string) || '100';
+    const sipTransferConfirmed = parameters.sipTransferConfirmed === true;
+    const sipTransferId =
+      typeof parameters.sipTransferId === 'string' && parameters.sipTransferId.trim().length > 0
+        ? parameters.sipTransferId.trim()
+        : undefined;
+
+    const activity = await prisma.activity.create({
+      data: {
+        organizationId,
+        leadId: effectiveLeadId,
+        type: 'call' as never,
+        status: (sipTransferConfirmed ? 'Concluida' : 'Pendente') as never,
+        owner: 'SDR de Voz com IA',
+        date: new Date(),
+        observations: `${
+          sipTransferConfirmed
+            ? `Transferência de chamada executada para o ramal ${targetExtension} [sipTransferId: ${sipTransferId ?? 'verified'}].`
+            : `Solicitação de transferência de chamada registrada para o ramal ${targetExtension} (aguardando execução física SIP/3CX REFER).`
+        }${dealId ? ` [dealId: ${dealId}]` : ''}\n[voice-command-id: ${command.id}]`,
+      },
+    });
+
+    if (!activity?.id) {
+      return {
+        commandId: command.id,
+        type: 'TRANSFER_CALL',
+        executed: false,
+        verified: false,
+        message: 'Falha ao persistir registro de transferência de chamada.',
+        error: 'PERSISTENCE_FAILED',
+      };
+    }
+
+    if (!sipTransferConfirmed) {
+      return {
+        commandId: command.id,
+        type: 'TRANSFER_CALL',
+        executed: false,
+        verified: false,
+        message: `Solicitação de transferência para o ramal ${targetExtension} registrada na atividade ${activity.id}, porém a transferência telefônica física (SIP REFER / 3CX) não foi comprovada.`,
+        error: 'TELEPHONY_TRANSFER_NOT_EXECUTED',
+        data: {
+          activityId: activity.id,
+          targetExtension,
+          leadId: effectiveLeadId,
+          telephonyExecuted: false,
+          ...(dealId ? { dealId } : {}),
+        },
+      };
+    }
+
     return {
       commandId: command.id,
       type: 'TRANSFER_CALL',
       executed: true,
       verified: true,
-      message: `Transferência de chamada para o ramal ${targetExtension} solicitada.`,
-      data: { targetExtension },
+      message: `Transferência de chamada para o ramal ${targetExtension} executada e registrada com sucesso.`,
+      data: {
+        activityId: activity.id,
+        targetExtension,
+        leadId: effectiveLeadId,
+        telephonyExecuted: true,
+        ...(sipTransferId ? { sipTransferId } : {}),
+        ...(dealId ? { dealId } : {}),
+      },
     };
   }
 }

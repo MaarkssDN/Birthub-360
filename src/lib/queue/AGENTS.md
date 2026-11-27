@@ -2,10 +2,11 @@
 
 ## Dono
 
-Agente 16 — Runtime, Workers e Escala
+- **Agente 23 — Pina** (Runtime, Filas e Workers): proprietária de `src/lib/queue/**` e `src/workers/**`.
+- **Agente 24 — Ivo** (Resiliência, Retries e DLQ): proprietário de `src/lib/queue/dlq/**` e `src/lib/resilience/**`.
+- **Coordenação:** **Agente 20 — Ciro** (Coordenador de Backend & Contratos, Squad 20).
 
-(Revisão Agente 00, Onda 3/2026-11: alinhado à missão MEL-21/22 e ao histórico REMED-05,
-ambos executados pelo 16. O Agente 07 mantém os consumidores de fila do domínio de IA.)
+(Revisão Agente 00/99, 2026-11-26 — Condição C-4: reconciliado com `.agents/MATRIZ_PROPRIEDADE.md` da Arquitetura 100 Agentes, substituindo a referência legada ao Agente 16.)
 
 Este arquivo governa esta pasta e todas as subpastas.
 

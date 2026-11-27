@@ -46,6 +46,16 @@ async function createLead(organizationId: string): Promise<{ id: string }> {
   );
 }
 
+async function createDeal(organizationId: string): Promise<{ id: string }> {
+  return withTenant(
+    organizationId,
+    () =>
+      prisma.lead.create({
+        data: LeadFactory.build({ funnel: 'Negocio' }),
+      }) as unknown as Promise<{ id: string }>,
+  );
+}
+
 /** Garante o pipeline padrão do funil Negócio e devolve o id da sua primeira etapa (usado pelo
  * teste de PUT /records/:id/stage — precisa de um stageId real pertencente ao tenant).
  * Usa o repositório real (mesmo que crm360Routes resolve via DI) — não a implementação alternativa
@@ -110,7 +120,7 @@ describe('RBAC ponta-a-ponta — operações do CRM (Etapa 02)', () => {
 
   describe('PUT /api/crm/records/:id/stage (mover lead entre estágios)', () => {
     it('SDR (writeRoles) no próprio tenant: move de verdade (200)', async () => {
-      const lead = await createLead(vendedorA.organizationId);
+      const lead = await createDeal(vendedorA.organizationId);
       const stageId = await firstDealStageId(vendedorA.organizationId);
 
       const res = await request(app)
@@ -124,7 +134,7 @@ describe('RBAC ponta-a-ponta — operações do CRM (Etapa 02)', () => {
     });
 
     it('VISUALIZADOR: 403 do requireRole real, sem efeito no banco', async () => {
-      const lead = await createLead(viewerA.organizationId);
+      const lead = await createDeal(viewerA.organizationId);
       // firstDealStageId chama ensureDefaultPipelines, que por sua vez anexa leads legados ao
       // pipeline padrão (attachLegacyRecords) como efeito colateral — precisa rodar ANTES de
       // capturar o estado "antes", senão o teste compara contra um estado que ainda ia mudar por
@@ -149,7 +159,7 @@ describe('RBAC ponta-a-ponta — operações do CRM (Etapa 02)', () => {
     });
 
     it('isolamento de tenant: ADMIN da Org B não move lead da Org A usando um stageId da própria Org B', async () => {
-      const leadFromOrgA = await createLead(adminA.organizationId);
+      const leadFromOrgA = await createDeal(adminA.organizationId);
       const stageIdFromOrgB = await firstDealStageId(adminB.organizationId);
 
       const res = await request(app)
@@ -170,7 +180,7 @@ describe('RBAC ponta-a-ponta — operações do CRM (Etapa 02)', () => {
     });
 
     it('isolamento de tenant: ADMIN da Org B não consegue nem referenciar um stageId da Org A (etapa não encontrada)', async () => {
-      const leadFromOrgB = await createLead(adminB.organizationId);
+      const leadFromOrgB = await createDeal(adminB.organizationId);
       const stageIdFromOrgA = await firstDealStageId(adminA.organizationId);
 
       const res = await request(app)

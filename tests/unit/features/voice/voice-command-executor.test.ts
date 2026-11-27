@@ -178,4 +178,113 @@ describe('VoiceCommandExecutorService (B-07 Elimination)', () => {
       }),
     );
   });
+
+  it('should record pending activity but return executed: false and verified: false on TRANSFER_CALL when physical SIP transfer is not confirmed (B-07 compliance)', async () => {
+    vi.mocked(prisma.activity.create).mockResolvedValue({ id: 'act-transfer-req-1' } as any);
+
+    const unconfirmedCommand: VoiceCommandRequest = {
+      id: 'cmd-6a',
+      sessionId,
+      organizationId,
+      leadId,
+      type: 'TRANSFER_CALL',
+      parameters: {
+        targetExtension: '205',
+        dealId: 'deal-999',
+      },
+      timestamp: new Date(),
+    };
+
+    const unconfirmedResult = await voiceCommandExecutorService.executeCommand(unconfirmedCommand);
+
+    expect(unconfirmedResult.executed).toBe(false);
+    expect(unconfirmedResult.verified).toBe(false);
+    expect(unconfirmedResult.error).toBe('TELEPHONY_TRANSFER_NOT_EXECUTED');
+    expect(unconfirmedResult.data).toEqual(
+      expect.objectContaining({
+        activityId: 'act-transfer-req-1',
+        targetExtension: '205',
+        leadId,
+        dealId: 'deal-999',
+        telephonyExecuted: false,
+      }),
+    );
+
+    vi.mocked(prisma.activity.create).mockResolvedValue({ id: 'act-transfer-1' } as any);
+
+    const confirmedCommand: VoiceCommandRequest = {
+      id: 'cmd-6b',
+      sessionId,
+      organizationId,
+      leadId,
+      type: 'TRANSFER_CALL',
+      parameters: {
+        targetExtension: '205',
+        dealId: 'deal-999',
+        sipTransferConfirmed: true,
+        sipTransferId: 'sip-refer-77',
+      },
+      timestamp: new Date(),
+    };
+
+    const result = await voiceCommandExecutorService.executeCommand(confirmedCommand);
+
+    expect(result.executed).toBe(true);
+    expect(result.verified).toBe(true);
+    expect(result.data).toEqual(
+      expect.objectContaining({
+        activityId: 'act-transfer-1',
+        targetExtension: '205',
+        leadId,
+        dealId: 'deal-999',
+        telephonyExecuted: true,
+        sipTransferId: 'sip-refer-77',
+      }),
+    );
+    expect(prisma.activity.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          organizationId,
+          leadId,
+          type: 'call',
+          status: 'Concluida',
+          owner: 'SDR de Voz com IA',
+        }),
+      }),
+    );
+  });
+
+  it('should fail safely on TRANSFER_CALL when context is missing or database rejects persistence', async () => {
+    const missingContextCommand: VoiceCommandRequest = {
+      id: 'cmd-7',
+      sessionId,
+      organizationId,
+      type: 'TRANSFER_CALL',
+      parameters: { targetExtension: '205' },
+      timestamp: new Date(),
+    };
+
+    const missingRes = await voiceCommandExecutorService.executeCommand(missingContextCommand);
+    expect(missingRes.executed).toBe(false);
+    expect(missingRes.verified).toBe(false);
+    expect(missingRes.error).toBe('MISSING_LEAD_ID');
+    expect(prisma.activity.create).not.toHaveBeenCalled();
+
+    vi.mocked(prisma.activity.create).mockRejectedValueOnce(new Error('DB connection error'));
+
+    const failingCommand: VoiceCommandRequest = {
+      id: 'cmd-8',
+      sessionId,
+      organizationId,
+      leadId,
+      type: 'TRANSFER_CALL',
+      parameters: { targetExtension: '205' },
+      timestamp: new Date(),
+    };
+
+    const failedRes = await voiceCommandExecutorService.executeCommand(failingCommand);
+    expect(failedRes.executed).toBe(false);
+    expect(failedRes.verified).toBe(false);
+    expect(failedRes.error).toBe('DB connection error');
+  });
 });

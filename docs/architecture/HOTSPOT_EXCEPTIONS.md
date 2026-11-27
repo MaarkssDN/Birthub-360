@@ -49,100 +49,101 @@ propósito por estar fora de "## Exceções ativas"):
 ### `src/features/landing/pages/Landing360.tsx`
 
 - **Limite excepcional:** 3500 linhas
-- **Dono:** Marks-Mah
-- **Motivo:** Nova landing page 360 integrada ao portal comercial e vitrine visual (adicionados gaveta de navegação mobile, links de conformidade, pipeline unificado, atração magnética, levitação parallax e modal de acesso); pendente de modularização de seções.
+- **Dono:** Agente 36 — Léo (Landing Pages e Conversão, Squad 30)
+- **Motivo:** Nova landing page 360 integrada ao portal comercial e vitrine visual (3191 linhas: gaveta de navegação mobile, links de conformidade, pipeline unificado, atração magnética, levitação parallax e modal de acesso). Contingência formal aprovada na Auditoria de Segurança e Arquitetura da Onda 2 (`docs/security/AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md` §4) para fatiamento de seções em `src/features/landing/components/sections/` até o fechamento da janela pós-Onda 4.
 - **Registrado em:** 2026-10-07
-- **Atualizado em:** 2026-11-10
-- **Reavaliar até:** 2026-11-30
+- **Atualizado em:** 2026-11-26
+- **Reavaliar até:** 2026-12-14
 
 ### `src/features/landing/pages/Landing360Impeccable.tsx`
 
 - **Limite excepcional:** 1050 linhas
-- **Dono:** Agente 15 — Segurança Aplicada
-- **Motivo:** o formatador do Biome no PR #220 reformatou o arquivo (384 linhas com linhas longas na main → 1021 linhas após quebras automáticas), cruzando o limite rígido de 1000 sem mudança de lógica. A exceção desbloqueia o `check:hotspots` enquanto a modularização das seções da landing fica para o dono de produto/UX; o limite excepcional é apertado (1050) para não liberar crescimento adicional.
+- **Dono:** Agente 36 — Léo / Agente 33 — Célia (Landing Pages e Design System, Squad 30)
+- **Motivo:** O formatador do Biome no PR #220 reformatou o arquivo (384 linhas com linhas longas na main → 1021 linhas após quebras automáticas), cruzando o limite rígido de 1000 sem mudança de lógica. Limite excepcional mantido apertado (1050) sob a contingência formal da Auditoria Onda 2 (`docs/security/AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md` §4) até a extração de blocos visuais estáticos na janela pós-Onda 4.
 - **Registrado em:** 2026-11-11
-- **Reavaliar até:** 2026-11-30
+- **Atualizado em:** 2026-11-26
+- **Reavaliar até:** 2026-12-14
 
 ### `src/features/integrations/bitrix/service/extraction.ts`
 
 - **Limite excepcional:** 1100 linhas
-- **Dono:** Agente 06A — Extrações Bitrix
-- **Motivo:** Motor de extração incremental e paginação com streaming de dados Bitrix24.
+- **Dono:** Agente 52 — Lino (Extrações Batch e Paginação Bitrix24, Squad 50)
+- **Motivo:** Motor de extração incremental, cursor pagination e streaming de dados Bitrix24 (1042 linhas). Contingência formal aprovada na Auditoria Onda 2 (`docs/security/AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md` §4) para separação modular de paginação, buffer streaming e parsing na janela pós-Onda 4.
 - **Registrado em:** 2026-10-08
-- **Reavaliar até:** 2026-11-30
+- **Atualizado em:** 2026-11-26
+- **Reavaliar até:** 2026-12-14
 
 ### `src/features/commercial-intelligence/domain/CommercialIntelligence.ts`
 
 - **Limite excepcional:** 1250 linhas
-- **Dono:** maarkss1 (fora do roster de agentes)
-- **Motivo:** catálogo só de tipos (`interface`/`type` dos DTOs de Inteligência Comercial), sem
-  lógica: passou de 1000 linhas (1193) com forecast auto-calibrado, gargalo de funil, benchmark de
-  vendedor, cenário de contratação, atribuição por canal e motivo de perda por IA. Dividir por
-  subdomínio (mantendo este arquivo como barrel de re-export) é o caminho certo, mas é uma
-  refatoração mecânica ampla que não cabe junto de uma correção de CI.
+- **Dono:** Agente 49 — Malu (BI Comercial e Cohort Analytics, Squad 40)
+- **Motivo:** Catálogo puro de tipos (`interface`/`type` dos DTOs de Inteligência Comercial, 1231 linhas), sem código executável em runtime: inclui forecast auto-calibrado, gargalo de funil, benchmark de vendedor, cenário de contratação, atribuição por canal e motivo de perda por IA. Contingência formal (`docs/security/AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md` §4) para divisão mecânica de tipos por subdomínio mantendo barrel de re-export até a janela pós-Onda 4.
 - **Registrado em:** 2026-09-23
-- **Reavaliar até:** 2026-11-30 (mesmo checkpoint dos demais itens desta lista)
+- **Atualizado em:** 2026-11-26
+- **Reavaliar até:** 2026-12-14
 
 ### `src/features/prospecting/outbound/server/routes/leads.routes.ts`
 
 - **Limite excepcional:** 1500 linhas
-- **Dono:** Agente 05 — Prospecção
-- **Motivo:** Modularizado na campanha techdebt-2026-09-29 (extraídos leadSearch.service, formatLead, e sub-routers auth, campaigns, tasks, chat, system, integrations), reduzindo de 3614 para 1368 linhas.
+- **Dono:** Agente 43 — Amon (Prospecção Outbound e Lead Scoring, Squad 40)
+- **Motivo:** Modularizado na campanha techdebt-2026-09-29 (reduzido de 3614 para 1440 linhas atuais). Contingência formal (`docs/security/AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md` §4) em coordenação com o Agente 41 (Cadu) para extração dos handlers secundários de exportação/importação de leads na janela pós-Onda 4.
 - **Registrado em:** 2026-09-29
-- **Reavaliar até:** 2026-11-30
+- **Atualizado em:** 2026-11-26
+- **Reavaliar até:** 2026-12-14
 
 ### `src/features/voice-hub/components/design-system/index.tsx`
 
 - **Limite excepcional:** 1200 linhas
-- **Dono:** Agente 12 — Voz e Telefonia
-- **Motivo:** Catálogo de componentes de design system do Voice Hub. Convertido para re-export canônico na campanha techdebt-2026-09-29 (eliminando 1060 linhas duplicadas).
+- **Dono:** Agente 65 — Lena (Voice Hub UI e Landing Inovadora, Squad 60)
+- **Motivo:** Catálogo de componentes de design system do Voice Hub (1099 linhas), convertido para re-export canônico na campanha techdebt-2026-09-29. Contingência formal (`docs/security/AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md` §4) para desmembramento do barrel por sub-pastas de áudio, discador e controles na janela pós-Onda 4.
 - **Registrado em:** 2026-09-28
-- **Atualizado em:** 2026-09-29 (correção de proprietário)
-- **Reavaliar até:** 2026-11-30
+- **Atualizado em:** 2026-11-26
+- **Reavaliar até:** 2026-12-14
 
 ### `src/features/intelligence/routes/intelligence.routes.ts`
 
 - **Limite excepcional:** 1100 linhas
-- **Dono:** Agente 07 — IA e Automações
-- **Motivo:** O arquivo superou o limite de 1000 linhas devido à adição contínua de rotas e integrações de IA, precisará ser fatiado em sub-rotas por domínio (agents, swarms, automations).
+- **Dono:** Agente 76 — Dex / Agente 70 — Orion (Motor de Automações e Governança de IA, Squad 70)
+- **Motivo:** Rotas agregadas de swarms, prompts, automações e telemetria de agentes (1054 linhas). Contingência formal (`docs/security/AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md` §4) para decomposição em sub-routers por domínio (`swarm.routes.ts`, `eval.routes.ts`, `agent.routes.ts`) até a janela pós-Onda 4.
 - **Registrado em:** 2026-10-03
-- **Reavaliar até:** 2026-11-30
+- **Atualizado em:** 2026-11-26
+- **Reavaliar até:** 2026-12-14
 
 ### `src/features/market-intelligence/server/marketIntelligenceCompany.service.ts`
 
 - **Limite excepcional:** 1020 linhas
-- **Dono:** Agente 13 — Enxame Autônomo e Governança de Agentes de Runtime (LDR/Market Intelligence, Onda 43)
-- **Motivo:** a formatação de linhas longas no PR #741 elevou a contagem de 994 para 1016 linhas,
-  sem mudança funcional. A exceção mantém a formatação verificada e registra a modularização do
-  serviço como trabalho posterior do dono do domínio.
+- **Dono:** Agente 74 — Luca / Agente 43 — Amon (Copiloto Comercial e Inteligência de Mercado, Squads 70/40)
+- **Motivo:** A formatação de linhas longas no PR #741 elevou a contagem de 994 para 1016 linhas sem mudança funcional. Contingência formal (`docs/security/AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md` §4) com teto estrito de 1020 linhas para extração cirúrgica de queries auxiliares e parsers B2B até a janela pós-Onda 4.
 - **Registrado em:** 2026-10-14
-- **Reavaliar até:** 2026-11-30
+- **Atualizado em:** 2026-11-26
+- **Reavaliar até:** 2026-12-14
 
 ### `src/lib/voice-hub/services/workflowRuntimeService.ts`
 
 - **Limite excepcional:** 1500 linhas
-- **Dono:** Agente 06 — Integrações e Telefonia
-- **Motivo:** Integração massiva e bruta da aplicação satélite Voice Hub na onda 13.
+- **Dono:** Agente 60 — Aurora / Agente 61 — Nando (Coordenador de Voz & Omnichannel e Discador VoIP/SIP, Squad 60)
+- **Motivo:** Motor legado de execução de fluxos de chamada telefônica (IVR/URAs, 1437 linhas) sob preservação temporária ordenada em `.agents/MATRIZ_PROPRIEDADE.md`. Contingência formal (`docs/security/AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md` §4) para decomposição de transição de nós e adapters TTS/STT ou decommission até a janela pós-Onda 4.
 - **Registrado em:** 2026-09-24
-- **Reavaliar até:** 2026-11-30
-
+- **Atualizado em:** 2026-11-26
+- **Reavaliar até:** 2026-12-14
 
 ### `src/features/crm/components/LeadDetailDrawer.tsx`
 
 - **Limite excepcional:** 1100 linhas
-- **Dono:** Agente 02 — Produto e UX
-- **Motivo:** O drawer de detalhes do lead reúne abas de informações da empresa, contatos, atividades, histórico e enriquecimento em um único componente coeso. Ultrapassou ligeiramente 1000 linhas (1008 linhas) ao exibir metadados avançados de enriquecimento. A exceção desbloqueia o gate enquanto os sub-painéis são extraídos para componentes filhos.
+- **Dono:** Agente 40 — Ravi / Agente 41 — Cadu (Coordenador de CRM & Receita e Leads/Contatos/Contas, Squad 40)
+- **Motivo:** O drawer de detalhes do lead reúne abas de informações da empresa, contatos, atividades, histórico e enriquecimento em um único componente coeso (1052 linhas). Contingência formal (`docs/security/AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md` §4) para extração das abas (`CompanyTab`, `ContactsTab`, `TimelineTab`) em componentes filhos até a janela pós-Onda 4.
 - **Registrado em:** 2026-10-16
-- **Reavaliar até:** 2026-11-30
+- **Atualizado em:** 2026-11-26
+- **Reavaliar até:** 2026-12-14
 
 ### `src/features/landing/components/pillars/PillarRegistry.tsx`
 
 - **Limite excepcional:** 1450 linhas
-- **Dono:** Agente 02 — Produto e UX / Agente 03 — Design e Acessibilidade
-- **Motivo:** Registro central dos 8 pilares editoriais oficiais do Birth Hub 360°, incluindo metadados, métricas e visualizadores operacionais de interface renderizáveis tanto em Dark Mode quanto em Light Mode com alta fidelidade e acessibilidade WCAG 2.2 AA. Reduzido de 1773 para 1609 linhas na Onda 1 (`HubComercialViewer.tsx`) e agora para 1402 linhas na Onda 2 com a extração cirúrgica de `MercadoViewer.tsx` e `OrquestracaoViewer.tsx` (em `src/features/landing/components/pillars/viewers/`). A modularização progressiva dos demais 5 visualizadores levará o arquivo abaixo de 700 linhas, eliminando o hotspot definitivamente.
+- **Dono:** Agente 36 — Léo / Agente 33 — Célia (Landing Pages e Design System, Squad 30)
+- **Motivo:** Registro central dos 8 pilares editoriais oficiais do Birth Hub 360° (1403 linhas), já reduzido de 1773 para 1403 linhas com a extração de `HubComercialViewer.tsx`, `MercadoViewer.tsx` e `OrquestracaoViewer.tsx` em `src/features/landing/components/pillars/viewers/`. Contingência formal (`docs/security/AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md` §4) para extração dos 5 visualizadores restantes até a janela pós-Onda 4.
 - **Registrado em:** 2026-11-07
-- **Atualizado em:** 2026-11-10
-- **Reavaliar até:** 2026-11-30
+- **Atualizado em:** 2026-11-26
+- **Reavaliar até:** 2026-12-14
 
 
 

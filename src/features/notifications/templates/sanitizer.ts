@@ -33,10 +33,83 @@ const PHONE_REGEX =
 
 const HTML_TAG_REGEX = /<[^>]*>/g;
 const TEMPLATE_BRACE_REGEX = /\{\{|\}\}/g;
+const DECIMAL_HTML_ENTITY_REGEX = /&#0*(\d{1,7});?/g;
+const HEX_HTML_ENTITY_REGEX = /&#x0*([0-9a-fA-F]{1,6});?/gi;
+const ZERO_WIDTH_AND_SOFT_HYPHEN_REGEX = /[\u200B-\u200F\u2028-\u202F\u2060\uFEFF\u00AD]/g;
+const NAMED_HTML_ENTITIES: Readonly<Record<string, string>> = {
+  '&lt': '<',
+  '&gt': '>',
+  '&amp': '&',
+  '&quot': '"',
+  '&apos': "'",
+  '&nbsp': ' ',
+  '&commat': '@',
+  '&period': '.',
+  '&dot': '.',
+  '&hyphen': '-',
+  '&dash': '-',
+  '&minus': '-',
+  '&ndash': '-',
+  '&mdash': '-',
+  '&plus': '+',
+  '&lpar': '(',
+  '&rpar': ')',
+  '&colon': ':',
+  '&sol': '/',
+  '&ast': '*',
+  '&num': '#',
+  '&equals': '=',
+  '&lowbar': '_',
+};
+const NAMED_HTML_ENTITY_REGEX =
+  /&(?:lt|gt|amp|quot|apos|nbsp|commat|period|dot|hyphen|dash|minus|ndash|mdash|plus|lpar|rpar|colon|sol|ast|num|equals|lowbar);?/gi;
 
-/** Remove tags HTML e restos de interpolação `{{ }}` — normalização pré-varredura PII. */
+function isValidCodePoint(codePoint: number): boolean {
+  return (
+    Number.isInteger(codePoint) &&
+    (codePoint === 0x09 || codePoint === 0x0a || codePoint === 0x0d || codePoint >= 0x20) &&
+    codePoint <= 0x10ffff &&
+    (codePoint < 0xd800 || codePoint > 0xdfff)
+  );
+}
+
+/**
+ * Decodifica entidades HTML numéricas decimais (`&#(\d+);?` c/ zeros à esquerda), hexadecimais (`&#x([0-9a-fA-F]+);?`),
+ * entidades nomeadas (com ou sem ponto-e-vírgula final) e remove caracteres invisíveis zero-width/soft-hyphen
+ * usados para ofuscar PII ou tags HTML (`&lt;`, `&gt;`, `&commat;`, `\u200B`, etc.).
+ * Função pura e determinística executada em até 3 passadas convergentes antes da remoção de tags e varredura de PII (ACH-03 / C-1).
+ */
+export function decodeHtmlEntities(text: string): string {
+  if (!text) return text;
+
+  const decodePass = (input: string): string =>
+    input
+      .replace(ZERO_WIDTH_AND_SOFT_HYPHEN_REGEX, '')
+      .replace(DECIMAL_HTML_ENTITY_REGEX, (full, dec: string) => {
+        const codePoint = Number.parseInt(dec, 10);
+        return isValidCodePoint(codePoint) ? String.fromCodePoint(codePoint) : full;
+      })
+      .replace(HEX_HTML_ENTITY_REGEX, (full, hex: string) => {
+        const codePoint = Number.parseInt(hex, 16);
+        return isValidCodePoint(codePoint) ? String.fromCodePoint(codePoint) : full;
+      })
+      .replace(NAMED_HTML_ENTITY_REGEX, (entity) => {
+        const key = entity.endsWith(';') ? entity.slice(0, -1).toLowerCase() : entity.toLowerCase();
+        return NAMED_HTML_ENTITIES[key] ?? entity;
+      });
+
+  let current = text;
+  for (let i = 0; i < 3; i++) {
+    const next = decodePass(current);
+    if (next === current) break;
+    current = next;
+  }
+  return current;
+}
+
+/** Decodifica entidades HTML, remove tags HTML e restos de interpolação `{{ }}` — normalização pré-varredura PII. */
 function stripMarkup(text: string): string {
-  return text.replace(HTML_TAG_REGEX, '').replace(TEMPLATE_BRACE_REGEX, '');
+  return decodeHtmlEntities(text).replace(HTML_TAG_REGEX, '').replace(TEMPLATE_BRACE_REGEX, '');
 }
 
 /** Algoritmo de Luhn para validar candidatos a cartão de crédito. */

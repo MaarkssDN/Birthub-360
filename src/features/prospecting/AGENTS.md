@@ -2,7 +2,10 @@
 
 ## Dono
 
-Agente 05 — Prospecção
+- **Agente 43 — Amon** (Prospecção Outbound e Lead Scoring, Squad 40): proprietário de `src/features/prospecting/**`, `src/features/crm/scoring/**` e `src/config/prospecting-integrations.ts`.
+- **Coordenação:** **Agente 40 — Ravi** (Coordenador de CRM & Receita, Squad 40).
+
+(Revisão Agente 00/99, 2026-11-26 — Condição C-4: reconciliado com `.agents/MATRIZ_PROPRIEDADE.md` da Arquitetura 100 Agentes, substituindo a referência legada ao Agente 05, que agora é Luma e detém exclusivamente `tests/e2e/**`, `cypress/**` e `playwright.config.ts`.)
 
 Este arquivo governa esta pasta e todas as subpastas.
 
