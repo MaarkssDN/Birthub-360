@@ -2809,6 +2809,7 @@ paths:
                   minLength: 8
                   maxLength: 20
                   pattern: '^(?=[\d\s()+-]{8,20}$)(?=(?:\D*\d){10,13}\D*$)[\d\s()+-]+$'
+                  example: '(11) 98765-4321'
                   description: Telefone com DDD; máscara opcional. Dígitos finais devem totalizar 10-13.
                 equipe:
                   type: string
