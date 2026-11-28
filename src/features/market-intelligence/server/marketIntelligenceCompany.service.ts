@@ -195,6 +195,52 @@ const DETAIL_SELECT = {
   importedAt: true,
 } satisfies Prisma.MarketIntelligenceCompanySelect;
 
+// Os dois provedores (BrasilAPI e MinhaReceita) devolvem o mesmo conjunto de campos com
+// nomes/tipos levemente diferentes. Cada branch normaliza apenas o que difere
+// (matrizFilial, situacaoCadastralCodigo e porte) e este builder materializa o registro
+// idêntico para ambos — antes o objeto inteiro era duplicado nas duas branches.
+interface DirectCompanyNormalize {
+  matrizFilial: string;
+  situacaoCadastralCodigo: string;
+  porte: string;
+}
+
+function toDirectCompanyRecord(cleanCnpj: string, data: any, normalize: DirectCompanyNormalize) {
+  const cnae = String(data.cnae_fiscal || '');
+  const isTransport = cnae.startsWith('4930') || cnae.startsWith('5229') || cnae.startsWith('5211');
+  return {
+    id: `mic-${cleanCnpj}`,
+    datasetId: SAMPLE_DATASET.id,
+    cnpj: cleanCnpj,
+    cnpjBasico: cleanCnpj.slice(0, 8),
+    cnpjOrdem: cleanCnpj.slice(8, 12),
+    cnpjDv: cleanCnpj.slice(12, 14),
+    razaoSocial: data.razao_social || 'RAZÃO SOCIAL NÃO INFORMADA',
+    razaoSocialSearch: normalizeCatalogSearch(data.razao_social || ''),
+    nomeFantasia: data.nome_fantasia || data.razao_social || null,
+    nomeFantasiaSearch: normalizeCatalogSearch(data.nome_fantasia || data.razao_social || ''),
+    matrizFilial: normalize.matrizFilial,
+    situacaoCadastralCodigo: normalize.situacaoCadastralCodigo,
+    situacaoCadastral: data.descricao_situacao_cadastral || 'ATIVA',
+    cnaePrincipal: cnae,
+    cnaePrincipalDescricao: data.cnae_fiscal_descricao || 'Atividades Empresariais',
+    porte: normalize.porte,
+    capitalSocial: data.capital_social ? String(data.capital_social) : '0',
+    municipioIbge: String(data.codigo_municipio_ibge || '0000000'),
+    municipioNome: data.municipio || 'Município',
+    uf: data.uf || 'BR',
+    opcaoSimples: data.opcao_pelo_simples ? 'SIM' : 'NAO',
+    opcaoMei: data.opcao_pelo_mei ? 'SIM' : 'NAO',
+    icpTier: isTransport ? MarketIntelligenceIcpTier.MUITO_ALTO : MarketIntelligenceIcpTier.ALTO,
+    icpScore: isTransport ? 92 : 78,
+    hasRntrc: isTransport,
+    rntrcStatus: isTransport ? 'ATIVO' : null,
+    rntrcType: isTransport ? 'ETC' : null,
+    dataOrigin: 'OBSERVED',
+    competencia: '2026-10',
+  };
+}
+
 async function fetchDirectReceitaFederalCnpj(cleanCnpj: string) {
   // Consulta direta em tempo real à Receita Federal (BrasilAPI)
   try {
@@ -207,42 +253,11 @@ async function fetchDirectReceitaFederalCnpj(cleanCnpj: string) {
     });
     if (res.ok) {
       const data = (await res.json()) as any;
-      const cnae = String(data.cnae_fiscal || '');
-      const isTransport =
-        cnae.startsWith('4930') || cnae.startsWith('5229') || cnae.startsWith('5211');
-      return {
-        id: `mic-${cleanCnpj}`,
-        datasetId: SAMPLE_DATASET.id,
-        cnpj: cleanCnpj,
-        cnpjBasico: cleanCnpj.slice(0, 8),
-        cnpjOrdem: cleanCnpj.slice(8, 12),
-        cnpjDv: cleanCnpj.slice(12, 14),
-        razaoSocial: data.razao_social || 'RAZÃO SOCIAL NÃO INFORMADA',
-        razaoSocialSearch: normalizeCatalogSearch(data.razao_social || ''),
-        nomeFantasia: data.nome_fantasia || data.razao_social || null,
-        nomeFantasiaSearch: normalizeCatalogSearch(data.nome_fantasia || data.razao_social || ''),
+      return toDirectCompanyRecord(cleanCnpj, data, {
         matrizFilial: data.identificador_matriz_filial === 1 ? 'MATRIZ' : 'FILIAL',
         situacaoCadastralCodigo: String(data.situacao_cadastral || '02'),
-        situacaoCadastral: data.descricao_situacao_cadastral || 'ATIVA',
-        cnaePrincipal: cnae,
-        cnaePrincipalDescricao: data.cnae_fiscal_descricao || 'Atividades Empresariais',
         porte: data.porte || data.descricao_porte || 'DEMAIS',
-        capitalSocial: data.capital_social ? String(data.capital_social) : '0',
-        municipioIbge: String(data.codigo_municipio_ibge || '0000000'),
-        municipioNome: data.municipio || 'Município',
-        uf: data.uf || 'BR',
-        opcaoSimples: data.opcao_pelo_simples ? 'SIM' : 'NAO',
-        opcaoMei: data.opcao_pelo_mei ? 'SIM' : 'NAO',
-        icpTier: isTransport
-          ? MarketIntelligenceIcpTier.MUITO_ALTO
-          : MarketIntelligenceIcpTier.ALTO,
-        icpScore: isTransport ? 92 : 78,
-        hasRntrc: isTransport,
-        rntrcStatus: isTransport ? 'ATIVO' : null,
-        rntrcType: isTransport ? 'ETC' : null,
-        dataOrigin: 'OBSERVED',
-        competencia: '2026-10',
-      };
+      });
     }
   } catch (err: unknown) {
     logger.warn(
@@ -262,42 +277,11 @@ async function fetchDirectReceitaFederalCnpj(cleanCnpj: string) {
     });
     if (res.ok) {
       const data = (await res.json()) as any;
-      const cnae = String(data.cnae_fiscal || '');
-      const isTransport =
-        cnae.startsWith('4930') || cnae.startsWith('5229') || cnae.startsWith('5211');
-      return {
-        id: `mic-${cleanCnpj}`,
-        datasetId: SAMPLE_DATASET.id,
-        cnpj: cleanCnpj,
-        cnpjBasico: cleanCnpj.slice(0, 8),
-        cnpjOrdem: cleanCnpj.slice(8, 12),
-        cnpjDv: cleanCnpj.slice(12, 14),
-        razaoSocial: data.razao_social || 'RAZÃO SOCIAL NÃO INFORMADA',
-        razaoSocialSearch: normalizeCatalogSearch(data.razao_social || ''),
-        nomeFantasia: data.nome_fantasia || data.razao_social || null,
-        nomeFantasiaSearch: normalizeCatalogSearch(data.nome_fantasia || data.razao_social || ''),
+      return toDirectCompanyRecord(cleanCnpj, data, {
         matrizFilial: data.matriz_filial === 'MATRIZ' ? 'MATRIZ' : 'FILIAL',
         situacaoCadastralCodigo: '02',
-        situacaoCadastral: data.descricao_situacao_cadastral || 'ATIVA',
-        cnaePrincipal: cnae,
-        cnaePrincipalDescricao: data.cnae_fiscal_descricao || 'Atividades Empresariais',
         porte: data.descricao_porte || 'DEMAIS',
-        capitalSocial: data.capital_social ? String(data.capital_social) : '0',
-        municipioIbge: String(data.codigo_municipio_ibge || '0000000'),
-        municipioNome: data.municipio || 'Município',
-        uf: data.uf || 'BR',
-        opcaoSimples: data.opcao_pelo_simples ? 'SIM' : 'NAO',
-        opcaoMei: data.opcao_pelo_mei ? 'SIM' : 'NAO',
-        icpTier: isTransport
-          ? MarketIntelligenceIcpTier.MUITO_ALTO
-          : MarketIntelligenceIcpTier.ALTO,
-        icpScore: isTransport ? 92 : 78,
-        hasRntrc: isTransport,
-        rntrcStatus: isTransport ? 'ATIVO' : null,
-        rntrcType: isTransport ? 'ETC' : null,
-        dataOrigin: 'OBSERVED',
-        competencia: '2026-10',
-      };
+      });
     }
   } catch (err: unknown) {
     logger.warn({ err: (err as Error).message, cleanCnpj }, 'MinhaReceita falhou');
