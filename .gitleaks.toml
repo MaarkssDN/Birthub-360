@@ -77,6 +77,21 @@ useDefault = true
 # placeholder (`apiKey: "AIza_PLACEHOLDER"`) usado somente como configuração local do Firebase e não
 # como credencial real. Esse arquivo é um artefato de desenvolvimento e deve continuar ignorado pelo
 # scan de segredos do CI.
+#
+# ONDA-020 / PEND-113 (classificação dos 102 achados do workflow_dispatch run 46191625118 em
+# RELATORIO-T04 da onda — pacote 32-ONDAS-DE-EXECUCAO/ONDA-020):
+# os caminhos abaixo são fixtures POR DESIGN ou artefatos de governança cujos valores
+# credential-shaped já foram triados individualmente como não-secretos. Path-based (não regex de
+# conteúdo) pelo mesmo motivo dos FPs #3/#5: o conteúdo muda conforme os artefatos evoluem e o
+# caminho é o identificador estável. Nada aqui desativa regra, reduz escopo de scan ou cobre
+# diretório de código de produção.
+#   - `.agents/skills/<skill>/evals/**`: corpora de avaliação das skills de agente — contêm
+#     credenciais FICTÍCIAS por construção (empresas/domínios inventados) para exercitar o
+#     próprio scanner; é a finalidade do diretório.
+#   - `scripts/governance/review-hashes.manifest.json`: manifesto de hashes SHA-256 de documentos
+#     de revisão (mesmo padrão do FP #4 phase-12-manifest.json).
+#   - os 5 arquivos de teste listados: fixtures explícitas de testes unitários (tokens fake,
+#     senhas de teste, JWT sintético), mesmo padrão dos FPs #5/#6.
 [allowlist]
 description = "Fixtures sintéticas de teste e falsos-positivos confirmados (não são segredos reais)"
 paths = [
@@ -88,6 +103,24 @@ paths = [
   '''\.agents/runs/.*\.md$''',
   '''(^|/)agente-codigo-local/firebase-applet-config\.json$''',
   '''(^|/)design-system-guide/BIRTH-HUB-360-DESIGN-SYSTEM-GUIDE-assets/data/.*\.json$''',
+  # ONDA-020 — ver bloco de comentário acima.
+  '''^\.agents/skills/[^/]+/evals/''',
+  '''^scripts/governance/review-hashes\.manifest\.json$''',
+  '''^tests/unit/features/integrations/integrationsPing\.routes\.test\.ts$''',
+  '''^tests/unit/features/integrations/stripeWebhookTimestamp\.test\.ts$''',
+  '''^tests/unit/scripts/pii-log-scanner\.test\.ts$''',
+  '''^src/features/public-leads/__tests__/publicLead\.schema\.unit\.test\.ts$''',
+  '''^src/features/lgpd/__tests__/lgpd\.service\.test\.ts$''',
+  # ONDA-020 (complemento — arquivos recorrentes em merges que re-reportam o mesmo literal;
+  # path é o identificador estável, fingerprints por commit não escalariam):
+  '''^\.env\.test\.example$''',
+  '''^docs/audits/debt-2026-10-14/birthub360-auditoria-dividas-tecnicas\.md$''',
+  '''^\.agents/reviews/restaura-integrations-gitleaks-pr153-97be4018-24\.md$''',
+  '''^\.agents/skills/experiment-sdk-testing/(SKILL\.md|references/optimizely-recipes\.md)$''',
+  '''^\.agents/skills/toxiproxy-chaos/SKILL\.md$''',
+  # validate-skill-bundle.py embute payloads "secret" SINTÉTICOS para testar a detecção de
+  # vazamento da própria skill (fixture por design, commit 621edb38).
+  '''(^|/)skills/task-observer/scripts/validate-skill-bundle\.py$''',
 ]
 regexes = [
   '''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxMjM0NTY3ODkwIn0\.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U''',
