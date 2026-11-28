@@ -7,8 +7,8 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: 'border-line bg-surface-2',
-        secondary: 'border-line bg-surface',
+        default: 'aurora-glass-subtle border-line bg-surface-2',
+        secondary: 'aurora-glass-subtle border-line bg-surface',
         destructive: 'border-line bg-[color:color-mix(in_srgb,var(--critical)_10%,var(--surface))]',
         danger: 'border-line bg-[color:color-mix(in_srgb,var(--critical)_10%,var(--surface))]',
         outline: 'border-line bg-transparent',

@@ -30,10 +30,10 @@ const buttonVariants = cva(
 
         // Card Superfície / Secundário Flutuante
         secondary:
-          'rounded-2xl border border-line bg-surface/90 hover:bg-surface text-ink shadow-[0_2px_8px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-line-strong hover:scale-[1.01]',
+          'aurora-glass-subtle rounded-2xl border border-line bg-surface/90 hover:bg-surface text-ink shadow-[0_2px_8px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-line-strong hover:scale-[1.01]',
 
         tertiary:
-          'rounded-2xl bg-surface text-ink hover:bg-surface-interactive border border-line shadow-xs',
+          'aurora-glass-subtle rounded-2xl bg-surface text-ink hover:bg-surface-interactive border border-line shadow-xs',
 
         success:
           'rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm hover:brightness-105 border-t border-t-white/20',
@@ -42,7 +42,7 @@ const buttonVariants = cva(
           'rounded-2xl bg-gradient-to-b from-rose-600 to-rose-700 text-white shadow-sm hover:brightness-105 border-t border-t-white/20',
 
         outline:
-          'rounded-2xl border border-line bg-transparent text-ink hover:bg-surface hover:border-line-strong',
+          'aurora-glass-subtle rounded-2xl border border-line bg-transparent text-ink hover:bg-surface hover:border-line-strong',
 
         ghost: 'rounded-2xl border border-transparent text-ink-2 hover:bg-surface-2 hover:text-ink',
 
@@ -52,7 +52,7 @@ const buttonVariants = cva(
           'rounded-2xl bg-gradient-to-r from-slate-900 via-[#14141A] to-slate-900 text-white border border-brand/30 shadow-[0_2px_14px_rgba(0,212,255,0.2)] hover:border-brand/60 hover:shadow-[0_4px_22px_rgba(0,212,255,0.3)]',
 
         vancouver:
-          'rounded-2xl border border-line bg-surface/40 hover:bg-surface/80 text-ink hover:border-brand/40 shadow-xs',
+          'aurora-glass-subtle rounded-2xl border border-line bg-surface/40 hover:bg-surface/80 text-ink hover:border-brand/40 shadow-xs',
       },
       size: {
         default: 'h-9 px-4 py-2',

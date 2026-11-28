@@ -25,15 +25,16 @@ export function EmptyState({ title, description, actionLabel, onAction, icon }: 
           (evita anúncio redundante por leitor de tela). */}
       <div
         aria-hidden="true"
-        className="relative z-10 mb-4 grid h-12 w-12 place-items-center rounded-full bg-[color:color-mix(in_srgb,var(--ink)_4%,var(--surface))] text-ink ring-1 ring-line"
+        className="icon-3d icon-3d-cyan relative z-10 mb-4 text-[color:var(--color-brand-accent)]"
+        style={{ width: 48, height: 48, borderRadius: '9999px' }}
       >
         {icon || <Sparkles className="h-5 w-5" strokeWidth={1.5} />}
       </div>
 
-      <h3 className="relative z-10 mb-2 font-display text-xl font-semibold tracking-[-0.02em] text-ink">
+      <h3 className="type-heading relative z-10 mb-2 text-xl leading-tight">
         {title}
       </h3>
-      <p className="relative z-10 text-ink-2 max-w-md mb-6 text-sm leading-relaxed">
+      <p className="type-body relative z-10 max-w-md mb-6 text-sm leading-relaxed">
         {description}
       </p>
 
