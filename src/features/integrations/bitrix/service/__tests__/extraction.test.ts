@@ -60,6 +60,34 @@ const filesMock = {
 };
 vi.mock('../extractionFiles.js', () => filesMock);
 
+// ONDA-022/P1-03 item 5: CSV/JSON passaram a ser gerados em streaming a partir de spools em
+// disco (extractionSpool.ts) — mockado aqui para não tocar o filesystem nem depender de
+// exceljs nos testes de orquestração. Os testes de EXTRAÇÃO em si (paginação/progresso/
+// checkpoint/cancelamento) não dependem do conteúdo dos arquivos, só da sequência de chamadas.
+const spoolWriters = new Map<string, { rows: number }>();
+const spoolMock = {
+  openEntitySpoolWriter: vi.fn(async (_org: string, _run: string, entity: string) => {
+    const state = { rows: 0 };
+    spoolWriters.set(entity, state);
+    return {
+      append: vi.fn(async (rows: Record<string, unknown>[]) => {
+        state.rows += rows.length;
+      }),
+      close: vi.fn(async () => ({
+        spoolPath: `/tmp/spool/${entity}.jsonl`,
+        rowCount: state.rows,
+      })),
+      discard: vi.fn(async () => undefined),
+    };
+  }),
+  writeCsvFromSpool: vi.fn(async () => ({ sizeBytes: 10 })),
+  writeJsonFromSpools: vi.fn(async () => ({ sizeBytes: 10 })),
+  buildXlsxWorkbookFromSpools: vi.fn(async () => Buffer.from('xlsx-content')),
+  deleteExtractionSpool: vi.fn(async () => undefined),
+  iterateSpoolRows: vi.fn(),
+};
+vi.mock('../extractionSpool.js', () => spoolMock);
+
 // Flush de microtasks — `executeExtractionRun` é sempre chamado com `void` (fire-and-forget), então
 // os testes precisam de um ponto de sincronização explícito para esperar a cadeia de `await`
 // internos terminar antes de fazer as asserções.
@@ -84,6 +112,7 @@ function baseRun(overrides: Partial<Record<string, unknown>> = {}) {
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  spoolWriters.clear();
   const { __setExtractionRetryDelayForTests } = await import('../extraction.js');
   __setExtractionRetryDelayForTests(
     () => 0,
@@ -244,20 +273,28 @@ describe('executeExtractionRun — paginação, progresso, cancelamento e resili
       expect.objectContaining({ correlationId: 'corr-1', signal: expect.any(AbortSignal) }),
     );
 
-    // 3 formatos: CSV por entidade + JSON consolidado + XLSX consolidado.
-    expect(filesMock.writeExtractionFile).toHaveBeenCalledTimes(3);
-    expect(filesMock.writeExtractionFile).toHaveBeenCalledWith(
+    // 3 formatos: CSV por entidade (streaming do spool) + JSON consolidado (streaming) +
+    // XLSX consolidado (único que ainda passa por writeExtractionFile — buffer do workbook).
+    expect(spoolMock.writeCsvFromSpool).toHaveBeenCalledWith(
       'org-1',
       'run-1',
-      'lead.csv',
-      'csv-content',
+      'lead',
+      '/tmp/spool/lead.jsonl',
     );
-    expect(filesMock.writeExtractionFile).toHaveBeenCalledWith(
+    expect(spoolMock.writeJsonFromSpools).toHaveBeenCalledWith(
       'org-1',
       'run-1',
-      'extraction.json',
-      'json-content',
+      expect.any(String),
+      [
+        expect.objectContaining({
+          entity: 'lead',
+          rowCount: 3,
+          spoolPath: '/tmp/spool/lead.jsonl',
+        }),
+      ],
     );
+    expect(spoolMock.buildXlsxWorkbookFromSpools).toHaveBeenCalled();
+    expect(filesMock.writeExtractionFile).toHaveBeenCalledTimes(1);
     expect(filesMock.writeExtractionFile).toHaveBeenCalledWith(
       'org-1',
       'run-1',

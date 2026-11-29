@@ -58,9 +58,47 @@ async function logSync(params: {
  * dois registros no Bitrix. `updateMany` com um `where` que inclui a condição é atômico no nível
  * do Postgres — só uma das chamadas concorrentes consegue `count === 1`.
  */
-async function claimOutboundSync(leadId: string, organizationId: string): Promise<boolean> {
+/**
+ * TTL do estado 'syncing' persistido (ONDA-021 P0-01 item 1 / PEND-119). Antes desta correção,
+ * um processo que morresse entre o claim (`bitrixSyncStatus: 'syncing'`) e a gravação do
+ * resultado deixava o lead preso para sempre: toda exportação seguinte batia em
+ * `bitrixSyncStatus: { not: 'syncing' }` → `count === 0` → AppError 409, sem nenhuma via de
+ * recuperação. Como não existe coluna "syncStartedAt" no schema (propriedade do Agente 01 —
+ * handoff registrado no relatório da onda), o TTL usa `updatedAt` como proxy: o próprio claim
+ * é o último update do registro na esmagadora maioria dos casos de crash. Um lead 'syncing'
+ * cujo `updatedAt` é mais velho que o TTL é considerado órfão e pode ser reivindicado de novo.
+ *
+ * Por que `updatedAt` é um proxy seguro (e não apenas conveniente): qualquer escrita posterior
+ * no lead (sync inbound do webhook, atualização manual etc.) INFLA `updatedAt` e adia o reclaim
+ * — ou seja, o erro possível é "demorar mais para recuperar um lead órfão", nunca "reivindicar
+ * cedo demais um sync ainda em andamento". Reivindicar cedo demais arriscaria um segundo
+ * `crm.lead.add` e um lead duplicado no Bitrix; errar para o lado conservador só atrasa a
+ * recuperação, que é o lado correto dado que a dedup `crm.duplicate.findbycomm` + o claim
+ * atômico seguem como segunda camada.
+ *
+ * TTL de 15 min: ordens de magnitude acima do timeout de qualquer chamada Bitrix (~segundos) e
+ * do retry interno do `callBitrix`, então um sync genuinamente em andamento nunca é reclaimado.
+ */
+export const BITRIX_SYNCING_STALE_TTL_MS = 15 * 60 * 1000;
+
+async function claimOutboundSync(
+  leadId: string,
+  organizationId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const staleBefore = new Date(now.getTime() - BITRIX_SYNCING_STALE_TTL_MS);
   const { count } = await prisma.lead.updateMany({
-    where: { id: leadId, organizationId, bitrixLeadId: null, bitrixSyncStatus: { not: 'syncing' } },
+    where: {
+      id: leadId,
+      organizationId,
+      bitrixLeadId: null,
+      OR: [
+        { bitrixSyncStatus: { not: 'syncing' } },
+        // Reclaim de 'syncing' órfão (ONDA-021): só quando o claim é mais velho que o TTL. O
+        // updateMany é atômico — se dois processos tentarem reclaimar o mesmo órfão, só um vence.
+        { bitrixSyncStatus: 'syncing', updatedAt: { lt: staleBefore } },
+      ],
+    },
     data: { bitrixSyncStatus: 'syncing' },
   });
   return count === 1;

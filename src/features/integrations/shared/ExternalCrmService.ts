@@ -123,6 +123,16 @@ export const ExternalCrmService = {
    * Push a lead to all active connections of the org that support outbound sync.
    * Used by the crm-outbound-sync queue worker.
    *
+   * ONDA-022/P1-03 item 4 (PEND-119): `ExternalCrmStageMapping` (schema) permanece SEM
+   * consumidor de propósito — decisão formal de "descontinuar a integração dedicada": o
+   * mapeamento canônico de etapa hoje é `stageLabel`/`ExternalEntityLink` + `fieldMapping`
+   * JSON da conexão, e nenhum provider (`CrmProvider.pushLead`) aceita stageId estruturado.
+   * Ligar o modelo exigiria CRUD de mappings + tradução inbound/outbound por provider —
+   * funcionalidade nova, não saneamento. O model fica no schema (sem migration destrutiva)
+   * marcado como reservado; se um provider passar a expor pipelines/stages de verdade, a
+   * retomada deve vir com spec própria.
+   *
+   *
    * Regras Onda 16 (Coordenador 00 / Agente 06):
    * 1. Conexões filtradas por status='active' E outboundEnabled=true.
    * 2. ID externo lido e gravado em ExternalEntityLink (fonte de verdade).
