@@ -138,11 +138,14 @@ export class AutonomousSdrService implements IAutonomousSdrPort {
       throw new Error('Tenancy violation: organizationId obrigatório para agendamento');
     }
 
-    const meetingId = `meet-${randomUUID()}`;
+    // ONDA-021 P0-03: esta classe NÃO tem integração real com Google Calendar/Meet — nenhum
+    // ID ou link externo é fabricado. `googleCalendarEventId`/`googleMeetLink` ficam
+    // indefinidos (o contrato os marca opcionais exatamente para o caso "sem evidência do
+    // provedor") e o status é 'proposed', nunca 'confirmed'. O meetingId é um identificador
+    // INTERNO do Atlas — prefixo 'mtg-' para não ser confundido com ID de evento do Google.
+    const meetingId = `mtg-${randomUUID()}`;
     const startTime = params.preferredSlotIso;
     const endTime = new Date(new Date(startTime).getTime() + 30 * 60 * 1000).toISOString(); // 30 min
-    const googleCalendarEventId = `gcal-evt-${randomUUID().substring(0, 12)}`;
-    const googleMeetLink = `https://meet.google.com/${randomUUID().substring(0, 3)}-${randomUUID().substring(0, 4)}-${randomUUID().substring(0, 3)}`;
 
     const proposal: ScheduledMeetingProposal = {
       meetingId,
@@ -152,11 +155,11 @@ export class AutonomousSdrService implements IAutonomousSdrPort {
       title: params.title,
       startTime,
       endTime,
-      googleCalendarEventId,
-      googleMeetLink,
-      status: 'confirmed',
-      // IDs/URL são UUIDs fabricados localmente — nenhuma chamada real foi
-      // feita ao Google Calendar/Meet. Ver handoff forense 00-para-12.
+      // googleCalendarEventId/googleMeetLink: omitidos de propósito — não existe evento no
+      // Google; qualquer valor aqui seria um ID/link fabricado (o bug P0-03).
+      status: 'proposed',
+      // Proposta simulada localmente — nenhuma chamada real foi feita ao Google
+      // Calendar/Meet. Ver handoff forense 00-para-12.
       simulated: true,
     };
 
@@ -173,12 +176,10 @@ export class AutonomousSdrService implements IAutonomousSdrPort {
         aggregateId: params.leadId,
         payload: {
           meetingId,
-          googleCalendarEventId,
-          googleMeetLink,
           startTime,
           sellerEmail: params.sellerEmail,
-          // googleCalendarEventId/googleMeetLink são UUIDs fabricados — nenhuma
-          // integração real com Google Calendar/Meet ocorreu.
+          // Sem googleCalendarEventId/googleMeetLink: não há integração real — o mesh
+          // não pode propagar IDs externos que não vieram de provedor nenhum.
           simulated: true,
         },
       },
@@ -187,7 +188,7 @@ export class AutonomousSdrService implements IAutonomousSdrPort {
     );
 
     logger.info(
-      `[AutonomousSdr] Reunião agendada no Google Calendar: ${params.title} às ${startTime} (Meet: ${googleMeetLink}).`,
+      `[AutonomousSdr] Proposta de reunião registrada localmente: ${params.title} às ${startTime} (simulada — sem Google Calendar/Meet real).`,
     );
 
     return proposal;

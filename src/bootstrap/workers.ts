@@ -48,6 +48,9 @@ import {
   createBitrixExtractionPurgeWorker,
   scheduleBitrixExtractionPurgeJob,
 } from '../features/integrations/bitrix/jobs/bitrixExtractionPurge.worker.js';
+// ONDA-021 P0-01: consumidor da fila 'bitrix-webhook-inbound' no modo embutido — sem ele o
+// webhook de entrada respondia 200 {queued:true} e os eventos se perdiam em silêncio.
+import { createBitrixWebhookWorker } from '../features/integrations/bitrix/bitrix.webhook.js';
 import {
   createAgentMemoryCleanupWorker,
   scheduleAgentMemoryCleanupJob,
@@ -133,6 +136,8 @@ export interface EmbeddedWorkersHandle {
   whatsappCommandWorker: CloseableWorker;
   bitrixSyncWorker: CloseableWorker;
   bitrixOutboundWorker: CloseableWorker;
+  /** Consumidor da fila 'bitrix-webhook-inbound' (webhook Bitrix→Atlas) — ONDA-021 P0-01. */
+  bitrixWebhookWorker: CloseableWorker;
   externalCrmOutboundWorker: CloseableWorker;
   bitrixExtractionPurgeWorker: CloseableWorker;
   followUpWorker: CloseableWorker;
@@ -190,6 +195,7 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     whatsappCommandWorker: embeddedWorkersEnabled ? createWhatsAppCommandWorker() : null,
     bitrixSyncWorker: embeddedWorkersEnabled ? createBitrixSyncWorker() : null,
     bitrixOutboundWorker: embeddedWorkersEnabled ? createBitrixOutboundWorker() : null,
+    bitrixWebhookWorker: embeddedWorkersEnabled ? createBitrixWebhookWorker() : null,
     externalCrmOutboundWorker: embeddedWorkersEnabled ? createExternalCrmOutboundWorker() : null,
     bitrixExtractionPurgeWorker: embeddedWorkersEnabled
       ? createBitrixExtractionPurgeWorker()
