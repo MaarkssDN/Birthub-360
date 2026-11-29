@@ -10,12 +10,15 @@ import type {
   StepDispatchResult,
 } from '../../../shared/contracts/multichannelCadence.contract.js';
 import { prismaMultichannelCadenceEnrollmentStore } from '../../../shared/infra/PrismaMultichannelCadenceEnrollmentStore.js';
+import type { LeadSubjectResolver } from '../application/cadenceService.js';
 import {
   isOptedOut,
   normalizeOptOutSubject,
   type OptOutRepository,
+  type OptOutSubject,
   recordOptOut,
 } from '../application/optOutService.js';
+import { prismaLeadSubjectResolver } from '../infra/PrismaLeadSubjectResolver.js';
 import { prismaOptOutRepository } from '../infra/PrismaOptOutRepository.js';
 
 export class AdaptiveMultichannelCadenceService implements IMultichannelCadencePort {
@@ -24,6 +27,7 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
   constructor(
     private readonly enrollmentsStore: IMultichannelCadenceEnrollmentStore = prismaMultichannelCadenceEnrollmentStore,
     private readonly optOutRepo: OptOutRepository = prismaOptOutRepository,
+    private readonly subjectResolver: LeadSubjectResolver = prismaLeadSubjectResolver,
   ) {
     // Configurar uma cadência modelo padrão (Passo 1: E-mail -> Passo 2: WhatsApp -> Passo 3: Voz)
     this.cadenceStepsStore.set('default-b2b-cadence', [
@@ -115,15 +119,19 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
       };
     }
 
-    // Checagem de Opt-Out Cross-Channel (persistente — tabela OptOutRecord, não mais Map volátil)
-    const optedOut = await isOptedOut(
-      this.optOutRepo,
-      organizationId,
-      {
-        leadId: enrollment.leadId,
-      },
-      step.channel,
-    );
+    // Checagem de Opt-Out Cross-Channel (persistente — tabela OptOutRecord, não mais Map volátil).
+    // ONDA-027/PEND-136: o sujeito consultado é o COMPLETO (leadId + e-mail + telefone) — um
+    // opt-out gravado só por e-mail ou só por telefone (ex.: resposta "SAIR" a um e-mail de
+    // cadência, STOP no WhatsApp) precisa casar mesmo quando o registro não tem leadId
+    // (`subjectsMatch` exige identificador compartilhado). Os identificadores do enrollment
+    // têm prioridade (são os contatos que a cadência vai efetivamente usar); o que faltar é
+    // enriquecido pelo contato do Lead no banco. Falha na resolução degrada para o que o
+    // enrollment já tem — nunca derruba o passo por causa de uma leitura auxiliar.
+    const subject = await this.resolveOptOutSubject(organizationId, enrollment.leadId, {
+      email: enrollment.contactEmail,
+      phone: enrollment.contactPhone,
+    });
+    const optedOut = await isOptedOut(this.optOutRepo, organizationId, subject, step.channel);
 
     if (optedOut) {
       logger.warn(
@@ -251,13 +259,50 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
   }
 
   /**
+   * Monta o sujeito de opt-out completo (leadId + e-mail + telefone) para as checagens de
+   * supressão. Identificadores do enrollment/contato conhecido têm prioridade; o que faltar é
+   * buscado no `Lead.contact` via `LeadSubjectResolver` (mesma fonte usada por
+   * `advanceCadenceRun`). Uma falha na resolução nunca propaga — é logada e a consulta segue
+   * com os identificadores já conhecidos (o leadId está sempre presente), porque derrubar o
+   * disparo por erro de leitura auxiliar esconderia a falha real sem ganho de proteção.
+   */
+  private async resolveOptOutSubject(
+    organizationId: string,
+    leadId: string,
+    contact?: { email?: string | null; phone?: string | null },
+  ): Promise<OptOutSubject> {
+    let resolved: OptOutSubject | null = null;
+    try {
+      resolved = await this.subjectResolver.resolve(organizationId, leadId);
+    } catch (err: any) {
+      logger.warn(
+        { err, organizationId, leadId },
+        '[MultichannelCadence] Falha ao resolver contato do lead para opt-out — seguindo com os identificadores conhecidos.',
+      );
+    }
+    return {
+      leadId,
+      email: contact?.email || resolved?.email || null,
+      phoneE164: contact?.phone || resolved?.phoneE164 || null,
+    };
+  }
+
+  /**
    * `true` se existe QUALQUER OptOutRecord do lead no tenant — equivalente ao antigo
    * `optOutRegistry` volátil, agora consultando a tabela durável `OptOutRecord`.
+   * ONDA-027/PEND-136: a consulta usa o sujeito completo (leadId + e-mail + telefone do
+   * contato), para que opt-outs gravados sem leadId — só por e-mail ou telefone — também
+   * contem como supressão deste lead.
    */
   async isLeadOptedOut(organizationId: string, leadId: string): Promise<boolean> {
+    const enrollment = await this.enrollmentsStore.findByLead(organizationId, leadId);
+    const subject = await this.resolveOptOutSubject(organizationId, leadId, {
+      email: enrollment?.contactEmail,
+      phone: enrollment?.contactPhone,
+    });
     const matches = await this.optOutRepo.findMatches(
       organizationId,
-      normalizeOptOutSubject({ leadId }),
+      normalizeOptOutSubject(subject),
     );
     return matches.length > 0;
   }

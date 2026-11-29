@@ -11,7 +11,7 @@ import type {
   ISelfDrivingCrmPort,
   StagnantLeadAnalysis,
 } from '../../../shared/contracts/selfDrivingCrm.contract.js';
-import type { OptOutRepository } from '../../../shared/domain/optOut.js';
+import type { OptOutRepository, OptOutSubject } from '../../../shared/domain/optOut.js';
 import { isOptedOut } from '../application/optOutService.js';
 import { InMemoryOptOutRepository } from '../infra/InMemoryOptOutRepository.js';
 import { prismaOptOutRepository } from '../infra/PrismaOptOutRepository.js';
@@ -260,6 +260,9 @@ export class SelfDrivingCrmService implements ISelfDrivingCrmPort {
       lastActivityAt: Date;
       hasActiveDeal: boolean;
       isWonOrLost: boolean;
+      /** Identificadores de contato para o sujeito completo de opt-out (ONDA-027/PEND-136). */
+      contactEmail?: string | null;
+      contactPhone?: string | null;
     }>;
 
     if (seededLeads.length > 0) {
@@ -277,7 +280,7 @@ export class SelfDrivingCrmService implements ISelfDrivingCrmPort {
             lastInteraction: true,
             updatedAt: true,
             createdAt: true,
-            contact: { select: { name: true } },
+            contact: { select: { name: true, email: true, whatsapp: true, phone: true } },
             company: { select: { tradeName: true, legalName: true } },
           },
         });
@@ -289,6 +292,11 @@ export class SelfDrivingCrmService implements ISelfDrivingCrmPort {
           currentStage: l.status,
           lastActivityAt: l.lastInteraction || l.updatedAt || l.createdAt,
           hasActiveDeal: false,
+          // ONDA-027/PEND-136: e-mail/telefone do contato alimentam o sujeito completo de
+          // opt-out — um opt-out gravado só por um deles (sem leadId) precisa suprimir a
+          // reativação deste lead do mesmo jeito que suprime os disparos de cadência.
+          contactEmail: l.contact?.email ?? null,
+          contactPhone: l.contact?.whatsapp ?? l.contact?.phone ?? null,
           isWonOrLost:
             l.status === LeadStatus.Negocios_Ganhos ||
             l.status === LeadStatus.Negocios_Perdidos ||
@@ -305,11 +313,19 @@ export class SelfDrivingCrmService implements ISelfDrivingCrmPort {
       );
 
       if (daysInactive >= inactivityThresholdDays) {
-        // Verificar trava mandatória de Opt-Out
+        // Verificar trava mandatória de Opt-Out — sujeito completo (leadId + e-mail +
+        // telefone), não só leadId: opt-outs capturados por canal de entrada (resposta de
+        // e-mail, STOP de WhatsApp) frequentemente chegam sem leadId e precisam bloquear a
+        // reativação do mesmo titular (ONDA-027/PEND-136, reproduzido na ONDA-025).
+        const optOutSubject: OptOutSubject = {
+          leadId: lead.leadId,
+          email: lead.contactEmail ?? null,
+          phoneE164: lead.contactPhone ?? null,
+        };
         const [optedOutVoice, optedOutEmail, optedOutWhatsApp] = await Promise.all([
-          isOptedOut(this.optOutRepo, organizationId, { leadId: lead.leadId }, 'voice'),
-          isOptedOut(this.optOutRepo, organizationId, { leadId: lead.leadId }, 'email'),
-          isOptedOut(this.optOutRepo, organizationId, { leadId: lead.leadId }, 'whatsapp'),
+          isOptedOut(this.optOutRepo, organizationId, optOutSubject, 'voice'),
+          isOptedOut(this.optOutRepo, organizationId, optOutSubject, 'email'),
+          isOptedOut(this.optOutRepo, organizationId, optOutSubject, 'whatsapp'),
         ]);
         const isOptedOutFlag =
           optedOutVoice ||
