@@ -11,6 +11,7 @@ import {
   ToolExecutionEngine,
   ToolPermissionError,
   ToolTimeoutError,
+  toolEngine,
 } from '../../voice-runtime/ToolEngine.js';
 
 export {
@@ -22,4 +23,4 @@ export {
   ToolTimeoutError,
 };
 
-export const toolRegistry = new ToolExecutionEngine();
+export const toolRegistry = toolEngine;

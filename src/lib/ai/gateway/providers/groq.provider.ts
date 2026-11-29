@@ -46,7 +46,12 @@ export const groqProvider: ProviderAdapter = {
               params.agentContext,
               params.timeoutMs,
               false, // Groq ignora user/metadata — não vazamos agentContext para fora sem necessidade.
-              { maxTokens: effectiveMaxTokens, jsonMode: params.jsonMode },
+              {
+                maxTokens: effectiveMaxTokens,
+                jsonMode: params.jsonMode,
+                tools: params.tools,
+                toolChoice: params.toolChoice,
+              },
             ),
           params.retries,
         );

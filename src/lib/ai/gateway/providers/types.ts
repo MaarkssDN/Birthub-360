@@ -4,7 +4,12 @@
  * sem saber nada específico de cada provedor — trocar de provedor, ou adicionar um novo, nunca
  * exige alterar `chat-model.ts` além de incluí-lo na lista de adapters.
  */
-import type { ChatCompletionMessage, ChatCompletionResponse, ProviderName } from '../types.js';
+import type {
+  ChatCompletionMessage,
+  ChatCompletionResponse,
+  ChatCompletionToolDefinition,
+  ProviderName,
+} from '../types.js';
 
 export interface ProviderChatParams {
   messages: ChatCompletionMessage[];
@@ -17,6 +22,8 @@ export interface ProviderChatParams {
   maxTokens?: number;
   jsonMode?: boolean;
   retries?: number;
+  tools?: ChatCompletionToolDefinition[];
+  toolChoice?: 'auto' | 'none';
 }
 
 export interface ProviderAdapter {
