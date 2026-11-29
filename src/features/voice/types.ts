@@ -113,6 +113,7 @@ export interface VoiceCommandExecutionResult {
   type: VoiceCommandType;
   executed: boolean;
   verified: boolean;
+  simulated?: boolean;
   message: string;
   data?: Record<string, unknown>;
   error?: string;

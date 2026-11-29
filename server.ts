@@ -18,6 +18,7 @@ initTracing();
 // "Connection is closed." fora de qualquer await nosso, e a rejeicao nao tratada derrubava o
 // processo poucos segundos depois de o servidor subir (deploy falhando com status 1).
 import { registerProcessGuards } from './src/lib/process-guards.js';
+import { attachVoiceSupervisorSocket } from './src/lib/realtime/voiceSupervisorSocket.js';
 registerProcessGuards();
 
 import express from 'express';
@@ -108,6 +109,9 @@ async function startServer() {
   const server = app.listen(PORT, '0.0.0.0', () => {
     logger.info({ port: PORT, env: env.NODE_ENV }, `Server running on http://localhost:${PORT}`);
   });
+
+  // ── Socket.io (telemetria LiveSupervisor, autenticado e isolado por tenant) ─
+  attachVoiceSupervisorSocket(server);
 
   // ── Workers embutidos (gated por ENABLE_EMBEDDED_WORKERS) ────────────────
   const workers = startEmbeddedWorkers();
