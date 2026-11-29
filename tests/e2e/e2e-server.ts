@@ -6,5 +6,6 @@
  * O webServer do playwright.config.ts aponta para este arquivo; `start:e2e` continua
  * existindo para quem quiser o servidor sem o mock.
  */
+import './commercial-v3-llm-stub';
 import './bitrix-mock/install';
 import '../../server';

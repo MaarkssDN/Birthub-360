@@ -119,10 +119,7 @@ describe('Skeleton / Spinner / Progress / Avatar / logos', () => {
 
   it('BirthubLogo e AtlasLogo renderizam o símbolo', () => {
     const { container, rerender } = render(<BirthubLogo />);
-    expect(container.querySelector('img')).toHaveAttribute(
-      'src',
-      '/brand/birthhub360-symbol.svg',
-    );
+    expect(container.querySelector('img')).toHaveAttribute('src', '/brand/birthhub360-symbol.svg');
     rerender(<AtlasLogo className="h-8" />);
     expect(container.querySelector('img')).not.toBeNull();
   });
