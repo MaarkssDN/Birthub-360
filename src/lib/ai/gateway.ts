@@ -62,15 +62,19 @@ export {
   UNTRUSTED_CONTENT_GUARD_INSTRUCTION,
   wrapUntrustedContent,
 } from './gateway/prompt-safety.js';
-export {
-  UntrustedContentGuard,
-  createUntrustedContentGuard,
-} from './gateway/untrustedContentGuard.js';
 export { litellmProvider } from './gateway/providers/litellm.provider.js';
 export { withRetry } from './gateway/retry.js';
+export type { SemanticCacheFinOpsMetrics } from './gateway/semanticCache.js';
+export {
+  CACHE_TTL,
+  SEMANTIC_CACHE_KEY_PREFIX,
+  SemanticCacheService,
+  semanticCache,
+} from './gateway/semanticCache.js';
 export { streamChatCompletion } from './gateway/streaming.js';
 export type {
   AiChatModel,
+  AiChatModelOptions,
   AiInvokeResult,
   AiStreamChunk,
   AiStreamResult,
@@ -79,12 +83,9 @@ export type {
   ChatCompletionMessage,
 } from './gateway/types.js';
 export {
-  CACHE_TTL,
-  SEMANTIC_CACHE_KEY_PREFIX,
-  SemanticCacheService,
-  semanticCache,
-} from './gateway/semanticCache.js';
-export type { SemanticCacheFinOpsMetrics } from './gateway/semanticCache.js';
+  createUntrustedContentGuard,
+  UntrustedContentGuard,
+} from './gateway/untrustedContentGuard.js';
 export { logAiUsage } from './usage-log.js';
 
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
