@@ -4,7 +4,7 @@ import * as React from 'react';
 import { cn } from '../../lib/utils.js';
 
 const inputVariants = cva(
-  'bh-official-control flex w-full rounded-control border border-line bg-surface text-ink placeholder:text-ink-2 motion-safe:transition-colors motion-safe:duration-200 hover:border-line-strong focus-visible:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60 disabled:hover:border-line',
+  'bh-official-control aurora-glass-subtle flex w-full rounded-control border border-line bg-surface text-ink placeholder:text-ink-2 motion-safe:transition-colors motion-safe:duration-200 hover:border-line-strong focus-visible:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60 disabled:hover:border-line',
   {
     variants: {
       inputSize: {

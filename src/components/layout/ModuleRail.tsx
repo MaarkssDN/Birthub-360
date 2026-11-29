@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext.js';
 import { hasRequiredRole } from '../../lib/auth/authorization.js';
 import { SoundFX } from '../../lib/soundEffects.js';
 import { BirthHubLogo } from '../brand/BirthHubLogo.js';
+import { Icon3D } from '../icons/Icon3D.js';
 import { getActiveModuleId, getRailModules, type ProductModule } from './moduleRegistry.js';
 
 interface ModuleRailProps {
@@ -153,7 +154,9 @@ export function ModuleRail({ panelCollapsed, onTogglePanel }: ModuleRailProps) {
                   className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full ${activeBarClass(accent)}`}
                 />
               )}
-              <Icon isActive={isActive} className="h-5 w-5" aria-hidden="true" />
+              <Icon3D tone={accent} size="sm" active={isActive}>
+                <Icon isActive={isActive} className="h-5 w-5" aria-hidden="true" />
+              </Icon3D>
             </button>
           );
         })}

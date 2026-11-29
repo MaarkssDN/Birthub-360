@@ -9,6 +9,7 @@ import { useLiveClock } from '../../hooks/useLiveClock.js';
 import { OPEN_COMMAND_PALETTE_EVENT } from '../../lib/paletteIntent.js';
 import { SoundFX } from '../../lib/soundEffects.js';
 import { BirthHubLogo } from '../brand/BirthHubLogo.js';
+import { Icon3D } from '../icons/Icon3D.js';
 import { AppBreadcrumbs } from './AppBreadcrumbs.js';
 import { OfflineBadge, SyncIndicator } from './SyncIndicator.js';
 import { TAB_META, type TabType } from './tabMeta.js';
@@ -82,7 +83,7 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
   };
 
   return (
-    <header className="relative sticky top-0 z-20 flex h-14 sm:h-16 shrink-0 items-center gap-1.5 sm:gap-2.5 bg-surface/85 dark:bg-bg/85 backdrop-blur-xl border-b border-line/80 px-2.5 sm:px-6 overflow-hidden immobile-element">
+    <header className="bh-topbar relative sticky top-0 z-20 flex h-14 sm:h-16 shrink-0 items-center gap-1.5 sm:gap-2.5 bg-surface/85 dark:bg-bg/85 backdrop-blur-xl border-b border-line/80 px-2.5 sm:px-6 overflow-hidden immobile-element">
       <button
         type="button"
         onClick={onOpenMobileNav}
@@ -112,17 +113,9 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           animated
           className="h-7 w-7 sm:h-8 sm:w-8 shrink-0 drop-shadow-[0_0_12px_rgba(0,212,255,0.45)]"
         />
-        <div
-          className="hidden sm:grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[color:var(--color-border-strong)]"
-          style={{
-            background: 'linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%)',
-          }}
-        >
-          <Icon
-            className="h-4 w-4 shrink-0 text-[color:var(--color-brand-accent)]"
-            strokeWidth={1.5}
-          />
-        </div>
+        <Icon3D size="sm" tone="cyan" className="border-brand/40">
+          <Icon className="h-4 w-4 text-[color:var(--color-brand-accent)]" strokeWidth={1.5} />
+        </Icon3D>
         <div className="flex min-w-0 flex-col leading-none overflow-hidden">
           <AppBreadcrumbs className="mb-1 hidden sm:flex" />
           <h1 className="truncate font-display text-sm sm:text-base text-brand-ink dark:text-brand font-bold">

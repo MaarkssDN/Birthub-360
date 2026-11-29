@@ -66,7 +66,7 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
           <AppTopbar onOpenMobileNav={toggleMobileNav} activeTab={activeTab as TabType} />
 
           <main
-            className="relative flex-1 overflow-y-auto"
+            className="bh-app-canvas relative flex-1 overflow-y-auto"
             data-module={activeModuleId}
             data-accent={domainAccent}
             data-page-accent={domainAccent}
