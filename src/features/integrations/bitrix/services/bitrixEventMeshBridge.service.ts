@@ -291,6 +291,19 @@ class BitrixEventMeshBridgeService {
   private async handleMeetingScheduled(event: DomainEventEnvelope): Promise<void> {
     try {
       const payload = (event.payload || {}) as Record<string, unknown>;
+
+      // ONDA-021 P0-03: eventos marcados `simulated: true` (ex.: MEETING_SCHEDULED_CALENDAR do
+      // AutonomousSdrService, que nunca chamou Google Calendar de verdade) não têm evidência de
+      // provedor — não podem virar atividade "reunião agendada" na timeline do Bitrix, senão o
+      // CRM passa a afirmar compromissos que não existem em calendário nenhum.
+      if (payload.simulated === true) {
+        logger.info(
+          { eventId: event.eventId, eventType: event.eventType, organizationId: event.organizationId },
+          '[BitrixEventMeshBridge] Evento simulado ignorado — sem evidência de provedor externo.',
+        );
+        return;
+      }
+
       const leadId =
         (payload.leadId as string) ||
         (event.aggregateId.startsWith('lead-')
@@ -302,6 +315,11 @@ class BitrixEventMeshBridgeService {
       const title =
         typeof payload.title === 'string' ? payload.title : 'Reunião comercial agendada';
       const scheduledAt = typeof payload.scheduledAt === 'string' ? payload.scheduledAt : '';
+      // Reunião só é "confirmada" para o CRM quando há evidência de provedor real —
+      // googleCalendarEventId devolvido pelo Google (nunca ID fabricado localmente).
+      const hasProviderEvidence =
+        typeof payload.googleCalendarEventId === 'string' &&
+        payload.googleCalendarEventId.length > 0;
 
       await syncActivityToBitrix(
         event.organizationId,
@@ -311,7 +329,9 @@ class BitrixEventMeshBridgeService {
           subject: `📅 ${title}`,
           description: scheduledAt
             ? `Data agendada: ${scheduledAt}`
-            : 'Reunião confirmada no calendário.',
+            : hasProviderEvidence
+              ? 'Reunião confirmada no calendário.'
+              : 'Reunião agendada — confirmação em calendário externo não verificada.',
           completed: false,
         },
         { propagateErrors: true, dedupRef: event.eventId },

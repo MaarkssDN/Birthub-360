@@ -57,16 +57,36 @@ function globQueueWorkers(): string[] {
   return listWorkerFilesInDir(path.join(ROOT, 'src/lib/queue'));
 }
 
-/** Glob manual de `src/features/*​/jobs/*.worker.ts` — um nível de feature, depois `jobs/`. */
+/**
+ * Varre `src/features/**` recursivamente por `*.worker.ts`/`*.queue.ts`. ONDA-021 P0-01:
+ * o glob anterior (`src/features/*​/jobs/*.worker.ts`) não cobria `*.queue.ts` fora de
+ * `src/lib/queue` — `src/features/integrations/bitrix/bitrixWebhook.queue.ts` exportava
+ * `createBitrixWebhookWorker` sem nunca ser flagrado, e a fila `bitrix-webhook-inbound`
+ * respondia 200 {queued:true} sem consumidor (eventos perdidos em silêncio). Arquivos
+ * `.worker.ts` fora de `jobs/` que não exportam fábrica `createXWorker` (ex.:
+ * `crm/cadences/cadence.worker.ts`, `voice-hub/transcription/whisper.worker.ts` — helpers
+ * de domínio com nome enganoso) são naturalmente ignorados pelo regex de export.
+ */
 function globFeatureJobWorkers(): string[] {
   const featuresDir = path.join(ROOT, 'src/features');
-  const featureNames = readdirSync(featuresDir).filter((name) =>
-    statSync(path.join(featuresDir, name)).isDirectory(),
-  );
+  const results: string[] = [];
 
-  return featureNames.flatMap((featureName) =>
-    listWorkerFilesInDir(path.join(featuresDir, featureName, 'jobs')),
-  );
+  function walk(dir: string) {
+    for (const entry of readdirSync(dir)) {
+      const full = path.join(dir, entry);
+      if (statSync(full).isDirectory()) {
+        if (entry === '__tests__' || entry === 'node_modules') continue;
+        walk(full);
+        continue;
+      }
+      if (entry.endsWith('.worker.ts') || entry.endsWith('.queue.ts')) {
+        results.push(full);
+      }
+    }
+  }
+
+  walk(featuresDir);
+  return results;
 }
 
 function extractWorkerFactories(filePath: string): WorkerExport[] {
@@ -121,7 +141,7 @@ describe('paridade do registro de workers (worker.ts vs. src/bootstrap/workers.t
   ];
 
   for (const { label, filePath } of entrypoints) {
-    it(`todo worker de src/lib/queue/*.{worker,queue}.ts e src/features/*/jobs/*.worker.ts está importado em ${label}`, () => {
+    it(`todo worker de src/lib/queue/*.{worker,queue}.ts e src/features/**/*. {worker,queue}.ts está importado em ${label}`, () => {
       const importBlocksText = extractImportBlocksText(filePath);
 
       const missing = discovered.filter(
