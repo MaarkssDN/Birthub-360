@@ -64,10 +64,7 @@ function edge(
   } as StudioEdge;
 }
 
-function activeWorkflow(
-  nodes: StudioNode[],
-  edges: StudioEdge[],
-): NonNullable<ActiveWorkflow> {
+function activeWorkflow(nodes: StudioNode[], edges: StudioEdge[]): NonNullable<ActiveWorkflow> {
   return {
     id: 'wf-det',
     organizationId: 'tenant-1',
@@ -104,10 +101,7 @@ afterEach(() => {
 
 describe('validateRuntimeCompatibility — gate de publish', () => {
   it('rejeita tipo de nó desconhecido/não suportado', () => {
-    const issues = validateRuntimeCompatibility(
-      [node('x-1', 'carrier_pigeon' as NodeType)],
-      [],
-    );
+    const issues = validateRuntimeCompatibility([node('x-1', 'carrier_pigeon' as NodeType)], []);
     expect(issues).toEqual([
       expect.objectContaining({ id: 'err-runtime-unsupported-x-1', type: 'error' }),
     ]);
@@ -142,10 +136,7 @@ describe('validateRuntimeCompatibility — gate de publish', () => {
   });
 
   it('rejeita provider LLM não mapeável e aceita os três suportados', () => {
-    const bad = validateRuntimeCompatibility(
-      [node('l-1', 'llm', { provider: 'midjourney' })],
-      [],
-    );
+    const bad = validateRuntimeCompatibility([node('l-1', 'llm', { provider: 'midjourney' })], []);
     expect(bad).toEqual([
       expect.objectContaining({ id: 'err-runtime-provider-l-1', type: 'error' }),
     ]);
@@ -217,7 +208,11 @@ describe('initializeWorkflowRuntime — casos de borda', () => {
   it('retorna null quando o workflow falha no gate de compatibilidade', async () => {
     mockFindActive.mockResolvedValue(
       activeWorkflow(
-        [node('start-1', 'start'), node('tool-1', 'tool', { method: 'TRACE' }), node('end-1', 'end')],
+        [
+          node('start-1', 'start'),
+          node('tool-1', 'tool', { method: 'TRACE' }),
+          node('end-1', 'end'),
+        ],
         [edge('e1', 'start-1', 'tool-1'), edge('e2', 'tool-1', 'end-1')],
       ),
     );
@@ -225,9 +220,7 @@ describe('initializeWorkflowRuntime — casos de borda', () => {
   });
 
   it('retorna null quando não existe nó start', async () => {
-    mockFindActive.mockResolvedValue(
-      activeWorkflow([node('end-1', 'end')], []),
-    );
+    mockFindActive.mockResolvedValue(activeWorkflow([node('end-1', 'end')], []));
     expect(await initializeWorkflowRuntime('tenant-1')).toBeNull();
   });
 
@@ -366,7 +359,11 @@ describe('nó condition — todos os operadores', () => {
     [{ variable: 'x', operator: 'equals', value: 'Pro' }, { x: 'pro' }, 'yes'],
     [{ variable: 'x', operator: 'equals', value: 'pro' }, { x: 'free' }, 'no'],
     [{ variable: 'x', operator: 'not_equals', value: 'pro' }, { x: 'free' }, 'yes'],
-    [{ variable: 'x', operator: 'contains', value: 'RODOV' }, { x: 'TRANSPORTE RODOVIARIO' }, 'yes'],
+    [
+      { variable: 'x', operator: 'contains', value: 'RODOV' },
+      { x: 'TRANSPORTE RODOVIARIO' },
+      'yes',
+    ],
     [{ variable: 'x', operator: 'not_contains', value: 'aéreo' }, { x: 'rodoviário' }, 'yes'],
     [{ variable: 'x', operator: 'exists' }, { x: 'algo' }, 'yes'],
     [{ variable: 'x', operator: 'exists' }, {}, 'no'],
@@ -483,10 +480,7 @@ describe('nó voice — limpeza de override obsoleto', () => {
 
 describe('prepareWorkflowTurn — estados terminais e retry de question', () => {
   it('estado encerrado devolve directReply de closingMessage configurada', async () => {
-    const nodes = [
-      node('start-1', 'start'),
-      node('end-1', 'end', { closingMessage: 'Até mais!' }),
-    ];
+    const nodes = [node('start-1', 'start'), node('end-1', 'end', { closingMessage: 'Até mais!' })];
     const edges = [edge('e1', 'start-1', 'end-1')];
     mockFindActive.mockResolvedValue(activeWorkflow(nodes, edges));
 
