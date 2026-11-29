@@ -1,3 +1,10 @@
+/**
+ * @deprecated ONDA-034 (T04): implementação paralela órfã — zero callers de produção ou teste.
+ * O caminho canônico de enriquecimento CNPJ é
+ * `src/features/prospecting/services/enrichment.service.ts` +
+ * `src/features/prospecting/services/enrichment/cnpjLookup.ts` +
+ * `enrichmentCascade.service.ts`. Não adicionar novos usos.
+ */
 export const CNPJ_CACHE_TTL_DAYS = 30;
 export const CNPJ_CACHE_TTL_MS = CNPJ_CACHE_TTL_DAYS * 24 * 60 * 60 * 1000;
 

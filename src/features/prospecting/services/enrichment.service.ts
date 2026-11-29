@@ -400,6 +400,60 @@ async function saveDecisionMakersAsContacts(
   return repo.createContacts(contactsData);
 }
 
+// ONDA-034 (T04) / ONDA-012 P0: `discoverCnpjByName` faz scraping do DuckDuckGo e aceita o
+// primeiro CNPJ com dígito verificador válido — pode ser de OUTRA empresa. Antes de gravar os
+// dados da Receita no Company, exigimos que ao menos um token significativo do nome oficial
+// (razão social ou nome fantasia retornados pela BrasilAPI) bata com o nome do candidato.
+// Falso negativo apenas adia o enriquecimento; falso positivo gravaria cadastro de terceiro.
+const CNPJ_MATCH_STOPWORDS = new Set([
+  'ltda',
+  'sa',
+  's/a',
+  'eireli',
+  'me',
+  'epp',
+  'cia',
+  'companhia',
+  'brasil',
+  'brazil',
+  'do',
+  'da',
+  'de',
+  'dos',
+  'das',
+  'e',
+]);
+
+function cnpjNameTokens(name: string | null | undefined): Set<string> {
+  if (!name) return new Set();
+  const normalized = name
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  return new Set(
+    normalized
+      .split(' ')
+      .filter((token) => token.length >= 3 && !CNPJ_MATCH_STOPWORDS.has(token)),
+  );
+}
+
+function cnpjDiscoveredNameMatches(
+  candidateName: string,
+  officialNames: Array<string | null | undefined>,
+): boolean {
+  const candidateTokens = cnpjNameTokens(candidateName);
+  if (candidateTokens.size === 0) return false;
+  return officialNames.some((official) => {
+    const officialTokens = cnpjNameTokens(official);
+    for (const token of candidateTokens) {
+      if (officialTokens.has(token)) return true;
+    }
+    return false;
+  });
+}
+
 async function runEnrichment(
   company: NonNullable<Awaited<ReturnType<typeof prisma.company.findUnique>>>,
   options: EnrichCompanyOptions,
@@ -414,13 +468,30 @@ async function runEnrichment(
   let cnaeDescription: string | undefined;
 
   let finalCnpj = cnpj;
+  let cnpjWasDiscovered = false;
   if (!finalCnpj && company.tradeName) {
     const discovered = await discoverCnpjByName(company.tradeName);
-    if (discovered) finalCnpj = discovered;
+    if (discovered) {
+      finalCnpj = discovered;
+      cnpjWasDiscovered = true;
+    }
   }
 
   if (finalCnpj && isValidCnpj(finalCnpj)) {
     const lookup = await fetchCnpjData(finalCnpj);
+
+    // CNPJ vindo de scraping (não informado pelo usuário nem já gravado na Company) só é
+    // aplicado se o nome oficial da Receita bater com o nome do candidato — evita gravar o
+    // cadastro de uma empresa diferente (ONDA-012 P0).
+    const discoveredNameMismatch =
+      cnpjWasDiscovered &&
+      lookup.found &&
+      !!lookup.data &&
+      !cnpjDiscoveredNameMatches(company.tradeName ?? '', [
+        lookup.data.legalName,
+        lookup.data.tradeName,
+      ]);
+    const applyLookupData = lookup.found && !!lookup.data && !discoveredNameMismatch;
 
     await repo.createEnrichmentLog({
       companyId,
@@ -430,11 +501,18 @@ async function runEnrichment(
       // Dado direto da Receita Federal (fonte oficial) — "confirmado", nunca uma estimativa
       // nossa. Ver handoff onda-7/05-para-01-enrichmentlog-provenance-fields.md.
       dataOrigin: lookup.found ? 'confirmado' : null,
-      appliedToCompany: lookup.found && !!lookup.data,
+      appliedToCompany: applyLookupData,
       rawData: lookup.raw ? JSON.parse(JSON.stringify(lookup.raw)) : undefined,
     });
 
-    if (lookup.found && lookup.data) {
+    if (discoveredNameMismatch) {
+      logger.warn(
+        { companyId, finalCnpj, candidateName: company.tradeName },
+        '[enrichment] CNPJ descoberto por nome não confere com a razão social/nome fantasia da Receita — dados não aplicados ao Company.',
+      );
+    }
+
+    if (applyLookupData && lookup.data) {
       enrichmentSourceLabel = 'BrasilAPI/Receita Federal';
       cnaeDescription = lookup.data.cnaeDescription;
       Object.assign(updateData, {

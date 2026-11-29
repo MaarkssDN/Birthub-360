@@ -4,6 +4,12 @@
  * - Normalização cadastral completa: Razão Social, Fantasia, CNAE, Endereço, Sócios QSA
  * - Pesquisa por Razão Social ou Nome Fantasia via motor de busca e fontes públicas
  * - Cache de resultados e tratamento resiliente de erros
+ *
+ * @deprecated ONDA-034 (T04): implementação paralela órfã — zero callers de produção.
+ * O caminho canônico de enriquecimento CNPJ é
+ * `src/features/prospecting/services/enrichment.service.ts` +
+ * `src/features/prospecting/services/enrichment/cnpjLookup.ts` +
+ * `enrichmentCascade.service.ts`. Não adicionar novos usos.
  */
 
 import { logger } from '../../../lib/logger.js';
