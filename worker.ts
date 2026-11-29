@@ -33,6 +33,9 @@ import {
 import { enabledOrganizations as swarmSchedulerEnabledOrganizations } from './src/features/intelligence/services/swarmScheduler.service.js';
 import { createBitrixSyncWorker, scheduleBitrixSync } from './src/lib/queue/bitrixSync.worker.js';
 import { createBitrixOutboundWorker } from './src/lib/queue/bitrixOutbound.queue.js';
+// ONDA-021 P0-01: consumidor da fila 'bitrix-webhook-inbound' — sem este registro o webhook de
+// entrada respondia 200 {queued:true} e os eventos se perdiam em silêncio (worker nunca criado).
+import { createBitrixWebhookWorker } from './src/features/integrations/bitrix/bitrix.webhook.js';
 import { createExternalCrmOutboundWorker } from './src/lib/queue/externalCrmOutbound.queue.js';
 import {
   createFollowUpWorker,
@@ -134,6 +137,7 @@ async function start() {
   const checkpointerPruneWorker = createCheckpointerPruneWorker();
   const bitrixSyncWorker = createBitrixSyncWorker();
   const bitrixOutboundWorker = createBitrixOutboundWorker();
+  const bitrixWebhookWorker = createBitrixWebhookWorker();
   const externalCrmOutboundWorker = createExternalCrmOutboundWorker();
   const followUpWorker = createFollowUpWorker();
   const execSummaryWorker = createExecutiveSummaryWorker();
@@ -185,6 +189,7 @@ async function start() {
     { name: 'checkpointer-prune', worker: checkpointerPruneWorker },
     { name: 'bitrix-sync', worker: bitrixSyncWorker },
     { name: 'bitrix-outbound-sync', worker: bitrixOutboundWorker },
+    { name: 'bitrix-webhook-inbound', worker: bitrixWebhookWorker },
     { name: 'external-crm-outbound-sync', worker: externalCrmOutboundWorker },
     { name: 'whatsapp-followup-queue', worker: followUpWorker },
     { name: 'daily-executive-summary-queue', worker: execSummaryWorker },

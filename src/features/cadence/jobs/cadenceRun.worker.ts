@@ -4,8 +4,8 @@ import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
-import { connection } from '../../../lib/queue/redis.js';
 import { SCHEDULER_SCAN_DEFAULTS } from '../../../lib/queue/queueDefaults.js';
+import { connection } from '../../../lib/queue/redis.js';
 import { container } from '../../../shared/di/container.js';
 import { isWithinCallWindow } from '../../integrations/birth-voice/coldCall.policy.js';
 import { type AdvanceCadenceRunDeps, advanceCadenceRun } from '../application/cadenceService.js';
@@ -139,15 +139,32 @@ export async function scanAndAdvanceCadenceRuns(
     });
 
     if (runs.length === 0)
-      return { activeRuns: runs, sequences: new Map<string, CadenceSequenceDefinition | null>() };
+      return {
+        activeRuns: runs,
+        sequences: new Map<
+          string,
+          { sequence: CadenceSequenceDefinition; organizationId: string } | null
+        >(),
+      };
 
     const sequenceIds = [...new Set(runs.map((r) => r.sequenceId))];
+    // ONDA-027/PEND-136: a busca de sequências é escopada pelas organizações dos runs — um
+    // sequenceId pertencente a OUTRA organização nunca pode ser resolvido para este run
+    // (defesa em profundidade; a conferência par-a-par organizationId abaixo é a segunda
+    // trava, necessária porque mocks/bypasses podem devolver linhas fora do filtro).
+    const runOrganizationIds = [...new Set(runs.map((r) => r.organizationId))];
     const sequenceRows = await prisma.cadenceSequence.findMany({
-      where: { id: { in: sequenceIds } },
-      select: { id: true, name: true, touches: true },
+      where: { id: { in: sequenceIds }, organizationId: { in: runOrganizationIds } },
+      select: { id: true, name: true, touches: true, organizationId: true },
     });
-    const seqMap = new Map<string, CadenceSequenceDefinition | null>();
-    for (const row of sequenceRows) seqMap.set(row.id, parseCadenceSequenceDefinition(row));
+    const seqMap = new Map<
+      string,
+      { sequence: CadenceSequenceDefinition; organizationId: string } | null
+    >();
+    for (const row of sequenceRows) {
+      const parsed = parseCadenceSequenceDefinition(row);
+      seqMap.set(row.id, parsed ? { sequence: parsed, organizationId: row.organizationId } : null);
+    }
     return { activeRuns: runs, sequences: seqMap };
   });
 
@@ -159,7 +176,12 @@ export async function scanAndAdvanceCadenceRuns(
   let failedInvalidSequence = 0;
 
   for (const run of activeRuns) {
-    const sequence = sequences.get(run.sequenceId);
+    // Sequência só é válida para o run quando pertence à MESMA organização — um sequenceId
+    // cross-tenant (dado corrompido, import errado, mock permissivo) é tratado como
+    // sequência inválida: o run é encerrado como `failed`, nunca despacha toques.
+    const seqEntry = sequences.get(run.sequenceId);
+    const sequence =
+      seqEntry && seqEntry.organizationId === run.organizationId ? seqEntry.sequence : null;
     if (!sequence) {
       // Sequência ausente/malformada — encerra o run como `failed` em vez de deixá-lo `Active`
       // para sempre (o próximo tick voltaria a pular exatamente do mesmo jeito). Roda com o
