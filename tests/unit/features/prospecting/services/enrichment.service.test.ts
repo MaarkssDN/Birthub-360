@@ -76,6 +76,23 @@ vi.mock('@/features/prospecting/services/enrichment/cnpjLookup.js', () => ({
   fetchCnpjData: vi.fn(),
 }));
 
+// ONDA-021 P0-02: discoverCnpjByName migrou de cnpj.util para enrichment/cnpjDiscovery com
+// retorno estruturado por estado. Aqui o default é 'nao-encontrado' (mesmo comportamento dos
+// mocks antigos que devolviam null) — os testes deste arquivo não exercitam o pipeline de
+// descoberta; a cobertura dos estados está em cnpjDiscovery.test.ts.
+vi.mock('@/features/prospecting/services/enrichment/cnpjDiscovery.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/features/prospecting/services/enrichment/cnpjDiscovery.js')>();
+  return {
+    ...actual,
+    discoverCnpjByName: vi.fn().mockResolvedValue({
+      state: 'nao-encontrado',
+      candidates: [],
+      reason: 'mock de teste',
+    }),
+  };
+});
+
 vi.mock('@/features/prospecting/services/enrichment/domainGuess.js', () => ({
   guessDomainAndEmails: vi.fn().mockResolvedValue({ domain: '', verified: false, emails: [] }),
   extractDomainFromWebsite: vi.fn().mockReturnValue('empresa.com.br'),

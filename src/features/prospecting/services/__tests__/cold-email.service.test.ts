@@ -32,6 +32,19 @@ vi.mock('../enrichment/domainGuess.js', () => ({
   resolveEmailStatus: (...args: unknown[]) => resolveEmailStatusMock(...args),
 }));
 
+// ONDA-022/P1-03: sendColdEmail agora envia via sendEmailAndRecordCrmMessage (SMTP + persistência
+// outbound em EmailMessage). Este teste cobre a LÓGICA do serviço (gates de opt-out/entregabilidade
+// e chamada ao transporte) — a persistência tem suíte própria (outboundEmailLog.test.ts). O mock
+// delega ao sendEmail mockado do mailer, entregando só os campos de transporte (to/subject/text),
+// exatamente o que o wrapper repassaria a sendEmail.
+vi.mock('../../../../lib/integrations/email/outboundEmailLog.js', () => ({
+  sendEmailAndRecordCrmMessage: (input: {
+    to: string;
+    subject: string;
+    text: string;
+  }) => sendEmailMock({ to: input.to, subject: input.subject, text: input.text }),
+}));
+
 const { sendColdEmail, sendColdEmailBatch } = await import('../cold-email.service');
 
 afterEach(() => {
