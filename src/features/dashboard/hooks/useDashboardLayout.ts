@@ -115,8 +115,12 @@ export const KPIS_METADATA: Record<KpiId, KpiMeta> = {
   },
   leadsToday: {
     id: 'leadsToday',
-    label: 'Leads de Hoje',
-    description: 'Volume de novas entradas no dia atual',
+    // O id histórico 'leadsToday' é preservado por compatibilidade com layouts salvos em
+    // localStorage, mas o valor real exibido é `overview.totalLeads` = leads EM ABERTO
+    // (fora de ganho/perdido/desqualificado) — não "leads de hoje". Rótulo corrigido para
+    // não prometer uma métrica que a fonte não fornece.
+    label: 'Leads em Aberto',
+    description: 'Oportunidades em aberto no pipeline (fora de ganho, perdido e desqualificado)',
   },
   wonRevenueMonth: {
     id: 'wonRevenueMonth',

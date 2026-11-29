@@ -13,7 +13,7 @@ export function AgentPerformanceWidget({ data }: { data?: any }) {
       height={220}
       data={{
         categories: data.map((d: any) => d.agent),
-        series: [{ name: 'Leads Qualificados', data: data.map((d: any) => d.qualified) }],
+        series: [{ name: 'Leads Qualificados', data: data.map((d: any) => d.leadsQualified) }],
       }}
     />
   );
@@ -26,7 +26,7 @@ export function LostReasonsWidget({ data }: { data?: any }) {
       horizontal={true}
       height={220}
       data={{
-        categories: data.map((d: any) => d.reason),
+        categories: data.map((d: any) => d.label),
         series: [{ name: 'Perdidos', data: data.map((d: any) => d.count) }],
       }}
     />

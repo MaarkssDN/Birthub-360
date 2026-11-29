@@ -332,17 +332,17 @@ export function SinglePageDashboard() {
           >
             <div className="flex items-center justify-between mb-3">
               <span className="bh-label text-sm font-bold uppercase tracking-wider text-[var(--card-accent)] flex items-center gap-2 font-interface">
-                <Zap className="w-4 h-4 text-[var(--card-accent)]" /> Leads em Prospecção
+                <Zap className="w-4 h-4 text-[var(--card-accent)]" /> Leads em Aberto
               </span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[color-mix(in_srgb,var(--card-accent)_80%,black)] dark:text-[color-mix(in_srgb,var(--card-accent)_80%,white)]">
-                Em Cadência
+                Em Aberto
               </span>
             </div>
             <p className="text-2xl sm:text-3xl font-bold text-ink font-mono tracking-tight tabular-nums numeric-tabular-cell">
               {totalLeads}
             </p>
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-line/40 text-xs text-ink-2">
-              <span>Leads sob tratamento</span>
+              <span>Oportunidades ativas no pipeline</span>
               <button
                 type="button"
                 className="text-[var(--card-accent)] font-semibold cursor-pointer hover:underline"
