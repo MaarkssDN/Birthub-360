@@ -30,11 +30,15 @@ vi.mock('../../../../lib/logger.js', () => ({
 
 // Handoff 16→00 (onda-3): produtores do outbox devem passar idempotencyKey estável — estes
 // testes fixam as chaves wa-message:{waMessageId} / wa-engagement:{waMessageId}.
-const { publishMock } = vi.hoisted(() => ({
+const { publishMock, recordOptOutMock } = vi.hoisted(() => ({
   publishMock: vi.fn().mockResolvedValue(undefined),
+  recordOptOutMock: vi.fn().mockResolvedValue({ id: 'opt-1' }),
 }));
 vi.mock('../../../../lib/queue/domainEventMesh.service.js', () => ({
   domainEventMesh: { publish: publishMock },
+}));
+vi.mock('../../../cadence/application/optOutService.js', () => ({
+  recordOptOut: recordOptOutMock,
 }));
 
 import { prisma } from '../../../../lib/prisma.js';
@@ -298,5 +302,47 @@ describe('listConversations — sem N+1', () => {
     expect(result).toHaveLength(2);
     // As duas mais recentes (índices 4 e 3, datas maiores) devem vir primeiro.
     expect(result.map((c) => c.phoneE164)).toEqual(['+5511999990004', '+5511999990003']);
+  });
+});
+
+describe('persistWhatsAppMessage — opt-out STOP sem Lead', () => {
+  it('registra opt-out unificado quando mensagem inbound STOP chega sem Lead associado', async () => {
+    leadMock.findFirst.mockResolvedValue(null);
+
+    await persistWhatsAppMessage({
+      organizationId: ORG,
+      waMessageId: 'm-stop-nolead',
+      direction: 'inbound',
+      remoteJid: '5511999998888@s.whatsapp.net',
+      body: 'STOP',
+    });
+
+    expect(recordOptOutMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        organizationId: ORG,
+        scope: 'global',
+        subject: {
+          leadId: null,
+          email: null,
+          phoneE164: '+5511999998888',
+        },
+        originChannel: 'whatsapp',
+        evidence: 'STOP',
+      }),
+    );
+    expect(timelineMock.create).not.toHaveBeenCalled();
+  });
+
+  it('não registra opt-out quando mensagem outbound contém STOP', async () => {
+    await persistWhatsAppMessage({
+      organizationId: ORG,
+      waMessageId: 'm-stop-outbound',
+      direction: 'outbound',
+      remoteJid: '5511999998888@s.whatsapp.net',
+      body: 'STOP',
+    });
+
+    expect(recordOptOutMock).not.toHaveBeenCalled();
   });
 });

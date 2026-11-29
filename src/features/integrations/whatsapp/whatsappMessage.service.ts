@@ -4,12 +4,12 @@ import { decryptField } from '../../../lib/crypto/secretFields.js';
 import { logger } from '../../../lib/logger.js';
 import { toE164BR } from '../../../lib/phone.js';
 import { prisma, withRlsContext } from '../../../lib/prisma.js';
+import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
 import { scheduleConversationAnalysis } from '../../../lib/queue/whatsappSignal.worker.js';
+import type { WhatsAppMessageEventPayload } from '../../../shared/contracts/domainEventMesh.contract.js';
+import { isOptOutKeyword } from '../../../shared/services/optOutCheck.service.js';
 import { recordOptOut } from '../../cadence/application/optOutService.js';
 import { prismaOptOutRepository } from '../../cadence/infra/PrismaOptOutRepository.js';
-import { isOptOutKeyword } from '../../../shared/services/optOutCheck.service.js';
-import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
-import type { WhatsAppMessageEventPayload } from '../../../shared/contracts/domainEventMesh.contract.js';
 
 /** Grupos (`@g.us`) e o próprio status (`status@broadcast`) não correspondem a um contato do CRM. */
 function isIndividualChat(remoteJid: string | null | undefined): boolean {
@@ -174,8 +174,8 @@ export async function persistWhatsAppMessage(input: PersistWhatsAppMessageInput)
       );
     });
 
-  if (lead && input.direction === 'inbound') {
-    if (isOptOutKeyword(input.body)) {
+  if (input.direction === 'inbound' && isOptOutKeyword(input.body)) {
+    if (lead) {
       const currentFields = (lead.customFields as Record<string, unknown>) || {};
       // Mantém o flag legado (`customFields.optOutWhatsApp`) — outros pontos do código já
       // dependem dele (crm/jobs/followUp.worker.ts, birth-voice/*.webhook.ts) e não são
@@ -190,27 +190,40 @@ export async function persistWhatsAppMessage(input: PersistWhatsAppMessageInput)
         },
       });
       logger.info({ leadId: lead.id }, 'Lead solicitou opt-out do WhatsApp');
-
-      // scope 'global': "sair"/"parar"/"stop" são pedidos genéricos de parar contato, não uma
-      // restrição explícita a um canal ("não me liga mais, pode mandar e-mail") — mesma regra
-      // de interpretação do contrato de opt-out unificado.
-      await recordOptOut(prismaOptOutRepository, {
-        organizationId: input.organizationId,
-        scope: 'global',
-        subject: { leadId: lead.id, email: contact?.email ?? null, phoneE164 },
-        originChannel: 'whatsapp',
-        reason: 'Lead pediu para parar de receber mensagens via WhatsApp',
-        evidence: input.body,
-      }).catch((error) => {
-        // O flag legado já foi salvo acima — a falha aqui não pode apagar essa evidência,
-        // mas precisa ficar visível (não é um catch silencioso).
-        logger.error(
-          { err: error, leadId: lead.id },
-          'Falha ao registrar opt-out unificado a partir do WhatsApp.',
-        );
-      });
+    } else {
+      logger.info(
+        { contactId: contact?.id ?? null, phoneE164 },
+        'Remetente sem Lead solicitou opt-out do WhatsApp — registrando no opt-out unificado',
+      );
     }
 
+    // scope 'global': "sair"/"parar"/"stop" são pedidos genéricos de parar contato, não uma
+    // restrição explícita a um canal ("não me liga mais, pode mandar e-mail") — mesma regra
+    // de interpretação do contrato de opt-out unificado.
+    await recordOptOut(prismaOptOutRepository, {
+      organizationId: input.organizationId,
+      scope: 'global',
+      subject: {
+        leadId: lead?.id ?? null,
+        email: contact?.email ?? null,
+        phoneE164,
+      },
+      originChannel: 'whatsapp',
+      reason: lead
+        ? 'Lead pediu para parar de receber mensagens via WhatsApp'
+        : 'Contato/remetente sem Lead pediu para parar de receber mensagens via WhatsApp',
+      evidence: input.body,
+    }).catch((error) => {
+      // O flag legado (quando há Lead) já foi salvo acima — a falha aqui não pode apagar essa
+      // evidência, mas precisa ficar visível (não é um catch silencioso).
+      logger.error(
+        { err: error, leadId: lead?.id ?? null, phoneE164 },
+        'Falha ao registrar opt-out unificado a partir do WhatsApp.',
+      );
+    });
+  }
+
+  if (lead && input.direction === 'inbound') {
     await prisma.timelineEvent
       .create({
         data: {
