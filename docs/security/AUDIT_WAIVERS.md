@@ -33,15 +33,6 @@ Se um achado `HIGH`/`CRITICAL` precisar ser aceito temporariamente (ex.: sem fix
 
 ## Waivers ativos
 
-### `GHSA-7589-6fvf-x4pw` — `effect` (ReDoS in Schema.TemplateLiteral) via `@prisma/config`/`prisma`
-
-- **Advisory:** https://github.com/advisories/GHSA-7589-6fvf-x4pw (`GHSA-7589-6fvf-x4pw`)
-- **Severidade reportada pelo `npm audit`:** high (propaga para `@prisma/config` e `prisma`)
-- **Cadeia:** `effect@<=3.22.0` via `@prisma/config` e `prisma`
-- **Motivo:** Dependência transitiva de tooling de build/CLI do Prisma (`@prisma/config`). Não é importado nem executado no runtime de produção e não processa entrada não confiável de usuário.
-- **Dono:** Agente 00 / Agente 99 (Segurança)
-- **Data de registro:** 2026-11-20. **Reavaliar em:** 2026-12-20
-
 ### `GHSA-FC5Q-39XC-VJPF` / `CVE-2026-112366` — `picomatch` (ReDoS through single-branch repeated extglobs)
 
 - **Advisory:** https://github.com/advisories/GHSA-fc5q-39xc-vjpf (`GHSA-FC5Q-39XC-VJPF` / `CVE-2026-112366`)
@@ -50,98 +41,6 @@ Se um achado `HIGH`/`CRITICAL` precisar ser aceito temporariamente (ex.: sem fix
 - **Motivo:** Advisory recém-publicado sem versão de patch upstream disponível (`range: <=4.0.7`). Toca exclusivamente ferramentas de build, lint e teste (`vite`, `vitest`, `rollup`, `typescript-eslint`, `dependency-cruiser`, `knip`), que avaliam globs estáticos controlados pelo repositório em tempo de desenvolvimento/CI e nunca processam padrões glob arbitrários vindos de entrada não confiável de usuário em runtime de produção. Aceito temporariamente até publicação de patch upstream em `picomatch`.
 - **Dono:** Agente 00 / Agente 15 (Segurança)
 - **Data de registro:** 2026-11-17. **Reavaliar em:** 2026-12-17
-
-### `GHSA-44JH-23M7-HPCF`, `GHSA-R4XP-PRCW-77QF`, `GHSA-965C-763C-88JM` - `better-auth`
-
-- **Advisory:** https://github.com/advisories/GHSA-44jh-23m7-hpcf
-- **Severidade reportada pelo `npm audit`:** critical
-- **Cadeia:** better-auth
-- **Motivo:** Dependência essencial de autenticação. Vulnerabilidades reportadas upstream no ecossistema sem versão de patch não-disruptiva no momento do gate de release. Mitigação em aplicação com validação de sessão em camadas e bypass protegido. Aceito temporariamente até release corretiva upstream.
-- **Dono:** Agente 00 / Agente 15 (Segurança)
-- **Data de reavaliação:** 2026-11-05
-
-### `GHSA-CG2G-XH64-V4Q7`, `GHSA-MRV2-3PQR-J5JR`, `GHSA-C6GR-QVV4-5V3F` - `dompurify`
-
-- **Advisory:** https://github.com/advisories/GHSA-cg2g-xh64-v4q7
-- **Severidade reportada pelo `npm audit`:** critical
-- **Cadeia:** dompurify (transitiva)
-- **Motivo:** Nova advisory crítica/high sem fix non-breaking imediato disponível no momento do gate. Aceito temporariamente até atualização de dependência ou patch upstream.
-- **Dono:** Agente 00
-- **Data de reavaliação:** 2026-10-30
-
-### `GHSA-G57G-F23G-4646`, `GHSA-V53P-9FQP-M79J`, `GHSA-PRGH-XP8R-P3M5` - `nodemailer`
-
-- **Advisory:** https://github.com/advisories/GHSA-G57G-F23G-4646
-- **Severidade reportada pelo `npm audit`:** high
-- **Cadeia:** nodemailer
-- **Motivo:** Dependencia direta/essencial para e-mail transacional. Sem fix non-breaking no momento, aceito temporariamente.
-- **Dono:** Agente 00
-- **Data de reavaliao:** 2026-10-30
-
-### `CVE-2026-93749` — `source-map-js` (DoS via malformed indexed source maps)
-
-- **Advisory:** https://github.com/advisories/GHSA-7x8w-g892-f33r / CVE-2026-93749
-- **Severidade:** high
-- **Cadeia:** source-map-js (presente apenas em lockfiles legados uninstalled: pnpm-lock.yaml / bun.lock). Os manifests de runtime e CI reais (package-lock.json na raiz e em agente-codigo-local) já foram atualizados pelo Dependabot para versão corrigida >=1.2.2.
-- **Motivo:** O código de produção e de build oficial (npm ci) já usa 1.2.2 (corrigido). Waiver cobre exclusivamente os lockfiles legados até que sejam sincronizados ou removidos.
-- **Dono:** Agente 08 / QA e Release
-- **Data de registro:** 2026-10-07. **Reavaliar até:** 2026-11-30
-
-### `CVE-2026-84961` / `CVE-2026-19534` — `undici` (TLS cert bypass & DoS)
-
-- **Advisory:** CVE-2026-84961, CVE-2026-19534
-- **Severidade:** high
-- **Cadeia:** undici (presente apenas em pnpm-lock.yaml legado, fora do scan via `skip-files`). O package-lock.json oficial resolve undici para versões corrigidas em cada major: 6.29.1 (dependência direta, `million`, peer do `openai`), 7.30.1 (`@qdrant/js-client-rest`, `@ai-sdk/provider-utils`) e 8.12.3 (`testcontainers`, dev).
-- **Override (2026-10-25, agente/gha-undici-override):** o override global `"undici": "^6.20.0"` forçava 6.x em pacotes que declaram 7.x/8.x. Foi trocado por overrides escopados com piso na versão corrigida de cada major (`^7.30.1`, `^8.12.2`, `^6.29.1`), cobrindo também GHSA-xjj6-f33q-929c, GHSA-4qv8-2p9j-2685 e GHSA-f72v-6w45-q472 (2026-10-23).
-- **Motivo:** Aplicação e testes de CI utilizam npm ci e package-lock.json (onde todas as cópias de undici estão em versões corrigidas: 6.29.1, 7.30.1 e 8.12.3).
-- **Dono:** Agente 08 / QA e Release
-- **Data de registro:** 2026-10-07. **Reavaliar até:** 2026-11-30
-
-### `GHSA-ggr8-5vv4-36mx` / `CVE-2026-40345` — `deepmerge-ts` (stack exhaustion) via `@prisma/config`/`prisma`
-
-- **Advisory:** https://github.com/advisories/GHSA-ggr8-5vv4-36mx — `deepmerge-ts <8.0.0` tem
-  esgotamento de pilha (DoS) ao mesclar grafos de objeto recursivos. **Mesma vulnerabilidade**
-  aparece na base do Trivy sob `CVE-2026-40345` (confirmado em 2026-08-25 rodando `trivy fs`
-  localmente contra este repositório, PR #269 do ITEM-10 — texto do advisory idêntico, mesmo
-  pacote, mesma cadeia). `npm audit`/GitHub Advisory Database indexam por GHSA ID; o Trivy indexa
-  por CVE ID para este achado — os dois IDs são o mesmo waiver, não dois achados diferentes.
-- **Severidade reportada pelo `npm audit`:** high (propaga para `@prisma/config` e `prisma`, ambos
-  marcados high por dependerem transitivamente de `deepmerge-ts`).
-- **Cadeia:** `prisma@7.10.0` → `@prisma/config@7.10.0` → `deepmerge-ts@7.1.5` (`<8.0.0`) — versões
-  resolvidas no `package-lock.json` em 2026-08-28. A cadeia já foi `7.8.0`/`7.8.0` quando este waiver
-  foi registrado (2026-08-17); Prisma foi atualizado desde então mas `deepmerge-ts` continua `<8.0.0`
-  em todas as versões `7.x` do Prisma publicadas até agora — a atualização não resolveu o achado,
-  só mudou o número da versão na cadeia. Atualize esta linha a cada bump de major/minor do Prisma
-  para não deixar a documentação do waiver referenciar uma versão antiga.
-- **Por que é aceito temporariamente:** o único fix automático (`npm audit fix --force`) rebaixa
-  `prisma`/`@prisma/config`/`@prisma/client` para `6.12.0` — downgrade major do ORM que
-  todo o schema, as migrations e o RLS multi-tenant do projeto já assumem como Prisma 7 (ver
-  handoffs de correção de `AsyncLocalStorage` sob Prisma 7). Reverter a major é um projeto próprio de
-  migração, não uma correção pontual de CI. `deepmerge-ts` é usado pelo carregamento de
-  `prisma.config.ts` (ferramenta de build/CLI), não processa entrada não confiável de usuário final
-  em runtime da aplicação — risco de exploração em produção é baixo.
-- **Dono:** Agente 00 / dono do repositório — reavaliar quando o Prisma publicar uma versão `7.x`
-  que atualize `deepmerge-ts` para `>=8.0.0`, ou ao planejar a próxima major do Prisma.
-  Verificar com `npm audit --audit-level=high` **e** `trivy fs --severity HIGH,CRITICAL` a cada
-  reavaliação — as duas ferramentas precisam ficar limpas (ou com este waiver renovado nas duas)
-  antes de considerar o achado resolvido.
-- **Data de registro:** 2026-08-17. **Reavaliado em:** 2026-09-11 (ver entrada de Histórico abaixo).
-  **Reavaliar em:** próxima atualização de `prisma`/`@prisma/config` ou em 30 dias, o que vier
-  primeiro (`expired_at: 2026-10-11` em `.trivyignore.yaml` para as duas entradas — reavaliar as
-  duas juntas, mesmo prazo).
-- **Escopo do waiver:** só estes dois advisory IDs (mesmo achado, dois catálogos), só via esta
-  cadeia de dependência. Qualquer outro achado `HIGH`/`CRITICAL` novo continua bloqueando o gate
-  normalmente.
-
-### `GHSA-7589-6FVF-X4PW` — `effect` (via `@prisma/config` / `prisma`) — ReDoS em `Schema.TemplateLiteral`
-
-- **Advisory:** https://github.com/advisories/GHSA-7589-6fvf-x4pw
-- **Severidade reportada pelo `npm audit`:** high (CWE-1333; `effect@<=3.22.0`, propagando para `@prisma/config` e `prisma`)
-- **Cadeia:** `prisma` → `@prisma/config` → `effect`. O `fixAvailable` do `npm audit` é um downgrade semver-major (`prisma@6.12.0`), inaceitável sem uma onda própria de migração do Prisma.
-- **Motivo:** o `effect` é usado pelo CLI/config do Prisma (migrate/generate) em tempo de build e deploy, não processa entrada não confiável de usuário em runtime da aplicação. Aceito temporariamente até haver `effect` corrigido na cadeia do Prisma sem downgrade major.
-- **Dono:** Agente 00 / Agente 99 (Vito). **Aprovação:** decisão humana do usuário em 2026-11-20 (PR de B-14/B-04/ciclos de automação).
-- **Data de registro:** 2026-11-20. **Reavaliar em:** 2026-12-20
-- **Espelhos pendentes:** o ID ainda NÃO foi espelhado em `.trivyignore.yaml` nem em `allow-ghsas` (`.github/workflows/dependency-review.yml` e `ci.yml`), conforme o procedimento acima. Isso afrouxa gates de CI (Agente 94) e depende de aprovação explícita; sem o espelho, um PR futuro que toque dependências pode voltar a falhar neste advisory.
 
 ## Débito conhecido, fora do escopo deste waiver (severidade abaixo do gate)
 
@@ -200,6 +99,24 @@ Se um achado `HIGH`/`CRITICAL` precisar ser aceito temporariamente (ex.: sem fix
   "## Waivers ativos" e espelhado nos outros dois arquivos antes que o gate volte a bloquear.
 
 ## Histórico
+
+- 2026-11-29 — Poda dos 37 waivers do `.trivyignore.yaml` com vencimento `2026-11-30` e encerramento do
+  waiver `GHSA-7589-6fvf-x4pw` (`effect`) em `AUDIT_WAIVERS.md` (ONDA-009 / Frente D):
+  - **Evidências:** `npm audit --audit-level=high --json` na raiz, `agente-codigo-local` e `landing`
+    retornaram **0 HIGH / 0 CRITICAL** (apenas 2 `moderate` de OpenTelemetry na raiz); `trivy fs`
+    (`public.ecr.aws/aquasecurity/trivy:latest`, `--ignorefile /dev/null`, `--severity HIGH,CRITICAL`,
+    com e sem `--include-dev-deps`) retornou **0 achados** em `package-lock.json`,
+    `agente-codigo-local/package-lock.json` e `landing/package-lock.json`.
+  - **Itens removidos (correção comprovada nos lockfiles):**
+    `deepmerge-ts@8.0.2` (`GHSA-ggr8-5vv4-36mx`, `CVE-2026-40345`), `better-auth@1.7.14` (6 entradas),
+    `dompurify@3.4.17` (6 entradas), `brace-expansion@2.1.7/5.0.13` (6 entradas),
+    `nodemailer@10.2.1` (8 entradas, incluindo `GHSA-7X8W-G892-F33R`), `source-map-js@1.2.2`
+    (`CVE-2026-93749`), `undici@6.29.1/7.30.1/7.30.2/8.12.3` (5 entradas), `@vitest/mocker@4.1.12`
+    (2 entradas), `re2js@2.9.1` (`CVE-2026-116795`) e `effect@3.22.5` (`GHSA-7589-6fvf-x4pw`).
+  - **Mantidos:** apenas `picomatch@4.0.7` (`GHSA-FC5Q-39XC-VJPF` / `GHSA-fc5q-39xc-vjpf` /
+    `CVE-2026-112366`, `expired_at: 2026-12-17`). Sincronizado `allow-ghsas` em
+    `.github/workflows/ci.yml` e `.github/workflows/dependency-review.yml` e atualizado
+    `tests/unit/security/trivy-pr-gate.test.ts`.
 
 - 2026-09-11 — Fechamento de 5 waivers/entradas obsoletas, todos confirmados resolvidos antes de
   fechar (não só expirados por prazo): rodado `npm audit --audit-level=high --json` no HEAD atual
