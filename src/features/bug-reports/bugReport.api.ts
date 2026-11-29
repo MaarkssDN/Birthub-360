@@ -18,11 +18,39 @@ export interface CreateBugReportResult {
   status: string;
 }
 
+const SENSITIVE_QUERY_PARAM =
+  /^(?:token|access_token|refresh_token|id_token|auth|code|secret|apikey|api_key|password|jwt|session)$/i;
+
+/**
+ * Remove parâmetros sensíveis (ex.: ?token=, ?access_token=, ?code=) da URL antes de enviar
+ * no contexto técnico do relato, preservando origem, caminho e parâmetros não sensíveis.
+ */
+export function sanitizeReportUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const keysToDelete: string[] = [];
+    for (const key of parsed.searchParams.keys()) {
+      if (SENSITIVE_QUERY_PARAM.test(key)) {
+        keysToDelete.push(key);
+      }
+    }
+    for (const key of keysToDelete) {
+      parsed.searchParams.delete(key);
+    }
+    if (parsed.hash && /(?:token|access_token|refresh_token|id_token|code|secret)=/i.test(parsed.hash)) {
+      parsed.hash = '';
+    }
+    return parsed.toString();
+  } catch {
+    return rawUrl.replace(/([?&#](?:token|access_token|refresh_token|id_token|auth|code|secret|api_?key|password|jwt|session)=)[^&#]*/gi, '$1[REDACTED]');
+  }
+}
+
 /** Monta o contexto técnico automático (URL, user agent, viewport, últimos logs) — o mesmo para
  *  todo relato, por isso vive aqui e não em cada chamador do botão. */
 function buildContext(brand?: string) {
   return {
-    url: window.location.href,
+    url: sanitizeReportUrl(window.location.href),
     route: window.location.pathname,
     brand,
     userAgent: navigator.userAgent,
