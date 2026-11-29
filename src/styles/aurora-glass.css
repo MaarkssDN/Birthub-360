@@ -1,0 +1,481 @@
+/* ==========================================================================
+   AURORA GLASS — camada visual v3 (Squad 30 · redesign translúcido/minimalista)
+   Superfícies de vidro fosco, profundidade por luz (não por borda), motion
+   contínuo com easing canônico e ícones com volume 3D em CSS puro.
+   Importado DEPOIS de globals.css e luxury-tokens.css em index.css.
+   ========================================================================== */
+
+:root {
+  /* --- Vidro: superfícies translúcidas com blur e hairline de luz ---------- */
+  --glass-blur: 22px;
+  --glass-blur-strong: 32px;
+  --glass-tint: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-tint-strong: color-mix(in srgb, var(--surface-elevated) 82%, transparent);
+  --glass-tint-subtle: color-mix(in srgb, var(--surface) 55%, transparent);
+  --glass-border: color-mix(in srgb, var(--line) 70%, transparent);
+  --glass-border-strong: color-mix(in srgb, var(--line-strong) 80%, transparent);
+  --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  --glass-highlight-dark: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+
+  /* --- Profundidade: sombras frias em camadas (luz vem de cima) ----------- */
+  --depth-1: 0 1px 2px rgba(2, 6, 23, 0.06);
+  --depth-2: 0 2px 8px -2px rgba(2, 6, 23, 0.08), 0 8px 24px -8px rgba(2, 6, 23, 0.12);
+  --depth-3: 0 4px 16px -4px rgba(2, 6, 23, 0.1), 0 16px 48px -16px rgba(2, 6, 23, 0.18);
+  --depth-4: 0 8px 32px -8px rgba(2, 6, 23, 0.14), 0 32px 80px -24px rgba(2, 6, 23, 0.22);
+
+  /* --- Acentos de profundidade por família de cor (halo suave) ------------ */
+  --halo-cyan: 0 0 24px -6px color-mix(in srgb, var(--brand) 45%, transparent);
+  --halo-pink: 0 0 24px -6px color-mix(in srgb, var(--brand-2) 45%, transparent);
+  --halo-gold: 0 0 24px -6px color-mix(in srgb, var(--neon-gold) 45%, transparent);
+  --halo-iris: 0 0 24px -6px color-mix(in srgb, var(--iris) 45%, transparent);
+
+  /* --- Motion v3: microtransições contínuas ------------------------------- */
+  --motion-fast: 160ms;
+  --motion-base: 240ms;
+  --motion-slow: 360ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring-soft: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.dark {
+  --glass-tint: color-mix(in srgb, var(--surface) 68%, transparent);
+  --glass-tint-strong: color-mix(in srgb, var(--surface-elevated) 78%, transparent);
+  --glass-tint-subtle: color-mix(in srgb, var(--surface) 50%, transparent);
+  --glass-border: color-mix(in srgb, var(--line) 60%, transparent);
+  --glass-border-strong: color-mix(in srgb, var(--line-strong) 75%, transparent);
+  --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+  --depth-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --depth-2: 0 2px 8px -2px rgba(0, 0, 0, 0.4), 0 8px 24px -8px rgba(0, 0, 0, 0.5);
+  --depth-3: 0 4px 16px -4px rgba(0, 0, 0, 0.5), 0 16px 48px -16px rgba(0, 0, 0, 0.6);
+  --depth-4: 0 8px 32px -8px rgba(0, 0, 0, 0.55), 0 32px 80px -24px rgba(0, 0, 0, 0.7);
+}
+
+/* ==========================================================================
+   SUPERFÍCIES DE VIDRO — vidro fosco translúcido
+   ========================================================================== */
+
+/* Card de vidro padrão: translúcido, blur, hairline clara, profundidade suave */
+.aurora-glass {
+  background: var(--glass-tint);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    var(--glass-highlight),
+    var(--depth-2);
+}
+
+/* Vidro elevado: para headers, topbar, painéis flutuantes */
+.aurora-glass-strong {
+  background: var(--glass-tint-strong);
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow:
+    var(--glass-highlight),
+    var(--depth-3);
+}
+
+/* Vidro sutil: chips, badges, inputs — quase invisível, só luminoso */
+.aurora-glass-subtle {
+  background: var(--glass-tint-subtle);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight-dark);
+}
+
+/* Halo de acento: borda luminosa colorida (uso pontual — hero, CTA, módulo ativo) */
+.aurora-halo-cyan { box-shadow: var(--glass-highlight), var(--halo-cyan), var(--depth-2); border-color: color-mix(in srgb, var(--brand) 40%, transparent); }
+.aurora-halo-pink { box-shadow: var(--glass-highlight), var(--halo-pink), var(--depth-2); border-color: color-mix(in srgb, var(--brand-2) 40%, transparent); }
+.aurora-halo-gold { box-shadow: var(--glass-highlight), var(--halo-gold), var(--depth-2); border-color: color-mix(in srgb, var(--neon-gold) 40%, transparent); }
+.aurora-halo-iris { box-shadow: var(--glass-highlight), var(--halo-iris), var(--depth-2); border-color: color-mix(in srgb, var(--iris) 40%, transparent); }
+
+/* ==========================================================================
+   ÍCONES 3D — volume por luz empilhada (CSS puro, sem WebGL)
+   Camadas: face do glifo (currentColor) + extrusão inferior (drop-shadow
+   escalonado) + reflexo especular superior (inset highlight via ::after).
+   O wrapper .icon-3d dá o "poço" de vidro onde o ícone flutua.
+   ========================================================================== */
+
+.icon-3d {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  border-radius: 14px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02) 55%, rgba(0, 0, 0, 0.06)),
+    color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 35%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.12),
+    0 6px 16px -4px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 35%, transparent),
+    0 2px 6px -2px rgba(0, 0, 0, 0.18);
+  transition:
+    transform var(--motion-base) var(--ease-spring-soft),
+    box-shadow var(--motion-base) var(--ease-out-expo),
+    border-color var(--motion-base) var(--ease-out-expo);
+  transform-style: preserve-3d;
+}
+
+.icon-3d > svg,
+.icon-3d > *:first-child {
+  /* Extrusão: sombra projetada para baixo-direita simulando faces laterais */
+  filter:
+    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28))
+    drop-shadow(0 2px 1px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 45%, transparent))
+    drop-shadow(0 4px 6px rgba(0, 0, 0, 0.22));
+  transition: filter var(--motion-base) var(--ease-out-expo);
+}
+
+/* Tamanhos canônicos do poço 3D */
+.icon-3d-sm { width: 34px; height: 34px; border-radius: 10px; }
+.icon-3d-sm > svg { width: 16px; height: 16px; }
+.icon-3d-md { width: 44px; height: 44px; border-radius: 13px; }
+.icon-3d-md > svg { width: 20px; height: 20px; }
+.icon-3d-lg { width: 56px; height: 56px; border-radius: 16px; }
+.icon-3d-lg > svg { width: 26px; height: 26px; }
+.icon-3d-xl { width: 72px; height: 72px; border-radius: 20px; }
+.icon-3d-xl > svg { width: 34px; height: 34px; }
+
+/* Variantes de acento — só trocam a cor do poço e do halo */
+.icon-3d-cyan  { --icon-3d-accent: var(--brand); }
+.icon-3d-pink  { --icon-3d-accent: var(--brand-2); }
+.icon-3d-gold  { --icon-3d-accent: var(--neon-gold); }
+.icon-3d-iris  { --icon-3d-accent: var(--iris); }
+.icon-3d-ok    { --icon-3d-accent: var(--ok); }
+.icon-3d-warn  { --icon-3d-accent: var(--warn); }
+
+/* Estado ativo/selecionado: poço aceso */
+.icon-3d-active {
+  border-color: color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 65%, transparent);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.04)),
+    color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 26%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.1),
+    0 8px 22px -4px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 55%, transparent),
+    0 2px 6px -2px rgba(0, 0, 0, 0.2);
+}
+
+/* Modo reduced-motion: mantém o volume estático, zera a transição de transform */
+@media (prefers-reduced-motion: reduce) {
+  .icon-3d,
+  .icon-3d > svg,
+  .icon-3d > *:first-child {
+    transition: none;
+  }
+  .icon-3d:hover,
+  .icon-3d:focus-visible {
+    transform: none;
+  }
+}
+
+.icon-3d:hover,
+.icon-3d:focus-visible {
+  transform: translateY(-2px) rotateX(6deg) rotateY(-6deg);
+  border-color: color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 60%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.1),
+    0 10px 24px -6px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 50%, transparent),
+    0 4px 10px -2px rgba(0, 0, 0, 0.22);
+}
+
+.icon-3d:hover > svg,
+.icon-3d:hover > *:first-child,
+.icon-3d:focus-visible > svg,
+.icon-3d:focus-visible > *:first-child {
+  filter:
+    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.32))
+    drop-shadow(0 3px 2px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 55%, transparent))
+    drop-shadow(0 8px 12px rgba(0, 0, 0, 0.28));
+}
+
+/* ==========================================================================
+   TRANSIÇÕES GLOBAIS APERFEIÇOADAS
+   Elementos interativos ganham micro-lift + troca de cor/borda suaves.
+   Escopo proposital: botões, links, itens de nav — nunca texto corrido.
+   ========================================================================== */
+
+/* Transição padrão v3 para qualquer controle clicável sem transition própria */
+button:not([class*="transition"]),
+a[class*="bh-"]:not([class*="transition"]) {
+  transition:
+    transform var(--motion-fast) var(--ease-out-expo),
+    opacity var(--motion-fast) var(--ease-out-expo),
+    color var(--motion-base) var(--ease-out-expo),
+    background-color var(--motion-base) var(--ease-out-expo),
+    border-color var(--motion-base) var(--ease-out-expo),
+    box-shadow var(--motion-base) var(--ease-out-expo);
+}
+
+/* Micro-lift em cards interativos que já usam bh-interactive */
+.bh-interactive:active {
+  transform: scale(0.98);
+}
+
+/* Foco visível reforçado com halo suave (além do outline) */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus-ring) 18%, transparent);
+}
+
+/* Scrollbar mais fina e luminosa */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--brand) 45%, transparent);
+}
+
+/* Seleção de texto com gradiente da marca */
+::selection {
+  background: color-mix(in srgb, var(--brand) 30%, transparent);
+}
+
+/* ==========================================================================
+   PROPAGAÇÃO GLOBAL — superfícies centrais herdam o vidro automaticamente
+   ========================================================================== */
+
+/* Todo card de plataforma vira vidro fosco translúcido (mantém data-accent
+   e overrides de official-identity.css intactos — esta regra carrega depois). */
+.bh-platform-card:not(.bh-landing-card) {
+  background: var(--glass-tint-strong);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
+  border-color: var(--glass-border);
+  box-shadow:
+    var(--glass-highlight),
+    var(--depth-2);
+}
+.bh-platform-card:not(.bh-landing-card):hover {
+  border-color: var(--glass-border-strong);
+  box-shadow:
+    var(--glass-highlight),
+    var(--depth-3);
+}
+.bh-platform-card:not(.bh-landing-card)[data-accent] {
+  border-color: color-mix(in srgb, var(--card-accent) 45%, transparent);
+  box-shadow:
+    var(--glass-highlight),
+    0 0 24px -8px color-mix(in srgb, var(--card-accent) 40%, transparent),
+    var(--depth-2);
+}
+
+/* Rail de módulos e painel contextual: vidro estrutural fixo */
+.bh-module-rail {
+  background: var(--glass-tint-strong);
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
+  border-right-color: var(--glass-border);
+}
+.bh-module-panel {
+  background: var(--glass-tint);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+}
+
+/* Topbar: header sticky translúcido */
+.bh-topbar {
+  background: var(--glass-tint-strong);
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
+  border-bottom-color: var(--glass-border);
+}
+
+/* Well de ícone da navegação — mini-poço 3D contínuo com o Icon3D */
+.aurora-icon-well {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02) 60%, rgba(0, 0, 0, 0.05)),
+    color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 30%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.1),
+    0 3px 8px -2px rgba(0, 0, 0, 0.15);
+  transition:
+    transform var(--motion-fast) var(--ease-out-expo),
+    box-shadow var(--motion-base) var(--ease-out-expo),
+    border-color var(--motion-base) var(--ease-out-expo),
+    background-color var(--motion-base) var(--ease-out-expo);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-icon-well,
+  button:hover > .aurora-icon-well,
+  .group:hover .aurora-icon-well {
+    transition: none;
+    transform: none;
+  }
+}
+
+button:hover > .aurora-icon-well,
+.group:hover .aurora-icon-well {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 55%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.08),
+    0 6px 14px -3px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 40%, transparent);
+}
+
+/* Fundo ambiente: aurora radial muito sutil atrás do conteúdo do app */
+.bh-app-canvas {
+  background-image:
+    radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--brand) 7%, transparent), transparent 60%),
+    radial-gradient(50rem 28rem at -10% 110%, color-mix(in srgb, var(--brand-2) 6%, transparent), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* ==========================================================================
+   AURORA GLASS v3.1 — neon translúcido, tipografia suave, pops e overlays
+   Premium · technological · sophisticated — sem aparência gamer.
+   ========================================================================== */
+
+:root {
+  /* Aurora gradients — iluminação difusa em 3 stops da marca (nunca arco-íris) */
+  --aurora-grad-soft: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--brand) 50%, transparent),
+    color-mix(in srgb, var(--brand-2) 42%, transparent) 55%,
+    color-mix(in srgb, var(--neon-gold) 38%, transparent)
+  );
+  --aurora-grad-title: linear-gradient(
+    115deg,
+    var(--color-heading-cyan) 0%,
+    var(--color-heading-pink) 55%,
+    var(--color-heading-gold) 100%
+  );
+  --aurora-grad-iris: linear-gradient(
+    115deg,
+    var(--color-heading-blue) 0%,
+    var(--color-heading-iris) 60%,
+    var(--color-heading-pink) 100%
+  );
+
+  /* Neon suave para títulos/indicadores — versão "aveludada" do neon puro,
+     calculada para manter >= 4.5:1 sobre --surface nos dois temas. */
+  --neon-text-cyan: color-mix(in srgb, var(--color-heading-cyan) 80%, var(--color-text-primary));
+  --neon-text-pink: color-mix(in srgb, var(--color-heading-pink) 78%, var(--color-text-primary));
+  --neon-text-gold: color-mix(in srgb, var(--color-heading-gold) 76%, var(--color-text-primary));
+  --neon-text-iris: color-mix(in srgb, var(--color-heading-iris) 80%, var(--color-text-primary));
+}
+
+/* --- Títulos e indicadores em neon suave --------------------------------- */
+
+/* Eyebrow/kicker de seção: mono, discreto, cor do módulo */
+.aurora-kicker {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--neon-text-iris);
+}
+
+/* Título com degradê aurora suave (uso pontual: hero de módulo, empty states) */
+.aurora-title {
+  background: var(--aurora-grad-title);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Texto neon suave por família — substitui texto branco/neon puro */
+.text-neon-cyan { color: var(--neon-text-cyan); }
+.text-neon-pink { color: var(--neon-text-pink); }
+.text-neon-gold { color: var(--neon-text-gold); }
+.text-neon-iris { color: var(--neon-text-iris); }
+
+/* --- Redução de branco dentro do shell do produto ------------------------
+   Escopo: somente áreas autenticadas ([data-page-accent] no <main>).
+   Não afeta landing nem superfícies de marca fora do app. */
+[data-page-accent] .text-white {
+  color: var(--color-text-primary);
+}
+[data-page-accent] .text-slate-100 {
+  color: var(--ink);
+}
+[data-page-accent] .text-slate-200,
+[data-page-accent] .text-slate-300 {
+  color: var(--ink-2);
+}
+
+/* --- Vidro para camadas flutuantes (modal, drawer, popover, dropdown) ----- */
+
+.aurora-glass-pop {
+  background: var(--glass-tint-strong);
+  backdrop-filter: blur(28px) saturate(1.6);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow:
+    var(--glass-highlight),
+    var(--depth-4),
+    0 1px 0 0 rgba(255, 255, 255, 0.03) inset;
+}
+
+/* Scrim de overlays: mais profundo e levemente azulado */
+.aurora-scrim {
+  background: color-mix(in srgb, var(--lux-obsidian, #0d0d0d) 55%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* --- KPIs e superfícies de dados ----------------------------------------- */
+
+/* KPI card: vidro + hairline de acento no topo (hierarquia sutil) */
+.aurora-kpi {
+  position: relative;
+}
+.aurora-kpi::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--card-accent, var(--brand)) 55%, transparent),
+    transparent
+  );
+  pointer-events: none;
+}
+
+/* Skeletons: tinta de vidro em vez de superfície chapada */
+.aurora-skeleton {
+  background: var(--glass-tint-subtle);
+  border: 1px solid var(--glass-border);
+}
+
+/* --- Microinteração: realce de borda no hover para itens de lista --------- */
+.aurora-row-hover {
+  transition:
+    background-color var(--motion-base) var(--ease-out-expo),
+    border-color var(--motion-base) var(--ease-out-expo),
+    box-shadow var(--motion-base) var(--ease-out-expo),
+    transform var(--motion-fast) var(--ease-out-expo);
+}
+.aurora-row-hover:hover {
+  background: var(--glass-tint-subtle);
+  border-color: var(--glass-border-strong);
+  box-shadow: var(--glass-highlight-dark), var(--depth-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-row-hover,
+  .aurora-row-hover:hover {
+    transition: none;
+    transform: none;
+  }
+}
