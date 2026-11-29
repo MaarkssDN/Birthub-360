@@ -32,8 +32,11 @@ describe('AutonomousSdrService — Evolução 09 (SDR Autônomo e Agendamento)',
     expect(result.disposition).toBe('meeting_scheduled');
     expect(result.qualification).toBe('qualified');
     expect(result.meetingScheduled).toBeDefined();
-    expect(result.meetingScheduled?.googleMeetLink).toContain('https://meet.google.com/');
-    expect(result.meetingScheduled?.status).toBe('confirmed');
+    // ONDA-021 P0-03: sem integração real com Google — nenhum link/ID externo fabricado.
+    expect(result.meetingScheduled?.googleMeetLink).toBeUndefined();
+    expect(result.meetingScheduled?.googleCalendarEventId).toBeUndefined();
+    expect(result.meetingScheduled?.status).toBe('proposed');
+    expect(result.meetingScheduled?.simulated).toBe(true);
     expect(result.wasWithinAllowedHours).toBe(true);
   });
 
@@ -56,7 +59,7 @@ describe('AutonomousSdrService — Evolução 09 (SDR Autônomo e Agendamento)',
     expect(result.meetingScheduled).toBeUndefined();
   });
 
-  it('deve agendar reunião diretamente com geração de link Meet e data de término', async () => {
+  it('deve agendar reunião como PROPOSTA local (sem IDs/links externos fabricados — ONDA-021 P0-03)', async () => {
     const meeting = await service.scheduleCalendarMeeting({
       organizationId: orgId,
       leadId: 'lead-trans-55',
@@ -67,7 +70,11 @@ describe('AutonomousSdrService — Evolução 09 (SDR Autônomo e Agendamento)',
     });
 
     expect(meeting.meetingId).toBeDefined();
-    expect(meeting.googleMeetLink).toBeDefined();
+    expect(meeting.meetingId.startsWith('mtg-')).toBe(true);
+    expect(meeting.googleMeetLink).toBeUndefined();
+    expect(meeting.googleCalendarEventId).toBeUndefined();
+    expect(meeting.status).toBe('proposed');
+    expect(meeting.simulated).toBe(true);
     expect(meeting.endTime).toBeDefined();
   });
 
