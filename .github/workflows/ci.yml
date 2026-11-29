@@ -57,7 +57,10 @@ jobs:
         with:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
-          allow-ghsas: GHSA-ggr8-5vv4-36mx, GHSA-Q2HR-2G5M-VWHR, GHSA-QHR7-859C-M2P7, GHSA-6J4F-FJ2G-MC7P, GHSA-G57G-F23G-4646, GHSA-V53P-9FQP-M79J, GHSA-PRGH-XP8R-P3M5, GHSA-fc5q-39xc-vjpf, GHSA-FC5Q-39XC-VJPF
+          # Sincronizado com dependency-review.yml em 2026-11-29 (ONDA-029-T01) — ver
+          # docs/security/AUDIT_WAIVERS.md ("## Waivers ativos" / "Waivers fechados").
+          # GHSA-7589-6fvf-x4pw (effect) removido: resolvido via override + pnpm-lock.
+          allow-ghsas: GHSA-fc5q-39xc-vjpf, GHSA-FC5Q-39XC-VJPF
 
   trivy-scan:
     name: Central Birth Hub 360 / trivy scan
