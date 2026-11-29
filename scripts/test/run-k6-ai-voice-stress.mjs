@@ -1,4 +1,11 @@
 #!/usr/bin/env node
+// ⚠️ RECLASSIFICADO (ONDA-023 / GAP-ONDA008-12): BENCHMARK SINTÉTICO DE
+// COMPONENTE — NÃO é teste de carga da plataforma nem homologação de
+// performance. Sobe `scripts/test/ai-voice-load-server.ts`, um servidor Express
+// dedicado que monta os serviços REAIS de IA/voz mas sem auth/RLS/DB/provedores.
+// O alias canônico do package.json é `benchmark:k6:ai-voice-component`;
+// `load:k6:ai-voice` permanece por compatibilidade histórica. Ver
+// tests/load/LOAD-STRATEGY.md para a taxonomia benchmark × teste real.
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -10,8 +17,9 @@ const SUMMARY_FILE = path.resolve(process.cwd(), 'k6-ai-voice-summary.json');
 const K6_BIN = 'C:\\Program Files\\k6\\k6.exe';
 
 console.log('==============================================================================');
-console.log('BIRTH HUB 360° — BENCHMARK DE CARGA E ESTRESSE K6 (IA, WEBSOCKETS E VOZ)');
-console.log('Volume Comercial Intenso: 100+ requisições simultâneas distribuídas');
+console.log('BIRTH HUB 360° — BENCHMARK SINTÉTICO DE COMPONENTE (IA/VOZ) — NÃO É HOMOLOGAÇÃO DE PERFORMANCE');
+console.log('Alvo: servidor dedicado sem auth/RLS/DB (scripts/test/ai-voice-load-server.ts).');
+console.log('Para carga real da plataforma ver tests/load/LOAD-STRATEGY.md.');
 console.log('==============================================================================\n');
 
 // 1. Subir servidor de benchmark

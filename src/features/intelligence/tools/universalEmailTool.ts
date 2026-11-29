@@ -82,19 +82,17 @@ export const universalEmailTool = tool(
       }
 
       // 1. Buscar e-mails da caixa unificada (qualquer provedor de e-mail)
+      // ONDA-022/P1-02 (PEND-121): subject/body/fromEmail agora são CIFRADOS em repouso
+      // (`ENCRYPTED_MODEL_FIELDS.EmailMessage`) — `contains`/`mode:'insensitive'` no SQL não
+      // casa mais ciphertext. A busca por texto virou filtro em memória sobre uma janela
+      // limitada dos e-mails mais recentes do tenant (decrypt transparente na leitura); a
+      // degradação é deliberada e documentada — busca full-text sobre e-mail cifrado exigiria
+      // índice dedicado (ex.: ts_vector/coluna de busca) via handoff ao dono do schema.
+      const EMAIL_SEARCH_WINDOW = 500;
       const dbEmails = await prisma.emailMessage.findMany({
         where: {
           organizationId,
           ...(leadId ? { leadId } : {}),
-          ...(query
-            ? {
-                OR: [
-                  { subject: { contains: query, mode: 'insensitive' } },
-                  { body: { contains: query, mode: 'insensitive' } },
-                  { fromEmail: { contains: query, mode: 'insensitive' } },
-                ],
-              }
-            : {}),
         },
         include: {
           lead: {
@@ -107,10 +105,20 @@ export const universalEmailTool = tool(
           },
         },
         orderBy: { receivedAt: 'desc' },
-        take: limit,
+        take: query ? EMAIL_SEARCH_WINDOW : limit,
       });
 
-      const unifiedMessages: NormalizedInboxMessage[] = dbEmails.map((m) => ({
+      const needle = query?.toLowerCase() ?? null;
+      const matchedEmails = needle
+        ? dbEmails.filter((m) =>
+            [m.subject, m.body, m.fromEmail].some((field) =>
+              (field ?? '').toLowerCase().includes(needle),
+            ),
+          )
+        : dbEmails;
+      const visibleEmails = needle ? matchedEmails.slice(0, limit) : matchedEmails;
+
+      const unifiedMessages: NormalizedInboxMessage[] = visibleEmails.map((m) => ({
         id: m.id,
         provider: 'unified_inbox (IMAP/SMTP/Webhook)',
         fromEmail: m.fromEmail,

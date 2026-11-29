@@ -1,3 +1,7 @@
+// ⚠️ SERVIDOR SINTÉTICO DE BENCHMARK (ONDA-023 / GAP-ONDA008-12): hospeda os
+// serviços reais de IA/voz para o cenário k6 de estresse, mas NÃO é a aplicação
+// de produção — não há authenticateToken, requireTenant, RLS, Postgres, filas
+// nem provedores externos reais. Resultados medem somente a camada de serviço.
 import http from 'node:http';
 import express, { type Request, type Response } from 'express';
 import { WebSocketServer, type WebSocket } from 'ws';
