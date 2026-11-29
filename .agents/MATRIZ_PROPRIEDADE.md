@@ -181,3 +181,28 @@ proprietário do domínio. Ver `.agents/squads/100-production-recovery/05-MATRIZ
 | `128` | Beatriz | Gates de CI, prontidão de release, riscos de produção | Somente `.agents/runs/squad-100/**` (Investigador) |
 | `129` | Henrique | Jornadas críticas, critérios de aceite de release | Conforme missão autorizada por `100` |
 | `130` | Joana | Backup, restore, rollback, prontidão operacional | Somente `.agents/runs/squad-100/**` (Validador) |
+
+## Squads Funcionais AUD e GIT (células, criados 2026-11-26)
+
+Squads de **verificação e integração** institucionalizados pela Missão
+Mestre do Orquestrador Humano (pacote `B360_SQUADS_AUDITORIA_E_GIT_TXT`).
+Células `AUD-01..10` e `GIT-01..10` **não são IDs de agente** — mobilizam
+agentes existentes 00–130 por missão. Ver
+`.agents/squads/audit-independent/` e
+`.agents/squads/git-integration-operations/`.
+
+| Célula/Entidade | Ownership de artefatos |
+|:---|:---|
+| Coordenador Squad AUD (pendente ratificação) | `.agents/squads/audit-independent/**` |
+| `AUD-01..AUD-10` | `.agents/audits/squad-auditoria/AUD-NN/` (evidências); `.agents/reviews/AUD-*.md` (pareceres finais) |
+| Coordenador Squad GIT (pendente ratificação) | `.agents/squads/git-integration-operations/**` |
+| `GIT-01..GIT-10` | `.agents/git-ops/GIT-NN/` (autorizações, inventários, dossiês) |
+| Ambos | `.agents/runs/squads-auditoria-git-20261126/**`, `.agents/handoffs/` |
+
+**Limites:** Squad AUD não escreve código de produto (somente leitura +
+evidências); Squad GIT não escreve código de produto e opera Git somente
+com autorização específica por ação. Propriedade de
+`.github/workflows/**` e `scripts/deploy/**` permanece do Agente 94;
+`.agents/reviews/09-*` permanece do Agente 09; `.agents/templates/**`
+permanece do Agente 01 (templates dos squads ficam em seus próprios
+diretórios até promoção formal).

@@ -21,9 +21,13 @@ alternar funil no board CRM).
 ## Pendências e handoffs necessários
 
 1. **Proprietário do arquivo:** `src/components/AGENTS.md` atribui
-   `useCrmBoard*` ao **Agente 04 — CRM e BI**. A correção foi feita sob
-   missão autorizada do Orquestrador Humano (001-A); recomenda-se handoff
-   formal de ciência ao Agente 04 e revisão no fluxo normal de merge.
+   `useCrmBoard*` ao "**Agente 04 — CRM e BI**" — ID da arquitetura
+   **legada** (ver `.agents/runs/squad-100/reconciliacao-ownership-04-roster.md`).
+   Na governança atual (131 agentes), o domínio CRM/BI é o **Squad 40**
+   (Ravi/40 coordenador; Lívia/42 pipelines/deals/kanban). A correção foi
+   feita sob missão autorizada do Orquestrador Humano (001-A); handoff
+   formal de ciência endereçado ao Squad 40, com pedido de atualização da
+   regra local pelo proprietário/Astra.
 2. **Achados laterais do reteste 119** (relatório em
    `.agents/runs/squad-100/celula-07/119-reteste-operacional-20261125.md`):
    - deep links mobile `/app/crm/deals|leads` → rotas inexistentes (código

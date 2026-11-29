@@ -3,7 +3,7 @@
 - **Origem:** Sessão Devin Desktop (CLI agent), workspace `C:\Github\Birthub-360`
 - **Responsável:** Devin (agente genérico de execução; não corresponde a um slot numerado do roster)
 - **Data:** 2026-11-20
-- **Status:** Parcial (ambiente local de pé; pendências de governança e um serviço quebrado)
+- **Status:** Obsoleto (snapshot de sessão encerrada em 2026-11-20) — reconciliado 2026-11-28 (T04): pendências de governança/infra posteriores foram absorvidas pela consolidação 20261124 e por `.agents/ESTADO_ATUAL.md`; não é handoff acionável
 
 ## 1. Missão
 

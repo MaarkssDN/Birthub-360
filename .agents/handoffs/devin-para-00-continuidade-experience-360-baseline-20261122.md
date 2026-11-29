@@ -6,7 +6,7 @@
 
 **Data:** 2026-11-22
 
-**Status:** PARCIAL — auditoria e baseline documentais concluídas; implementação NO-GO aguardando deliberações humanas
+**Status:** Obsoleto (sessão encerrada 2026-11-22) — reconciliado 2026-11-28 (T04): pendência §40 (auditoria Silas do Experience 360) permanece rastreada no handoff `00-para-09-silas-auditoria-independent-experience360.md`, não neste snapshot
 
 ---
 
