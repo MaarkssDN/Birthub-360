@@ -14,6 +14,7 @@ import { requestContext } from '../../../lib/async-context.js';
 import { withTimeout } from '../../../lib/http.js';
 import { logger } from '../../../lib/logger.js';
 import { toE164BR } from '../../../lib/phone.js';
+import { whatsAppAntiBanThrottler } from '../../../lib/integrations/whatsapp/baileys.client.js';
 import { recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import {
   acquireDistributedLock,
@@ -23,6 +24,10 @@ import { cacheConnection, isDedicatedWorkerProcess } from '../../../lib/queue/re
 import { enqueueWhatsAppCommand } from '../../../lib/queue/whatsappCommand.queue.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { isOptedOut } from '../../cadence/application/optOutService.js';
+import {
+  isWithinCadenceBusinessWindow,
+  resolveBusinessTimeZone,
+} from '../../cadence/domain/businessWindow.js';
 import { prismaOptOutRepository } from '../../cadence/infra/PrismaOptOutRepository.js';
 import { useRedisAuthState } from './useRedisAuthState.js';
 import { extractMessageText, persistWhatsAppMessage } from './whatsappMessage.service.js';
@@ -392,6 +397,18 @@ export interface SendWhatsAppMessageContext {
   email?: string | null;
   skipOptOutCheck?: boolean;
   fromWorker?: boolean;
+  /**
+   * ONDA-022/P1-01b (PEND-116, compliance de canal): quando `true` E `leadId` está presente,
+   * o envio é bloqueado fora da janela comercial do DESTINATÁRIO (09:00–18:00 seg–sex no fuso
+   * resolvido por `Lead.customFields.timezone` → UF da `Company` → fallback SP — ver
+   * `cadence/domain/businessWindow.ts`). É opt-in por chamada porque nem todo envio por este
+   * caminho é automatizado: réplicas ao lead (`send_whatsapp_reply`), envios manuais da rota
+   * `/send` e follow-ups pós-chamada humana não devem ser bloqueados por horário — quem liga a
+   * flag é o caller automatizado (cadência, follow-up diário). O contexto inteiro é propagado
+   * pela fila (`whatsappCommand.worker.ts` faz spread de `command.context`), então a trava é
+   * reavaliada no momento REAL do disparo, não no enqueue.
+   */
+  enforceBusinessWindow?: boolean;
 }
 
 export async function sendWhatsAppMessage(
@@ -454,6 +471,40 @@ export async function sendWhatsAppMessage(
     }
   }
 
+  // ONDA-022/P1-01b: janela de silêncio por destinatário — ver comentário em
+  // `SendWhatsAppMessageContext.enforceBusinessWindow`. Import dinâmico do prisma de propósito:
+  // o client estendido (src/lib/prisma.ts) instancia Pool/valida env no module load e este
+  // arquivo é importado por testes de unidade que não exercitam este caminho.
+  if (context?.enforceBusinessWindow && context?.leadId) {
+    const { prisma } = await import('../../../lib/prisma.js');
+    const lead = await prisma.lead.findFirst({
+      where: { id: context.leadId, organizationId },
+      select: {
+        customFields: true,
+        company: { select: { state: true } },
+      },
+    });
+    const customTimeZone = (lead?.customFields as Record<string, unknown> | null)?.timezone;
+    const recipientTimeZone = resolveBusinessTimeZone({
+      explicitTimeZone: typeof customTimeZone === 'string' ? customTimeZone : null,
+      state: lead?.company?.state ?? null,
+    });
+    if (!isWithinCadenceBusinessWindow(new Date(), recipientTimeZone)) {
+      logger.info(
+        {
+          organizationId,
+          leadId: context.leadId,
+          recipientTimeZone,
+        },
+        '[whatsapp] Envio bloqueado: fora da janela comercial do destinatário (09h–18h seg–sex no fuso resolvido).',
+      );
+      throw new AppError(
+        'Envio de WhatsApp bloqueado: fora do horário comercial permitido para o destinatário.',
+        409,
+      );
+    }
+  }
+
   const sock = session.sock;
   let formattedNumber = number.replace(/\D/g, '');
   if (!formattedNumber.endsWith('@s.whatsapp.net')) {
@@ -476,6 +527,24 @@ export async function sendWhatsAppMessage(
   const result = results?.[0];
   if (!result?.exists) {
     throw new AppError('O número fornecido não está registrado no WhatsApp.', 422);
+  }
+
+  // ONDA-022/P1-01 (PEND-116): controles de envio LEGÍTIMOS conectados ao caminho real —
+  // rate limiting humanizado por organização (anti-rajada, política do provedor) e presença
+  // "composing" antes do envio. Nada aqui é mecanismo de contorno de detecção: são limites de
+  // cadência e etiqueta de protocolo, não spoofing de comportamento.
+  await whatsAppAntiBanThrottler.throttle(organizationId);
+  try {
+    await withTimeout(
+      sock.sendPresenceUpdate('composing', result.jid),
+      BAILEYS_CALL_TIMEOUT_MS,
+    );
+  } catch (err: any) {
+    // Presença é cortesia de protocolo — falha nela nunca pode derrubar o envio da mensagem.
+    logger.warn(
+      { err, organizationId },
+      '[whatsapp] Falha ao enviar presença "composing" — seguindo com o envio da mensagem',
+    );
   }
 
   try {
