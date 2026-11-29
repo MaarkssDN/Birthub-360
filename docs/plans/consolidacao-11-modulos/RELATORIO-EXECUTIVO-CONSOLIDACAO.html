@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Birthub 360° — Relatório Executivo de Consolidação (11 Módulos)</title>
+  <style>
+    :root {
+      --bg: #0D0D0D;
+      --surface: #141720;
+      --surface-2: #1B202C;
+      --border: rgba(255, 255, 255, 0.09);
+      --ink: #E6ECF5;
+      --ink-muted: #94A3B8;
+      --cyan: #00D4FF;
+      --pink: #FF2D9B;
+      --gold: #FFC107;
+      --iris: #8B7DFF;
+      --ok: #10B981;
+      --danger: #EF4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 24px 64px;
+      background: radial-gradient(circle at 12% 0%, rgba(0,212,255,0.08), transparent 40%),
+                  radial-gradient(circle at 88% 10%, rgba(139,125,255,0.08), transparent 40%),
+                  var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      line-height: 1.55;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    h1, h2, h3 { font-family: 'Sora', 'Inter', sans-serif; letter-spacing: -0.02em; margin-top: 0; }
+    code, .mono { font-family: 'IBM Plex Mono', Consolas, monospace; font-size: 0.9em; color: var(--cyan); }
+    .header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+      padding: 24px 28px; border-radius: 16px;
+      background: linear-gradient(135deg, rgba(20,23,32,0.92), rgba(27,32,44,0.85));
+      border: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+    .badge-nogo {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 16px; border-radius: 999px;
+      background: rgba(239,68,68,0.16); border: 1px solid rgba(239,68,68,0.45);
+      color: #FCA5A5; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em;
+    }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px;
+      margin-bottom: 20px;
+    }
+    .kpi-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); }
+    .kpi-value { font-size: 1.55rem; font-weight: 700; margin: 6px 0 4px; font-family: 'Sora', sans-serif; }
+    .cyan { color: var(--cyan); } .pink { color: var(--pink); } .gold { color: var(--gold); } .iris { color: var(--iris); } .ok { color: var(--ok); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--ink-muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .pill {
+      display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-2);
+    }
+    .pill-ok { color: #6EE7B7; border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.12); }
+    .pill-warn { color: #FDE68A; border-color: rgba(255,193,7,0.4); background: rgba(255,193,7,0.12); }
+    .pill-block { color: #FCA5A5; border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.14); }
+    .pill-info { color: #93C5FD; border-color: rgba(0,212,255,0.4); background: rgba(0,212,255,0.12); }
+    ul { margin: 8px 0; padding-left: 20px; }
+    li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="kpi-label">Planejamento Mestre de Continuidade, Consolidação e Conclusão</div>
+        <h1 style="margin:6px 0 4px;">Birthub 360° — Diagnóstico Consolidado dos 11 Módulos</h1>
+        <div style="color:var(--ink-muted); font-size:0.9rem;">
+          Conferência em 2026-11-27 · Base canônica verificada: <code>origin/main @ 9dbb4445c9</code> · Candidata imediata: <code>integracao/onda-8 @ 564844ee44</code>
+        </div>
+      </div>
+      <div class="badge-nogo">NO-GO GLOBAL MANTIDO</div>
+    </div>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="kpi-label">Divergência de Base Detectada</div>
+        <div class="kpi-value pink">+1.173 commits</div>
+        <div style="color:var(--ink-muted); font-size:0.85rem;"><code>origin/main</code> está 1.173 commits à frente da referência histórica <code>8b4d92729e</code>.</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Módulos Bloqueados (503)</div>
+        <div class="kpi-value gold">3 gateways</div>
+        <div style="color:var(--ink-muted); font-size:0.85rem;"><code>/api/voice-hub</code>, <code>/api/outbound</code> e <code>/api/dialer-3cx</code> sob <code>MODULE_NOT_READY</code>.</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Itens Squad 100 (01–05)</div>
+        <div class="kpi-value cyan">1 concluído · 4 abertos</div>
+        <div style="color:var(--ink-muted); font-size:0.85rem;"><code>SQ100-02</code> na main; <code>SQ100-01</code> aguarda merge; <code>03/04/05</code> pendentes na main.</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Governança de Agentes</div>
+        <div class="kpi-value iris">131 + 20 células</div>
+        <div style="color:var(--ink-muted); font-size:0.85rem;">168 prompts em disco; Bus local tem 57 (26 na main). Zero workers ativos agora.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="cyan">1. Reconciliação de Branches, PRs e Fontes</h2>
+      <ul>
+        <li><strong><code>origin/main</code> (<code>9dbb4445c9</code>):</strong> já incorporou Onda 7 (PR #541), Onda 3 (PR #544), APIs reais em Previsibilidade (<code>ForecastHub</code>/<code>MetasHub</code>/<code>PipelinePonderadoHub</code>), persistência em <code>/api/settings/pillars</code>, mount de <code>/api/organization-modules</code>, <code>CentralModulesHomeViews</code>, <code>copiloto-ia</code>, <code>dedup.service</code>, <code>round-robin.ts</code> e migration <code>SwarmAuditLog</code>.</li>
+        <li><strong><code>integracao/onda-8</code> (<code>564844ee44</code>):</strong> 4 commits à frente de <code>origin/main</code>, com <strong>parecer APROVADO do Agente 09 (Silas)</strong> para o Squad GIT. Já resolve os PRs #545 e #546.</li>
+        <li><strong>PRs #547 e #549:</strong> abertos contra <code>main</code> (74 e 63 arquivos); pendentes de auditoria independente AUD sobre a nova base.</li>
+        <li><strong>Preservação:</strong> <code>D:\PRESERVACAO\AURORA-GLASS-V3\</code> e <code>D:\PRESERVACAO\V2-OUTRA-FRENTE\</code> íntegros (manifestos SHA-256 verificados). Atenção: a branch local <code>integracao/onda-conclusao-11-modulos</code> já existe apontando para <code>8b4d92729e</code> e não deve ser usada como base.</li>
+        <li><strong>Google Drive:</strong> plugins <code>gdrive</code>/<code>gdocs</code>/<code>gsheets</code> desconectados nesta sessão — leitura e upload para as duas pastas oficiais aguardam autenticação OAuth2 pelo usuário.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2 class="iris">2. Estado Atualizado dos 11 Módulos + Hub Central (Sem Percentuais Subjetivos)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Módulo</th>
+            <th>Classificação</th>
+            <th>D1 UI</th><th>D2 Back</th><th>D3 Wiring</th><th>D4 Sec</th><th>D5 Test</th><th>D6 Homol</th>
+            <th>Lacunas Críticas</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Hub Central</strong></td><td><span class="pill pill-info">Aguardando homologação</span></td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>1</td><td>Unificar Dashboard/Workspace/CentralModulesHome; remover <code>PlaceholderWidget</code>.</td></tr>
+          <tr><td><strong>P01 · Hub Comercial</strong></td><td><span class="pill pill-info">Aguardando homologação</span></td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>1</td><td>Merge <code>SQ100-01</code>; resolver <code>SQ100-04</code>; comparação de propostas e a11y Kanban.</td></tr>
+          <tr><td><strong>P02 · Inteligência de Mercado</strong></td><td><span class="pill pill-info">Aguardando homologação</span></td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>1</td><td>Ledger transacional de créditos, transparência de fontes, auditoria SSRF.</td></tr>
+          <tr><td><strong>P03 · Orquestração de Vendas</strong></td><td><span class="pill pill-warn">Implementada parcialmente</span></td><td>2</td><td>2</td><td>1</td><td>2</td><td>1</td><td>1</td><td>Remover seeds sintéticos residuais; wiring UI do <code>round-robin.ts</code>; 3CX/opt-out.</td></tr>
+          <tr><td><strong>P04 · Performance Comercial</strong></td><td><span class="pill pill-info">Aguardando homologação</span></td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>1</td><td>Gráficos acessíveis WCAG AA, consistência temporal e carga <code>k6</code>.</td></tr>
+          <tr><td><strong>P05 · Previsibilidade</strong></td><td><span class="pill pill-warn">Implementada parcialmente</span></td><td>2</td><td>2</td><td>2</td><td>2</td><td>1</td><td>1</td><td>Cockpit Preditivo (P10/P50/P90), Simulador What-If e calibração histórica MAPE.</td></tr>
+          <tr><td><strong>P06 · Inteligência Artificial</strong></td><td><span class="pill pill-warn">Implementada parcialmente</span></td><td>2</td><td>2</td><td>1</td><td>2</td><td>2</td><td>1</td><td>Wiring UI <code>copiloto-ia</code>; HITL conflitos; quotas FinOps 80%/100%; RAG/Evals.</td></tr>
+          <tr><td><strong>P07 · Automação & Conectividade</strong></td><td><span class="pill pill-warn">Implementada parcialmente</span></td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>1</td><td>Worker inbound e-mail + pausa cadência; substituir/ocultar stubs HubSpot/Pipedrive/RD/Monday.</td></tr>
+          <tr><td><strong>P08 · Engajamento Comercial</strong></td><td><span class="pill pill-block">Bloqueada (503)</span></td><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td><td>0</td><td>Comprovar 12 requisitos para destravar <code>voice-hub</code>, <code>outbound</code> e <code>dialer-3cx</code>.</td></tr>
+          <tr><td><strong>M09 · Admin & Operations</strong></td><td><span class="pill pill-info">Aguardando homologação</span></td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>1</td><td>Enforcement das preferências <code>settings_*</code>, alinhar RBAC <code>/app/usage</code>, backup/restore.</td></tr>
+          <tr><td><strong>M10 · Mobile & Field Sales</strong></td><td><span class="pill pill-warn">Implementada parcialmente</span></td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td><td>Criar <code>/app/field-sales</code>, check-in/geo LGPD; corrigir <code>SQ100-03</code>; validar Capacitor.</td></tr>
+          <tr><td><strong>M11 · Social Selling</strong></td><td><span class="pill pill-warn">Legada / Parcial</span></td><td>1</td><td>2</td><td>1</td><td>2</td><td>1</td><td>0</td><td>Substituir 3 iframes legados por React nativo + persistência multi-tenant.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2 class="gold">3. Decisões Humanas Pendentes Antes de Qualquer Execução</h2>
+      <ol>
+        <li><strong>Ratificação de Coordenadores (D1):</strong> Confirmar Agente 01 (Ória) no Squad AUD e Agente 94 (Tess) no Squad GIT.</li>
+        <li><strong>Base Única de Integração:</strong> Autorizar integração de <code>integracao/onda-8</code> (<code>564844ee44</code>) sobre <code>origin/main</code> (<code>9dbb4445c9</code>) antes de abrir qualquer worktree nova.</li>
+        <li><strong>Triagem de PRs e SQ100:</strong> Autorizar encerramento por absorção de #545/#546 (após Onda 8), auditoria AUD de #547/#549/`fb6d5f201e` (SQ100-01) e decisão sobre <code>SQ100-05</code> (<code>roster.json</code>).</li>
+        <li><strong>Identidade Unificada:</strong> Responder decisões D-01 a D-08 em <code>docs/design/identidade-unificada/06-DECISOES-PENDENTES.md</code>.</li>
+        <li><strong>LGPD & FinOps (D3/D4):</strong> Validar prazos de retenção (IP, UserAgent, gravações de voz) e confirmar regras de quota 80%/100%.</li>
+        <li><strong>Google Drive:</strong> Conectar plugin <code>gdrive</code>/<code>gdocs</code> no Plugins Manager para sincronizar estes entregáveis nas pastas oficiais.</li>
+      </ol>
+    </div>
+  </div>
+</body>
+</html>

@@ -248,6 +248,21 @@ services:
       BASE_URL: http://host.docker.internal:3000
     extra_hosts: ['host.docker.internal:host-gateway']
 
+  # ONDA-023 / GAP-ONDA008-12: k6-analytics existia como script real (auth + RBAC +
+  # RLS + seed de dados) mas sem nenhum caminho de execução — nem script npm nem
+  # serviço compose. Este serviço fecha o gap; `npm run load:k6:analytics` o monta.
+  # Mesmo pré-requisito do k6-crm: app de pé + rate limit alto (o setup() faz
+  # sign-up + seed de centenas de registros autenticados).
+  k6-analytics:
+    image: grafana/k6:latest
+    profiles: [tools]
+    command: ['run', '/tests/k6-analytics-commercial-intelligence.js']
+    volumes:
+      ['./tests/load/k6-analytics-commercial-intelligence.js:/tests/k6-analytics-commercial-intelligence.js:ro']
+    environment:
+      BASE_URL: http://host.docker.internal:3000
+    extra_hosts: ['host.docker.internal:host-gateway']
+
   zap:
     image: ghcr.io/zaproxy/zaproxy:stable
     profiles: [tools]

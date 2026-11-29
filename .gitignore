@@ -155,3 +155,7 @@ sonar-report/
 scratch/
 
 .vscode/
+
+# PII Protection (PEND-140)
+**/C.V *.pdf
+**/*Marcelo*Nascimento*

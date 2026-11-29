@@ -2,6 +2,25 @@
 // BIRTH HUB 360° — SUÍTE DE CARGA E ESTRESSE K6 (IA, WEBSOCKETS E VOZ STREAMING)
 // ==============================================================================
 // Cobre o Eixo de Carga de Volume Comercial Intenso (100+ requisições simultâneas).
+// ⚠️ RECLASSIFICADO (ONDA-023 / GAP-ONDA008-12, 2026-11-25): este cenário é um
+// BENCHMARK SINTÉTICO DE COMPONENTE — NÃO é homologação de performance da
+// plataforma. O alvo real (`npm run load:k6:ai-voice` /
+// `benchmark:k6:ai-voice-component`) é `scripts/test/ai-voice-load-server.ts`,
+// um servidor dedicado que importa os serviços REAIS de IA/voz
+// (bimodalLiveVoiceService, conversationalIntelligenceService) mas SEM a pilha
+// de produção: sem authenticateToken, sem requireTenant/RLS, sem Postgres, sem
+// provedores STT/TTS/telephony reais, sem filas/BullMQ.
+//
+// Consequência honesta: os thresholds abaixo medem apenas a camada de serviço
+// sob estresse sintético (regressões grosseiras de CPU/event-loop nesses
+// serviços). Eles NÃO homologam latência de produção do Voice Hub — para isso é
+// preciso um cenário autenticado contra a app real (ver
+// tests/load/LOAD-STRATEGY.md, domínio "voice hub"). Os números deste arquivo
+// jamais devem ser citados como SLO da plataforma.
+//
+// Mantido com o nome histórico por compatibilidade; o rótulo canônico é
+// "benchmark de componente".
+//
 // Exercita os serviços de produção:
 //   1. BimodalLiveVoiceService (Eixo 5 / Onda 04) — TTFB áudio, chunking PCM 24kHz, barge-in subsegundo.
 //   2. ConversationalIntelligenceService (Eixo 13 / Onda 05) — Talk-to-Listen, objeções, coaching post-call.
