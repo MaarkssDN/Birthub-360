@@ -252,6 +252,32 @@ Expansão permitida a partir do ID 131 mediante necessidade comprovada
 - **129 — Henrique**: Engenheiro de Preparação de Release (Célula 10 · Executor — jornadas críticas e critérios de aceite).
 - **130 — Joana**: Especialista em Validação de Release (Célula 10 · Validador — backup, restore, rollback, prontidão).
 
+### Squads Funcionais AUD e GIT (células, não IDs de agente)
+Criados pela Missão Mestra do Orquestrador Humano — "EXPANSÃO DA
+GOVERNANÇA OPERACIONAL" (2026-11-26, pacote `B360_SQUADS_AUDITORIA_E_GIT_TXT`).
+**Não introduzem novos IDs de agente nem alteram a numeração oficial
+00–130.** As células são funções especializadas mobilizáveis:
+
+- **Squad AUD — Auditoria Independente** (10 células `AUD-01` a `AUD-10`):
+  verificação técnica independente de candidatos vinculada ao SHA exato.
+  Regimento em `.agents/squads/audit-independent/`; protocolo em
+  `docs/orchestration/PROTOCOLO_AUDITORIA_E_INTEGRACAO.md`. O auditor
+  nunca é o executor; não corrige nem integra; emite
+  `APROVADO NO ESCOPO | REPROVADO | BLOQUEADO`. O Agente 09 (Silas)
+  permanece o gate final de onda/release.
+- **Squad GIT — Integração e Operações Git** (10 células `GIT-01` a
+  `GIT-10`): preparação, verificação e execução autorizada de integrações
+  de candidatos com parecer AUD válido. Regimento em
+  `.agents/squads/git-integration-operations/`. Nenhuma ação de escrita
+  sem autorização específica por ação; autorização de PR não implica
+  merge/deploy; o squad não audita nem autoaprova.
+
+Coordenadores de ambos os squads: **pendentes de ratificação do
+Orquestrador Humano** (propostas registradas nas matrizes de células).
+Atribuições de agentes habilitados e especialistas mobilizáveis constam
+em `.agents/squads/audit-independent/01-MATRIZ-CELULAS.md` e
+`.agents/squads/git-integration-operations/01-MATRIZ-CELULAS.md`.
+
 ## 4. Transição dos Agentes 19, 20 e 24
 Os slots 19 e 20 agora estão oficialmente ativos e possuem donos no novo sistema de 100 agentes:
 - **19 — Bruno**: Integridade, Backup e Sanidade (Squad 10)

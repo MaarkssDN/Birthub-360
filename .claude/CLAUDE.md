@@ -109,6 +109,10 @@ Não recrie o que já existe. Nesta ordem:
 | `accessibility`   | Todo componente interativo, formulário, modal, navegação. Não opcional.                                                                                   |
 | `performance`     | Ao adicionar dependência, animação contínua, 3D, mídia externa, listas grandes, imagens.                                                                  |
 | `visual-qa`       | Depois de qualquer mudança visual, antes de reportar como concluído.                                                                                      |
+| `aurora-glass-system` | Ao criar/revisar qualquer superfície com vidro, blur, neon, tipografia `--type-*` ou Icon3D — implementa a taxonomia de 5 níveis e os fallbacks do Aurora Glass v3/v3.2. |
+| `birthhub-auth-onboarding` | Telas de login/registro/recuperação, passkeys, welcome, tour ou checklist de ativação — inclui WCAG 2.2 3.3.7/3.3.8 e regras de Capacitor.               |
+| `birthhub-landing-page` | Páginas de marketing/apresentação fora do app autenticado (`landing360`, `WelcomeScreen` pré-login) — estrutura de conversão, anti-AI-slop e budgets de performance. |
+| `birthhub-dashboard-dataviz` | Dashboards, KPIs, gráficos Recharts, tabelas densas e relatórios — hierarquia métrica/diagnóstico/tendência/ação, dataviz honesto e acessível. |
 
 Essas skills são específicas deste repositório — elas apontam para arquivos reais, tokens reais e
 débitos técnicos reais já mapeados, não para teoria genérica de design. `CLAUDE.md` define os
