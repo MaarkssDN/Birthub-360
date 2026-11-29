@@ -1,4 +1,5 @@
-import { MailerNotConfiguredError, sendEmail } from '../../../lib/email/mailer.js';
+import { MailerNotConfiguredError } from '../../../lib/email/mailer.js';
+import { sendEmailAndRecordCrmMessage } from '../../../lib/integrations/email/outboundEmailLog.js';
 import { logger } from '../../../lib/logger.js';
 import { toE164BR } from '../../../lib/phone.js';
 import { isOptedOut } from '../../cadence/application/optOutService.js';
@@ -117,7 +118,15 @@ export async function sendColdEmail(campaign: ColdEmailCampaign): Promise<boolea
       return false;
     }
 
-    await sendEmail({ to: campaign.targetEmail, subject: campaign.subject, text: campaign.body });
+    // ONDA-022/P1-03 item 3: cold email também é contato outbound com lead — persistir em
+    // EmailMessage para reply-tracking/idempotência (antes: enviava e não registrava nada).
+    await sendEmailAndRecordCrmMessage({
+      to: campaign.targetEmail,
+      subject: campaign.subject,
+      text: campaign.body,
+      organizationId: campaign.organizationId,
+      leadId: campaign.leadId ?? null,
+    });
 
     logger.info(
       { campaignId: campaign.id, toDomain, basis: campaign.legalBasis },
