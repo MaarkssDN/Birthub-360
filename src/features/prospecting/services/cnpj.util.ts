@@ -22,8 +22,11 @@ const DUCKDUCKGO_USER_AGENT =
  * `prospecting/qualityEnrichment.ts`), então uma falha sistemática aqui (DuckDuckGo bloqueando o
  * scraper, mudança de markup) afeta volume alto — por isso agora loga a falha real em vez de só
  * devolver `null` (mesmo tratamento silencioso de "não encontrado" que uma falha de rede/parse
- * real). O contrato de retorno (nunca lança, `null` em qualquer cenário de falha) não muda — os
- * dois chamadores (`qualityEnrichment.ts`, `enrichment.service.ts`) só checam `if (discovered)`.
+ * real). O contrato de retorno (nunca lança, `null` em qualquer cenário de falha) não muda — o
+ * único chamador de produção (`enrichment.service.ts`, `runEnrichment`) só checa `if (discovered)`.
+ * ATENÇÃO (ONDA-012 P0 / ONDA-034): o CNPJ retornado pode pertencer a OUTRA empresa — o caller
+ * valida o nome oficial da Receita contra o nome do candidato antes de gravar (ver
+ * `cnpjDiscoveredNameMatches` em `enrichment.service.ts`).
  * `fetchWithTimeout` (em vez do `fetch` cru anterior) mantém o mesmo timeout de 6s e passa a
  * validar o host de destino, mesmo padrão já usado pelos demais providers deste domínio.
  */
