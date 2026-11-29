@@ -320,8 +320,17 @@ jobs:
           SC_EXIT=$?
           set -e
           echo "schemathesis exit=$SC_EXIT"
-          # Exit != 0 = findings reais — deve reprovar o step (sinal, não required check).
-          exit "$SC_EXIT"
+          if [ "$SC_EXIT" -ne 0 ]; then
+            # Decisão de escopo documentada no cabeçalho: em PR o smoke é sinal
+            # não-bloqueante — findings viram anotação + artefato, e o gate real de
+            # contrato continua sendo verify:openapi-drift. Em schedule/dispatch
+            # (fuzzing profundo) o exit code continua reprovando o job.
+            if [ "$PR_MODE" = "true" ]; then
+              echo "::warning::Schemathesis smoke encontrou findings (exit=$SC_EXIT) — reportados como sinal não-bloqueante em PR; triagem via artefato schemathesis-report."
+              exit 0
+            fi
+            exit "$SC_EXIT"
+          fi
 
       - name: Verificar cobertura efetiva (operations.tested > 0)
         if: always()

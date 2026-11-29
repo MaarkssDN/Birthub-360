@@ -111,7 +111,9 @@ jobs:
         run: npm ci
 
       - name: Install Schemathesis
-        run: pip install schemathesis
+        # Pinado: releases 4.x removeram --junit-xml; --report junit é o sucessor.
+        # Mesma versão já pinada em api-schema-fuzz.yml.
+        run: pip install "schemathesis==4.33.4"
 
       - name: Bootstrap papel NOSUPERUSER do banco
         env:
@@ -156,13 +158,20 @@ jobs:
           EXAMPLES: ${{ inputs.hypothesis_max_examples || (github.event_name == 'schedule' && '100' || '20') }}
           CHECKS: ${{ inputs.checks || 'not_a_server_error' }}
         run: |
+          # filter_too_much suprimido: POST /public/lead-capture tem pattern de
+          # whatsapp com lookaheads de contagem de dígitos que o Hypothesis não
+          # consegue gerar (health check reprovava o run inteiro). O endpoint
+          # continua coberto pelas fases Examples/Coverage; checagem not_a_server_error
+          # permanece ativa.
           schemathesis run docs/openapi.yaml \
             --url http://127.0.0.1:3000 \
             --checks $CHECKS \
             --max-examples $EXAMPLES \
             --workers 2 \
             --header "Authorization: Bearer ci-test-token" \
-            --junit-xml schemathesis-results.xml
+            --report junit \
+            --report-junit-path schemathesis-results.xml \
+            --suppress-health-check=filter_too_much
 
       - name: Stop Express API Server
         if: always()
