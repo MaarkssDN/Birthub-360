@@ -1,5 +1,7 @@
 # Runbooks de Operação
 
+- **Preflight de ambiente (Windows/I/O e concorrência):** [PREFLIGHT-AMBIENTE-WINDOWS.md](PREFLIGHT-AMBIENTE-WINDOWS.md) — executar antes de operações pesadas (subir servidor :3024, builds/testes longos, scans).
+
 ## Matriz de Responsabilidade
 - **Incident Commander**: Coordenador (Agente 00 / Dev Leader)
 - **Deploy Owner**: Operações / SRE
