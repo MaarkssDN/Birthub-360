@@ -8,7 +8,10 @@
 ##
 ## IMPORTANTE: este arquivo NÃO substitui o docker-compose.yml nem o docker-compose.opensource.yml.
 ## É um arquivo de extensão (overlay) que adiciona apenas os novos serviços open-source.
-## Variáveis de ambiente com valores default de dev — definir em .env para sobrescrever.
+## Segredos (senhas de serviços, encryption keys, API keys) são fail-closed (`${VAR:?msg}`):
+## obrigatório definir em .env — não há mais default `change-this-*` embutido (PEND-185).
+## Credenciais de banco dev-local (`prospector_*`) mantêm default `:-` por serem o padrão
+## aceito do projeto para a stack descartável local.
 
 services:
   # ───────────────────────────────────────────────────────
@@ -27,8 +30,8 @@ services:
       DATABASE_USER: ${POSTGRES_USER:-prospector}
       DATABASE_PASSWORD: ${APP_DB_PASSWORD:-prospector_app_pass}
       FLOWISE_USERNAME: ${FLOWISE_USERNAME:-admin}
-      FLOWISE_PASSWORD: ${FLOWISE_PASSWORD:-change-this-flowise-password}
-      FLOWISE_SECRETKEY_OVERWRITE: ${FLOWISE_SECRET_KEY:-change-this-flowise-secret}
+      FLOWISE_PASSWORD: ${FLOWISE_PASSWORD:?defina FLOWISE_PASSWORD no .env}
+      FLOWISE_SECRETKEY_OVERWRITE: ${FLOWISE_SECRET_KEY:?defina FLOWISE_SECRET_KEY no .env}
       LOG_LEVEL: info
       TOOL_FUNCTION_BUILTIN_DEP: crypto,fs
     ports:
@@ -65,9 +68,9 @@ services:
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
       OPENAI_API_BASE_URL: http://litellm:4000/v1
-      OPENAI_API_KEY: ${LITELLM_MASTER_KEY:-sk-birthhub-master}
+      OPENAI_API_KEY: ${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
       WEBUI_AUTH: 'true'
-      WEBUI_SECRET_KEY: ${OPENWEBUI_SECRET:-change-this-openwebui-secret}
+      WEBUI_SECRET_KEY: ${OPENWEBUI_SECRET:?defina OPENWEBUI_SECRET no .env}
       DEFAULT_MODELS: llama3
     ports:
       - '3009:8080'
@@ -96,11 +99,11 @@ services:
       DB_POSTGRESDB_DATABASE: n8n
       DB_POSTGRESDB_USER: ${POSTGRES_USER:-prospector}
       DB_POSTGRESDB_PASSWORD: ${APP_DB_PASSWORD:-prospector_app_pass}
-      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-change-this-n8n-key-32chars-min}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?defina N8N_ENCRYPTION_KEY no .env}
       WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://localhost:5678}
       N8N_BASIC_AUTH_ACTIVE: 'true'
       N8N_BASIC_AUTH_USER: ${N8N_USER:-admin}
-      N8N_BASIC_AUTH_PASSWORD: ${N8N_PASSWORD:-change-this-n8n-password}
+      N8N_BASIC_AUTH_PASSWORD: ${N8N_PASSWORD:?defina N8N_PASSWORD no .env}
       GENERIC_TIMEZONE: America/Sao_Paulo
       TZ: America/Sao_Paulo
     ports:
@@ -166,7 +169,7 @@ services:
     image: apache/superset:latest
     container_name: birthhub_superset
     environment:
-      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-change-this-superset-key-256bits}
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?defina SUPERSET_SECRET_KEY no .env}
       DATABASE_DB: superset
       DATABASE_HOST: postgres
       DATABASE_PASSWORD: ${APP_DB_PASSWORD:-prospector_app_pass}
@@ -209,10 +212,10 @@ services:
         --username "${SUPERSET_ADMIN_USERNAME:-admin}"
         --firstname Admin --lastname Birth Hub 360
         --email "${SUPERSET_ADMIN_EMAIL:-admin@birthhub.local}"
-        --password "${SUPERSET_ADMIN_PASSWORD:-change-this-superset-admin-password}" || true &&
+        --password "${SUPERSET_ADMIN_PASSWORD:?defina SUPERSET_ADMIN_PASSWORD no .env}" || true &&
         superset init
     environment:
-      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-change-this-superset-key-256bits}
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?defina SUPERSET_SECRET_KEY no .env}
       DATABASE_DB: superset
       DATABASE_HOST: postgres
       DATABASE_PASSWORD: ${APP_DB_PASSWORD:-prospector_app_pass}
@@ -262,8 +265,8 @@ services:
     image: infisical/infisical:latest-postgres
     container_name: birthhub_infisical
     environment:
-      ENCRYPTION_KEY: ${INFISICAL_ENCRYPTION_KEY:-00000000000000000000000000000000}
-      AUTH_SECRET: ${INFISICAL_AUTH_SECRET:-change-this-infisical-auth-secret}
+      ENCRYPTION_KEY: ${INFISICAL_ENCRYPTION_KEY:?defina INFISICAL_ENCRYPTION_KEY no .env}
+      AUTH_SECRET: ${INFISICAL_AUTH_SECRET:?defina INFISICAL_AUTH_SECRET no .env}
       DB_CONNECTION_URI: postgresql://${POSTGRES_USER:-prospector}:${APP_DB_PASSWORD:-prospector_app_pass}@postgres:5432/infisical
       REDIS_URL: redis://:${REDIS_PASSWORD:-prospector_redis_pass}@redis:6379
       SITE_URL: http://localhost:8200
@@ -308,9 +311,11 @@ services:
   livekit:
     image: livekit/livekit-server:latest
     container_name: birthhub_livekit
-    command: --dev --bind 0.0.0.0
+    # Sem --dev: as credenciais vêm de LIVEKIT_KEYS (obrigatórias via :?), modo dev só
+    # existe para testes locais sem configuração de chaves.
+    command: --bind 0.0.0.0
     environment:
-      LIVEKIT_KEYS: '${LIVEKIT_API_KEY:-devkey}:${LIVEKIT_API_SECRET:-change-this-livekit-secret-min32}'
+      LIVEKIT_KEYS: '${LIVEKIT_API_KEY:?defina LIVEKIT_API_KEY no .env}:${LIVEKIT_API_SECRET:?defina LIVEKIT_API_SECRET no .env}'
     ports:
       - '7880:7880'
       - '7881:7881'
@@ -328,7 +333,7 @@ services:
     container_name: birthhub_chatwoot
     command: bundle exec rails s -p 3000 -b 0.0.0.0
     environment:
-      SECRET_KEY_BASE: ${CHATWOOT_SECRET_KEY:-change-this-chatwoot-secret-key-very-long}
+      SECRET_KEY_BASE: ${CHATWOOT_SECRET_KEY:?defina CHATWOOT_SECRET_KEY no .env}
       FRONTEND_URL: http://localhost:3005
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
@@ -408,7 +413,7 @@ services:
       DJANGO_SETTINGS_MODULE: plane.settings.production
       DATABASE_URL: postgresql://${POSTGRES_USER:-prospector}:${APP_DB_PASSWORD:-prospector_app_pass}@postgres:5432/plane
       REDIS_URL: redis://:${REDIS_PASSWORD:-prospector_redis_pass}@redis:6379
-      SECRET_KEY: ${PLANE_SECRET_KEY:-change-this-plane-secret-key}
+      SECRET_KEY: ${PLANE_SECRET_KEY:?defina PLANE_SECRET_KEY no .env}
       WEB_URL: http://localhost:3004
     ports:
       - '8091:8000'
