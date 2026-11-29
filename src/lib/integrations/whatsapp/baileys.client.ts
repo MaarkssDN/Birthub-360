@@ -30,6 +30,14 @@ export function calculateAntiBanDelay(
 
 export class WhatsAppAntiBanThrottler {
   private organizationRecords = new Map<string, AntiBanThrottleRecord>();
+  /**
+   * Cadeia de promessas por organização (ONDA-022/P1-01): sem ela, duas chamadas concorrentes
+   * para a MESMA org liam "sem registro anterior" ao mesmo tempo, dormiam o mesmo delay e
+   * disparavam juntas — o throttler existia mas não serializava nada de verdade. Cada
+   * `throttle()` espera a anterior da mesma org terminar antes de medir/aplicar o delay,
+   * garantindo no mínimo `plannedDelay` entre disparos sucessivos por organização.
+   */
+  private chains = new Map<string, Promise<void>>();
 
   /**
    * Pausa a execução com o delay especificado.
@@ -38,11 +46,7 @@ export class WhatsAppAntiBanThrottler {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  /**
-   * Aplica throttling com jitter humanizado antes do próximo disparo para a organização especificada.
-   * Retorna os milissegundos esperados.
-   */
-  public async throttle(organizationId: string, customDelayMs?: number): Promise<number> {
+  private async applyThrottle(organizationId: string, customDelayMs?: number): Promise<number> {
     const record = this.organizationRecords.get(organizationId);
     const now = Date.now();
     const plannedDelay = customDelayMs ?? calculateAntiBanDelay();
@@ -74,6 +78,32 @@ export class WhatsAppAntiBanThrottler {
     return plannedDelay;
   }
 
+  /**
+   * Aplica throttling com jitter humanizado antes do próximo disparo para a organização especificada.
+   * Retorna os milissegundos esperados. Chamadas concorrentes da mesma organização são
+   * serializadas pela cadeia interna — a segunda só mede o intervalo depois que a primeira
+   * gravou seu `lastDispatchedAt`.
+   */
+  public async throttle(organizationId: string, customDelayMs?: number): Promise<number> {
+    const previous = this.chains.get(organizationId) ?? Promise.resolve();
+    const run = previous.then(() => this.applyThrottle(organizationId, customDelayMs));
+    const tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.chains.set(organizationId, tail);
+    try {
+      return await run;
+    } finally {
+      // Limpa a entrada quando esta era a cauda da cadeia — evita crescimento do Map com
+      // organizações que nunca mais enviam. Se outra chamada já se encadeou depois desta,
+      // `chains.get` aponta para a nova cauda e a entrada é preservada.
+      if (this.chains.get(organizationId) === tail) {
+        this.chains.delete(organizationId);
+      }
+    }
+  }
+
   public getRecord(organizationId: string): AntiBanThrottleRecord | undefined {
     return this.organizationRecords.get(organizationId);
   }
@@ -81,8 +111,10 @@ export class WhatsAppAntiBanThrottler {
   public reset(organizationId?: string): void {
     if (organizationId) {
       this.organizationRecords.delete(organizationId);
+      this.chains.delete(organizationId);
     } else {
       this.organizationRecords.clear();
+      this.chains.clear();
     }
   }
 }
