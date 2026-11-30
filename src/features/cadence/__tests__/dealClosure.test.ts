@@ -104,3 +104,45 @@ describe('evaluateDealClosure', () => {
     expect(result.rejectedReason).toBe('invalid-type');
   });
 });
+
+// ONDA-023 P2 / PEND-131 — regressão dos mutantes sobreviventes do piloto Stryker T06:
+// âncora '^' do regex de triggeredBy e .trim() pré-regex (em isDeterministicCloseEvent
+// E em rejectionReason). Sem estes casos, remover '^' ou '.trim()' não quebrava nenhum teste.
+describe('isDeterministicCloseEvent — regressão PEND-131 (mutantes Stryker)', () => {
+  it('rejeita triggeredBy de IA com espaço à esquerda — trim acontece ANTES do regex âncora', () => {
+    expect(isDeterministicCloseEvent(baseEvent({ triggeredBy: ' ai:agent' }))).toBe(false);
+    expect(isDeterministicCloseEvent(baseEvent({ triggeredBy: '  bot-1' }))).toBe(false);
+  });
+
+  it('aceita triggeredBy legítimo que contém marcador de IA FORA do início — âncora ^ é real', () => {
+    // Sem o '^', /ai[:_-]/ casaria 'xai:' e 'mybot:' conteria 'bot:' — o mutante
+    // sobrevivia porque nenhum teste exercitava prefixo não-inicial.
+    expect(isDeterministicCloseEvent(baseEvent({ triggeredBy: 'xai:bot' }))).toBe(true);
+    expect(isDeterministicCloseEvent(baseEvent({ triggeredBy: 'mybot:1' }))).toBe(true);
+  });
+});
+
+describe('evaluateDealClosure — precedência de rejectedReason (PEND-131)', () => {
+  it('tipo inválido + triggeredBy com marcador de IA FORA do início → invalid-type, não untrusted-trigger', () => {
+    // Sem a âncora '^' no regex de rejectionReason, 'xai:bot' casaria 'ai:' e a
+    // razão seria reportada como untrusted-trigger — mutante sobrevivia porque
+    // nenhum teste exercitava rejectionReason com prefixo não-inicial.
+    const result = evaluateDealClosure(
+      baseEvent({ type: 'lead_seemed_happy', triggeredBy: 'xai:bot' }),
+      () => 'ev-y',
+      NOW,
+    );
+    expect(result.accepted).toBe(false);
+    expect(result.rejectedReason).toBe('invalid-type');
+  });
+
+  it('triggeredBy de IA com espaço à esquerda rejeita como untrusted-trigger', () => {
+    const result = evaluateDealClosure(
+      baseEvent({ triggeredBy: ' ai:agent' }),
+      () => 'ev-x',
+      NOW,
+    );
+    expect(result.accepted).toBe(false);
+    expect(result.rejectedReason).toBe('untrusted-trigger');
+  });
+});
