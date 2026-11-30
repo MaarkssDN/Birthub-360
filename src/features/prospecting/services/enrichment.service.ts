@@ -32,14 +32,21 @@ import {
   defaultEnrichmentRepository,
   type IEnrichmentRepository,
 } from '../infra/PrismaEnrichmentRepository.js';
+
 export { defaultEnrichmentRepository, type IEnrichmentRepository };
+
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { IcebreakerService } from '../../intelligence/services/IcebreakerService.js';
 import { filterNewContacts } from '../utils/contactDedupe.js';
 import { enrichOrganizationByDomain, enrichOrganizationWithContacts } from './apollo.service.js';
-import { discoverCnpjByName, isValidCnpj, sanitizeCnpj } from './cnpj.util.js';
+import { isValidCnpj, sanitizeCnpj } from './cnpj.util.js';
 import { checkEmailDeliverability } from './email-verification.service.js';
-import { fetchCnpjData } from './enrichment/cnpjLookup.js';
+// ONDA-021 P0-02 (PEND-117): a descoberta de CNPJ por nome NÃO mora mais em cnpj.util.js —
+// a versão antiga devolvia o primeiro CNPJ da página de busca sem verificar identidade.
+// O módulo abaixo retorna um estado explícito e só 'confirmado' (identidade conferida na
+// fonte oficial) pode alimentar dados cadastrais.
+import { discoverCnpjByName } from './enrichment/cnpjDiscovery.js';
+import { type CnpjLookupResult, fetchCnpjData } from './enrichment/cnpjLookup.js';
 import {
   type DomainGuess,
   extractDomainFromWebsite,
@@ -414,13 +421,34 @@ async function runEnrichment(
   let cnaeDescription: string | undefined;
 
   let finalCnpj = cnpj;
+  // ONDA-021 P0-02: quando o CNPJ precisa ser descoberto pelo nome, o resultado da
+  // verificação de identidade já traz o lookup da fonte oficial — reutilizado abaixo para
+  // não pagar uma segunda chamada à BrasilAPI. Fail-closed: somente o estado 'confirmado'
+  // (razão social/nome fantasia conferem na Receita) libera o CNPJ; 'provavel',
+  // 'ambiguo', 'divergente', 'nao-encontrado' e 'aguardando-humano' nunca alimentam dados
+  // cadastrais — gravar o cadastro de uma empresa "provável" seria a mesma contaminação
+  // que esta correção existe para eliminar.
+  let discoveredLookup: CnpjLookupResult | undefined;
   if (!finalCnpj && company.tradeName) {
-    const discovered = await discoverCnpjByName(company.tradeName);
-    if (discovered) finalCnpj = discovered;
+    const discovery = await discoverCnpjByName(company.tradeName);
+    if (discovery.state === 'confirmado' && discovery.cnpj) {
+      finalCnpj = discovery.cnpj;
+      discoveredLookup = discovery.lookup;
+    } else {
+      logger.info(
+        {
+          companyId,
+          state: discovery.state,
+          candidates: discovery.candidates.length,
+          reason: discovery.reason,
+        },
+        'runEnrichment: CNPJ por nome não confirmado pela verificação de identidade — dados cadastrais via CNPJ ignorados',
+      );
+    }
   }
 
   if (finalCnpj && isValidCnpj(finalCnpj)) {
-    const lookup = await fetchCnpjData(finalCnpj);
+    const lookup = discoveredLookup ?? (await fetchCnpjData(finalCnpj));
 
     await repo.createEnrichmentLog({
       companyId,

@@ -141,9 +141,12 @@ export class AutonomousSdrService implements IAutonomousSdrPort {
     const meetingId = `meet-${randomUUID()}`;
     const startTime = params.preferredSlotIso;
     const endTime = new Date(new Date(startTime).getTime() + 30 * 60 * 1000).toISOString(); // 30 min
-    const googleCalendarEventId = `gcal-evt-${randomUUID().substring(0, 12)}`;
-    const googleMeetLink = `https://meet.google.com/${randomUUID().substring(0, 3)}-${randomUUID().substring(0, 4)}-${randomUUID().substring(0, 3)}`;
 
+    // ONDA-021 P0-03 (PEND-118): antes desta correção, `googleCalendarEventId`/`googleMeetLink`
+    // eram UUIDs/URLs fabricados localmente (`gcal-evt-*`, `meet.google.com/<rand>`) — um link
+    // com formato de Meet real que não existia em provedor nenhum. Agora os campos ficam
+    // `undefined`: este serviço é um simulador (ver `simulated: true`) e NUNCA deve publicar
+    // identificadores de provedor que não foram devolvidos por ele. `meetingId` é interno.
     const proposal: ScheduledMeetingProposal = {
       meetingId,
       organizationId: params.organizationId,
@@ -152,11 +155,10 @@ export class AutonomousSdrService implements IAutonomousSdrPort {
       title: params.title,
       startTime,
       endTime,
-      googleCalendarEventId,
-      googleMeetLink,
       status: 'confirmed',
-      // IDs/URL são UUIDs fabricados localmente — nenhuma chamada real foi
-      // feita ao Google Calendar/Meet. Ver handoff forense 00-para-12.
+      // Agendamento 100% local — nenhuma chamada real foi feita ao Google Calendar/Meet.
+      // Consumidores NÃO devem tratar como reunião real (ver handoff forense 00-para-12 e
+      // o filtro `simulated` do bitrixEventMeshBridge).
       simulated: true,
     };
 
@@ -173,12 +175,10 @@ export class AutonomousSdrService implements IAutonomousSdrPort {
         aggregateId: params.leadId,
         payload: {
           meetingId,
-          googleCalendarEventId,
-          googleMeetLink,
           startTime,
           sellerEmail: params.sellerEmail,
-          // googleCalendarEventId/googleMeetLink são UUIDs fabricados — nenhuma
-          // integração real com Google Calendar/Meet ocorreu.
+          // Nenhum googleCalendarEventId/googleMeetLink é publicado: este agendamento é
+          // 100% simulado — não existe evento no Google Calendar nem link do Meet.
           simulated: true,
         },
       },
@@ -187,7 +187,7 @@ export class AutonomousSdrService implements IAutonomousSdrPort {
     );
 
     logger.info(
-      `[AutonomousSdr] Reunião agendada no Google Calendar: ${params.title} às ${startTime} (Meet: ${googleMeetLink}).`,
+      `[AutonomousSdr] Reunião simulada agendada localmente: ${params.title} às ${startTime} (sem integração real com Google Calendar/Meet).`,
     );
 
     return proposal;

@@ -16,6 +16,10 @@ import {
   createBitrixExtractionPurgeWorker,
   scheduleBitrixExtractionPurgeJob,
 } from './src/features/integrations/bitrix/jobs/bitrixExtractionPurge.worker.js';
+// ONDA-021 P0-01 (PEND-115): consumidor da fila 'bitrix-webhook-inbound' também neste
+// entrypoint de extrações — sem ele, eventos inbound enfileirados ficariam sem consumidor
+// quando só este processo estiver no ar.
+import { createBitrixWebhookWorker } from './src/features/integrations/bitrix/bitrix.webhook.js';
 
 async function start() {
   const whatsappSignalWorker = createWhatsAppSignalWorker();
@@ -23,6 +27,7 @@ async function start() {
   const bitrixSyncWorker = createBitrixSyncWorker();
   const bitrixOutboundWorker = createBitrixOutboundWorker();
   const bitrixExtractionPurgeWorker = createBitrixExtractionPurgeWorker();
+  const bitrixWebhookInboundWorker = createBitrixWebhookWorker();
 
   const workers = [
     { name: 'whatsapp-conversation-signal', worker: whatsappSignalWorker },
@@ -30,6 +35,7 @@ async function start() {
     { name: 'bitrix-sync', worker: bitrixSyncWorker },
     { name: 'bitrix-outbound-sync', worker: bitrixOutboundWorker },
     { name: 'bitrix-extraction-purge', worker: bitrixExtractionPurgeWorker },
+    { name: 'bitrix-webhook-inbound', worker: bitrixWebhookInboundWorker },
   ];
 
   await startWorkerServer(

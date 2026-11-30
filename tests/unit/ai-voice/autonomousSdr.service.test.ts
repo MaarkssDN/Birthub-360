@@ -32,7 +32,12 @@ describe('AutonomousSdrService — Evolução 09 (SDR Autônomo e Agendamento)',
     expect(result.disposition).toBe('meeting_scheduled');
     expect(result.qualification).toBe('qualified');
     expect(result.meetingScheduled).toBeDefined();
-    expect(result.meetingScheduled?.googleMeetLink).toContain('https://meet.google.com/');
+    // ONDA-021 P0-03: este serviço é um simulador — não pode publicar IDs/links de
+    // provedor (googleCalendarEventId/googleMeetLink) que nunca foram devolvidos pelo
+    // Google. Os campos ficam undefined e `simulated: true` é a única marca honesta.
+    expect(result.meetingScheduled?.googleMeetLink).toBeUndefined();
+    expect(result.meetingScheduled?.googleCalendarEventId).toBeUndefined();
+    expect(result.meetingScheduled?.simulated).toBe(true);
     expect(result.meetingScheduled?.status).toBe('confirmed');
     expect(result.wasWithinAllowedHours).toBe(true);
   });
@@ -67,7 +72,10 @@ describe('AutonomousSdrService — Evolução 09 (SDR Autônomo e Agendamento)',
     });
 
     expect(meeting.meetingId).toBeDefined();
-    expect(meeting.googleMeetLink).toBeDefined();
+    // ONDA-021 P0-03: nenhum link/ID de provedor fabricado — campos undefined.
+    expect(meeting.googleMeetLink).toBeUndefined();
+    expect(meeting.googleCalendarEventId).toBeUndefined();
+    expect(meeting.simulated).toBe(true);
     expect(meeting.endTime).toBeDefined();
   });
 

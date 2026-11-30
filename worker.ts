@@ -82,6 +82,11 @@ import {
   createBitrixExtractionPurgeWorker,
   scheduleBitrixExtractionPurgeJob,
 } from './src/features/integrations/bitrix/jobs/bitrixExtractionPurge.worker.js';
+// ONDA-021 P0-01 (PEND-115): consumidor da fila 'bitrix-webhook-inbound'. A rota
+// bitrix.webhook.ts enfileira os eventos inbound; sem este registro eles se acumulavam sem
+// nenhum processo (o parity test não cobria este arquivo — corrigido em
+// tests/unit/architecture/worker-registry-parity.test.ts).
+import { createBitrixWebhookWorker } from './src/features/integrations/bitrix/bitrix.webhook.js';
 import {
   createNewsMonitorWorker,
   scheduleGlobalNewsScan,
@@ -147,6 +152,7 @@ async function start() {
   const cadenceRunWorker = createCadenceRunWorker();
   const agentMemoryCleanupWorker = createAgentMemoryCleanupWorker();
   const bitrixExtractionPurgeWorker = createBitrixExtractionPurgeWorker();
+  const bitrixWebhookInboundWorker = createBitrixWebhookWorker();
   const newsMonitorWorker = createNewsMonitorWorker();
   const accountIntelligenceInsightsWorker = createAccountIntelligenceInsightsWorker();
   const accountIntelligenceSchedulerWorker = createAccountIntelligenceSchedulerWorker();
@@ -200,6 +206,7 @@ async function start() {
     { name: 'cadence-run-scanner', worker: cadenceRunWorker },
     { name: 'agent-memory-cleanup', worker: agentMemoryCleanupWorker },
     { name: 'bitrix-extraction-purge', worker: bitrixExtractionPurgeWorker },
+    { name: 'bitrix-webhook-inbound', worker: bitrixWebhookInboundWorker },
     { name: 'news-monitor', worker: newsMonitorWorker },
     { name: 'account-intelligence-insights', worker: accountIntelligenceInsightsWorker },
     { name: 'account-intelligence-scheduler', worker: accountIntelligenceSchedulerWorker },

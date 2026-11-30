@@ -24,10 +24,6 @@ import {
   scheduleAutoAnonymizeJob,
 } from '../features/crm/jobs/autoAnonymizeDisqualified.worker.js';
 import {
-  createLandingLeadRetentionWorker,
-  scheduleLandingLeadRetentionJob,
-} from '../features/lgpd/jobs/landingLeadRetention.worker.js';
-import {
   createExecutiveSummaryWorker,
   scheduleExecutiveSummaryJob,
 } from '../features/crm/jobs/dailyExecutiveSummary.worker.js';
@@ -44,6 +40,9 @@ import {
   scheduleWeeklyPdfReportJob,
 } from '../features/crm/jobs/weeklyPdfReport.worker.js';
 import { enabledOrganizations } from '../features/integrations/birth-voice/coldCall.service.js';
+// ONDA-021 P0-01 (PEND-115): consumidor da fila 'bitrix-webhook-inbound' no modo embutido —
+// mesmo worker registrado em worker.ts/worker-extracoes.ts.
+import { createBitrixWebhookWorker } from '../features/integrations/bitrix/bitrix.webhook.js';
 import {
   createBitrixExtractionPurgeWorker,
   scheduleBitrixExtractionPurgeJob,
@@ -57,6 +56,10 @@ import {
   createWinLossAnalysisWorker,
   scheduleWinLossAnalysisJob,
 } from '../features/intelligence/services/winLossAnalysis.worker.js';
+import {
+  createLandingLeadRetentionWorker,
+  scheduleLandingLeadRetentionJob,
+} from '../features/lgpd/jobs/landingLeadRetention.worker.js';
 import {
   createAccountIntelligenceInsightsWorker,
   scheduleAccountIntelligenceInsightsJob,
@@ -135,6 +138,8 @@ export interface EmbeddedWorkersHandle {
   bitrixOutboundWorker: CloseableWorker;
   externalCrmOutboundWorker: CloseableWorker;
   bitrixExtractionPurgeWorker: CloseableWorker;
+  /** Consumidor da fila 'bitrix-webhook-inbound' (eventos inbound do portal Bitrix24). */
+  bitrixWebhookInboundWorker: CloseableWorker;
   followUpWorker: CloseableWorker;
   execSummaryWorker: CloseableWorker;
   deduplicationWorker: CloseableWorker;
@@ -194,6 +199,7 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     bitrixExtractionPurgeWorker: embeddedWorkersEnabled
       ? createBitrixExtractionPurgeWorker()
       : null,
+    bitrixWebhookInboundWorker: embeddedWorkersEnabled ? createBitrixWebhookWorker() : null,
     followUpWorker: embeddedWorkersEnabled ? createFollowUpWorker() : null,
     execSummaryWorker: embeddedWorkersEnabled ? createExecutiveSummaryWorker() : null,
     deduplicationWorker: embeddedWorkersEnabled ? createDeduplicationWorker() : null,

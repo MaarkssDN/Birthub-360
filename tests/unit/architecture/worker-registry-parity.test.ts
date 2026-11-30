@@ -57,16 +57,38 @@ function globQueueWorkers(): string[] {
   return listWorkerFilesInDir(path.join(ROOT, 'src/lib/queue'));
 }
 
-/** Glob manual de `src/features/*​/jobs/*.worker.ts` — um nível de feature, depois `jobs/`. */
-function globFeatureJobWorkers(): string[] {
-  const featuresDir = path.join(ROOT, 'src/features');
-  const featureNames = readdirSync(featuresDir).filter((name) =>
-    statSync(path.join(featuresDir, name)).isDirectory(),
-  );
+/** Varredura recursiva de `dir` por `*.worker.ts`/`*.queue.ts` (qualquer profundidade). */
+function listWorkerFilesRecursive(dir: string): string[] {
+  if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      // __tests__ nunca contém entrypoints de produção; node_modules não existe em src/,
+      // mas o guard evita varrer acidentalmente se a estrutura mudar.
+      if (entry.name === '__tests__' || entry.name === 'node_modules') return [];
+      return listWorkerFilesRecursive(fullPath);
+    }
+    return entry.name.endsWith('.worker.ts') || entry.name.endsWith('.queue.ts')
+      ? [fullPath]
+      : [];
+  });
+}
 
-  return featureNames.flatMap((featureName) =>
-    listWorkerFilesInDir(path.join(featuresDir, featureName, 'jobs')),
-  );
+/**
+ * Glob recursivo de `src/features` por arquivos `.worker.ts`/`.queue.ts` em qualquer
+ * profundidade (o glob antigo cobria só um nível fixo de feature seguido de `jobs`).
+ *
+ * ONDA-021 P0-01: a versão anterior só cobria `src/features/<feature>/jobs/*.worker.ts`
+ * — um nível
+ * fixo. O consumer `bitrix-webhook-inbound` (`src/features/integrations/bitrix/
+ * bitrixWebhook.queue.ts`, dois níveis abaixo de `features/`) exportava
+ * `createBitrixWebhookWorker` sem nunca ser importado por worker.ts nem por
+ * src/bootstrap/workers.ts, e o gate ficava verde porque o arquivo nem era descoberto.
+ * A varredura agora é recursiva para que um worker novo em qualquer profundidade de
+ * `src/features/` seja obrigado a se registrar nos entrypoints.
+ */
+function globFeatureJobWorkers(): string[] {
+  return listWorkerFilesRecursive(path.join(ROOT, 'src/features'));
 }
 
 function extractWorkerFactories(filePath: string): WorkerExport[] {
@@ -121,7 +143,7 @@ describe('paridade do registro de workers (worker.ts vs. src/bootstrap/workers.t
   ];
 
   for (const { label, filePath } of entrypoints) {
-    it(`todo worker de src/lib/queue/*.{worker,queue}.ts e src/features/*/jobs/*.worker.ts está importado em ${label}`, () => {
+    it(`todo worker de src/lib/queue/*.{worker,queue}.ts e src/features/**/*.{worker,queue}.ts está importado em ${label}`, () => {
       const importBlocksText = extractImportBlocksText(filePath);
 
       const missing = discovered.filter(
