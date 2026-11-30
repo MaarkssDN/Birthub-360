@@ -29,18 +29,34 @@ export const DESIGN_V2_FLAGS = {
 export type DesignV2Flag = (typeof DESIGN_V2_FLAGS)[keyof typeof DESIGN_V2_FLAGS];
 
 /**
+ * Safely access localStorage protecting against SecurityError / DOMException
+ * when Web Storage is unavailable, blocked by security policy, or in SSR.
+ */
+function getSafeLocalStorage(): Storage | null {
+  try {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+    // Accessing window.localStorage can throw SecurityError in restricted iframes/browsers
+    const storage = window.localStorage;
+    return storage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Check if a design v2 feature flag is enabled
  * @param flag - The feature flag to check
  * @returns boolean indicating if the flag is enabled
  */
 export function isDesignV2Enabled(flag: DesignV2Flag): boolean {
-  // Strictly opt-in across all environments (DEV, TEST, PROD)
-  if (typeof window === 'undefined' || typeof localStorage === 'undefined' || !localStorage) {
-    return false;
-  }
-
   try {
-    const enabled = localStorage.getItem(flag);
+    const storage = getSafeLocalStorage();
+    if (!storage) {
+      return false;
+    }
+    const enabled = storage.getItem(flag);
     return enabled === 'true';
   } catch {
     return false;
@@ -53,12 +69,12 @@ export function isDesignV2Enabled(flag: DesignV2Flag): boolean {
  * @param enabled - Whether to enable or disable the flag
  */
 export function setDesignV2Flag(flag: DesignV2Flag, enabled: boolean): void {
-  if (typeof window === 'undefined' || typeof localStorage === 'undefined' || !localStorage) {
-    return;
-  }
-
   try {
-    localStorage.setItem(flag, enabled.toString());
+    const storage = getSafeLocalStorage();
+    if (!storage) {
+      return;
+    }
+    storage.setItem(flag, enabled.toString());
   } catch {
     // No-op when Web Storage is disabled or blocked by browser privacy policy
   }
