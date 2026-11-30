@@ -5,11 +5,11 @@ import {
   cadenceTemplateRendererService,
   TemplateRenderError,
 } from '../../../../services/cadence/templateRenderer.service.js';
-import { sendWhatsAppMessage } from '../../../integrations/whatsapp/whatsapp.service.js';
+import { checkOptOutStatus } from '../../../../shared/services/optOutCheck.service.js';
 import { syncActivityToBitrix } from '../../../integrations/bitrix/service/outboundSync.js';
+import { sendWhatsAppMessage } from '../../../integrations/whatsapp/whatsapp.service.js';
 import type { CadenceDispatcher } from '../../application/cadenceService.js';
 import type { CadenceRunState, CadenceTouch } from '../../domain/cadence.js';
-import { checkOptOutStatus } from '../../../../shared/services/optOutCheck.service.js';
 
 /**
  * Dispatchers reais de canal (CYC-008, onda-19) — a peça que faltava para `advanceCadenceRun`
@@ -232,6 +232,9 @@ export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
     try {
       await sendWhatsAppMessage(run.organizationId, phone, messageBody, undefined, {
         leadId: run.leadId,
+        // PEND-135: toque de cadência é envio proativo/automatizado — exige consentimento
+        // opt-in do titular (Contact.customFields.whatsappOptIn), fail-closed sem ele.
+        requireOptInConsent: true,
       });
 
       // Registra Activity e TimelineEvent de saída para visualização no CRM

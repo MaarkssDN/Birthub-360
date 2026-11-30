@@ -51,6 +51,7 @@ vi.mock('@whiskeysockets/baileys', () => ({
 import { prisma } from '../../src/lib/prisma';
 import { requestContext } from '../../src/lib/async-context';
 import { initWhatsApp } from '../../src/features/integrations/whatsapp/whatsapp.service';
+import { recordWhatsAppOptIn } from '../../src/features/integrations/whatsapp/whatsappConsent.service';
 import { runDailyFollowUpScan } from '../../src/features/crm/jobs/followUp.worker';
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -110,6 +111,10 @@ async function seedEligibleLead(
         customFields: overrides.customFields as never,
       },
     });
+    // PEND-135: o follow-up diário agora exige consentimento opt-in do titular
+    // (requireOptInConsent em sendWhatsAppMessage) — o seed registra o grant para os cenários
+    // de envio seguirem representando "titular que consentiu".
+    await recordWhatsAppOptIn(orgId, { leadId: lead.id, source: 'test_seed' });
     return { company, contact, lead };
   });
 }

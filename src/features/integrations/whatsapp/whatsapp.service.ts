@@ -12,9 +12,9 @@ import pino from 'pino';
 import qrcode from 'qrcode';
 import { requestContext } from '../../../lib/async-context.js';
 import { withTimeout } from '../../../lib/http.js';
+import { whatsAppAntiBanThrottler } from '../../../lib/integrations/whatsapp/baileys.client.js';
 import { logger } from '../../../lib/logger.js';
 import { toE164BR } from '../../../lib/phone.js';
-import { whatsAppAntiBanThrottler } from '../../../lib/integrations/whatsapp/baileys.client.js';
 import { recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import {
   acquireDistributedLock,
@@ -30,6 +30,7 @@ import {
 } from '../../cadence/domain/businessWindow.js';
 import { prismaOptOutRepository } from '../../cadence/infra/PrismaOptOutRepository.js';
 import { useRedisAuthState } from './useRedisAuthState.js';
+import { hasWhatsAppOptIn } from './whatsappConsent.service.js';
 import { extractMessageText, persistWhatsAppMessage } from './whatsappMessage.service.js';
 
 const BAILEYS_CALL_TIMEOUT_MS = 15_000;
@@ -409,6 +410,17 @@ export interface SendWhatsAppMessageContext {
    * reavaliada no momento REAL do disparo, não no enqueue.
    */
   enforceBusinessWindow?: boolean;
+  /**
+   * PEND-135 (cluster pós-ONDA-022, 56-Luna): consentimento OPT-IN do titular para envios
+   * WhatsApp iniciados pela empresa. Quando `true`, o envio é bloqueado se o contato
+   * resolvido (por `contactId`/`leadId`/telefone) não tiver `Contact.customFields.
+   * whatsappOptIn` ativo — ver `whatsappConsent.service.ts`. É opt-in por chamada, mesmo
+   * padrão de `enforceBusinessWindow`: só os callers automatizados/proativos (cadência,
+   * follow-up diário, fallback de voz) ligam a flag; envios manuais da rota `/send` e réplicas
+   * a conversas em andamento seguem a política vigente (opt-out + janela), cuja exigência de
+   * opt-in para operador humano é decisão de política pendente.
+   */
+  requireOptInConsent?: boolean;
 }
 
 export async function sendWhatsAppMessage(
@@ -468,6 +480,28 @@ export async function sendWhatsAppMessage(
         '[whatsapp] Envio bloqueado por opt-out do destinatário — mensagem NÃO enviada (skipped).',
       );
       throw new AppError('Destinatário optou por não receber mensagens (opt-out registrado).', 409);
+    }
+  }
+
+  // PEND-135: consentimento opt-in do titular — ver comentário em
+  // `SendWhatsAppMessageContext.requireOptInConsent`. Fail-closed: sem contato resolvível ou
+  // sem grant ativo, o envio é bloqueado antes de qualquer chamada ao Baileys.
+  if (context?.requireOptInConsent) {
+    const consented = await requestContext.run({ tenantId: organizationId }, () =>
+      hasWhatsAppOptIn(organizationId, {
+        leadId: context?.leadId ?? null,
+        phoneE164: toE164BR(number),
+      }),
+    );
+    if (!consented) {
+      logger.info(
+        { organizationId, leadId: context?.leadId ?? null },
+        '[whatsapp] Envio bloqueado: destinatário sem consentimento opt-in de WhatsApp registrado (PEND-135).',
+      );
+      throw new AppError(
+        'Envio de WhatsApp bloqueado: destinatário não possui consentimento opt-in registrado.',
+        409,
+      );
     }
   }
 

@@ -57,6 +57,7 @@ import { requestContext } from '../../src/lib/async-context';
 import { recordOptOut } from '../../src/features/cadence/application/optOutService';
 import { prismaOptOutRepository } from '../../src/features/cadence/infra/PrismaOptOutRepository';
 import { initWhatsApp } from '../../src/features/integrations/whatsapp/whatsapp.service';
+import { recordWhatsAppOptIn } from '../../src/features/integrations/whatsapp/whatsappConsent.service';
 import { scanAndAdvanceCadenceRuns } from '../../src/features/cadence/jobs/cadenceRun.worker';
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -109,6 +110,11 @@ async function seedLeadWithWhatsApp(orgId: string, phone: string) {
     const lead = await prisma.lead.create({
       data: { companyId: company.id, contactId: contact.id, organizationId: orgId },
     });
+    // PEND-135: o dispatcher de cadência agora exige consentimento opt-in do titular
+    // (requireOptInConsent) — o seed registra o grant para os cenários de envio seguirem
+    // representando "titular que consentiu". O teste de opt-out continua válido porque a
+    // checagem de opt-out roda ANTES da de consentimento em sendWhatsAppMessage.
+    await recordWhatsAppOptIn(orgId, { leadId: lead.id, source: 'test_seed' });
     return { company, contact, lead };
   });
 }

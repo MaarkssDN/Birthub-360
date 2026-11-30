@@ -113,7 +113,7 @@ describe('Pipeline real de cadência — renderização de placeholders via Cade
       '+5511999990000',
       'Olá Maria Silva, tudo bem? Falo da Acme.\n\nPara não receber mais mensagens como esta, responda SAIR.',
       undefined,
-      { leadId: 'lead-1' },
+      { leadId: 'lead-1', requireOptInConsent: true },
     );
   });
 
@@ -146,7 +146,7 @@ describe('Pipeline real de cadência — renderização de placeholders via Cade
       '+5511999990000',
       'Olá Prezado(a), tudo bem?\n\nPara não receber mais mensagens como esta, responda SAIR.',
       undefined,
-      { leadId: 'lead-1' },
+      { leadId: 'lead-1', requireOptInConsent: true },
     );
   });
 

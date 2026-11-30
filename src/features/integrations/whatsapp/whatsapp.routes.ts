@@ -5,6 +5,7 @@ import { enqueueWhatsAppCommand } from '../../../lib/queue/whatsappCommand.queue
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { getWhatsAppStatus } from './whatsapp.service.js';
+import { recordWhatsAppOptIn, revokeWhatsAppOptIn } from './whatsappConsent.service.js';
 import { listConversations } from './whatsappMessage.service.js';
 
 const router = Router();
@@ -135,6 +136,72 @@ router.post(
       res
         .status(202)
         .json({ success: true, message: 'Mensagem enfileirada para envio.', data: command });
+    } catch (error: any) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * PEND-135: registro/revogação do consentimento OPT-IN de WhatsApp do titular
+ * (`Contact.customFields.whatsappOptIn` + cadeia de auditoria). É o caminho operacional para
+ * um operador registrar que o titular autorizou mensagens iniciadas pela empresa — sem ele,
+ * os envios automatizados com `requireOptInConsent` permanecem bloqueados (fail-closed).
+ * Body: { action: 'grant' | 'revoke', contactId?, leadId?, phone?, source? }.
+ */
+router.post(
+  '/consent',
+  managementRoles,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { organizationId, id: userId } = (req as AuthRequest).user;
+      const { action, contactId, leadId, phone, source } = (req.body ?? {}) as {
+        action?: string;
+        contactId?: string;
+        leadId?: string;
+        phone?: string;
+        source?: string;
+      };
+
+      if (action !== 'grant' && action !== 'revoke') {
+        res.status(400).json({
+          success: false,
+          error: "action é obrigatório e deve ser 'grant' ou 'revoke'.",
+        });
+        return;
+      }
+      if (!contactId && !leadId && !phone) {
+        res.status(400).json({
+          success: false,
+          error: 'Informe ao menos um identificador do titular: contactId, leadId ou phone.',
+        });
+        return;
+      }
+
+      const subject = {
+        contactId: contactId ?? null,
+        leadId: leadId ?? null,
+        phoneE164: phone ? toE164BR(phone) : null,
+      };
+
+      const result =
+        action === 'grant'
+          ? await recordWhatsAppOptIn(organizationId, {
+              ...subject,
+              source: source ?? 'manual_record',
+              grantedByUserId: userId,
+            })
+          : await revokeWhatsAppOptIn(organizationId, subject);
+
+      if (!result.recorded && result.reason === 'contact_not_found') {
+        res.status(404).json({
+          success: false,
+          error: 'Nenhum contato do titular encontrado nesta organização.',
+        });
+        return;
+      }
+
+      res.json({ success: true, data: result });
     } catch (error: any) {
       next(error);
     }
