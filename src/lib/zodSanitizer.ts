@@ -10,9 +10,13 @@ import { z } from 'zod';
  */
 export function stripHtmlTags(input: string): string {
   if (!input || typeof input !== 'string') return '';
+  // ONDA-029-T02 (ReDoS / CodeQL js/polynomial-redos): as versões anteriores usavam
+  // quantificador aninhado com lookahead negativo (`[^<]*(?:(?!<\/script>)<[^<]*)*`),
+  // padrão de backtracking polinomial. `[^>]*>[\s\S]*?<\/tag\s*>` é linear: o conteúdo
+  // casa preguiçosamente até a primeira tag de fechamento, sem ambiguidade de partição.
   return input
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, '')
     .replace(/<[^>]+>/g, '')
     .trim();
 }

@@ -11,7 +11,12 @@ export interface SanitizedTemplateResult {
 }
 
 const CPF_REGEX = /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g;
-const CREDIT_CARD_REGEX = /\b(?:\d[ -]*?){13,19}\b/g;
+// ONDA-029-T02 (ReDoS / CodeQL js/polynomial-redos): `(?:\d[ -]*?){13,19}` tinha
+// quantificador preguiçoso dentro de repetição limitada — backtracking polinomial.
+// `\d(?:[ -]*\d){12,18}` é equivalente na linguagem aceita (13–19 dígitos com
+// separadores espaço/hífen entre eles) e determinístico: cada iteração termina em
+// dígito, sem ambiguidade de partição dos separadores.
+const CREDIT_CARD_REGEX = /\b\d(?:[ -]*\d){12,18}\b/g;
 const BEARER_OR_JWT_REGEX =
   /\b(?:Bearer\s+[A-Za-z0-9\-._~+/]+=*|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b/gi;
 const MEDICAL_RECORD_SECRET_REGEX = /\b(?:prontuario|cid|diagnostico)\s*[:=-]\s*[^\n,;]+/gi;
