@@ -1,45 +1,30 @@
 # ESTADO DA ONDA ATUAL — BIRTH HUB 360
-*Última atualização: 2026-11-20 11:28:00 BRT*
-*Atualizado por: Agente 00 (Astra) & Agente 09 (Silas)*
+*Última atualização: 2026-11-23 18:49:00 BRT*
+*Atualizado por: Agente 00 (Astra)*
 
 > **Atenção Runtimes:** Consulte este ficheiro para obter o contexto de execução atual sem necessidade de varrer os relatórios da pasta `.agents/runs/`.
 
 ## 1. Contexto da Onda
-- **Onda Ativa:** Ondas 1 a 5 — Resolução Integral das 100 Dívidas Técnicas (100 Agentes)
-- **Fase Atual:** `GATE_VERDE`
-- **Branch de Integração:** `integracao/onda-3`
-- **Objetivo Principal:** Conclusão integral e validação automatizada dos 100 itens de dívida técnica (Ondas 1, 2, 3, 4 e 5) com parecer `APROVADO` do Agente 09 (Silas).
-- **Checklist Mestre da Onda:** `.agents/audits/technical-debt/2026-11-19/CHECKLIST_RESOLUCAO_ONDAS.md`
+- **Demanda Ativa:** `DEM-20261123-001` — Operação Força-Tarefa Paralela (Estabilização e Homologação P0)
+- **Onda Ativa:** Onda 1 Paralela (Agente 00 + 8 Especialistas em 8 Worktrees Isolados)
+- **Fase Atual:** `ONDA_1_INTEGRADA_LOCAL` — **Plataforma permanece em NO-GO** (aguardando decisões humanas, CI autoritativo e Onda 2 de handoffs)
+- **Base Técnica:** `c286185c13bca42ff70c5c95bd15495ec44e794a`
+- **Branch de Integração Local:** `integracao/onda-1-dem20261123` (não publicada)
+- **Painel da Onda:** `.agents/runs/onda-1-forca-tarefa-paralela-dem-20261123-001.md`
+- **Ficha da Demanda:** `docs/orchestration/demands/DEM-20261123-001.md`
 
-## 2. Esquadrões (Squads) Concluídos (100/100 Agentes)
-- **Squad 00** · Comando Global, QA, LGPD e Auditoria (`00` a `09`) — **100% CONCLUÍDA**
-- **Squad 10** · Dados, Banco e Multi-Tenancy (`10` a `19`) — **100% CONCLUÍDA**
-- **Squad 20** · Core Backend, APIs, Billing e Onboarding (`20` a `29`) — **100% CONCLUÍDA**
-- **Squad 30** · Produto, UX, Design System e Marca (`30` a `39`) — **100% CONCLUÍDA**
-- **Squad 40** · CRM, Pipeline e Ciclo de Receita (`40` a `49`) — **100% CONCLUÍDA**
-- **Squad 50** · Integrações Externas e Ecossistema Bitrix24 (`50` a `59`) — **100% CONCLUÍDA**
-- **Squad 60** · Voz, Telefonia e Mensageria Omnichannel (`60` a `69`) — **100% CONCLUÍDA**
-- **Squad 70** · IA, Automações e Enxame Autônomo (`70` a `79`) — **100% CONCLUÍDA**
-- **Squad 80** · Mobile & Experiência Multiplataforma (`80` a `89`) — **100% CONCLUÍDA**
-- **Squad 90** · Infraestrutura, SRE e Segurança Aplicada (`90` a `99`) — **100% CONCLUÍDA**
+## 2. Slots Paralelos Ativos (8/8)
+1. **04 — Téo** (`DEM-PAR-04-INTEGRATION`): `wt-04-integracao` | `agente/04-integracao-dem20261123` | `tests/integration/**`
+2. **14 — Bia** (`DEM-PAR-14-FIXTURES`): `wt-14-fixtures` | `agente/14-fixtures-dem20261123` | `tests/fixtures/**`, `prisma/seed.ts`
+3. **13 — Nilo** (`DEM-PAR-13-RLS`): `wt-13-rls` | `agente/13-rls-dem20261123` | `src/lib/tenant-prisma.ts`, `scripts/security/*rls-coverage.ts`
+4. **03 — Nina** (`DEM-PAR-03-UNIT`): `wt-03-unitarios` | `agente/03-unitarios-dem20261123` | `tests/unit/**`, `tests/architecture/**`
+5. **05 — Luma** (`DEM-PAR-05-E2E-VISUAL`): `wt-05-e2e-visual` | `agente/05-e2e-visual-dem20261123` | `tests/e2e/**`, `cypress/**`, `playwright.config.ts`
+6. **93 — Max** (`DEM-PAR-93-DOCKER-P007`): `wt-93-docker` | `agente/93-docker-p007-dem20261123` | `Dockerfile`, `docker-compose.yml`, `infrastructure/docker/**`
+7. **94 — Tess** (`DEM-PAR-94-CI`): `wt-94-ci` | `agente/94-ci-dem20261123` | `.github/workflows/**`, `scripts/deploy/**`
+8. **09 — Silas** (`DEM-PAR-09-REVIEW`): `wt-09-auditoria` | `agente/09-review-dem20261123` | `.agents/reviews/**`
 
-## 3. Estado dos Bloqueadores Prioritários (B-01 a B-14)
-*Todos os 14 bloqueadores prioritários foram mitigados e validados por testes automatizados.*
-
-- [x] **B-01** — RBAC duplicado ou divergente (`src/lib/auth/rbac/enforcer.ts`).
-- [x] **B-02** — Rotas administrativas sem autorização adequada (`src/lib/auth/rbac/enforcer.ts`).
-- [x] **B-03** — Risco ou dependência insegura na autenticação (`src/lib/auth/session.service.ts`).
-- [x] **B-04** — Credenciais armazenadas sem proteção (`infrastructure/secrets/vault.ts`).
-- [x] **B-05** — Deploy capaz de iniciar sem migrações (`prisma/migrations/MIGRATION_ZERO_DOWNTIME_CHECKLIST.md`).
-- [x] **B-06** — Dados fictícios misturados com dados reais (`prisma/seed.ts`).
-- [x] **B-07** — Comando de voz que afirma executar ação sem executá-la (`src/features/voice-hub/commands/command.processor.ts`).
-- [x] **B-08** — Ferramentas do Hub de IA inacessíveis (`src/lib/ai/tools/registry.ts`).
-- [x] **B-09** — Erros de frontend em Integrações (`src/components/feedback/EmptyState.tsx`).
-- [x] **B-10** — Separação visual sem isolamento real de dados (`src/lib/tenant-prisma.ts`).
-- [x] **B-11** — Sincronizações Bitrix que falham silenciosamente (`src/lib/integrations/bitrix/client.ts`).
-- [x] **B-12** — Extrações Bitrix incompletas tratadas como definitivas (`src/lib/integrations/bitrix/batch/extractor.ts`).
-- [x] **B-13** — Tratamento de dados pessoais sem base legal, retenção ou exclusão (`docs/lgpd/inventario-dados.md`).
-- [x] **B-14** — Dumps/backups de banco versionados no Git (`scripts/backup/verify-integrity.ts`).
-
-## 4. Handoffs Críticos Abertos
-- Nenhum handoff crítico bloqueador pendente.
+## 3. Bloqueios e Restrições Ativas
+- **Plataforma:** `NO-GO` até conclusão de todos os gates e aprovação humana de release.
+- **RAM livre:** `1,67 GB / 22,9 GB` (suítes pesadas em fila coordenada / `--maxWorkers=1`).
+- **Docker local:** daemon indisponível (uso da porta TCP 2375 proibido).
+- **Proibições:** sem merge na `main`, sem push remoto, sem abertura de PR, sem deploy, sem mutações no host Samsung.

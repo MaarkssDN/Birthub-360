@@ -15,6 +15,7 @@
 | DEM-20261114-006 | Backlog de Ondas — Onda 5 (UX states/i18n/onboarding + contraste + API contracts) + TAREFA-SANEAMENTO-011 | 00 → 02/03/18/14 | EM_ANDAMENTO | 2026-11-14 |
 
 | DEM-20261116-001 | Backlog Ondas — Onda 5 backlog (UX/forms/a11y/API) | 00 → 02/03/18 | EM_ANDAMENTO | 2026-11-16 |
+| DEM-20261123-001 | Operação Força-Tarefa Paralela — Onda 1 concluída localmente (10/10 pareceres 09 APROVADOS; NO-GO) | 00 → 04/14/13/03/05/93/94/09 | ONDA_1_CONCLUIDA_LOCAL | 2026-11-23 |
 
 ## Sessões conhecidas
 | Agente | Sessão | Estado confirmado |
