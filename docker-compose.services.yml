@@ -19,7 +19,7 @@ services:
   # http://localhost:3008
   # ───────────────────────────────────────────────────────
   flowise:
-    image: flowiseai/flowise:latest
+    image: flowiseai/flowise:3.1.4
     container_name: birthhub_flowise
     environment:
       PORT: 3008
@@ -90,7 +90,7 @@ services:
   # http://localhost:5678
   # ───────────────────────────────────────────────────────
   n8n:
-    image: n8nio/n8n:latest
+    image: n8nio/n8n:2.49.8
     container_name: birthhub_n8n
     environment:
       DB_TYPE: postgresdb
@@ -128,7 +128,7 @@ services:
   # API: localhost:7233 | UI: http://localhost:8088
   # ───────────────────────────────────────────────────────
   temporal:
-    image: temporalio/auto-setup:latest
+    image: temporalio/auto-setup:1.24.2
     container_name: birthhub_temporal
     environment:
       DB: postgresql
@@ -147,7 +147,7 @@ services:
     restart: unless-stopped
 
   temporal-ui:
-    image: temporalio/ui:latest
+    image: temporalio/ui:2.30.0
     container_name: birthhub_temporal_ui
     environment:
       TEMPORAL_ADDRESS: temporal:7233
@@ -166,7 +166,7 @@ services:
   # SUPERSET_ADMIN_USERNAME/SUPERSET_ADMIN_PASSWORD (.env), nunca hardcoded aqui.
   # ───────────────────────────────────────────────────────
   superset:
-    image: apache/superset:latest
+    image: apache/superset:6.1.0
     container_name: birthhub_superset
     environment:
       SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?defina SUPERSET_SECRET_KEY no .env}
@@ -201,7 +201,7 @@ services:
   # sobe mas não tem nenhum usuário para logar. Sai (`restart: "no"`) após terminar, não fica
   # residente.
   superset-init:
-    image: apache/superset:latest
+    image: apache/superset:6.1.0
     container_name: birthhub_superset_init
     entrypoint:
       - /bin/sh
@@ -241,7 +241,7 @@ services:
   # http://localhost:8000 (admin / 123456 — TROCAR em produção)
   # ───────────────────────────────────────────────────────
   casdoor:
-    image: casbin/casdoor:latest
+    image: casbin/casdoor:v4.30.0
     container_name: birthhub_casdoor
     environment:
       driverName: postgres
@@ -262,7 +262,7 @@ services:
   # http://localhost:8200
   # ───────────────────────────────────────────────────────
   infisical:
-    image: infisical/infisical:latest-postgres
+    image: infisical/infisical:v0.146.0-postgres
     container_name: birthhub_infisical
     environment:
       ENCRYPTION_KEY: ${INFISICAL_ENCRYPTION_KEY:?defina INFISICAL_ENCRYPTION_KEY no .env}
@@ -287,7 +287,7 @@ services:
   # http://localhost:6333
   # ───────────────────────────────────────────────────────
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.20.2
     container_name: birthhub_qdrant
     ports:
       - '6333:6333'
@@ -309,7 +309,7 @@ services:
   # http://localhost:7880 | API: localhost:7881
   # ───────────────────────────────────────────────────────
   livekit:
-    image: livekit/livekit-server:latest
+    image: livekit/livekit-server:v1.13.11
     container_name: birthhub_livekit
     # Sem --dev: as credenciais vêm de LIVEKIT_KEYS (obrigatórias via :?), modo dev só
     # existe para testes locais sem configuração de chaves.
@@ -329,7 +329,7 @@ services:
   # http://localhost:3005
   # ───────────────────────────────────────────────────────
   chatwoot:
-    image: chatwoot/chatwoot:latest
+    image: chatwoot/chatwoot:v4.20.1
     container_name: birthhub_chatwoot
     command: bundle exec rails s -p 3000 -b 0.0.0.0
     environment:
@@ -361,7 +361,7 @@ services:
   # http://localhost:3003
   # ───────────────────────────────────────────────────────
   uptime-kuma:
-    image: louislam/uptime-kuma:latest
+    image: louislam/uptime-kuma:2.5.12
     container_name: birthhub_uptime_kuma
     ports:
       - '3003:3001'
@@ -381,7 +381,7 @@ services:
   # http://localhost:8090 (perfil: tools, test)
   # ───────────────────────────────────────────────────────
   pocketbase:
-    image: ghcr.io/muchobien/pocketbase:latest
+    image: ghcr.io/muchobien/pocketbase:0.42.3
     container_name: birthhub_pocketbase_test
     profiles: [tools, test]
     ports:
@@ -407,7 +407,7 @@ services:
   # depends_on: condition: service_healthy que viesse a depender dele.
   # ───────────────────────────────────────────────────────
   plane-api:
-    image: makeplane/plane-backend:latest
+    image: makeplane/plane-backend:v1.5.0
     container_name: birthhub_plane_api
     environment:
       DJANGO_SETTINGS_MODULE: plane.settings.production
@@ -427,7 +427,7 @@ services:
     restart: unless-stopped
 
   plane-frontend:
-    image: makeplane/plane-frontend:latest
+    image: makeplane/plane-frontend:v1.5.0
     container_name: birthhub_plane_frontend
     environment:
       NEXT_PUBLIC_API_BASE_URL: http://localhost:8091
@@ -444,7 +444,7 @@ services:
   # API OpenAI-compativel: http://localhost:8001/v1/audio/transcriptions
   # -------------------------------------------------------
   faster-whisper:
-    image: fedirz/faster-whisper-server:latest-cpu
+    image: fedirz/faster-whisper-server:0.6.0-rc.3-cpu
     container_name: birthhub_faster_whisper
     environment:
       WHISPER_MODEL: Systran/faster-whisper-small
