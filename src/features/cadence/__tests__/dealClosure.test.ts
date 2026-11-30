@@ -137,11 +137,7 @@ describe('evaluateDealClosure — precedência de rejectedReason (PEND-131)', ()
   });
 
   it('triggeredBy de IA com espaço à esquerda rejeita como untrusted-trigger', () => {
-    const result = evaluateDealClosure(
-      baseEvent({ triggeredBy: ' ai:agent' }),
-      () => 'ev-x',
-      NOW,
-    );
+    const result = evaluateDealClosure(baseEvent({ triggeredBy: ' ai:agent' }), () => 'ev-x', NOW);
     expect(result.accepted).toBe(false);
     expect(result.rejectedReason).toBe('untrusted-trigger');
   });
