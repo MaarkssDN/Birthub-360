@@ -37,12 +37,18 @@ export function sanitizeReportUrl(rawUrl: string): string {
     for (const key of keysToDelete) {
       parsed.searchParams.delete(key);
     }
-    if (parsed.hash && /(?:token|access_token|refresh_token|id_token|code|secret)=/i.test(parsed.hash)) {
+    if (
+      parsed.hash &&
+      /(?:token|access_token|refresh_token|id_token|code|secret)=/i.test(parsed.hash)
+    ) {
       parsed.hash = '';
     }
     return parsed.toString();
   } catch {
-    return rawUrl.replace(/([?&#](?:token|access_token|refresh_token|id_token|auth|code|secret|api_?key|password|jwt|session)=)[^&#]*/gi, '$1[REDACTED]');
+    return rawUrl.replace(
+      /([?&#](?:token|access_token|refresh_token|id_token|auth|code|secret|api_?key|password|jwt|session)=)[^&#]*/gi,
+      '$1[REDACTED]',
+    );
   }
 }
 
