@@ -37,8 +37,13 @@ vi.mock('@/lib/logger', () => ({
 
 vi.mock('@/features/prospecting/services/cnpj.util', () => ({
   isValidCnpj: vi.fn().mockReturnValue(false),
-  discoverCnpjByName: vi.fn().mockResolvedValue(null),
   sanitizeCnpj: vi.fn((v: string) => (v || '').replace(/\D/g, '')),
+}));
+
+// ONDA-021 P0-02: discoverCnpjByName migrou para enrichment/cnpjDiscovery.js (verificação
+// de identidade). Mock retorna estado explícito 'nao-encontrado' — nunca CNPJ não verificado.
+vi.mock('@/features/prospecting/services/enrichment/cnpjDiscovery.js', () => ({
+  discoverCnpjByName: vi.fn().mockResolvedValue({ state: 'nao-encontrado', candidates: [] }),
 }));
 
 vi.mock('@/features/intelligence/services/IcebreakerService', () => ({

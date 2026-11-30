@@ -1,3 +1,4 @@
+import { hasRequiredRole } from '../../../../lib/auth/authorization.js';
 import { logger } from '../../../../lib/logger.js';
 import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import { callBitrix, getConnectionWebhookUrl } from './client.js';
@@ -29,11 +30,15 @@ interface HubTaskUserContext {
   email: string;
   name?: string | null;
   bitrixUserId?: number | null;
+  /** Papel RBAC do usuário (User.role) — ADMIN/GESTOR contornam a checagem de posse
+   * intra-portal no toggleHubTask (mesma hierarquia de requireRole/hasRequiredRole). */
+  role?: string;
 }
 
 interface BitrixTaskRaw {
   ID: string | number;
   TITLE?: string;
+  CREATED_BY?: string | number;
   RESPONSIBLE_ID?: string | number;
   STATUS?: string;
 }
@@ -92,18 +97,38 @@ export async function listHubTasks(
   ]);
   const nameById = new Map(assignees.map((a) => [a.id, a.name]));
 
-  let rawTasks: BitrixTaskRaw[];
-  try {
+  // O widget mostra "minhas tarefas" no sentido do portal: as que eu CRIEI (delegadas a
+  // colegas) E as que foram delegadas PARA MIM (sou o RESPONSIBLE_ID). Antes só a primeira
+  // consulta existia — tarefas recebidas de colegas não apareciam aqui.
+  const listTasks = async (filter: Record<string, string>) => {
     const payload = await callBitrix<{ result?: { tasks?: BitrixTaskRaw[] } }>(
       webhookUrl,
       'tasks.task.list',
       {
-        filter: { CREATED_BY: creatorId },
-        select: ['ID', 'TITLE', 'RESPONSIBLE_ID', 'STATUS'],
+        filter,
+        select: ['ID', 'TITLE', 'CREATED_BY', 'RESPONSIBLE_ID', 'STATUS'],
         order: { ID: 'DESC' },
       },
     );
-    rawTasks = (payload.result?.tasks ?? []).slice(0, HUB_TASK_LIST_LIMIT);
+    return payload.result?.tasks ?? [];
+  };
+
+  let rawTasks: BitrixTaskRaw[];
+  try {
+    const [created, assigned] = await Promise.all([
+      listTasks({ CREATED_BY: creatorId }),
+      listTasks({ RESPONSIBLE_ID: creatorId }),
+    ]);
+    // Dedupe por ID: uma tarefa que criei E da qual sou responsável aparece nas duas
+    // consultas — deve renderizar uma única vez.
+    const byId = new Map<string, BitrixTaskRaw>();
+    for (const t of [...created, ...assigned]) {
+      const id = String(t.ID);
+      if (!byId.has(id)) byId.set(id, t);
+    }
+    rawTasks = [...byId.values()]
+      .sort((a, b) => Number(b.ID) - Number(a.ID))
+      .slice(0, HUB_TASK_LIST_LIMIT);
   } catch (err: any) {
     logger.warn(
       { err, organizationId, creatorId },
@@ -159,6 +184,34 @@ export async function toggleHubTask(
 ): Promise<HubTask[]> {
   const connection = await resolveConnection(organizationId);
   const webhookUrl = await getConnectionWebhookUrl(organizationId, connection.id);
+
+  // ADMIN/GESTOR administram o portal inteiro — não precisam de usuário Bitrix próprio nem de
+  // checagem de posse (mesma hierarquia de requireRole/hasRequiredRole). Demais papéis só
+  // alternam tarefas que são deles: CREATED_BY ou RESPONSIBLE_ID igual ao próprio
+  // bitrixUserId — antes disto qualquer usuário logado concluía/renovava QUALQUER tarefa do
+  // portal pelo ID (IDOR intra-portal, handoffs 43→50 e 45→06).
+  const isManager = hasRequiredRole(user.role ?? '', ['ADMIN', 'GESTOR']);
+  const ownBitrixUserId = isManager
+    ? null
+    : await resolveCreatorBitrixUserId(organizationId, connection.id, user);
+
+  const getPayload = await callBitrix<{ result?: { task?: BitrixTaskRaw } }>(
+    webhookUrl,
+    'tasks.task.get',
+    { taskId },
+  );
+  const task = getPayload.result?.task;
+  if (!task) {
+    throw new AppError('Tarefa não encontrada no Bitrix24.', 404);
+  }
+
+  if (!isManager) {
+    const creatorId = task.CREATED_BY != null ? String(task.CREATED_BY) : '';
+    const responsibleId = task.RESPONSIBLE_ID != null ? String(task.RESPONSIBLE_ID) : '';
+    if (creatorId !== ownBitrixUserId && responsibleId !== ownBitrixUserId) {
+      throw new AppError('Você não tem permissão para alterar esta tarefa.', 403);
+    }
+  }
 
   if (done) {
     await callBitrix(webhookUrl, 'tasks.task.complete', { taskId });

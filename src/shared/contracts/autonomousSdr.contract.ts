@@ -35,6 +35,11 @@ export interface ScheduledMeetingProposal {
   title: string;
   startTime: string;
   endTime: string;
+  /**
+   * IDs/links do provedor — SÓ podem ser preenchidos com valores devolvidos pelo
+   * Google Calendar/Meet. ONDA-021 P0-03: nunca fabricar (`gcal-evt-*`,
+   * `meet.google.com/<rand>`); na ausência de integração real, deixar `undefined`.
+   */
   googleCalendarEventId?: string;
   googleMeetLink?: string;
   /**

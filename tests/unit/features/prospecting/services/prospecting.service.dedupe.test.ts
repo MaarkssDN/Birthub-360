@@ -74,6 +74,12 @@ vi.mock('../../../../../src/features/prospecting/services/cnpj.util', async (imp
   return { ...actual, discoverCnpjByName: vi.fn().mockResolvedValue(null) };
 });
 
+// ONDA-021 P0-02: discoverCnpjByName agora vive em enrichment/cnpjDiscovery.js — mock para
+// que nenhum teste unitário dependa da rede (DuckDuckGo/BrasilAPI).
+vi.mock('../../../../../src/features/prospecting/services/enrichment/cnpjDiscovery.js', () => ({
+  discoverCnpjByName: vi.fn().mockResolvedValue({ state: 'nao-encontrado', candidates: [] }),
+}));
+
 vi.mock('../../../../../src/features/prospecting/services/news.service.js', () => ({
   searchCompanyNews: vi.fn().mockResolvedValue([]),
 }));
