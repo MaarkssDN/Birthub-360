@@ -83,27 +83,45 @@ function buildNameToId(labels: Map<string, string>): Map<string, string> {
   return nameToId;
 }
 
+// Tipos de página nomeados: anotar `data` explicitamente quebra a inferência circular
+// (`start` → argumento da chamada → `data` → `start`) que o tsc acusa como TS7022.
+type BitrixLeadListPage = {
+  result: Array<{
+    ID: string;
+    TITLE?: string;
+    COMPANY_TITLE?: string;
+    NAME?: string;
+    LAST_NAME?: string;
+    STATUS_ID?: string;
+  }>;
+  next?: number;
+};
+
+type BitrixDealListPage = {
+  result: Array<{
+    ID: string;
+    CATEGORY_ID?: string;
+    STAGE_ID?: string;
+    OPPORTUNITY?: string;
+  }>;
+  next?: number;
+};
+
 async function fetchRemoteLeadRecords(webhookUrl: string): Promise<RemotePageResult> {
   const records: CanonicalSyncRecord[] = [];
   let start: number | null = 0;
   let pagesScanned = 0;
 
   while (start !== null && pagesScanned < DRIFT_SCAN_MAX_PAGES) {
-    const data = await callBitrix<{
-      result: Array<{
-        ID: string;
-        TITLE?: string;
-        COMPANY_TITLE?: string;
-        NAME?: string;
-        LAST_NAME?: string;
-        STATUS_ID?: string;
-      }>;
-      next?: number;
-    }>(webhookUrl, 'crm.lead.list', {
-      select: ['ID', 'TITLE', 'COMPANY_TITLE', 'NAME', 'LAST_NAME', 'STATUS_ID'],
-      order: { DATE_CREATE: 'ASC' },
-      start,
-    });
+    const data: BitrixLeadListPage = await callBitrix<BitrixLeadListPage>(
+      webhookUrl,
+      'crm.lead.list',
+      {
+        select: ['ID', 'TITLE', 'COMPANY_TITLE', 'NAME', 'LAST_NAME', 'STATUS_ID'],
+        order: { DATE_CREATE: 'ASC' },
+        start,
+      },
+    );
     pagesScanned++;
     for (const raw of data.result) {
       records.push({
@@ -134,19 +152,15 @@ async function fetchRemoteDealRecords(webhookUrl: string): Promise<RemotePageRes
   let pagesScanned = 0;
 
   while (start !== null && pagesScanned < DRIFT_SCAN_MAX_PAGES) {
-    const data = await callBitrix<{
-      result: Array<{
-        ID: string;
-        CATEGORY_ID?: string;
-        STAGE_ID?: string;
-        OPPORTUNITY?: string;
-      }>;
-      next?: number;
-    }>(webhookUrl, 'crm.deal.list', {
-      select: ['ID', 'CATEGORY_ID', 'STAGE_ID', 'OPPORTUNITY'],
-      order: { DATE_CREATE: 'ASC' },
-      start,
-    });
+    const data: BitrixDealListPage = await callBitrix<BitrixDealListPage>(
+      webhookUrl,
+      'crm.deal.list',
+      {
+        select: ['ID', 'CATEGORY_ID', 'STAGE_ID', 'OPPORTUNITY'],
+        order: { DATE_CREATE: 'ASC' },
+        start,
+      },
+    );
     pagesScanned++;
     for (const raw of data.result) {
       if (raw.CATEGORY_ID) categoryIds.add(raw.CATEGORY_ID);
