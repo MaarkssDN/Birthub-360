@@ -5,20 +5,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // o worker delegando ao processor canônico. O fluxo HTTP→enqueue→processQueuedWebhookEvent já
 // é coberto ponta a ponta em bitrix.webhook.test.ts.
 
-const { queueInstances, workerInstances, handlers, recordDeadLetterMock, recordCompletedMock, registerMetricsMock } =
-  vi.hoisted(() => {
-    const queueInstances: Array<{ add: ReturnType<typeof vi.fn> }> = [];
-    const workerInstances: unknown[] = [];
-    const handlers = new Map<string, Array<(...args: unknown[]) => void>>();
-    return {
-      queueInstances,
-      workerInstances,
-      handlers,
-      recordDeadLetterMock: vi.fn().mockResolvedValue(undefined),
-      recordCompletedMock: vi.fn(),
-      registerMetricsMock: vi.fn(),
-    };
-  });
+const {
+  queueInstances,
+  workerInstances,
+  handlers,
+  recordDeadLetterMock,
+  recordCompletedMock,
+  registerMetricsMock,
+} = vi.hoisted(() => {
+  const queueInstances: Array<{ add: ReturnType<typeof vi.fn> }> = [];
+  const workerInstances: unknown[] = [];
+  const handlers = new Map<string, Array<(...args: unknown[]) => void>>();
+  return {
+    queueInstances,
+    workerInstances,
+    handlers,
+    recordDeadLetterMock: vi.fn().mockResolvedValue(undefined),
+    recordCompletedMock: vi.fn(),
+    registerMetricsMock: vi.fn(),
+  };
+});
 
 vi.mock('bullmq', () => ({
   Queue: class {

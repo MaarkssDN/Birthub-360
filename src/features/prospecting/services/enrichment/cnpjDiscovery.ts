@@ -110,9 +110,11 @@ interface VerifiedCandidate {
   score: number;
 }
 
-function classifyVerified(
-  verified: VerifiedCandidate[],
-): { state: CnpjDiscoveryState; best?: VerifiedCandidate; reason: string } {
+function classifyVerified(verified: VerifiedCandidate[]): {
+  state: CnpjDiscoveryState;
+  best?: VerifiedCandidate;
+  reason: string;
+} {
   const usable = verified.filter((v) => v.lookup.found && v.lookup.data);
   if (usable.length === 0) {
     return {
@@ -130,11 +132,7 @@ function classifyVerified(
   const second = scored[1];
 
   // Múltiplos candidatos com score plausível → ambiguidade real: escolher um seria chute.
-  if (
-    second &&
-    second.score >= SCORE_PROVAVEL &&
-    best.score - second.score < 0.15
-  ) {
+  if (second && second.score >= SCORE_PROVAVEL && best.score - second.score < 0.15) {
     return {
       state: 'ambiguo',
       best,

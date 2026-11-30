@@ -252,7 +252,11 @@ describe('ONDA-021 T03 — fluxo ponta a ponta webhook→fila→worker→persist
     );
     expect(prismaMock.bitrixSyncLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ status: 'success', direction: 'inbound', leadId: 'lead-local-1' }),
+        data: expect.objectContaining({
+          status: 'success',
+          direction: 'inbound',
+          leadId: 'lead-local-1',
+        }),
       }),
     );
     expect(contextStore.some((s) => s.tenantId === 'org-1')).toBe(true);
@@ -405,7 +409,11 @@ describe('ONDA-021 T03 — fluxo ponta a ponta webhook→fila→worker→persist
 
     expect(prismaMock.bitrixSyncLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ status: 'failed', direction: 'inbound', leadId: 'lead-local-1' }),
+        data: expect.objectContaining({
+          status: 'failed',
+          direction: 'inbound',
+          leadId: 'lead-local-1',
+        }),
       }),
     );
     // Após o resetModules do cenário 6, o módulo de métricas também foi reavaliado —

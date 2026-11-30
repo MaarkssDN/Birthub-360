@@ -298,7 +298,11 @@ class BitrixEventMeshBridgeService {
       // CRM passa a afirmar compromissos que não existem em calendário nenhum.
       if (payload.simulated === true) {
         logger.info(
-          { eventId: event.eventId, eventType: event.eventType, organizationId: event.organizationId },
+          {
+            eventId: event.eventId,
+            eventType: event.eventType,
+            organizationId: event.organizationId,
+          },
           '[BitrixEventMeshBridge] Evento simulado ignorado — sem evidência de provedor externo.',
         );
         return;
