@@ -12,13 +12,15 @@
 //   4. skip sem justificativa: casos pending/todo só são aceitos se listados
 //      em inventory.allowedSkips (registro formal de justificativa aprovada);
 //   5. falha de preparação de ambiente: o Vitest não produzir relatório JSON
-//      válido (crash de setup, import quebrado, env ausente etc.).
+//      válido (crash de setup, import quebrado, env ausente etc.);
+//   6. Vitest com código de saída != 0 (ex.: erro não tratado com JSON
+//      "success: true") — fail-closed; relatório antigo é apagado antes.
 //
 // O relatório JSON completo fica em reports/security-gate/vitest-report.json
 // (evidência individual por caso, exigida pela T03 da onda).
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -70,6 +72,7 @@ info(`inventário OK: ${expectedFiles.length} arquivo(s), ${inventory.totalCases
 
 // --- 2. Execução da suíte --------------------------------------------------
 mkdirSync(REPORT_DIR, { recursive: true });
+rmSync(REPORT_PATH, { force: true });
 const vitestArgs = [
   'vitest',
   'run',
@@ -89,6 +92,7 @@ const run = spawnSync('npx', vitestArgs, {
 });
 if (run.stdout) process.stdout.write(run.stdout);
 if (run.stderr) process.stderr.write(run.stderr);
+if (run.status !== 0) fail(`Vitest saiu com código ${run.status} (signal=${run.signal ?? 'none'}) — erro não tratado ou falha da suíte`);
 
 // --- 3. Falha de preparação de ambiente ------------------------------------
 if (!existsSync(REPORT_PATH)) {
