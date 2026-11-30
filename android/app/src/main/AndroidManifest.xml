@@ -7,6 +7,11 @@
          a regra de "só declarar o que é realmente usado" (AGENTS.md do Agente 09). O override para
          permitir cleartext em teste local (LAN, CAPACITOR_SERVER_URL=http://...) fica isolado só em
          build de debug — ver android/app/src/debug/AndroidManifest.xml. -->
+    <!-- allowBackup="false" é deliberado e verificado em PEND-186 (Agente 88): o app guarda
+         fila offline criptografada e credenciais no WebView/IndexedDB — backup para o Google
+         Drive/adb backup exporia storage do app (PII/LGPD) e dados de sessão. Não declarar
+         fullBackupContent/dataExtractionRules porque qualquer exceção reabriria esse vetor;
+         restauração de dispositivo deve passar por novo login, não por restore de backup. -->
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
