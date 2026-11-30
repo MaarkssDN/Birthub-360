@@ -51,7 +51,7 @@ export function extractMessageText(message: WAMessage): string | null {
  * `email` é decifrado manualmente abaixo antes de devolver — só as colunas `*Index` (hash, não
  * cifra) podem ser comparadas em SQL cru sem passar pela extensão.
  */
-async function findContactByPhone(organizationId: string, phoneE164: string) {
+export async function findContactByPhone(organizationId: string, phoneE164: string) {
   const digits = phoneE164.replace(/\D/g, '');
   const significant = digits.slice(-9);
   if (significant.length < 8) return null;
@@ -218,6 +218,22 @@ export async function persistWhatsAppMessage(input: PersistWhatsAppMessageInput)
       logger.error(
         { err: error, leadId: lead?.id ?? null },
         'Falha ao registrar opt-out unificado a partir do WhatsApp.',
+      );
+    });
+
+    // PEND-135: o pedido de parada (STOP/SAIR) também revoga o consentimento opt-in do
+    // titular — supressão de envio e prova de consentimento ficam consistentes. Import
+    // dinâmico para não criar ciclo estático whatsappMessage ↔ whatsappConsent (o serviço
+    // de consentimento importa `findContactByPhone` daqui).
+    const { revokeWhatsAppOptIn } = await import('./whatsappConsent.service.js');
+    await revokeWhatsAppOptIn(input.organizationId, {
+      contactId: contact?.id ?? null,
+      leadId: lead?.id ?? null,
+      phoneE164,
+    }).catch((error) => {
+      logger.error(
+        { err: error, leadId: lead?.id ?? null },
+        'Falha ao revogar consentimento opt-in de WhatsApp a partir do opt-out.',
       );
     });
   }

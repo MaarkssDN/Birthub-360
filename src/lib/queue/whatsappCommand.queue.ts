@@ -18,6 +18,13 @@ export interface SendWhatsAppMessageContext {
    * trava é reavaliada no momento REAL do disparo, não no enqueue.
    */
   enforceBusinessWindow?: boolean;
+  /**
+   * PEND-135 (cluster pós-ONDA-022, 56-Luna): consentimento OPT-IN do titular para envios
+   * WhatsApp iniciados pela empresa. Quando `true`, o envio é bloqueado se o contato resolvido
+   * (por `contactId`/`leadId`/telefone) não tiver `Contact.customFields.whatsappOptIn` ativo —
+   * ver `whatsappConsent.service.ts`. Opt-in por chamada, mesmo padrão de `enforceBusinessWindow`.
+   */
+  requireOptInConsent?: boolean;
 }
 
 export const WHATSAPP_COMMAND_QUEUE_NAME = 'whatsapp-command';

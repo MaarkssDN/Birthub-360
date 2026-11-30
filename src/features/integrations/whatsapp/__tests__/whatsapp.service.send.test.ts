@@ -47,6 +47,14 @@ vi.mock('../../../../../src/features/cadence/infra/PrismaOptOutRepository.js', (
   prismaOptOutRepository: {},
 }));
 
+// PEND-135: a trava de consentimento opt-in é mockada — a lógica de grant/revogação/resolução
+// de contato é coberta em whatsappConsent.service.test.ts; aqui provamos a FIAÇÃO
+// (flag requireOptInConsent → consulta → bloqueio antes do Baileys).
+const hasWhatsAppOptInMock = vi.fn().mockResolvedValue(true);
+vi.mock('../../../../../src/features/integrations/whatsapp/whatsappConsent.service.js', () => ({
+  hasWhatsAppOptIn: (...args: unknown[]) => hasWhatsAppOptInMock(...args),
+}));
+
 // ONDA-022/P1-01b: a trava de janela comercial (enforceBusinessWindow) resolve o fuso do
 // destinatário via prisma.lead → company.state e decide por isWithinCadenceBusinessWindow.
 // Aqui o prisma e o avaliador de janela são mockados — a matemática de fuso já é coberta por
@@ -130,6 +138,7 @@ async function connectFreshOrg(): Promise<string> {
 afterEach(() => {
   vi.clearAllMocks();
   isOptedOutMock.mockResolvedValue(false);
+  hasWhatsAppOptInMock.mockResolvedValue(true);
   isWithinCadenceBusinessWindowMock.mockReturnValue(true);
   leadFindFirstMock.mockReset();
   redisStore.clear();
@@ -265,6 +274,59 @@ describe('sendWhatsAppMessage — janela comercial do destinatário (ONDA-022/P1
     expect(resolveBusinessTimeZoneMock).toHaveBeenCalledWith(
       expect.objectContaining({ explicitTimeZone: 'America/Manaus', state: 'AM' }),
     );
+    expect(mockSocket.sendMessage).toHaveBeenCalled();
+  });
+});
+
+describe('sendWhatsAppMessage — consentimento opt-in do titular (PEND-135)', () => {
+  it('bloqueia o envio quando requireOptInConsent está ativo e o titular não tem consentimento', async () => {
+    const orgId = await connectFreshOrg();
+    hasWhatsAppOptInMock.mockResolvedValue(false);
+
+    await expect(
+      sendWhatsAppMessage(orgId, '11999991111', 'Olá!', undefined, {
+        leadId: 'lead-1',
+        requireOptInConsent: true,
+      }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    // Nada chegou ao Baileys — o bloqueio acontece antes de onWhatsApp/throttler/presença.
+    expect(mockSocket.onWhatsApp).not.toHaveBeenCalled();
+    expect(mockSocket.sendMessage).not.toHaveBeenCalled();
+    expect(whatsAppAntiBanThrottler.getRecord(orgId)).toBeUndefined();
+    // A consulta de consentimento recebeu a organização e o sujeito (leadId + telefone).
+    expect(hasWhatsAppOptInMock).toHaveBeenCalledWith(
+      orgId,
+      expect.objectContaining({ leadId: 'lead-1' }),
+    );
+  });
+
+  it('envia normalmente quando requireOptInConsent está ativo e o consentimento está registrado', async () => {
+    const orgId = await connectFreshOrg();
+    hasWhatsAppOptInMock.mockResolvedValue(true);
+
+    const result = await sendWhatsAppMessage(orgId, '11999990000', 'Olá!', undefined, {
+      leadId: 'lead-1',
+      requireOptInConsent: true,
+    });
+
+    expect(result).toBe(true);
+    expect(hasWhatsAppOptInMock).toHaveBeenCalledWith(
+      orgId,
+      expect.objectContaining({ leadId: 'lead-1', phoneE164: expect.any(String) }),
+    );
+    expect(mockSocket.sendMessage).toHaveBeenCalled();
+  });
+
+  it('não consulta consentimento quando requireOptInConsent está ausente (envio manual/reply)', async () => {
+    const orgId = await connectFreshOrg();
+
+    const result = await sendWhatsAppMessage(orgId, '11999989999', 'Olá!', undefined, {
+      leadId: 'lead-1',
+    });
+
+    expect(result).toBe(true);
+    expect(hasWhatsAppOptInMock).not.toHaveBeenCalled();
     expect(mockSocket.sendMessage).toHaveBeenCalled();
   });
 });

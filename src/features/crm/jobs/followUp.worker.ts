@@ -4,8 +4,8 @@ import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
-import { connection } from '../../../lib/queue/redis.js';
 import { SCHEDULER_SCAN_DEFAULTS } from '../../../lib/queue/queueDefaults.js';
+import { connection } from '../../../lib/queue/redis.js';
 import { sendWhatsAppMessage } from '../../integrations/whatsapp/whatsapp.service.js';
 
 export const FOLLOWUP_QUEUE_NAME = 'whatsapp-followup-queue';
@@ -67,6 +67,12 @@ export async function runDailyFollowUpScan(): Promise<{ eligible: number; sentCo
           phone,
           `Olá! Tudo bem? Estou passando para dar continuidade ao nosso contato de alguns dias atrás. Faz sentido falarmos sobre a proposta essa semana?`,
           ['Sim, tenho interesse', 'Agora não'],
+          {
+            leadId: lead.id,
+            // PEND-135: follow-up diário é envio proativo/automatizado — exige consentimento
+            // opt-in do titular (Contact.customFields.whatsappOptIn), fail-closed sem ele.
+            requireOptInConsent: true,
+          },
         );
 
         await prisma.lead.update({
