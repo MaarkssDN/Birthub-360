@@ -114,9 +114,15 @@ jobs:
   publish:
     needs: [resolve-sha, validate-release]
     runs-on: ubuntu-latest
+    # PEND-185: alinhado a production.yaml — publicação de imagem é ação de produção e exige o
+    # environment `production` (proteção/revisores configuráveis no GitHub) e scan Trivy
+    # bloqueante ANTES do push (HIGH/CRITICAL sem waiver = sem publicação).
+    environment: production
     permissions:
       contents: read
       packages: write
+      # Necessário para upload do SARIF do scan Trivy na aba Security (mesmo padrão de production.yaml).
+      security-events: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -139,14 +145,71 @@ jobs:
             type=raw,value=latest
             type=sha
 
-      - name: Build and push
+      # Necessário para `cache-from`/`cache-to: type=gha` — mesmo padrão de production.yaml.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      # ITEM-10 / PEND-185: a imagem é construída e carregada localmente (push: false, load: true)
+      # para ser escaneada ANTES de publicar no registry — um achado HIGH/CRITICAL sem waiver
+      # impede o push. cache-from/cache-to evitam pagar o build duas vezes.
+      - name: Build Docker image (local, para scan antes do push)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: ./Dockerfile
-          push: true
+          push: false
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Selecionar tag primária para o scan
+        id: primary_tag
+        run: echo "tag=$(echo '${{ steps.meta.outputs.tags }}' | head -n1)" >> "$GITHUB_OUTPUT"
+
+      # `ignore-unfixed: true` — mesma política deliberada de production.yaml: imagens base
+      # (node/debian) carregam CVE de SO sem fix upstream; achados com fix disponível bloqueiam.
+      # Waivers explícitos por advisory ID em .trivyignore.yaml (não rebaixamento global).
+      - name: Trivy — scan da imagem (HIGH/CRITICAL, bloqueante antes do push)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.primary_tag.outputs.tag }}
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+          format: sarif
+          output: trivy-image-results.sarif
+          trivyignores: .trivyignore.yaml
+          # Sem isto, `format: sarif` faz a trivy-action ignorar `severity` e avaliar achados de
+          # qualquer severidade — ver comentário completo em security-trivy.yml.
+          limit-severities-for-sarif: true
+
+      - name: Upload SARIF do scan de imagem para a aba Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        with:
+          sarif_file: trivy-image-results.sarif
+          category: trivy-image
+
+      - name: Upload SARIF do scan de imagem como artefato (auditoria/retenção)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-image-sarif
+          path: trivy-image-results.sarif
+          retention-days: 30
+          if-no-files-found: warn
+
+      # Só roda se o scan acima passou — o step de scan falha (exit-code 1) e interrompe o job
+      # antes de chegar aqui quando há achado HIGH/CRITICAL sem waiver.
+      - name: Push Docker image (imagem já escaneada)
+        run: |
+          set -euo pipefail
+          while IFS= read -r tag; do
+            [ -n "$tag" ] && docker push "$tag"
+          done <<< "${{ steps.meta.outputs.tags }}"
 
       - name: Resumo
         if: always()
