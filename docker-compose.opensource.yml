@@ -75,8 +75,9 @@ services:
       timeout: 5s
       retries: 20
 
+  # Mesmo pin por digest do serviço `minio` do docker-compose.yml — ver comentário lá.
   langfuse-minio:
-    image: elestio/minio:latest
+    image: elestio/minio:latest@sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd
     command: ['server', '/data', '--console-address', ':9001']
     environment:
       MINIO_ROOT_USER: ${LANGFUSE_MINIO_USER:-langfuse}
@@ -91,7 +92,7 @@ services:
       retries: 10
 
   langfuse-minio-init:
-    image: alpine:latest
+    image: alpine:3.24
     depends_on:
       langfuse-minio:
         condition: service_healthy
@@ -226,7 +227,7 @@ services:
     restart: unless-stopped
 
   k6:
-    image: grafana/k6:latest
+    image: grafana/k6:2.4.0
     profiles: [tools]
     command: ['run', '/tests/k6-api.js']
     volumes: ['./tests/load/k6-api.js:/tests/k6-api.js:ro']
@@ -240,7 +241,7 @@ services:
   # API_RATE_LIMIT_MAX bem mais alto do que o default de producao (600/15min por IP) — ver o
   # comentario no topo do proprio script k6 para o porque.
   k6-crm:
-    image: grafana/k6:latest
+    image: grafana/k6:2.4.0
     profiles: [tools]
     command: ['run', '/tests/k6-crm-authenticated.js']
     volumes: ['./tests/load/k6-crm-authenticated.js:/tests/k6-crm-authenticated.js:ro']
@@ -249,7 +250,7 @@ services:
     extra_hosts: ['host.docker.internal:host-gateway']
 
   zap:
-    image: ghcr.io/zaproxy/zaproxy:stable
+    image: ghcr.io/zaproxy/zaproxy:2.16.0
     profiles: [tools]
     command:
       [
@@ -264,10 +265,26 @@ services:
     volumes: ['./reports:/zap/wrk:rw']
     extra_hosts: ['host.docker.internal:host-gateway']
 
+  # Flags alinhadas ao gate de PR `.github/workflows/security-trivy.yml`
+  # (`trivy-fs-pr-gate`): mesmo scanner fs, mesmas severidades, mesmo ignorefile
+  # (.trivyignore.yaml) e mesmos skip-files — antes o scan semanal rodava sem
+  # waivers nem skip-files e reportava ruído que o gate não considera (PEND-T04-02).
   trivy:
-    image: aquasec/trivy:latest
+    image: aquasec/trivy:0.76.2
     profiles: [tools]
-    command: ['fs', '--exit-code', '1', '--severity', 'HIGH,CRITICAL', '/workspace']
+    command:
+      [
+        'fs',
+        '--exit-code',
+        '1',
+        '--severity',
+        'HIGH,CRITICAL',
+        '--ignorefile',
+        '.trivyignore.yaml',
+        '--skip-files',
+        'pnpm-lock.yaml,agente-codigo-local/bun.lock',
+        '/workspace',
+      ]
     volumes: ['.:/workspace:ro']
 
 volumes:
