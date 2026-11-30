@@ -44,7 +44,12 @@ beforeEach(() => {
   prismaMock.organization.findMany.mockResolvedValue([{ id: 'org-1' }]);
   prismaMock.bitrixConnection.findMany.mockResolvedValue([CONNECTION]);
   prismaMock.lead.findMany.mockResolvedValue([]);
-  getStatusLabelsMock.mockResolvedValue(new Map([['NEW', 'Novo'], ['WON', 'Ganho']]));
+  getStatusLabelsMock.mockResolvedValue(
+    new Map([
+      ['NEW', 'Novo'],
+      ['WON', 'Ganho'],
+    ]),
+  );
   getDealStagesMock.mockResolvedValue([{ id: 'C1:NEW', name: 'Novo' }]);
 });
 

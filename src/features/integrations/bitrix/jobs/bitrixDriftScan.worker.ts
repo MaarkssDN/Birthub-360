@@ -19,14 +19,10 @@ import { runBitrixDriftScan } from '../service/driftScan.js';
 const BITRIX_DRIFT_SCAN_QUEUE_NAME = 'bitrix-drift-scan';
 
 export function createBitrixDriftScanWorker() {
-  const worker = new Worker(
-    BITRIX_DRIFT_SCAN_QUEUE_NAME,
-    async (_job) => runBitrixDriftScan(),
-    {
-      connection: connection as ConnectionOptions,
-      concurrency: 1,
-    },
-  );
+  const worker = new Worker(BITRIX_DRIFT_SCAN_QUEUE_NAME, async (_job) => runBitrixDriftScan(), {
+    connection: connection as ConnectionOptions,
+    concurrency: 1,
+  });
 
   worker.on('failed', (job, err) => {
     logger.error({ err, jobId: job?.id }, 'BitrixDriftScan worker job falhou');
