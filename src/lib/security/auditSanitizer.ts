@@ -47,9 +47,15 @@ function sanitizeValue(value: unknown, depth: number): unknown {
   }
   if (typeof value === 'object') {
     if (!isPlainObject(value)) {
-      // Instâncias de classe (Prisma, SDKs) não devem ser iteradas — serializam
-      // como vieram; JSON.stringify decide a representação final.
-      return value;
+      // Instâncias de classe (Prisma, SDKs): serializar via JSON round-trip
+      // ANTES de sanitizar — senão JSON.stringify final emitiria os campos
+      // enumeráveis (potencial PII) sem máscara. Falha de serialização
+      // (circular, BigInt interno, toJSON quebrado) → placeholder, nunca vaza.
+      try {
+        return sanitizeValue(JSON.parse(JSON.stringify(value)) as unknown, depth + 1);
+      } catch {
+        return '[OBJETO_NAO_SERIALIZAVEL]';
+      }
     }
     // Reconstrói o objeto: ciclos são cortados pelo limite de profundidade,
     // então a saída nunca contém referência circular.

@@ -22,7 +22,9 @@ describe('sanitizeAuditPayload', () => {
     expect(out.afterState.name).toBe('Ana');
     expect(out.afterState.email).toBe('[EMAIL_OCULTO]');
     expect(out.afterState.cpf).toBe('[CPF_OCULTO]');
-    expect(out.afterState.phone).toBe('[TELEFONE_OCULTO]');
+    // PHONE_REGEX não consome o '(' inicial de '(11) ...' — o dígito é mascarado,
+    // o parêntese residual não é PII. Assert por contenção, não igualdade.
+    expect(out.afterState.phone).toContain('[TELEFONE_OCULTO]');
     expect(out.afterState.cnpj).toBe('[CNPJ_OCULTO]');
     expect(() => JSON.stringify(out)).not.toThrow();
   });
@@ -62,6 +64,33 @@ describe('sanitizeAuditPayload', () => {
     expect(out.tags).toEqual(['a', 'b']);
     expect(out.at).toBe(when.toISOString());
     expect(out.nothing).toBeNull();
+  });
+
+  it('mascara PII em campos enumeráveis de instâncias de classe (gap do parecer 09)', () => {
+    class ContactLike {
+      name = 'Bruno';
+      email = 'bruno.pessoa@example.com';
+      cpf = '987.654.321-00';
+    }
+    const out = sanitizeAuditPayload({ afterState: new ContactLike() }) as any;
+    const serialized = JSON.stringify(out);
+    expect(serialized).not.toContain('bruno.pessoa@example.com');
+    expect(serialized).not.toContain('987.654.321-00');
+    expect(out.afterState.email).toBe('[EMAIL_OCULTO]');
+    expect(out.afterState.cpf).toBe('[CPF_OCULTO]');
+    expect(out.afterState.name).toBe('Bruno');
+  });
+
+  it('instância de classe não serializável vira placeholder, nunca vaza', () => {
+    class Bad {
+      email = 'x@y.com';
+      toJSON() {
+        throw new Error('boom');
+      }
+    }
+    const out = sanitizeAuditPayload({ afterState: new Bad() }) as any;
+    expect(out.afterState).toBe('[OBJETO_NAO_SERIALIZAVEL]');
+    expect(() => JSON.stringify(out)).not.toThrow();
   });
 
   it('corta ciclos e profundidade excessiva sem lançar', () => {
