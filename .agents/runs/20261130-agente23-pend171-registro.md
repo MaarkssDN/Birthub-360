@@ -5,6 +5,7 @@
 - Branch: `handoff/59-drift-monitor-bitrix-v2`
 - Worktree: `D:\Github\Birthub-360-worktrees\handoff-59-drift-monitor-v2` (HEAD pré-trabalho `054003993ac1d48df4046dbda82d4acece213b80` — verificado, `git status` limpo)
 - Commit criado: **`41a945df80dfa82c4bf93350674992baacd5711a`** — `feat(bitrix): registrar worker bitrixDriftScan no bootstrap (PEND-171)`
+- **Follow-up (mesma missão, escopo ampliado autorizado pelo orquestrador):** commit **`dc2fc24b2fc705f403984851a50c42efcd53571f`** — `feat(bitrix): registrar bitrixDriftScan no worker.ts de producao (PEND-171)` — registra o worker no entrypoint dedicado `worker.ts`, fechando a pendência §1 abaixo e o gate de paridade.
 
 ## Arquivos alterados (commit `41a945df80`)
 
@@ -24,16 +25,27 @@
 - `npx vitest run -c vitest.unit.config.ts tests/unit/bootstrap/workers.test.ts`: **2/2 verde** (ruído `NOAUTH HELLO` no stderr vem de módulos ioredis reais não mockados — pré-existente).
 - `npx vitest run -c vitest.unit.config.ts tests/unit/architecture/worker-registry-parity.test.ts`: **3/4 verde** — o caso "importado em src/bootstrap/workers.ts (modo embutido)" agora PASSA (era o gap desta missão).
 
+## Follow-up — registro em `worker.ts` (commit `dc2fc24b2f`, 2026-11-30)
+
+O orquestrador autorizou a edição de `worker.ts` (raiz do repo — entrypoint do processo dedicado, o que roda em produção). Alterações, replicando `bitrixExtractionPurge`:
+
+- Import de `createBitrixDriftScanWorker`/`scheduleBitrixDriftScanJob` (após o import de `bitrixExtractionPurge.worker.js`).
+- `const bitrixDriftScanWorker = createBitrixDriftScanWorker();` em `start()`.
+- `{ name: 'bitrix-drift-scan', worker: bitrixDriftScanWorker }` em `workers[]` (o `startWorkerServer` fecha todos no shutdown).
+- `await scheduleBitrixDriftScanJob();` no callback de schedules (após `scheduleBitrixExtractionPurgeJob()`).
+
+Evidências do follow-up:
+
+- `npx vitest run -c vitest.unit.config.ts tests/unit/architecture/worker-registry-parity.test.ts tests/unit/bootstrap/workers.test.ts`: **6/6 verde — parity 4/4** (incluindo o caso `worker.ts (processo dedicado)`) e workers.test 2/2.
+- `npx tsc --noEmit`: apenas o mesmo erro pré-existente de `PrismaCalendarSchedulerPort.ts` (inalterado).
+- `npx biome format worker.ts` / `biome lint worker.ts`: o Biome **ignora `worker.ts`** ("paths were provided but ignored") — o arquivo está fora do escopo do Biome do projeto (`lint`/`format` só cobrem `src`); a edição segue o estilo do arquivo (mesmo padrão dos imports vizinhos).
+- Diff do commit `dc2fc24b2f`: somente `worker.ts` (+8/−1) e o lock.
+
 ## Pendências / handoffs
 
-1. **`worker.ts` (processo dedicado — PRODUÇÃO) ainda NÃO registra `createBitrixDriftScanWorker`.** O teste de paridade falha exatamente nesse entrypoint:
-   > `1 worker(s) com fábrica createXWorker não estão importados em worker.ts: - createBitrixDriftScanWorker (src/features/integrations/bitrix/jobs/bitrixDriftScan.worker.ts)`
-   
-   Consequência: em produção (`npm run build:worker` → `dist/worker.cjs`, `start:worker`), o worker de drift **não será criado nem o cron de 6h agendado** — `src/bootstrap/workers.ts` só roda no modo embutido (`ENABLE_EMBEDDED_WORKERS=true`), que é bloqueado em produção por `src/lib/queue/redis.ts`. Ou seja, **o objetivo final do PEND-171 (scan executar em produção) ainda NÃO está completo** — falta o registro espelhado em `worker.ts` (import + `const bitrixDriftScanWorker = createBitrixDriftScanWorker()` + entrada em `workers[]` + `await scheduleBitrixDriftScanJob()` no callback de schedules, replicando `bitrixExtractionPurge`).
-   
-   **Não executei essa edição porque a missão proibia explicitamente tocar em qualquer arquivo além de `src/bootstrap/workers.ts`** (e `.agents/`). Recomendo missão de follow-up de ~5 linhas em `worker.ts` — o diff exato está descrito acima; o owner do entrypoint deve confirmar (possivelmente o mesmo Agente 23, dado que workers BullMQ são seu domínio).
+1. ~~`worker.ts` não registra `createBitrixDriftScanWorker`~~ — **RESOLVIDO no commit `dc2fc24b2f`** (ver seção follow-up acima). O scan de drift agora está registrado nos DOIS entrypoints e executará em produção (worker dedicado) e no modo embutido. PEND-171 residual concluído.
 2. Erro tsc pré-existente em `PrismaCalendarSchedulerPort.ts` — fora do escopo, já conhecido.
-3. `biome check` (organizeImports) do arquivo permanece não-conforme por dívida pré-existente — se o gate de CI rodar `biome check` (e não só `lint`+`format`), será preciso uma missão de organização de imports de `workers.ts`.
+3. `biome check` (organizeImports) de `src/bootstrap/workers.ts` permanece não-conforme por dívida pré-existente — se o gate de CI rodar `biome check` (e não só `lint`+`format`), será preciso uma missão de organização de imports de `workers.ts`.
 
 ## Conformidade
 
