@@ -17,9 +17,9 @@ import type { Lead } from '../../../types/index.js';
 
 const SCORE_BADGE_CLASS: Record<string, string> = {
   Quente:
-    'border-ok/50 bg-ok/15 text-emerald-800 dark:text-ok shadow-[0_0_8px_rgba(34,197,94,0.2)]',
+    'border-ok/50 bg-ok/15 text-ok-active dark:text-ok shadow-[0_0_8px_rgba(34,197,94,0.2)]',
   Morno:
-    'border-warning/50 bg-warning/15 text-amber-800 dark:text-warning shadow-[0_0_8px_rgba(245,158,11,0.2)]',
+    'border-warning/50 bg-warning/15 text-warning-active dark:text-warning shadow-[0_0_8px_rgba(245,158,11,0.2)]',
   Frio: 'border-line bg-surface-2 text-ink-2',
 };
 const DEFAULT_SCORE_BADGE_CLASS = SCORE_BADGE_CLASS.Morno;
@@ -29,22 +29,22 @@ function getStagnationBadge(days: number) {
     return {
       label: `${days === 0 ? 'Hoje' : `${days}d`} sem parada`,
       className:
-        'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 font-semibold',
-      dot: 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.5)]',
+        'border-ok/30 bg-ok/10 text-ok-active dark:text-ok-active font-semibold',
+      dot: 'bg-ok-solid shadow-[0_0_6px_rgba(16,185,129,0.5)]',
     };
   }
   if (days <= 7) {
     return {
       label: `${days}d parado`,
       className:
-        'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-400 font-semibold',
-      dot: 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.5)]',
+        'border-warning/30 bg-warning/10 text-warning-active dark:text-warning-active font-semibold',
+      dot: 'bg-warning-solid shadow-[0_0_6px_rgba(245,158,11,0.5)]',
     };
   }
   return {
     label: `${days}d estagnado`,
-    className: 'border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-400 font-bold',
-    dot: 'bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.5)]',
+    className: 'border-critical/30 bg-critical/10 text-critical-active dark:text-critical-active font-bold',
+    dot: 'bg-critical shadow-[0_0_6px_rgba(244,63,94,0.5)]',
   };
 }
 
@@ -251,7 +251,7 @@ export const KanbanCard = React.memo(function KanbanCard({
           {isBitrixSynced && (
             <span
               title={`Sincronizado no Bitrix24 (ID #${lead.bitrixLeadId || lead.bitrixDealId})`}
-              className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10.5px] font-bold text-sky-700 dark:text-sky-400"
+              className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand/10 px-2 py-0.5 text-[10.5px] font-bold text-brand-active dark:text-brand-active"
             >
               Bitrix #{lead.bitrixLeadId || lead.bitrixDealId}
             </span>
@@ -266,7 +266,7 @@ export const KanbanCard = React.memo(function KanbanCard({
           {lead.company?.enrichmentStatus === 'Enriquecendo' ? (
             <span
               title="Enriquecimento automático em andamento..."
-              className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-medium text-amber-800 dark:text-amber-300"
+              className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-[10.5px] font-medium text-warning-active dark:text-warning-active"
             >
               <Loader2 className="w-2.5 h-2.5 animate-spin" />
               Enriquecendo
@@ -274,15 +274,15 @@ export const KanbanCard = React.memo(function KanbanCard({
           ) : lead.company?.enrichmentStatus === 'Enriquecido' ? (
             <span
               title={`Empresa enriquecida via ${lead.company.enrichmentSource || 'Receita Federal'}`}
-              className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-800 dark:text-emerald-400"
+              className="inline-flex items-center gap-1 rounded-full border border-ok/30 bg-ok/10 px-2 py-0.5 text-[10.5px] font-semibold text-ok-active dark:text-ok-active"
             >
-              <Sparkles className="h-2.5 w-2.5 text-emerald-500" strokeWidth={1.5} />
+              <Sparkles className="h-2.5 w-2.5 text-ok-active" strokeWidth={1.5} />
               {lead.company.enrichmentSource?.includes('Apollo') ? 'Apollo' : 'Enriquecido'}
             </span>
           ) : lead.company?.enrichmentStatus === 'Falhou' ? (
             <span
               title="Última tentativa de enriquecimento falhou"
-              className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10.5px] font-medium text-rose-700 dark:text-rose-400"
+              className="inline-flex items-center gap-1 rounded-full border border-critical/30 bg-critical/10 px-2 py-0.5 text-[10.5px] font-medium text-critical-active dark:text-critical-active"
             >
               Falha Enriq.
             </span>
@@ -291,8 +291,8 @@ export const KanbanCard = React.memo(function KanbanCard({
 
         {/* Valor da Oportunidade / Deal Amount */}
         {typeof lead.amount === 'number' && lead.amount > 0 && (
-          <div className="flex items-center justify-between mb-2 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-line/50">
-            <span className="font-mono text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
+          <div className="flex items-center justify-between mb-2 px-2.5 py-1.5 rounded-xl bg-surface-subtle dark:bg-surface/[0.03] border border-line/50">
+            <span className="font-mono text-xs font-extrabold text-ok-active dark:text-ok-active">
               {new Intl.NumberFormat('pt-BR', {
                 style: 'currency',
                 currency: 'BRL',
@@ -353,7 +353,7 @@ export const KanbanCard = React.memo(function KanbanCard({
               onClick={handleConvert}
               disabled={converting}
               title="Converter em oportunidade"
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-on-brand bg-gradient-to-r from-brand to-sky-700 hover:opacity-95 disabled:opacity-50 transition-all shadow-xs"
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-on-brand bg-gradient-to-r from-brand to-brand hover:opacity-95 disabled:opacity-50 transition-all shadow-xs"
             >
               {converting ? (
                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -373,7 +373,7 @@ export const KanbanCard = React.memo(function KanbanCard({
                   ? 'Enriquecimento automático em andamento...'
                   : 'Reenriquecer dados cadastrais e firmográficos'
               }
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-ink-2 hover:bg-black/5 dark:hover:bg-white/10 hover:text-ink disabled:opacity-50 transition-all border border-line/50"
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-ink-2 hover:bg-obsidian dark:hover:bg-surface hover:text-ink disabled:opacity-50 transition-all border border-line/50"
             >
               {enriching || lead.company?.enrichmentStatus === 'Enriquecendo' ? (
                 <Loader2 className="w-3 h-3 animate-spin" />

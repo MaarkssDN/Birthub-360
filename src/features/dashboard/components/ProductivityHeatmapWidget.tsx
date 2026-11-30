@@ -59,16 +59,16 @@ export function ProductivityHeatmapWidget() {
       <Card
         variant="panel"
         padding="default"
-        className="shadow-card border-rose-500/20 bg-rose-500/5"
+        className="shadow-card border-critical/30 bg-critical/5"
       >
         <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-rose-600 dark:text-rose-400">
+          <span className="text-sm font-semibold text-critical-active dark:text-critical-active">
             Falha ao carregar mapa de calor de produtividade
           </span>
           <button
             type="button"
             onClick={() => refetch()}
-            className="p-1.5 rounded-lg hover:bg-rose-500/10 text-rose-500 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg hover:bg-critical/10 text-critical-active transition-colors cursor-pointer"
           >
             <RotateCw className="w-4 h-4" />
           </button>
@@ -117,24 +117,24 @@ export function ProductivityHeatmapWidget() {
     }
     const ratio = count / maxVal;
     if (metric === 'conversions') {
-      if (ratio > 0.6) return 'bg-emerald-500 text-white font-bold shadow-sm';
-      if (ratio > 0.3) return 'bg-emerald-500/60 text-white font-semibold';
-      return 'bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30';
+      if (ratio > 0.6) return 'bg-ok-solid text-white font-bold shadow-sm';
+      if (ratio > 0.3) return 'bg-ok/60 text-ink font-semibold';
+      return 'bg-ok/25 text-ok-active dark:text-ok-active border border-ok/30';
     }
     if (metric === 'meetings') {
       if (ratio > 0.6) return 'bg-iris text-white font-bold shadow-sm';
-      if (ratio > 0.3) return 'bg-iris/70 text-white font-semibold';
+      if (ratio > 0.3) return 'bg-iris/70 text-ink font-semibold';
       return 'bg-iris/25 text-iris border border-iris/30';
     }
     if (metric === 'messages') {
-      if (ratio > 0.6) return 'bg-cyan-500 text-white font-bold shadow-sm';
-      if (ratio > 0.3) return 'bg-cyan-500/60 text-white font-semibold';
-      return 'bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30';
+      if (ratio > 0.6) return 'bg-brand text-on-brand font-bold shadow-sm';
+      if (ratio > 0.3) return 'bg-brand/60 text-ink font-semibold';
+      return 'bg-brand/25 text-brand-active dark:text-brand-active border border-brand/30';
     }
     // 'all' ou 'calls' -> Brand
-    if (ratio > 0.6) return 'bg-brand text-white font-bold shadow-sm';
-    if (ratio > 0.3) return 'bg-brand/70 text-[#121316] font-semibold';
-    return 'bg-brand/20 text-emerald-800 dark:text-brand border border-brand/30';
+    if (ratio > 0.6) return 'bg-brand text-on-brand font-bold shadow-sm';
+    if (ratio > 0.3) return 'bg-brand/70 text-obsidian font-semibold';
+    return 'bg-brand/20 text-ok-active dark:text-brand border border-brand/30';
   };
 
   const bestDayLabel = bestSlot
@@ -167,7 +167,7 @@ export function ProductivityHeatmapWidget() {
             type="button"
             onClick={() => setMetric('all')}
             className={`px-3 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
-              metric === 'all' ? 'bg-brand text-white shadow-sm' : 'text-ink-2 hover:text-ink'
+              metric === 'all' ? 'bg-brand text-on-brand shadow-sm' : 'text-ink-2 hover:text-ink'
             }`}
           >
             Todas
@@ -176,7 +176,7 @@ export function ProductivityHeatmapWidget() {
             type="button"
             onClick={() => setMetric('calls')}
             className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              metric === 'calls' ? 'bg-brand text-white shadow-sm' : 'text-ink-2 hover:text-ink'
+              metric === 'calls' ? 'bg-brand text-on-brand shadow-sm' : 'text-ink-2 hover:text-ink'
             }`}
           >
             <PhoneCall className="w-3 h-3" />
@@ -197,7 +197,7 @@ export function ProductivityHeatmapWidget() {
             onClick={() => setMetric('messages')}
             className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
               metric === 'messages'
-                ? 'bg-cyan-500 text-white shadow-sm'
+                ? 'bg-brand text-on-brand shadow-sm'
                 : 'text-ink-2 hover:text-ink'
             }`}
           >
@@ -209,7 +209,7 @@ export function ProductivityHeatmapWidget() {
             onClick={() => setMetric('conversions')}
             className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
               metric === 'conversions'
-                ? 'bg-emerald-500 text-white shadow-sm'
+                ? 'bg-ok-solid text-white shadow-sm'
                 : 'text-ink-2 hover:text-ink'
             }`}
           >
@@ -321,10 +321,10 @@ export function ProductivityHeatmapWidget() {
               <Video className="w-3.5 h-3.5 text-iris" /> {activeSlot.meetings} reuniões
             </span>
             <span className="px-2.5 py-1 rounded-md bg-surface-2 border border-line flex items-center gap-1.5">
-              <MessageSquare className="w-3.5 h-3.5 text-cyan-500" /> {activeSlot.messages} msgs
+              <MessageSquare className="w-3.5 h-3.5 text-brand-active" /> {activeSlot.messages} msgs
             </span>
-            <span className="px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1.5">
-              <Trophy className="w-3.5 h-3.5 text-emerald-500" /> {activeSlot.conversions} ganhos
+            <span className="px-2.5 py-1 rounded-md bg-ok/10 border border-ok/30 text-ok-active dark:text-ok-active font-bold flex items-center gap-1.5">
+              <Trophy className="w-3.5 h-3.5 text-ok-active" /> {activeSlot.conversions} ganhos
             </span>
           </div>
         </div>

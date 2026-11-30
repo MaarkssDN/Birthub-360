@@ -161,7 +161,7 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-obsidian backdrop-blur-sm animate-in fade-in duration-200">
       <div
         role="dialog"
         aria-modal="true"
@@ -171,7 +171,7 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
         {/* Header do Modal */}
         <div className="p-6 border-b border-line flex items-center justify-between bg-surface-2/60">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-sky-500/10 text-sky-600 border border-sky-500/20">
+            <div className="p-2.5 rounded-2xl bg-brand/10 text-brand-active border border-brand/30">
               <Download className="w-6 h-6 rotate-180" />
             </div>
             <div>
@@ -298,7 +298,7 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
             </div>
           ) : connections.length === 0 ? (
             <div className="py-12 text-center text-ink-2 space-y-2">
-              <AlertCircle className="w-8 h-8 text-amber-500 mx-auto" />
+              <AlertCircle className="w-8 h-8 text-warning-active mx-auto" />
               <p className="font-bold text-sm text-ink">Nenhum portal Bitrix24 conectado</p>
               <p className="text-xs">
                 Configure o webhook do Bitrix na aba Integrações para habilitar a importação.
@@ -341,7 +341,7 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
                           key={l.id}
                           className={`p-3.5 rounded-2xl border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
                             isSelected
-                              ? 'bg-sky-500/10 border-sky-500/40 ring-1 ring-sky-500/40'
+                              ? 'bg-brand/10 border-brand/30 ring-1 ring-brand/40'
                               : 'bg-surface-2/40 border-line hover:border-brand/40'
                           }`}
                         >
@@ -400,7 +400,7 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
                           key={d.id}
                           className={`p-3.5 rounded-2xl border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
                             isSelected
-                              ? 'bg-sky-500/10 border-sky-500/40 ring-1 ring-sky-500/40'
+                              ? 'bg-brand/10 border-brand/30 ring-1 ring-brand/40'
                               : 'bg-surface-2/40 border-line hover:border-brand/40'
                           }`}
                         >
@@ -427,7 +427,7 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
                                   {d.stageLabel || d.stageId}
                                 </span>
                                 {d.opportunity > 0 && (
-                                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                                  <span className="text-[10px] font-bold text-ok-active dark:text-ok-active">
                                     R$ {d.opportunity.toLocaleString('pt-BR')}
                                   </span>
                                 )}
@@ -488,7 +488,7 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
               className="relative overflow-hidden px-5 py-2.5 bg-brand text-on-brand hover:brightness-110 active:scale-95 rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm hover:shadow-glow-brand w-full sm:w-auto cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div
-                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full hover:translate-x-full transition-transform duration-1000 pointer-events-none"
+                className="absolute inset-0 bg-gradient-to-r from-transparent via-surface to-transparent -translate-x-full hover:translate-x-full transition-transform duration-1000 pointer-events-none"
                 aria-hidden="true"
               />
               {importing ? (

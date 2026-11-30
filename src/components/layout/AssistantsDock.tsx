@@ -187,7 +187,7 @@ function CopilotoDockPanel({
           transition={{ type: 'spring', damping: 28, stiffness: 240 }}
           style={{ width: `min(${DOCK_WIDTH}px, 94vw)` }}
           className={cn(
-            'fixed inset-y-0 right-0 z-[1002] flex flex-col border-l border-line bg-surface shadow-[var(--shadow-elevated)]',
+            'aurora-glass-pop fixed inset-y-0 right-0 z-[1002] flex flex-col',
             // Com o Chatbook aberto, o painel recua para a esquerda dele em
             // telas ≥ lg; abaixo disso sobrepõe (painéis alternáveis).
             dockedBesideChatbook && 'lg:right-[540px]',
@@ -245,7 +245,7 @@ function AssistantButton({
       ? 'border-iris/60 shadow-[0_0_18px_color-mix(in_srgb,var(--color-iris)_35%,transparent)]'
       : 'border-brand/60 shadow-[0_0_18px_color-mix(in_srgb,var(--color-brand)_35%,transparent)]';
   const dot = accent === 'iris' ? 'bg-iris' : 'bg-brand';
-  const text = accent === 'iris' ? 'text-iris' : 'text-sky-700 dark:text-brand';
+  const text = accent === 'iris' ? 'text-neon-iris' : 'text-neon-cyan';
 
   return (
     <button
@@ -255,7 +255,7 @@ function AssistantButton({
       aria-expanded={open}
       title={`${open ? 'Fechar' : 'Abrir'} ${label} — ${description}`}
       data-testid={testId}
-      className={`group relative grid h-12 w-12 place-items-center rounded-2xl border bg-surface/95 backdrop-blur-xl transition-all duration-300 hover:scale-[1.04] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+      className={`group relative grid h-12 w-12 place-items-center rounded-2xl border bg-surface/95 backdrop-blur-xl transition-all duration-[var(--dur-base)] hover:scale-[1.04] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
         open ? activeRing : 'border-line shadow-card hover:border-line-strong'
       }`}
     >

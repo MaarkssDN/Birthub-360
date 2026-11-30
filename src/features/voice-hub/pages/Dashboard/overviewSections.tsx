@@ -56,7 +56,7 @@ export function OnboardingPanel({
 
   if (checklist === null) {
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 rounded-2xl border border-slate-200 dark:border-slate-800">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 rounded-2xl border border-line-strong dark:border-line">
         <div className="lg:col-span-2 space-y-3">
           <Skeleton className="h-5 w-48" />
           <Skeleton className="h-3 w-full" />
@@ -81,14 +81,14 @@ export function OnboardingPanel({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Badge variant="primary">Guia de Onboarding</Badge>
-                <span className="text-xs text-slate-500 font-bold">
+                <span className="text-xs text-ink-2 font-bold">
                   Inicie sua operação em minutos
                 </span>
               </div>
               <button
                 type="button"
                 onClick={onCollapse}
-                className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-semibold"
+                className="text-xs text-ink-2 hover:text-ink-2 dark:hover:text-ink font-semibold"
               >
                 Minimizar
               </button>
@@ -103,11 +103,11 @@ export function OnboardingPanel({
             )}
 
             <div className="text-left space-y-1">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <h3 className="text-lg font-bold text-ink-2 dark:text-ink flex items-center gap-2">
                 Bem-vindo ao Birth Voices Hub
-                <Sparkles className="h-4 w-4 text-amber-500" />
+                <Sparkles className="h-4 w-4 text-warning-active" />
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-450 leading-relaxed">
+              <p className="text-xs text-ink-2 dark:text-ink-2 leading-relaxed">
                 Siga o assistente passo a passo para configurar e testar sua atendente virtual.
               </p>
             </div>
@@ -137,19 +137,19 @@ export function OnboardingPanel({
                   onClick={() => onWizardStep(item.step)}
                   className={`p-2.5 rounded-lg border text-center transition-all ${
                     wizardStep === item.step
-                      ? 'bg-white dark:bg-slate-800 border-brand shadow-sm font-bold text-slate-900 dark:text-white'
-                      : 'bg-transparent border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:bg-white/40'
+                      ? 'bg-surface dark:bg-surface-2 border-brand shadow-sm font-bold text-ink-2 dark:text-ink'
+                      : 'bg-transparent border-line-strong dark:border-line text-ink-2 dark:text-ink-2 hover:bg-surface'
                   }`}
                 >
-                  <p className="text-[10px] uppercase font-bold text-slate-400">
+                  <p className="text-[10px] uppercase font-bold text-ink-2">
                     Etapa {item.step + 1}
                   </p>
                   <p className="text-xs truncate font-semibold">{item.title}</p>
                   <div className="flex justify-center mt-1">
                     {item.active ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-ok-active" />
                     ) : (
-                      <div className="h-1.5 w-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
+                      <div className="h-1.5 w-1.5 rounded-full bg-surface-subtle dark:bg-surface-subtle" />
                     )}
                   </div>
                 </button>
@@ -157,13 +157,13 @@ export function OnboardingPanel({
             </div>
 
             {/* Step Detail Content */}
-            <div className="p-4 bg-white dark:bg-slate-800 rounded-xl border border-brand-100 dark:border-brand-900/30 text-left space-y-3">
+            <div className="p-4 bg-surface dark:bg-surface-2 rounded-xl border border-brand-100 dark:border-brand-900/30 text-left space-y-3">
               {wizardStep === 0 && (
                 <>
-                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  <h4 className="text-sm font-bold text-ink-2 dark:text-ink">
                     1. Criar e Configurar Organização
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-ink-2 dark:text-ink-2 leading-relaxed">
                     Defina as cores corporativas, faça upload do logotipo da empresa e gerencie os
                     administradores do sistema.
                   </p>
@@ -187,10 +187,10 @@ export function OnboardingPanel({
               )}
               {wizardStep === 1 && (
                 <>
-                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  <h4 className="text-sm font-bold text-ink-2 dark:text-ink">
                     2. Criar seu Primeiro Agente de Voz
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-ink-2 dark:text-ink-2 leading-relaxed">
                     Configure os prompts comerciais, ajuste o tom de voz e defina as diretrizes de
                     qualificação de leads.
                   </p>
@@ -214,10 +214,10 @@ export function OnboardingPanel({
               )}
               {wizardStep === 2 && (
                 <>
-                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  <h4 className="text-sm font-bold text-ink-2 dark:text-ink">
                     3. Conectar Telefonia e SIP Trunk
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-ink-2 dark:text-ink-2 leading-relaxed">
                     Conecte seu número de telefone virtual ou operadora local via protocolo SIP para
                     receber chamadas de leads.
                   </p>
@@ -241,10 +241,10 @@ export function OnboardingPanel({
               )}
               {wizardStep === 3 && (
                 <>
-                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  <h4 className="text-sm font-bold text-ink-2 dark:text-ink">
                     4. Executar Primeiro Teste Real de Chamada
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-ink-2 dark:text-ink-2 leading-relaxed">
                     Abra o playground reativo de áudio e simule uma chamada de voz para verificar a
                     latência, o tom e as transcrições do agente.
                   </p>
@@ -270,9 +270,9 @@ export function OnboardingPanel({
           </div>
 
           {/* Smart Checklist (Right 1 col) */}
-          <div className="bg-white dark:bg-slate-850 p-4 rounded-xl border border-brand-100/60 dark:border-slate-800 flex flex-col justify-between">
+          <div className="bg-surface dark:bg-surface-2 p-4 rounded-xl border border-brand-100/60 dark:border-line flex flex-col justify-between">
             <div>
-              <div className="flex items-center gap-1.5 text-slate-800 dark:text-slate-100 font-bold text-xs uppercase tracking-wider mb-3">
+              <div className="flex items-center gap-1.5 text-ink-2 dark:text-ink font-bold text-xs uppercase tracking-wider mb-3">
                 <CheckCircle2 className="h-4.5 w-4.5 text-brand" />
                 <span>Checklist Permanente</span>
               </div>
@@ -318,8 +318,8 @@ export function OnboardingPanel({
                 />
               </div>
             </div>
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 mt-3 text-left">
-              <span className="text-[10px] text-slate-400 block leading-tight">
+            <div className="pt-3 border-t border-line-strong dark:border-line mt-3 text-left">
+              <span className="text-[10px] text-ink-2 block leading-tight">
                 Seu progresso é salvo automaticamente na sua conta.
               </span>
             </div>
@@ -342,19 +342,19 @@ export function CallsLogCard({
 }) {
   return (
     <Card className="p-6 space-y-4">
-      <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-3">
+      <div className="flex items-center justify-between border-b border-line-strong dark:border-line pb-3">
         <div className="text-left">
-          <h3 className="font-bold text-slate-900 dark:text-white text-base">
+          <h3 className="font-bold text-ink-2 dark:text-ink text-base">
             Registro de Chamadas
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-450 mt-0.5">
+          <p className="text-xs text-ink-2 dark:text-ink-2 mt-0.5">
             Últimas interações de voz registradas no banco de dados.
           </p>
         </div>
         <button
           type="button"
           onClick={onRefresh}
-          className="p-1 px-2.5 border rounded-lg text-xs font-semibold hover:bg-slate-50 flex items-center gap-1.5 dark:hover:bg-slate-800 dark:border-slate-700"
+          className="p-1 px-2.5 border rounded-lg text-xs font-semibold hover:bg-surface-subtle flex items-center gap-1.5 dark:hover:bg-surface-2 dark:border-line"
         >
           <RefreshCw className="h-3 w-3" /> Atualizar
         </button>
@@ -387,9 +387,9 @@ export function CallsLogCard({
       )}
       {status === 'ready' && calls.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-650 dark:text-slate-450">
+          <table className="w-full text-left text-xs text-ink-2 dark:text-ink-2">
             <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-800 font-bold text-slate-400 uppercase tracking-wider text-[10px]">
+              <tr className="border-b border-line-strong dark:border-line font-bold text-ink-2 uppercase tracking-wider text-[10px]">
                 <th className="py-2">ID</th>
                 <th className="py-2">Contato</th>
                 <th className="py-2">Duração</th>
@@ -398,11 +398,11 @@ export function CallsLogCard({
                 <th className="py-2 text-right">Quando</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-semibold">
+            <tbody className="divide-y divide-line dark:divide-line font-semibold">
               {calls.slice(0, 5).map((call) => (
-                <tr key={call.id} className="hover:bg-slate-50 dark:hover:bg-slate-900/50">
-                  <td className="py-2.5 font-mono text-[10px] text-slate-400">#{call.id}</td>
-                  <td className="py-2.5 font-bold text-slate-800 dark:text-slate-200">
+                <tr key={call.id} className="hover:bg-surface-subtle dark:hover:bg-surface-elevated/50">
+                  <td className="py-2.5 font-mono text-[10px] text-ink-2">#{call.id}</td>
+                  <td className="py-2.5 font-bold text-ink-2 dark:text-ink">
                     {call.contactName}
                   </td>
                   <td className="py-2.5 font-mono">{call.duration}</td>
@@ -412,7 +412,7 @@ export function CallsLogCard({
                       {call.status}
                     </Badge>
                   </td>
-                  <td className="py-2.5 text-right text-slate-400 text-[10px]">{call.time}</td>
+                  <td className="py-2.5 text-right text-ink-2 text-[10px]">{call.time}</td>
                 </tr>
               ))}
             </tbody>
@@ -439,17 +439,17 @@ export function AgentsCard({
 }) {
   return (
     <Card className="p-6 space-y-4">
-      <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-3">
+      <div className="flex items-center justify-between border-b border-line-strong dark:border-line pb-3">
         <div className="text-left">
-          <h3 className="font-bold text-slate-900 dark:text-white text-base">Seus Agentes</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-450 mt-0.5">
+          <h3 className="font-bold text-ink-2 dark:text-ink text-base">Seus Agentes</h3>
+          <p className="text-xs text-ink-2 dark:text-ink-2 mt-0.5">
             Agentes de voz cadastrados nesta organização.
           </p>
         </div>
         <button
           type="button"
           onClick={onViewAll}
-          className="p-1 px-2.5 border rounded-lg text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 dark:border-slate-700"
+          className="p-1 px-2.5 border rounded-lg text-xs font-semibold hover:bg-surface-subtle dark:hover:bg-surface-2 dark:border-line"
         >
           Ver todos
         </button>
@@ -489,17 +489,17 @@ export function AgentsCard({
           {agents.slice(0, 5).map((agent) => (
             <div
               key={agent.id}
-              className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900/40 rounded-lg border border-slate-100 dark:border-slate-800"
+              className="flex items-center justify-between p-3 bg-surface-subtle dark:bg-surface-elevated/40 rounded-lg border border-line-strong dark:border-line"
             >
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-brand/10 text-brand rounded-lg">
                   <Users className="h-4 w-4" />
                 </div>
                 <div className="text-left">
-                  <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <p className="text-xs font-bold text-ink-2 dark:text-ink">
                     {agent.name}
                   </p>
-                  <p className="text-[10px] text-slate-500">{agent.model}</p>
+                  <p className="text-[10px] text-ink-2">{agent.model}</p>
                 </div>
               </div>
               <Badge variant={agent.phoneNumber ? 'success' : 'secondary'}>
@@ -523,26 +523,26 @@ export function PlatformStatusCard({
 }) {
   return (
     <Card className="p-6 space-y-4">
-      <div className="flex items-center gap-2 text-slate-800 dark:text-slate-100">
+      <div className="flex items-center gap-2 text-ink-2 dark:text-ink">
         <Activity className="h-5 w-5 text-brand" />
         <h4 className="font-bold text-sm uppercase tracking-wider">Status da Plataforma</h4>
       </div>
       {status === 'loading' && <Skeleton className="h-20 w-full" />}
       {status !== 'loading' && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900/40 rounded-lg border border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-between p-3 bg-surface-subtle dark:bg-surface-elevated/40 rounded-lg border border-line-strong dark:border-line">
             <div className="flex items-center gap-3">
-              <Database className="h-4 w-4 text-slate-400" />
-              <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Banco de Dados</p>
+              <Database className="h-4 w-4 text-ink-2" />
+              <p className="text-xs font-bold text-ink-2 dark:text-ink">Banco de Dados</p>
             </div>
             <Badge variant={checks?.database === 'ok' ? 'success' : 'danger'}>
               {checks?.database === 'ok' ? 'Operacional' : 'Indisponível'}
             </Badge>
           </div>
-          <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900/40 rounded-lg border border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-between p-3 bg-surface-subtle dark:bg-surface-elevated/40 rounded-lg border border-line-strong dark:border-line">
             <div className="flex items-center gap-3">
-              <Server className="h-4 w-4 text-slate-400" />
-              <p className="text-xs font-bold text-slate-800 dark:text-slate-200">Redis</p>
+              <Server className="h-4 w-4 text-ink-2" />
+              <p className="text-xs font-bold text-ink-2 dark:text-ink">Redis</p>
             </div>
             <Badge variant={checks?.redis === 'ok' ? 'success' : 'danger'}>
               {checks?.redis === 'ok' ? 'Operacional' : 'Indisponível'}
@@ -569,7 +569,7 @@ export function PendingAlertsCard({
   const navigate = useNavigate();
   return (
     <Card className="p-6 space-y-4">
-      <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
+      <div className="flex items-center gap-2 text-critical-active dark:text-critical-active">
         <ShieldAlert className="h-5 w-5" />
         <h4 className="font-bold text-sm uppercase tracking-wider">Alertas & Pendências</h4>
       </div>
@@ -603,7 +603,7 @@ export function PendingAlertsCard({
           agentsCount > 0 &&
           agentsWithPhone > 0 &&
           checklist?.knowledgeAdded && (
-            <p className="text-xs text-slate-400 py-4 text-center">
+            <p className="text-xs text-ink-2 py-4 text-center">
               Nenhuma pendência identificada.
             </p>
           )}
@@ -637,44 +637,44 @@ export function QuickActionsGrid({
           <Users className="h-5 w-5" />
         </div>
         <div className="text-left">
-          <h4 className="font-bold text-slate-900 dark:text-white text-sm">Criar Agente</h4>
-          <p className="text-xs text-slate-500">Configurar novo agente</p>
+          <h4 className="font-bold text-ink-2 dark:text-ink text-sm">Criar Agente</h4>
+          <p className="text-xs text-ink-2">Configurar novo agente</p>
         </div>
       </Card>
       <Card
         className="p-4 hover:border-brand cursor-pointer transition-colors flex items-center gap-3"
         onClick={onViewAnalytics}
       >
-        <div className="p-2 bg-indigo-50 dark:bg-iris/30 text-iris dark:text-iris rounded-lg">
+        <div className="p-2 bg-iris/15 dark:bg-iris/30 text-iris dark:text-iris rounded-lg">
           <Activity className="h-5 w-5" />
         </div>
         <div className="text-left">
-          <h4 className="font-bold text-slate-900 dark:text-white text-sm">Ver Análises</h4>
-          <p className="text-xs text-slate-500">Métricas recentes</p>
+          <h4 className="font-bold text-ink-2 dark:text-ink text-sm">Ver Análises</h4>
+          <p className="text-xs text-ink-2">Métricas recentes</p>
         </div>
       </Card>
       <Card
         className="p-4 hover:border-brand cursor-pointer transition-colors flex items-center gap-3"
         onClick={onOpenPlayground}
       >
-        <div className="p-2 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-lg">
+        <div className="p-2 bg-ok/15 dark:bg-ok/30 text-ok-active dark:text-ok-active rounded-lg">
           <Play className="h-5 w-5" />
         </div>
         <div className="text-left">
-          <h4 className="font-bold text-slate-900 dark:text-white text-sm">Acessar Playground</h4>
-          <p className="text-xs text-slate-500">Testar chamadas</p>
+          <h4 className="font-bold text-ink-2 dark:text-ink text-sm">Acessar Playground</h4>
+          <p className="text-xs text-ink-2">Testar chamadas</p>
         </div>
       </Card>
       <Card
         className="p-4 hover:border-brand cursor-pointer transition-colors flex items-center gap-3"
         onClick={onNewKnowledge}
       >
-        <div className="p-2 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-lg">
+        <div className="p-2 bg-warning/15 dark:bg-warning/30 text-warning-active dark:text-warning-active rounded-lg">
           <FileText className="h-5 w-5" />
         </div>
         <div className="text-left">
-          <h4 className="font-bold text-slate-900 dark:text-white text-sm">Nova Base</h4>
-          <p className="text-xs text-slate-500">Importar conhecimento</p>
+          <h4 className="font-bold text-ink-2 dark:text-ink text-sm">Nova Base</h4>
+          <p className="text-xs text-ink-2">Importar conhecimento</p>
         </div>
       </Card>
     </div>

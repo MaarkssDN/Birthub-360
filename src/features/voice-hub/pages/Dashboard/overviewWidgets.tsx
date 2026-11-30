@@ -33,20 +33,20 @@ export function RealStatCard({
         onClick={onClick}
       >
         <div className="space-y-1 text-left">
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{title}</p>
+          <p className="text-[10px] font-bold text-ink-2 uppercase tracking-wider">{title}</p>
           {status === 'loading' ? (
             <Skeleton className="h-7 w-16" />
           ) : status === 'error' ? (
-            <p className="text-sm font-bold text-red-500 flex items-center gap-1">
+            <p className="text-sm font-bold text-critical-active flex items-center gap-1">
               <AlertTriangle className="h-3.5 w-3.5" /> Erro
             </p>
           ) : (
-            <p className="text-xl font-bold text-slate-900 dark:text-white tracking-tight font-sans">
+            <p className="text-xl font-bold text-ink-2 dark:text-ink tracking-tight font-sans">
               {value}
             </p>
           )}
         </div>
-        <span className="text-[10px] font-semibold text-slate-400">
+        <span className="text-[10px] font-semibold text-ink-2">
           {status === 'ready'
             ? caption
             : status === 'error'
@@ -74,8 +74,8 @@ export function PendingAlert({
 }) {
   const toneClasses =
     tone === 'red'
-      ? 'bg-red-50/60 dark:bg-red-950/20 border-red-100 dark:border-red-900/30 text-red-800 dark:text-red-300'
-      : 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-100 dark:border-amber-900/30 text-amber-800 dark:text-amber-300';
+      ? 'bg-critical/60 dark:bg-critical/20 border-critical/30 dark:border-critical/30 text-critical-active dark:text-critical-active'
+      : 'bg-warning/60 dark:bg-warning/20 border-warning/30 dark:border-warning/30 text-warning-active dark:text-warning-active';
   return (
     <div className={`p-3 border rounded-lg text-left ${toneClasses}`}>
       <div className="flex justify-between items-start">
@@ -88,7 +88,7 @@ export function PendingAlert({
           {actionLabel}
         </button>
       </div>
-      <p className="text-[10px] text-slate-500 mt-1">{description}</p>
+      <p className="text-[10px] text-ink-2 mt-1">{description}</p>
     </div>
   );
 }
@@ -103,18 +103,18 @@ export interface ChecklistItemProps {
 
 export function ChecklistItem({ label, checked, onChange, onClick }: ChecklistItemProps) {
   return (
-    <div className="flex items-center justify-between gap-3 text-xs p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-lg transition-colors">
+    <div className="flex items-center justify-between gap-3 text-xs p-1.5 hover:bg-surface-subtle dark:hover:bg-surface-2/50 rounded-lg transition-colors">
       <div className="flex items-center gap-2">
         <input
           type="checkbox"
           checked={checked}
           onChange={onChange}
-          className="h-3.5 w-3.5 text-brand rounded border-slate-300 focus:ring-brand accent-brand cursor-pointer"
+          className="h-3.5 w-3.5 text-brand rounded border-line-strong focus:ring-brand accent-brand cursor-pointer"
         />
         <button
           type="button"
           onClick={onClick}
-          className={`font-semibold hover:text-brand transition-colors text-left ${checked ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-300'}`}
+          className={`font-semibold hover:text-brand transition-colors text-left ${checked ? 'line-through text-ink-2' : 'text-ink-2 dark:text-ink'}`}
         >
           {label}
         </button>
@@ -122,7 +122,7 @@ export function ChecklistItem({ label, checked, onChange, onClick }: ChecklistIt
       <button
         type="button"
         onClick={onClick}
-        className="text-[10px] font-bold text-slate-400 hover:text-brand transition-colors"
+        className="text-[10px] font-bold text-ink-2 hover:text-brand transition-colors"
       >
         Ir
       </button>

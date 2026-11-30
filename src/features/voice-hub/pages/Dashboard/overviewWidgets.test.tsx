@@ -65,7 +65,7 @@ describe('PendingAlert', () => {
         tone="amber"
       />,
     );
-    expect(container.innerHTML).toContain('amber');
+    expect(container.innerHTML).toContain('warning');
   });
 });
 

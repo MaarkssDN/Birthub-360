@@ -65,7 +65,7 @@ export function HowItWorksTimeline(): React.ReactElement {
   return (
     <section
       id="funcionamento"
-      className="py-20 bg-white dark:bg-slate-900 border-b border-slate-250 dark:border-slate-800 text-left relative"
+      className="py-20 bg-surface dark:bg-surface-elevated border-b border-line-strong dark:border-line text-left relative"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mb-16 space-y-4">
@@ -73,11 +73,11 @@ export function HowItWorksTimeline(): React.ReactElement {
             <span>Fluxo de Execução</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink-2 dark:text-ink tracking-tight leading-tight">
             Como o Birth Hub 360° opera do primeiro dado ao contrato fechado.
           </h2>
 
-          <p className="text-base sm:text-lg text-slate-600 dark:text-white/70 leading-relaxed">
+          <p className="text-base sm:text-lg text-ink-2 dark:text-ink/70 leading-relaxed">
             Uma esteira orquestrada que elimina tarefas manuais repetitivas e multiplica a
             capacidade produtiva da sua equipe comercial.
           </p>
@@ -93,7 +93,7 @@ export function HowItWorksTimeline(): React.ReactElement {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: idx * 0.1 }}
-                className="relative flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] p-6 lg:p-7 hover:border-brand/40 transition-all shadow-sm"
+                className="relative flex flex-col justify-between rounded-2xl border border-line-strong dark:border-line bg-surface-subtle dark:bg-surface/[0.02] p-6 lg:p-7 hover:border-brand/40 transition-all shadow-sm"
               >
                 <div>
                   <div className="flex items-center justify-between mb-6">
@@ -105,20 +105,20 @@ export function HowItWorksTimeline(): React.ReactElement {
                     </div>
                   </div>
 
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight mb-2">
+                  <h3 className="text-lg font-bold text-ink-2 dark:text-ink tracking-tight mb-2">
                     {step.title}
                   </h3>
 
-                  <p className="text-xs text-slate-600 dark:text-white/60 leading-relaxed mb-6">
+                  <p className="text-xs text-ink-2 dark:text-ink/60 leading-relaxed mb-6">
                     {step.description}
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-slate-200/60 dark:border-white/5 space-y-2">
+                <div className="pt-4 border-t border-line-strong dark:border-line space-y-2">
                   {step.details.map((detail) => (
                     <div
                       key={detail}
-                      className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-white/50"
+                      className="flex items-center gap-2 text-[11px] text-ink-2 dark:text-ink/50"
                     >
                       <ArrowRight className="w-3 h-3 text-brand shrink-0" />
                       <span>{detail}</span>

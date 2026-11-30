@@ -7,7 +7,7 @@ export function StartNode(props: NodeProps<StudioNode>) {
     <UnifiedNode
       {...props}
       iconName="Play"
-      colorClass="bg-green-500 text-green-600"
+      colorClass="bg-ok-solid text-ok-active"
       headerTitle="Start"
       inputs={0}
       outputs={1}
@@ -20,7 +20,7 @@ export function EndNode(props: NodeProps<StudioNode>) {
     <UnifiedNode
       {...props}
       iconName="Square"
-      colorClass="bg-red-500 text-red-600"
+      colorClass="bg-critical text-critical-active"
       headerTitle="End"
       inputs={1}
       outputs={0}
@@ -44,7 +44,7 @@ export function ConditionNode(props: NodeProps<StudioNode>) {
     <UnifiedNode
       {...props}
       iconName="GitBranch"
-      colorClass="bg-orange-500 text-orange-600"
+      colorClass="bg-warning-solid text-warning-active"
       headerTitle="Condition"
       outputs={2}
     />
@@ -67,7 +67,7 @@ export function LlmNode(props: NodeProps<StudioNode>) {
     <UnifiedNode
       {...props}
       iconName="BrainCircuit"
-      colorClass="bg-purple-500 text-purple-600"
+      colorClass="bg-iris text-iris-active"
       headerTitle="LLM Provider"
     />
   );
@@ -78,7 +78,7 @@ export function VoiceNode(props: NodeProps<StudioNode>) {
     <UnifiedNode
       {...props}
       iconName="Mic"
-      colorClass="bg-pink-500 text-pink-600"
+      colorClass="bg-brand-2 text-brand-2-active"
       headerTitle="Voice Configuration"
     />
   );
@@ -89,7 +89,7 @@ export function QuestionNode(props: NodeProps<StudioNode>) {
     <UnifiedNode
       {...props}
       iconName="HelpCircle"
-      colorClass="bg-teal-500 text-teal-600"
+      colorClass="bg-ok-solid text-ok-active"
       headerTitle="Question"
       outputs={2}
     />
@@ -101,7 +101,7 @@ export function SwitchNode(props: NodeProps<StudioNode>) {
     <UnifiedNode
       {...props}
       iconName="Split"
-      colorClass="bg-yellow-500 text-yellow-600"
+      colorClass="bg-warning-solid text-warning-active"
       headerTitle="Switch"
       outputs={3}
     />
@@ -113,7 +113,7 @@ export function MemoryNode(props: NodeProps<StudioNode>) {
     <UnifiedNode
       {...props}
       iconName="Database"
-      colorClass="bg-emerald-500 text-emerald-600"
+      colorClass="bg-ok-solid text-ok-active"
       headerTitle="Memory"
     />
   );
@@ -124,7 +124,7 @@ export function KnowledgeNode(props: NodeProps<StudioNode>) {
     <UnifiedNode
       {...props}
       iconName="BookOpen"
-      colorClass="bg-cyan-500 text-cyan-600"
+      colorClass="bg-brand text-brand-active"
       headerTitle="Knowledge Base"
     />
   );
@@ -135,7 +135,7 @@ export function HumanHandoffNode(props: NodeProps<StudioNode>) {
     <UnifiedNode
       {...props}
       iconName="Headphones"
-      colorClass="bg-rose-500 text-rose-600"
+      colorClass="bg-critical text-critical-active"
       headerTitle="Human Handoff"
       outputs={0}
     />

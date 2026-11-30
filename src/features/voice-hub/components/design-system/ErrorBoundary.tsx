@@ -52,24 +52,24 @@ export class ErrorBoundary extends React.Component<Props, State> {
         // has just replaced the entire crashed subtree, and nothing else would signal that.
         <div
           role="alert"
-          className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col items-center justify-center p-6 text-center transition-colors"
+          className="min-h-screen bg-surface-subtle dark:bg-surface-elevated flex flex-col items-center justify-center p-6 text-center transition-colors"
         >
-          <div className="bg-white dark:bg-slate-800 p-8 rounded-2xl shadow-xl max-w-md w-full border border-slate-200 dark:border-slate-700 animate-scale-in">
-            <div className="h-16 w-16 bg-red-50 dark:bg-red-950/40 rounded-full flex items-center justify-center mx-auto mb-6">
-              <AlertCircle aria-hidden="true" className="h-8 w-8 text-red-600 dark:text-red-400" />
+          <div className="bg-surface dark:bg-surface-2 p-8 rounded-2xl shadow-xl max-w-md w-full border border-line-strong dark:border-line animate-scale-in">
+            <div className="h-16 w-16 bg-critical/15 dark:bg-critical/40 rounded-full flex items-center justify-center mx-auto mb-6">
+              <AlertCircle aria-hidden="true" className="h-8 w-8 text-critical-active dark:text-critical-active" />
             </div>
 
-            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50 mb-2">
+            <h1 className="text-xl font-bold text-ink-2 dark:text-ink mb-2">
               Algo deu errado
             </h1>
 
-            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
+            <p className="text-sm text-ink-2 dark:text-ink-2 mb-6 leading-relaxed">
               Ocorreu um erro inesperado ao processar essa seção da plataforma. Mas não se preocupe,
               seus dados estão seguros.
             </p>
 
             {this.state.error && (
-              <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-3 text-left mb-6 font-mono text-xs text-red-600 dark:text-red-400 overflow-x-auto max-h-32 border border-slate-150 dark:border-slate-800">
+              <div className="bg-surface-subtle dark:bg-surface-elevated rounded-lg p-3 text-left mb-6 font-mono text-xs text-critical-active dark:text-critical-active overflow-x-auto max-h-32 border border-line-strong dark:border-line">
                 {this.state.error.toString()}
               </div>
             )}
@@ -78,7 +78,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
               <button
                 type="button"
                 onClick={this.handleGoHome}
-                className="flex-1 py-3 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-xl text-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all flex items-center justify-center gap-2"
+                className="flex-1 py-3 border border-line-strong dark:border-line text-ink-2 dark:text-ink font-bold rounded-xl text-sm hover:bg-surface-subtle dark:hover:bg-surface-interactive transition-all flex items-center justify-center gap-2"
               >
                 <Home aria-hidden="true" className="h-4 w-4" />
                 Painel

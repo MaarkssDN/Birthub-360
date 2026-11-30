@@ -15,7 +15,7 @@ interface Message {
 
 export function GlobalHelpCenter() {
   const location = useLocation();
-  // `--brand-color` is tenant-controlled, so a hardcoded `text-white` on `bg-brand` (chat bubble,
+  // `--brand-color` is tenant-controlled, so a hardcoded `text-ink` on `bg-brand` (chat bubble,
   // send button) can fail WCAG contrast for a light tenant color — see design-system/tokens.ts.
   const brandColor = useSessionStore((state) => state.brandColor);
   const accessibleBrandText = getAccessibleTextOnBrand(brandColor);
@@ -144,7 +144,7 @@ export function GlobalHelpCenter() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 p-3 rounded-full shadow-2xl hover:scale-105 active:scale-95 transition-all border border-slate-850 dark:border-slate-100 cursor-pointer"
+        className="flex items-center gap-2 p-3 rounded-full shadow-2xl hover:scale-105 active:scale-95 transition-all border border-line dark:border-line-strong cursor-pointer"
         style={{ backgroundColor: 'var(--brand-color)', color: accessibleBrandText }}
       >
         <Sparkles className="h-5 w-5 animate-pulse" />
@@ -157,19 +157,19 @@ export function GlobalHelpCenter() {
 
       {/* Slide up widget container */}
       {isOpen && (
-        <Card className="absolute bottom-16 right-0 w-[380px] h-[520px] shadow-3xl border border-slate-200 dark:border-slate-800 flex flex-col p-4 animate-slide-up bg-white dark:bg-slate-850 text-left">
+        <Card className="absolute bottom-16 right-0 w-[380px] h-[520px] shadow-3xl border border-line-strong dark:border-line flex flex-col p-4 animate-slide-up bg-surface dark:bg-surface-2 text-left">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-750 pb-3">
+          <div className="flex items-center justify-between border-b border-line-strong dark:border-line pb-3">
             <div className="flex items-center gap-2">
               <div className="p-1.5 bg-brand-50 dark:bg-brand-950/40 text-brand rounded-lg shrink-0">
                 <Sparkles className="h-4.5 w-4.5" />
               </div>
               <div>
-                <h3 className="font-bold text-sm text-slate-950 dark:text-white">
+                <h3 className="font-bold text-sm text-ink-2 dark:text-ink">
                   Catarina AI Co-Pilot
                 </h3>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-[10px] text-ok-active dark:text-ok-active font-bold flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-ok-solid animate-pulse" />
                   Conectada via Gemini 2.5
                 </span>
               </div>
@@ -177,32 +177,32 @@ export function GlobalHelpCenter() {
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="p-1 hover:bg-slate-100 dark:hover:bg-slate-750 rounded text-slate-400 hover:text-slate-600"
+              className="p-1 hover:bg-surface-subtle dark:hover:bg-surface-interactive rounded text-ink-2 hover:text-ink-2"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex border-b border-slate-100 dark:border-slate-750 text-center">
+          <div className="flex border-b border-line-strong dark:border-line text-center">
             <button
               type="button"
               onClick={() => setActiveTab('chat')}
-              className={`flex-1 py-2 text-xs font-bold border-b-2 transition-all ${activeTab === 'chat' ? 'border-brand text-brand' : 'border-transparent text-slate-400'}`}
+              className={`flex-1 py-2 text-xs font-bold border-b-2 transition-all ${activeTab === 'chat' ? 'border-brand text-brand' : 'border-transparent text-ink-2'}`}
             >
               Conversar
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('docs')}
-              className={`flex-1 py-2 text-xs font-bold border-b-2 transition-all ${activeTab === 'docs' ? 'border-brand text-brand' : 'border-transparent text-slate-400'}`}
+              className={`flex-1 py-2 text-xs font-bold border-b-2 transition-all ${activeTab === 'docs' ? 'border-brand text-brand' : 'border-transparent text-ink-2'}`}
             >
               Tutoriais & FAQs
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('shortcuts')}
-              className={`flex-1 py-2 text-xs font-bold border-b-2 transition-all ${activeTab === 'shortcuts' ? 'border-brand text-brand' : 'border-transparent text-slate-400'}`}
+              className={`flex-1 py-2 text-xs font-bold border-b-2 transition-all ${activeTab === 'shortcuts' ? 'border-brand text-brand' : 'border-transparent text-ink-2'}`}
             >
               Atalhos
             </button>
@@ -217,7 +217,7 @@ export function GlobalHelpCenter() {
                   <Lightbulb className="h-3.5 w-3.5" />
                   <span>{currentTip.title}</span>
                 </div>
-                <p className="text-[10px] text-slate-500 mt-1 leading-relaxed">{currentTip.tip}</p>
+                <p className="text-[10px] text-ink-2 mt-1 leading-relaxed">{currentTip.tip}</p>
               </div>
 
               {/* Messages container */}
@@ -236,7 +236,7 @@ export function GlobalHelpCenter() {
                       className={`p-2.5 rounded-xl max-w-[80%] text-xs font-medium leading-relaxed ${
                         m.sender === 'user'
                           ? 'bg-brand'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-850 dark:text-slate-150'
+                          : 'bg-surface-subtle dark:bg-surface-2 text-ink-2 dark:text-ink'
                       }`}
                       style={m.sender === 'user' ? { color: accessibleBrandText } : undefined}
                     >
@@ -250,7 +250,7 @@ export function GlobalHelpCenter() {
                     <div className="w-6.5 h-6.5 rounded-full bg-brand-100 text-brand flex items-center justify-center text-[10px] font-bold shrink-0">
                       CT
                     </div>
-                    <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs flex items-center gap-1">
+                    <div className="p-2.5 rounded-xl bg-surface-subtle dark:bg-surface-2 text-ink-2 text-xs flex items-center gap-1">
                       <Spinner size="sm" />
                       Catarina está pensando...
                     </div>
@@ -261,7 +261,7 @@ export function GlobalHelpCenter() {
               {/* Input Form */}
               <form
                 onSubmit={handleSend}
-                className="flex gap-2 border-t border-slate-100 dark:border-slate-750 pt-2 shrink-0"
+                className="flex gap-2 border-t border-line-strong dark:border-line pt-2 shrink-0"
               >
                 <input
                   type="text"
@@ -269,7 +269,7 @@ export function GlobalHelpCenter() {
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="Escreva sua dúvida técnica..."
                   aria-label="Escreva sua dúvida técnica"
-                  className="flex-1 px-3.5 py-2 border rounded-full text-xs bg-white text-slate-900 border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700"
+                  className="flex-1 px-3.5 py-2 border rounded-full text-xs bg-surface text-ink-2 border-line-strong focus:outline-none focus:ring-2 focus:ring-brand dark:bg-surface-2 dark:text-ink dark:border-line"
                 />
                 <button
                   type="submit"
@@ -286,34 +286,34 @@ export function GlobalHelpCenter() {
           {/* Docs & FAQs Panel */}
           {activeTab === 'docs' && (
             <div className="flex-1 overflow-y-auto pt-3 space-y-3.5 pr-1 text-left min-h-0">
-              <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400">
+              <h4 className="font-bold text-xs uppercase tracking-wider text-ink-2">
                 Tópicos Frequentes
               </h4>
 
-              <div className="space-y-2.5 text-xs font-medium text-slate-650 dark:text-slate-300">
-                <div className="p-2.5 bg-slate-50 dark:bg-slate-900/35 rounded-lg border border-slate-200 dark:border-slate-800">
-                  <p className="font-bold text-slate-900 dark:text-white">
+              <div className="space-y-2.5 text-xs font-medium text-ink-2 dark:text-ink">
+                <div className="p-2.5 bg-surface-subtle dark:bg-surface-elevated/35 rounded-lg border border-line-strong dark:border-line">
+                  <p className="font-bold text-ink-2 dark:text-ink">
                     Como simular uma chamada de voz?
                   </p>
-                  <p className="mt-1 text-slate-500 leading-relaxed text-[11px]">
+                  <p className="mt-1 text-ink-2 leading-relaxed text-[11px]">
                     Navegue até o "Playground", certifique-se de que o webhook esteja sincronizado,
                     clique em "Testar Voz" e use o formulário de diálogo reativo.
                   </p>
                 </div>
-                <div className="p-2.5 bg-slate-50 dark:bg-slate-900/35 rounded-lg border border-slate-200 dark:border-slate-800">
-                  <p className="font-bold text-slate-900 dark:text-white">
+                <div className="p-2.5 bg-surface-subtle dark:bg-surface-elevated/35 rounded-lg border border-line-strong dark:border-line">
+                  <p className="font-bold text-ink-2 dark:text-ink">
                     Como habilitar White-label?
                   </p>
-                  <p className="mt-1 text-slate-500 leading-relaxed text-[11px]">
+                  <p className="mt-1 text-ink-2 leading-relaxed text-[11px]">
                     Em "Organização", insira o subdomínio da sua empresa, as cores da sua marca e
                     faça o upload da logo corporativa.
                   </p>
                 </div>
-                <div className="p-2.5 bg-slate-50 dark:bg-slate-900/35 rounded-lg border border-slate-200 dark:border-slate-800">
-                  <p className="font-bold text-slate-900 dark:text-white">
+                <div className="p-2.5 bg-surface-subtle dark:bg-surface-elevated/35 rounded-lg border border-line-strong dark:border-line">
+                  <p className="font-bold text-ink-2 dark:text-ink">
                     Qual a precisão da qualificação de leads?
                   </p>
-                  <p className="mt-1 text-slate-500 leading-relaxed text-[11px]">
+                  <p className="mt-1 text-ink-2 leading-relaxed text-[11px]">
                     A Catarina realiza qualificação e classificação de prioridade, sempre com
                     revisão humana disponível. Ela segue rigorosamente as diretrizes de compliance
                     definidas pela sua empresa.
@@ -338,38 +338,38 @@ export function GlobalHelpCenter() {
           {/* Shortcuts Panel */}
           {activeTab === 'shortcuts' && (
             <div className="flex-1 overflow-y-auto pt-3 space-y-4 pr-1 text-left min-h-0">
-              <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400">
+              <h4 className="font-bold text-xs uppercase tracking-wider text-ink-2">
                 Atalhos do Sistema
               </h4>
 
-              <div className="space-y-2 font-mono text-xs text-slate-600 dark:text-slate-300">
-                <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-850 pb-2">
+              <div className="space-y-2 font-mono text-xs text-ink-2 dark:text-ink">
+                <div className="flex justify-between items-center border-b border-line-strong dark:border-line pb-2">
                   <span>Command Palette</span>
-                  <kbd className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-250 dark:border-slate-700 rounded text-[10px]">
+                  <kbd className="px-1.5 py-0.5 bg-surface-subtle dark:bg-surface-2 border border-line-strong dark:border-line rounded text-[10px]">
                     Ctrl + K
                   </kbd>
                 </div>
-                <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-850 pb-2">
+                <div className="flex justify-between items-center border-b border-line-strong dark:border-line pb-2">
                   <span>Navegar para Home</span>
-                  <kbd className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-250 dark:border-slate-700 rounded text-[10px]">
+                  <kbd className="px-1.5 py-0.5 bg-surface-subtle dark:bg-surface-2 border border-line-strong dark:border-line rounded text-[10px]">
                     G + H
                   </kbd>
                 </div>
-                <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-850 pb-2">
+                <div className="flex justify-between items-center border-b border-line-strong dark:border-line pb-2">
                   <span>Criar Novo Agente</span>
-                  <kbd className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-250 dark:border-slate-700 rounded text-[10px]">
+                  <kbd className="px-1.5 py-0.5 bg-surface-subtle dark:bg-surface-2 border border-line-strong dark:border-line rounded text-[10px]">
                     C + A
                   </kbd>
                 </div>
                 <div className="flex justify-between items-center pb-2">
                   <span>Fechar Diálogos (Esc)</span>
-                  <kbd className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-250 dark:border-slate-700 rounded text-[10px]">
+                  <kbd className="px-1.5 py-0.5 bg-surface-subtle dark:bg-surface-2 border border-line-strong dark:border-line rounded text-[10px]">
                     ESC
                   </kbd>
                 </div>
               </div>
 
-              <div className="p-3 bg-indigo-50/50 dark:bg-slate-800 border border-indigo-150 rounded-lg text-xs leading-normal">
+              <div className="p-3 bg-iris/50 dark:bg-surface-2 border border-iris/30 rounded-lg text-xs leading-normal">
                 <div className="flex items-center gap-1 text-brand font-bold mb-1">
                   <ShieldCheck className="h-4 w-4" />
                   <span>Acessibilidade</span>

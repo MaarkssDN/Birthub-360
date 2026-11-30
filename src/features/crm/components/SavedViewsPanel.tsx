@@ -250,7 +250,7 @@ export function SavedViewsPanel({
                     type="button"
                     onClick={() => handleDelete(v)}
                     title="Excluir view salva"
-                    className="p-2 text-ink-2 hover:text-red-500 rounded-xl hover:bg-red-500/10 transition-colors"
+                    className="p-2 text-ink-2 hover:text-critical-active rounded-xl hover:bg-critical/10 transition-colors"
                   >
                     <Trash2 size={16} />
                   </button>

@@ -1,7 +1,7 @@
 import { motion, useAnimationControls } from 'framer-motion';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { EASE_OUT_EXPO, EASE_PREMIUM } from '../../lib/motion.js';
+import { EASE_OUT_EXPO, EASE_PREMIUM, MOTION_DURATION } from '../../lib/motion.js';
 import { BrandEmblemBadge } from '../brand/BrandEmblemBadge.js';
 import type { TabNavIcon } from './tabMeta.js';
 
@@ -17,10 +17,12 @@ export interface NavLaunch {
 
 const TOKEN_SIZE = 120;
 const ICON_TILE_SIZE = 28;
-// Duração de cada fase (s). Total ≈ 1s: é uma ferramenta de uso repetido, não uma vitrine.
-const FLY_S = 0.32;
-const SPIN_S = 0.55;
-const HOLD_MS = 150;
+// Duração de cada fase (s), mapeadas aos tokens canônicos L6 (--dur-* de
+// aurora-glass.css via MOTION_DURATION): voo = --dur-slow, giro = --dur-slowest,
+// pausa = --dur-instant. Total ≈ 1s: é uma ferramenta de uso repetido, não uma vitrine.
+const FLY_S = MOTION_DURATION.deliberate; // 0.36s — --dur-slow
+const SPIN_S = MOTION_DURATION.gentle; // 0.5s — --dur-slowest
+const HOLD_MS = MOTION_DURATION.instant * 1000; // 100ms — --dur-instant
 // Meio-giro a mais que voltas completas: termina com a face do logo virada para o usuário.
 const SPIN_END_DEG = 900;
 
@@ -102,11 +104,11 @@ export function NavLaunchTransition({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.2 }}
+        transition={{ duration: MOTION_DURATION.fast }} // --dur-fast (160ms)
         onClick={finish}
         aria-hidden="true"
       >
-        <div className="absolute inset-0 bg-bg/80 backdrop-blur-md" />
+        <div className="aurora-scrim absolute inset-0" />
 
         <div style={{ perspective: 900 }}>
           <motion.div
@@ -142,14 +144,17 @@ export function NavLaunchTransition({
             }}
             initial={{ scale: 1, opacity: 0 }}
             animate={{ scale: 2.2, opacity: [0, 0.55, 0] }}
-            transition={{ delay: FLY_S, duration: SPIN_S + 0.1, ease: 'easeOut' }}
+            transition={{ delay: FLY_S, duration: SPIN_S + 0.1, ease: EASE_OUT_EXPO }}
           />
 
           <motion.p
             className="absolute left-1/2 top-full mt-6 -translate-x-1/2 whitespace-nowrap font-display text-lg font-semibold text-ink"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: FLY_S + SPIN_S * 0.5, duration: 0.2 }}
+            transition={{
+              delay: FLY_S + SPIN_S * 0.5,
+              duration: MOTION_DURATION.fast, // --dur-fast
+            }}
           >
             Abrindo {label}
           </motion.p>

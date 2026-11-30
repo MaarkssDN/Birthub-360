@@ -16,7 +16,7 @@ function ModuleCard({ icon: Icon, title, subtitle, features }: ModuleCardProps) 
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.4 }}
-      className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] p-6 lg:p-8 flex flex-col justify-between hover:border-brand/40 transition-all shadow-sm"
+      className="rounded-2xl border border-line-strong dark:border-line bg-surface dark:bg-surface/[0.02] p-6 lg:p-8 flex flex-col justify-between hover:border-brand/40 transition-all shadow-sm"
     >
       <div className="space-y-4">
         <div className="w-12 h-12 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-brand">
@@ -24,17 +24,17 @@ function ModuleCard({ icon: Icon, title, subtitle, features }: ModuleCardProps) 
         </div>
 
         <div>
-          <h3 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+          <h3 className="text-xl font-bold text-ink-2 dark:text-ink tracking-tight">
             {title}
           </h3>
           <p className="text-xs text-brand font-medium tracking-wide uppercase mt-1">{subtitle}</p>
         </div>
 
-        <ul className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-white/5">
+        <ul className="space-y-2.5 pt-2 border-t border-line-strong dark:border-line">
           {features.map((feature) => (
             <li
               key={feature}
-              className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-white/70"
+              className="flex items-start gap-2.5 text-xs text-ink-2 dark:text-ink/70"
             >
               <CheckCircle2 className="w-4 h-4 text-brand shrink-0 mt-0.5" />
               <span>{feature}</span>
@@ -50,14 +50,14 @@ export function ProductModulesSection(): React.ReactElement {
   return (
     <section
       id="modulos"
-      className="py-20 bg-slate-100 dark:bg-midnight border-b border-slate-200 dark:border-slate-800 relative text-left"
+      className="py-20 bg-surface-subtle dark:bg-midnight border-b border-line-strong dark:border-line relative text-left"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mb-16 space-y-4">
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink-2 dark:text-ink tracking-tight">
             Plataforma Completa — Módulos Integrados
           </h2>
-          <p className="text-base sm:text-lg text-slate-600 dark:text-white/70 leading-relaxed">
+          <p className="text-base sm:text-lg text-ink-2 dark:text-ink/70 leading-relaxed">
             Uma suíte de engenharia projetada para cada estágio da operação comercial, sem silos de
             dados e com governança unificada.
           </p>

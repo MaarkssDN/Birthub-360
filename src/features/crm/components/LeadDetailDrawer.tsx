@@ -660,9 +660,9 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
                         <span
                           className={`text-xs font-semibold ${
                             company.enrichmentStatus === 'Enriquecido'
-                              ? 'text-emerald-600 dark:text-emerald-400'
+                              ? 'text-ok-active dark:text-ok-active'
                               : company.enrichmentStatus === 'Enriquecendo'
-                                ? 'text-amber-500'
+                                ? 'text-warning-active'
                                 : 'text-ink-2'
                           }`}
                         >
@@ -689,7 +689,7 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
                         <span className="text-[10px] text-ink-2 font-medium block">
                           Avaliação Google
                         </span>
-                        <span className="text-xs font-semibold text-amber-500 flex items-center gap-1">
+                        <span className="text-xs font-semibold text-warning-active flex items-center gap-1">
                           ★ {company.googleRating}
                           {company.googleReviewsCount
                             ? ` (${company.googleReviewsCount} avaliações)`
@@ -769,10 +769,10 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
                     <span
                       className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
                         liveScore.temperature === 'Quente'
-                          ? 'bg-rose-500/10 text-rose-600 border border-rose-500/20'
+                          ? 'bg-critical/10 text-critical-active border border-critical/30'
                           : liveScore.temperature === 'Morno'
-                            ? 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
-                            : 'bg-blue-500/10 text-blue-600 border border-blue-500/20'
+                            ? 'bg-warning/10 text-warning-active border border-warning/30'
+                            : 'bg-brand/10 text-brand-active border border-brand/30'
                       }`}
                     >
                       {TEMPERATURE_EMOJI[liveScore.temperature]} {liveScore.score}/100
@@ -820,10 +820,10 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
                         <div
                           className={`h-full rounded-full transition-all duration-500 ${
                             liveScore.score >= 70
-                              ? 'bg-gradient-to-r from-amber-500 to-rose-500'
+                              ? 'bg-gradient-to-r from-warning to-critical'
                               : liveScore.score >= 40
-                                ? 'bg-gradient-to-r from-blue-500 to-amber-500'
-                                : 'bg-blue-500'
+                                ? 'bg-gradient-to-r from-brand to-warning'
+                                : 'bg-brand'
                           }`}
                           style={{ width: `${liveScore.score}%` }}
                         />
@@ -1001,7 +1001,7 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
                   (topo do drawer); esta seção só exibe o estado da sincronização. */}
               <section className="space-y-4">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-ink-2 flex items-center gap-2">
-                  <Globe className="w-4 h-4 text-sky-500" /> Integração Bitrix24
+                  <Globe className="w-4 h-4 text-brand-active" /> Integração Bitrix24
                 </h3>
                 <div className="bg-surface-2/40 p-4 rounded-2xl border border-line space-y-3">
                   <div>
@@ -1010,7 +1010,7 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
                     </span>
                     {lead.bitrixLeadId || lead.bitrixDealId ? (
                       <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-500/15 border border-sky-500/30 text-sky-700 dark:text-sky-300">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-brand/15 border border-brand/30 text-brand-active dark:text-brand-active">
                           🌐 Sincronizado (#{lead.bitrixLeadId || lead.bitrixDealId})
                         </span>
                         {lead.bitrixSyncedAt && (
@@ -1026,7 +1026,7 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
                     )}
                   </div>
                   {lead.bitrixSyncError && (
-                    <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs">
+                    <div className="p-2.5 rounded-xl bg-critical/10 border border-critical/30 text-critical-active dark:text-critical-active text-xs">
                       ⚠️ Falha na sincronização: {lead.bitrixSyncError}
                     </div>
                   )}

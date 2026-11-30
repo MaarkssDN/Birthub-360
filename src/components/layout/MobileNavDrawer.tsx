@@ -30,13 +30,13 @@ export function MobileNavDrawer({ isOpen, onClose, activeTab }: MobileNavDrawerP
         type="button"
         aria-label="Fechar menu de navegação"
         onClick={onClose}
-        className="fixed inset-0 bg-overlay/80 backdrop-blur-sm transition-opacity duration-300 animate-fade-in"
+        className="aurora-scrim fixed inset-0 transition-opacity duration-[var(--dur-base)] animate-fade-in"
       />
 
       {/* Gaveta da Sidebar Mobile com suporte a Safe Area */}
       <aside
         aria-label="Navegação móvel"
-        className="relative z-50 flex h-full w-64 max-w-[85vw] flex-col bg-surface-elevated border-r border-line shadow-2xl animate-slide-in-left pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
+        className="aurora-glass-pop relative z-50 flex h-full w-64 max-w-[85vw] flex-col animate-slide-in-left pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
       >
         <Sidebar activeTab={activeTab as TabType} onCloseMobile={onClose} mobileOpen={isOpen} />
       </aside>

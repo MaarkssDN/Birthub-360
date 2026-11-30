@@ -84,7 +84,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
         <div
           role="alert"
           data-testid="kanban-rollback-alert"
-          className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-800"
+          className="rounded-lg border border-critical/30 bg-critical/15 px-4 py-2 text-sm text-critical-active"
         >
           {rollbackError}
         </div>
@@ -97,7 +97,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
               key={stage.id}
               aria-label={stage.name}
               data-testid={`kanban-stage-${stage.id}`}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 p-3"
+              className="rounded-xl border border-line-strong dark:border-line p-3"
             >
               <h4 className="font-semibold text-sm mb-2">{stage.name}</h4>
               <div className="space-y-2">
@@ -106,7 +106,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                     key={card.id}
                     data-testid={`kanban-card-${card.id}`}
                     data-stage-id={card.stageId}
-                    className="rounded-lg bg-slate-50 dark:bg-slate-800 p-3 text-xs"
+                    className="rounded-lg bg-surface-subtle dark:bg-surface-2 p-3 text-xs"
                   >
                     <div className="font-medium">{card.title}</div>
                     <div className="mt-2 flex gap-1 flex-wrap">

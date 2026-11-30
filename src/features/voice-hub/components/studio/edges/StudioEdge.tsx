@@ -46,7 +46,7 @@ export function StudioEdge({
         >
           <div className="flex items-center justify-center w-full h-full">
             <div
-              className={`px-2 py-1 text-[10px] font-semibold text-white rounded-full shadow-sm ${isFallback ? 'bg-orange-500' : 'bg-slate-700'}`}
+              className={`px-2 py-1 text-[10px] font-semibold text-ink rounded-full shadow-sm ${isFallback ? 'bg-warning-solid' : 'bg-surface-interactive'}`}
             >
               {data.condition}
             </div>

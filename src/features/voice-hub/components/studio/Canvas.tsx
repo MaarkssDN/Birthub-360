@@ -140,7 +140,7 @@ function CanvasInner({ contextKey }: { contextKey: string | null }) {
   // deletion cannot modify the demonstration or a previous session's graph.
   if (loadState !== 'ready' || !contextKey) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#0B0D14] p-6 text-slate-300">
+      <div className="flex flex-1 items-center justify-center bg-obsidian p-6 text-ink">
         {loadState === 'error' ? (
           <div role="alert" className="space-y-4 text-center">
             <p>Não foi possível carregar o fluxo. O backend pode estar indisponível.</p>
@@ -162,10 +162,10 @@ function CanvasInner({ contextKey }: { contextKey: string | null }) {
 
   const graphIsSaved = workflowGraphSnapshot(nodes, edges) === useStudioStore.getState().savedGraph;
   return (
-    <div className="flex flex-col flex-1 min-h-0 bg-[#0B0D14]">
+    <div className="flex flex-col flex-1 min-h-0 bg-obsidian">
       <div
         role={saveState === 'error' ? 'alert' : 'status'}
-        className="px-4 py-2 text-xs text-slate-300"
+        className="px-4 py-2 text-xs text-ink"
       >
         {saveState === 'error'
           ? 'Falha ao salvar. Alterações não confirmadas.'
@@ -195,9 +195,9 @@ function CanvasInner({ contextKey }: { contextKey: string | null }) {
       {isSimulatorOpen && (
         <Suspense
           fallback={
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0D14]/80">
-              <div className="flex items-center gap-3 text-sm text-gray-300">
-                <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-600 border-t-white" />
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian/80">
+              <div className="flex items-center gap-3 text-sm text-ink">
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-white" />
                 Loading simulator...
               </div>
             </div>
@@ -210,7 +210,7 @@ function CanvasInner({ contextKey }: { contextKey: string | null }) {
       <div className="flex-1 flex min-h-0 relative">
         <LayersPanel nodes={nodes} />
 
-        <div className="flex-1 relative bg-[#0B0D14] overflow-hidden">
+        <div className="flex-1 relative bg-obsidian overflow-hidden">
           <ReactFlow
             nodes={renderedNodes}
             edges={edges}
@@ -237,9 +237,9 @@ function CanvasInner({ contextKey }: { contextKey: string | null }) {
               size={1}
               color="rgba(255, 255, 255, 0.08)"
             />
-            <Controls className="!bg-[#1A1D2D]/80 !border-white/10 !shadow-lg rounded-lg overflow-hidden backdrop-blur-xl [&_button]:!bg-transparent [&_button]:!border-white/5 [&_button]:!text-gray-300 hover:[&_button]:!bg-white/10" />
+            <Controls className="!bg-neon-card/80 !border-line !shadow-lg rounded-lg overflow-hidden backdrop-blur-xl [&_button]:!bg-transparent [&_button]:!border-line [&_button]:!text-ink hover:[&_button]:!bg-surface" />
             <MiniMap
-              className="!bg-[#1A1D2D]/80 !border-white/10 !shadow-lg rounded-lg overflow-hidden backdrop-blur-xl"
+              className="!bg-neon-card/80 !border-line !shadow-lg rounded-lg overflow-hidden backdrop-blur-xl"
               maskColor="rgba(11, 13, 20, 0.8)"
               nodeColor="#6366f1"
               style={{ backgroundColor: 'transparent' }}

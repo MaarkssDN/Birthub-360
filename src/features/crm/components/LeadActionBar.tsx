@@ -128,7 +128,7 @@ export function LeadActionBar({
           leadPhone ? 'Enviar WhatsApp para este lead' : 'Este lead não possui telefone cadastrado'
         }
       >
-        <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
+        <MessageCircle className="w-3.5 h-3.5 text-ok-active" />
         WhatsApp
       </Button>
 
@@ -147,7 +147,7 @@ export function LeadActionBar({
         {exportingBitrix ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
         ) : (
-          <Send className="w-3.5 h-3.5 text-sky-400" />
+          <Send className="w-3.5 h-3.5 text-brand-active" />
         )}
         {isSyncedToBitrix ? 'Reenviar ao Bitrix' : 'Enviar ao Bitrix24'}
       </Button>

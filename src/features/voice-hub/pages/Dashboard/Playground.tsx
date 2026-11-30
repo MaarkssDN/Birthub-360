@@ -70,7 +70,7 @@ export default function PlaygroundPage() {
       animationFrameRef.current = requestAnimationFrame(draw);
       analyser.getByteTimeDomainData(dataArray);
 
-      canvasCtx.fillStyle = '#f8fafc'; // Matches bg-slate-50
+      canvasCtx.fillStyle = '#f8fafc'; // Matches bg-surface-subtle
       canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
 
       canvasCtx.lineWidth = 3;
@@ -270,23 +270,23 @@ export default function PlaygroundPage() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-2rem)] overflow-hidden bg-white rounded-xl shadow-sm border border-slate-200">
-      <div className="p-6 border-b border-slate-200 bg-white flex justify-between items-center shrink-0">
+    <div className="flex flex-col h-[calc(100vh-2rem)] overflow-hidden bg-surface rounded-xl shadow-sm border border-line-strong">
+      <div className="p-6 border-b border-line-strong bg-surface flex justify-between items-center shrink-0">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Agent Playground</h1>
-          <p className="text-sm text-slate-500">Teste prompts e configurações em tempo real</p>
+          <h1 className="text-xl font-bold text-ink-2">Agent Playground</h1>
+          <p className="text-sm text-ink-2">Teste prompts e configurações em tempo real</p>
         </div>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => setMessages([])}
-            className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg text-sm font-medium flex items-center gap-2"
+            className="px-4 py-2 text-ink-2 hover:bg-surface-subtle rounded-lg text-sm font-medium flex items-center gap-2"
           >
             <RotateCcw className="h-4 w-4" /> Resetar
           </button>
           <button
             type="button"
-            className="px-4 py-2 bg-brand text-white rounded-lg hover:opacity-95 text-sm font-medium flex items-center gap-2 transition-opacity"
+            className="px-4 py-2 bg-brand text-on-brand rounded-lg hover:opacity-95 text-sm font-medium flex items-center gap-2 transition-opacity"
           >
             <Save className="h-4 w-4" /> Salvar Versão
           </button>
@@ -295,25 +295,25 @@ export default function PlaygroundPage() {
 
       <div className="flex-1 flex overflow-hidden">
         {/* Config Panel */}
-        <div className="w-1/3 border-r border-slate-200 bg-slate-50 p-6 overflow-y-auto">
-          <h3 className="font-bold text-slate-800 mb-4">Configuração do Prompt</h3>
+        <div className="w-1/3 border-r border-line-strong bg-surface-subtle p-6 overflow-y-auto">
+          <h3 className="font-bold text-ink-2 mb-4">Configuração do Prompt</h3>
           <textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            className="w-full h-[400px] p-4 border border-slate-300 rounded-xl text-sm font-mono focus:ring-2 focus:ring-brand outline-none resize-none"
+            className="w-full h-[400px] p-4 border border-line-strong rounded-xl text-sm font-mono focus:ring-2 focus:ring-brand outline-none resize-none"
             placeholder="Digite o System Prompt aqui..."
           />
           <div className="mt-4 space-y-4">
             <div>
               <label
                 htmlFor={`${fieldId}-modelo`}
-                className="block text-xs font-bold text-slate-500 mb-1"
+                className="block text-xs font-bold text-ink-2 mb-1"
               >
                 Modelo
               </label>
               <select
                 id={`${fieldId}-modelo`}
-                className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm"
+                className="w-full p-2 border border-line-strong rounded-lg bg-surface text-sm"
               >
                 <option>GPT-4 Turbo</option>
                 <option>GPT-3.5 Turbo</option>
@@ -322,7 +322,7 @@ export default function PlaygroundPage() {
             <div>
               <label
                 htmlFor={`${fieldId}-temperatura`}
-                className="block text-xs font-bold text-slate-500 mb-1"
+                className="block text-xs font-bold text-ink-2 mb-1"
               >
                 Temperatura (0.7)
               </label>
@@ -335,7 +335,7 @@ export default function PlaygroundPage() {
                 step="0.1"
               />
             </div>
-            <div className="pt-2 border-t border-slate-200">
+            <div className="pt-2 border-t border-line-strong">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -343,11 +343,11 @@ export default function PlaygroundPage() {
                   onChange={(e) => setEnableSearchGrounding(e.target.checked)}
                   className="w-4 h-4 text-brand rounded focus:ring-brand accent-brand"
                 />
-                <span className="text-sm font-bold text-slate-700">
+                <span className="text-sm font-bold text-ink-2">
                   Ativar Pesquisa no Google (Grounding)
                 </span>
               </label>
-              <p className="text-xs text-slate-500 mt-1 ml-6 mb-4">
+              <p className="text-xs text-ink-2 mt-1 ml-6 mb-4">
                 Permite que o agente acesse a internet para responder com dados atualizados.
               </p>
 
@@ -358,11 +358,11 @@ export default function PlaygroundPage() {
                   onChange={(e) => setEnableTTS(e.target.checked)}
                   className="w-4 h-4 text-brand rounded focus:ring-brand accent-brand"
                 />
-                <span className="text-sm font-bold text-slate-700">
+                <span className="text-sm font-bold text-ink-2">
                   Ativar Retorno por Voz (TTS)
                 </span>
               </label>
-              <p className="text-xs text-slate-500 mt-1 ml-6">
+              <p className="text-xs text-ink-2 mt-1 ml-6">
                 O agente irá falar a resposta gerada usando a voz padrão (Kore).
               </p>
             </div>
@@ -370,10 +370,10 @@ export default function PlaygroundPage() {
         </div>
 
         {/* Chat Preview */}
-        <div className="flex-1 flex flex-col bg-white">
+        <div className="flex-1 flex flex-col bg-surface">
           <div className="flex-1 p-6 overflow-y-auto space-y-4">
             {messages.length === 0 && (
-              <div className="text-center text-slate-400 mt-20">
+              <div className="text-center text-ink-2 mt-20">
                 <Play className="h-12 w-12 mx-auto mb-2 opacity-20" />
                 <p>Inicie a conversa para testar</p>
               </div>
@@ -386,8 +386,8 @@ export default function PlaygroundPage() {
                 <div
                   className={`max-w-[80%] p-3 rounded-2xl text-sm ${
                     m.role === 'user'
-                      ? 'bg-brand text-white rounded-tr-none'
-                      : 'bg-slate-100 text-slate-800 rounded-tl-none'
+                      ? 'bg-brand text-on-brand rounded-tr-none'
+                      : 'bg-surface-subtle text-ink-2 rounded-tl-none'
                   }`}
                 >
                   {m.text}
@@ -398,23 +398,23 @@ export default function PlaygroundPage() {
 
           {/* Audio Waveform Real-time Visualizer */}
           {isListening && (
-            <div className="px-6 py-2 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-4 transition-all animate-fade-in">
-              <div className="text-xs font-semibold text-slate-500 flex items-center gap-2">
-                <span className="w-2.5 h-2.5 bg-red-500 rounded-full animate-ping"></span>
-                <span className="text-red-600">Reconhecimento ativo...</span>
+            <div className="px-6 py-2 border-t border-line-strong bg-surface-subtle flex items-center justify-between gap-4 transition-all animate-fade-in">
+              <div className="text-xs font-semibold text-ink-2 flex items-center gap-2">
+                <span className="w-2.5 h-2.5 bg-critical rounded-full animate-ping"></span>
+                <span className="text-critical-active">Reconhecimento ativo...</span>
               </div>
               <div className="flex-1 max-w-xs flex justify-end">
                 <canvas
                   ref={canvasRef}
                   width={240}
                   height={32}
-                  className="h-8 w-full rounded bg-slate-50 border border-slate-200"
+                  className="h-8 w-full rounded bg-surface-subtle border border-line-strong"
                 />
               </div>
             </div>
           )}
 
-          <div className="p-4 border-t border-slate-200">
+          <div className="p-4 border-t border-line-strong">
             <div className="flex gap-2">
               <input
                 type="text"
@@ -422,12 +422,12 @@ export default function PlaygroundPage() {
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSend()}
                 placeholder="Digite uma mensagem de teste..."
-                className="flex-1 p-3 border border-slate-300 rounded-full focus:outline-none focus:border-brand"
+                className="flex-1 p-3 border border-line-strong rounded-full focus:outline-none focus:border-brand"
               />
               <button
                 type="button"
                 onClick={handleSend}
-                className="p-3 bg-brand text-white rounded-full hover:opacity-90 font-medium"
+                className="p-3 bg-brand text-on-brand rounded-full hover:opacity-90 font-medium"
               >
                 <Play className="h-5 w-5 fill-current" />
               </button>
@@ -436,8 +436,8 @@ export default function PlaygroundPage() {
                 onClick={toggleListening}
                 className={`p-3 rounded-full transition-all ${
                   isListening
-                    ? 'bg-red-100 text-red-600 hover:bg-red-200 animate-pulse'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-critical/15 text-critical-active hover:bg-critical/15 animate-pulse'
+                    : 'bg-surface-subtle text-ink-2 hover:bg-surface-subtle'
                 }`}
               >
                 {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}

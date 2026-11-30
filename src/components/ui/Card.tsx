@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils.js';
 import { BorderBeam, type BorderBeamProps } from './BorderBeam.js';
 
 const cardVariants = cva(
-  'bh-platform-card relative overflow-hidden rounded-2xl sm:rounded-3xl text-ink transition-all duration-200 ease-out border border-line bg-surface/95 dark:bg-[#16171B]/95 backdrop-blur-xl shadow-[0_4px_24px_-2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_4px_24px_-2px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.07)] hover:shadow-[0_8px_32px_-4px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_8px_32px_-4px_rgba(0,212,255,0.12)] hover:-translate-y-0.5',
+  'bh-platform-card relative overflow-hidden rounded-2xl sm:rounded-3xl text-ink transition-all duration-[var(--dur-base)] ease-[var(--ease-operational)] border border-line bg-surface/95 dark:bg-surface-2/95 backdrop-blur-xl shadow-[var(--glass-highlight),var(--depth-2)] hover:shadow-[var(--glass-highlight),var(--halo-cyan),var(--depth-3)] hover:-translate-y-0.5',
   {
     variants: {
       variant: {
@@ -13,26 +13,27 @@ const cardVariants = cva(
         stat: 'hover:border-brand/40',
         outline:
           'border border-line bg-transparent hover:border-line-strong hover:bg-surface-interactive',
-        accent: 'hover:border-brand/50 shadow-[0_4px_20px_rgba(0,212,255,0.12)]',
-        elevated:
-          'shadow-[0_12px_40px_-6px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_40px_-6px_rgba(0,0,0,0.5)] border-line hover:border-line-strong',
+        accent:
+          'hover:border-brand/50 shadow-[0_4px_20px_color-mix(in_srgb,var(--brand)_12%,transparent)]',
+        elevated: 'shadow-[var(--depth-4)] border-line hover:border-line-strong',
         interactive:
-          'group cursor-pointer hover:border-brand/40 hover:bg-surface-interactive hover:shadow-[0_10px_32px_-4px_rgba(0,0,0,0.08)] active:translate-y-0 active:scale-[0.99]',
+          'group cursor-pointer hover:border-brand/40 hover:bg-surface-interactive hover:shadow-[var(--depth-3)] active:translate-y-0 active:scale-[0.99]',
         surface: 'bg-surface-2 border border-line shadow-none hover:border-line-strong',
         panel: 'hover:border-line-strong',
         metric: 'hover:border-brand/40',
         data: 'bg-surface-2 border border-line shadow-none',
-        feature: 'border-brand/30 hover:border-brand/60 shadow-[0_4px_24px_rgba(0,212,255,0.12)]',
-        floating:
-          'shadow-[0_16px_48px_-8px_rgba(0,0,0,0.12)] dark:shadow-[0_16px_48px_-8px_rgba(0,0,0,0.6)] border-line-strong',
+        feature:
+          'border-brand/30 hover:border-brand/60 shadow-[0_4px_24px_color-mix(in_srgb,var(--brand)_12%,transparent)]',
+        floating: 'shadow-[var(--depth-4)] border-line-strong',
         bento: 'hover:border-brand/35',
-        cosmic: 'border-brand/30 dark:border-brand/40 shadow-[0_4px_24px_rgba(0,212,255,0.15)]',
+        cosmic:
+          'border-brand/30 dark:border-brand/40 shadow-[0_4px_24px_color-mix(in_srgb,var(--brand)_15%,transparent)]',
         glass:
-          'border border-line bg-surface/80 dark:bg-[#16171B]/80 backdrop-blur-2xl shadow-card hover:border-line-strong',
-        neon: 'border-brand/40 shadow-[0_0_24px_rgba(0,212,255,0.18)] hover:border-brand',
+          'border border-line bg-surface/80 dark:bg-surface-2/80 backdrop-blur-2xl shadow-card hover:border-line-strong',
+        neon: 'border-brand/40 shadow-[0_0_24px_color-mix(in_srgb,var(--brand)_18%,transparent)] hover:border-brand',
         // Estilo orgânico inspirado em Ronas IT / Spatial UI (pill card)
         organic:
-          'rounded-3xl border border-line/70 bg-white dark:bg-[#18191E] shadow-[0_4px_24px_-2px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_4px_24px_-2px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] hover:scale-[1.01] transition-transform duration-200',
+          'rounded-3xl border border-line/70 bg-white dark:bg-surface-2 shadow-[var(--glass-highlight),var(--depth-2)] hover:scale-[1.01] transition-transform duration-[var(--dur-base)]',
       },
       padding: {
         default: 'p-6',
@@ -158,7 +159,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         {spotlight && isHovered && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-px rounded-[inherit] transition-opacity duration-300"
+            className="pointer-events-none absolute -inset-px rounded-[inherit] transition-opacity duration-[var(--dur-slow)]"
             style={{
               background: 'var(--grad-glow)',
             }}
@@ -184,7 +185,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         )}
         <div
           className={cn(
-            'relative z-10 transition-opacity duration-300',
+            'relative z-10 transition-opacity duration-[var(--dur-slow)]',
             isLoading && 'opacity-60 pointer-events-none select-none',
           )}
         >
@@ -207,10 +208,7 @@ const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HT
   ({ className, ...props }, ref) => (
     <h3
       ref={ref}
-      className={cn(
-        'font-display font-bold leading-tight tracking-[-0.02em] text-[#0F2942] dark:text-[#E2F1FF]',
-        className,
-      )}
+      className={cn('font-display font-bold leading-tight tracking-[-0.02em] text-ink', className)}
       {...props}
     />
   ),
@@ -221,11 +219,7 @@ const CardDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => (
-  <p
-    ref={ref}
-    className={cn('text-sm leading-relaxed text-[#3B5A75] dark:text-[#94B3CD]', className)}
-    {...props}
-  />
+  <p ref={ref} className={cn('text-sm leading-relaxed text-ink-2', className)} {...props} />
 ));
 CardDescription.displayName = 'CardDescription';
 

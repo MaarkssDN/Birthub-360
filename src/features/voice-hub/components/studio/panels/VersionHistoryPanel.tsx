@@ -65,19 +65,19 @@ export function VersionHistoryPanel() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in">
-      <div className="w-[560px] max-h-[80vh] bg-slate-900 rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-slate-700/50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian backdrop-blur-sm animate-fade-in">
+      <div className="w-[560px] max-h-[80vh] bg-surface-elevated rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-line">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-slate-800 shrink-0">
+        <div className="flex items-center justify-between p-4 border-b border-line shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-brand to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-indigo-600/20">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-brand to-iris flex items-center justify-center text-ink shadow-lg shadow-iris/30">
               <History className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-white font-semibold leading-none mb-1">
+              <h3 className="text-ink font-semibold leading-none mb-1">
                 Histórico de Publicações
               </h3>
-              <p className="text-gray-400 text-xs">
+              <p className="text-ink-2 text-xs">
                 Versões publicadas deste fluxo, mais recente primeiro.
               </p>
             </div>
@@ -86,7 +86,7 @@ export function VersionHistoryPanel() {
             type="button"
             onClick={closeVersionHistory}
             aria-label="Fechar histórico de publicações"
-            className="p-2 text-slate-400 hover:bg-slate-800 rounded-full transition-colors"
+            className="p-2 text-ink-2 hover:bg-surface-2 rounded-full transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -95,7 +95,7 @@ export function VersionHistoryPanel() {
         {/* Rollback outcome: never silent, always surfaced (success banner or the same issues[]
             list publish uses for a 422). */}
         {rollbackState === 'error' && (
-          <div className="px-4 py-3 bg-red-500/10 border-b border-red-500/20 text-red-300 text-xs shrink-0">
+          <div className="px-4 py-3 bg-critical/10 border-b border-critical/30 text-critical-active text-xs shrink-0">
             <div className="flex items-center gap-2 font-semibold mb-1">
               <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
               {rollbackError || 'Rollback bloqueado pela validação do fluxo.'}
@@ -108,24 +108,24 @@ export function VersionHistoryPanel() {
           </div>
         )}
         {rollbackState === 'success' && (
-          <div className="px-4 py-2 bg-green-500/10 border-b border-green-500/20 text-green-300 text-xs font-semibold flex items-center gap-2 shrink-0">
+          <div className="px-4 py-2 bg-ok/10 border-b border-ok/30 text-ok-active text-xs font-semibold flex items-center gap-2 shrink-0">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Versão restaurada e publicada com
             sucesso.
           </div>
         )}
 
         {/* List */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-slate-900/50">
+        <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-surface-elevated/50">
           {versionHistoryState === 'loading' && (
-            <div className="flex items-center justify-center py-10 text-gray-400 text-sm gap-2">
+            <div className="flex items-center justify-center py-10 text-ink-2 text-sm gap-2">
               <Loader2 className="w-4 h-4 animate-spin" /> Carregando histórico...
             </div>
           )}
 
           {versionHistoryState === 'error' && (
             <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
-              <ShieldAlert className="w-8 h-8 text-red-400" />
-              <p className="text-sm text-red-300 font-semibold">{versionHistoryError}</p>
+              <ShieldAlert className="w-8 h-8 text-critical-active" />
+              <p className="text-sm text-critical-active font-semibold">{versionHistoryError}</p>
               <button
                 type="button"
                 onClick={() => fetchWorkflowVersions()}
@@ -138,9 +138,9 @@ export function VersionHistoryPanel() {
 
           {versionHistoryState === 'idle' && workflowVersions.length === 0 && (
             <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
-              <Clock className="w-8 h-8 text-gray-500" />
-              <p className="text-sm text-gray-300 font-semibold">Nenhuma versão publicada ainda.</p>
-              <p className="text-xs text-gray-500">
+              <Clock className="w-8 h-8 text-ink-2" />
+              <p className="text-sm text-ink font-semibold">Nenhuma versão publicada ainda.</p>
+              <p className="text-xs text-ink-2">
                 Publique este fluxo para começar a acumular histórico.
               </p>
             </div>
@@ -150,16 +150,16 @@ export function VersionHistoryPanel() {
             workflowVersions.map((v) => (
               <div
                 key={v.version}
-                className="p-3 bg-white/5 border border-white/10 rounded-xl flex items-center justify-between gap-3"
+                className="p-3 bg-surface border border-line rounded-xl flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-gray-100">v{v.version}</span>
-                    <span className="text-[10px] font-mono text-gray-500">
+                    <span className="text-sm font-bold text-ink">v{v.version}</span>
+                    <span className="text-[10px] font-mono text-ink-2">
                       {formatPublishedAt(v.publishedAt)}
                     </span>
                   </div>
-                  <p className="text-[11px] text-gray-400 mt-0.5 truncate">
+                  <p className="text-[11px] text-ink-2 mt-0.5 truncate">
                     Publicado por{' '}
                     {typeof v.publishedBy === 'string' && v.publishedBy
                       ? v.publishedBy
@@ -169,12 +169,12 @@ export function VersionHistoryPanel() {
 
                 {confirmingVersion === v.version ? (
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[10px] text-amber-300 font-semibold mr-1">Confirma?</span>
+                    <span className="text-[10px] text-warning-active font-semibold mr-1">Confirma?</span>
                     <button
                       type="button"
                       onClick={() => handleConfirmRollback(v.version)}
                       disabled={isRollingBack}
-                      className="px-2 py-1 rounded-md bg-red-600/90 hover:bg-red-500 text-white text-[11px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      className="px-2 py-1 rounded-md bg-btn-danger hover:bg-btn-danger-hover text-white text-[11px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                       Sim, restaurar
                     </button>
@@ -182,7 +182,7 @@ export function VersionHistoryPanel() {
                       type="button"
                       onClick={() => setConfirmingVersion(null)}
                       disabled={isRollingBack}
-                      className="px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 text-gray-300 text-[11px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      className="px-2 py-1 rounded-md bg-surface hover:bg-surface text-ink text-[11px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                       Cancelar
                     </button>
@@ -193,7 +193,7 @@ export function VersionHistoryPanel() {
                     onClick={() => setConfirmingVersion(v.version)}
                     disabled={isRollingBack}
                     aria-label={`Restaurar versão ${v.version}`}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-iris/90 hover:bg-iris text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                    className="shrink-0 px-3 py-1.5 rounded-lg bg-iris hover:bg-iris text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                   >
                     {isRollingBack && rollbackTargetVersion === v.version ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />

@@ -26,25 +26,25 @@ function BentoCard({ icon: Icon, title, description, badge, className = '' }: Be
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.4 }}
-      className={`relative rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-6 lg:p-8 backdrop-blur-md shadow-sm hover:shadow-md hover:border-brand/40 transition-all ${className}`}
+      className={`relative rounded-2xl border border-line-strong dark:border-line bg-surface dark:bg-surface/[0.03] p-6 lg:p-8 backdrop-blur-md shadow-sm hover:shadow-md hover:border-brand/40 transition-all ${className}`}
     >
       <div className="flex items-center justify-between mb-4">
         <div className="w-12 h-12 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-brand">
           <Icon className="w-6 h-6" />
         </div>
         {badge && (
-          <span className="text-[11px] font-semibold tracking-wider uppercase px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-white/70">
+          <span className="text-[11px] font-semibold tracking-wider uppercase px-2.5 py-1 rounded-full bg-surface-subtle dark:bg-surface border border-line-strong dark:border-line text-ink-2 dark:text-ink/70">
             {badge}
           </span>
         )}
       </div>
 
-      <h3 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight mb-2">
+      <h3 className="text-xl font-bold text-ink-2 dark:text-ink tracking-tight mb-2">
         {title}
       </h3>
-      <p className="text-sm text-slate-600 dark:text-white/60 leading-relaxed">{description}</p>
+      <p className="text-sm text-ink-2 dark:text-ink/60 leading-relaxed">{description}</p>
 
-      <div className="mt-4 pt-4 border-t border-slate-100 dark:border-white/5 flex items-center gap-1 text-xs font-semibold text-brand group cursor-pointer">
+      <div className="mt-4 pt-4 border-t border-line-strong dark:border-line flex items-center gap-1 text-xs font-semibold text-brand group cursor-pointer">
         <span>Conhecer capacidade</span>
         <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
       </div>
@@ -56,7 +56,7 @@ export function BenefitsBentoGrid(): React.ReactElement {
   return (
     <section
       id="beneficios"
-      className="py-20 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 relative text-left"
+      className="py-20 bg-surface-subtle dark:bg-surface-elevated border-b border-line-strong dark:border-line relative text-left"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mb-16 space-y-4">
@@ -65,11 +65,11 @@ export function BenefitsBentoGrid(): React.ReactElement {
             <span>Capacidades Autônomas</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink-2 dark:text-ink tracking-tight leading-tight">
             Crie Agentes de IA Autônomos que transformam operações comerciais complexas.
           </h2>
 
-          <p className="text-base sm:text-lg text-slate-600 dark:text-white/70 leading-relaxed">
+          <p className="text-base sm:text-lg text-ink-2 dark:text-ink/70 leading-relaxed">
             Arquitetura desenhada para conectar enriquecimento de dados, qualificação profunda,
             síntese vocal em tempo real e governança corporativa sem fricção.
           </p>

@@ -192,7 +192,7 @@ export default function BillingPage() {
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between mb-2">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Faturamento & Planos</h1>
+        <h1 className="text-2xl font-bold text-ink-2 dark:text-ink">Faturamento & Planos</h1>
       </div>
 
       {!isAdmin ? (
@@ -232,8 +232,8 @@ export default function BillingPage() {
               </div>
             ) : (
               <>
-                <div className="bg-gradient-to-br from-brand to-brand-800 rounded-xl p-6 text-white shadow-lg relative overflow-hidden">
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-8 -mt-8 blur-2xl"></div>
+                <div className="bg-gradient-to-br from-brand to-brand-800 rounded-xl p-6 text-ink shadow-lg relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-surface rounded-full -mr-8 -mt-8 blur-2xl"></div>
                   <div className="flex items-center gap-2 mb-2 opacity-80">
                     <CreditCard className="h-5 w-5" />
                     <span className="text-sm font-medium">Saldo em Carteira</span>
@@ -245,18 +245,18 @@ export default function BillingPage() {
                     type="button"
                     disabled
                     title="Recarga de saldo ainda não implementada"
-                    className="w-full py-2 bg-white/10 rounded-lg text-sm font-bold cursor-not-allowed opacity-60"
+                    className="w-full py-2 bg-surface rounded-lg text-sm font-bold cursor-not-allowed opacity-60"
                   >
                     Recarga indisponível
                   </button>
                 </div>
 
-                <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm">
-                  <div className="flex items-center gap-2 mb-2 text-slate-500 dark:text-slate-400">
-                    <Zap className="h-5 w-5 text-yellow-500" />
+                <div className="bg-surface dark:bg-surface-2 rounded-xl p-6 border border-line-strong dark:border-line shadow-sm">
+                  <div className="flex items-center gap-2 mb-2 text-ink-2 dark:text-ink-2">
+                    <Zap className="h-5 w-5 text-warning-active" />
                     <span className="text-sm font-medium">Plano Atual</span>
                   </div>
-                  <div className="text-2xl font-bold text-slate-900 dark:text-white mb-1">
+                  <div className="text-2xl font-bold text-ink-2 dark:text-ink mb-1">
                     {walletState.wallet.planName ?? 'Nenhum plano'}
                   </div>
                   <div className="mb-4 flex items-center gap-2">
@@ -264,7 +264,7 @@ export default function BillingPage() {
                       {PLAN_STATUS_LABEL[walletState.wallet.planStatus]}
                     </Badge>
                     {walletState.wallet.currentPeriodEnd && (
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-ink-2">
                         Renova em{' '}
                         {new Date(walletState.wallet.currentPeriodEnd).toLocaleDateString('pt-BR')}
                       </span>
@@ -276,16 +276,16 @@ export default function BillingPage() {
           </div>
 
           {changePlanError && (
-            <div className="p-4 bg-red-50 border border-red-200 text-red-800 rounded-lg text-sm font-medium flex items-start gap-2">
+            <div className="p-4 bg-critical/15 border border-critical/30 text-critical-active rounded-lg text-sm font-medium flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{changePlanError}</span>
             </div>
           )}
 
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-            <div className="p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 flex items-center gap-2">
-              <Zap className="h-4 w-4 text-slate-500" />
-              <h3 className="font-bold text-slate-800 dark:text-slate-200">Gerenciar Assinatura</h3>
+          <div className="bg-surface dark:bg-surface-2 rounded-xl border border-line-strong dark:border-line overflow-hidden">
+            <div className="p-4 border-b border-line-strong dark:border-line bg-surface-subtle dark:bg-surface-elevated/40 flex items-center gap-2">
+              <Zap className="h-4 w-4 text-ink-2" />
+              <h3 className="font-bold text-ink-2 dark:text-ink">Gerenciar Assinatura</h3>
             </div>
             {plansState.status === 'loading' ? (
               <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -307,7 +307,7 @@ export default function BillingPage() {
                 />
               </div>
             ) : plansState.plans.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 text-sm">
+              <div className="p-8 text-center text-ink-2 text-sm">
                 Nenhum plano disponível no momento.
               </div>
             ) : (
@@ -321,15 +321,15 @@ export default function BillingPage() {
                       className={`rounded-lg border p-5 flex flex-col ${
                         isCurrent
                           ? 'border-brand ring-1 ring-brand/30 bg-brand/5'
-                          : 'border-slate-200 dark:border-slate-700'
+                          : 'border-line-strong dark:border-line'
                       }`}
                     >
-                      <span className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                      <span className="text-sm font-bold text-ink-2 dark:text-ink">
                         {plan.name}
                       </span>
-                      <span className="text-2xl font-bold text-slate-900 dark:text-white mt-2">
+                      <span className="text-2xl font-bold text-ink-2 dark:text-ink mt-2">
                         {formatCents(plan.priceCents, plan.currency)}
-                        <span className="text-xs font-normal text-slate-400">
+                        <span className="text-xs font-normal text-ink-2">
                           /{plan.billingInterval === 'yearly' ? 'ano' : 'mês'}
                         </span>
                       </span>
@@ -356,10 +356,10 @@ export default function BillingPage() {
             )}
           </div>
 
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-            <div className="p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 flex items-center gap-2">
-              <History className="h-4 w-4 text-slate-500" />
-              <h3 className="font-bold text-slate-800 dark:text-slate-200">Histórico de Uso</h3>
+          <div className="bg-surface dark:bg-surface-2 rounded-xl border border-line-strong dark:border-line overflow-hidden">
+            <div className="p-4 border-b border-line-strong dark:border-line bg-surface-subtle dark:bg-surface-elevated/40 flex items-center gap-2">
+              <History className="h-4 w-4 text-ink-2" />
+              <h3 className="font-bold text-ink-2 dark:text-ink">Histórico de Uso</h3>
             </div>
 
             {transactionsState.status === 'loading' ? (
@@ -386,7 +386,7 @@ export default function BillingPage() {
                 />
               </div>
             ) : transactionsState.data.items.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 text-sm">
+              <div className="p-8 text-center text-ink-2 text-sm">
                 Sem histórico de uso — nenhuma cobrança real ainda existe para esta organização.
               </div>
             ) : (
@@ -405,19 +405,19 @@ export default function BillingPage() {
                   <tbody>
                     {transactionsState.data.items.map((tx) => (
                       <TableRow key={tx.id}>
-                        <TableCell className="text-xs font-mono font-semibold text-slate-700 dark:text-slate-300">
+                        <TableCell className="text-xs font-mono font-semibold text-ink-2 dark:text-ink">
                           {tx.type}
                         </TableCell>
-                        <TableCell className="text-xs text-slate-500 dark:text-slate-400">
+                        <TableCell className="text-xs text-ink-2 dark:text-ink-2">
                           {tx.description ?? '—'}
                         </TableCell>
                         <TableCell
-                          className={`text-xs font-semibold ${tx.amountCents >= 0 ? 'text-emerald-600' : 'text-red-600'}`}
+                          className={`text-xs font-semibold ${tx.amountCents >= 0 ? 'text-ok-active' : 'text-critical-active'}`}
                         >
                           {tx.amountCents >= 0 ? '+' : ''}
                           {formatCents(tx.amountCents, 'BRL')}
                         </TableCell>
-                        <TableCell className="text-xs text-slate-500 dark:text-slate-400">
+                        <TableCell className="text-xs text-ink-2 dark:text-ink-2">
                           {formatCents(tx.balanceAfterCents, 'BRL')}
                         </TableCell>
                         <TableCell>
@@ -425,7 +425,7 @@ export default function BillingPage() {
                             {tx.status}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-xs text-slate-400 whitespace-nowrap">
+                        <TableCell className="text-xs text-ink-2 whitespace-nowrap">
                           {new Date(tx.createdAt).toLocaleString('pt-BR')}
                         </TableCell>
                       </TableRow>
@@ -433,7 +433,7 @@ export default function BillingPage() {
                   </tbody>
                 </Table>
                 <div className="flex items-center justify-between p-4 pt-0">
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-ink-2">
                     Página {transactionsState.data.page} de {transactionsState.data.totalPages} ·{' '}
                     {transactionsState.data.total} lançamento(s)
                   </span>

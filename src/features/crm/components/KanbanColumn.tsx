@@ -78,12 +78,12 @@ export const KanbanColumn = React.memo(function KanbanColumn({
             {stagnantCount > 0 && (
               <span
                 title={`${stagnantCount} lead(s) estagnado(s) há mais de 7 dias nesta etapa`}
-                className="inline-flex items-center rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-rose-700 dark:text-rose-400"
+                className="inline-flex items-center rounded-full border border-critical/30 bg-critical/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-critical-active dark:text-critical-active"
               >
                 {stagnantCount}
               </span>
             )}
-            <span className="flex items-center gap-1.5 text-xs font-bold tabular-nums text-ink px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 border border-line/50">
+            <span className="flex items-center gap-1.5 text-xs font-bold tabular-nums text-ink px-2.5 py-0.5 rounded-full bg-surface-subtle dark:bg-surface border border-line/50">
               {leads.length > 0 && (
                 <span className="h-1.5 w-1.5 rounded-full bg-brand shadow-[0_0_6px_var(--color-brand)]" />
               )}

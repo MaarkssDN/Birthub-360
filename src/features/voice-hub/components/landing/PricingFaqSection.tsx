@@ -41,7 +41,7 @@ export function PricingFaqSection(): React.ReactElement {
   return (
     <section
       id="faq"
-      className="py-20 bg-slate-50 dark:bg-midnight border-b border-slate-200 dark:border-slate-800 text-left relative"
+      className="py-20 bg-surface-subtle dark:bg-midnight border-b border-line-strong dark:border-line text-left relative"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mx-auto mb-16 space-y-4 text-center">
@@ -50,11 +50,11 @@ export function PricingFaqSection(): React.ReactElement {
             <span>Perguntas Frequentes</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink-2 dark:text-ink tracking-tight leading-tight">
             Tudo o que você precisa saber sobre o Birth Hub 360°.
           </h2>
 
-          <p className="text-base sm:text-lg text-slate-600 dark:text-white/70 leading-relaxed">
+          <p className="text-base sm:text-lg text-ink-2 dark:text-ink/70 leading-relaxed">
             Respostas diretas sobre governança, integração, custos e implementação do ecossistema.
           </p>
         </div>
@@ -66,7 +66,7 @@ export function PricingFaqSection(): React.ReactElement {
             return (
               <div
                 key={item.question}
-                className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] overflow-hidden shadow-sm transition-all"
+                className="rounded-2xl border border-line-strong dark:border-line bg-surface dark:bg-surface/[0.02] overflow-hidden shadow-sm transition-all"
               >
                 <button
                   type="button"
@@ -74,7 +74,7 @@ export function PricingFaqSection(): React.ReactElement {
                   className="w-full py-5 px-6 flex items-center justify-between text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   aria-expanded={isOpen}
                 >
-                  <span className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
+                  <span className="text-base font-bold text-ink-2 dark:text-ink tracking-tight">
                     {item.question}
                   </span>
                   <ChevronDown
@@ -91,7 +91,7 @@ export function PricingFaqSection(): React.ReactElement {
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.2 }}
-                      className="px-6 pb-6 text-sm text-slate-600 dark:text-white/70 leading-relaxed border-t border-slate-100 dark:border-white/5 pt-4"
+                      className="px-6 pb-6 text-sm text-ink-2 dark:text-ink/70 leading-relaxed border-t border-line-strong dark:border-line pt-4"
                     >
                       {item.answer}
                     </motion.div>

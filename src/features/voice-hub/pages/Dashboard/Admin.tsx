@@ -83,13 +83,13 @@ export default function AdminPage() {
     <div className="space-y-8">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Dashboard Administrativo</h1>
-          <p className="text-slate-500">
+          <h1 className="text-2xl font-bold text-ink-2">Dashboard Administrativo</h1>
+          <p className="text-ink-2">
             Monitoramento de sessões e infraestrutura desta organização
           </p>
         </div>
         {error && (
-          <div className="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-medium border border-yellow-200">
+          <div className="px-3 py-1 bg-warning/15 text-warning-active rounded-full text-xs font-medium border border-warning/30">
             Não foi possível carregar dados do servidor
           </div>
         )}
@@ -118,9 +118,9 @@ export default function AdminPage() {
       </div>
 
       {/* Sessions List */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
-          <h2 className="font-bold text-slate-800">Sessões Recentes</h2>
+      <div className="bg-surface rounded-xl shadow-sm border border-line-strong overflow-hidden">
+        <div className="p-4 border-b border-line-strong bg-surface-subtle flex justify-between items-center">
+          <h2 className="font-bold text-ink-2">Sessões Recentes</h2>
           <button
             type="button"
             onClick={loadSessions}
@@ -131,9 +131,9 @@ export default function AdminPage() {
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-slate-500">Carregando...</div>
+          <div className="p-8 text-center text-ink-2">Carregando...</div>
         ) : error ? (
-          <div className="p-8 text-center text-slate-500">
+          <div className="p-8 text-center text-ink-2">
             Não foi possível carregar as sessões.{' '}
             <button
               type="button"
@@ -144,23 +144,23 @@ export default function AdminPage() {
             </button>
           </div>
         ) : sessions.length === 0 ? (
-          <div className="p-8 text-center text-slate-400">Nenhuma sessão registrada ainda.</div>
+          <div className="p-8 text-center text-ink-2">Nenhuma sessão registrada ainda.</div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-line">
             {sessions.map((s) => (
               <div
                 key={s.id}
-                className="p-4 hover:bg-slate-50 transition-colors flex items-center justify-between"
+                className="p-4 hover:bg-surface-subtle transition-colors flex items-center justify-between"
               >
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-1">
-                    <span className="font-mono text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded">
+                    <span className="font-mono text-xs text-ink-2 bg-surface-subtle px-2 py-0.5 rounded">
                       {s.id}
                     </span>
-                    <span className="text-sm font-bold text-slate-700">{s.agent}</span>
+                    <span className="text-sm font-bold text-ink-2">{s.agent}</span>
                     <StatusBadge status={s.status} />
                   </div>
-                  <p className="text-sm text-slate-600">{s.summary}</p>
+                  <p className="text-sm text-ink-2">{s.summary}</p>
                 </div>
               </div>
             ))}
@@ -180,21 +180,21 @@ interface StatCardProps {
 
 function StatCard({ icon: Icon, label, value, color }: StatCardProps) {
   const colors: Record<string, string> = {
-    blue: 'bg-blue-50 text-brand-ink dark:text-brand',
-    green: 'bg-green-50 text-green-600',
-    red: 'bg-red-50 text-red-600',
-    purple: 'bg-purple-50 text-purple-600',
-    orange: 'bg-orange-50 text-orange-600',
+    blue: 'bg-brand/15 text-brand-ink dark:text-brand',
+    green: 'bg-ok/15 text-ok-active',
+    red: 'bg-critical/15 text-critical-active',
+    purple: 'bg-iris/15 text-iris-active',
+    orange: 'bg-warning/15 text-warning-active',
   };
 
   return (
-    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
+    <div className="bg-surface p-4 rounded-xl border border-line-strong shadow-sm flex items-center gap-4">
       <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${colors[color]}`}>
         <Icon className="h-6 w-6" />
       </div>
       <div>
-        <div className="text-xs text-slate-500 font-medium uppercase tracking-wide">{label}</div>
-        <div className="text-xl font-bold text-slate-900">{value}</div>
+        <div className="text-xs text-ink-2 font-medium uppercase tracking-wide">{label}</div>
+        <div className="text-xl font-bold text-ink-2">{value}</div>
       </div>
     </div>
   );
@@ -203,7 +203,7 @@ function StatCard({ icon: Icon, label, value, color }: StatCardProps) {
 function StatusBadge({ status }: { status: string }) {
   if (status === 'completed')
     return (
-      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">
+      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-ok/15 text-ok-active">
         Concluído
       </span>
     );
@@ -214,7 +214,7 @@ function StatusBadge({ status }: { status: string }) {
       </span>
     );
   return (
-    <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+    <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-surface-subtle text-ink-2">
       {status}
     </span>
   );

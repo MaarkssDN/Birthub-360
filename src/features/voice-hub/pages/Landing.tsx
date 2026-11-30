@@ -16,7 +16,7 @@ import {
 
 export default function LandingPage(): React.ReactElement {
   return (
-    <div className="min-h-screen bg-midnight text-white selection:bg-brand selection:text-midnight flex flex-col font-sans">
+    <div className="min-h-screen bg-midnight text-on-brand selection:bg-brand selection:text-midnight flex flex-col font-sans">
       <LandingNavbar />
 
       <main className="flex-1 flex flex-col">

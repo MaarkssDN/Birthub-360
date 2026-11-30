@@ -229,37 +229,37 @@ export default function OrganizationPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold text-slate-900 mb-6 font-sans">
+      <h1 className="text-2xl font-bold text-ink-2 mb-6 font-sans">
         Configurações da Organização
       </h1>
 
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="flex border-b border-slate-200 overflow-x-auto">
+      <div className="bg-surface rounded-xl shadow-sm border border-line-strong overflow-hidden">
+        <div className="flex border-b border-line-strong overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('branding')}
-            className={`px-6 py-4 text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'branding' ? 'border-b-2 border-brand text-brand' : 'text-slate-500 hover:bg-slate-50'}`}
+            className={`px-6 py-4 text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'branding' ? 'border-b-2 border-brand text-brand' : 'text-ink-2 hover:bg-surface-subtle'}`}
           >
             Marca & White-label
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('video')}
-            className={`px-6 py-4 text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'video' ? 'border-b-2 border-brand text-brand' : 'text-slate-500 hover:bg-slate-50'}`}
+            className={`px-6 py-4 text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'video' ? 'border-b-2 border-brand text-brand' : 'text-ink-2 hover:bg-surface-subtle'}`}
           >
             Vídeo de Boas Vindas
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('team')}
-            className={`px-6 py-4 text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'team' ? 'border-b-2 border-brand text-brand' : 'text-slate-500 hover:bg-slate-50'}`}
+            className={`px-6 py-4 text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'team' ? 'border-b-2 border-brand text-brand' : 'text-ink-2 hover:bg-surface-subtle'}`}
           >
             Equipe & Permissões
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('audit')}
-            className={`px-6 py-4 text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'audit' ? 'border-b-2 border-brand text-brand' : 'text-slate-500 hover:bg-slate-50'}`}
+            className={`px-6 py-4 text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'audit' ? 'border-b-2 border-brand text-brand' : 'text-ink-2 hover:bg-surface-subtle'}`}
           >
             Audit Log
           </button>
@@ -271,7 +271,7 @@ export default function OrganizationPage() {
               <div>
                 <label
                   htmlFor={`${fieldId}-nome`}
-                  className="block text-sm font-medium text-slate-700 mb-2"
+                  className="block text-sm font-medium text-ink-2 mb-2"
                 >
                   Nome da Organização
                 </label>
@@ -289,17 +289,17 @@ export default function OrganizationPage() {
                     value={branding.name}
                     readOnly
                     disabled
-                    className="w-full p-2 border border-slate-300 rounded-lg bg-slate-50 text-slate-500 cursor-not-allowed"
+                    className="w-full p-2 border border-line-strong rounded-lg bg-surface-subtle text-ink-2 cursor-not-allowed"
                   />
                 )}
                 {orgNameStatus === 'error' && (
-                  <p className="text-xs text-red-500 mt-1.5 flex items-center gap-1">
+                  <p className="text-xs text-critical-active mt-1.5 flex items-center gap-1">
                     <AlertTriangle className="h-3 w-3" /> Não foi possível carregar o nome real da
                     organização.
                   </p>
                 )}
                 {orgNameStatus === 'ready' && (
-                  <p className="text-xs text-slate-400 mt-1.5">
+                  <p className="text-xs text-ink-2 mt-1.5">
                     Edição de nome ainda não disponível nesta versão.
                   </p>
                 )}
@@ -307,7 +307,7 @@ export default function OrganizationPage() {
               <div>
                 <label
                   htmlFor={`${fieldId}-cor`}
-                  className="block text-sm font-medium text-slate-700 mb-2"
+                  className="block text-sm font-medium text-ink-2 mb-2"
                 >
                   Cor da Marca
                 </label>
@@ -317,28 +317,28 @@ export default function OrganizationPage() {
                     type="color"
                     value={branding.color}
                     onChange={(e) => setBranding({ ...branding, color: e.target.value })}
-                    className="h-10 w-20 p-1 rounded border border-slate-300 cursor-pointer"
+                    className="h-10 w-20 p-1 rounded border border-line-strong cursor-pointer"
                   />
-                  <span className="font-mono text-slate-500 text-sm bg-slate-100 px-2 py-1 rounded">
+                  <span className="font-mono text-ink-2 text-sm bg-surface-subtle px-2 py-1 rounded">
                     {branding.color}
                   </span>
                 </div>
-                <p className="text-xs text-slate-400 mt-2">
+                <p className="text-xs text-ink-2 mt-2">
                   Escolha uma cor principal da marca. Isso atualizará o tema da plataforma em tempo
                   real.
                 </p>
               </div>
               <div>
-                <span className="block text-sm font-medium text-slate-700 mb-2">Logo</span>
-                <div className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center hover:bg-slate-50 transition-colors cursor-pointer">
-                  <Upload className="h-8 w-8 text-slate-400 mx-auto mb-2" />
-                  <p className="text-sm text-slate-500">Clique para fazer upload (PNG, SVG)</p>
+                <span className="block text-sm font-medium text-ink-2 mb-2">Logo</span>
+                <div className="border-2 border-dashed border-line-strong rounded-lg p-8 text-center hover:bg-surface-subtle transition-colors cursor-pointer">
+                  <Upload className="h-8 w-8 text-ink-2 mx-auto mb-2" />
+                  <p className="text-sm text-ink-2">Clique para fazer upload (PNG, SVG)</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={handleSave}
-                className="flex items-center gap-2 px-4 py-2 bg-brand text-white rounded-lg hover:opacity-90 font-medium transition-opacity"
+                className="flex items-center gap-2 px-4 py-2 bg-brand text-on-brand rounded-lg hover:opacity-90 font-medium transition-opacity"
               >
                 <Save className="h-4 w-4" /> Salvar Alterações
               </button>
@@ -349,15 +349,15 @@ export default function OrganizationPage() {
             <div className="flex flex-col md:flex-row gap-8">
               <div className="flex-1 space-y-6">
                 <div>
-                  <h3 className="font-bold text-slate-800 text-lg mb-2">Vídeo Avatar da Marca</h3>
-                  <p className="text-sm text-slate-600 mb-6">
+                  <h3 className="font-bold text-ink-2 text-lg mb-2">Vídeo Avatar da Marca</h3>
+                  <p className="text-sm text-ink-2 mb-6">
                     Gere um vídeo de boas vindas para ser exibido no chat web usando o modelo Veo.
                     Envie uma foto base e descreva a ação.
                   </p>
                 </div>
 
                 <div>
-                  <span className="block text-sm font-medium text-slate-700 mb-2">
+                  <span className="block text-sm font-medium text-ink-2 mb-2">
                     1. Upload de Imagem Base
                   </span>
                   <input
@@ -377,7 +377,7 @@ export default function OrganizationPage() {
                       }
                     }}
                     onClick={() => fileInputRef.current?.click()}
-                    className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center hover:bg-slate-50 transition-colors cursor-pointer"
+                    className="border-2 border-dashed border-line-strong rounded-lg p-8 text-center hover:bg-surface-subtle transition-colors cursor-pointer"
                   >
                     {selectedImage ? (
                       <div className="relative">
@@ -388,14 +388,14 @@ export default function OrganizationPage() {
                           width={192}
                           height={192}
                         />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 flex items-center justify-center transition-opacity rounded">
-                          <span className="text-white text-sm font-bold">Trocar Imagem</span>
+                        <div className="absolute inset-0 bg-obsidian opacity-0 hover:opacity-100 flex items-center justify-center transition-opacity rounded">
+                          <span className="text-ink text-sm font-bold">Trocar Imagem</span>
                         </div>
                       </div>
                     ) : (
                       <>
-                        <Upload className="h-8 w-8 text-slate-400 mx-auto mb-2" />
-                        <p className="text-sm text-slate-500">
+                        <Upload className="h-8 w-8 text-ink-2 mx-auto mb-2" />
+                        <p className="text-sm text-ink-2">
                           Clique para fazer upload (PNG, JPG)
                         </p>
                       </>
@@ -406,7 +406,7 @@ export default function OrganizationPage() {
                 <div>
                   <label
                     htmlFor={`${fieldId}-video-prompt`}
-                    className="block text-sm font-medium text-slate-700 mb-2"
+                    className="block text-sm font-medium text-ink-2 mb-2"
                   >
                     2. Prompt do Vídeo
                   </label>
@@ -414,12 +414,12 @@ export default function OrganizationPage() {
                     id={`${fieldId}-video-prompt`}
                     value={videoPrompt}
                     onChange={(e) => setVideoPrompt(e.target.value)}
-                    className="w-full p-3 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-brand outline-none resize-none h-24"
+                    className="w-full p-3 border border-line-strong rounded-lg text-sm focus:ring-2 focus:ring-brand outline-none resize-none h-24"
                   />
                 </div>
 
                 {videoError && (
-                  <div className="p-3 bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg">
+                  <div className="p-3 bg-critical/15 border border-critical/30 text-critical-active text-sm rounded-lg">
                     {videoError}
                   </div>
                 )}
@@ -428,7 +428,7 @@ export default function OrganizationPage() {
                   type="button"
                   onClick={handleGenerateVideo}
                   disabled={isGeneratingVideo || !selectedImage || !videoPrompt.trim()}
-                  className="flex items-center justify-center gap-2 px-4 py-2 w-full bg-brand text-white rounded-lg hover:opacity-90 font-medium transition-opacity disabled:opacity-50"
+                  className="flex items-center justify-center gap-2 px-4 py-2 w-full bg-brand text-on-brand rounded-lg hover:opacity-90 font-medium transition-opacity disabled:opacity-50"
                 >
                   {isGeneratingVideo ? (
                     <>
@@ -443,28 +443,28 @@ export default function OrganizationPage() {
                 </button>
               </div>
 
-              <div className="flex-1 border-t md:border-t-0 md:border-l border-slate-200 pt-8 md:pt-0 md:pl-8 flex flex-col">
-                <span className="block text-sm font-medium text-slate-700 mb-4">Resultado</span>
+              <div className="flex-1 border-t md:border-t-0 md:border-l border-line-strong pt-8 md:pt-0 md:pl-8 flex flex-col">
+                <span className="block text-sm font-medium text-ink-2 mb-4">Resultado</span>
 
                 {videoUrl ? (
                   <div className="space-y-4">
                     <video
                       src={videoUrl}
                       controls
-                      className="w-full rounded-lg border border-slate-200"
+                      className="w-full rounded-lg border border-line-strong"
                       autoPlay
                       loop
                     />
                     <a
                       href={videoUrl}
                       download="avatar.mp4"
-                      className="w-full block text-center py-2 border border-slate-300 text-slate-700 font-medium rounded-lg hover:bg-slate-50 transition-colors"
+                      className="w-full block text-center py-2 border border-line-strong text-ink-2 font-medium rounded-lg hover:bg-surface-subtle transition-colors"
                     >
                       Baixar MP4
                     </a>
                   </div>
                 ) : (
-                  <div className="flex-1 border-2 border-dashed border-slate-200 rounded-lg flex items-center justify-center bg-slate-50 text-slate-400">
+                  <div className="flex-1 border-2 border-dashed border-line-strong rounded-lg flex items-center justify-center bg-surface-subtle text-ink-2">
                     {isGeneratingVideo ? (
                       <div className="flex flex-col items-center gap-3">
                         <Loader2 className="h-8 w-8 animate-spin text-brand" />
@@ -485,7 +485,7 @@ export default function OrganizationPage() {
           {activeTab === 'team' && (
             <div>
               <div className="flex justify-between items-center mb-6">
-                <h3 className="font-bold text-slate-800">Membros do Time</h3>
+                <h3 className="font-bold text-ink-2">Membros do Time</h3>
               </div>
               {!isAdmin ? (
                 <EmptyState
@@ -515,14 +515,14 @@ export default function OrganizationPage() {
                   {members.map((m) => (
                     <div
                       key={m.id}
-                      className="flex items-center justify-between p-4 border border-slate-200 rounded-lg"
+                      className="flex items-center justify-between p-4 border border-line-strong rounded-lg"
                     >
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 bg-brand-50 text-brand rounded-full flex items-center justify-center font-bold">
                           {m.email[0]?.toUpperCase()}
                         </div>
                         <div>
-                          <div className="font-bold text-slate-900">{m.email}</div>
+                          <div className="font-bold text-ink-2">{m.email}</div>
                         </div>
                       </div>
                       <div className="flex items-center gap-4">
@@ -540,7 +540,7 @@ export default function OrganizationPage() {
           {activeTab === 'audit' && (
             <div>
               <div className="flex justify-between items-center mb-6">
-                <h3 className="font-bold text-slate-800">Trilha de Auditoria</h3>
+                <h3 className="font-bold text-ink-2">Trilha de Auditoria</h3>
               </div>
               {!isAdmin ? (
                 <EmptyState
@@ -591,20 +591,20 @@ export default function OrganizationPage() {
                         const detailsText = hasDetails ? JSON.stringify(entry.details) : '—';
                         return (
                           <TableRow key={entry.id}>
-                            <TableCell className="font-mono text-xs font-semibold text-slate-800">
+                            <TableCell className="font-mono text-xs font-semibold text-ink-2">
                               {entry.action}
                             </TableCell>
-                            <TableCell className="text-xs text-slate-600">
+                            <TableCell className="text-xs text-ink-2">
                               {entry.actorEmail ?? (
-                                <span className="text-slate-400 italic">removido/anonimizado</span>
+                                <span className="text-ink-2 italic">removido/anonimizado</span>
                               )}
                             </TableCell>
-                            <TableCell className="font-mono text-xs text-slate-500 max-w-xs">
+                            <TableCell className="font-mono text-xs text-ink-2 max-w-xs">
                               <span className="block truncate" title={detailsText}>
                                 {detailsText}
                               </span>
                             </TableCell>
-                            <TableCell className="text-xs text-slate-400 whitespace-nowrap">
+                            <TableCell className="text-xs text-ink-2 whitespace-nowrap">
                               {new Date(entry.timestamp).toLocaleString('pt-BR')}
                             </TableCell>
                           </TableRow>
@@ -613,7 +613,7 @@ export default function OrganizationPage() {
                     </tbody>
                   </Table>
                   <div className="flex items-center justify-between pt-2">
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-ink-2">
                       Página {auditState.data.page} de {auditState.data.totalPages} ·{' '}
                       {auditState.data.total} evento(s)
                     </span>

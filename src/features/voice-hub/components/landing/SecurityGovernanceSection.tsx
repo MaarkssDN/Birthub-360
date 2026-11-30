@@ -45,7 +45,7 @@ export function SecurityGovernanceSection(): React.ReactElement {
   return (
     <section
       id="seguranca"
-      className="py-20 bg-slate-50 dark:bg-midnight border-b border-slate-200 dark:border-slate-800 text-left relative"
+      className="py-20 bg-surface-subtle dark:bg-midnight border-b border-line-strong dark:border-line text-left relative"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mb-16 space-y-4">
@@ -54,11 +54,11 @@ export function SecurityGovernanceSection(): React.ReactElement {
             <span>Blindagem Enterprise</span>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink-2 dark:text-ink tracking-tight leading-tight">
             Segurança, privacidade e governança por padrão de projeto.
           </h2>
 
-          <p className="text-base sm:text-lg text-slate-600 dark:text-white/70 leading-relaxed">
+          <p className="text-base sm:text-lg text-ink-2 dark:text-ink/70 leading-relaxed">
             Desenvolvido para atender aos mais altos requisitos corporativos de compliance e
             segurança da informação.
           </p>
@@ -74,23 +74,23 @@ export function SecurityGovernanceSection(): React.ReactElement {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.35, delay: idx * 0.05 }}
-                className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] p-6 lg:p-7 shadow-sm hover:border-brand/40 transition-all flex flex-col justify-between"
+                className="rounded-2xl border border-line-strong dark:border-line bg-surface dark:bg-surface/[0.02] p-6 lg:p-7 shadow-sm hover:border-brand/40 transition-all flex flex-col justify-between"
               >
                 <div>
                   <div className="w-10 h-10 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-brand mb-4">
                     <Icon className="w-5 h-5" />
                   </div>
 
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight mb-2">
+                  <h3 className="text-lg font-bold text-ink-2 dark:text-ink tracking-tight mb-2">
                     {item.title}
                   </h3>
 
-                  <p className="text-xs text-slate-600 dark:text-white/60 leading-relaxed">
+                  <p className="text-xs text-ink-2 dark:text-ink/60 leading-relaxed">
                     {item.description}
                   </p>
                 </div>
 
-                <div className="mt-4 pt-4 border-t border-slate-100 dark:border-white/5 flex items-center gap-2 text-[11px] font-semibold text-emerald-500">
+                <div className="mt-4 pt-4 border-t border-line-strong dark:border-line flex items-center gap-2 text-[11px] font-semibold text-ok-active">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>Validado pelo Security Gate</span>
                 </div>

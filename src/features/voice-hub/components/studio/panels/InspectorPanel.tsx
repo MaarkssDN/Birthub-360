@@ -45,10 +45,10 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
 
   if (!selectedNode) {
     return (
-      <div className="w-80 bg-[#131520]/80 backdrop-blur-xl border-l border-white/5 flex flex-col h-full shrink-0">
-        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-gray-500">
+      <div className="w-80 bg-neon-card/80 backdrop-blur-xl border-l border-line flex flex-col h-full shrink-0">
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-ink-2">
           <Settings2 className="w-8 h-8 mb-3 opacity-20" />
-          <p className="text-sm font-medium text-gray-400">Selecione um Nó para inspecionar</p>
+          <p className="text-sm font-medium text-ink-2">Selecione um Nó para inspecionar</p>
           <p className="text-xs mt-1">
             Configure parâmetros, variáveis e visualize telemetria em tempo real.
           </p>
@@ -88,38 +88,38 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
   };
 
   return (
-    <div className="w-80 bg-[#131520]/80 backdrop-blur-xl border-l border-white/5 flex flex-col h-full shrink-0 shadow-[-4px_0_15px_-3px_rgba(0,0,0,0.2)]">
+    <div className="w-80 bg-neon-card/80 backdrop-blur-xl border-l border-line flex flex-col h-full shrink-0 shadow-[-4px_0_15px_-3px_rgba(0,0,0,0.2)]">
       {/* Header */}
-      <div className="p-4 border-b border-white/5 bg-transparent shrink-0">
+      <div className="p-4 border-b border-line bg-transparent shrink-0">
         <div className="flex items-center justify-between mb-2">
-          <span className="px-2 py-0.5 rounded-full bg-iris/10 text-[10px] font-bold text-iris uppercase tracking-wider border border-indigo-500/20 shadow-[0_0_10px_rgba(99,102,241,0.1)]">
+          <span className="px-2 py-0.5 rounded-full bg-iris/10 text-[10px] font-bold text-iris uppercase tracking-wider border border-iris/30 shadow-[0_0_10px_rgba(99,102,241,0.1)]">
             {regItem?.category || data.category || 'Node'}
           </span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => toggleFavorite(type)}
-              className={`p-1 rounded hover:bg-white/10 ${isFav ? 'text-amber-400 drop-shadow-[0_0_5px_rgba(251,191,36,0.5)]' : 'text-gray-500 hover:text-gray-400'}`}
+              className={`p-1 rounded hover:bg-surface ${isFav ? 'text-warning-active drop-shadow-[0_0_5px_rgba(251,191,36,0.5)]' : 'text-ink-2 hover:text-ink-2'}`}
               title={isFav ? 'Remover dos Favoritos' : 'Favoritar Nó'}
             >
               ★
             </button>
-            <span className="text-[9px] text-gray-400 font-mono bg-white/5 px-1.5 py-0.5 rounded border border-white/10">
+            <span className="text-[9px] text-ink-2 font-mono bg-surface px-1.5 py-0.5 rounded border border-line">
               {id}
             </span>
           </div>
         </div>
-        <h2 className="text-base font-bold text-gray-200 truncate">{data.label}</h2>
+        <h2 className="text-base font-bold text-ink truncate">{data.label}</h2>
         <div className="flex items-center gap-1.5 mt-1">
-          <span className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]" />
-          <span className="text-[10px] text-gray-400 font-mono">
-            STATE: <span className="text-gray-300">{lifecycle}</span>
+          <span className="w-2 h-2 rounded-full bg-ok-solid shadow-[0_0_8px_rgba(34,197,94,0.5)]" />
+          <span className="text-[10px] text-ink-2 font-mono">
+            STATE: <span className="text-ink">{lifecycle}</span>
           </span>
         </div>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex border-b border-white/5 bg-transparent shrink-0 overflow-x-auto scrollbar-none">
+      <div className="flex border-b border-line bg-transparent shrink-0 overflow-x-auto scrollbar-none">
         {(
           ['general', 'config', 'variables', 'connections', 'analytics', 'documentation'] as const
         ).map((tab) => (
@@ -129,8 +129,8 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
             onClick={() => setActiveTab(tab)}
             className={`pb-2 pt-2.5 px-3 border-b-2 text-[11px] font-bold uppercase tracking-wide transition-colors whitespace-nowrap shrink-0 ${
               activeTab === tab
-                ? 'border-indigo-500 text-iris'
-                : 'border-transparent text-gray-500 hover:text-gray-300'
+                ? 'border-iris/30 text-iris'
+                : 'border-transparent text-ink-2 hover:text-ink'
             }`}
           >
             {tab === 'config' ? 'Setup' : tab}
@@ -151,7 +151,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
             >
               {/* Identity Properties */}
               <div className="space-y-3">
-                <h3 className="text-xs font-bold text-gray-300 flex items-center gap-1.5 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-ink flex items-center gap-1.5 uppercase tracking-wider">
                   <Settings2 className="w-3.5 h-3.5 text-iris" /> General Properties
                 </h3>
 
@@ -159,7 +159,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                   <div>
                     <label
                       htmlFor={labelId}
-                      className="block text-[10px] font-bold text-gray-500 uppercase mb-1"
+                      className="block text-[10px] font-bold text-ink-2 uppercase mb-1"
                     >
                       Node Title
                     </label>
@@ -168,13 +168,13 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                       type="text"
                       value={data.label}
                       onChange={handleLabelChange}
-                      className="w-full text-sm px-3 py-2 bg-white/5 border border-white/10 rounded-lg focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 outline-none transition-all text-gray-200 placeholder-gray-600"
+                      className="w-full text-sm px-3 py-2 bg-surface border border-line rounded-lg focus:border-iris/30 focus:ring-1 focus:ring-iris/50 outline-none transition-all text-ink placeholder-ink-2"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor={descriptionId}
-                      className="block text-[10px] font-bold text-gray-500 uppercase mb-1"
+                      className="block text-[10px] font-bold text-ink-2 uppercase mb-1"
                     >
                       Developer Notes / Description
                     </label>
@@ -182,22 +182,22 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                       id={descriptionId}
                       value={typeof data.description === 'string' ? data.description : ''}
                       onChange={handleDescChange}
-                      className="w-full text-sm px-3 py-2 bg-white/5 border border-white/10 rounded-lg focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 outline-none resize-none h-24 transition-all text-gray-200 placeholder-gray-600"
+                      className="w-full text-sm px-3 py-2 bg-surface border border-line rounded-lg focus:border-iris/30 focus:ring-1 focus:ring-iris/50 outline-none resize-none h-24 transition-all text-ink placeholder-ink-2"
                       placeholder="Ex: Este prompt acolhe o cliente e valida o telefone inicial..."
                     />
                   </div>
                 </div>
               </div>
 
-              <hr className="border-white/10" />
+              <hr className="border-line" />
 
               {/* Node Versioning & Registry Specifications */}
               {regItem && (
-                <div className="space-y-2 text-xs text-gray-400 bg-white/5 p-3 rounded-lg border border-white/10">
-                  <div className="font-bold text-gray-300">SPECIFICATION REGISTRY</div>
+                <div className="space-y-2 text-xs text-ink-2 bg-surface p-3 rounded-lg border border-line">
+                  <div className="font-bold text-ink">SPECIFICATION REGISTRY</div>
                   <div className="flex justify-between">
                     <span>Engine Type:</span>
-                    <span className="font-mono font-medium text-gray-300">{type}</span>
+                    <span className="font-mono font-medium text-ink">{type}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Active Version:</span>
@@ -205,26 +205,26 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                   </div>
                   <div className="flex justify-between">
                     <span>Inputs / Outputs:</span>
-                    <span className="font-mono font-medium text-gray-300">
+                    <span className="font-mono font-medium text-ink">
                       {regItem.inputs} In / {regItem.outputs} Out
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span>Dependency Match:</span>
-                    <span className="text-[10px] bg-iris/10 text-iris px-1 rounded font-semibold border border-indigo-500/20">
+                    <span className="text-[10px] bg-iris/10 text-iris px-1 rounded font-semibold border border-iris/30">
                       {regItem.dependencies[0] || 'none'}
                     </span>
                   </div>
                 </div>
               )}
 
-              <hr className="border-white/10" />
+              <hr className="border-line" />
 
               {/* Delete Action button */}
               <button
                 type="button"
                 onClick={() => deleteNode(id)}
-                className="w-full py-2 px-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border border-red-500/20 shadow-[0_0_10px_rgba(239,68,68,0.1)]"
+                className="w-full py-2 px-3 bg-critical/10 hover:bg-critical/20 text-critical-active rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border border-critical/30 shadow-[0_0_10px_rgba(239,68,68,0.1)]"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Deletar Nó do Canvas
               </button>
@@ -239,23 +239,23 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
               exit={{ opacity: 0 }}
               className="space-y-5"
             >
-              <h3 className="text-xs font-bold text-gray-300 flex items-center gap-1.5 uppercase tracking-wider">
+              <h3 className="text-xs font-bold text-ink flex items-center gap-1.5 uppercase tracking-wider">
                 <Code className="w-3.5 h-3.5 text-iris" /> Setup Configuration
               </h3>
 
               {!data.config || Object.keys(data.config).length === 0 ? (
-                <div className="p-4 bg-white/5 border border-white/10 rounded-lg text-center text-xs text-gray-500 italic">
+                <div className="p-4 bg-surface border border-line rounded-lg text-center text-xs text-ink-2 italic">
                   Este nó não necessita de configurações adicionais.
                 </div>
               ) : (
-                <div className="space-y-4 p-3.5 bg-white/5 border border-white/10 rounded-xl">
+                <div className="space-y-4 p-3.5 bg-surface border border-line rounded-xl">
                   {Object.entries(data.config).map(([key, value]) => {
                     const configFieldId = `config-${id}-${key}`;
                     return (
                       <div key={key} className="space-y-1">
                         <label
                           htmlFor={configFieldId}
-                          className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide"
+                          className="block text-[10px] font-bold text-ink-2 uppercase tracking-wide"
                         >
                           {key.replace(/([A-Z])/g, ' $1').trim()}
                         </label>
@@ -264,7 +264,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                             id={configFieldId}
                             value={String(value)}
                             onChange={(e) => handleConfigChange(key, e.target.value)}
-                            className="w-full text-xs p-2 bg-black/20 border border-white/10 rounded focus:bg-white/10 focus:border-indigo-500/50 outline-none transition-all h-28 font-sans text-gray-200 placeholder-gray-600"
+                            className="w-full text-xs p-2 bg-obsidian border border-line rounded focus:bg-surface focus:border-iris/30 outline-none transition-all h-28 font-sans text-ink placeholder-ink-2"
                           />
                         ) : (
                           <input
@@ -272,7 +272,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                             type="text"
                             value={String(value)}
                             onChange={(e) => handleConfigChange(key, e.target.value)}
-                            className="w-full text-xs px-2.5 py-1.5 bg-black/20 border border-white/10 rounded focus:bg-white/10 focus:border-indigo-500/50 outline-none transition-all font-sans text-gray-200 placeholder-gray-600"
+                            className="w-full text-xs px-2.5 py-1.5 bg-obsidian border border-line rounded focus:bg-surface focus:border-iris/30 outline-none transition-all font-sans text-ink placeholder-ink-2"
                           />
                         )}
                       </div>
@@ -292,13 +292,13 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
               className="space-y-5"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold text-gray-300 flex items-center gap-1.5 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-ink flex items-center gap-1.5 uppercase tracking-wider">
                   <Variable className="w-3.5 h-3.5 text-iris" /> Bound State Variables
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowAddVar(!showAddVar)}
-                  className="text-[10px] font-bold text-iris hover:bg-iris/20 px-1.5 py-0.5 rounded flex items-center gap-0.5 border border-transparent hover:border-indigo-500/30 transition-colors"
+                  className="text-[10px] font-bold text-iris hover:bg-iris/20 px-1.5 py-0.5 rounded flex items-center gap-0.5 border border-transparent hover:border-iris/30 transition-colors"
                 >
                   <Plus className="w-3 h-3" /> ADD
                 </button>
@@ -307,7 +307,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
               {showAddVar && (
                 <form
                   onSubmit={handleAddVariable}
-                  className="p-3 bg-white/5 border border-indigo-500/30 rounded-lg space-y-2"
+                  className="p-3 bg-surface border border-iris/30 rounded-lg space-y-2"
                 >
                   <div>
                     <label
@@ -322,7 +322,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                       placeholder="user_cpf"
                       value={newVarName}
                       onChange={(e) => setNewVarName(e.target.value)}
-                      className="w-full text-xs p-1.5 bg-black/20 border border-white/10 rounded mt-0.5 focus:bg-white/10 outline-none text-gray-200"
+                      className="w-full text-xs p-1.5 bg-obsidian border border-line rounded mt-0.5 focus:bg-surface outline-none text-ink"
                       required
                     />
                   </div>
@@ -339,20 +339,20 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                       placeholder="12345678909"
                       value={newVarVal}
                       onChange={(e) => setNewVarVal(e.target.value)}
-                      className="w-full text-xs p-1.5 bg-black/20 border border-white/10 rounded mt-0.5 focus:bg-white/10 outline-none text-gray-200"
+                      className="w-full text-xs p-1.5 bg-obsidian border border-line rounded mt-0.5 focus:bg-surface outline-none text-ink"
                     />
                   </div>
                   <div className="flex justify-end gap-1.5">
                     <button
                       type="button"
                       onClick={() => setShowAddVar(false)}
-                      className="text-[10px] text-gray-400 hover:text-gray-200"
+                      className="text-[10px] text-ink-2 hover:text-ink"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="text-[10px] bg-iris/90 text-white px-2.5 py-1 rounded shadow-[0_0_10px_rgba(99,102,241,0.3)] border border-indigo-500/50 hover:bg-iris transition-colors"
+                      className="text-[10px] bg-iris text-white px-2.5 py-1 rounded shadow-[0_0_10px_rgba(99,102,241,0.3)] border border-iris/30 hover:bg-iris transition-colors"
                     >
                       Create
                     </button>
@@ -364,15 +364,15 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                 {Object.entries(simulationVariables).map(([k, v]) => (
                   <div
                     key={k}
-                    className="p-2.5 bg-white/5 border border-white/10 rounded-lg flex items-center justify-between hover:border-white/20 hover:bg-white/10 transition-colors"
+                    className="p-2.5 bg-surface border border-line rounded-lg flex items-center justify-between hover:border-line hover:bg-surface transition-colors"
                   >
                     <div className="flex items-center gap-2">
-                      <div className="w-5 h-5 bg-iris/20 rounded flex items-center justify-center text-iris font-mono text-[10px] font-bold border border-indigo-500/30">
+                      <div className="w-5 h-5 bg-iris/20 rounded flex items-center justify-center text-iris font-mono text-[10px] font-bold border border-iris/30">
                         V
                       </div>
                       <div>
-                        <div className="text-xs font-bold text-gray-200">{k}</div>
-                        <div className="text-[10px] text-gray-400 font-mono">
+                        <div className="text-xs font-bold text-ink">{k}</div>
+                        <div className="text-[10px] text-ink-2 font-mono">
                           Value: {String(v)}
                         </div>
                       </div>
@@ -393,13 +393,13 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
             >
               {/* Incoming Connections */}
               <div className="space-y-3">
-                <h3 className="text-xs font-bold text-gray-300 flex items-center gap-1.5 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-ink flex items-center gap-1.5 uppercase tracking-wider">
                   <Link className="w-3.5 h-3.5 text-brand-ink dark:text-brand" /> Incoming Ports
                   (Inputs)
                 </h3>
 
                 {incomingEdges.length === 0 ? (
-                  <div className="text-xs italic text-gray-500 p-2 bg-white/5 rounded border border-white/10 border-dashed">
+                  <div className="text-xs italic text-ink-2 p-2 bg-surface rounded border border-line border-dashed">
                     Nenhum nó conectado na entrada.
                   </div>
                 ) : (
@@ -407,13 +407,13 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                     {incomingEdges.map((edge) => (
                       <div
                         key={edge.id}
-                        className="p-2.5 bg-white/5 border border-white/10 rounded-lg text-xs flex justify-between items-center transition-colors hover:bg-white/10"
+                        className="p-2.5 bg-surface border border-line rounded-lg text-xs flex justify-between items-center transition-colors hover:bg-surface"
                       >
-                        <span className="font-semibold text-gray-300">
+                        <span className="font-semibold text-ink">
                           From Node: {edge.source}
                         </span>
                         {edge.data?.description && (
-                          <span className="text-[10px] bg-brand/20 text-brand-ink dark:text-brand px-1.5 rounded border border-blue-500/30">
+                          <span className="text-[10px] bg-brand/20 text-brand-ink dark:text-brand px-1.5 rounded border border-brand/30">
                             {edge.data.description}
                           </span>
                         )}
@@ -423,16 +423,16 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                 )}
               </div>
 
-              <hr className="border-white/10" />
+              <hr className="border-line" />
 
               {/* Outgoing Connections */}
               <div className="space-y-3">
-                <h3 className="text-xs font-bold text-gray-300 flex items-center gap-1.5 uppercase tracking-wider">
-                  <Link className="w-3.5 h-3.5 text-purple-400" /> Outgoing Ports (Outputs)
+                <h3 className="text-xs font-bold text-ink flex items-center gap-1.5 uppercase tracking-wider">
+                  <Link className="w-3.5 h-3.5 text-iris-active" /> Outgoing Ports (Outputs)
                 </h3>
 
                 {outgoingEdges.length === 0 ? (
-                  <div className="text-xs italic text-gray-500 p-2 bg-white/5 rounded border border-white/10 border-dashed">
+                  <div className="text-xs italic text-ink-2 p-2 bg-surface rounded border border-line border-dashed">
                     Nenhum nó conectado na saída.
                   </div>
                 ) : (
@@ -440,14 +440,14 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                     {outgoingEdges.map((edge) => (
                       <div
                         key={edge.id}
-                        className="p-2.5 bg-white/5 border border-white/10 rounded-lg text-xs space-y-1.5 transition-colors hover:bg-white/10"
+                        className="p-2.5 bg-surface border border-line rounded-lg text-xs space-y-1.5 transition-colors hover:bg-surface"
                       >
                         <div className="flex justify-between items-center">
-                          <span className="font-semibold text-gray-300">
+                          <span className="font-semibold text-ink">
                             To Node: {edge.target}
                           </span>
                           {edge.sourceHandle && (
-                            <span className="text-[9px] font-mono bg-white/10 text-gray-400 px-1 rounded border border-white/10">
+                            <span className="text-[9px] font-mono bg-surface text-ink-2 px-1 rounded border border-line">
                               {edge.sourceHandle}
                             </span>
                           )}
@@ -473,30 +473,30 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
               exit={{ opacity: 0 }}
               className="space-y-5"
             >
-              <h3 className="text-xs font-bold text-gray-300 flex items-center gap-1.5 uppercase tracking-wider">
+              <h3 className="text-xs font-bold text-ink flex items-center gap-1.5 uppercase tracking-wider">
                 <Activity className="w-3.5 h-3.5 text-iris" /> Telemetry & Health
               </h3>
 
               <div className="grid grid-cols-2 gap-2">
-                <div className="bg-white/5 p-3 border border-white/10 rounded-lg">
-                  <div className="text-[9px] font-bold text-gray-500 uppercase">Invocations</div>
-                  <div className="text-lg font-bold text-gray-200 font-mono mt-0.5">
+                <div className="bg-surface p-3 border border-line rounded-lg">
+                  <div className="text-[9px] font-bold text-ink-2 uppercase">Invocations</div>
+                  <div className="text-lg font-bold text-ink font-mono mt-0.5">
                     {(data.metrics?.invocations || 0).toLocaleString()}
                   </div>
                 </div>
-                <div className="bg-white/5 p-3 border border-white/10 rounded-lg">
-                  <div className="text-[9px] font-bold text-gray-500 uppercase">Avg Latency</div>
-                  <div className="text-lg font-bold text-gray-200 font-mono mt-0.5">
+                <div className="bg-surface p-3 border border-line rounded-lg">
+                  <div className="text-[9px] font-bold text-ink-2 uppercase">Avg Latency</div>
+                  <div className="text-lg font-bold text-ink font-mono mt-0.5">
                     {data.metrics?.latencyMs || 0}ms
                   </div>
                 </div>
-                <div className="bg-white/5 p-3 border border-white/10 rounded-lg col-span-2">
-                  <div className="text-[9px] font-bold text-gray-500 uppercase">Error Rate</div>
+                <div className="bg-surface p-3 border border-line rounded-lg col-span-2">
+                  <div className="text-[9px] font-bold text-ink-2 uppercase">Error Rate</div>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-lg font-bold text-green-400 font-mono">
+                    <span className="text-lg font-bold text-ok-active font-mono">
                       {((data.metrics?.errorRate || 0) * 100).toFixed(1)}%
                     </span>
-                    <span className="text-[9px] font-semibold text-green-400 bg-green-500/10 px-1.5 py-0.5 rounded border border-green-500/20 shadow-[0_0_10px_rgba(34,197,94,0.1)]">
+                    <span className="text-[9px] font-semibold text-ok-active bg-ok/10 px-1.5 py-0.5 rounded border border-ok/30 shadow-[0_0_10px_rgba(34,197,94,0.1)]">
                       Healthy
                     </span>
                   </div>
@@ -504,22 +504,22 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
               </div>
 
               {/* Validation Status card */}
-              <div className="p-3 bg-white/5 border border-white/10 rounded-xl space-y-2">
-                <div className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+              <div className="p-3 bg-surface border border-line rounded-xl space-y-2">
+                <div className="text-[10px] font-bold text-ink-2 uppercase tracking-wider">
                   COMPILER STATUS
                 </div>
                 {data.validation?.isValid !== false ? (
-                  <div className="flex items-center gap-2 text-xs font-semibold text-green-400 bg-green-500/10 p-2 border border-green-500/20 rounded-lg shadow-[0_0_10px_rgba(34,197,94,0.1)]">
-                    <span className="w-1.5 h-1.5 bg-green-400 rounded-full shadow-[0_0_5px_rgba(34,197,94,0.5)]" />{' '}
+                  <div className="flex items-center gap-2 text-xs font-semibold text-ok-active bg-ok/10 p-2 border border-ok/30 rounded-lg shadow-[0_0_10px_rgba(34,197,94,0.1)]">
+                    <span className="w-1.5 h-1.5 bg-ok/20 rounded-full shadow-[0_0_5px_rgba(34,197,94,0.5)]" />{' '}
                     No errors found
                   </div>
                 ) : (
-                  <div className="p-2 border border-red-500/20 bg-red-500/10 rounded-lg space-y-1 shadow-[0_0_10px_rgba(239,68,68,0.1)]">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-red-400">
+                  <div className="p-2 border border-critical/30 bg-critical/10 rounded-lg space-y-1 shadow-[0_0_10px_rgba(239,68,68,0.1)]">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-critical-active">
                       <ShieldAlert className="w-3.5 h-3.5" /> Compiler Error
                     </div>
                     {data.validation.errors.map((err, idx) => (
-                      <p key={idx} className="text-[10px] text-red-300 font-medium">
+                      <p key={idx} className="text-[10px] text-critical-active font-medium">
                         {err}
                       </p>
                     ))}
@@ -537,24 +537,24 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
               exit={{ opacity: 0 }}
               className="space-y-4"
             >
-              <h3 className="text-xs font-bold text-gray-300 flex items-center gap-1.5 uppercase tracking-wider">
+              <h3 className="text-xs font-bold text-ink flex items-center gap-1.5 uppercase tracking-wider">
                 <BookOpen className="w-3.5 h-3.5 text-iris" /> Auto-Documentation
               </h3>
 
               {regItem?.documentation ? (
-                <div className="space-y-4 text-xs text-gray-300">
+                <div className="space-y-4 text-xs text-ink">
                   <div>
                     <div className="font-bold text-iris uppercase text-[10px]">
                       Objective & Goal
                     </div>
-                    <p className="mt-1 leading-relaxed bg-white/5 p-2.5 rounded-lg border border-white/10 text-gray-400">
+                    <p className="mt-1 leading-relaxed bg-surface p-2.5 rounded-lg border border-line text-ink-2">
                       {regItem.documentation.goal}
                     </p>
                   </div>
 
                   <div>
                     <div className="font-bold text-iris uppercase text-[10px]">Outputs Desc</div>
-                    <ul className="mt-1 list-disc list-inside space-y-1 pl-1.5 text-gray-400">
+                    <ul className="mt-1 list-disc list-inside space-y-1 pl-1.5 text-ink-2">
                       {regItem.documentation.outputsDesc.map((desc, i) => (
                         <li key={i}>{desc}</li>
                       ))}
@@ -563,7 +563,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
 
                   <div>
                     <div className="font-bold text-iris uppercase text-[10px]">Best Practices</div>
-                    <ul className="mt-1 list-disc list-inside space-y-1 pl-1.5 text-gray-400">
+                    <ul className="mt-1 list-disc list-inside space-y-1 pl-1.5 text-ink-2">
                       {regItem.documentation.bestPractices.map((bp, i) => (
                         <li key={i}>{bp}</li>
                       ))}
@@ -572,7 +572,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
 
                   <div>
                     <div className="font-bold text-iris uppercase text-[10px]">Examples</div>
-                    <ul className="mt-1 list-disc list-inside space-y-1 pl-1.5 text-gray-400">
+                    <ul className="mt-1 list-disc list-inside space-y-1 pl-1.5 text-ink-2">
                       {regItem.documentation.examples.map((ex, i) => (
                         <li key={i}>{ex}</li>
                       ))}
@@ -580,7 +580,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                   </div>
                 </div>
               ) : (
-                <div className="text-xs text-gray-500 italic">
+                <div className="text-xs text-ink-2 italic">
                   Nenhuma documentação registrada para este nó.
                 </div>
               )}

@@ -74,10 +74,10 @@ export default function DevelopersPage() {
     <div className="space-y-8 max-w-5xl">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 font-sans">
+          <h1 className="text-2xl font-bold text-ink-2 font-sans">
             Configurações de Desenvolvedores
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-ink-2 mt-1">
             Gerencie suas credenciais de acesso, integrações e webhooks.
           </p>
         </div>
@@ -85,14 +85,14 @@ export default function DevelopersPage() {
 
       <div className="space-y-8">
         {/* API Keys */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <div className="bg-surface rounded-xl border border-line-strong p-6 shadow-sm">
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h3 className="font-bold text-slate-800 flex items-center gap-2">
+              <h3 className="font-bold text-ink-2 flex items-center gap-2">
                 <Key className="h-5 w-5 text-brand" />
                 API Keys
               </h3>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-ink-2">
                 Chaves para autenticação segura via{' '}
                 <code className="font-mono text-xs">Authorization: Bearer</code>.
               </p>
@@ -104,7 +104,7 @@ export default function DevelopersPage() {
                   setCreateError(null);
                   setShowCreateModal(true);
                 }}
-                className="flex items-center gap-2 px-4 py-2 bg-brand text-white rounded-lg hover:opacity-90 text-sm font-medium transition-opacity"
+                className="flex items-center gap-2 px-4 py-2 bg-brand text-on-brand rounded-lg hover:opacity-90 text-sm font-medium transition-opacity"
               >
                 <Plus className="h-4 w-4" /> Criar Chave
               </button>
@@ -120,8 +120,8 @@ export default function DevelopersPage() {
           ) : (
             <div className="space-y-4">
               {createdKeyReveal && (
-                <div className="p-4 bg-amber-50 border border-amber-300 rounded-lg space-y-3">
-                  <div className="flex items-start gap-2 text-amber-800 text-sm font-semibold">
+                <div className="p-4 bg-warning/15 border border-warning/30 rounded-lg space-y-3">
+                  <div className="flex items-start gap-2 text-warning-active text-sm font-semibold">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>
                       Chave "{createdKeyReveal.name}" criada. Copie agora — por segurança, ela não
@@ -129,17 +129,17 @@ export default function DevelopersPage() {
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 font-mono text-xs bg-white border border-amber-200 rounded px-3 py-2 overflow-x-auto select-all">
+                    <code className="flex-1 font-mono text-xs bg-surface border border-warning/30 rounded px-3 py-2 overflow-x-auto select-all">
                       {createdKeyReveal.key}
                     </code>
                     <button
                       type="button"
                       onClick={() => handleCopy(createdKeyReveal.id, createdKeyReveal.key)}
-                      className="p-2 bg-white border border-amber-200 rounded text-amber-700 hover:border-amber-400 shrink-0"
+                      className="p-2 bg-surface border border-warning/30 rounded text-warning-active hover:border-warning/30 shrink-0"
                       title="Copiar chave"
                     >
                       {copiedId === createdKeyReveal.id ? (
-                        <Check className="h-4 w-4 text-green-600" />
+                        <Check className="h-4 w-4 text-ok-active" />
                       ) : (
                         <Copy className="h-4 w-4" />
                       )}
@@ -154,7 +154,7 @@ export default function DevelopersPage() {
               )}
 
               {revokeError && (
-                <div className="p-3 bg-red-100 border border-red-200 text-red-800 rounded-lg text-sm font-medium flex items-start gap-2">
+                <div className="p-3 bg-critical/15 border border-critical/30 text-critical-active rounded-lg text-sm font-medium flex items-start gap-2">
                   <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>{revokeError}</span>
                 </div>
@@ -177,23 +177,23 @@ export default function DevelopersPage() {
                   }
                 />
               ) : keysState.data.length === 0 ? (
-                <div className="text-center p-8 bg-slate-50 border border-dashed border-slate-200 rounded-lg text-red-900">
+                <div className="text-center p-8 bg-surface-subtle border border-dashed border-line-strong rounded-lg text-critical-active">
                   Nenhuma chave de API configurada. Clique em "Criar Chave" para gerar uma.
                 </div>
               ) : (
                 keysState.data.map((k) => (
                   <div
                     key={k.id}
-                    className="p-4 border border-slate-200 rounded-lg flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-50 hover:border-slate-300 transition-colors"
+                    className="p-4 border border-line-strong rounded-lg flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface-subtle hover:border-line-strong transition-colors"
                   >
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-slate-900 text-sm">{k.name}</span>
+                        <span className="font-bold text-ink-2 text-sm">{k.name}</span>
                         <Badge variant={k.revoked ? 'danger' : 'success'}>
                           {k.revoked ? 'Revogada' : 'Ativa'}
                         </Badge>
                       </div>
-                      <div className="text-red-900 text-xs mt-1.5 font-sans">
+                      <div className="text-critical-active text-xs mt-1.5 font-sans">
                         Criada em {new Date(k.createdAt).toLocaleString('pt-BR')}
                         {' · '}
                         Último uso:{' '}
@@ -212,7 +212,7 @@ export default function DevelopersPage() {
                         type="button"
                         onClick={() => handleRevokeKey(k.id, k.name)}
                         disabled={k.revoked || revokingId === k.id}
-                        className="p-2 hover:bg-red-100 rounded text-red-900 hover:text-red-650 border border-slate-200 hover:border-red-200 bg-white shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                        className="p-2 hover:bg-critical/15 rounded text-critical-active hover:text-critical-active border border-line-strong hover:border-critical/30 bg-surface shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-surface"
                         title={k.revoked ? 'Chave já revogada' : 'Revogar chave de API'}
                       >
                         {k.revoked ? (
@@ -230,14 +230,14 @@ export default function DevelopersPage() {
         </div>
 
         {/* Webhooks */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <div className="bg-surface rounded-xl border border-line-strong p-6 shadow-sm">
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h3 className="font-bold text-slate-800 flex items-center gap-2">
+              <h3 className="font-bold text-ink-2 flex items-center gap-2">
                 <Webhook className="h-5 w-5 text-brand" />
                 Webhooks
               </h3>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-ink-2">
                 Receba notificações de eventos em tempo real no seu servidor.
               </p>
             </div>
@@ -248,7 +248,7 @@ export default function DevelopersPage() {
                   setCreateWebhookError(null);
                   setShowCreateWebhookModal(true);
                 }}
-                className="flex items-center gap-2 px-4 py-2 bg-brand text-white rounded-lg hover:opacity-90 text-sm font-medium transition-opacity"
+                className="flex items-center gap-2 px-4 py-2 bg-brand text-on-brand rounded-lg hover:opacity-90 text-sm font-medium transition-opacity"
               >
                 <Plus className="h-4 w-4" /> Adicionar Endpoint
               </button>
@@ -264,8 +264,8 @@ export default function DevelopersPage() {
           ) : (
             <div className="space-y-4">
               {createdWebhookSecretReveal && (
-                <div className="p-4 bg-amber-50 border border-amber-300 rounded-lg space-y-3">
-                  <div className="flex items-start gap-2 text-amber-800 text-sm font-semibold">
+                <div className="p-4 bg-warning/15 border border-warning/30 rounded-lg space-y-3">
+                  <div className="flex items-start gap-2 text-warning-active text-sm font-semibold">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>
                       Segredo do endpoint "{createdWebhookSecretReveal.url}" gerado. Copie agora —
@@ -274,7 +274,7 @@ export default function DevelopersPage() {
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 font-mono text-xs bg-white border border-amber-200 rounded px-3 py-2 overflow-x-auto select-all">
+                    <code className="flex-1 font-mono text-xs bg-surface border border-warning/30 rounded px-3 py-2 overflow-x-auto select-all">
                       {createdWebhookSecretReveal.secret}
                     </code>
                     <button
@@ -282,11 +282,11 @@ export default function DevelopersPage() {
                       onClick={() =>
                         handleCopy(createdWebhookSecretReveal.id, createdWebhookSecretReveal.secret)
                       }
-                      className="p-2 bg-white border border-amber-200 rounded text-amber-700 hover:border-amber-400 shrink-0"
+                      className="p-2 bg-surface border border-warning/30 rounded text-warning-active hover:border-warning/30 shrink-0"
                       title="Copiar segredo"
                     >
                       {copiedId === createdWebhookSecretReveal.id ? (
-                        <Check className="h-4 w-4 text-green-600" />
+                        <Check className="h-4 w-4 text-ok-active" />
                       ) : (
                         <Copy className="h-4 w-4" />
                       )}
@@ -301,7 +301,7 @@ export default function DevelopersPage() {
               )}
 
               {webhookActionError && (
-                <div className="p-3 bg-red-100 border border-red-200 text-red-800 rounded-lg text-sm font-medium flex items-start gap-2">
+                <div className="p-3 bg-critical/15 border border-critical/30 text-critical-active rounded-lg text-sm font-medium flex items-start gap-2">
                   <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>{webhookActionError}</span>
                 </div>
@@ -335,7 +335,7 @@ export default function DevelopersPage() {
                   }
                 />
               ) : webhooksState.data.length === 0 ? (
-                <div className="text-center p-8 bg-slate-50 border border-dashed border-slate-200 rounded-lg text-red-900">
+                <div className="text-center p-8 bg-surface-subtle border border-dashed border-line-strong rounded-lg text-critical-active">
                   Nenhum endpoint de webhook cadastrado ainda. Clique em "Adicionar Endpoint" para
                   configurar um.
                 </div>
@@ -343,11 +343,11 @@ export default function DevelopersPage() {
                 webhooksState.data.map((w) => (
                   <div
                     key={w.id}
-                    className="p-4 border border-slate-200 rounded-lg flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-50 hover:border-slate-300 transition-colors"
+                    className="p-4 border border-line-strong rounded-lg flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface-subtle hover:border-line-strong transition-colors"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-slate-900 text-sm font-mono break-all">
+                        <span className="font-bold text-ink-2 text-sm font-mono break-all">
                           {w.url}
                         </span>
                         <Badge variant={w.active ? 'success' : 'danger'}>
@@ -361,7 +361,7 @@ export default function DevelopersPage() {
                           </Badge>
                         ))}
                       </div>
-                      <div className="text-red-900 text-xs mt-1.5 font-sans">
+                      <div className="text-critical-active text-xs mt-1.5 font-sans">
                         Criado em {new Date(w.createdAt).toLocaleString('pt-BR')}
                         {' · '}
                         Última entrega:{' '}
@@ -375,7 +375,7 @@ export default function DevelopersPage() {
                         type="button"
                         onClick={() => handleRegenerateWebhookSecret(w.id, w.url)}
                         disabled={regeneratingWebhookId === w.id || deletingWebhookId === w.id}
-                        className="p-2 hover:bg-slate-100 rounded text-red-900 hover:text-slate-700 border border-slate-200 bg-white shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                        className="p-2 hover:bg-surface-subtle rounded text-critical-active hover:text-ink-2 border border-line-strong bg-surface shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-surface"
                         title="Regenerar segredo do webhook"
                       >
                         <RefreshCw
@@ -386,7 +386,7 @@ export default function DevelopersPage() {
                         type="button"
                         onClick={() => handleDeleteWebhook(w.id, w.url)}
                         disabled={deletingWebhookId === w.id || regeneratingWebhookId === w.id}
-                        className="p-2 hover:bg-red-100 rounded text-red-900 hover:text-red-650 border border-slate-200 hover:border-red-200 bg-white shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                        className="p-2 hover:bg-critical/15 rounded text-critical-active hover:text-critical-active border border-line-strong hover:border-critical/30 bg-surface shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-surface"
                         title="Remover endpoint de webhook"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -402,17 +402,17 @@ export default function DevelopersPage() {
 
       {/* Create Key Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
-            <div className="p-6 border-b border-slate-100 flex justify-between items-center">
-              <h3 className="font-bold text-slate-900 flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-elevated/40 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-surface rounded-xl shadow-xl border border-line-strong max-w-md w-full overflow-hidden">
+            <div className="p-6 border-b border-line-strong flex justify-between items-center">
+              <h3 className="font-bold text-ink-2 flex items-center gap-2">
                 <Key className="h-4 w-4 text-brand" />
                 Criar Nova Chave de API
               </h3>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                className="text-red-900 hover:text-slate-600 rounded p-1"
+                className="text-critical-active hover:text-ink-2 rounded p-1"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -422,7 +422,7 @@ export default function DevelopersPage() {
                 <div>
                   <label
                     htmlFor={`${fieldId}-chave-nome`}
-                    className="block text-xs font-bold text-slate-600 uppercase mb-2"
+                    className="block text-xs font-bold text-ink-2 uppercase mb-2"
                   >
                     Identificador da Chave
                   </label>
@@ -432,36 +432,36 @@ export default function DevelopersPage() {
                     value={newKeyName}
                     placeholder="Ex: CI Pipeline, Integração Birth Hub 360, staging"
                     onChange={(e) => setNewKeyName(e.target.value)}
-                    className="w-full p-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent text-sm font-sans"
+                    className="w-full p-2.5 border border-line-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent text-sm font-sans"
                     required
                     disabled={isCreating}
                   />
                 </div>
-                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 text-xs text-slate-500 leading-relaxed">
-                  <span className="font-bold text-slate-700">Nota:</span> a chave completa é exibida
+                <div className="bg-surface-subtle p-3 rounded-lg border border-line-strong text-xs text-ink-2 leading-relaxed">
+                  <span className="font-bold text-ink-2">Nota:</span> a chave completa é exibida
                   apenas uma vez, imediatamente após a criação. Guarde-a em local seguro — ela não
                   poderá ser recuperada depois.
                 </div>
                 {createError && (
-                  <div className="p-3 bg-red-100 border border-red-200 text-red-800 rounded-lg text-sm font-medium flex items-start gap-2">
+                  <div className="p-3 bg-critical/15 border border-critical/30 text-critical-active rounded-lg text-sm font-medium flex items-start gap-2">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>{createError}</span>
                   </div>
                 )}
               </div>
-              <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+              <div className="p-6 bg-surface-subtle border-t border-line-strong flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
                   disabled={isCreating}
-                  className="px-4 py-2 border border-slate-300 rounded-lg hover:bg-slate-100 text-sm font-medium text-slate-600 transition-colors disabled:opacity-50"
+                  className="px-4 py-2 border border-line-strong rounded-lg hover:bg-surface-subtle text-sm font-medium text-ink-2 transition-colors disabled:opacity-50"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isCreating}
-                  className="px-4 py-2 bg-brand text-white rounded-lg hover:opacity-95 text-sm font-medium transition-opacity disabled:opacity-60"
+                  className="px-4 py-2 bg-brand text-on-brand rounded-lg hover:opacity-95 text-sm font-medium transition-opacity disabled:opacity-60"
                 >
                   {isCreating ? 'Gerando...' : 'Gerar Credencial'}
                 </button>
@@ -473,17 +473,17 @@ export default function DevelopersPage() {
 
       {/* Create Webhook Endpoint Modal */}
       {showCreateWebhookModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
-            <div className="p-6 border-b border-slate-100 flex justify-between items-center">
-              <h3 className="font-bold text-slate-900 flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-elevated/40 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-surface rounded-xl shadow-xl border border-line-strong max-w-md w-full overflow-hidden">
+            <div className="p-6 border-b border-line-strong flex justify-between items-center">
+              <h3 className="font-bold text-ink-2 flex items-center gap-2">
                 <Webhook className="h-4 w-4 text-brand" />
                 Adicionar Endpoint de Webhook
               </h3>
               <button
                 type="button"
                 onClick={() => setShowCreateWebhookModal(false)}
-                className="text-red-900 hover:text-slate-600 rounded p-1"
+                className="text-critical-active hover:text-ink-2 rounded p-1"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -493,7 +493,7 @@ export default function DevelopersPage() {
                 <div>
                   <label
                     htmlFor={`${fieldId}-webhook-url`}
-                    className="block text-xs font-bold text-slate-600 uppercase mb-2"
+                    className="block text-xs font-bold text-ink-2 uppercase mb-2"
                   >
                     URL do Endpoint
                   </label>
@@ -503,18 +503,18 @@ export default function DevelopersPage() {
                     value={newWebhookUrl}
                     placeholder="https://seu-servidor.com/webhooks/voice"
                     onChange={(e) => setNewWebhookUrl(e.target.value)}
-                    className="w-full p-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent text-sm font-mono"
+                    className="w-full p-2.5 border border-line-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent text-sm font-mono"
                     required
                     disabled={isCreatingWebhook}
                   />
-                  <p className="text-xs text-red-900 mt-1.5">
+                  <p className="text-xs text-critical-active mt-1.5">
                     Deve ser uma URL pública em HTTPS — não pode apontar para rede interna/privada.
                   </p>
                 </div>
                 <div>
                   <label
                     htmlFor={`${fieldId}-webhook-eventos`}
-                    className="block text-xs font-bold text-slate-600 uppercase mb-2"
+                    className="block text-xs font-bold text-ink-2 uppercase mb-2"
                   >
                     Eventos
                   </label>
@@ -524,40 +524,40 @@ export default function DevelopersPage() {
                     value={newWebhookEvents}
                     placeholder="agent.call.ended ou * para todos os eventos"
                     onChange={(e) => setNewWebhookEvents(e.target.value)}
-                    className="w-full p-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent text-sm font-mono"
+                    className="w-full p-2.5 border border-line-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent text-sm font-mono"
                     required
                     disabled={isCreatingWebhook}
                   />
-                  <p className="text-xs text-red-900 mt-1.5">
+                  <p className="text-xs text-critical-active mt-1.5">
                     Separe múltiplos tipos de evento por vírgula ou espaço (até 20). Use "*" para
                     assinar todos os eventos.
                   </p>
                 </div>
-                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 text-xs text-slate-500 leading-relaxed">
-                  <span className="font-bold text-slate-700">Nota:</span> o segredo de assinatura
+                <div className="bg-surface-subtle p-3 rounded-lg border border-line-strong text-xs text-ink-2 leading-relaxed">
+                  <span className="font-bold text-ink-2">Nota:</span> o segredo de assinatura
                   completo é exibido apenas uma vez, imediatamente após a criação. Guarde-o em local
                   seguro — ele não poderá ser recuperado depois, apenas regenerado.
                 </div>
                 {createWebhookError && (
-                  <div className="p-3 bg-red-100 border border-red-200 text-red-800 rounded-lg text-sm font-medium flex items-start gap-2">
+                  <div className="p-3 bg-critical/15 border border-critical/30 text-critical-active rounded-lg text-sm font-medium flex items-start gap-2">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>{createWebhookError}</span>
                   </div>
                 )}
               </div>
-              <div className="p-6 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+              <div className="p-6 bg-surface-subtle border-t border-line-strong flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setShowCreateWebhookModal(false)}
                   disabled={isCreatingWebhook}
-                  className="px-4 py-2 border border-slate-300 rounded-lg hover:bg-slate-100 text-sm font-medium text-slate-600 transition-colors disabled:opacity-50"
+                  className="px-4 py-2 border border-line-strong rounded-lg hover:bg-surface-subtle text-sm font-medium text-ink-2 transition-colors disabled:opacity-50"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isCreatingWebhook}
-                  className="px-4 py-2 bg-brand text-white rounded-lg hover:opacity-95 text-sm font-medium transition-opacity disabled:opacity-60"
+                  className="px-4 py-2 bg-brand text-on-brand rounded-lg hover:opacity-95 text-sm font-medium transition-opacity disabled:opacity-60"
                 >
                   {isCreatingWebhook ? 'Criando...' : 'Criar Endpoint'}
                 </button>
@@ -569,22 +569,22 @@ export default function DevelopersPage() {
 
       {/* Custom Confirmation Modal */}
       {dialogConfirm && (
-        <div className="fixed inset-0 z-55 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-sm w-full p-6 animate-in fade-in zoom-in-95 duration-200 border border-slate-200">
-            <h3 className="font-bold text-slate-900 text-lg mb-2">{dialogConfirm.title}</h3>
-            <p className="text-sm text-slate-600 mb-6">{dialogConfirm.message}</p>
+        <div className="fixed inset-0 z-55 bg-surface-elevated/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-surface rounded-xl shadow-xl max-w-sm w-full p-6 animate-in fade-in zoom-in-95 duration-200 border border-line-strong">
+            <h3 className="font-bold text-ink-2 text-lg mb-2">{dialogConfirm.title}</h3>
+            <p className="text-sm text-ink-2 mb-6">{dialogConfirm.message}</p>
             <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => setDialogConfirm(null)}
-                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-lg text-sm transition-colors"
+                className="flex-1 py-2.5 bg-surface-subtle hover:bg-surface-subtle text-ink-2 font-bold rounded-lg text-sm transition-colors"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={dialogConfirm.onConfirm}
-                className="flex-1 py-2.5 bg-red-600 text-white font-bold rounded-lg text-sm hover:bg-red-750 transition-colors"
+                className="flex-1 py-2.5 bg-btn-danger text-white font-bold rounded-lg text-sm hover:bg-btn-danger-hover transition-colors"
               >
                 {dialogConfirm.confirmLabel ?? 'Confirmar'}
               </button>

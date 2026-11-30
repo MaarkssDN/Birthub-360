@@ -35,10 +35,10 @@ export default function DesignSystemDocs() {
           <Badge variant="primary">Fase 1.2 — Infraestrutura</Badge>
           <Badge variant="info">Enterprise Standard</Badge>
         </div>
-        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-50 font-sans tracking-tight">
+        <h1 className="text-3xl font-bold text-ink-2 dark:text-ink font-sans tracking-tight">
           Design System & Foundation
         </h1>
-        <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm max-w-3xl">
+        <p className="text-ink-2 dark:text-ink-2 mt-2 text-sm max-w-3xl">
           A fundação técnica do Birth Hub 360 foi consolidada seguindo padrões rígidos de
           reutilização de código, design tokens descentralizados, acessibilidade total e
           consistência de marca.
@@ -54,8 +54,8 @@ export default function DesignSystemDocs() {
         <div className="space-y-6 animate-fade-in">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Card className="space-y-4">
-              <h3 className="font-bold text-slate-900 dark:text-white text-lg">Cores do Sistema</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h3 className="font-bold text-ink-2 dark:text-ink text-lg">Cores do Sistema</h3>
+              <p className="text-xs text-ink-2 dark:text-ink-2">
                 Paleta de cores centralizadas consumidas dinamicamente via tokens Tailwind e CSS
                 custom properties.
               </p>
@@ -82,31 +82,31 @@ export default function DesignSystemDocs() {
             </Card>
 
             <Card className="space-y-4">
-              <h3 className="font-bold text-slate-900 dark:text-white text-lg">
+              <h3 className="font-bold text-ink-2 dark:text-ink text-lg">
                 Espaçamento e Dimensões
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-ink-2 dark:text-ink-2">
                 Padrões de margens, preenchimentos e lacunas para ritmo visual preciso.
               </p>
 
-              <div className="space-y-2.5 font-mono text-xs text-slate-650 dark:text-slate-300">
-                <div className="flex justify-between items-center p-2 bg-slate-50 dark:bg-slate-900/35 rounded-lg border border-slate-150 dark:border-slate-800">
+              <div className="space-y-2.5 font-mono text-xs text-ink-2 dark:text-ink">
+                <div className="flex justify-between items-center p-2 bg-surface-subtle dark:bg-surface-elevated/35 rounded-lg border border-line-strong dark:border-line">
                   <span>spacing.xs</span>
                   <span className="font-bold">4px (0.25rem)</span>
                 </div>
-                <div className="flex justify-between items-center p-2 bg-slate-50 dark:bg-slate-900/35 rounded-lg border border-slate-150 dark:border-slate-800">
+                <div className="flex justify-between items-center p-2 bg-surface-subtle dark:bg-surface-elevated/35 rounded-lg border border-line-strong dark:border-line">
                   <span>spacing.sm</span>
                   <span className="font-bold">8px (0.5rem)</span>
                 </div>
-                <div className="flex justify-between items-center p-2 bg-slate-50 dark:bg-slate-900/35 rounded-lg border border-slate-150 dark:border-slate-800">
+                <div className="flex justify-between items-center p-2 bg-surface-subtle dark:bg-surface-elevated/35 rounded-lg border border-line-strong dark:border-line">
                   <span>spacing.md</span>
                   <span className="font-bold">12px (0.75rem)</span>
                 </div>
-                <div className="flex justify-between items-center p-2 bg-slate-50 dark:bg-slate-900/35 rounded-lg border border-slate-150 dark:border-slate-800">
+                <div className="flex justify-between items-center p-2 bg-surface-subtle dark:bg-surface-elevated/35 rounded-lg border border-line-strong dark:border-line">
                   <span>spacing.lg</span>
                   <span className="font-bold">16px (1.0rem)</span>
                 </div>
-                <div className="flex justify-between items-center p-2 bg-slate-50 dark:bg-slate-900/35 rounded-lg border border-slate-150 dark:border-slate-800">
+                <div className="flex justify-between items-center p-2 bg-surface-subtle dark:bg-surface-elevated/35 rounded-lg border border-line-strong dark:border-line">
                   <span>spacing.xl</span>
                   <span className="font-bold">24px (1.5rem)</span>
                 </div>
@@ -116,8 +116,8 @@ export default function DesignSystemDocs() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Card className="space-y-2">
-              <h4 className="font-bold text-sm text-slate-900 dark:text-white">Bordas & Radius</h4>
-              <p className="text-xs text-slate-400 mb-4">
+              <h4 className="font-bold text-sm text-ink-2 dark:text-ink">Bordas & Radius</h4>
+              <p className="text-xs text-ink-2 mb-4">
                 Arredondamentos padronizados no sistema.
               </p>
               <div className="flex flex-wrap gap-2">
@@ -129,8 +129,8 @@ export default function DesignSystemDocs() {
             </Card>
 
             <Card className="space-y-2">
-              <h4 className="font-bold text-sm text-slate-900 dark:text-white">Transições</h4>
-              <p className="text-xs text-slate-400 mb-4">
+              <h4 className="font-bold text-sm text-ink-2 dark:text-ink">Transições</h4>
+              <p className="text-xs text-ink-2 mb-4">
                 Durações de animações e acelerações (easing).
               </p>
               <div className="flex flex-wrap gap-2">
@@ -141,10 +141,10 @@ export default function DesignSystemDocs() {
             </Card>
 
             <Card className="space-y-2">
-              <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+              <h4 className="font-bold text-sm text-ink-2 dark:text-ink">
                 Acessibilidade WCAG
               </h4>
-              <p className="text-xs text-slate-400 mb-4">
+              <p className="text-xs text-ink-2 mb-4">
                 Garantia de contraste de cores e navegação.
               </p>
               <div className="flex flex-wrap gap-2">
@@ -162,7 +162,7 @@ export default function DesignSystemDocs() {
         <div className="space-y-8 animate-fade-in">
           {/* Section Buttons */}
           <div className="space-y-4">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white border-b pb-2 border-slate-200 dark:border-slate-700">
+            <h3 className="text-lg font-bold text-ink-2 dark:text-ink border-b pb-2 border-line-strong dark:border-line">
               Botões (Button)
             </h3>
             <div className="flex flex-wrap items-center gap-3">
@@ -194,7 +194,7 @@ export default function DesignSystemDocs() {
 
           {/* Section Badges */}
           <div className="space-y-4">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white border-b pb-2 border-slate-200 dark:border-slate-700">
+            <h3 className="text-lg font-bold text-ink-2 dark:text-ink border-b pb-2 border-line-strong dark:border-line">
               Badges & Status
             </h3>
             <div className="flex flex-wrap gap-2.5">
@@ -209,12 +209,12 @@ export default function DesignSystemDocs() {
 
           {/* Section Cards */}
           <div className="space-y-4">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white border-b pb-2 border-slate-200 dark:border-slate-700">
+            <h3 className="text-lg font-bold text-ink-2 dark:text-ink border-b pb-2 border-line-strong dark:border-line">
               Tabelas & Avatares
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-3">
-                <p className="text-xs font-bold text-slate-400 uppercase">
+                <p className="text-xs font-bold text-ink-2 uppercase">
                   Avatares de Usuários / Workspace
                 </p>
                 <div className="flex items-center gap-4">
@@ -222,16 +222,16 @@ export default function DesignSystemDocs() {
                   <Avatar name="Catarina Vendas" size="md" />
                   <Avatar name="Catarina Vendas" size="lg" />
                   <div>
-                    <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    <p className="text-sm font-bold text-ink-2 dark:text-ink">
                       Iniciais Geradas Automaticamente
                     </p>
-                    <p className="text-xs text-slate-400">Padrão com cores sólidas da marca</p>
+                    <p className="text-xs text-ink-2">Padrão com cores sólidas da marca</p>
                   </div>
                 </div>
               </div>
 
               <div className="space-y-3">
-                <p className="text-xs font-bold text-slate-400 uppercase">Alertas</p>
+                <p className="text-xs font-bold text-ink-2 uppercase">Alertas</p>
                 <Alert
                   variant="warning"
                   title="Aviso do Servidor"
@@ -247,10 +247,10 @@ export default function DesignSystemDocs() {
       {activeTab === 'playground' && (
         <div className="space-y-6 animate-fade-in">
           <Card className="space-y-6">
-            <h3 className="font-bold text-slate-900 dark:text-white text-lg">
+            <h3 className="font-bold text-ink-2 dark:text-ink text-lg">
               Teste Interativo de Inputs
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-ink-2">
               Ajuste os valores abaixo para ver as propriedades reativas do design system se
               adaptarem instantaneamente.
             </p>
@@ -279,8 +279,8 @@ export default function DesignSystemDocs() {
                 />
               </div>
 
-              <div className="space-y-6 p-4 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-150 dark:border-slate-800">
-                <h4 className="text-xs font-bold text-slate-500 uppercase">Toggles de Estado</h4>
+              <div className="space-y-6 p-4 bg-surface-subtle dark:bg-surface-elevated/40 rounded-xl border border-line-strong dark:border-line">
+                <h4 className="text-xs font-bold text-ink-2 uppercase">Toggles de Estado</h4>
                 <Switch
                   checked={switchState}
                   onChange={setSwitchState}
@@ -318,12 +318,12 @@ export default function DesignSystemDocs() {
         <Card className="space-y-6 animate-fade-in">
           <div className="flex items-center gap-2 mb-2">
             <Layers className="h-5 w-5 text-brand" />
-            <h3 className="font-bold text-slate-900 dark:text-white text-lg">
+            <h3 className="font-bold text-ink-2 dark:text-ink text-lg">
               Arquitetura Visual e Fundações
             </h3>
           </div>
 
-          <div className="space-y-4 text-sm text-slate-650 dark:text-slate-300 leading-relaxed">
+          <div className="space-y-4 text-sm text-ink-2 dark:text-ink leading-relaxed">
             <p>
               O Birth Hub 360 foi projetado sob os mais modernos conceitos de{' '}
               <strong>Modularização</strong> e <strong>Clean Code</strong>, garantindo que toda nova
@@ -331,31 +331,31 @@ export default function DesignSystemDocs() {
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
-              <div className="p-4 bg-slate-50 dark:bg-slate-900/30 rounded-xl border border-slate-250/50 dark:border-slate-800">
-                <h4 className="font-bold text-slate-900 dark:text-slate-50 text-sm mb-2">
+              <div className="p-4 bg-surface-subtle dark:bg-surface-elevated/30 rounded-xl border border-line-strong dark:border-line">
+                <h4 className="font-bold text-ink-2 dark:text-ink text-sm mb-2">
                   01. Centralização
                 </h4>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-ink-2">
                   Toda mudança de cor de destaque é refletida instantaneamente nos botões, badges,
                   focos de inputs e links de navegação.
                 </p>
               </div>
 
-              <div className="p-4 bg-slate-50 dark:bg-slate-900/30 rounded-xl border border-slate-250/50 dark:border-slate-800">
-                <h4 className="font-bold text-slate-900 dark:text-slate-50 text-sm mb-2">
+              <div className="p-4 bg-surface-subtle dark:bg-surface-elevated/30 rounded-xl border border-line-strong dark:border-line">
+                <h4 className="font-bold text-ink-2 dark:text-ink text-sm mb-2">
                   02. Theme-First
                 </h4>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-ink-2">
                   O motor de temas Light / Dark / System opera nativamente injetando a classe CSS{' '}
                   <code>.dark</code> na raiz do HTML para compatibilidade absoluta com iFrames.
                 </p>
               </div>
 
-              <div className="p-4 bg-slate-50 dark:bg-slate-900/30 rounded-xl border border-slate-250/50 dark:border-slate-800">
-                <h4 className="font-bold text-slate-900 dark:text-slate-50 text-sm mb-2">
+              <div className="p-4 bg-surface-subtle dark:bg-surface-elevated/30 rounded-xl border border-line-strong dark:border-line">
+                <h4 className="font-bold text-ink-2 dark:text-ink text-sm mb-2">
                   03. Performance
                 </h4>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-ink-2">
                   Componentes divididos em blocos isolados com hooks de controle e controle estrito
                   de renderizações em cascata.
                 </p>
@@ -370,19 +370,19 @@ export default function DesignSystemDocs() {
 
 function ColorRow({ name, hex, desc }: { name: string; hex: string; desc: string }) {
   return (
-    <div className="flex items-center justify-between gap-4 p-2.5 hover:bg-slate-50 dark:hover:bg-slate-900/20 rounded-lg transition-colors border border-transparent hover:border-slate-100">
+    <div className="flex items-center justify-between gap-4 p-2.5 hover:bg-surface-subtle dark:hover:bg-surface-elevated/20 rounded-lg transition-colors border border-transparent hover:border-line-strong">
       <div className="flex items-center gap-3">
         <div
-          className="h-8 w-8 rounded-lg border border-slate-200 shadow-xs"
+          className="h-8 w-8 rounded-lg border border-line-strong shadow-xs"
           style={{ backgroundColor: name.startsWith('var') ? name : hex }}
         />
         <div className="text-left">
-          <p className="text-xs font-bold text-slate-800 dark:text-slate-200">{name}</p>
-          <p className="text-[10px] text-slate-400 dark:text-slate-500">{desc}</p>
+          <p className="text-xs font-bold text-ink-2 dark:text-ink">{name}</p>
+          <p className="text-[10px] text-ink-2 dark:text-ink-2">{desc}</p>
         </div>
       </div>
       <div className="flex items-center gap-1">
-        <span className="text-[10px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-1.5 py-0.5 rounded uppercase">
+        <span className="text-[10px] font-mono text-ink-2 bg-surface-subtle dark:bg-surface-elevated border border-line-strong dark:border-line px-1.5 py-0.5 rounded uppercase">
           {hex}
         </span>
       </div>

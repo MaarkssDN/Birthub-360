@@ -13,7 +13,7 @@ import {
 // platform's own default brand color AND for a non-default tenant color, per the Onda 3 minimum
 // test requirement ("contraste validado para pelo menos uma cor de marca de tenant não-padrão,
 // além da padrão") — and specifically for a pastel color, the case that breaks a naive
-// `text-white on bg-brand` assumption.
+// `text-ink on bg-brand` assumption.
 const DEFAULT_BRAND = '#ff5618'; // Atlas orange — the platform default.
 const NON_DEFAULT_TENANT_BRAND = '#fef08a'; // a very light pastel yellow a tenant might choose.
 const MID_TENANT_BRAND = '#7c3aed'; // "Roxo Imperial" — one of the CommandPalette quick presets.

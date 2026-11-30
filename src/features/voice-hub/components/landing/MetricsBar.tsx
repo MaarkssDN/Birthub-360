@@ -15,16 +15,16 @@ const METRICS: MetricItem[] = [
 
 export function MetricsBar(): React.ReactElement {
   return (
-    <section className="py-10 bg-midnight/90 border-b border-white/5 text-left">
+    <section className="py-10 bg-midnight/90 border-b border-line text-left">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
           {METRICS.map((metric) => (
             <div key={metric.label} className="space-y-1">
-              <div className="text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-brand to-amber-300">
+              <div className="text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-brand to-warning">
                 {metric.value}
               </div>
-              <div className="text-sm font-semibold text-white/90">{metric.label}</div>
-              <div className="text-xs text-white/50">{metric.detail}</div>
+              <div className="text-sm font-semibold text-ink/90">{metric.label}</div>
+              <div className="text-xs text-ink/50">{metric.detail}</div>
             </div>
           ))}
         </div>

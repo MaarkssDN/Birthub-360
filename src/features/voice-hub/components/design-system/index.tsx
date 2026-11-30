@@ -65,7 +65,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   // `--brand-color` is tenant-controlled (see brandColor.controller.ts / useSessionStore) so
-  // `text-white` on the solid `bg-brand` fill can fail WCAG contrast for a light tenant color.
+  // `text-ink` on the solid `bg-brand` fill can fail WCAG contrast for a light tenant color.
   // getAccessibleTextOnBrand mathematically guarantees >=~4.58:1 regardless of the chosen hue.
   const brandColor = useSessionStore((state: any) => state.brandColor);
   const accessibleBrandText = getAccessibleTextOnBrand(brandColor);
@@ -76,14 +76,14 @@ export function Button({
   const variants = {
     primary: 'bg-brand hover:opacity-95 shadow-sm hover:shadow-md',
     secondary:
-      'bg-slate-100 text-slate-800 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600',
+      'bg-surface-subtle text-ink-2 hover:bg-surface-subtle dark:bg-surface-interactive dark:text-ink dark:hover:bg-surface-subtle',
     outline:
-      'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/60',
+      'border border-line-strong bg-surface text-ink-2 hover:bg-surface-subtle hover:border-line-strong shadow-none dark:border-line dark:bg-surface-2 dark:text-ink dark:hover:bg-surface-interactive/60',
     danger:
-      'bg-red-600 text-white hover:bg-red-700 shadow-sm dark:bg-red-700 dark:hover:bg-red-800',
-    ghost: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/80',
+      'bg-btn-danger text-white hover:bg-btn-danger-hover shadow-sm dark:bg-btn-danger-hover dark:hover:bg-critical/10',
+    ghost: 'text-ink-2 hover:bg-surface-subtle dark:text-ink dark:hover:bg-surface-2/80',
     success:
-      'bg-green-600 text-white hover:bg-green-700 shadow-sm dark:bg-green-700 dark:hover:bg-green-800',
+      'bg-ok-solid text-white hover:bg-ok-solid shadow-sm dark:bg-ok-solid dark:hover:bg-ok/10',
   };
 
   const sizes = {
@@ -145,7 +145,7 @@ export function Input({ label, error, helperText, className = '', id, ...props }
       {label && (
         <label
           htmlFor={inputId}
-          className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider"
+          className="block text-xs font-bold text-ink-2 dark:text-ink-2 uppercase tracking-wider"
         >
           {label}
         </label>
@@ -154,18 +154,18 @@ export function Input({ label, error, helperText, className = '', id, ...props }
         id={inputId}
         aria-invalid={!!error || undefined}
         aria-describedby={errorId ?? helperId}
-        className={`w-full px-3.5 py-2.5 border rounded-lg text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 dark:focus:ring-brand ${
-          error ? 'border-red-350 focus:ring-red-500 dark:border-red-550' : 'border-slate-300'
+        className={`w-full px-3.5 py-2.5 border rounded-lg text-sm bg-surface text-ink-2 placeholder:text-ink-2 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all shadow-xs dark:bg-surface-2 dark:text-ink dark:border-line dark:focus:ring-brand ${
+          error ? 'border-critical/30 focus:ring-critical dark:border-critical/30' : 'border-line-strong'
         } ${className}`}
         {...props}
       />
       {error && (
-        <p id={errorId} className="text-xs text-red-650 dark:text-red-400 font-medium">
+        <p id={errorId} className="text-xs text-critical-active dark:text-critical-active font-medium">
           {error}
         </p>
       )}
       {!error && helperText && (
-        <p id={helperId} className="text-xs text-slate-500 dark:text-slate-400">
+        <p id={helperId} className="text-xs text-ink-2 dark:text-ink-2">
           {helperText}
         </p>
       )}
@@ -197,7 +197,7 @@ export function Textarea({
       {label && (
         <label
           htmlFor={textareaId}
-          className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider"
+          className="block text-xs font-bold text-ink-2 dark:text-ink-2 uppercase tracking-wider"
         >
           {label}
         </label>
@@ -206,18 +206,18 @@ export function Textarea({
         id={textareaId}
         aria-invalid={!!error || undefined}
         aria-describedby={errorId ?? helperId}
-        className={`w-full p-3.5 border rounded-lg text-sm bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 dark:focus:ring-brand ${
-          error ? 'border-red-350 focus:ring-red-500 dark:border-red-550' : 'border-slate-300'
+        className={`w-full p-3.5 border rounded-lg text-sm bg-surface text-ink-2 placeholder:text-ink-2 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all shadow-xs dark:bg-surface-2 dark:text-ink dark:border-line dark:focus:ring-brand ${
+          error ? 'border-critical/30 focus:ring-critical dark:border-critical/30' : 'border-line-strong'
         } ${className}`}
         {...props}
       />
       {error && (
-        <p id={errorId} className="text-xs text-red-650 dark:text-red-400 font-medium">
+        <p id={errorId} className="text-xs text-critical-active dark:text-critical-active font-medium">
           {error}
         </p>
       )}
       {!error && helperText && (
-        <p id={helperId} className="text-xs text-slate-500 dark:text-slate-400">
+        <p id={helperId} className="text-xs text-ink-2 dark:text-ink-2">
           {helperText}
         </p>
       )}
@@ -241,10 +241,10 @@ export function Checkbox({ label, className = '', ...props }: CheckboxProps) {
     <label className={`flex items-start gap-2.5 cursor-pointer select-none text-left ${className}`}>
       <input
         type="checkbox"
-        className="mt-0.5 h-4 w-4 text-brand rounded border-slate-300 focus:ring-brand accent-brand transition-all dark:border-slate-700 dark:bg-slate-800"
+        className="mt-0.5 h-4 w-4 text-brand rounded border-line-strong focus:ring-brand accent-brand transition-all dark:border-line dark:bg-surface-2"
         {...props}
       />
-      <span className="text-sm font-semibold text-slate-700 dark:text-slate-300 leading-tight">
+      <span className="text-sm font-semibold text-ink-2 dark:text-ink leading-tight">
         {label}
       </span>
     </label>
@@ -270,12 +270,12 @@ export function Switch({ checked, onChange, label, description }: SwitchProps) {
       {(label || description) && (
         <div className="flex flex-col">
           {label && (
-            <span id={labelId} className="text-sm font-bold text-slate-800 dark:text-slate-200">
+            <span id={labelId} className="text-sm font-bold text-ink-2 dark:text-ink">
               {label}
             </span>
           )}
           {description && (
-            <span id={descId} className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <span id={descId} className="text-xs text-ink-2 dark:text-ink-2 mt-0.5">
               {description}
             </span>
           )}
@@ -290,11 +290,11 @@ export function Switch({ checked, onChange, label, description }: SwitchProps) {
         aria-describedby={descId}
         onClick={() => onChange(!checked)}
         className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${
-          checked ? 'bg-brand' : 'bg-slate-200 dark:bg-slate-700'
+          checked ? 'bg-brand' : 'bg-surface-subtle dark:bg-surface-interactive'
         }`}
       >
         <span
-          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white dark:bg-slate-100 shadow-md ring-0 transition duration-200 ease-in-out ${
+          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface dark:bg-surface-subtle shadow-md ring-0 transition duration-200 ease-in-out ${
             checked ? 'translate-x-5' : 'translate-x-0'
           }`}
         />
@@ -325,7 +325,7 @@ export function Select({ label, error, options, className = '', id, ...props }: 
       {label && (
         <label
           htmlFor={selectId}
-          className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider"
+          className="block text-xs font-bold text-ink-2 dark:text-ink-2 uppercase tracking-wider"
         >
           {label}
         </label>
@@ -335,8 +335,8 @@ export function Select({ label, error, options, className = '', id, ...props }: 
           id={selectId}
           aria-invalid={!!error || undefined}
           aria-describedby={errorId}
-          className={`w-full px-3.5 py-2.5 pr-10 border rounded-lg text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all shadow-xs appearance-none dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 ${
-            error ? 'border-red-300 focus:ring-red-500' : 'border-slate-300'
+          className={`w-full px-3.5 py-2.5 pr-10 border rounded-lg text-sm bg-surface text-ink-2 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition-all shadow-xs appearance-none dark:bg-surface-2 dark:text-ink dark:border-line ${
+            error ? 'border-critical/30 focus:ring-critical' : 'border-line-strong'
           } ${className}`}
           {...props}
         >
@@ -348,11 +348,11 @@ export function Select({ label, error, options, className = '', id, ...props }: 
         </select>
         <ChevronDown
           aria-hidden="true"
-          className="absolute right-3 top-3 h-4 w-4 text-slate-400 dark:text-slate-500 pointer-events-none"
+          className="absolute right-3 top-3 h-4 w-4 text-ink-2 dark:text-ink-2 pointer-events-none"
         />
       </div>
       {error && (
-        <p id={errorId} className="text-xs text-red-650 dark:text-red-400 font-medium">
+        <p id={errorId} className="text-xs text-critical-active dark:text-critical-active font-medium">
           {error}
         </p>
       )}
@@ -372,7 +372,7 @@ interface BadgeProps {
 export function Badge({ children, variant = 'primary', className = '' }: BadgeProps) {
   // `bg-brand-50`/`dark:bg-brand-900/40` are light/dark *tints* of the tenant's brand color, so
   // `text-brand` at full saturation on top of them can fail contrast for a light tenant color the
-  // same way `text-white` on a solid `bg-brand` fill can (see tokens.ts). Compute a same-hue,
+  // same way `text-ink` on a solid `bg-brand` fill can (see tokens.ts). Compute a same-hue,
   // contrast-safe variant for each surface instead of assuming the raw brand color always works.
   const brandColor = useSessionStore((state: any) => state.brandColor);
   const brandTextOnLight = getAccessibleBrandForeground(brandColor, colors.light.surface);
@@ -381,14 +381,14 @@ export function Badge({ children, variant = 'primary', className = '' }: BadgePr
   const styles = {
     primary: 'bg-brand-50 border-brand-100 dark:bg-brand-900/40 dark:border-brand-800/40',
     secondary:
-      'bg-slate-100 text-slate-750 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+      'bg-surface-subtle text-ink-2 border-line-strong dark:bg-surface-2 dark:text-ink dark:border-line',
     success:
-      'bg-green-50 text-green-700 border-green-200 dark:bg-green-950/40 dark:text-green-300 dark:border-green-900/40',
+      'bg-ok/15 text-ok-active border-ok/30 dark:bg-ok/40 dark:text-ok-active dark:border-ok/30',
     warning:
-      'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/40',
+      'bg-warning/15 text-warning-active border-warning/30 dark:bg-warning/40 dark:text-warning-active dark:border-warning/30',
     danger:
-      'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/40',
-    info: 'bg-blue-50 text-brand-ink dark:text-brand border-blue-200 dark:bg-blue-950/40 dark:text-brand-ink dark:text-brand dark:border-blue-900/40',
+      'bg-critical/15 text-critical-active border-critical/30 dark:bg-critical/40 dark:text-critical-active dark:border-critical/30',
+    info: 'bg-brand/15 text-brand-ink dark:text-brand border-brand/30 dark:bg-brand/40 dark:text-brand-ink dark:text-brand dark:border-brand/30',
   };
 
   return (
@@ -442,13 +442,13 @@ export function Card({ children, className = '', onClick, hoverable = false }: C
       onKeyDown={handleKeyDown}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      className={`bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm transition-all duration-200 ${
+      className={`bg-surface dark:bg-surface-2 rounded-xl border border-line-strong dark:border-line p-6 shadow-sm transition-all duration-200 ${
         onClick
           ? 'focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 dark:focus:ring-offset-slate-900'
           : ''
       } ${
         onClick || hoverable
-          ? 'cursor-pointer hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-md'
+          ? 'cursor-pointer hover:border-line-strong dark:hover:border-line hover:shadow-md'
           : ''
       } ${className}`}
     >
@@ -461,7 +461,7 @@ export function Card({ children, className = '', onClick, hoverable = false }: C
 // 7. SKELETON LOADER
 // ============================================================================
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse bg-slate-200 dark:bg-slate-700 rounded-md ${className}`} />;
+  return <div className={`animate-pulse bg-surface-subtle dark:bg-surface-interactive rounded-md ${className}`} />;
 }
 
 // ============================================================================
@@ -476,14 +476,14 @@ interface EmptyStateProps {
 
 export function EmptyState({ title, description, icon, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center p-12 text-center bg-slate-50 dark:bg-slate-800/30 border border-dashed border-slate-250 dark:border-slate-700 rounded-xl max-w-lg mx-auto">
+    <div className="flex flex-col items-center justify-center p-12 text-center bg-surface-subtle dark:bg-surface-2/30 border border-dashed border-line-strong dark:border-line rounded-xl max-w-lg mx-auto">
       {icon && (
-        <div className="p-4 bg-white dark:bg-slate-800 rounded-full border border-slate-100 dark:border-slate-700 shadow-sm mb-4 text-slate-400 dark:text-slate-500">
+        <div className="p-4 bg-surface dark:bg-surface-2 rounded-full border border-line-strong dark:border-line shadow-sm mb-4 text-ink-2 dark:text-ink-2">
           {icon}
         </div>
       )}
-      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{title}</h3>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed max-w-xs mx-auto">
+      <h3 className="text-base font-bold text-ink-2 dark:text-ink">{title}</h3>
+      <p className="text-sm text-ink-2 dark:text-ink-2 mt-2 leading-relaxed max-w-xs mx-auto">
         {description}
       </p>
       {action && <div className="mt-6">{action}</div>}
@@ -502,9 +502,9 @@ interface AlertProps {
 
 export function Alert({ title, description, variant = 'info' }: AlertProps) {
   const icons = {
-    success: <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />,
-    warning: <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />,
-    danger: <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />,
+    success: <CheckCircle className="h-5 w-5 text-ok-active dark:text-ok-active" />,
+    warning: <AlertTriangle className="h-5 w-5 text-warning-active dark:text-warning-active" />,
+    danger: <AlertCircle className="h-5 w-5 text-critical-active dark:text-critical-active" />,
     info: (
       <Info className="h-5 w-5 text-brand-ink dark:text-brand dark:text-brand-ink dark:text-brand" />
     ),
@@ -512,12 +512,12 @@ export function Alert({ title, description, variant = 'info' }: AlertProps) {
 
   const styles = {
     success:
-      'bg-green-50 border-green-200 text-green-800 dark:bg-green-950/20 dark:border-green-900/30 dark:text-green-300',
+      'bg-ok/15 border-ok/30 text-ok-active dark:bg-ok/20 dark:border-ok/30 dark:text-ok-active',
     warning:
-      'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/20 dark:border-amber-900/30 dark:text-amber-300',
+      'bg-warning/15 border-warning/30 text-warning-active dark:bg-warning/20 dark:border-warning/30 dark:text-warning-active',
     danger:
-      'bg-red-50 border-red-200 text-red-800 dark:bg-red-950/20 dark:border-red-900/30 dark:text-red-300',
-    info: 'bg-blue-50 border-blue-200 text-brand-ink dark:text-brand dark:bg-blue-950/20 dark:border-blue-900/30 dark:text-brand-ink dark:text-brand',
+      'bg-critical/15 border-critical/30 text-critical-active dark:bg-critical/20 dark:border-critical/30 dark:text-critical-active',
+    info: 'bg-brand/15 border-brand/30 text-brand-ink dark:text-brand dark:bg-brand/20 dark:border-brand/30 dark:text-brand-ink dark:text-brand',
   };
 
   return (
@@ -526,8 +526,8 @@ export function Alert({ title, description, variant = 'info' }: AlertProps) {
     >
       <div className="shrink-0 mt-0.5">{icons[variant]}</div>
       <div className="flex-1 space-y-1">
-        <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h4>
-        {description && <p className="text-xs text-slate-700 dark:text-slate-300">{description}</p>}
+        <h4 className="text-sm font-bold text-ink-2 dark:text-ink">{title}</h4>
+        {description && <p className="text-xs text-ink-2 dark:text-ink">{description}</p>}
       </div>
     </div>
   );
@@ -550,7 +550,7 @@ export function Spinner({
   };
   return (
     <div
-      className={`animate-spin rounded-full border-slate-200 border-t-brand dark:border-slate-700 dark:border-t-brand ${sizes[size]} ${className}`}
+      className={`animate-spin rounded-full border-line-strong border-t-brand dark:border-line dark:border-t-brand ${sizes[size]} ${className}`}
     />
   );
 }
@@ -562,7 +562,7 @@ export function Progress({ value, className = '' }: { value: number; className?:
   const clampedValue = Math.min(100, Math.max(0, value));
   return (
     <div
-      className={`w-full bg-slate-100 dark:bg-slate-750 rounded-full h-2.5 overflow-hidden ${className}`}
+      className={`w-full bg-surface-subtle dark:bg-surface-interactive rounded-full h-2.5 overflow-hidden ${className}`}
     >
       <div
         className="bg-brand h-2.5 rounded-full transition-all duration-350 ease-out"
@@ -672,7 +672,7 @@ export function Tabs({
   return (
     <div
       role="tablist"
-      className={`flex border-b border-slate-200 dark:border-slate-700 overflow-x-auto scrollbar-hide gap-1 ${className}`}
+      className={`flex border-b border-line-strong dark:border-line overflow-x-auto scrollbar-hide gap-1 ${className}`}
     >
       {tabs.map((tab, index) => {
         const isSelected = tab.id === activeTab;
@@ -697,7 +697,7 @@ export function Tabs({
             className={`flex items-center gap-2 px-5 py-3.5 text-sm font-bold transition-all relative whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 rounded-t-md ${
               isSelected
                 ? 'text-[var(--brand-fg-light)] dark:text-[var(--brand-fg-dark)]'
-                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-250'
+                : 'text-ink-2 hover:text-ink-2 dark:text-ink-2 dark:hover:text-ink'
             }`}
           >
             {tab.icon && (
@@ -732,20 +732,20 @@ interface BreadcrumbItem {
 
 export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
   return (
-    <nav className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-450 mb-4 select-none">
+    <nav className="flex items-center gap-1.5 text-xs font-semibold text-ink-2 dark:text-ink-2 mb-4 select-none">
       {items.map((item, idx) => (
         <React.Fragment key={idx}>
-          {idx > 0 && <ChevronRight className="h-3.5 w-3.5 text-slate-350 dark:text-slate-600" />}
+          {idx > 0 && <ChevronRight className="h-3.5 w-3.5 text-ink-2 dark:text-ink-2" />}
           {item.onClick ? (
             <button
               type="button"
               onClick={item.onClick}
-              className="hover:text-slate-900 dark:hover:text-slate-200 transition-colors"
+              className="hover:text-ink-2 dark:hover:text-ink transition-colors"
             >
               {item.label}
             </button>
           ) : (
-            <span className="text-slate-800 dark:text-slate-200 font-bold">{item.label}</span>
+            <span className="text-ink-2 dark:text-ink font-bold">{item.label}</span>
           )}
         </React.Fragment>
       ))}
@@ -765,7 +765,7 @@ export function Table({
 }) {
   return (
     <div
-      className={`w-full overflow-x-auto border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-850 shadow-sm ${className}`}
+      className={`w-full overflow-x-auto border border-line-strong dark:border-line rounded-xl bg-surface dark:bg-surface-2 shadow-sm ${className}`}
     >
       <table className="w-full text-sm text-left border-collapse">{children}</table>
     </div>
@@ -781,7 +781,7 @@ export function TableHead({
 }) {
   return (
     <thead
-      className={`bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-750 text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider ${className}`}
+      className={`bg-surface-subtle dark:bg-surface-2/40 border-b border-line-strong dark:border-line text-xs text-ink-2 dark:text-ink-2 font-bold uppercase tracking-wider ${className}`}
     >
       {children}
     </thead>
@@ -806,7 +806,7 @@ export function TableRow({ children, className = '', onClick }: TableRowProps) {
         }
       }}
       onClick={onClick}
-      className={`border-b last:border-0 border-slate-150 dark:border-slate-750 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors ${
+      className={`border-b last:border-0 border-line-strong dark:border-line hover:bg-surface-subtle/50 dark:hover:bg-surface-2/20 transition-colors ${
         onClick ? 'cursor-pointer' : ''
       } ${className}`}
     >
@@ -826,13 +826,13 @@ export function TableCell({
 }) {
   if (isHeader) {
     return (
-      <th className={`px-6 py-4 font-bold text-slate-600 dark:text-slate-400 ${className}`}>
+      <th className={`px-6 py-4 font-bold text-ink-2 dark:text-ink-2 ${className}`}>
         {children}
       </th>
     );
   }
   return (
-    <td className={`px-6 py-4 text-slate-750 dark:text-slate-300 font-medium ${className}`}>
+    <td className={`px-6 py-4 text-ink-2 dark:text-ink font-medium ${className}`}>
       {children}
     </td>
   );
@@ -907,7 +907,7 @@ export function Modal({ isOpen, onClose, title, children, footer }: ModalProps) 
             exit={{ opacity: 0 }}
             transition={reduceMotion ? { duration: 0 } : undefined}
             onClick={onClose}
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-surface-elevated/40 backdrop-blur-xs"
           />
 
           {/* Container */}
@@ -921,12 +921,12 @@ export function Modal({ isOpen, onClose, title, children, footer }: ModalProps) 
             animate={reduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 15 }}
             transition={reduceMotion ? { duration: 0 } : { type: 'spring', duration: 0.3 }}
-            className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-lg w-full overflow-hidden flex flex-col z-10 outline-none"
+            className="bg-surface dark:bg-surface-2 rounded-xl shadow-2xl border border-line-strong dark:border-line max-w-lg w-full overflow-hidden flex flex-col z-10 outline-none"
           >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-line-strong dark:border-line">
               <h3
                 id={titleId}
-                className="font-bold text-slate-900 dark:text-white text-base leading-none"
+                className="font-bold text-ink-2 dark:text-ink text-base leading-none"
               >
                 {title}
               </h3>
@@ -934,7 +934,7 @@ export function Modal({ isOpen, onClose, title, children, footer }: ModalProps) 
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar"
-                className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                className="p-1 hover:bg-surface-subtle dark:hover:bg-surface-interactive rounded text-ink-2 hover:text-ink-2 dark:hover:text-ink transition-colors"
               >
                 <X aria-hidden="true" className="h-4.5 w-4.5" />
               </button>
@@ -943,7 +943,7 @@ export function Modal({ isOpen, onClose, title, children, footer }: ModalProps) 
             <div className="p-6 overflow-y-auto max-h-[70vh] text-left">{children}</div>
 
             {footer && (
-              <div className="flex items-center justify-end gap-3 px-6 py-4 bg-slate-50 dark:bg-slate-900/45 border-t border-slate-200 dark:border-slate-700">
+              <div className="flex items-center justify-end gap-3 px-6 py-4 bg-surface-subtle dark:bg-surface-elevated/45 border-t border-line-strong dark:border-line">
                 {footer}
               </div>
             )}
@@ -966,20 +966,20 @@ interface TimelineItem {
 
 export function Timeline({ items }: { items: TimelineItem[] }) {
   return (
-    <div className="space-y-6 text-left relative before:absolute before:left-3.5 before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-200 dark:before:bg-slate-700">
+    <div className="space-y-6 text-left relative before:absolute before:left-3.5 before:top-2 before:bottom-2 before:w-[2px] before:bg-surface-subtle dark:before:bg-surface-interactive">
       {items.map((item, idx) => (
         <div key={idx} className="flex gap-4 relative">
-          <div className="h-7 w-7 rounded-full bg-white dark:bg-slate-800 border-2 border-brand text-brand flex items-center justify-center shrink-0 z-10 shadow-none">
+          <div className="h-7 w-7 rounded-full bg-surface dark:bg-surface-2 border-2 border-brand text-brand flex items-center justify-center shrink-0 z-10 shadow-none">
             {item.icon || <Info className="h-3.5 w-3.5" />}
           </div>
           <div className="flex-1 space-y-1">
             <div className="flex items-center justify-between gap-4">
-              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-150">{item.title}</h4>
-              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">
+              <h4 className="text-sm font-bold text-ink-2 dark:text-ink">{item.title}</h4>
+              <span className="text-[10px] font-bold text-ink-2 dark:text-ink-2 uppercase">
                 {item.time}
               </span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-ink-2 dark:text-ink-2 leading-relaxed">
               {item.description}
             </p>
           </div>
@@ -1007,7 +1007,7 @@ export function Tooltip({ text, children }: { text: string; children: React.Reac
       <div
         id={tooltipId}
         role="tooltip"
-        className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 bg-slate-900 dark:bg-slate-950 text-white text-[10px] font-semibold rounded shadow-lg pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity whitespace-nowrap z-50"
+        className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 bg-surface-elevated dark:bg-bg text-ink text-[10px] font-semibold rounded shadow-lg pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity whitespace-nowrap z-50"
       >
         {text}
         <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900 dark:border-t-slate-950" />
@@ -1061,30 +1061,30 @@ export function ToastContainer({ toasts }: { toasts: Toast[] }) {
                 ? { opacity: 0, transition: { duration: 0 } }
                 : { opacity: 0, scale: 0.95, transition: { duration: 0.15 } }
             }
-            className={`p-4 rounded-xl border shadow-lg flex items-start gap-3 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 pointer-events-auto ${
+            className={`p-4 rounded-xl border shadow-lg flex items-start gap-3 bg-surface dark:bg-surface-2 text-ink-2 dark:text-ink pointer-events-auto ${
               toast.type === 'success'
-                ? 'border-green-200 bg-green-50/50 dark:border-green-900/40 dark:bg-green-950/20'
+                ? 'border-ok/30 bg-ok/50 dark:border-ok/30 dark:bg-ok/20'
                 : toast.type === 'error'
-                  ? 'border-red-200 bg-red-50/50 dark:border-red-900/40 dark:bg-red-950/20'
-                  : 'border-slate-200 bg-white dark:border-slate-700'
+                  ? 'border-critical/30 bg-critical/50 dark:border-critical/30 dark:bg-critical/20'
+                  : 'border-line-strong bg-surface dark:border-line'
             }`}
           >
             {toast.type === 'success' && (
               <CheckCircle
                 aria-hidden="true"
-                className="h-5 w-5 text-green-600 dark:text-green-450 shrink-0 mt-0.5"
+                className="h-5 w-5 text-ok-active dark:text-ok-active shrink-0 mt-0.5"
               />
             )}
             {toast.type === 'error' && (
               <AlertCircle
                 aria-hidden="true"
-                className="h-5 w-5 text-red-600 dark:text-red-450 shrink-0 mt-0.5"
+                className="h-5 w-5 text-critical-active dark:text-critical-active shrink-0 mt-0.5"
               />
             )}
             {toast.type === 'info' && (
               <Info
                 aria-hidden="true"
-                className="h-5 w-5 text-brand-ink dark:text-brand dark:text-blue-450 shrink-0 mt-0.5"
+                className="h-5 w-5 text-brand-ink dark:text-brand dark:text-brand-active shrink-0 mt-0.5"
               />
             )}
             <span className="text-xs font-semibold leading-relaxed flex-1">{toast.message}</span>

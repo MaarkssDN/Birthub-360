@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { CloudOff, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useOnlineStatus } from '../../hooks/useOnlineStatus.js';
 import { offlineSyncService } from '../../features/mobile/offlineSync.service.js';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus.js';
 
 export type NetworkSyncStatus = 'online' | 'offline' | 'syncing';
 
@@ -214,7 +214,7 @@ export function SyncIndicator({ className = '' }: { className?: string }) {
               ? 'Sincronizando alterações locais pendentes'
               : `Modo offline ativo. ${pendingCount} alteraç${pendingCount === 1 ? 'ão' : 'ões'} salva${pendingCount === 1 ? 's' : 's'} localmente.`
         }
-        className={`group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-200 border cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+        className={`group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-[var(--dur-base)] border cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
           status === 'online'
             ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/15'
             : status === 'syncing'
@@ -261,7 +261,7 @@ export function SyncIndicator({ className = '' }: { className?: string }) {
             exit={{ opacity: 0, y: 4, scale: 0.96 }}
             transition={{ duration: 0.15 }}
             role="tooltip"
-            className="absolute top-full mt-2 right-0 z-50 min-w-[220px] max-w-xs p-2.5 rounded-xl bg-surface-elevated border border-line shadow-xl text-left text-xs pointer-events-none"
+            className="aurora-glass-pop absolute top-full mt-2 right-0 z-50 min-w-[220px] max-w-xs p-2.5 rounded-xl text-left text-xs pointer-events-none"
           >
             <div className="flex items-center gap-2 mb-1">
               {status === 'online' && <Wifi className="w-3.5 h-3.5 text-emerald-500" />}

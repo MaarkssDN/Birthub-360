@@ -28,7 +28,7 @@ const SHOW_DEMO_DATA = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ANA
 
 function DemoDataBanner() {
   return (
-    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200 mb-4">
+    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider bg-warning/15 text-warning-active border border-warning/30 mb-4">
       <FlaskConical className="h-3 w-3" /> Dados de exemplo — sem integração real ainda
     </div>
   );
@@ -36,9 +36,9 @@ function DemoDataBanner() {
 
 function DemoDataEmptyState({ message }: { message: string }) {
   return (
-    <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-center p-12">
+    <div className="flex-1 flex flex-col items-center justify-center text-ink-2 text-center p-12">
       <Activity className="h-8 w-8 mb-3 opacity-40" />
-      <p className="font-semibold text-slate-600 dark:text-slate-300">{message}</p>
+      <p className="font-semibold text-ink-2 dark:text-ink">{message}</p>
     </div>
   );
 }
@@ -58,12 +58,12 @@ export default function AgentOS() {
       {' '}
       {/* Negative margin to fill DashboardLayout padding */}
       {/* OS Header */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 shrink-0 flex items-center justify-between">
+      <div className="bg-surface dark:bg-surface-elevated border-b border-line-strong dark:border-line px-6 py-4 shrink-0 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <button
             type="button"
             onClick={() => navigate('/dashboard/agents')}
-            className="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+            className="text-ink-2 hover:text-ink-2 dark:hover:text-ink transition-colors"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
@@ -72,11 +72,11 @@ export default function AgentOS() {
               <Brain className="h-4 w-4" />
             </div>
             <div>
-              <h1 className="font-bold text-lg leading-none text-slate-900 dark:text-white">
+              <h1 className="font-bold text-lg leading-none text-ink-2 dark:text-ink">
                 {agentName}
               </h1>
               <div className="flex items-center gap-2 mt-1">
-                <span className="text-xs text-slate-500 font-mono">{id}</span>
+                <span className="text-xs text-ink-2 font-mono">{id}</span>
                 <Badge variant="success">Em Produção</Badge>
               </div>
             </div>
@@ -93,7 +93,7 @@ export default function AgentOS() {
         </div>
       </div>
       {/* OS Main Navigation */}
-      <div className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 px-6 shrink-0">
+      <div className="bg-surface-subtle dark:bg-bg border-b border-line-strong dark:border-line px-6 shrink-0">
         <div className="flex gap-6 text-sm font-semibold">
           {[
             { id: 'builder', label: 'Agent Builder', icon: <Wrench className="h-4 w-4" /> },
@@ -105,7 +105,7 @@ export default function AgentOS() {
               type="button"
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 py-3 border-b-2 transition-colors ${activeTab === tab.id ? 'border-brand text-brand' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}`}
+              className={`flex items-center gap-2 py-3 border-b-2 transition-colors ${activeTab === tab.id ? 'border-brand text-brand' : 'border-transparent text-ink-2 hover:text-ink-2 dark:hover:text-ink'}`}
             >
               {tab.icon} {tab.label}
             </button>
@@ -113,13 +113,13 @@ export default function AgentOS() {
         </div>
       </div>
       {/* Content Area */}
-      <div className="flex-1 overflow-hidden flex bg-slate-50 dark:bg-slate-900">
+      <div className="flex-1 overflow-hidden flex bg-surface-subtle dark:bg-surface-elevated">
         {activeTab === 'builder' && (
           <>
             {/* Builder Sidebar */}
-            <div className="w-64 bg-white dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 p-4 shrink-0 overflow-y-auto">
+            <div className="w-64 bg-surface dark:bg-bg border-r border-line-strong dark:border-line p-4 shrink-0 overflow-y-auto">
               <div className="space-y-1">
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 px-2">
+                <p className="text-xs font-bold text-ink-2 uppercase tracking-wider mb-2 px-2">
                   Configurações
                 </p>
                 {[
@@ -153,7 +153,7 @@ export default function AgentOS() {
                     type="button"
                     key={item.id}
                     onClick={() => setBuilderTab(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold transition-colors text-left ${builderTab === item.id ? 'bg-brand/10 text-brand' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold transition-colors text-left ${builderTab === item.id ? 'bg-brand/10 text-brand' : 'text-ink-2 dark:text-ink-2 hover:bg-surface-subtle dark:hover:bg-surface-2'}`}
                   >
                     {item.icon} {item.label}
                   </button>
@@ -179,7 +179,7 @@ export default function AgentOS() {
                           id={`${fieldId}-nome`}
                           type="text"
                           defaultValue={agentName}
-                          className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm focus:outline-none focus:border-brand"
+                          className="w-full px-3 py-2 bg-surface-subtle dark:bg-surface-elevated border border-line-strong dark:border-line rounded-lg text-sm focus:outline-none focus:border-brand"
                         />
                       </div>
                       <div>
@@ -193,7 +193,7 @@ export default function AgentOS() {
                           id={`${fieldId}-descricao`}
                           rows={3}
                           defaultValue="Prospecção e qualificação de leads."
-                          className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm focus:outline-none focus:border-brand"
+                          className="w-full px-3 py-2 bg-surface-subtle dark:bg-surface-elevated border border-line-strong dark:border-line rounded-lg text-sm focus:outline-none focus:border-brand"
                         />
                       </div>
                       <div className="grid grid-cols-2 gap-4">
@@ -206,7 +206,7 @@ export default function AgentOS() {
                           </label>
                           <select
                             id={`${fieldId}-departamento`}
-                            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm focus:outline-none focus:border-brand"
+                            className="w-full px-3 py-2 bg-surface-subtle dark:bg-surface-elevated border border-line-strong dark:border-line rounded-lg text-sm focus:outline-none focus:border-brand"
                           >
                             <option>Recepção</option>
                             <option>Vendas</option>
@@ -222,7 +222,7 @@ export default function AgentOS() {
                           </label>
                           <select
                             id={`${fieldId}-categoria`}
-                            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm focus:outline-none focus:border-brand"
+                            className="w-full px-3 py-2 bg-surface-subtle dark:bg-surface-elevated border border-line-strong dark:border-line rounded-lg text-sm focus:outline-none focus:border-brand"
                           >
                             <option>Vendas</option>
                             <option>Financeiro</option>
@@ -237,10 +237,10 @@ export default function AgentOS() {
                   <div className="space-y-4">
                     <div className="flex justify-between items-end">
                       <div>
-                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                        <h3 className="text-lg font-bold text-ink-2 dark:text-ink">
                           Editor de Prompt
                         </h3>
-                        <p className="text-sm text-slate-500">
+                        <p className="text-sm text-ink-2">
                           Defina as instruções de sistema do agente.
                         </p>
                       </div>
@@ -248,13 +248,13 @@ export default function AgentOS() {
                         Gerar com IA Catarina
                       </Button>
                     </div>
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col h-[500px]">
-                      <div className="bg-slate-100 dark:bg-slate-950 px-4 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-mono text-slate-500">
+                    <div className="border border-line-strong dark:border-line rounded-xl overflow-hidden flex flex-col h-[500px]">
+                      <div className="bg-surface-subtle dark:bg-bg px-4 py-2 border-b border-line-strong dark:border-line flex items-center justify-between text-xs font-mono text-ink-2">
                         <span>system_prompt.txt</span>
-                        <span className="text-emerald-500">Tokens estimados: 420</span>
+                        <span className="text-ok-active">Tokens estimados: 420</span>
                       </div>
                       <textarea
-                        className="flex-1 w-full bg-white dark:bg-slate-900 p-4 text-sm font-mono focus:outline-none text-slate-800 dark:text-slate-200 resize-none"
+                        className="flex-1 w-full bg-surface dark:bg-surface-elevated p-4 text-sm font-mono focus:outline-none text-ink-2 dark:text-ink resize-none"
                         defaultValue={`# CONTEXTO
 Você é a Catarina, especialista virtual em prospecção e qualificação de leads do Birthub 360.
 Seu foco é identificar sinais de fit comercial (ex: orçamento disponível, autoridade de decisão) de forma consultiva e rápida.
@@ -285,7 +285,7 @@ Consultivo, profissional, calmo e seguro.`}
                         </label>
                         <select
                           id={`${fieldId}-modelo`}
-                          className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm focus:outline-none focus:border-brand"
+                          className="w-full px-3 py-2 bg-surface-subtle dark:bg-surface-elevated border border-line-strong dark:border-line rounded-lg text-sm focus:outline-none focus:border-brand"
                         >
                           <option>Google Gemini 2.5 Pro</option>
                           <option>Google Gemini 2.5 Flash</option>
@@ -294,7 +294,7 @@ Consultivo, profissional, calmo e seguro.`}
                         </select>
                       </div>
 
-                      <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+                      <div className="pt-4 border-t border-line-strong dark:border-line space-y-4">
                         <div className="flex justify-between items-center">
                           <label htmlFor={`${fieldId}-temperature`} className="text-sm font-medium">
                             Temperature
@@ -310,7 +310,7 @@ Consultivo, profissional, calmo e seguro.`}
                           defaultValue="0.3"
                           className="w-full accent-brand"
                         />
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-ink-2">
                           Controla a criatividade. Valores menores geram respostas mais precisas e
                           determinísticas (ideal para coleta de dados estruturados).
                         </p>
@@ -328,7 +328,7 @@ Consultivo, profissional, calmo e seguro.`}
                   'ferramentas',
                   'seguranca',
                 ].includes(builderTab) && (
-                  <Card className="p-6 flex flex-col items-center justify-center h-64 text-slate-500">
+                  <Card className="p-6 flex flex-col items-center justify-center h-64 text-ink-2">
                     <Settings className="h-8 w-8 mb-4 opacity-50" />
                     <p>Configurações de {builderTab} em desenvolvimento para o Agent OS.</p>
                   </Card>
@@ -344,17 +344,17 @@ Consultivo, profissional, calmo e seguro.`}
               <DemoDataBanner />
               <div className="flex justify-between items-center mb-6">
                 <div>
-                  <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-xl font-bold text-ink-2 dark:text-ink">
                     Version Control
                   </h3>
-                  <p className="text-sm text-slate-500">Histórico de alterações e deploys.</p>
+                  <p className="text-sm text-ink-2">Histórico de alterações e deploys.</p>
                 </div>
                 <Button variant="primary">
                   <GitBranch className="h-4 w-4 mr-2" /> Criar Branch
                 </Button>
               </div>
               <Card className="p-0 overflow-hidden">
-                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="divide-y divide-line dark:divide-line">
                   {[
                     {
                       version: 'v1.2.4',
@@ -380,26 +380,26 @@ Consultivo, profissional, calmo e seguro.`}
                   ].map((v, i) => (
                     <div
                       key={i}
-                      className="p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-850/50 transition-colors"
+                      className="p-4 flex items-center justify-between hover:bg-surface-subtle dark:hover:bg-surface-2/50 transition-colors"
                     >
                       <div className="flex items-start gap-4">
                         <div className="pt-1">
                           <div
-                            className={`h-2.5 w-2.5 rounded-full ${v.status === 'current' ? 'bg-emerald-500 ring-4 ring-emerald-500/20' : v.status === 'rollback' ? 'bg-amber-500' : 'bg-slate-300 dark:bg-slate-600'}`}
+                            className={`h-2.5 w-2.5 rounded-full ${v.status === 'current' ? 'bg-ok-solid ring-4 ring-ok/20' : v.status === 'rollback' ? 'bg-warning-solid' : 'bg-surface-subtle dark:bg-surface-subtle'}`}
                           />
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-sm text-slate-900 dark:text-white">
+                            <span className="font-mono font-bold text-sm text-ink-2 dark:text-ink">
                               {v.version}
                             </span>
                             {v.status === 'current' && <Badge variant="success">Produção</Badge>}
                             {v.status === 'rollback' && <Badge variant="warning">Rollback</Badge>}
                           </div>
-                          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                          <p className="text-sm text-ink-2 dark:text-ink-2 mt-1">
                             {v.desc}
                           </p>
-                          <p className="text-xs text-slate-400 mt-2">
+                          <p className="text-xs text-ink-2 mt-2">
                             Por <span className="font-semibold">{v.author}</span> • {v.date}
                           </p>
                         </div>
@@ -425,7 +425,7 @@ Consultivo, profissional, calmo e seguro.`}
             <div className="flex-1 flex flex-col p-6">
               <div className="flex justify-between items-center mb-4">
                 <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white">
+                  <h3 className="font-bold text-ink-2 dark:text-ink">
                     Playground Enterprise
                   </h3>
                   <DemoDataBanner />
@@ -439,10 +439,10 @@ Consultivo, profissional, calmo e seguro.`}
                   </Button>
                 </div>
               </div>
-              <Card className="flex-1 p-4 flex flex-col bg-white dark:bg-slate-900">
+              <Card className="flex-1 p-4 flex flex-col bg-surface dark:bg-surface-elevated">
                 <div className="flex-1 overflow-y-auto space-y-4 pr-2">
                   <div className="flex items-end justify-end">
-                    <div className="bg-brand text-white px-4 py-2 rounded-2xl rounded-tr-sm text-sm max-w-[80%]">
+                    <div className="bg-brand text-on-brand px-4 py-2 rounded-2xl rounded-tr-sm text-sm max-w-[80%]">
                       Vi o anúncio de vocês e queria entender melhor a solução. Já temos orçamento
                       aprovado para esse trimestre.
                     </div>
@@ -451,25 +451,25 @@ Consultivo, profissional, calmo e seguro.`}
                     <div className="h-8 w-8 rounded-full bg-brand/10 text-brand flex items-center justify-center shrink-0">
                       <Brain className="h-4 w-4" />
                     </div>
-                    <div className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-4 py-2 rounded-2xl rounded-tl-sm text-sm max-w-[80%] relative group">
+                    <div className="bg-surface-subtle dark:bg-surface-2 text-ink-2 dark:text-ink px-4 py-2 rounded-2xl rounded-tl-sm text-sm max-w-[80%] relative group">
                       Perfeito! Isso indica um lead com alto potencial de fechamento. Posso agendar
                       uma conversa com nosso time comercial ainda esta semana?
-                      <div className="absolute -bottom-5 left-2 text-[9px] text-slate-400 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="absolute -bottom-5 left-2 text-[9px] text-ink-2 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
                         Latência: 320ms • Tokens: 84 • Modelo: Gemini 2.5 Pro
                       </div>
                     </div>
                   </div>
                 </div>
-                <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+                <div className="mt-4 pt-4 border-t border-line-strong dark:border-line">
                   <div className="relative">
                     <input
                       type="text"
                       placeholder="Digite uma mensagem para testar o agente..."
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-4 pr-12 py-3 text-sm focus:outline-none focus:border-brand"
+                      className="w-full bg-surface-subtle dark:bg-bg border border-line-strong dark:border-line rounded-lg pl-4 pr-12 py-3 text-sm focus:outline-none focus:border-brand"
                     />
                     <button
                       type="button"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-brand text-white rounded-md hover:bg-brand-600 transition-colors"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-brand text-on-brand rounded-md hover:bg-brand-600 transition-colors"
                     >
                       <ArrowLeft className="h-4 w-4 rotate-180" />
                     </button>
@@ -477,17 +477,17 @@ Consultivo, profissional, calmo e seguro.`}
                 </div>
               </Card>
             </div>
-            <div className="w-80 bg-white dark:bg-slate-950 border-l border-slate-200 dark:border-slate-800 p-4 shrink-0 overflow-y-auto">
-              <h4 className="font-bold text-sm uppercase tracking-wider text-slate-500 mb-4">
+            <div className="w-80 bg-surface dark:bg-bg border-l border-line-strong dark:border-line p-4 shrink-0 overflow-y-auto">
+              <h4 className="font-bold text-sm uppercase tracking-wider text-ink-2 mb-4">
                 Debugger / Timeline
               </h4>
               <div className="space-y-4">
-                <div className="p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-mono">
-                  <div className="flex justify-between text-slate-400 mb-2">
+                <div className="p-3 bg-surface-subtle dark:bg-surface-elevated border border-line-strong dark:border-line rounded-lg text-xs font-mono">
+                  <div className="flex justify-between text-ink-2 mb-2">
                     <span>14:32:01.102</span>
                     <span>USER_INPUT</span>
                   </div>
-                  <p className="text-slate-800 dark:text-slate-300 truncate">
+                  <p className="text-ink-2 dark:text-ink truncate">
                     Vi o anúncio de vocês...
                   </p>
                 </div>
@@ -496,15 +496,15 @@ Consultivo, profissional, calmo e seguro.`}
                     <span>14:32:01.205</span>
                     <span>TOOL_CALL</span>
                   </div>
-                  <p className="text-slate-800 dark:text-slate-300">check_lead_score()</p>
-                  <p className="text-emerald-600 mt-1">Status: Hot Lead Detected</p>
+                  <p className="text-ink-2 dark:text-ink">check_lead_score()</p>
+                  <p className="text-ok-active mt-1">Status: Hot Lead Detected</p>
                 </div>
-                <div className="p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-mono">
-                  <div className="flex justify-between text-slate-400 mb-2">
+                <div className="p-3 bg-surface-subtle dark:bg-surface-elevated border border-line-strong dark:border-line rounded-lg text-xs font-mono">
+                  <div className="flex justify-between text-ink-2 mb-2">
                     <span>14:32:01.422</span>
                     <span>MODEL_RESPONSE</span>
                   </div>
-                  <p className="text-slate-800 dark:text-slate-300">Perfeito! Isso indica...</p>
+                  <p className="text-ink-2 dark:text-ink">Perfeito! Isso indica...</p>
                 </div>
               </div>
             </div>
@@ -514,7 +514,7 @@ Consultivo, profissional, calmo e seguro.`}
         {activeTab === 'health' && (
           <div className="flex-1 p-8 overflow-y-auto">
             <div className="max-w-5xl mx-auto space-y-6">
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-6">
+              <h3 className="text-xl font-bold text-ink-2 dark:text-ink mb-6">
                 Agent Health & Analytics
               </h3>
 
@@ -527,31 +527,31 @@ Consultivo, profissional, calmo e seguro.`}
                   <DemoDataBanner />
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <Card className="p-5 flex flex-col justify-center items-center text-center">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+                      <span className="text-[10px] font-bold text-ink-2 uppercase tracking-wider mb-2">
                         Health Score
                       </span>
-                      <div className="text-4xl font-bold text-emerald-500 font-mono">98/100</div>
-                      <p className="text-xs text-slate-500 mt-2">
+                      <div className="text-4xl font-bold text-ok-active font-mono">98/100</div>
+                      <p className="text-xs text-ink-2 mt-2">
                         Excelente. Sem erros nas últimas 24h.
                       </p>
                     </Card>
                     <Card className="p-5 flex flex-col justify-center items-center text-center">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+                      <span className="text-[10px] font-bold text-ink-2 uppercase tracking-wider mb-2">
                         CSAT Médio
                       </span>
-                      <div className="text-4xl font-bold text-slate-900 dark:text-white font-mono">
-                        4.8<span className="text-xl text-slate-400">/5</span>
+                      <div className="text-4xl font-bold text-ink-2 dark:text-ink font-mono">
+                        4.8<span className="text-xl text-ink-2">/5</span>
                       </div>
-                      <p className="text-xs text-slate-500 mt-2">Baseado em 120 avaliações.</p>
+                      <p className="text-xs text-ink-2 mt-2">Baseado em 120 avaliações.</p>
                     </Card>
                     <Card className="p-5 flex flex-col justify-center items-center text-center">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+                      <span className="text-[10px] font-bold text-ink-2 uppercase tracking-wider mb-2">
                         Custo Total (7d)
                       </span>
-                      <div className="text-4xl font-bold text-slate-900 dark:text-white font-mono">
+                      <div className="text-4xl font-bold text-ink-2 dark:text-ink font-mono">
                         $12.40
                       </div>
-                      <p className="text-xs text-slate-500 mt-2">1.2M Tokens Consumidos</p>
+                      <p className="text-xs text-ink-2 mt-2">1.2M Tokens Consumidos</p>
                     </Card>
                   </div>
 
@@ -560,7 +560,7 @@ Consultivo, profissional, calmo e seguro.`}
                       <Activity className="h-4 w-4 text-brand" /> Insights da Catarina AI
                     </h4>
                     <div className="space-y-3">
-                      <div className="p-3 bg-blue-50 dark:bg-brand/20 text-brand-ink dark:text-brand dark:text-brand-ink dark:text-brand border border-blue-100 dark:border-blue-800/50 rounded-lg text-sm flex gap-3 items-start">
+                      <div className="p-3 bg-brand/15 dark:bg-brand/20 text-brand-ink dark:text-brand dark:text-brand-ink dark:text-brand border border-brand/30 dark:border-brand/30 rounded-lg text-sm flex gap-3 items-start">
                         <Zap className="h-5 w-5 shrink-0 mt-0.5" />
                         <div>
                           <p className="font-bold">Otimização de Custos</p>

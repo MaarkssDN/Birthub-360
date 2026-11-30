@@ -67,12 +67,12 @@ export function AgentForm() {
     <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in zoom-in-95 duration-500 pb-20">
       {/* Alert Error */}
       {errorMsg && (
-        <div className="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-4 rounded-2xl flex justify-between items-center border border-red-200 dark:border-red-800/50">
+        <div className="bg-critical/15 dark:bg-critical/30 text-critical-active dark:text-critical-active p-4 rounded-2xl flex justify-between items-center border border-critical/30 dark:border-critical/30">
           <p className="font-medium text-sm">{errorMsg}</p>
           <button
             type="button"
             onClick={() => setErrorMsg(null)}
-            className="p-1 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-full transition-colors"
+            className="p-1 hover:bg-critical/15 dark:hover:bg-critical/50 rounded-full transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -80,7 +80,7 @@ export function AgentForm() {
       )}
 
       {/* Main Glassmorphism Form */}
-      <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-2xl rounded-3xl border border-white/20 dark:border-slate-800/50 shadow-2xl overflow-hidden relative">
+      <div className="bg-surface dark:bg-surface-elevated/70 backdrop-blur-2xl rounded-3xl border border-line dark:border-line shadow-2xl overflow-hidden relative">
         <div className="absolute top-0 right-0 h-64 w-64 bg-brand-500/10 rounded-full blur-3xl -z-10"></div>
         <div className="absolute bottom-0 left-0 h-64 w-64 bg-iris/10 rounded-full blur-3xl -z-10"></div>
 
@@ -88,10 +88,10 @@ export function AgentForm() {
           {/* Section 1: Template */}
           <section className="space-y-4">
             <div className="flex items-center gap-3 mb-6">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 flex items-center justify-center text-white shadow-lg">
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-brand-500 to-iris flex items-center justify-center text-ink shadow-lg">
                 <Layout className="h-5 w-5" />
               </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              <h2 className="text-xl font-bold text-ink-2 dark:text-ink">
                 Escolha um Ponto de Partida
               </h2>
             </div>
@@ -108,7 +108,7 @@ export function AgentForm() {
                 }
                 icon={<Sparkles className="h-6 w-6" />}
                 title="SDR (Vendas)"
-                color="from-amber-400 to-orange-500"
+                color="from-warning to-warning"
               />
               <TemplateCard
                 active={config.template === 'support'}
@@ -121,7 +121,7 @@ export function AgentForm() {
                 }
                 icon={<Mic className="h-6 w-6" />}
                 title="Suporte Técnico"
-                color="from-blue-400 to-cyan-500"
+                color="from-brand to-brand"
               />
               <TemplateCard
                 active={config.template === 'custom'}
@@ -134,20 +134,20 @@ export function AgentForm() {
                 }
                 icon={<Wand2 className="h-6 w-6" />}
                 title="Personalizado"
-                color="from-brand-400 to-indigo-500"
+                color="from-brand-400 to-iris"
               />
             </div>
           </section>
 
-          <hr className="border-slate-200 dark:border-slate-800/60" />
+          <hr className="border-line-strong dark:border-line" />
 
           {/* Section 2: Detalhes Básicos */}
           <section className="space-y-6">
             <div className="flex items-center gap-3 mb-6">
-              <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300">
+              <div className="h-10 w-10 rounded-xl bg-surface-subtle dark:bg-surface-2 flex items-center justify-center text-ink-2 dark:text-ink">
                 <Bot className="h-5 w-5" />
               </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              <h2 className="text-xl font-bold text-ink-2 dark:text-ink">
                 Identidade do Agente
               </h2>
             </div>
@@ -156,7 +156,7 @@ export function AgentForm() {
               <div className="space-y-2">
                 <label
                   htmlFor={`${fieldId}-nome`}
-                  className="text-sm font-bold text-slate-700 dark:text-slate-300"
+                  className="text-sm font-bold text-ink-2 dark:text-ink"
                 >
                   Nome do Agente
                 </label>
@@ -165,7 +165,7 @@ export function AgentForm() {
                   type="text"
                   value={config.name}
                   onChange={(e) => setConfig({ ...config, name: e.target.value })}
-                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all shadow-sm"
+                  className="w-full bg-surface dark:bg-bg border border-line-strong dark:border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all shadow-sm"
                   placeholder="Ex: Catarina (Vendas)"
                 />
               </div>
@@ -173,7 +173,7 @@ export function AgentForm() {
               <div className="space-y-2">
                 <label
                   htmlFor={`${fieldId}-idioma`}
-                  className="text-sm font-bold text-slate-700 dark:text-slate-300"
+                  className="text-sm font-bold text-ink-2 dark:text-ink"
                 >
                   Idioma Principal
                 </label>
@@ -181,7 +181,7 @@ export function AgentForm() {
                   id={`${fieldId}-idioma`}
                   value={config.language}
                   onChange={(e) => setConfig({ ...config, language: e.target.value })}
-                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all shadow-sm"
+                  className="w-full bg-surface dark:bg-bg border border-line-strong dark:border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all shadow-sm"
                 >
                   <option value="Português Brasileiro">Português Brasileiro</option>
                   <option value="English (US)">English (US)</option>
@@ -193,7 +193,7 @@ export function AgentForm() {
             <div className="space-y-2">
               <label
                 htmlFor={`${fieldId}-descricao`}
-                className="text-sm font-bold text-slate-700 dark:text-slate-300"
+                className="text-sm font-bold text-ink-2 dark:text-ink"
               >
                 Descrição e Missão
               </label>
@@ -202,7 +202,7 @@ export function AgentForm() {
                 rows={3}
                 value={config.description}
                 onChange={(e) => setConfig({ ...config, description: e.target.value })}
-                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all shadow-sm resize-none"
+                className="w-full bg-surface dark:bg-bg border border-line-strong dark:border-line rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all shadow-sm resize-none"
                 placeholder="Qual o objetivo principal deste agente?"
               />
             </div>
@@ -210,11 +210,11 @@ export function AgentForm() {
         </div>
 
         {/* Footer Actions */}
-        <div className="bg-slate-50/80 dark:bg-slate-950/80 border-t border-slate-200 dark:border-slate-800 p-6 md:px-10 flex justify-between items-center backdrop-blur-xl">
+        <div className="bg-surface-subtle/80 dark:bg-bg/80 border-t border-line-strong dark:border-line p-6 md:px-10 flex justify-between items-center backdrop-blur-xl">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="px-6 py-3 rounded-xl text-slate-600 dark:text-slate-400 font-medium hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors text-sm"
+            className="px-6 py-3 rounded-xl text-ink-2 dark:text-ink-2 font-medium hover:bg-surface-subtle dark:hover:bg-surface-2 transition-colors text-sm"
           >
             Cancelar
           </button>
@@ -223,11 +223,11 @@ export function AgentForm() {
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="px-8 py-3 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-brand-500/30 transform hover:-translate-y-0.5 transition-all flex items-center gap-2 text-sm disabled:opacity-50"
+            className="px-8 py-3 bg-gradient-to-r from-brand-600 to-iris hover:from-brand-700 hover:to-iris text-ink font-bold rounded-xl shadow-lg shadow-brand-500/30 transform hover:-translate-y-0.5 transition-all flex items-center gap-2 text-sm disabled:opacity-50"
           >
             {isSaving ? (
               <div className="flex items-center gap-2">
-                <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></div>
+                <div className="animate-spin h-4 w-4 border-2 border-line-strong border-t-transparent rounded-full"></div>
                 Inicializando...
               </div>
             ) : (
@@ -266,19 +266,19 @@ function TemplateCard({ active, onClick, icon, title, color }: TemplateCardProps
       className={`group relative overflow-hidden p-6 rounded-2xl border-2 transition-all cursor-pointer ${
         active
           ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-900/10 shadow-md'
-          : 'border-slate-100 dark:border-slate-800 hover:border-brand-300 dark:hover:border-brand-700 bg-white/50 dark:bg-slate-900/50 hover:shadow-lg hover:-translate-y-1'
+          : 'border-line-strong dark:border-line hover:border-brand-300 dark:hover:border-brand-700 bg-surface dark:bg-surface-elevated/50 hover:shadow-lg hover:-translate-y-1'
       }`}
     >
       <div
         className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-br ${color} rounded-full blur-3xl opacity-20 group-hover:opacity-40 transition-opacity`}
       ></div>
       <div
-        className={`h-12 w-12 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center text-white shadow-md mb-4`}
+        className={`h-12 w-12 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center text-ink shadow-md mb-4`}
       >
         {icon}
       </div>
-      <h3 className="font-bold text-slate-900 dark:text-white text-lg mb-1">{title}</h3>
-      <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+      <h3 className="font-bold text-ink-2 dark:text-ink text-lg mb-1">{title}</h3>
+      <p className="text-xs text-ink-2 dark:text-ink-2 font-medium">
         Clique para selecionar
       </p>
 

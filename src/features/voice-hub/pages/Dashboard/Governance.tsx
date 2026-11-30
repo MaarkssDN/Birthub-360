@@ -44,8 +44,8 @@ export default function GovernancePage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Governança & RBAC</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-bold text-ink-2 dark:text-ink">Governança & RBAC</h1>
+          <p className="text-sm text-ink-2">
             Controle de acessos, permissões granulares e auditoria corporativa.
           </p>
         </div>
@@ -99,11 +99,11 @@ export default function GovernancePage() {
               ) : (
                 Object.entries(roleCounts).map(([role, count]) => (
                   <Card key={role} className="p-5 border-t-4 border-t-brand">
-                    <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2 capitalize">
+                    <h3 className="font-bold text-ink-2 dark:text-ink flex items-center gap-2 capitalize">
                       <Shield className="h-4 w-4 text-brand" /> {role}
                     </h3>
-                    <div className="flex justify-between items-center pt-4 mt-4 border-t border-slate-100 dark:border-slate-800">
-                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    <div className="flex justify-between items-center pt-4 mt-4 border-t border-line-strong dark:border-line">
+                      <span className="text-xs font-semibold text-ink-2 dark:text-ink-2">
                         {count} membro{count !== 1 ? 's' : ''}
                       </span>
                     </div>
@@ -117,18 +117,18 @@ export default function GovernancePage() {
 
       <Card className="p-6">
         <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-          <Lock className="h-5 w-5 text-slate-400" /> Auditoria e Políticas de Segurança
+          <Lock className="h-5 w-5 text-ink-2" /> Auditoria e Políticas de Segurança
         </h3>
         <div className="space-y-4 text-sm">
           {/* SSO/OIDC infrastructure exists (Keycloak client config) but no application route
               wires login/callback yet — see .agents/runs/onda-1.md "Gap não-bloqueador". Showing
               this as "Ativado" would be a false compliance claim. */}
-          <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-900/50 rounded-lg border border-slate-200 dark:border-slate-800">
+          <div className="flex justify-between items-center p-4 bg-surface-subtle dark:bg-surface-elevated/50 rounded-lg border border-line-strong dark:border-line">
             <div>
-              <p className="font-bold text-slate-900 dark:text-white">
+              <p className="font-bold text-ink-2 dark:text-ink">
                 Autenticação SSO (OIDC/Keycloak)
               </p>
-              <p className="text-slate-500 text-xs mt-0.5">
+              <p className="text-ink-2 text-xs mt-0.5">
                 Login via provedor de identidade corporativo.
               </p>
             </div>
@@ -137,14 +137,14 @@ export default function GovernancePage() {
             </Badge>
           </div>
 
-          <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-900/50 rounded-lg border border-slate-200 dark:border-slate-800">
+          <div className="flex justify-between items-center p-4 bg-surface-subtle dark:bg-surface-elevated/50 rounded-lg border border-line-strong dark:border-line">
             <div>
-              <p className="font-bold text-slate-900 dark:text-white">Data Residency (LGPD)</p>
-              <p className="text-slate-500 text-xs mt-0.5">
+              <p className="font-bold text-ink-2 dark:text-ink">Data Residency (LGPD)</p>
+              <p className="text-ink-2 text-xs mt-0.5">
                 Armazenar dados, gravações e logs exclusivamente na região selecionada.
               </p>
             </div>
-            <div className="text-xs font-mono bg-white dark:bg-slate-950 px-2 py-1 rounded border border-slate-200 dark:border-slate-800">
+            <div className="text-xs font-mono bg-surface dark:bg-bg px-2 py-1 rounded border border-line-strong dark:border-line">
               sa-east-1 (SP)
             </div>
           </div>
@@ -152,12 +152,12 @@ export default function GovernancePage() {
           {/* Log redaction is real (see src/lib/logger.ts, pino `redact` over sensitive fields).
               Voice/PCI content masking beyond logs is not independently confirmed, so the claim
               is scoped to what is actually implemented instead of a blanket "Ativado". */}
-          <div className="flex justify-between items-center p-4 bg-slate-50 dark:bg-slate-900/50 rounded-lg border border-slate-200 dark:border-slate-800">
+          <div className="flex justify-between items-center p-4 bg-surface-subtle dark:bg-surface-elevated/50 rounded-lg border border-line-strong dark:border-line">
             <div>
-              <p className="font-bold text-slate-900 dark:text-white">
+              <p className="font-bold text-ink-2 dark:text-ink">
                 Mascaramento de PII em logs
               </p>
-              <p className="text-slate-500 text-xs mt-0.5">
+              <p className="text-ink-2 text-xs mt-0.5">
                 Campos sensíveis (tokens, senhas, dados de contato) são redigidos automaticamente
                 nos logs do servidor (pino).
               </p>

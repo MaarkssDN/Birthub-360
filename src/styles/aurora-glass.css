@@ -29,12 +29,13 @@
   --halo-gold: 0 0 24px -6px color-mix(in srgb, var(--neon-gold) 45%, transparent);
   --halo-iris: 0 0 24px -6px color-mix(in srgb, var(--iris) 45%, transparent);
 
-  /* --- Motion v3: microtransições contínuas ------------------------------- */
-  --motion-fast: 160ms;
-  --motion-base: 240ms;
-  --motion-slow: 360ms;
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring-soft: cubic-bezier(0.34, 1.4, 0.64, 1);
+  /* --- Motion v3: microtransições contínuas -------------------------------
+     Aliases da camada L6 (Motion System) — os valores canônicos vivem em
+     tokens de duração e easing declarados na seção L6 ao final do arquivo. */
+  --motion-fast: var(--dur-fast);
+  --motion-base: var(--dur-base);
+  --motion-slow: var(--dur-slow);
+  /* --ease-out-expo e --ease-spring-soft: canônicos na seção L6 abaixo. */
 }
 
 .dark {
@@ -102,7 +103,7 @@
   display: inline-grid;
   place-items: center;
   position: relative;
-  border-radius: 14px;
+  border-radius: var(--icon-3d-radius-base);
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02) 55%, rgba(0, 0, 0, 0.06)),
     color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 14%, transparent);
@@ -129,15 +130,15 @@
   transition: filter var(--motion-base) var(--ease-out-expo);
 }
 
-/* Tamanhos canônicos do poço 3D */
-.icon-3d-sm { width: 34px; height: 34px; border-radius: 10px; }
-.icon-3d-sm > svg { width: 16px; height: 16px; }
-.icon-3d-md { width: 44px; height: 44px; border-radius: 13px; }
-.icon-3d-md > svg { width: 20px; height: 20px; }
-.icon-3d-lg { width: 56px; height: 56px; border-radius: 16px; }
-.icon-3d-lg > svg { width: 26px; height: 26px; }
-.icon-3d-xl { width: 72px; height: 72px; border-radius: 20px; }
-.icon-3d-xl > svg { width: 34px; height: 34px; }
+/* Tamanhos canônicos do poço 3D — tokens L4, classes consomem via var() */
+.icon-3d-sm { width: var(--icon-3d-size-sm); height: var(--icon-3d-size-sm); border-radius: var(--icon-3d-radius-sm); }
+.icon-3d-sm > svg { width: var(--icon-3d-glyph-sm); height: var(--icon-3d-glyph-sm); }
+.icon-3d-md { width: var(--icon-3d-size-md); height: var(--icon-3d-size-md); border-radius: var(--icon-3d-radius-md); }
+.icon-3d-md > svg { width: var(--icon-3d-glyph-md); height: var(--icon-3d-glyph-md); }
+.icon-3d-lg { width: var(--icon-3d-size-lg); height: var(--icon-3d-size-lg); border-radius: var(--icon-3d-radius-lg); }
+.icon-3d-lg > svg { width: var(--icon-3d-glyph-lg); height: var(--icon-3d-glyph-lg); }
+.icon-3d-xl { width: var(--icon-3d-size-xl); height: var(--icon-3d-size-xl); border-radius: var(--icon-3d-radius-xl); }
+.icon-3d-xl > svg { width: var(--icon-3d-glyph-xl); height: var(--icon-3d-glyph-xl); }
 
 /* Variantes de acento — só trocam a cor do poço e do halo */
 .icon-3d-cyan  { --icon-3d-accent: var(--brand); }
@@ -424,9 +425,9 @@ button:hover > .aurora-icon-well,
     0 1px 0 0 rgba(255, 255, 255, 0.03) inset;
 }
 
-/* Scrim de overlays: mais profundo e levemente azulado */
+/* Scrim de overlays: token L4 --scrim-default (mais profundo e azulado) */
 .aurora-scrim {
-  background: color-mix(in srgb, var(--lux-obsidian, #0d0d0d) 55%, transparent);
+  background: var(--scrim-default);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -478,4 +479,237 @@ button:hover > .aurora-icon-well,
     transition: none;
     transform: none;
   }
+}
+
+/* ==========================================================================
+   AURORA GLASS v3.2 — Tokens semânticos L3/L4 (camadas 3 e 4 da arquitetura)
+   Fonte cromática: SOMENTE tokens oficiais L1/L2 (birthhub360.css +
+   official-identity.css). Nenhum hex literal aqui — tudo via var()/color-mix.
+   L3 = semântica de interface (tipografia, texto); L4 = componentes
+   (neon por intensidade, foco, motion já existente acima).
+   ========================================================================== */
+
+:root {
+  /* --- L3 · Tipografia semântica: substitui o remap `text-white` da v3.1 --
+     Cor por papel; família/tamanho definidos nas utilities .type-* abaixo. */
+  --type-display: var(--neon-text-cyan);   /* títulos de página (ou .aurora-title gradiente) */
+  --type-heading: var(--neon-text-iris);   /* títulos de card/seção */
+  --type-subtitle: var(--ink-2);           /* subtítulos — cinza azulado, nunca branco */
+  --type-body: var(--ink-2);               /* texto corrido — fim do branco como padrão */
+  --type-kpi: var(--neon-text-gold);       /* indicadores numéricos */
+  --type-meta: var(--ink-2);               /* metadados/labels auxiliares */
+  --type-link: var(--brand-text);          /* links interativos */
+  --type-active: var(--neon-text-cyan);    /* estados ativos/selecionados */
+  --type-code: var(--ink-2);               /* código/dados técnicos */
+
+  /* --- L4 · Escala de Neon translúcido (intensidades por família) --------
+     neon-100 = cor canônica pura → APENAS fills/bordas, nunca texto.
+     neon-200/300/400 = derivações para hierarquia de texto/estados.
+     Regra: texto corrido NUNCA recebe neon; neon-text só em display,
+     headings, KPIs e estados ativos. */
+  --neon-cyan-100: var(--color-heading-cyan);
+  --neon-cyan-200: color-mix(in srgb, var(--color-heading-cyan) 65%, var(--ink));
+  --neon-cyan-300: color-mix(in srgb, var(--color-heading-cyan) 45%, var(--ink-2));
+  --neon-cyan-400: color-mix(in srgb, var(--color-heading-cyan) 30%, var(--ink-2));
+  --neon-pink-100: var(--color-heading-pink);
+  --neon-pink-200: color-mix(in srgb, var(--color-heading-pink) 65%, var(--ink));
+  --neon-pink-300: color-mix(in srgb, var(--color-heading-pink) 45%, var(--ink-2));
+  --neon-pink-400: color-mix(in srgb, var(--color-heading-pink) 30%, var(--ink-2));
+  --neon-gold-100: var(--color-heading-gold);
+  --neon-gold-200: color-mix(in srgb, var(--color-heading-gold) 65%, var(--ink));
+  --neon-gold-300: color-mix(in srgb, var(--color-heading-gold) 45%, var(--ink-2));
+  --neon-gold-400: color-mix(in srgb, var(--color-heading-gold) 30%, var(--ink-2));
+  --neon-iris-100: var(--color-heading-iris);
+  --neon-iris-200: color-mix(in srgb, var(--color-heading-iris) 65%, var(--ink));
+  --neon-iris-300: color-mix(in srgb, var(--color-heading-iris) 45%, var(--ink-2));
+  --neon-iris-400: color-mix(in srgb, var(--color-heading-iris) 30%, var(--ink-2));
+
+  /* --- L4 · Icon3D: poço, tons e escala (tokens; classes .icon-3d-* ------
+     consomem via var()) --------------------------------------------------- */
+  --icon-3d-size-sm: 34px;
+  --icon-3d-size-md: 44px;
+  --icon-3d-size-lg: 56px;
+  --icon-3d-size-xl: 72px;
+  --icon-3d-glyph-sm: 16px;
+  --icon-3d-glyph-md: 20px;
+  --icon-3d-glyph-lg: 26px;
+  --icon-3d-glyph-xl: 34px;
+  --icon-3d-radius-sm: 10px;
+  --icon-3d-radius-md: 13px;
+  --icon-3d-radius-lg: 16px;
+  --icon-3d-radius-xl: 20px;
+  --icon-3d-radius-base: 14px;
+  --icon-3d-accent: var(--brand); /* default; variantes sobrescrevem */
+
+  /* --- L4 · Scrims de overlay por nível de profundidade ------------------ */
+  --scrim-subtle: color-mix(in srgb, var(--lux-obsidian, #0d0d0d) 35%, transparent);
+  --scrim-default: color-mix(in srgb, var(--lux-obsidian, #0d0d0d) 55%, transparent);
+  --scrim-strong: color-mix(in srgb, var(--lux-obsidian, #0d0d0d) 72%, transparent);
+
+  /* --- L4 · Foco unificado ------------------------------------------------ */
+  --focus-halo: 0 0 0 4px color-mix(in srgb, var(--focus-ring) 18%, transparent);
+
+  /* --- L4 · Breakpoints/densidade/z-index (auditoria: declarar aqui para
+     única fonte; valores já usados no projeto) ---------------------------- */
+  --bp-sm: 640px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+  --density-compact: 0.85;
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-overlay: 200;
+  --z-modal: 300;
+  --z-toast: 400;
+}
+
+/* --- Utilities .type-* (L3): papel → família + cor + métrica -------------- */
+
+.type-display {
+  font-family: var(--font-heading);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: var(--tracking-display, -0.02em);
+  line-height: 1.2;
+  color: var(--type-display);
+}
+.type-heading {
+  font-family: var(--font-heading);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: var(--type-heading);
+}
+.type-subtitle {
+  font-family: var(--font-interface);
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--type-subtitle);
+}
+.type-body {
+  font-family: var(--font-interface);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--type-body);
+}
+.type-kpi {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--type-kpi);
+  font-variant-numeric: tabular-nums;
+}
+.type-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--type-meta);
+}
+.type-link {
+  color: var(--type-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.type-link:hover { text-decoration-thickness: 2px; }
+.type-active {
+  color: var(--type-active);
+  font-weight: 600;
+}
+.type-code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--type-code);
+}
+
+/* --- Fallback de performance: sem backdrop-filter ou data-perf="low" ------
+   O vidro contribui para a experiência; nunca pode prejudicar
+   legibilidade, performance ou produtividade. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .aurora-glass,
+  .aurora-glass-strong,
+  .aurora-glass-subtle,
+  .aurora-glass-pop,
+  .bh-platform-card,
+  .bh-module-rail,
+  .bh-module-panel,
+  .bh-topbar,
+  .aurora-icon-well {
+    background: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Modo performance baixa (setado por heurística JS:
+   navigator.hardwareConcurrency/deviceMemory → html[data-perf="low"]) */
+html[data-perf="low"] .aurora-glass,
+html[data-perf="low"] .aurora-glass-strong,
+html[data-perf="low"] .aurora-glass-subtle,
+html[data-perf="low"] .aurora-glass-pop,
+html[data-perf="low"] .bh-platform-card,
+html[data-perf="low"] .bh-module-rail,
+html[data-perf="low"] .bh-module-panel,
+html[data-perf="low"] .bh-topbar {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-perf="low"] .icon-3d:hover,
+html[data-perf="low"] .icon-3d:focus-visible {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-perf="low"] .icon-3d,
+  html[data-perf="low"] .icon-3d > svg,
+  html[data-perf="low"] .icon-3d > *:first-child {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   L6 · MOTION SYSTEM UNIFICADO — fonte canônica de durações e easings
+   Dois níveis (doc 02 §6):
+   - Operacional (app autenticado): --dur-fast/base/slow, ≤360ms,
+     easing --ease-operational. Animação nunca atrasa tarefa.
+   - Comercial (landing/auth/onboarding): até --dur-cinematic (1200ms),
+     easing --ease-cinematic — somente superfícies Persuade.
+   Ponte de compatibilidade: os tokens legados --duration-* (globals.css)
+   e --motion-* (bloco v3 acima) viram aliases destes canônicos — nenhum
+   arquivo deve declarar duração/easing literal novo.
+   ========================================================================== */
+
+:root {
+  /* Durações canônicas */
+  --dur-instant: 100ms;
+  --dur-fast: 160ms;
+  --dur-base: 240ms;
+  --dur-slow: 360ms;
+  --dur-slowest: 500ms;
+  --dur-cinematic: 1200ms;
+
+  /* Easings canônicos */
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring-soft: cubic-bezier(0.34, 1.4, 0.64, 1);
+  /* Semânticos por nível de experiência */
+  --ease-operational: var(--ease-out-expo);
+  --ease-cinematic: var(--ease-out-expo);
+
+  /* Aliases de compatibilidade — legado aponta para o canônico */
+  --duration-instant: var(--dur-instant);
+  --duration-fast: var(--dur-fast);
+  --duration-normal: var(--dur-base);
+  --duration-slow: var(--dur-slow);
+  --duration-slowest: var(--dur-slowest);
+  --ease-emphasized: var(--ease-out-expo);
 }

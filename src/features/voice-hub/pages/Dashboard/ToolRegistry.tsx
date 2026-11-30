@@ -11,13 +11,13 @@ export default function ToolRegistry() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Tool Registry</h1>
+            <h1 className="text-2xl font-bold text-ink-2 dark:text-ink">Tool Registry</h1>
             <Badge variant="warning" className="normal-case">
               <FlaskConical className="h-2.5 w-2.5 mr-1 inline" />
               Dados de exemplo
             </Badge>
           </div>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-ink-2">
             Integrações de API, CRMs e webhooks que os agentes podem executar.
           </p>
         </div>
@@ -61,39 +61,39 @@ export default function ToolRegistry() {
         ].map((tool, i) => (
           <Card
             key={i}
-            className="p-5 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+            className="p-5 hover:border-line-strong dark:hover:border-line transition-colors"
           >
             <div className="flex justify-between items-start mb-4">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg">
+                <div className="p-2 bg-surface-subtle dark:bg-surface-2 text-ink-2 dark:text-ink rounded-lg">
                   <Plug className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-sm">{tool.title}</h3>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
+                  <h3 className="font-bold text-ink-2 dark:text-ink text-sm">{tool.title}</h3>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-ink-2">
                     {tool.type}
                   </span>
                 </div>
               </div>
               <button
                 type="button"
-                className="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                className="text-ink-2 hover:text-ink-2 dark:hover:text-ink transition-colors"
               >
                 <Settings className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 mt-4 p-3 bg-slate-50 dark:bg-slate-950 rounded-lg border border-slate-100 dark:border-slate-800">
+            <div className="grid grid-cols-2 gap-4 mt-4 p-3 bg-surface-subtle dark:bg-bg rounded-lg border border-line-strong dark:border-line">
               <div>
-                <p className="text-[10px] font-bold text-slate-400 uppercase">Uso</p>
-                <p className="text-sm font-mono font-semibold text-slate-700 dark:text-slate-300">
+                <p className="text-[10px] font-bold text-ink-2 uppercase">Uso</p>
+                <p className="text-sm font-mono font-semibold text-ink-2 dark:text-ink">
                   {tool.calls}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] font-bold text-slate-400 uppercase">Latência Média</p>
+                <p className="text-[10px] font-bold text-ink-2 uppercase">Latência Média</p>
                 <p
-                  className={`text-sm font-mono font-semibold ${tool.status === 'warning' ? 'text-amber-500' : 'text-emerald-500'}`}
+                  className={`text-sm font-mono font-semibold ${tool.status === 'warning' ? 'text-warning-active' : 'text-ok-active'}`}
                 >
                   {tool.latency}
                 </p>

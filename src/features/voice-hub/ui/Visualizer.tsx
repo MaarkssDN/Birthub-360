@@ -34,7 +34,7 @@ export const VoiceAudioVisualizer: React.FC<AudioStreamVisualizerProps> = (props
     <div
       data-testid="voice-audio-visualizer"
       data-capturing={String(signal.capturingRealAudio)}
-      className="flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-800 p-3 text-xs"
+      className="flex items-center gap-3 rounded-lg border border-line-strong dark:border-line p-3 text-xs"
     >
       <span className="font-semibold">{signal.statusLabel}</span>
       <span data-testid="voice-audio-level">{signal.levelPct}%</span>

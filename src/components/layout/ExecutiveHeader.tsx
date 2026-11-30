@@ -48,7 +48,7 @@ export function ExecutiveHeader({
   return (
     <div className="relative border-b border-line bg-background p-4 space-y-3">
       {/* Top Banner & Hub Switcher */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 bg-soft/30 px-3 py-1.5 rounded-xl border border-line">
+      <div className="aurora-glass-subtle flex flex-col md:flex-row md:items-center justify-between gap-2 px-3 py-1.5 rounded-xl">
         <div className="flex items-center gap-2 text-[11px] font-semibold text-ink-2">
           <button
             type="button"
@@ -92,7 +92,7 @@ export function ExecutiveHeader({
       {/* Main Title & Action Bar */}
       <div className="flex items-center justify-between gap-3 pt-0.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="p-2 bg-brand/10 rounded-xl border border-brand/20 text-brand shrink-0">
+          <div className="aurora-icon-well p-2 rounded-xl text-brand shrink-0">
             <IconComponent className="w-4 h-4" />
           </div>
           <div className="min-w-0">

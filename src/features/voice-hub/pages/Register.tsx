@@ -20,7 +20,7 @@ export default function RegisterPage() {
   const passwordId = useId();
   // `--brand-color` is tenant-controlled (Organization branding) and applied to the DOM by
   // `App.tsx` regardless of auth state, so it is already readable on this pre-login page. A
-  // hardcoded `text-white` on `bg-brand` fails WCAG contrast the moment a tenant picks a light
+  // hardcoded `text-ink` on `bg-brand` fails WCAG contrast the moment a tenant picks a light
   // brand color — see `getAccessibleTextOnBrand`.
   const brandColor = useSessionStore((state) => state.brandColor);
   const accessibleBrandText = getAccessibleTextOnBrand(brandColor);
@@ -57,22 +57,22 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
+    <div className="min-h-screen bg-surface-elevated flex flex-col justify-center items-center p-4">
+      <div className="w-full max-w-md bg-surface rounded-2xl shadow-xl overflow-hidden">
         <div className="p-8">
           <div className="flex items-center gap-3 mb-8 justify-center">
-            <div className="p-2 bg-white border border-slate-200 rounded-lg">
+            <div className="p-2 bg-surface border border-line-strong rounded-lg">
               <BirthubLogo className="h-6 w-6" />
             </div>
-            <h1 className="text-2xl font-bold text-slate-900">Birth Hub 360° · Voice Hub</h1>
+            <h1 className="text-2xl font-bold text-ink-2">Birth Hub 360° · Voice Hub</h1>
           </div>
 
-          <h2 className="text-xl font-semibold text-center mb-6 text-slate-700">
+          <h2 className="text-xl font-semibold text-center mb-6 text-ink-2">
             Criar Nova Organização
           </h2>
 
           {error && (
-            <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg text-center">
+            <div className="mb-4 p-3 bg-critical/15 text-critical-active text-sm rounded-lg text-center">
               {error}
             </div>
           )}
@@ -81,7 +81,7 @@ export default function RegisterPage() {
             <div>
               <label
                 htmlFor={companyNameId}
-                className="block text-sm font-medium text-slate-700 mb-1"
+                className="block text-sm font-medium text-ink-2 mb-1"
               >
                 Nome da Empresa
               </label>
@@ -90,13 +90,13 @@ export default function RegisterPage() {
                 type="text"
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
-                className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand outline-none"
+                className="w-full p-3 border border-line-strong rounded-lg focus:ring-2 focus:ring-brand outline-none"
                 required
                 minLength={2}
               />
             </div>
             <div>
-              <label htmlFor={emailId} className="block text-sm font-medium text-slate-700 mb-1">
+              <label htmlFor={emailId} className="block text-sm font-medium text-ink-2 mb-1">
                 Email Profissional
               </label>
               <input
@@ -104,12 +104,12 @@ export default function RegisterPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand outline-none"
+                className="w-full p-3 border border-line-strong rounded-lg focus:ring-2 focus:ring-brand outline-none"
                 required
               />
             </div>
             <div>
-              <label htmlFor={passwordId} className="block text-sm font-medium text-slate-700 mb-1">
+              <label htmlFor={passwordId} className="block text-sm font-medium text-ink-2 mb-1">
                 Senha
               </label>
               <input
@@ -117,7 +117,7 @@ export default function RegisterPage() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand outline-none"
+                className="w-full p-3 border border-line-strong rounded-lg focus:ring-2 focus:ring-brand outline-none"
                 required
                 minLength={6}
               />
@@ -138,7 +138,7 @@ export default function RegisterPage() {
             </button>
           </form>
 
-          <div className="mt-6 text-center text-sm text-slate-500">
+          <div className="mt-6 text-center text-sm text-ink-2">
             Já tem uma conta?{' '}
             <Link to="/login" className="text-brand hover:underline">
               Faça Login

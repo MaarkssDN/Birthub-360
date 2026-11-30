@@ -51,7 +51,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   const paletteId = useId();
   const listboxId = `${paletteId}-listbox`;
 
-  // `--brand-color` is tenant-controlled (Organization branding), so `bg-brand text-white` on the
+  // `--brand-color` is tenant-controlled (Organization branding), so `bg-brand text-on-brand` on the
   // selected-item chip and `text-brand` on light tint backgrounds can fail WCAG contrast for a
   // light tenant color the same way it can for Button/Badge (see tokens.ts).
   const brandColor = useSessionStore((state) => state.brandColor);
@@ -457,18 +457,18 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     : undefined;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 backdrop-blur-xs pt-[10vh] px-4 animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-surface-elevated/40 backdrop-blur-xs pt-[10vh] px-4 animate-fade-in">
       <div
         ref={containerRef}
         role="dialog"
         aria-modal="true"
         aria-label="Paleta de comandos"
-        className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-xl w-full overflow-hidden flex flex-col max-h-[500px]"
+        className="bg-surface dark:bg-surface-2 rounded-xl shadow-2xl border border-line-strong dark:border-line max-w-xl w-full overflow-hidden flex flex-col max-h-[500px]"
       >
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-line-strong dark:border-line">
           <Search
             aria-hidden="true"
-            className="h-5 w-5 text-slate-400 dark:text-slate-500 shrink-0"
+            className="h-5 w-5 text-ink-2 dark:text-ink-2 shrink-0"
           />
           <input
             ref={inputRef}
@@ -481,18 +481,18 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
             aria-label="Buscar comando, página ou agente"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full text-sm bg-transparent outline-none border-none text-slate-900 dark:text-slate-100 placeholder:text-slate-400 placeholder:dark:text-slate-500"
+            className="w-full text-sm bg-transparent outline-none border-none text-ink-2 dark:text-ink placeholder:text-ink-2 placeholder:dark:text-ink-2"
             placeholder="Digite um comando, página ou nome de agente..."
           />
           <div className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 text-[10px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded">
+            <kbd className="px-1.5 py-0.5 text-[10px] font-mono text-ink-2 bg-surface-subtle dark:bg-surface-interactive border border-line-strong dark:border-line rounded">
               ESC
             </kbd>
             <button
               type="button"
               onClick={onClose}
               aria-label="Fechar paleta de comandos"
-              className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded text-slate-400 hover:text-slate-600"
+              className="p-1 hover:bg-surface-subtle dark:hover:bg-surface-interactive rounded text-ink-2 hover:text-ink-2"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -506,14 +506,14 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
           className="flex-1 overflow-y-auto p-2 space-y-4"
         >
           {filtered.length === 0 ? (
-            <div className="py-12 text-center text-slate-400 dark:text-slate-500 flex flex-col items-center gap-2">
+            <div className="py-12 text-center text-ink-2 dark:text-ink-2 flex flex-col items-center gap-2">
               <Command aria-hidden="true" className="h-8 w-8 opacity-40 animate-pulse" />
               <span className="text-sm font-semibold">Nenhum resultado encontrado</span>
             </div>
           ) : (
             Object.keys(categories).map((categoryName) => (
               <div key={categoryName} role="group" aria-label={categoryName} className="space-y-1">
-                <h4 className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-3 py-1">
+                <h4 className="text-[10px] font-bold text-ink-2 dark:text-ink-2 uppercase tracking-wider px-3 py-1">
                   {categoryName}
                 </h4>
                 {categories[categoryName].map((item) => {
@@ -537,8 +537,8 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                       onMouseEnter={() => setSelectedIndex(currentFlatIndex)}
                       className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-all ${
                         isSelected
-                          ? 'bg-slate-100 dark:bg-slate-700/60 text-slate-900 dark:text-white'
-                          : 'text-slate-700 dark:text-slate-350 hover:bg-slate-50 dark:hover:bg-slate-700/30'
+                          ? 'bg-surface-subtle dark:bg-surface-interactive/60 text-ink-2 dark:text-ink'
+                          : 'text-ink-2 dark:text-ink-2 hover:bg-surface-subtle dark:hover:bg-surface-interactive/30'
                       }`}
                     >
                       <div className="flex items-center gap-3">
@@ -554,7 +554,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                           }
                         >
                           <span
-                            className={isSelected ? '' : 'text-slate-500 dark:text-slate-400'}
+                            className={isSelected ? '' : 'text-ink-2 dark:text-ink-2'}
                             aria-hidden="true"
                           >
                             {item.icon}
@@ -563,7 +563,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                         <div>
                           <p className="text-sm font-semibold">{item.title}</p>
                           {item.subtitle && (
-                            <p className="text-xs text-slate-400 dark:text-slate-500">
+                            <p className="text-xs text-ink-2 dark:text-ink-2">
                               {item.subtitle}
                             </p>
                           )}
@@ -590,7 +590,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
           )}
         </div>
 
-        <div className="px-4 py-2 bg-slate-50 dark:bg-slate-900/40 border-t border-slate-200 dark:border-slate-700 text-[10px] text-slate-400 dark:text-slate-500 flex items-center justify-between font-mono">
+        <div className="px-4 py-2 bg-surface-subtle dark:bg-surface-elevated/40 border-t border-line-strong dark:border-line text-[10px] text-ink-2 dark:text-ink-2 flex items-center justify-between font-mono">
           <span>Use as setas ↑ ↓ para navegar, ENTER para selecionar</span>
           <span className="flex items-center gap-1">
             <Command className="h-3 w-3" />K

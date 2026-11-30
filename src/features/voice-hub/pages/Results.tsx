@@ -198,8 +198,8 @@ export default function ResultsPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 font-sans">Resultados & Transcrições</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h1 className="text-2xl font-bold text-ink-2 font-sans">Resultados & Transcrições</h1>
+          <p className="text-sm text-ink-2 mt-1">
             Monitore e analise os diálogos e métricas consolidadas dos agentes.
           </p>
         </div>
@@ -207,7 +207,7 @@ export default function ResultsPage() {
           type="button"
           onClick={handleExportCSV}
           disabled={sessions.length === 0}
-          className="flex items-center justify-center gap-2 px-5 py-2.5 bg-brand text-white rounded-lg hover:opacity-90 font-medium text-sm transition-opacity shadow-sm shrink-0 disabled:opacity-50"
+          className="flex items-center justify-center gap-2 px-5 py-2.5 bg-brand text-on-brand rounded-lg hover:opacity-90 font-medium text-sm transition-opacity shadow-sm shrink-0 disabled:opacity-50"
         >
           <Download className="h-4 w-4" /> Exportar Dados (CSV)
         </button>
@@ -216,7 +216,7 @@ export default function ResultsPage() {
       {loadState === 'loading' && (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600"
+          className="flex items-center gap-2 rounded-xl border border-line-strong bg-surface p-4 text-sm text-ink-2"
         >
           <Loader2 className="h-4 w-4 animate-spin" /> Carregando call logs do Voice Hub…
         </div>
@@ -225,7 +225,7 @@ export default function ResultsPage() {
       {loadState === 'error' && (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-xl border border-warning/30 bg-warning/15 p-4 text-sm text-warning-active sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -237,7 +237,7 @@ export default function ResultsPage() {
           <button
             type="button"
             onClick={() => setReloadToken((n) => n + 1)}
-            className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+            className="shrink-0 rounded-lg border border-warning/30 bg-surface px-3 py-1.5 text-xs font-semibold text-warning-active hover:bg-warning/15"
           >
             Tentar novamente
           </button>
@@ -246,40 +246,40 @@ export default function ResultsPage() {
 
       {/* Metrics — only from loaded sessions; never fabricate averages or scores. */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+        <div className="bg-surface p-5 rounded-xl border border-line-strong shadow-xs">
+          <div className="text-xs font-bold text-ink-2 uppercase tracking-wider">
             Total de Chamadas
           </div>
-          <div className="text-3xl font-extrabold text-slate-900 mt-2">
+          <div className="text-3xl font-extrabold text-ink-2 mt-2">
             {loadState === 'ready' || loadState === 'empty' ? sessions.length : '—'}
           </div>
-          <div className="text-xs text-slate-500 mt-1 font-medium">
+          <div className="text-xs text-ink-2 mt-1 font-medium">
             {loadState === 'ready' || loadState === 'empty'
               ? 'Contagem a partir dos call logs carregados'
               : 'Aguardando dados reais do servidor'}
           </div>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+        <div className="bg-surface p-5 rounded-xl border border-line-strong shadow-xs">
+          <div className="text-xs font-bold text-ink-2 uppercase tracking-wider">
             Duração Média
           </div>
-          <div className="text-3xl font-extrabold text-slate-900 mt-2">
+          <div className="text-3xl font-extrabold text-ink-2 mt-2">
             {averageDuration ?? '—'}
           </div>
-          <div className="text-xs text-slate-500 mt-1 font-medium">
+          <div className="text-xs text-ink-2 mt-1 font-medium">
             {averageDuration
               ? 'Calculada só com durações parseáveis das sessões carregadas'
               : 'Sem durações suficientes para calcular'}
           </div>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+        <div className="bg-surface p-5 rounded-xl border border-line-strong shadow-xs">
+          <div className="text-xs font-bold text-ink-2 uppercase tracking-wider">
             Score Positivo / Neutro
           </div>
-          <div className="text-3xl font-extrabold text-slate-900 mt-2">
+          <div className="text-3xl font-extrabold text-ink-2 mt-2">
             {positiveShare === null ? '—' : `${positiveShare}%`}
           </div>
-          <div className="text-xs text-slate-500 mt-1">
+          <div className="text-xs text-ink-2 mt-1">
             {positiveShare === null
               ? 'Sem sessões para derivar sentimento'
               : 'Proporção marcada como Positivo nas sessões carregadas'}
@@ -288,8 +288,8 @@ export default function ResultsPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-          <div className="p-4 border-b border-slate-100 bg-slate-50">
+        <div className="lg:col-span-5 bg-surface rounded-xl border border-line-strong shadow-sm overflow-hidden flex flex-col">
+          <div className="p-4 border-b border-line-strong bg-surface-subtle">
             <div className="relative">
               <input
                 type="text"
@@ -297,29 +297,29 @@ export default function ResultsPage() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 disabled={loadState !== 'ready'}
-                className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand font-sans disabled:bg-slate-100"
+                className="w-full pl-9 pr-4 py-2 text-xs border border-line-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-brand font-sans disabled:bg-surface-subtle"
               />
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-ink-2" />
             </div>
           </div>
-          <div className="divide-y divide-slate-100 max-h-[500px] overflow-y-auto scrollbar-hide">
+          <div className="divide-y divide-line max-h-[500px] overflow-y-auto scrollbar-hide">
             {loadState === 'loading' && (
-              <div role="status" className="p-8 text-center text-slate-400 text-sm">
+              <div role="status" className="p-8 text-center text-ink-2 text-sm">
                 Carregando sessões…
               </div>
             )}
             {loadState === 'error' && (
-              <div role="status" className="p-8 text-center text-slate-500 text-sm">
+              <div role="status" className="p-8 text-center text-ink-2 text-sm">
                 Lista vazia de propósito — o servidor não confirmou call logs.
               </div>
             )}
             {loadState === 'empty' && (
-              <div role="status" className="p-8 text-center text-slate-400 text-sm">
+              <div role="status" className="p-8 text-center text-ink-2 text-sm">
                 Nenhuma sessão registrada ainda para esta organização.
               </div>
             )}
             {loadState === 'ready' && filteredSessions.length === 0 && (
-              <div className="p-8 text-center text-slate-400 text-sm">
+              <div className="p-8 text-center text-ink-2 text-sm">
                 Nenhuma sessão corresponde aos filtros digitados.
               </div>
             )}
@@ -336,35 +336,35 @@ export default function ResultsPage() {
                     }
                   }}
                   onClick={() => setSelectedSession(s)}
-                  className={`p-4 cursor-pointer hover:bg-slate-50 transition-colors border-l-4 ${
+                  className={`p-4 cursor-pointer hover:bg-surface-subtle transition-colors border-l-4 ${
                     selectedSession?.id === s.id ? 'bg-brand-50 border-brand' : 'border-transparent'
                   }`}
                 >
                   <div className="flex justify-between items-start gap-2">
-                    <span className="font-mono text-xs font-bold text-slate-700">{s.id}</span>
+                    <span className="font-mono text-xs font-bold text-ink-2">{s.id}</span>
                     <span
                       className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
                         s.sentiment === 'Positivo'
-                          ? 'bg-green-100 text-green-700'
+                          ? 'bg-ok/15 text-ok-active'
                           : s.sentiment === 'Neutro'
-                            ? 'bg-slate-100 text-slate-650'
-                            : 'bg-red-100 text-red-700'
+                            ? 'bg-surface-subtle text-ink-2'
+                            : 'bg-critical/15 text-critical-active'
                       }`}
                     >
                       {s.sentiment}
                     </span>
                   </div>
-                  <div className="font-semibold text-sm text-slate-900 mt-1.5 truncate">
+                  <div className="font-semibold text-sm text-ink-2 mt-1.5 truncate">
                     {s.agentName}
                   </div>
-                  <div className="text-xs text-slate-500 mt-1 flex items-center gap-3">
+                  <div className="text-xs text-ink-2 mt-1 flex items-center gap-3">
                     <span className="font-mono">{s.caller}</span>
                     <span>•</span>
                     <span className="flex items-center gap-1">
                       <Clock className="h-3.5 w-3.5" /> {s.duration}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600 mt-2 line-clamp-2 italic">{s.summary}</p>
+                  <p className="text-xs text-ink-2 mt-2 line-clamp-2 italic">{s.summary}</p>
                 </div>
               ))}
           </div>
@@ -372,28 +372,28 @@ export default function ResultsPage() {
 
         <div className="lg:col-span-7 space-y-4">
           {selectedSession ? (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+            <div className="bg-surface rounded-xl border border-line-strong shadow-sm p-6 space-y-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-line-strong pb-5">
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs text-brand font-bold bg-brand-50 px-2 py-1 rounded">
                       {selectedSession.id}
                     </span>
-                    <span className="text-xs text-slate-400">{selectedSession.dateTime}</span>
+                    <span className="text-xs text-ink-2">{selectedSession.dateTime}</span>
                   </div>
-                  <h2 className="text-lg font-bold text-slate-900 mt-1.5">
+                  <h2 className="text-lg font-bold text-ink-2 mt-1.5">
                     {selectedSession.agentName}
                   </h2>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-500 font-mono">{selectedSession.caller}</span>
+                  <span className="text-xs text-ink-2 font-mono">{selectedSession.caller}</span>
                   <span
                     className={`text-xs px-2.5 py-1 rounded-md font-bold ${
                       selectedSession.sentiment === 'Positivo'
-                        ? 'bg-green-100 text-green-700'
+                        ? 'bg-ok/15 text-ok-active'
                         : selectedSession.sentiment === 'Neutro'
-                          ? 'bg-slate-100 text-slate-600'
-                          : 'bg-red-100 text-red-700'
+                          ? 'bg-surface-subtle text-ink-2'
+                          : 'bg-critical/15 text-critical-active'
                     }`}
                   >
                     {selectedSession.sentiment}
@@ -401,26 +401,26 @@ export default function ResultsPage() {
                 </div>
               </div>
 
-              <div className="bg-slate-50 p-4 rounded-lg border border-slate-250">
-                <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-slate-400" />
+              <div className="bg-surface-subtle p-4 rounded-lg border border-line-strong">
+                <h4 className="text-xs font-bold text-ink-2 uppercase tracking-wider flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-ink-2" />
                   Resumo Comercial / Operacional
                 </h4>
-                <p className="text-sm text-slate-700 mt-2.5 font-medium leading-relaxed">
+                <p className="text-sm text-ink-2 mt-2.5 font-medium leading-relaxed">
                   {selectedSession.summary}
                 </p>
               </div>
 
-              <div className="flex items-center justify-between bg-white border border-slate-200 p-4 rounded-lg shadow-sm">
+              <div className="flex items-center justify-between bg-surface border border-line-strong p-4 rounded-lg shadow-sm">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 bg-brand-50 text-brand rounded-full">
                     <Music className="h-5 w-5" />
                   </div>
                   <div>
-                    <div className="font-bold text-sm text-slate-900">
+                    <div className="font-bold text-sm text-ink-2">
                       Gravação do Áudio da Chamada
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-ink-2">
                       {selectedSession.audioUrl
                         ? `Gravado pelo canal de voz (${selectedSession.duration})`
                         : 'Nenhuma URL de áudio confirmada pelo servidor para esta sessão'}
@@ -439,18 +439,18 @@ export default function ResultsPage() {
                     link.click();
                     document.body.removeChild(link);
                   }}
-                  className="flex items-center gap-2 px-4 py-2 border border-slate-200 hover:border-brand hover:text-brand bg-slate-50 hover:bg-brand-50 text-slate-600 rounded-lg text-sm font-semibold transition-all disabled:opacity-50 disabled:hover:border-slate-200 disabled:hover:text-slate-600 disabled:hover:bg-slate-50"
+                  className="flex items-center gap-2 px-4 py-2 border border-line-strong hover:border-brand hover:text-brand bg-surface-subtle hover:bg-brand-50 text-ink-2 rounded-lg text-sm font-semibold transition-all disabled:opacity-50 disabled:hover:border-line-strong disabled:hover:text-ink-2 disabled:hover:bg-surface-subtle"
                 >
                   <Download className="h-4 w-4" /> Baixar Áudio
                 </button>
               </div>
 
               <div>
-                <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4 flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-slate-400" />
+                <h4 className="text-xs font-bold text-ink-2 uppercase tracking-wider mb-4 flex items-center gap-2">
+                  <MessageSquare className="h-4 w-4 text-ink-2" />
                   Diálogo Completo
                 </h4>
-                <div className="space-y-3 max-h-[320px] overflow-y-auto bg-slate-50 border border-slate-100 p-4 rounded-lg scrollbar-hide">
+                <div className="space-y-3 max-h-[320px] overflow-y-auto bg-surface-subtle border border-line-strong p-4 rounded-lg scrollbar-hide">
                   {selectedSession.transcript.split('\n').map((line, idx) => {
                     const isAgent = line.startsWith('Agente:');
                     const cleanLine = line.replace('Agente:', '').replace('Usuário:', '').trim();
@@ -459,14 +459,14 @@ export default function ResultsPage() {
                         key={idx}
                         className={`flex flex-col ${isAgent ? 'items-start' : 'items-end'}`}
                       >
-                        <span className="text-[10px] text-slate-400 mb-0.5">
+                        <span className="text-[10px] text-ink-2 mb-0.5">
                           {isAgent ? 'Agente de Voz' : 'Usuário / Contato'}
                         </span>
                         <div
                           className={`p-3 rounded-xl text-xs max-w-[85%] leading-relaxed ${
                             isAgent
-                              ? 'bg-white text-slate-850 hover:border-slate-200 border border-slate-100 rounded-tl-none font-medium'
-                              : 'bg-brand text-white rounded-tr-none'
+                              ? 'bg-surface text-ink-2 hover:border-line-strong border border-line-strong rounded-tl-none font-medium'
+                              : 'bg-brand text-on-brand rounded-tr-none'
                           }`}
                         >
                           {cleanLine}
@@ -478,7 +478,7 @@ export default function ResultsPage() {
               </div>
             </div>
           ) : (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-12 text-center text-slate-400">
+            <div className="bg-surface rounded-xl border border-line-strong shadow-sm p-12 text-center text-ink-2">
               {loadState === 'error'
                 ? 'Call logs indisponíveis — nada a exibir até o módulo Voice Hub responder com dados reais.'
                 : 'Selecione uma chamada do painel esquerdo para visualizar as transcrições e análises correspondentes.'}

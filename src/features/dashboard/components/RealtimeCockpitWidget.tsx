@@ -42,19 +42,19 @@ export function RealtimeCockpitWidget() {
       <Card
         variant="panel"
         padding="default"
-        className="shadow-card border-rose-500/20 bg-rose-500/5"
+        className="shadow-card border-critical/30 bg-critical/5"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <AlertTriangle className="w-5 h-5 text-rose-500" />
-            <span className="text-sm font-semibold text-rose-600 dark:text-rose-400">
+            <AlertTriangle className="w-5 h-5 text-critical-active" />
+            <span className="text-sm font-semibold text-critical-active dark:text-critical-active">
               Falha ao sincronizar cockpit em tempo real
             </span>
           </div>
           <button
             type="button"
             onClick={() => refetch()}
-            className="p-1.5 rounded-lg hover:bg-rose-500/10 text-rose-500 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg hover:bg-critical/10 text-critical-active transition-colors cursor-pointer"
             title="Tentar novamente"
           >
             <RotateCw className="w-4 h-4" />
@@ -87,13 +87,13 @@ export function RealtimeCockpitWidget() {
               <span
                 className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase ${
                   isLiveConnected
-                    ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border border-emerald-500/20'
-                    : 'bg-amber-500/10 text-amber-800 dark:text-amber-400 border border-amber-500/20'
+                    ? 'bg-ok/10 text-ok-active dark:text-ok-active border border-ok/30'
+                    : 'bg-warning/10 text-warning-active dark:text-warning-active border border-warning/30'
                 }`}
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    isLiveConnected ? 'bg-emerald-500 animate-ping' : 'bg-amber-500'
+                    isLiveConnected ? 'bg-ok-solid animate-ping' : 'bg-warning-solid'
                   }`}
                 />
                 {isLiveConnected ? 'SSE Live' : 'Polling Ativo'}
@@ -123,16 +123,16 @@ export function RealtimeCockpitWidget() {
           animate={{ opacity: 1, y: 0 }}
           className={`p-4 rounded-xl border flex items-start gap-3.5 ${
             anomaly.severity === 'critical'
-              ? 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
-              : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+              ? 'bg-critical/10 border-critical/30 text-critical-active dark:text-critical-active'
+              : 'bg-warning/10 border-warning/30 text-warning-active dark:text-warning-active'
           }`}
           data-testid="anomaly-alert-card"
         >
-          <div className="p-2 rounded-lg bg-white/40 dark:bg-black/20 shrink-0">
+          <div className="p-2 rounded-lg bg-surface dark:bg-obsidian shrink-0">
             {anomaly.severity === 'critical' ? (
-              <AlertOctagon className="w-5 h-5 text-rose-500" />
+              <AlertOctagon className="w-5 h-5 text-critical-active" />
             ) : (
-              <AlertTriangle className="w-5 h-5 text-amber-500" />
+              <AlertTriangle className="w-5 h-5 text-warning-active" />
             )}
           </div>
           <div className="space-y-1 flex-1">
@@ -140,7 +140,7 @@ export function RealtimeCockpitWidget() {
               <span className="text-xs font-extrabold tracking-wider uppercase">
                 {anomaly.title} ({anomaly.deviationPct}% de desvio)
               </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-white/50 dark:bg-black/30">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-surface dark:bg-obsidian">
                 {anomaly.severity === 'critical' ? 'Risco Crítico' : 'Atenção Operacional'}
               </span>
             </div>
@@ -168,10 +168,10 @@ export function RealtimeCockpitWidget() {
         {/* Vendas Fechadas Hoje */}
         <div className="p-3.5 rounded-xl border border-line bg-surface-2 flex flex-col justify-between">
           <div className="flex items-center justify-between text-xs text-ink-2 mb-2 font-interface">
-            <span className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-400">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Fechamentos
+            <span className="flex items-center gap-1.5 font-semibold text-ok-active dark:text-ok-active">
+              <CheckCircle2 className="w-3.5 h-3.5 text-ok-active" /> Fechamentos
             </span>
-            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-800 dark:text-emerald-400">
+            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-ok/10 text-ok-active dark:text-ok-active">
               {conversionRateToday.toFixed(0)}% taxa
             </span>
           </div>
@@ -182,10 +182,10 @@ export function RealtimeCockpitWidget() {
         {/* Receita Faturada Hoje */}
         <div className="p-3.5 rounded-xl border border-line bg-surface-2 flex flex-col justify-between">
           <div className="flex items-center justify-between text-xs text-ink-2 mb-2 font-interface">
-            <span className="flex items-center gap-1.5 font-semibold text-amber-800 dark:text-amber-400">
-              <DollarSign className="w-3.5 h-3.5 text-amber-500" /> Receita Ganha
+            <span className="flex items-center gap-1.5 font-semibold text-warning-active dark:text-warning-active">
+              <DollarSign className="w-3.5 h-3.5 text-warning-active" /> Receita Ganha
             </span>
-            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-800 dark:text-amber-400">
+            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-warning/10 text-warning-active dark:text-warning-active">
               BRL
             </span>
           </div>

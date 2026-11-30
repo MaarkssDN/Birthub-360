@@ -234,11 +234,11 @@ export default function RebuiltExecutiveOverview() {
   return (
     <div className="space-y-8 animate-slide-up text-left">
       {/* HEADER SECTION */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-slate-200 dark:border-slate-800 pb-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-line-strong dark:border-line pb-6">
         <div>
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-brand" />
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            <span className="text-xs font-bold text-ink-2 uppercase tracking-wider">
               {today.toLocaleDateString('pt-BR', {
                 weekday: 'long',
                 year: 'numeric',
@@ -247,50 +247,50 @@ export default function RebuiltExecutiveOverview() {
               })}
             </span>
           </div>
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-50 font-sans tracking-tight mt-1">
+          <h1 className="text-3xl font-bold text-ink-2 dark:text-ink font-sans tracking-tight mt-1">
             Birth Hub 360 Executive
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm max-w-xl">
+          <p className="text-ink-2 dark:text-ink-2 mt-2 text-sm max-w-xl">
             Plataforma omnicanal de IA de voz para prospecção e atendimento.
           </p>
         </div>
 
         {/* PLATFORM READINESS — real data from GET /api/ready (database + redis), not a
             decorative "everything is green" claim. */}
-        <div className="flex flex-wrap items-center gap-3 bg-slate-100 dark:bg-slate-800/80 p-3 rounded-xl border border-slate-200 dark:border-slate-700 w-full lg:w-auto">
-          <div className="text-left mr-2 lg:border-r border-slate-200 dark:border-slate-700 pr-4">
-            <p className="text-[10px] font-bold text-slate-400 uppercase">Status da Plataforma</p>
-            <p className="text-xs font-bold text-slate-700 dark:text-slate-200 font-mono">
+        <div className="flex flex-wrap items-center gap-3 bg-surface-subtle dark:bg-surface-2/80 p-3 rounded-xl border border-line-strong dark:border-line w-full lg:w-auto">
+          <div className="text-left mr-2 lg:border-r border-line-strong dark:border-line pr-4">
+            <p className="text-[10px] font-bold text-ink-2 uppercase">Status da Plataforma</p>
+            <p className="text-xs font-bold text-ink-2 dark:text-ink font-mono">
               {today.toLocaleTimeString('pt-BR')} (UTC-3)
             </p>
           </div>
           <div className="flex items-center gap-4 text-xs font-semibold">
             {readyState.status === 'loading' && (
-              <span className="flex items-center gap-1.5 text-slate-400">
+              <span className="flex items-center gap-1.5 text-ink-2">
                 <Spinner size="sm" /> Verificando...
               </span>
             )}
             {readyState.status === 'error' && (
-              <span className="flex items-center gap-1.5 text-red-500">
-                <span className="h-2 w-2 rounded-full bg-red-500" /> Indisponível
+              <span className="flex items-center gap-1.5 text-critical-active">
+                <span className="h-2 w-2 rounded-full bg-critical" /> Indisponível
               </span>
             )}
             {readyState.status === 'ready' && (
               <>
                 <Tooltip text="Conexão com o banco de dados (PostgreSQL)">
-                  <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                  <span className="flex items-center gap-1.5 text-ink-2 dark:text-ink">
                     <Database className="h-3 w-3" />
                     <span
-                      className={`h-2 w-2 rounded-full ${readyState.checks?.database === 'ok' ? 'bg-green-500' : 'bg-red-500'}`}
+                      className={`h-2 w-2 rounded-full ${readyState.checks?.database === 'ok' ? 'bg-ok-solid' : 'bg-critical'}`}
                     />
                     Banco de Dados
                   </span>
                 </Tooltip>
                 <Tooltip text="Fila/cache Redis (sessões, idempotência)">
-                  <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                  <span className="flex items-center gap-1.5 text-ink-2 dark:text-ink">
                     <Server className="h-3 w-3" />
                     <span
-                      className={`h-2 w-2 rounded-full ${readyState.checks?.redis === 'ok' ? 'bg-green-500' : 'bg-red-500'}`}
+                      className={`h-2 w-2 rounded-full ${readyState.checks?.redis === 'ok' ? 'bg-ok-solid' : 'bg-critical'}`}
                     />
                     Redis
                   </span>
@@ -322,14 +322,14 @@ export default function RebuiltExecutiveOverview() {
       />
 
       {/* DASHBOARD TAB SELECTOR */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800">
+      <div className="flex border-b border-line-strong dark:border-line">
         <button
           type="button"
           onClick={() => setActiveTab('kpis')}
           className={`px-5 py-3 font-bold text-sm border-b-2 transition-all ${
             activeTab === 'kpis'
               ? 'border-brand text-brand'
-              : 'border-transparent text-slate-550 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              : 'border-transparent text-ink-2 hover:text-ink-2 dark:text-ink-2 dark:hover:text-ink'
           }`}
         >
           Visão Geral
@@ -340,7 +340,7 @@ export default function RebuiltExecutiveOverview() {
           className={`px-5 py-3 font-bold text-sm border-b-2 transition-all flex items-center gap-2 ${
             activeTab === 'audit'
               ? 'border-brand text-brand'
-              : 'border-transparent text-slate-550 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              : 'border-transparent text-ink-2 hover:text-ink-2 dark:text-ink-2 dark:hover:text-ink'
           }`}
         >
           Relatório de UX Audit
@@ -351,7 +351,7 @@ export default function RebuiltExecutiveOverview() {
           className={`px-5 py-3 font-bold text-sm border-b-2 transition-all flex items-center gap-2 ${
             activeTab === 'analytics'
               ? 'border-brand text-brand'
-              : 'border-transparent text-slate-550 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+              : 'border-transparent text-ink-2 hover:text-ink-2 dark:text-ink-2 dark:hover:text-ink'
           }`}
         >
           Analytics de Produto
@@ -508,15 +508,15 @@ export default function RebuiltExecutiveOverview() {
       {/* TAB 2: UX AUDIT REPORT (documentation of past UX work on this page — not a live metric) */}
       {activeTab === 'audit' && (
         <Card className="p-8 space-y-8 animate-fade-in text-left">
-          <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-750 pb-4">
-            <div className="p-2 bg-indigo-50 dark:bg-indigo-950/40 text-iris dark:text-iris rounded-lg">
+          <div className="flex items-center gap-3 border-b border-line-strong dark:border-line pb-4">
+            <div className="p-2 bg-iris/15 dark:bg-iris/40 text-iris dark:text-iris rounded-lg">
               <ShieldCheck className="h-6 w-6" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              <h2 className="text-xl font-bold text-ink-2 dark:text-ink">
                 UX Audit Report — Birth Hub 360
               </h2>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-ink-2">
                 Mapeamento da jornada do usuário e otimização de fluxos de onboarding.
               </p>
             </div>
@@ -524,36 +524,36 @@ export default function RebuiltExecutiveOverview() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-4">
-              <h3 className="font-bold text-slate-800 dark:text-slate-200 text-sm uppercase tracking-wider flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-red-500" />
+              <h3 className="font-bold text-ink-2 dark:text-ink text-sm uppercase tracking-wider flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-critical" />
                 Fricções & Gargalos Identificados
               </h3>
-              <div className="space-y-3 font-medium text-xs leading-relaxed text-slate-650 dark:text-slate-300">
-                <div className="p-3 bg-slate-50 dark:bg-slate-900/30 rounded-lg border border-slate-200 dark:border-slate-800">
-                  <p className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+              <div className="space-y-3 font-medium text-xs leading-relaxed text-ink-2 dark:text-ink">
+                <div className="p-3 bg-surface-subtle dark:bg-surface-elevated/30 rounded-lg border border-line-strong dark:border-line">
+                  <p className="font-bold text-ink-2 dark:text-ink text-sm">
                     Cadastro & Primeiros Passos
                   </p>
-                  <p className="mt-1 text-slate-500">
+                  <p className="mt-1 text-ink-2">
                     O usuário caía em uma tela vazia sem instruções de "qual ação tomar". O
                     Onboarding Wizard de 4 fases elimina essa ambiguidade.
                   </p>
                 </div>
-                <div className="p-3 bg-slate-50 dark:bg-slate-900/30 rounded-lg border border-slate-200 dark:border-slate-800">
-                  <p className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                <div className="p-3 bg-surface-subtle dark:bg-surface-elevated/30 rounded-lg border border-line-strong dark:border-line">
+                  <p className="font-bold text-ink-2 dark:text-ink text-sm">
                     Painel executivo com dados de exemplo
                   </p>
-                  <p className="mt-1 text-slate-500">
+                  <p className="mt-1 text-ink-2">
                     A Visão Geral exibia KPIs de negócio (tokens, custo, CSAT, SLA, latência) fixos
                     no código, sem fonte de dado real — corrigido nesta revisão: só métricas reais
                     (agentes, chamadas) aparecem como número; o restante mostra estado vazio
                     explícito até existir telemetria real.
                   </p>
                 </div>
-                <div className="p-3 bg-slate-50 dark:bg-slate-900/30 rounded-lg border border-slate-200 dark:border-slate-800">
-                  <p className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                <div className="p-3 bg-surface-subtle dark:bg-surface-elevated/30 rounded-lg border border-line-strong dark:border-line">
+                  <p className="font-bold text-ink-2 dark:text-ink text-sm">
                     Sessão do usuário não identificada
                   </p>
-                  <p className="mt-1 text-slate-500">
+                  <p className="mt-1 text-ink-2">
                     O shell (barra lateral) lia um cookie que o servidor nunca definia, mostrando
                     sempre um usuário de exemplo fixo. Corrigido: a sessão real vem de GET
                     /api/auth/me.
@@ -563,35 +563,35 @@ export default function RebuiltExecutiveOverview() {
             </div>
 
             <div className="space-y-4">
-              <h3 className="font-bold text-slate-800 dark:text-slate-200 text-sm uppercase tracking-wider flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-green-500" />
+              <h3 className="font-bold text-ink-2 dark:text-ink text-sm uppercase tracking-wider flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-ok-solid" />
                 Soluções Aplicadas
               </h3>
-              <div className="space-y-3 font-medium text-xs leading-relaxed text-slate-650 dark:text-slate-300">
-                <div className="p-3 bg-slate-50 dark:bg-slate-900/30 rounded-lg border border-slate-200 dark:border-slate-800">
-                  <p className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+              <div className="space-y-3 font-medium text-xs leading-relaxed text-ink-2 dark:text-ink">
+                <div className="p-3 bg-surface-subtle dark:bg-surface-elevated/30 rounded-lg border border-line-strong dark:border-line">
+                  <p className="font-bold text-ink-2 dark:text-ink text-sm">
                     Onboarding Direcionado
                   </p>
-                  <p className="mt-1 text-slate-500">
+                  <p className="mt-1 text-ink-2">
                     Wizard reativo exibe a porcentagem real de finalização do checklist, persistida
                     no servidor.
                   </p>
                 </div>
-                <div className="p-3 bg-slate-50 dark:bg-slate-900/30 rounded-lg border border-slate-200 dark:border-slate-800">
-                  <p className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                <div className="p-3 bg-surface-subtle dark:bg-surface-elevated/30 rounded-lg border border-line-strong dark:border-line">
+                  <p className="font-bold text-ink-2 dark:text-ink text-sm">
                     Estados explícitos de loading/erro/vazio
                   </p>
-                  <p className="mt-1 text-slate-500">
+                  <p className="mt-1 text-ink-2">
                     Toda seção com dado remoto mostra esqueleto de carregamento, mensagem de erro
                     com retry, ou estado vazio — nunca um número inventado no lugar do dado ainda
                     não carregado.
                   </p>
                 </div>
-                <div className="p-3 bg-slate-50 dark:bg-slate-900/30 rounded-lg border border-slate-200 dark:border-slate-800">
-                  <p className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                <div className="p-3 bg-surface-subtle dark:bg-surface-elevated/30 rounded-lg border border-line-strong dark:border-line">
+                  <p className="font-bold text-ink-2 dark:text-ink text-sm">
                     Sessão e navegação coerentes
                   </p>
-                  <p className="mt-1 text-slate-500">
+                  <p className="mt-1 text-ink-2">
                     Expiração de sessão em qualquer chamada autenticada redireciona para o Login em
                     vez de deixar a tela travada com dado obsoleto.
                   </p>
@@ -642,7 +642,7 @@ export default function RebuiltExecutiveOverview() {
         }
       >
         <div className="space-y-4">
-          <p className="text-xs text-slate-500 leading-relaxed">
+          <p className="text-xs text-ink-2 leading-relaxed">
             Você será redirecionado para a tela correspondente para concluir esta ação.
           </p>
         </div>

@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Badge } from '../../../components/ui/Badge.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
+import { Skeleton } from '../../../components/ui/Skeleton.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import {
   type ColdCallStatusData,
@@ -31,7 +32,7 @@ export function VoiceHubView() {
   const [coldCallStatus, setColdCallStatus] = useState<ColdCallStatusData | null>(null);
   const [suppressions, setSuppressions] = useState<SuppressionItem[]>([]);
   const [voiceCadences, setVoiceCadences] = useState<VoiceCadenceRunSummary[]>([]);
-  const [_loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   // Quick dialer state
@@ -146,24 +147,47 @@ export function VoiceHubView() {
   const totalScheduled =
     coldCallStatus?.recentRuns.reduce((acc, r) => acc + (r.totalScheduled || 0), 0) ?? 0;
 
+  if (loading) {
+    return (
+      <div
+        className="flex-1 overflow-y-auto bg-bg p-6 md:p-8"
+        aria-busy="true"
+        aria-label="Carregando Voice Hub"
+      >
+        <div className="max-w-7xl mx-auto space-y-6">
+          <Skeleton className="h-10 w-72 rounded-xl" />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-24 rounded-2xl" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Skeleton className="h-96 rounded-2xl lg:col-span-2" />
+            <Skeleton className="h-96 rounded-2xl" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex-1 overflow-y-auto bg-slate-950 text-slate-100 p-6 md:p-8 space-y-6">
+    <div className="flex-1 overflow-y-auto bg-bg text-ink p-6 md:p-8 space-y-6">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-line pb-5">
           <div className="space-y-1">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-xl bg-iris/20 text-iris border border-iris/30 shadow-inner">
                 <Mic className="h-6 w-6" aria-hidden="true" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+                <h1 className="text-2xl font-bold tracking-tight text-ink flex items-center gap-2">
                   Voice Hub & Cockpit de Telefonia
                   <Badge variant="outline" className="border-iris/40 text-iris text-xs">
                     Capacidade 5
                   </Badge>
                 </h1>
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-ink-2">
                   Operação e orquestração de chamadas ativas com SDR de Voz, Discador 3CX e
                   desbloqueio automático de cadência.
                 </p>
@@ -177,7 +201,7 @@ export function VoiceHubView() {
               size="sm"
               onClick={handleRefresh}
               disabled={refreshing}
-              className="border-slate-700 hover:bg-slate-800 text-slate-200"
+              className="border-line hover:bg-surface-2 text-ink"
             >
               <RefreshCw
                 className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`}
@@ -190,14 +214,14 @@ export function VoiceHubView() {
 
         {/* Status de Conexões de Telefonia */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Card className="bg-slate-900 border-slate-800 p-5 shadow-sm">
+          <Card className="bg-surface-elevated border-line p-5 shadow-sm">
             <div className="flex items-start justify-between">
               <div className="space-y-1">
-                <div className="flex items-center gap-2 text-white font-semibold">
-                  <PhoneCall className="h-4 w-4 text-emerald-400" />
+                <div className="flex items-center gap-2 text-ink font-semibold">
+                  <PhoneCall className="h-4 w-4 text-ok-active" />
                   <span>Birth Voices Hub (SDR IA)</span>
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-ink-2">
                   Motor de IA conversacional para cold calls e follow-ups telefônicos.
                 </p>
               </div>
@@ -205,39 +229,39 @@ export function VoiceHubView() {
                 variant={hasVoiceConnection ? 'default' : 'secondary'}
                 className={
                   hasVoiceConnection
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                    : 'bg-slate-800 text-slate-400 border-slate-700'
+                    ? 'bg-ok/20 text-ok-active border-ok/30'
+                    : 'bg-surface-2 text-ink-2 border-line'
                 }
               >
                 {hasVoiceConnection ? 'Conectado' : 'Aguardando Configuração'}
               </Badge>
             </div>
             {connections.length > 0 ? (
-              <div className="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-300 space-y-1">
+              <div className="mt-4 pt-3 border-t border-line text-xs text-ink space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Conexão ativa:</span>
-                  <span className="font-mono text-slate-300">{connections[0].label}</span>
+                  <span className="text-ink-2">Conexão ativa:</span>
+                  <span className="font-mono text-ink">{connections[0].label}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Base URL:</span>
-                  <span className="font-mono text-slate-400">{connections[0].baseUrl}</span>
+                  <span className="text-ink-2">Base URL:</span>
+                  <span className="font-mono text-ink-2">{connections[0].baseUrl}</span>
                 </div>
               </div>
             ) : (
-              <div className="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-500 italic">
+              <div className="mt-4 pt-3 border-t border-line text-xs text-ink-2 italic">
                 Nenhum webhook registrado em Ajustes &gt; Integrações.
               </div>
             )}
           </Card>
 
-          <Card className="bg-slate-900 border-slate-800 p-5 shadow-sm">
+          <Card className="bg-surface-elevated border-line p-5 shadow-sm">
             <div className="flex items-start justify-between">
               <div className="space-y-1">
-                <div className="flex items-center gap-2 text-white font-semibold">
-                  <Phone className="h-4 w-4 text-cyan-400" />
+                <div className="flex items-center gap-2 text-ink font-semibold">
+                  <Phone className="h-4 w-4 text-brand-active" />
                   <span>PABX 3CX Call Flow</span>
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-ink-2">
                   Integração de telefonia SIP com ramais de consultores e gravação.
                 </p>
               </div>
@@ -245,26 +269,26 @@ export function VoiceHubView() {
                 variant={hasThreeCxConnection ? 'default' : 'secondary'}
                 className={
                   hasThreeCxConnection
-                    ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
-                    : 'bg-slate-800 text-slate-400 border-slate-700'
+                    ? 'bg-brand/20 text-brand-active border-brand/30'
+                    : 'bg-surface-2 text-ink-2 border-line'
                 }
               >
                 {hasThreeCxConnection ? 'Habilitado' : 'Não Vinculado'}
               </Badge>
             </div>
             {threeCxConns.length > 0 ? (
-              <div className="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-300 space-y-1">
+              <div className="mt-4 pt-3 border-t border-line text-xs text-ink space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">PABX Host:</span>
-                  <span className="font-mono text-slate-300">{threeCxConns[0].pbxUrl}</span>
+                  <span className="text-ink-2">PABX Host:</span>
+                  <span className="font-mono text-ink">{threeCxConns[0].pbxUrl}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Ramal Ativo:</span>
-                  <span className="font-mono text-cyan-300">{threeCxConns[0].extension}</span>
+                  <span className="text-ink-2">Ramal Ativo:</span>
+                  <span className="font-mono text-brand-active">{threeCxConns[0].extension}</span>
                 </div>
               </div>
             ) : (
-              <div className="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-500 italic">
+              <div className="mt-4 pt-3 border-t border-line text-xs text-ink-2 italic">
                 Conecte seu ramal 3CX na aba de Integrações.
               </div>
             )}
@@ -273,32 +297,32 @@ export function VoiceHubView() {
 
         {/* Métricas Bento Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="bg-slate-900 border-slate-800 p-4">
-            <div className="text-xs text-slate-400 font-medium">Chamadas Tentadas</div>
-            <div className="text-2xl font-bold text-white mt-1">{totalAttempted}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Total de disparos no ciclo</div>
+          <Card className="bg-surface-elevated border-line p-4">
+            <div className="text-xs text-ink-2 font-medium">Chamadas Tentadas</div>
+            <div className="text-2xl font-bold text-ink mt-1">{totalAttempted}</div>
+            <div className="text-[11px] text-ink-2 mt-1">Total de disparos no ciclo</div>
           </Card>
 
-          <Card className="bg-slate-900 border-slate-800 p-4">
-            <div className="text-xs text-slate-400 font-medium">Atendidas & Conversadas</div>
-            <div className="text-2xl font-bold text-emerald-400 mt-1">{totalAnswered}</div>
-            <div className="text-[11px] text-slate-500 mt-1">
+          <Card className="bg-surface-elevated border-line p-4">
+            <div className="text-xs text-ink-2 font-medium">Atendidas & Conversadas</div>
+            <div className="text-2xl font-bold text-ok-active mt-1">{totalAnswered}</div>
+            <div className="text-[11px] text-ink-2 mt-1">
               {totalAttempted > 0
                 ? `${Math.round((totalAnswered / totalAttempted) * 100)}% de taxa de contato`
                 : 'Sem chamadas'}
             </div>
           </Card>
 
-          <Card className="bg-slate-900 border-slate-800 p-4">
-            <div className="text-xs text-slate-400 font-medium">Reuniões Agendadas</div>
+          <Card className="bg-surface-elevated border-line p-4">
+            <div className="text-xs text-ink-2 font-medium">Reuniões Agendadas</div>
             <div className="text-2xl font-bold text-iris mt-1">{totalScheduled}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Convertidas pelo SDR</div>
+            <div className="text-[11px] text-ink-2 mt-1">Convertidas pelo SDR</div>
           </Card>
 
-          <Card className="bg-slate-900 border-slate-800 p-4">
-            <div className="text-xs text-slate-400 font-medium">Cadências de Voz Ativas</div>
-            <div className="text-2xl font-bold text-cyan-400 mt-1">{voiceCadences.length}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Toques monitorados</div>
+          <Card className="bg-surface-elevated border-line p-4">
+            <div className="text-xs text-ink-2 font-medium">Cadências de Voz Ativas</div>
+            <div className="text-2xl font-bold text-brand-active mt-1">{voiceCadences.length}</div>
+            <div className="text-[11px] text-ink-2 mt-1">Toques monitorados</div>
           </Card>
         </div>
 
@@ -306,14 +330,14 @@ export function VoiceHubView() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Coluna 1 e 2: Quick Dialer */}
           <div className="lg:col-span-2 space-y-4">
-            <Card className="bg-slate-900 border-slate-800 p-6 space-y-4 shadow-sm">
-              <div className="border-b border-slate-800 pb-3 flex items-center justify-between">
+            <Card className="bg-surface-elevated border-line p-6 space-y-4 shadow-sm">
+              <div className="border-b border-line pb-3 flex items-center justify-between">
                 <div>
-                  <h2 className="text-base font-semibold text-white flex items-center gap-2">
-                    <PhoneCall className="h-4 w-4 text-emerald-400" />
+                  <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+                    <PhoneCall className="h-4 w-4 text-ok-active" />
                     Discador SDR Direto
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-ink-2 mt-0.5">
                     Selecione ou insira o ID de um lead para acionar o agente de voz com verificação
                     de opt-out e consentimento LGPD.
                   </p>
@@ -323,7 +347,7 @@ export function VoiceHubView() {
               <form onSubmit={handleDial} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="md:col-span-2 space-y-1.5">
-                    <label htmlFor="lead-id-input" className="text-xs font-medium text-slate-300">
+                    <label htmlFor="lead-id-input" className="text-xs font-medium text-ink">
                       ID do Lead no CRM
                     </label>
                     <input
@@ -332,14 +356,14 @@ export function VoiceHubView() {
                       value={leadIdToCall}
                       onChange={(e) => setLeadIdToCall(e.target.value)}
                       placeholder="ex.: lead_123456"
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-iris"
+                      className="w-full px-3 py-2 bg-bg border border-line rounded-lg text-sm text-ink placeholder-ink-2 focus:outline-none focus:ring-1 focus:ring-iris"
                     />
                   </div>
 
                   <div className="space-y-1.5">
                     <label
                       htmlFor="agent-type-select"
-                      className="text-xs font-medium text-slate-300"
+                      className="text-xs font-medium text-ink"
                     >
                       Roteiro do Agente
                     </label>
@@ -349,7 +373,7 @@ export function VoiceHubView() {
                       onChange={(e) =>
                         setAgentType(e.target.value as 'sdr' | 'nps' | 'reactivation')
                       }
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:outline-none focus:ring-1 focus:ring-iris"
+                      className="w-full px-3 py-2 bg-bg border border-line rounded-lg text-sm text-ink focus:outline-none focus:ring-1 focus:ring-iris"
                     >
                       <option value="sdr">SDR (Qualificação)</option>
                       <option value="nps">NPS / Pós-Venda</option>
@@ -362,10 +386,10 @@ export function VoiceHubView() {
                   <div
                     className={`p-3 rounded-lg border text-xs flex items-center gap-2 ${
                       dialFeedback.type === 'success'
-                        ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
+                        ? 'bg-ok/40 border-ok/30 text-ok-active'
                         : dialFeedback.type === 'warning'
-                          ? 'bg-amber-950/40 border-amber-800/60 text-amber-300'
-                          : 'bg-rose-950/40 border-rose-800/60 text-rose-300'
+                          ? 'bg-warning/40 border-warning/30 text-warning-active'
+                          : 'bg-critical/40 border-critical/30 text-critical-active'
                     }`}
                   >
                     {dialFeedback.type === 'success' ? (
@@ -378,8 +402,8 @@ export function VoiceHubView() {
                 )}
 
                 <div className="flex items-center justify-between pt-2">
-                  <div className="text-xs text-slate-500 flex items-center gap-1.5">
-                    <Shield className="h-3.5 w-3.5 text-slate-400" />
+                  <div className="text-xs text-ink-2 flex items-center gap-1.5">
+                    <Shield className="h-3.5 w-3.5 text-ink-2" />
                     Proteção LGPD ativa (checa supressão antes do disparo)
                   </div>
 
@@ -397,21 +421,21 @@ export function VoiceHubView() {
             </Card>
 
             {/* Fila de Cadência com Voz */}
-            <Card className="bg-slate-900 border-slate-800 p-5 space-y-3 shadow-sm">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <Card className="bg-surface-elevated border-line p-5 space-y-3 shadow-sm">
+              <div className="flex items-center justify-between border-b border-line pb-3">
                 <div className="flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-cyan-400" />
-                  <h3 className="text-sm font-semibold text-white">
+                  <Layers className="h-4 w-4 text-brand-active" />
+                  <h3 className="text-sm font-semibold text-ink">
                     Toques de Voz em Cadências Multicanais
                   </h3>
                 </div>
-                <span className="text-xs text-slate-400 font-mono">
+                <span className="text-xs text-ink-2 font-mono">
                   {voiceCadences.length} ativa(s)
                 </span>
               </div>
 
               {voiceCadences.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-500">
+                <div className="py-6 text-center text-xs text-ink-2">
                   Nenhuma cadência ativa com toques de voz no momento.
                 </div>
               ) : (
@@ -419,24 +443,24 @@ export function VoiceHubView() {
                   {voiceCadences.map((run) => (
                     <div
                       key={run.id}
-                      className="p-3 bg-slate-950/60 rounded-lg border border-slate-800/80 flex items-center justify-between text-xs"
+                      className="p-3 bg-bg/60 rounded-lg border border-line flex items-center justify-between text-xs"
                     >
                       <div>
-                        <div className="font-semibold text-white flex items-center gap-2">
+                        <div className="font-semibold text-ink flex items-center gap-2">
                           <span>Lead: {run.leadId}</span>
                           <Badge
                             variant="outline"
-                            className="text-[10px] border-slate-700 text-slate-300"
+                            className="text-[10px] border-line text-ink"
                           >
                             Sequência: {run.sequenceId.slice(0, 8)}...
                           </Badge>
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="text-[11px] text-ink-2 mt-0.5">
                           Toque atual: #{run.currentTouchIndex + 1}
                         </div>
                       </div>
 
-                      <Badge className="bg-cyan-950 text-cyan-300 border-cyan-800 text-[10px]">
+                      <Badge className="bg-brand/10 text-brand-active border-brand/30 text-[10px]">
                         Canal Voz Ativo
                       </Badge>
                     </div>
@@ -448,17 +472,17 @@ export function VoiceHubView() {
 
           {/* Coluna 3: Gestão de Opt-Out e Supressão */}
           <div className="space-y-4">
-            <Card className="bg-slate-900 border-slate-800 p-5 space-y-4 shadow-sm">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <Card className="bg-surface-elevated border-line p-5 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-line pb-3">
                 <div className="flex items-center gap-2">
-                  <ShieldAlert className="h-4 w-4 text-amber-400" />
-                  <h3 className="text-sm font-semibold text-white">Lista de Supressão (Opt-Out)</h3>
+                  <ShieldAlert className="h-4 w-4 text-warning-active" />
+                  <h3 className="text-sm font-semibold text-ink">Lista de Supressão (Opt-Out)</h3>
                 </div>
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => setShowAddSuppression(!showAddSuppression)}
-                  className="h-7 text-xs border-slate-700 text-slate-300 hover:bg-slate-800"
+                  className="h-7 text-xs border-line text-ink hover:bg-surface-2"
                 >
                   <Plus className="h-3 w-3 mr-1" />
                   Bloquear
@@ -468,12 +492,12 @@ export function VoiceHubView() {
               {showAddSuppression && (
                 <form
                   onSubmit={handleAddSuppression}
-                  className="p-3 bg-slate-950 rounded-lg border border-slate-800 space-y-3"
+                  className="p-3 bg-bg rounded-lg border border-line space-y-3"
                 >
                   <div className="space-y-1">
                     <label
                       htmlFor="suppress-phone-input"
-                      className="text-[11px] text-slate-400 font-medium"
+                      className="text-[11px] text-ink-2 font-medium"
                     >
                       Telefone a Bloquear
                     </label>
@@ -483,14 +507,14 @@ export function VoiceHubView() {
                       value={suppressPhone}
                       onChange={(e) => setSuppressPhone(e.target.value)}
                       placeholder="ex.: 11999998888"
-                      className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs text-white"
+                      className="w-full px-2.5 py-1.5 bg-surface-elevated border border-line rounded text-xs text-ink"
                       required
                     />
                   </div>
                   <div className="space-y-1">
                     <label
                       htmlFor="suppress-reason-input"
-                      className="text-[11px] text-slate-400 font-medium"
+                      className="text-[11px] text-ink-2 font-medium"
                     >
                       Motivo (opcional)
                     </label>
@@ -500,7 +524,7 @@ export function VoiceHubView() {
                       value={suppressReason}
                       onChange={(e) => setSuppressReason(e.target.value)}
                       placeholder="Solicitado via ligação"
-                      className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs text-white"
+                      className="w-full px-2.5 py-1.5 bg-surface-elevated border border-line rounded text-xs text-ink"
                     />
                   </div>
                   <div className="flex justify-end gap-2">
@@ -509,7 +533,7 @@ export function VoiceHubView() {
                       variant="ghost"
                       size="sm"
                       onClick={() => setShowAddSuppression(false)}
-                      className="h-6 text-xs text-slate-400"
+                      className="h-6 text-xs text-ink-2"
                     >
                       Cancelar
                     </Button>
@@ -518,7 +542,7 @@ export function VoiceHubView() {
                       variant="brand"
                       size="sm"
                       disabled={savingSuppression || !suppressPhone.trim()}
-                      className="h-6 text-xs bg-amber-600 hover:bg-amber-500 text-white"
+                      className="h-6 text-xs bg-warning-solid hover:bg-warning-solid text-white"
                     >
                       Confirmar
                     </Button>
@@ -527,7 +551,7 @@ export function VoiceHubView() {
               )}
 
               {suppressions.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-500">
+                <div className="py-6 text-center text-xs text-ink-2">
                   Nenhum número na lista de supressão deste tenant.
                 </div>
               ) : (
@@ -535,15 +559,15 @@ export function VoiceHubView() {
                   {suppressions.map((sup) => (
                     <div
                       key={sup.id}
-                      className="p-2.5 bg-slate-950/50 rounded-lg border border-slate-800 text-xs flex items-center justify-between"
+                      className="p-2.5 bg-bg/50 rounded-lg border border-line text-xs flex items-center justify-between"
                     >
                       <div>
-                        <div className="font-mono text-slate-200">{sup.phone}</div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="font-mono text-ink">{sup.phone}</div>
+                        <div className="text-[10px] text-ink-2">
                           {sup.reason || 'Opt-out manual'} • Fonte: {sup.source}
                         </div>
                       </div>
-                      <PhoneOff className="h-3.5 w-3.5 text-rose-400" />
+                      <PhoneOff className="h-3.5 w-3.5 text-critical-active" />
                     </div>
                   ))}
                 </div>

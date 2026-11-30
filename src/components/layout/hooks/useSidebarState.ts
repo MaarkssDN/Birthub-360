@@ -102,6 +102,9 @@ export function useSidebarState({
       const skip =
         tab === activeTab ||
         reduceMotion ||
+        // data-perf="low" (heurística de hardware → html[data-perf]): a transição
+        // usa flip 3D (rotateY/perspective) — em GPU fraca ela é pulada.
+        (typeof document !== 'undefined' && document.documentElement.dataset.perf === 'low') ||
         (typeof navigator !== 'undefined' && navigator.webdriver) ||
         event.ctrlKey ||
         event.metaKey ||

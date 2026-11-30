@@ -158,16 +158,16 @@ export default function PreferencesPage() {
 
   return (
     <div className="space-y-8 animate-slide-up text-left pb-16">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-line-strong dark:border-line pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
             <Settings className="h-4.5 w-4.5 text-brand" />
             <Badge variant="primary">Configurações Pessoais</Badge>
           </div>
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-50 font-sans tracking-tight">
+          <h1 className="text-3xl font-bold text-ink-2 dark:text-ink font-sans tracking-tight">
             Preferências da Conta
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm max-w-3xl">
+          <p className="text-ink-2 dark:text-ink-2 mt-2 text-sm max-w-3xl">
             Ajuste as configurações de localidade, notificações, interface de dados e acessibilidade
             para criar o seu ambiente de trabalho perfeito.
           </p>
@@ -184,7 +184,7 @@ export default function PreferencesPage() {
       </div>
 
       {loadError && (
-        <div className="flex items-center gap-2 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/30 rounded-lg text-xs text-amber-800 dark:text-amber-300">
+        <div className="flex items-center gap-2 p-3 bg-warning/15 dark:bg-warning/20 border border-warning/30 dark:border-warning/30 rounded-lg text-xs text-warning-active dark:text-warning-active">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           Não foi possível carregar suas preferências salvas — exibindo valores padrão. Suas
           próximas alterações ainda serão salvas normalmente.
@@ -205,15 +205,15 @@ export default function PreferencesPage() {
           <div className="lg:col-span-2 space-y-6">
             {/* LOCALIDADE */}
             <Card className="space-y-6">
-              <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-700/60 pb-3">
-                <div className="p-2 bg-blue-50 dark:bg-blue-950/40 text-brand-ink dark:text-brand dark:text-brand-ink dark:text-brand rounded-lg">
+              <div className="flex items-center gap-3 border-b border-line-strong dark:border-line pb-3">
+                <div className="p-2 bg-brand/15 dark:bg-brand/40 text-brand-ink dark:text-brand dark:text-brand-ink dark:text-brand rounded-lg">
                   <Globe className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-base">
+                  <h3 className="font-bold text-ink-2 dark:text-ink text-base">
                     Localização e Formatação
                   </h3>
-                  <p className="text-xs text-slate-450 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-ink-2 dark:text-ink-2 mt-0.5">
                     Defina idioma, fuso horário e formatos numéricos.
                   </p>
                 </div>
@@ -249,15 +249,15 @@ export default function PreferencesPage() {
 
             {/* DENSIDADE E APARÊNCIA */}
             <Card className="space-y-6">
-              <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-700/60 pb-3">
-                <div className="p-2 bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 rounded-lg">
+              <div className="flex items-center gap-3 border-b border-line-strong dark:border-line pb-3">
+                <div className="p-2 bg-iris/15 dark:bg-iris/40 text-iris-active dark:text-iris-active rounded-lg">
                   <LayoutGrid className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-base">
+                  <h3 className="font-bold text-ink-2 dark:text-ink text-base">
                     Aparência do Painel
                   </h3>
-                  <p className="text-xs text-slate-450 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-ink-2 dark:text-ink-2 mt-0.5">
                     Adapte a densidade e legibilidade das tabelas e KPIs.
                   </p>
                 </div>
@@ -271,7 +271,7 @@ export default function PreferencesPage() {
                   options={densities}
                 />
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-slate-100 dark:border-slate-750">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-line-strong dark:border-line">
                   <div className="space-y-1">
                     <Switch
                       checked={highContrast}
@@ -293,15 +293,15 @@ export default function PreferencesPage() {
 
             {/* NOTIFICAÇÕES */}
             <Card className="space-y-6">
-              <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-700/60 pb-3">
-                <div className="p-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-lg">
+              <div className="flex items-center gap-3 border-b border-line-strong dark:border-line pb-3">
+                <div className="p-2 bg-ok/15 dark:bg-ok/40 text-ok-active dark:text-ok-active rounded-lg">
                   <Bell className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-base">
+                  <h3 className="font-bold text-ink-2 dark:text-ink text-base">
                     Canais de Notificação
                   </h3>
-                  <p className="text-xs text-slate-450 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-ink-2 dark:text-ink-2 mt-0.5">
                     Gerencie onde e quando deseja receber alertas de voz e billing.
                   </p>
                 </div>
@@ -314,21 +314,21 @@ export default function PreferencesPage() {
                   label="Notificações por E-mail"
                   description="Resumos de faturas, alertas críticos do servidor e falhas de chamadas."
                 />
-                <hr className="border-slate-100 dark:border-slate-750" />
+                <hr className="border-line-strong dark:border-line" />
                 <Switch
                   checked={notifBrowser}
                   onChange={setNotifBrowser}
                   label="Notificações do Navegador"
                   description="Alertas instantâneos quando um novo lead ou chamada for concluída."
                 />
-                <hr className="border-slate-100 dark:border-slate-750" />
+                <hr className="border-line-strong dark:border-line" />
                 <Switch
                   checked={notifWeekly}
                   onChange={setNotifWeekly}
                   label="Relatório Executivo Semanal"
                   description="Resumo periódico de atividade da conta, quando disponível."
                 />
-                <hr className="border-slate-100 dark:border-slate-750" />
+                <hr className="border-line-strong dark:border-line" />
                 <Switch
                   checked={notifCalls}
                   onChange={setNotifCalls}
@@ -336,7 +336,7 @@ export default function PreferencesPage() {
                   description="Notificar sobre falhas na execução de agentes de voz."
                 />
               </div>
-              <p className="text-[11px] text-slate-400 leading-relaxed pt-1">
+              <p className="text-[11px] text-ink-2 leading-relaxed pt-1">
                 Sua preferência é salva agora; o envio efetivo de e-mail/push para estes canais
                 depende de um serviço de notificações que ainda não está implementado nesta versão.
               </p>
@@ -345,54 +345,54 @@ export default function PreferencesPage() {
 
           {/* SIDE PANEL: SHORTCUTS & INFO */}
           <div className="space-y-6">
-            <Card className="bg-slate-900 text-white border-slate-850 p-6 space-y-4">
+            <Card className="bg-surface-elevated text-ink border-line p-6 space-y-4">
               <div className="flex items-center gap-2 text-brand">
                 <Keyboard className="h-5 w-5" />
                 <h4 className="font-bold text-sm uppercase tracking-wider">Atalhos de Teclado</h4>
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-ink-2 leading-relaxed">
                 Agilize seu fluxo de trabalho utilizando os seguintes atalhos globais do sistema:
               </p>
               <div className="space-y-3 pt-2 font-mono text-xs">
-                <div className="flex justify-between items-center border-b border-slate-800 pb-2">
-                  <span className="text-slate-400">Command Palette</span>
-                  <kbd className="px-2 py-0.5 bg-slate-800 text-slate-200 border border-slate-700 rounded text-[10px]">
+                <div className="flex justify-between items-center border-b border-line pb-2">
+                  <span className="text-ink-2">Command Palette</span>
+                  <kbd className="px-2 py-0.5 bg-surface-2 text-ink border border-line rounded text-[10px]">
                     Ctrl + K
                   </kbd>
                 </div>
-                <div className="flex justify-between items-center border-b border-slate-800 pb-2">
-                  <span className="text-slate-400">Ir para Home</span>
-                  <kbd className="px-2 py-0.5 bg-slate-800 text-slate-200 border border-slate-700 rounded text-[10px]">
+                <div className="flex justify-between items-center border-b border-line pb-2">
+                  <span className="text-ink-2">Ir para Home</span>
+                  <kbd className="px-2 py-0.5 bg-surface-2 text-ink border border-line rounded text-[10px]">
                     G + H
                   </kbd>
                 </div>
-                <div className="flex justify-between items-center border-b border-slate-800 pb-2">
-                  <span className="text-slate-400">Criar Novo Agente</span>
-                  <kbd className="px-2 py-0.5 bg-slate-800 text-slate-200 border border-slate-700 rounded text-[10px]">
+                <div className="flex justify-between items-center border-b border-line pb-2">
+                  <span className="text-ink-2">Criar Novo Agente</span>
+                  <kbd className="px-2 py-0.5 bg-surface-2 text-ink border border-line rounded text-[10px]">
                     C + A
                   </kbd>
                 </div>
-                <div className="flex justify-between items-center border-b border-slate-800 pb-2">
-                  <span className="text-slate-400">Fechar Modal / Esc</span>
-                  <kbd className="px-2 py-0.5 bg-slate-800 text-slate-200 border border-slate-700 rounded text-[10px]">
+                <div className="flex justify-between items-center border-b border-line pb-2">
+                  <span className="text-ink-2">Fechar Modal / Esc</span>
+                  <kbd className="px-2 py-0.5 bg-surface-2 text-ink border border-line rounded text-[10px]">
                     ESC
                   </kbd>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-400">Abrir Suporte AI</span>
-                  <kbd className="px-2 py-0.5 bg-slate-800 text-slate-200 border border-slate-700 rounded text-[10px]">
+                  <span className="text-ink-2">Abrir Suporte AI</span>
+                  <kbd className="px-2 py-0.5 bg-surface-2 text-ink border border-line rounded text-[10px]">
                     Ctrl + H
                   </kbd>
                 </div>
               </div>
             </Card>
 
-            <Card className="border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30 p-6 space-y-4 text-center">
+            <Card className="border-dashed border-line-strong dark:border-line bg-surface-subtle/50 dark:bg-surface-elevated/30 p-6 space-y-4 text-center">
               <SlidersHorizontal className="h-8 w-8 mx-auto text-brand animate-pulse" />
-              <h4 className="font-bold text-slate-900 dark:text-slate-50 text-sm">
+              <h4 className="font-bold text-ink-2 dark:text-ink text-sm">
                 Design System integrado
               </h4>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-ink-2 leading-relaxed">
                 As preferências desta página são salvas na sua conta. Redução de movimento é
                 aplicada imediatamente em toda a interface.
               </p>

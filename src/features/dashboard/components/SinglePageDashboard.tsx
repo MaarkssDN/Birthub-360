@@ -105,10 +105,10 @@ export function SinglePageDashboard() {
           padding="lg"
           className="max-w-[48rem] mx-auto mt-12 text-center shadow-card space-y-4"
         >
-          <div className="w-12 h-12 rounded-full bg-rose-500/10 text-rose-500 mx-auto flex items-center justify-center">
+          <div className="w-12 h-12 rounded-full bg-critical/10 text-critical-active mx-auto flex items-center justify-center">
             <AlertTriangle className="w-6 h-6" />
           </div>
-          <h2 className="text-lg font-bold text-rose-600 dark:text-rose-400 font-display">
+          <h2 className="text-lg font-bold text-critical-active dark:text-critical-active font-display">
             Falha ao carregar indicadores comerciais
           </h2>
           <p className="text-sm text-ink-2 max-w-md mx-auto">
@@ -119,9 +119,9 @@ export function SinglePageDashboard() {
               type="button"
               variant="default"
               onClick={() => refetch()}
-              className="gap-2 text-white font-semibold shadow-sm"
+              className="gap-2 text-ink font-semibold shadow-sm"
             >
-              <RotateCw className="w-4 h-4 text-white" />
+              <RotateCw className="w-4 h-4 text-ink" />
               Tentar novamente
             </Button>
           </div>
@@ -513,7 +513,7 @@ export function SinglePageDashboard() {
               <div>
                 <div className="border-b border-line pb-4">
                   <h2 className="text-base font-bold text-ink flex items-center gap-2 font-display">
-                    <Flame className="w-4 h-4 text-rose-500" />
+                    <Flame className="w-4 h-4 text-critical-active" />
                     Temperatura dos Leads
                   </h2>
                   <p className="text-xs text-ink-2 font-interface mt-0.5">
@@ -531,10 +531,10 @@ export function SinglePageDashboard() {
                       const isHot = t.label.toLowerCase().includes('quente');
                       const isWarm = t.label.toLowerCase().includes('morno');
                       const colorBadge = isHot
-                        ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                        ? 'bg-critical/10 text-critical-active dark:text-critical-active border-critical/30'
                         : isWarm
-                          ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                          : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20';
+                          ? 'bg-warning/10 text-warning-active dark:text-warning-active border-warning/30'
+                          : 'bg-brand/10 text-brand-active dark:text-brand-active border-brand/30';
 
                       return (
                         <div
@@ -574,8 +574,8 @@ export function SinglePageDashboard() {
                   <div
                     className={`flex items-center gap-1.5 ${
                       isOnline
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-amber-600 dark:text-amber-400'
+                        ? 'text-ok-active dark:text-ok-active'
+                        : 'text-warning-active dark:text-warning-active'
                     }`}
                   >
                     {isOnline ? (
@@ -589,7 +589,7 @@ export function SinglePageDashboard() {
                   </div>
                   <div
                     className={`flex items-center gap-1.5 ${
-                      hasBitrixActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-2'
+                      hasBitrixActive ? 'text-ok-active dark:text-ok-active' : 'text-ink-2'
                     }`}
                   >
                     {hasBitrixActive ? (
@@ -860,8 +860,8 @@ export function SinglePageDashboard() {
                 <Radar className="w-3.5 h-3.5 animate-spin-slow" />
                 Command Center 360°
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border border-emerald-500/20">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase bg-ok/10 text-ok-active dark:text-ok-active border border-ok/30">
+                <span className="h-2 w-2 rounded-full bg-ok-solid motion-safe:animate-pulse" />
                 SISTEMA OPERACIONAL
               </span>
             </div>
@@ -918,7 +918,7 @@ export function SinglePageDashboard() {
                     onClick={() => setRole(r)}
                     className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-brand text-white shadow-xs'
+                        ? 'bg-brand text-on-brand shadow-xs'
                         : 'text-ink-2 hover:text-ink hover:bg-surface'
                     }`}
                   >

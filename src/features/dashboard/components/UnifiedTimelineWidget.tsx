@@ -47,38 +47,38 @@ const ENTITY_TYPE_CONFIG: Record<
   lead: {
     label: 'Lead',
     icon: UserPlus,
-    color: 'text-blue-500 dark:text-blue-400',
-    bg: 'bg-blue-500/10 border-blue-500/20',
+    color: 'text-brand-active dark:text-brand-active',
+    bg: 'bg-brand/10 border-brand/30',
   },
   deal: {
     label: 'Negociação',
     icon: DollarSign,
-    color: 'text-emerald-500 dark:text-emerald-400',
-    bg: 'bg-emerald-500/10 border-emerald-500/20',
+    color: 'text-ok-active dark:text-ok-active',
+    bg: 'bg-ok/10 border-ok/30',
   },
   call: {
     label: 'Chamada',
     icon: PhoneCall,
-    color: 'text-purple-500 dark:text-purple-400',
-    bg: 'bg-purple-500/10 border-purple-500/20',
+    color: 'text-iris-active dark:text-iris-active',
+    bg: 'bg-iris/10 border-iris/30',
   },
   email: {
     label: 'E-mail',
     icon: Mail,
-    color: 'text-amber-500 dark:text-amber-400',
-    bg: 'bg-amber-500/10 border-amber-500/20',
+    color: 'text-warning-active dark:text-warning-active',
+    bg: 'bg-warning/10 border-warning/30',
   },
   whatsapp: {
     label: 'WhatsApp',
     icon: MessageSquare,
-    color: 'text-emerald-700 dark:text-emerald-300',
-    bg: 'bg-emerald-600/10 border-emerald-600/20',
+    color: 'text-ok-active dark:text-ok-active',
+    bg: 'bg-ok/10 border-ok/30',
   },
   automation: {
     label: 'Automação',
     icon: Zap,
-    color: 'text-cyan-500 dark:text-cyan-400',
-    bg: 'bg-cyan-500/10 border-cyan-500/20',
+    color: 'text-brand-active dark:text-brand-active',
+    bg: 'bg-brand/10 border-brand/30',
   },
 };
 
@@ -89,20 +89,20 @@ const OUTCOME_CONFIG: Record<
   success: {
     label: 'Concluído',
     icon: CheckCircle2,
-    color: 'text-emerald-700 dark:text-emerald-400',
-    badge: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border-emerald-500/20',
+    color: 'text-ok-active dark:text-ok-active',
+    badge: 'bg-ok/10 text-ok-active dark:text-ok-active border-ok/30',
   },
   pending: {
     label: 'Pendente',
     icon: Clock,
-    color: 'text-amber-800 dark:text-amber-400',
-    badge: 'bg-amber-500/10 text-amber-800 dark:text-amber-400 border-amber-500/20',
+    color: 'text-warning-active dark:text-warning-active',
+    badge: 'bg-warning/10 text-warning-active dark:text-warning-active border-warning/30',
   },
   failed: {
     label: 'Falha / Cancelado',
     icon: AlertCircle,
-    color: 'text-rose-600 dark:text-rose-400',
-    badge: 'bg-rose-500/10 text-rose-800 dark:text-rose-400 border-rose-500/20',
+    color: 'text-critical-active dark:text-critical-active',
+    badge: 'bg-critical/10 text-critical-active dark:text-critical-active border-critical/30',
   },
 };
 
@@ -239,7 +239,7 @@ export function UnifiedTimelineWidget() {
             className="gap-1.5 text-xs font-semibold rounded-xl cursor-pointer"
             title="Exportar dados para planilha Excel / CSV"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-500" />
+            <Download className="w-3.5 h-3.5 text-ok-active" />
             <span>Excel / CSV</span>
           </Button>
 
@@ -252,7 +252,7 @@ export function UnifiedTimelineWidget() {
             className="gap-1.5 text-xs font-semibold rounded-xl cursor-pointer"
             title="Imprimir relatório de auditoria / Salvar como PDF"
           >
-            <Printer className="w-3.5 h-3.5 text-blue-500" />
+            <Printer className="w-3.5 h-3.5 text-brand-active" />
             <span>Auditoria PDF</span>
           </Button>
 
@@ -303,7 +303,7 @@ export function UnifiedTimelineWidget() {
                   onClick={() => setPeriod(p)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-brand text-white font-bold shadow-xs'
+                      ? 'bg-brand text-on-brand font-bold shadow-xs'
                       : 'text-ink-2 hover:text-ink hover:bg-surface-2'
                   }`}
                 >
@@ -343,7 +343,7 @@ export function UnifiedTimelineWidget() {
                   onClick={() => setEntityType(typeKey)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-brand text-white font-bold shadow-xs'
+                      ? 'bg-brand text-on-brand font-bold shadow-xs'
                       : 'bg-surface text-ink-2 hover:text-ink border border-line'
                   }`}
                 >
@@ -409,7 +409,7 @@ export function UnifiedTimelineWidget() {
         )}
 
         {error && (
-          <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center justify-between">
+          <div className="p-4 rounded-xl bg-critical/10 border border-critical/30 text-critical-active dark:text-critical-active text-xs font-semibold flex items-center justify-between">
             <span>{error}</span>
             <Button
               type="button"

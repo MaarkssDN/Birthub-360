@@ -266,21 +266,21 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in">
-      <div className="w-[450px] bg-slate-900 rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-slate-700/50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian backdrop-blur-sm animate-fade-in">
+      <div className="w-[450px] bg-surface-elevated rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-line">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-slate-800">
+        <div className="flex items-center justify-between p-4 border-b border-line">
           <div className="flex items-center gap-3">
             <div className="relative">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-brand to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-brand/20">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-brand to-iris flex items-center justify-center text-ink shadow-lg shadow-brand/20">
                 <Bot className="w-5 h-5" />
               </div>
-              <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-slate-900 rounded-full"></div>
+              <div className="absolute bottom-0 right-0 w-3 h-3 bg-ok-solid border-2 border-line rounded-full"></div>
             </div>
             <div>
-              <h3 className="text-white font-semibold leading-none mb-1">{botLabel}</h3>
-              <p className="text-amber-400 text-xs font-medium flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              <h3 className="text-ink font-semibold leading-none mb-1">{botLabel}</h3>
+              <p className="text-warning-active text-xs font-medium flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-warning/20"></span>
                 Modo Demo (mock) — não usa o prompt/LLM deste fluxo
               </p>
             </div>
@@ -289,19 +289,19 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Fechar simulador"
-            className="p-2 text-slate-400 hover:bg-slate-800 rounded-full transition-colors"
+            className="p-2 text-ink-2 hover:bg-surface-2 rounded-full transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Mock disclosure banner: this is not the Voice Runtime, and never claims to be. */}
-        <div className="px-4 py-2 bg-amber-500/10 border-b border-amber-500/20 text-amber-300 text-[11px] leading-snug">
+        <div className="px-4 py-2 bg-warning/10 border-b border-warning/30 text-warning-active text-[11px] leading-snug">
           Este chat responde com regras fixas de demonstração (endpoint /api/chat), não com o
           LLM/prompt configurado no Canvas. Use o "Runtime Simulator" no painel inferior para uma
           simulação que percorre os nós reais deste fluxo.
           {errorCount > 0 && (
-            <div className="mt-1 flex items-center gap-1.5 text-red-300 font-semibold">
+            <div className="mt-1 flex items-center gap-1.5 text-critical-active font-semibold">
               <AlertTriangle className="w-3 h-3 shrink-0" /> Este fluxo tem {errorCount} erro(s) de
               validação — mesmo respostas "corretas" aqui não significam que o fluxo real
               funcionaria.
@@ -310,7 +310,7 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
         </div>
 
         {/* Chat Area */}
-        <div className="h-[314px] overflow-y-auto p-4 flex flex-col gap-4 bg-slate-900/50 scrollbar-thin scrollbar-thumb-slate-700">
+        <div className="h-[314px] overflow-y-auto p-4 flex flex-col gap-4 bg-surface-elevated/50 scrollbar-thin scrollbar-thumb-slate-700">
           {messages.map((m, i) => (
             <div
               key={i}
@@ -318,21 +318,21 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
             >
               {m.role === 'agent' && (
                 <div className="w-6 h-6 rounded-full bg-brand flex items-center justify-center shrink-0 mt-1">
-                  <Bot className="w-3.5 h-3.5 text-white" />
+                  <Bot className="w-3.5 h-3.5 text-ink" />
                 </div>
               )}
               <div
                 className={`max-w-[80%] p-3 rounded-2xl text-sm ${
                   m.role === 'user'
-                    ? 'bg-slate-700 text-white rounded-tr-sm'
-                    : 'bg-slate-800 text-slate-100 rounded-tl-sm border border-slate-700'
+                    ? 'bg-surface-interactive text-ink rounded-tr-sm'
+                    : 'bg-surface-2 text-ink rounded-tl-sm border border-line'
                 }`}
               >
                 {m.text}
               </div>
               {m.role === 'user' && (
-                <div className="w-6 h-6 rounded-full bg-slate-600 flex items-center justify-center shrink-0 mt-1">
-                  <User className="w-3.5 h-3.5 text-slate-300" />
+                <div className="w-6 h-6 rounded-full bg-surface-subtle flex items-center justify-center shrink-0 mt-1">
+                  <User className="w-3.5 h-3.5 text-ink" />
                 </div>
               )}
             </div>
@@ -340,23 +340,23 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
           {isLoading && (
             <div className="flex justify-start gap-2">
               <div className="w-6 h-6 rounded-full bg-brand flex items-center justify-center shrink-0 mt-1">
-                <Bot className="w-3.5 h-3.5 text-white" />
+                <Bot className="w-3.5 h-3.5 text-ink" />
               </div>
-              <div className="bg-slate-800 p-3 rounded-2xl rounded-tl-sm border border-slate-700 flex items-center gap-2">
+              <div className="bg-surface-2 p-3 rounded-2xl rounded-tl-sm border border-line flex items-center gap-2">
                 <Loader2 className="w-4 h-4 text-brand animate-spin" />
-                <span className="text-slate-400 text-xs">Processando...</span>
+                <span className="text-ink-2 text-xs">Processando...</span>
               </div>
             </div>
           )}
         </div>
 
         {/* Action Area */}
-        <div className="p-6 bg-slate-900 border-t border-slate-800 flex flex-col items-center">
+        <div className="p-6 bg-surface-elevated border-t border-line flex flex-col items-center">
           <div className="w-full h-12 mb-6 flex justify-center items-center">
             {isListening ? (
               <canvas ref={canvasRef} width={200} height={40} className="w-full max-w-[200px]" />
             ) : (
-              <p className="text-slate-500 text-sm font-medium">Toque no microfone para falar</p>
+              <p className="text-ink-2 text-sm font-medium">Toque no microfone para falar</p>
             )}
           </div>
 
@@ -367,8 +367,8 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
               aria-label={isListening ? 'Parar microfone' : 'Iniciar microfone'}
               className={`w-16 h-16 flex items-center justify-center rounded-full shadow-lg transition-all ${
                 isListening
-                  ? 'bg-red-500 text-white shadow-red-500/20 animate-pulse'
-                  : 'bg-iris text-white hover:bg-iris hover:scale-105 shadow-indigo-600/20'
+                  ? 'bg-btn-danger text-white shadow-critical/30 animate-pulse'
+                  : 'bg-iris text-white hover:bg-iris hover:scale-105 shadow-iris/30'
               }`}
             >
               {isListening ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
@@ -378,7 +378,7 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Encerrar demonstração"
-              className="w-12 h-12 flex items-center justify-center rounded-full bg-slate-800 text-slate-400 hover:bg-slate-700 transition-all hover:text-white"
+              className="w-12 h-12 flex items-center justify-center rounded-full bg-surface-2 text-ink-2 hover:bg-surface-interactive transition-all hover:text-ink"
             >
               <PhoneOff className="w-5 h-5" />
             </button>

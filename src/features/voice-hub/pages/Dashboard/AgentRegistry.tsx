@@ -82,13 +82,13 @@ export default function AgentRegistry() {
   return (
     <div className="space-y-8 animate-in fade-in zoom-in-95 duration-500 pb-10">
       {/* Header Premium */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-indigo-900 p-8 text-white shadow-2xl">
-        <div className="absolute top-0 right-0 -mt-4 -mr-4 h-32 w-32 rounded-full bg-white/10 blur-3xl"></div>
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-iris p-8 text-ink shadow-2xl">
+        <div className="absolute top-0 right-0 -mt-4 -mr-4 h-32 w-32 rounded-full bg-surface blur-3xl"></div>
         <div className="absolute bottom-0 right-32 h-24 w-24 rounded-full bg-brand-400/20 blur-2xl"></div>
 
         <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-medium mb-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface backdrop-blur-md border border-line text-xs font-medium mb-4">
               <Bot className="h-4 w-4" /> Inteligência Artificial
             </div>
             <h1 className="text-3xl md:text-4xl font-bold tracking-tight">Agentes de Voz</h1>
@@ -101,7 +101,7 @@ export default function AgentRegistry() {
             <button
               type="button"
               onClick={() => navigate('/dashboard/agents/new')}
-              className="px-5 py-2.5 rounded-xl bg-white text-brand-900 font-bold hover:bg-brand-50 transition-all flex items-center shadow-[0_0_20px_rgba(255,255,255,0.3)] hover:shadow-[0_0_30px_rgba(255,255,255,0.5)] transform hover:-translate-y-0.5"
+              className="px-5 py-2.5 rounded-xl bg-surface text-brand-900 font-bold hover:bg-brand-50 transition-all flex items-center shadow-[0_0_20px_rgba(255,255,255,0.3)] hover:shadow-[0_0_30px_rgba(255,255,255,0.5)] transform hover:-translate-y-0.5"
             >
               <Plus className="h-5 w-5 mr-2" /> Novo Agente
             </button>
@@ -111,13 +111,13 @@ export default function AgentRegistry() {
 
       {/* Search Bar Glassmorphism */}
       <div className="relative max-w-2xl mx-auto -mt-14 z-20">
-        <div className="absolute inset-0 bg-white/40 dark:bg-slate-900/40 backdrop-blur-xl rounded-2xl shadow-lg border border-white/50 dark:border-slate-700/50"></div>
+        <div className="absolute inset-0 bg-surface dark:bg-surface-elevated/40 backdrop-blur-xl rounded-2xl shadow-lg border border-line dark:border-line"></div>
         <div className="relative p-2 flex items-center">
-          <Search className="h-5 w-5 text-red-900 ml-3" />
+          <Search className="h-5 w-5 text-critical-active ml-3" />
           <input
             type="text"
             placeholder="Pesquisar por nome ou modelo do agente..."
-            className="w-full bg-transparent border-none px-4 py-3 text-slate-800 dark:text-white placeholder:text-red-900 focus:outline-none focus:ring-0"
+            className="w-full bg-transparent border-none px-4 py-3 text-ink-2 dark:text-ink placeholder:text-critical-active focus:outline-none focus:ring-0"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -126,7 +126,7 @@ export default function AgentRegistry() {
 
       {/* List / Grid */}
       {deleteError && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
+        <div role="alert" className="rounded-xl border border-critical/30 bg-critical/15 p-4 text-critical-active">
           {deleteError}
         </div>
       )}
@@ -135,27 +135,27 @@ export default function AgentRegistry() {
           <div className="animate-spin rounded-full h-10 w-10 border-b border-line-600"></div>
         </div>
       ) : loadError ? (
-        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
-          <p className="mb-4 text-red-700">{loadError}</p>
+        <div role="alert" className="rounded-2xl border border-critical/30 bg-critical/15 p-6 text-center">
+          <p className="mb-4 text-critical-active">{loadError}</p>
           <button
             type="button"
             onClick={() => setRetryCount((count) => count + 1)}
-            className="rounded-xl bg-brand-600 px-5 py-2 text-white hover:bg-brand-700"
+            className="rounded-xl bg-brand-600 px-5 py-2 text-ink hover:bg-brand-700"
           >
             Tentar novamente
           </button>
         </div>
       ) : agents.length === 0 ? (
-        <div className="text-center py-20 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm rounded-3xl border border-slate-200 dark:border-slate-800">
-          <Bot className="h-16 w-16 text-slate-300 mx-auto mb-4" />
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">
+        <div className="text-center py-20 bg-surface dark:bg-surface-elevated/50 backdrop-blur-sm rounded-3xl border border-line-strong dark:border-line">
+          <Bot className="h-16 w-16 text-ink mx-auto mb-4" />
+          <h3 className="text-lg font-bold text-ink-2 dark:text-ink mb-2">
             Nenhum agente encontrado
           </h3>
-          <p className="text-slate-500 mb-6">Você ainda não criou nenhum agente de voz.</p>
+          <p className="text-ink-2 mb-6">Você ainda não criou nenhum agente de voz.</p>
           <button
             type="button"
             onClick={() => navigate('/dashboard/agents/new')}
-            className="px-6 py-2.5 rounded-xl bg-brand-600 text-white font-bold hover:bg-brand-700 transition-colors inline-flex items-center"
+            className="px-6 py-2.5 rounded-xl bg-brand-600 text-ink font-bold hover:bg-brand-700 transition-colors inline-flex items-center"
           >
             <Plus className="h-4 w-4 mr-2" /> Criar Meu Primeiro Agente
           </button>
@@ -163,7 +163,7 @@ export default function AgentRegistry() {
       ) : visibleAgents.length === 0 ? (
         <div
           role="status"
-          className="rounded-2xl border border-slate-200 p-8 text-center text-slate-600"
+          className="rounded-2xl border border-line-strong p-8 text-center text-ink-2"
         >
           Nenhum agente corresponde à pesquisa.
         </div>
@@ -186,7 +186,7 @@ export default function AgentRegistry() {
                   }
                 }}
                 onClick={() => navigate(`/dashboard/agents/${agent.id}`)}
-                className="group relative bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-brand-300 dark:hover:border-brand-700 transition-all duration-300 cursor-pointer overflow-hidden transform hover:-translate-y-1"
+                className="group relative bg-surface dark:bg-surface-elevated rounded-3xl p-6 border border-line-strong dark:border-line shadow-sm hover:shadow-xl hover:border-brand-300 dark:hover:border-brand-700 transition-all duration-300 cursor-pointer overflow-hidden transform hover:-translate-y-1"
                 style={{ animationDelay: `${i * 100}ms` }}
               >
                 {/* Efeito de brilho de fundo no hover */}
@@ -194,15 +194,15 @@ export default function AgentRegistry() {
 
                 <div className="relative z-10 flex justify-between items-start mb-6">
                   <div className="flex items-center gap-4">
-                    <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-brand-100 to-indigo-100 dark:from-brand-900 dark:to-indigo-900 flex items-center justify-center text-brand-600 dark:text-brand-300 shadow-inner">
+                    <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-brand-100 to-iris dark:from-brand-900 dark:to-iris flex items-center justify-center text-brand-600 dark:text-brand-300 shadow-inner">
                       <User className="h-6 w-6" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-slate-900 dark:text-white text-lg group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
+                      <h3 className="font-bold text-ink-2 dark:text-ink text-lg group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
                         {agent.name}
                       </h3>
-                      <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">
+                      <div className="flex items-center gap-2 text-xs text-ink-2 font-medium">
+                        <span className="px-2 py-0.5 rounded-md bg-surface-subtle dark:bg-surface-2">
                           {template}
                         </span>
                         <span>•</span>
@@ -216,7 +216,7 @@ export default function AgentRegistry() {
                       onClick={(e) => handleDelete(e, agent.id)}
                       disabled={deletingId !== null}
                       aria-label={`Excluir agente ${agent.name}`}
-                      className="p-2 text-red-900 hover:text-red-500 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-xl transition-colors"
+                      className="p-2 text-critical-active hover:text-critical-active hover:bg-critical/15 dark:hover:bg-critical/20 rounded-xl transition-colors"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -224,12 +224,12 @@ export default function AgentRegistry() {
                 </div>
 
                 <div className="relative z-10 space-y-4">
-                  <p className="text-sm text-slate-600 dark:text-red-900 line-clamp-2 min-h-[40px]">
+                  <p className="text-sm text-ink-2 dark:text-critical-active line-clamp-2 min-h-[40px]">
                     {config.description || 'Nenhuma descrição fornecida para este agente.'}
                   </p>
 
-                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <div className="pt-4 border-t border-line-strong dark:border-line flex justify-between items-center">
+                    <div className="flex items-center gap-2 text-xs text-ink-2">
                       <Clock className="h-3.5 w-3.5" />
                       Atualizado em {new Date(agent.updatedAt).toLocaleDateString()}
                     </div>

@@ -75,8 +75,8 @@ const HolographicCard: React.FC<{
           <div className="w-14 h-14 rounded-xl bg-brand/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
             {icon}
           </div>
-          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-3">{title}</h3>
-          <p className="text-slate-600 dark:text-slate-400 leading-relaxed">{description}</p>
+          <h3 className="text-xl font-bold text-ink-2 dark:text-ink mb-3">{title}</h3>
+          <p className="text-ink-2 dark:text-ink-2 leading-relaxed">{description}</p>
         </div>
       </motion.div>
     </motion.div>
@@ -169,19 +169,19 @@ function LandingInnovativeContent() {
       <motion.header
         initial={{ y: -100 }}
         animate={{ y: 0 }}
-        className="sticky top-0 z-50 bg-white/80 dark:bg-slate-950/80 backdrop-blur-xl border-b border-slate-200 dark:border-slate-800 transition-all"
+        className="sticky top-0 z-50 bg-surface dark:bg-bg/80 backdrop-blur-xl border-b border-line-strong dark:border-line transition-all"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3 group">
             <motion.div
-              className="p-1.5 bg-white dark:bg-slate-900 rounded-xl shadow-md border border-slate-200 dark:border-slate-800"
+              className="p-1.5 bg-surface dark:bg-surface-elevated rounded-xl shadow-md border border-line-strong dark:border-line"
               whileHover={{ scale: 1.01 }}
               transition={{ type: 'spring', stiffness: 400 }}
             >
               <BirthHubLogo variant="symbol" className="h-8 w-8" />
             </motion.div>
             <div className="text-left">
-              <h1 className="text-lg font-bold tracking-tight text-slate-950 dark:text-white font-display">
+              <h1 className="text-lg font-bold tracking-tight text-ink-2 dark:text-ink font-display">
                 Birth Hub <span className="text-brand font-semibold">360º</span>
               </h1>
               <span className="text-[10px] text-brand font-bold uppercase tracking-widest font-mono">
@@ -199,7 +199,7 @@ function LandingInnovativeContent() {
                 className={`text-sm font-semibold transition-all relative ${
                   activeSection === i
                     ? 'text-brand'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
+                    : 'text-ink-2 dark:text-ink-2 hover:text-ink-2 dark:hover:text-ink'
                 }`}
               >
                 {item}
@@ -215,13 +215,13 @@ function LandingInnovativeContent() {
           </nav>
 
           <div className="flex items-center gap-4">
-            <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-lg">
+            <div className="flex items-center bg-surface-subtle dark:bg-surface-elevated p-1 rounded-lg">
               <button
                 type="button"
                 aria-label="Ativar modo claro"
                 aria-pressed={theme === 'light'}
                 onClick={() => setTheme('light')}
-                className={`p-2 rounded-md transition-all ${theme === 'light' ? 'bg-white shadow-sm text-brand' : 'text-slate-500'}`}
+                className={`p-2 rounded-md transition-all ${theme === 'light' ? 'bg-surface shadow-sm text-brand' : 'text-ink-2'}`}
               >
                 <Zap className="h-4 w-4" />
               </button>
@@ -230,7 +230,7 @@ function LandingInnovativeContent() {
                 aria-label="Ativar modo escuro"
                 aria-pressed={theme === 'dark'}
                 onClick={() => setTheme('dark')}
-                className={`p-2 rounded-md transition-all ${theme === 'dark' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-500'}`}
+                className={`p-2 rounded-md transition-all ${theme === 'dark' ? 'bg-surface-2 text-ink shadow-sm' : 'text-ink-2'}`}
               >
                 <Moon className="h-4 w-4" />
               </button>
@@ -344,7 +344,7 @@ function LandingInnovativeContent() {
                   >
                     <div className="relative">
                       <div className="absolute inset-0 rounded-full bg-[var(--brand)]/20 blur-md group-hover:bg-[var(--brand)]/40 transition-colors duration-300" />
-                      <div className="relative px-3 py-1.5 rounded-full border border-[var(--brand)]/30 bg-slate-900/80 dark:bg-slate-950/80 backdrop-blur-sm text-[10px] font-mono font-bold text-[var(--brand)] uppercase tracking-wider group-hover:border-[var(--brand)]/70 group-hover:text-white group-hover:bg-[var(--brand)]/20 transition-all duration-300">
+                      <div className="relative px-3 py-1.5 rounded-full border border-[var(--brand)]/30 bg-surface-elevated/80 dark:bg-bg/80 backdrop-blur-sm text-[10px] font-mono font-bold text-[var(--brand)] uppercase tracking-wider group-hover:border-[var(--brand)]/70 group-hover:text-ink group-hover:bg-[var(--brand)]/20 transition-all duration-300">
                         {node.label}
                       </div>
                     </div>
@@ -365,7 +365,7 @@ function LandingInnovativeContent() {
               </span>
             </motion.div>
 
-            <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tight text-slate-950 dark:text-white font-display">
+            <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tight text-ink-2 dark:text-ink font-display">
               Birth Hub <span className="text-brand font-semibold">360º</span>
             </h1>
 
@@ -373,11 +373,11 @@ function LandingInnovativeContent() {
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.4, duration: 0.8 }}
-              className="text-2xl md:text-3xl lg:text-4xl text-slate-800 dark:text-slate-200 max-w-3xl mx-auto leading-snug font-display space-y-1"
+              className="text-2xl md:text-3xl lg:text-4xl text-ink-2 dark:text-ink max-w-3xl mx-auto leading-snug font-display space-y-1"
             >
-              <div className="text-slate-950 dark:text-white font-bold">Dados que Conectam,</div>
+              <div className="text-ink-2 dark:text-ink font-bold">Dados que Conectam,</div>
               <div className="text-brand font-bold">Inteligência que decide,</div>
-              <div className="text-slate-600 dark:text-slate-400 font-semibold">
+              <div className="text-ink-2 dark:text-ink-2 font-semibold">
                 Resultados que acontecem.
               </div>
             </motion.div>
@@ -411,31 +411,31 @@ function LandingInnovativeContent() {
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
                     <Activity className="h-5 w-5 text-brand" />
-                    <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                    <span className="text-sm font-semibold text-ink-2 dark:text-ink">
                       50+ Integrações Conectadas
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                    <span className="text-xs text-slate-500">24/7 Monitoramento</span>
+                    <div className="w-2 h-2 rounded-full bg-ok-solid animate-pulse" />
+                    <span className="text-xs text-ink-2">24/7 Monitoramento</span>
                   </div>
                 </div>
                 <p className="bh-landing-caption">
                   Visualização ilustrativa de fluxo de dados; não representa métricas da operação.
                 </p>
                 <DataStream />
-                <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+                <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-line-strong dark:border-line">
                   <div className="text-center">
                     <div className="text-2xl font-bold text-brand">360°</div>
-                    <div className="text-xs text-slate-500">Visibilidade da Receita</div>
+                    <div className="text-xs text-ink-2">Visibilidade da Receita</div>
                   </div>
                   <div className="text-center">
                     <div className="text-2xl font-bold text-iris">IA</div>
-                    <div className="text-xs text-slate-500">Decisões Assistidas</div>
+                    <div className="text-xs text-ink-2">Decisões Assistidas</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-slate-900 dark:text-white">24/7</div>
-                    <div className="text-xs text-slate-500">Operação</div>
+                    <div className="text-2xl font-bold text-ink-2 dark:text-ink">24/7</div>
+                    <div className="text-xs text-ink-2">Operação</div>
                   </div>
                 </div>
               </div>
@@ -453,7 +453,7 @@ function LandingInnovativeContent() {
           <motion.div
             animate={reducedMotion ? undefined : { y: [0, 6, 0] }}
             transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-            className="flex flex-col items-center gap-2 text-slate-400"
+            className="flex flex-col items-center gap-2 text-ink-2"
           >
             <span className="text-xs uppercase tracking-widest">Explore</span>
             <ChevronDown className="h-5 w-5" />
@@ -471,10 +471,10 @@ function LandingInnovativeContent() {
             transition={{ duration: 0.8 }}
             className="text-center mb-20"
           >
-            <h2 className="text-4xl md:text-5xl font-extrabold text-slate-950 dark:text-white mb-6">
+            <h2 className="text-4xl md:text-5xl font-extrabold text-ink-2 dark:text-ink mb-6">
               Inteligência que Transforma
             </h2>
-            <p className="text-xl text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
+            <p className="text-xl text-ink-2 dark:text-ink-2 max-w-2xl mx-auto">
               Nossa plataforma combina tecnologias de ponta para criar agentes que pensam, aprendem
               e executam em escala empresarial.
             </p>
@@ -498,28 +498,28 @@ function LandingInnovativeContent() {
             <HolographicCard
               delay={0.2}
               accent="cyan"
-              icon={<Radio className="h-7 w-7 text-slate-900 dark:text-white" />}
+              icon={<Radio className="h-7 w-7 text-ink-2 dark:text-ink" />}
               title="Voz em Tempo Real"
               description="Latência sub-340ms com transcrição instantânea, síntese adaptativa e detecção de interrupção para conversas naturais."
             />
             <HolographicCard
               delay={0.3}
               accent="success"
-              icon={<Shield className="h-7 w-7 text-green-500" />}
+              icon={<Shield className="h-7 w-7 text-ok-active" />}
               title="Segurança Enterprise"
               description="Criptografia AES-256, RBAC avançado, conformidade LGPD e auditorias permanentes para máxima proteção de dados."
             />
             <HolographicCard
               delay={0.4}
               accent="blue"
-              icon={<Network className="h-7 w-7 text-blue-500" />}
+              icon={<Network className="h-7 w-7 text-brand-active" />}
               title="Integrações Ilimitadas"
               description="Conecte-se com CRMs, ERPs, bancos de dados e APIs via webhooks bidirecionais e SDKs robustos."
             />
             <HolographicCard
               delay={0.5}
               accent="blue"
-              icon={<Globe className="h-7 w-7 text-purple-500" />}
+              icon={<Globe className="h-7 w-7 text-iris-active" />}
               title="Multi-tenant White-label"
               description="Suporte a múltiplas organizações com branding customizável, subdomínios e faturamento segmentado por unidade."
             />
@@ -528,7 +528,7 @@ function LandingInnovativeContent() {
       </section>
 
       {/* Security Section */}
-      <section id="segurança" className="relative py-32 bg-slate-100 dark:bg-slate-900 z-10">
+      <section id="segurança" className="relative py-32 bg-surface-subtle dark:bg-surface-elevated z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -538,10 +538,10 @@ function LandingInnovativeContent() {
             className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center"
           >
             <div>
-              <h2 className="text-4xl md:text-5xl font-extrabold text-slate-950 dark:text-white mb-6">
+              <h2 className="text-4xl md:text-5xl font-extrabold text-ink-2 dark:text-ink mb-6">
                 Segurança que Inspira Confiança
               </h2>
-              <p className="text-xl text-slate-600 dark:text-slate-400 mb-8 leading-relaxed">
+              <p className="text-xl text-ink-2 dark:text-ink-2 mb-8 leading-relaxed">
                 Nossa arquitetura foi construída desde o início com segurança como prioridade
                 absoluta, atendendo aos mais rigorosos padrões corporativos.
               </p>
@@ -581,10 +581,10 @@ function LandingInnovativeContent() {
                       <item.icon className="h-6 w-6 text-brand" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-slate-900 dark:text-white mb-1">
+                      <h3 className="font-bold text-ink-2 dark:text-ink mb-1">
                         {item.title}
                       </h3>
-                      <p className="text-slate-600 dark:text-slate-400 text-sm">{item.desc}</p>
+                      <p className="text-ink-2 dark:text-ink-2 text-sm">{item.desc}</p>
                     </div>
                   </motion.div>
                 ))}
@@ -608,10 +608,10 @@ function LandingInnovativeContent() {
                   ].map((item, i) => (
                     <div
                       key={i}
-                      className="text-center p-4 bg-slate-50 dark:bg-slate-900 rounded-xl"
+                      className="text-center p-4 bg-surface-subtle dark:bg-surface-elevated rounded-xl"
                     >
                       <div className="text-2xl font-bold text-brand mb-1">{item.value}</div>
-                      <div className="text-xs text-slate-500 uppercase tracking-wider">
+                      <div className="text-xs text-ink-2 uppercase tracking-wider">
                         {item.label}
                       </div>
                     </div>
@@ -633,10 +633,10 @@ function LandingInnovativeContent() {
             transition={{ duration: 0.8 }}
             className="space-y-8"
           >
-            <h2 className="text-4xl md:text-5xl font-extrabold text-slate-950 dark:text-white">
+            <h2 className="text-4xl md:text-5xl font-extrabold text-ink-2 dark:text-ink">
               Pronto para o Futuro da IA?
             </h2>
-            <p className="text-xl text-slate-600 dark:text-slate-400">
+            <p className="text-xl text-ink-2 dark:text-ink-2">
               Junte-se às empresas que já estão transformando suas operações com inteligência
               artificial autônoma de última geração.
             </p>
@@ -654,16 +654,16 @@ function LandingInnovativeContent() {
       </section>
 
       {/* Footer */}
-      <footer className="relative py-12 border-t border-slate-200 dark:border-slate-800 z-10">
+      <footer className="relative py-12 border-t border-line-strong dark:border-line z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <BirthHubLogo variant="symbol" className="h-6 w-6" />
-              <span className="font-bold text-slate-900 dark:text-white font-display">
+              <span className="font-bold text-ink-2 dark:text-ink font-display">
                 Birth Hub <span className="text-brand font-semibold">360º</span>
               </span>
             </div>
-            <div className="text-sm text-slate-500">
+            <div className="text-sm text-ink-2">
               © 2026 Birth Hub 360. Todos os direitos reservados.
             </div>
           </div>
