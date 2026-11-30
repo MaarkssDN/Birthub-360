@@ -141,7 +141,12 @@ describe('discoverCnpjByName — estados de correspondência (ONDA-021 P0-02)', 
 
   it("aguardando humano: candidatos existem mas BrasilAPI falha para todos → 'aguardando-humano'", async () => {
     extractMock.mockResolvedValue([CNPJ_A, CNPJ_B]);
-    fetchMock.mockResolvedValue({ found: false, cnpj: CNPJ_A, source: 'BrasilAPI-CNPJ', error: 'upstream_error_503' });
+    fetchMock.mockResolvedValue({
+      found: false,
+      cnpj: CNPJ_A,
+      source: 'BrasilAPI-CNPJ',
+      error: 'upstream_error_503',
+    });
 
     const result = await discoverCnpjByName('Transportes Silva');
 
