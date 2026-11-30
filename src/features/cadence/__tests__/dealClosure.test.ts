@@ -42,6 +42,13 @@ describe('isDeterministicCloseEvent', () => {
     'rejeita marcador de inferência de modelo disfarçado de tipo: %s',
     (type) => {
       expect(isDeterministicCloseEvent(baseEvent({ type }))).toBe(false);
+      // PEND-131: após a remoção do guard redundante FORBIDDEN_TYPE_MARKERS, a whitelist
+      // VALID_TYPES é a única barreira — este caso prova que ela sozinha rejeita os
+      // marcadores de IA com rejectedReason 'invalid-type' (não 'untrusted-trigger').
+      const result = evaluateDealClosure(baseEvent({ type }), () => 'ev-marker', NOW);
+      expect(result.accepted).toBe(false);
+      expect(result.event).toBeNull();
+      expect(result.rejectedReason).toBe('invalid-type');
     },
   );
 
