@@ -33,7 +33,29 @@ describe('OrganizationModulesService', () => {
     const view = await service.get(ORG);
     expect(view.configured).toBe(false);
     expect(view.onboardingCompleted).toBe(false);
-    expect(view.activeModules).toEqual(['crm-comercial', 'social-selling', 'hub-inteligencia']);
+    expect(view.activeModules).toEqual([
+      'crm-comercial',
+      'prospeccao-ldr',
+      'cadencias-outbound',
+      'orquestracao-vendas',
+      'propostas-contratos',
+      'agenda-reunioes',
+      'inbox-atendimento',
+      'social-selling',
+      'mobile-field',
+      'ia-copiloto',
+      'enxame-agentes',
+      'criador-agentes',
+      'base-conhecimento',
+      'automacoes',
+      'ecossistema-conectores',
+      'api-webhooks',
+      'analytics-bi',
+      'forecast-metas',
+      'hub-inteligencia',
+      'voz-telefonia',
+      'lgpd-compliance',
+    ]);
   });
 
   it('fluxo do SetupWizard: ativa módulos e conclui onboarding, persistindo', async () => {
