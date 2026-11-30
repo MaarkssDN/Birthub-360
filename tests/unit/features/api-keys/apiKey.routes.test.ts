@@ -61,7 +61,12 @@ describe('GET /api/api-keys', () => {
     vi.mocked(listApiKeys).mockResolvedValue([apiKeyRow] as never);
     const res = await request(buildApp()).get('/api/api-keys');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ success: true, keys: [apiKeyRow] });
+    // res.body é JSON: Date chega serializado como string ISO — comparar com o
+    // contrato HTTP real, não com o objeto Date do mock.
+    expect(res.body).toEqual({
+      success: true,
+      keys: [{ ...apiKeyRow, createdAt: apiKeyRow.createdAt.toISOString() }],
+    });
     expect(listApiKeys).toHaveBeenCalledTimes(1);
     expect(listApiKeys).toHaveBeenCalledWith(ORG_A);
   });
@@ -108,7 +113,10 @@ describe('POST /api/api-keys — emissão', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
-    expect(res.body.key).toEqual(apiKeyRow);
+    expect(res.body.key).toEqual({
+      ...apiKeyRow,
+      createdAt: apiKeyRow.createdAt.toISOString(),
+    });
     expect(res.body.rawKey).toBe('bhk_raw_super_secreta');
 
     // Payload vai ao service já trimado; organizationId/createdByUserId vêm do req.user,

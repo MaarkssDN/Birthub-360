@@ -145,4 +145,33 @@ describe('evaluateDealClosure — precedência de rejectedReason (PEND-131)', ()
     expect(result.accepted).toBe(false);
     expect(result.rejectedReason).toBe('untrusted-trigger');
   });
+
+  // ONDA-023 P2 — segunda leva de mutantes Stryker (re-run em .pilot-stryker-p2):
+  // triggeredBy vazio/blank/ausente sobrevivia porque nenhum teste exercia o guard
+  // `!event.triggeredBy?.trim()` com valor falsy-de-conteúdo. Um fechamento sem
+  // origem identificável NUNCA pode ser aceito — fail-closed é o contrato do gate.
+  it.each([
+    ['string vazia', ''],
+    ['só espaços', '   '],
+    ['tab/quebra de linha', '\t\n'],
+    ['undefined via cast (caller JS sem contrato)', undefined as unknown as string],
+  ])('triggeredBy %s → rejeitado como untrusted-trigger', (_label, triggeredBy) => {
+    expect(isDeterministicCloseEvent(baseEvent({ triggeredBy }))).toBe(false);
+    const result = evaluateDealClosure(baseEvent({ triggeredBy }), () => 'ev-z', NOW);
+    expect(result.accepted).toBe(false);
+    expect(result.rejectedReason).toBe('untrusted-trigger');
+  });
+
+  // Simétrico ao triggeredBy: evidenceRef blank/undefined em rejectionReason —
+  // mutantes MethodExpression/OptionalChaining em dealClosure.ts:80 sobreviviam
+  // porque só se testava evidenceRef '' (string vazia), nunca blank/ausente.
+  it.each([
+    ['só espaços', '   '],
+    ['undefined via cast (caller JS sem contrato)', undefined as unknown as string],
+  ])('evidenceRef %s → missing-evidence (fail-closed)', (_label, evidenceRef) => {
+    expect(isDeterministicCloseEvent(baseEvent({ evidenceRef }))).toBe(false);
+    const result = evaluateDealClosure(baseEvent({ evidenceRef }), () => 'ev-w', NOW);
+    expect(result.accepted).toBe(false);
+    expect(result.rejectedReason).toBe('missing-evidence');
+  });
 });
