@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   isNativePlatform: vi.fn(() => false),
+  isPluginAvailable: vi.fn(() => true),
   available: vi.fn(async () => ({ available: true })),
   requestPermissions: vi.fn(async () => ({ speechRecognition: 'granted' })),
   start: vi.fn(async () => ({ matches: ['abrir crm'] })),
@@ -14,7 +15,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => mocks.isNativePlatform() },
+  Capacitor: {
+    isNativePlatform: () => mocks.isNativePlatform(),
+    isPluginAvailable: () => mocks.isPluginAvailable(),
+  },
 }));
 vi.mock('@capacitor-community/speech-recognition', () => ({
   SpeechRecognition: {
@@ -34,6 +38,7 @@ describe('createSpeechRecognition', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.isNativePlatform.mockReturnValue(false);
+    mocks.isPluginAvailable.mockReturnValue(true);
     mocks.available.mockResolvedValue({ available: true });
     mocks.requestPermissions.mockResolvedValue({ speechRecognition: 'granted' });
     mocks.start.mockResolvedValue({ matches: ['abrir crm'] });
@@ -56,6 +61,12 @@ describe('createSpeechRecognition', () => {
   });
 
   it('na web retorna null sem a API', () => {
+    expect(createSpeechRecognition()).toBeNull();
+  });
+
+  it('no nativo retorna null quando o plugin não está registrado na bridge', () => {
+    mocks.isNativePlatform.mockReturnValue(true);
+    mocks.isPluginAvailable.mockReturnValue(false);
     expect(createSpeechRecognition()).toBeNull();
   });
 
