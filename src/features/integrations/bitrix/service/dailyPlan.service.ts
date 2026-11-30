@@ -1,3 +1,4 @@
+import { hasRequiredRole } from '../../../../lib/auth/authorization.js';
 import { env } from '../../../../config/env.js';
 import { logger } from '../../../../lib/logger.js';
 import { prisma } from '../../../../lib/prisma.js';
@@ -18,12 +19,6 @@ import {
   resolveCrmEnrichment,
 } from './dailyPlanEnrichment.service.js';
 import { getBitrixUsers } from './deals.js';
-import {
-  assertDailyPlanItemAccess,
-  assertTimelineEntityType,
-  isDailyPlanManager,
-  type DailyPlanUserContext,
-} from './dailyPlanAuthz.js';
 import { resolveOwnBitrixUserId } from './userMapping.js';
 
 export type {
@@ -271,7 +266,7 @@ export async function fetchUserDailyPlan(
 
       if (!bitrixUserId) {
         logger.warn(
-          { organizationId, userId, userEmail },
+          { organizationId, userId },
           '[daily-plan] Login da Central sem usuário correspondente no Bitrix24 — plano só com dados locais',
         );
       }
@@ -642,31 +637,295 @@ export async function fetchUserDailyPlan(
   };
 }
 
+// ─── Mutação do plano diário: validação de contrato + autorização (anti-IDOR) ─────────────
+//
+// Os três endpoints de mutação/leitura de item (`/daily-plan/complete`, `/daily-plan/note`,
+// `/daily-plan/notes`) recebiam `itemType`/`itemId`/`entityType`/`entityId` livres do cliente e
+// nunca verificavam a quem o item pertence — IDs do Bitrix são sequenciais/enumeráveis e
+// `Activity.owner` não era filtrado, então qualquer usuário autenticado (até VISUALIZADOR)
+// completava/comentava itens de colegas do mesmo tenant (handoffs
+// `.agents/handoffs/onda-4/06-para-50-dailyplan-complete-note-idor.md` e `-idempotencia-pii.md`,
+// auditoria do Agente 06). O padrão aplicado aqui é o mesmo do fix de hub-tasks
+// (`hubTasks.service.ts` → `fetchHubTaskForAuthz` + `hasRequiredRole`): carregar o item no portal
+// ANTES de mutar, exigir `CREATED_BY`/`RESPONSIBLE_ID`/`ASSIGNED_BY_ID` = bitrixUserId do chamador
+// (ou papel ADMIN/GESTOR), 404 para inexistente e 403 para existente-mas-alheio — sem vazar a
+// existência de itens de outros tenants porque o webhook já é o da conexão DA organização.
+
+/** Ator autenticado que executa a mutação/leitura — `role` decide o override de gestor. */
+export interface DailyPlanActor {
+  id: string;
+  email: string;
+  role?: string;
+}
+
+const DAILY_PLAN_ITEM_ORIGINS: readonly DailyPlanItemOrigin[] = [
+  'BITRIX_TASK',
+  'BITRIX_ACTIVITY',
+  'BITRIX_LEAD',
+  'LOCAL_ACTIVITY',
+];
+
+/** Prefixo que o `id` de cada item carrega no contrato (`DailyPlanItem.id` montado em
+ * `fetchUserDailyPlan`) — amarra `itemType` ↔ `itemId`, impedindo `BITRIX_TASK` + `bitrix_act_7`. */
+const ITEM_ID_PREFIX: Record<DailyPlanItemOrigin, string> = {
+  LOCAL_ACTIVITY: 'local_',
+  BITRIX_TASK: 'bitrix_task_',
+  BITRIX_ACTIVITY: 'bitrix_act_',
+  BITRIX_LEAD: 'bitrix_lead_',
+};
+
+/** Papéis que podem agir sobre item de qualquer usuário do portal — mesma regra de
+ * `HUB_TASK_MANAGER_ROLES`/`resolveScopedAssignedById`: gestor/admin enxerga o time inteiro. */
+const PLAN_MANAGER_ROLES = ['ADMIN', 'GESTOR'] as const;
+
+/** `ENTITY_TYPE` aceitos por `crm.timeline.comment.*` (crm.enum.entitytype do Bitrix24). */
+const CRM_TIMELINE_ENTITY_TYPES = ['lead', 'deal', 'contact', 'company'] as const;
+
+/**
+ * Valida `itemType` contra o enum e o prefixo de `itemId` contra o tipo — devolve o ID cru no
+ * Bitrix/Postgres. Lança 400 para qualquer valor fora do contrato (antes, um `itemType`
+ * desconhecido caía no default e retornava `success:true` sem efeito — sucesso falso).
+ */
+export function resolveDailyPlanItemRef(
+  itemType: string,
+  itemId: string,
+): { itemType: DailyPlanItemOrigin; rawId: string } {
+  if (!DAILY_PLAN_ITEM_ORIGINS.includes(itemType as DailyPlanItemOrigin)) {
+    throw new AppError(`itemType inválido: "${itemType}".`, 400);
+  }
+  const origin = itemType as DailyPlanItemOrigin;
+  const prefix = ITEM_ID_PREFIX[origin];
+  if (typeof itemId !== 'string' || !itemId.startsWith(prefix)) {
+    throw new AppError(`itemId "${itemId}" não corresponde ao itemType "${origin}".`, 400);
+  }
+  const rawId = itemId.slice(prefix.length);
+  if (!rawId) throw new AppError('itemId inválido.', 400);
+  // IDs do Bitrix são sempre numéricos — um rawId não-numérico só pode ser enumeração/probe.
+  if (origin !== 'LOCAL_ACTIVITY' && !/^\d+$/.test(rawId)) {
+    throw new AppError('itemId inválido.', 400);
+  }
+  return { itemType: origin, rawId };
+}
+
+/** Contexto de autorização já resolvido: `canManageAll` (ADMIN/GESTOR) ou o bitrixUserId do
+ * próprio chamador (`null` quando não há vínculo — nesse caso itens Bitrix são sempre 403 para
+ * papéis restritos, porque não há como provar ownership). */
+export interface PlanAuthzContext {
+  canManageAll: boolean;
+  ownBitrixUserId: string | null;
+}
+
+/**
+ * Resolve o contexto de autorização do ator para itens do Bitrix: gestores não precisam de
+ * vínculo próprio (mesma regra de `toggleHubTask`); os demais resolvem o bitrixUserId por
+ * `User.bitrixUserId` → e-mail → nome único (`resolveOwnBitrixUserId`).
+ */
+export async function resolvePlanAuthzContext(
+  organizationId: string,
+  connectionId: string,
+  actor: DailyPlanActor,
+): Promise<PlanAuthzContext> {
+  if (hasRequiredRole(actor.role ?? '', PLAN_MANAGER_ROLES)) {
+    return { canManageAll: true, ownBitrixUserId: null };
+  }
+  const user = await prisma.user.findUnique({
+    where: { id: actor.id },
+    select: { name: true, bitrixUserId: true },
+  });
+  const bitrixUsers = await getBitrixUsers(organizationId, connectionId);
+  const ownBitrixUserId =
+    (user?.bitrixUserId != null ? String(user.bitrixUserId) : null) ??
+    resolveOwnBitrixUserId(bitrixUsers, actor.email, user?.name);
+  return { canManageAll: false, ownBitrixUserId };
+}
+
+/**
+ * Exige que o item pertença ao ator: qualquer um dos campos de dono informados igual ao
+ * bitrixUserId dele, ou papel ADMIN/GESTOR. `ownerIds` usa comparação em string porque o Bitrix
+ * devolve IDs como number|string conforme o método.
+ */
+export function assertPlanItemOwnership(
+  authz: PlanAuthzContext,
+  ownerIds: Array<string | number | null | undefined>,
+  deniedMessage: string,
+): void {
+  if (authz.canManageAll) return;
+  const own = authz.ownBitrixUserId;
+  if (own != null && ownerIds.some((id) => id != null && String(id) === own)) return;
+  throw new AppError(deniedMessage, 403);
+}
+
+interface BitrixTaskAuthz {
+  ID?: string | number;
+  CREATED_BY?: string | number;
+  RESPONSIBLE_ID?: string | number;
+  STATUS?: string;
+}
+
+/** Carrega a tarefa no portal para autorizar — `tasks.task.get` só enxerga o portal da conexão
+ * desta organização, então o escopo de tenancy já vem do webhook (mesmo padrão de
+ * `fetchHubTaskForAuthz` em hubTasks.service.ts). */
+export async function fetchDailyPlanTaskForAuthz(
+  webhookUrl: string,
+  taskId: string,
+): Promise<BitrixTaskAuthz> {
+  const payload = await callBitrix<{ result?: { task?: BitrixTaskAuthz } }>(
+    webhookUrl,
+    'tasks.task.get',
+    { taskId, select: ['ID', 'CREATED_BY', 'RESPONSIBLE_ID', 'STATUS'] },
+  );
+  const task = payload.result?.task;
+  if (!task || task.ID == null) {
+    throw new AppError('Item não encontrado no Bitrix24 desta organização.', 404);
+  }
+  return task;
+}
+
+interface BitrixActivityAuthz {
+  ID?: string | number;
+  RESPONSIBLE_ID?: string | number;
+  OWNER_TYPE_ID?: string | number;
+  OWNER_ID?: string | number;
+  COMPLETED?: string;
+}
+
+/** Carrega a atividade CRM (`crm.activity.get`) — dono operacional é `RESPONSIBLE_ID`. */
+export async function fetchDailyPlanActivityForAuthz(
+  webhookUrl: string,
+  activityId: string,
+): Promise<BitrixActivityAuthz> {
+  const payload = await callBitrix<{ result?: BitrixActivityAuthz }>(
+    webhookUrl,
+    'crm.activity.get',
+    { id: activityId },
+  );
+  const activity = payload.result;
+  if (!activity || activity.ID == null) {
+    throw new AppError('Item não encontrado no Bitrix24 desta organização.', 404);
+  }
+  return activity;
+}
+
+interface BitrixLeadAuthz {
+  ID?: string | number;
+  ASSIGNED_BY_ID?: string | number;
+}
+
+/** Carrega o lead (`crm.lead.get`) — dono é `ASSIGNED_BY_ID`. */
+export async function fetchDailyPlanLeadForAuthz(
+  webhookUrl: string,
+  leadId: string,
+): Promise<BitrixLeadAuthz> {
+  const payload = await callBitrix<{ result?: BitrixLeadAuthz }>(
+    webhookUrl,
+    'crm.lead.get',
+    { id: leadId },
+  );
+  const lead = payload.result;
+  if (!lead || lead.ID == null) {
+    throw new AppError('Item não encontrado no Bitrix24 desta organização.', 404);
+  }
+  return lead;
+}
+
+/** Entidade CRM real por trás de uma atividade (`OWNER_TYPE_ID`/`OWNER_ID` → `crm.timeline.*`).
+ * `null` quando a atividade não tem vínculo CRM — nesse caso não há timeline onde comentar. */
+export function resolveActivityTimelineEntity(activity: BitrixActivityAuthz): {
+  entityType: CrmEntityType;
+  entityId: string;
+} | null {
+  const entityType = crmEntityTypeFromOwnerTypeId(activity.OWNER_TYPE_ID);
+  const entityId = activity.OWNER_ID != null ? String(activity.OWNER_ID) : null;
+  return entityType && entityId ? { entityType, entityId } : null;
+}
+
+/**
+ * Valida `entityType`/`entityId` vindos do cliente: `entityType` precisa estar no enum CRM
+ * quando informado. `entityType`/`entityId` NÃO são mais usados para decidir ONDE comentar —
+ * o servidor resolve a entidade real do item (ver `resolveActivityTimelineEntity`/`BITRIX_LEAD`)
+ * e ignora o par do cliente, fechando o furo de "comentar na timeline de qualquer entidade por
+ * ID" apontado pelo Agente 06. Mantidos na assinatura só para compatibilidade de contrato.
+ */
+export function assertValidTimelineEntityType(entityType?: string): void {
+  if (
+    entityType != null &&
+    entityType !== '' &&
+    !(CRM_TIMELINE_ENTITY_TYPES as readonly string[]).includes(entityType)
+  ) {
+    throw new AppError(`entityType inválido: "${entityType}".`, 400);
+  }
+}
+
+/** true quando já existe comentário de timeline idêntico (mesmo texto) na entidade — dedupe de
+ * retry/clique duplo, já que o Bitrix24 não tem chave de idempotência nativa. Falha na listagem
+ * retorna false (na dúvida, deixa o add acontecer — melhor duplicar que perder a observação). */
+async function hasIdenticalTimelineComment(
+  webhookUrl: string,
+  entityType: string,
+  entityId: string,
+  comment: string,
+): Promise<boolean> {
+  try {
+    const payload = await callBitrix<{
+      result?: Array<{ COMMENT?: string }>;
+    }>(webhookUrl, 'crm.timeline.comment.list', {
+      filter: { ENTITY_ID: entityId, ENTITY_TYPE: entityType },
+    });
+    return (payload?.result || []).some((c) => c.COMMENT === comment);
+  } catch {
+    return false;
+  }
+}
+
+/** Mesma dedupe para comentários de tarefa (`task.commentitem.*`). Em portais migrados para o
+ * "novo card de tarefa" o getlist pode falhar — nesse caso retorna false e o add segue. */
+async function hasIdenticalTaskComment(
+  webhookUrl: string,
+  taskId: string,
+  message: string,
+): Promise<boolean> {
+  try {
+    const payload = await callBitrix<{
+      result?: Array<{ POST_MESSAGE?: string }>;
+    }>(webhookUrl, 'task.commentitem.getlist', { TASKID: taskId });
+    return (payload?.result || []).some((c) => c.POST_MESSAGE === message);
+  } catch {
+    return false;
+  }
+}
+
+/** Mensagem de sucesso quando o comentário idêntico já existia (dedupe) — nunca finge que criou. */
+const DEDUPED_MESSAGE = 'Observação idêntica já existia — nenhuma duplicata criada.';
+
 /**
  * Conclui um item do plano diário, sincronizando com o Bitrix24 se aplicável.
+ * `actor` é o usuário autenticado da rota — ownership é verificado ANTES de qualquer mutação.
  */
 export async function completeDailyPlanItem(
   organizationId: string,
-  user: DailyPlanUserContext,
-  itemType: DailyPlanItemOrigin,
+  actor: DailyPlanActor,
+  itemType: string,
   itemId: string,
 ): Promise<{ success: boolean; message: string }> {
+  const { itemType: origin, rawId } = resolveDailyPlanItemRef(itemType, itemId);
   const connection = await resolvePlanConnection(organizationId);
 
-  if (itemType === 'LOCAL_ACTIVITY') {
-    const rawId = itemId.replace(/^local_/, '');
-    // Autorização por dono (IDOR): `Activity.owner` é o `User.id` da Central. Antes o update ia
-    // direto por {id, organizationId} — qualquer usuário da org concluía a atividade de colega.
+  if (origin === 'LOCAL_ACTIVITY') {
+    // Ownership local: a Activity precisa ser do próprio usuário (ou de gestor/admin). Antes o
+    // update filtrava só `{ id, organizationId }` — qualquer um concluía a atividade de colega.
     const activity = await prisma.activity.findFirst({
       where: { id: rawId, organizationId },
       select: { id: true, owner: true },
     });
     if (!activity) throw new AppError('Atividade não encontrada nesta organização.', 404);
-    if (!isDailyPlanManager(user.role) && activity.owner !== user.id) {
-      throw new AppError('Você não tem permissão para alterar esta atividade.', 403);
+    if (
+      activity.owner !== actor.id &&
+      !hasRequiredRole(actor.role ?? '', PLAN_MANAGER_ROLES)
+    ) {
+      throw new AppError('Você não tem permissão para concluir este item.', 403);
     }
     await prisma.activity.update({
-      where: { id: rawId },
+      where: { id: rawId, organizationId },
       data: { status: 'Concluida' },
     });
     return { success: true, message: 'Atividade marcada como realizada na Central.' };
@@ -677,25 +936,26 @@ export async function completeDailyPlanItem(
   }
 
   const webhookUrl = await getConnectionWebhookUrl(organizationId, connection.id);
-  const rawId = itemId.replace(/^(bitrix_task_|bitrix_act_|bitrix_lead_)/, '');
+  const authz = await resolvePlanAuthzContext(organizationId, connection.id, actor);
 
-  // Autorização ANTES de mutar no portal (IDOR intra-portal — itemId enumerável; handoff
-  // 50-para-00-hubtasks-authz, onda 3). Ver dailyPlanAuthz.ts para a regra completa.
-  await assertDailyPlanItemAccess(
-    organizationId,
-    connection.id,
-    webhookUrl,
-    user,
-    itemType,
-    rawId,
-  );
-
-  if (itemType === 'BITRIX_TASK') {
+  if (origin === 'BITRIX_TASK') {
+    const task = await fetchDailyPlanTaskForAuthz(webhookUrl, rawId);
+    assertPlanItemOwnership(
+      authz,
+      [task.CREATED_BY, task.RESPONSIBLE_ID],
+      'Você não tem permissão para concluir esta tarefa.',
+    );
     await callBitrix(webhookUrl, 'tasks.task.complete', { taskId: rawId });
     return { success: true, message: 'Tarefa concluída e sincronizada no Bitrix24.' };
   }
 
-  if (itemType === 'BITRIX_ACTIVITY') {
+  if (origin === 'BITRIX_ACTIVITY') {
+    const activity = await fetchDailyPlanActivityForAuthz(webhookUrl, rawId);
+    assertPlanItemOwnership(
+      authz,
+      [activity.RESPONSIBLE_ID],
+      'Você não tem permissão para concluir esta atividade.',
+    );
     await callBitrix(webhookUrl, 'crm.activity.update', {
       id: rawId,
       fields: { COMPLETED: 'Y' },
@@ -703,59 +963,68 @@ export async function completeDailyPlanItem(
     return { success: true, message: 'Atividade CRM concluída e sincronizada no Bitrix24.' };
   }
 
-  if (itemType === 'BITRIX_LEAD') {
-    await callBitrix(webhookUrl, 'crm.timeline.comment.add', {
-      fields: {
-        ENTITY_ID: rawId,
-        ENTITY_TYPE: 'lead',
-        COMMENT: 'Contato diário realizado via Central Birth Hub 360.',
-      },
-    });
-    return { success: true, message: 'Contato com lead registrado no Bitrix24.' };
+  // BITRIX_LEAD — "concluir" um lead no plano = registrar o contato diário na timeline dele.
+  const lead = await fetchDailyPlanLeadForAuthz(webhookUrl, rawId);
+  assertPlanItemOwnership(
+    authz,
+    [lead.ASSIGNED_BY_ID],
+    'Você não tem permissão para registrar contato neste lead.',
+  );
+  const comment = 'Contato diário realizado via Central Birth Hub 360.';
+  if (await hasIdenticalTimelineComment(webhookUrl, 'lead', rawId, comment)) {
+    return { success: true, message: DEDUPED_MESSAGE };
   }
-
-  return { success: true, message: 'Item concluído.' };
+  await callBitrix(webhookUrl, 'crm.timeline.comment.add', {
+    fields: {
+      ENTITY_ID: rawId,
+      ENTITY_TYPE: 'lead',
+      COMMENT: comment,
+    },
+  });
+  return { success: true, message: 'Contato com lead registrado no Bitrix24.' };
 }
 
 /**
  * Adiciona observação / nota na tarefa ou timeline do Bitrix24.
+ * `entityType`/`entityId` do cliente são validados (enum) mas NÃO decidem o destino — a
+ * entidade real é resolvida no servidor a partir do item (anti-IDOR de timeline livre).
  */
 export async function addDailyPlanItemNote(
   organizationId: string,
-  user: DailyPlanUserContext,
-  itemType: DailyPlanItemOrigin,
+  actor: DailyPlanActor,
+  itemType: string,
   itemId: string,
   noteText: string,
-  /** `item.bitrixEntityType`/`bitrixEntityId` (ver `DailyPlanItem`) — entidade CRM real por trás
-   * da atividade (lead/negócio/contato/empresa). Sem isso, uma atividade vinculada a negócio ou
-   * empresa postaria o comentário em `ENTITY_TYPE: 'lead'` com o ID errado. */
   entityType?: string,
-  entityId?: string,
+  // `entityId` não é mais usado para decidir o destino do comentário (servidor resolve a entidade
+  // real do item) — mantido na assinatura por compatibilidade de contrato com a rota/frontend.
+  _entityId?: string,
 ): Promise<{ success: boolean; message: string }> {
   if (!noteText.trim()) throw new AppError('A observação não pode ser vazia.', 400);
-  // entityType/entityId vêm do cliente e vão direto para crm.timeline.comment.* — allowlist
-  // impede postar comentário em entidade arbitrária do portal (ver dailyPlanAuthz.ts).
-  assertTimelineEntityType(entityType);
+  const { itemType: origin, rawId } = resolveDailyPlanItemRef(itemType, itemId);
+  assertValidTimelineEntityType(entityType);
 
   const connection = await resolvePlanConnection(organizationId);
 
-  if (itemType === 'LOCAL_ACTIVITY') {
-    const rawId = itemId.replace(/^local_/, '');
-    const act = await prisma.activity.findFirst({
+  if (origin === 'LOCAL_ACTIVITY') {
+    const activity = await prisma.activity.findFirst({
       where: { id: rawId, organizationId },
       select: { id: true, owner: true, observations: true },
     });
-    if (!act) throw new AppError('Atividade local não encontrada.', 404);
-    if (!isDailyPlanManager(user.role) && act.owner !== user.id) {
-      throw new AppError('Você não tem permissão para alterar esta atividade.', 403);
+    if (!activity) throw new AppError('Atividade não encontrada nesta organização.', 404);
+    if (
+      activity.owner !== actor.id &&
+      !hasRequiredRole(actor.role ?? '', PLAN_MANAGER_ROLES)
+    ) {
+      throw new AppError('Você não tem permissão para comentar neste item.', 403);
     }
 
-    const updatedObs = act.observations
-      ? `${act.observations}\n[${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}] ${noteText}`
+    const updatedObs = activity.observations
+      ? `${activity.observations}\n[${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}] ${noteText}`
       : noteText;
 
     await prisma.activity.update({
-      where: { id: rawId },
+      where: { id: rawId, organizationId },
       data: { observations: updatedObs },
     });
     return { success: true, message: 'Observação salva na atividade da Central.' };
@@ -766,19 +1035,18 @@ export async function addDailyPlanItemNote(
   }
 
   const webhookUrl = await getConnectionWebhookUrl(organizationId, connection.id);
-  const rawId = itemId.replace(/^(bitrix_task_|bitrix_act_|bitrix_lead_)/, '');
+  const authz = await resolvePlanAuthzContext(organizationId, connection.id, actor);
 
-  // Mesma autorização do complete (IDOR intra-portal) — nota/comentário também é mutação.
-  await assertDailyPlanItemAccess(
-    organizationId,
-    connection.id,
-    webhookUrl,
-    user,
-    itemType,
-    rawId,
-  );
-
-  if (itemType === 'BITRIX_TASK') {
+  if (origin === 'BITRIX_TASK') {
+    const task = await fetchDailyPlanTaskForAuthz(webhookUrl, rawId);
+    assertPlanItemOwnership(
+      authz,
+      [task.CREATED_BY, task.RESPONSIBLE_ID],
+      'Você não tem permissão para comentar nesta tarefa.',
+    );
+    if (await hasIdenticalTaskComment(webhookUrl, rawId, noteText)) {
+      return { success: true, message: DEDUPED_MESSAGE };
+    }
     await callBitrix(webhookUrl, 'task.commentitem.add', {
       taskId: rawId,
       fields: { POST_MESSAGE: noteText },
@@ -789,18 +1057,52 @@ export async function addDailyPlanItemNote(
     };
   }
 
-  if (itemType === 'BITRIX_ACTIVITY' || itemType === 'BITRIX_LEAD') {
+  if (origin === 'BITRIX_ACTIVITY') {
+    const activity = await fetchDailyPlanActivityForAuthz(webhookUrl, rawId);
+    assertPlanItemOwnership(
+      authz,
+      [activity.RESPONSIBLE_ID],
+      'Você não tem permissão para comentar nesta atividade.',
+    );
+    const entity = resolveActivityTimelineEntity(activity);
+    if (!entity) {
+      throw new AppError(
+        'Esta atividade não tem uma entidade CRM vinculada para receber observação.',
+        400,
+      );
+    }
+    if (await hasIdenticalTimelineComment(webhookUrl, entity.entityType, entity.entityId, noteText)) {
+      return { success: true, message: DEDUPED_MESSAGE };
+    }
     await callBitrix(webhookUrl, 'crm.timeline.comment.add', {
       fields: {
-        ENTITY_ID: entityId || rawId,
-        ENTITY_TYPE: entityType || 'lead',
+        ENTITY_ID: entity.entityId,
+        ENTITY_TYPE: entity.entityType,
         COMMENT: noteText,
       },
     });
     return { success: true, message: 'Observação sincronizada na linha do tempo do Bitrix24.' };
   }
 
-  return { success: true, message: 'Observação registrada.' };
+  // BITRIX_LEAD — a timeline do lead é a entidade alvo; `entityId`/`entityType` do cliente não
+  // podem desviar o comentário para outra entidade.
+  const lead = await fetchDailyPlanLeadForAuthz(webhookUrl, rawId);
+  assertPlanItemOwnership(
+    authz,
+    [lead.ASSIGNED_BY_ID],
+    'Você não tem permissão para comentar neste lead.',
+  );
+  if (await hasIdenticalTimelineComment(webhookUrl, 'lead', rawId, noteText)) {
+    return { success: true, message: DEDUPED_MESSAGE };
+  }
+  await callBitrix(webhookUrl, 'crm.timeline.comment.add', {
+    fields: {
+      ENTITY_ID: rawId,
+      ENTITY_TYPE: 'lead',
+      COMMENT: noteText,
+    },
+  });
+  return { success: true, message: 'Observação sincronizada na linha do tempo do Bitrix24.' };
 }
 
 /**
@@ -825,11 +1127,10 @@ export async function createDailyPlanActivity(
   const connection = await resolvePlanConnection(organizationId);
 
   if (input.leadId) {
-    // Tenancy: o leadId vem do body do cliente — sem este filtro, uma Activity podia ser criada
-    // apontando para Lead de OUTRA organização e o plano (`fetchUserDailyPlan` inclui
-    // act.lead.contact/company) vazaria nome/telefone/e-mail do lead alheio na UI.
+    // O leadId vem do cliente — sem este check dava para pendurar uma Activity em Lead de outro
+    // tenant (a FK não valida organizationId). 404 em vez de 403: não vaza a existência do lead.
     const lead = await prisma.lead.findFirst({
-      where: { id: input.leadId, organizationId, deletedAt: null },
+      where: { id: input.leadId, organizationId },
       select: { id: true },
     });
     if (!lead) throw new AppError('Lead não encontrado nesta organização.', 404);

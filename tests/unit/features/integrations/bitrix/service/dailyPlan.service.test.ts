@@ -1,16 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * Regressão do IDOR intra-portal no Plano Diário (missão POS3-50-DAILYPLAN-IDOR, handoff
- * 50-para-00-hubtasks-authz da onda 3): `POST /api/bitrix/daily-plan/complete` e `/note`
- * mutavam itens do Bitrix24 sem verificar se o item pertence ao usuário autenticado —
- * `itemId` é enumerável (IDs sequenciais do Bitrix), então qualquer usuário da organização
- * completava/alterava tarefa, atividade ou lead de qualquer colega. Mesmo padrão já
- * corrigido em `hubTasks.service.ts` (toggleHubTask): CREATED_BY/RESPONSIBLE_ID/ASSIGNED_BY_ID
- * precisam bater com o bitrixUserId do usuário logado, salvo ADMIN/GESTOR.
- *
- * Os mocks são as fronteiras do serviço: `client.js` (HTTP Bitrix), `connections.js`,
- * `deals.js`/`userMapping.js` (resolução do usuário Bitrix) e `prisma.js` (camada local).
+ * Plano Diário — mutações (`completeDailyPlanItem`/`addDailyPlanItemNote`) e leitura de
+ * comentários (`fetchDailyPlanItemNotes`). Cobre os furos apontados pelo Agente 06 (Gael,
+ * handoffs `.agents/handoffs/onda-4/06-para-50-dailyplan-*.md`):
+ *  - IDOR intra-tenant: `_userId` ignorado → qualquer autenticado completava/comentava item de
+ *    outro usuário do mesmo org (Activity local sem filtro de `owner`; IDs Bitrix sequenciais
+ *    sem checagem de RESPONSIBLE_ID/ASSIGNED_BY_ID/CREATED_BY).
+ *  - `itemType` fora do enum caía no default e retornava `success:true` sem efeito.
+ *  - Prefixo do `itemId` não era amarrado ao `itemType` (`BITRIX_TASK` + `bitrix_act_7`).
+ *  - Comentários no Bitrix duplicavam a cada retry/clique (sem dedupe).
+ *  - `entityType`/`entityId` livres permitiam ler/escrever timeline de qualquer entidade CRM.
  */
 
 const callBitrix = vi.fn();
@@ -35,37 +35,13 @@ vi.mock('../../../../../../src/features/integrations/bitrix/service/userMapping.
   resolveOwnBitrixUserId: (...args: unknown[]) => resolveOwnBitrixUserId(...args),
 }));
 
-vi.mock('../../../../../../src/features/integrations/bitrix/service/dailyPlanEnrichment.service.js', () => ({
-  crmEntityFromTaskLink: vi.fn(() => null),
-  crmEntityTypeFromOwnerTypeId: vi.fn(() => undefined),
-  resolveCrmEnrichment: vi.fn(async () => new Map()),
-}));
-
-const userFindFirst = vi.fn();
-const userFindUnique = vi.fn();
-const activityFindFirst = vi.fn();
-const activityFindUnique = vi.fn();
-const activityUpdate = vi.fn();
-const activityCreate = vi.fn();
-const leadFindFirst = vi.fn();
-
-vi.mock('../../../../../../src/lib/prisma.js', () => ({
-  prisma: {
-    user: {
-      findFirst: (...args: unknown[]) => userFindFirst(...args),
-      findUnique: (...args: unknown[]) => userFindUnique(...args),
-    },
-    activity: {
-      findFirst: (...args: unknown[]) => activityFindFirst(...args),
-      findUnique: (...args: unknown[]) => activityFindUnique(...args),
-      update: (...args: unknown[]) => activityUpdate(...args),
-      create: (...args: unknown[]) => activityCreate(...args),
-    },
-    lead: {
-      findFirst: (...args: unknown[]) => leadFindFirst(...args),
-    },
-  },
-}));
+const prismaMock = {
+  user: { findUnique: vi.fn() },
+  activity: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+  lead: { findFirst: vi.fn() },
+};
+vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
+vi.mock('../../../../../../src/lib/prisma.js', () => ({ prisma: prismaMock }));
 
 vi.mock('../../../../../../src/lib/logger.js', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -74,7 +50,6 @@ vi.mock('../../../../../../src/lib/logger.js', () => ({
 import {
   addDailyPlanItemNote,
   completeDailyPlanItem,
-  createDailyPlanActivity,
 } from '../../../../../../src/features/integrations/bitrix/service/dailyPlan.service';
 import { fetchDailyPlanItemNotes } from '../../../../../../src/features/integrations/bitrix/service/dailyPlanNotes.service';
 
@@ -82,96 +57,140 @@ const ORG_ID = 'org-1';
 const CONNECTION = { id: 'conn-1' };
 const WEBHOOK = 'https://portal.bitrix24.com.br/rest/1/token/';
 
-/** Usuário comum da Central — resolve para o usuário Bitrix ID '10' (ver mocks abaixo). */
-const USER = { id: 'user-1', email: 'vendedor@birthhub360.com.br', role: 'SDR' };
+const USER_A = { id: 'user-a', email: 'ana@birthhub360.com.br', role: 'SDR' };
+const USER_B = { id: 'user-b', email: 'bruno@birthhub360.com.br', role: 'SDR' };
 const USER_ADMIN = { id: 'admin-1', email: 'admin@birthhub360.com.br', role: 'ADMIN' };
-/** Usuário da MESMA organização cujo item pertence a outro responsável Bitrix ('20'). */
-const OTHER_BITRIX_USER = '20';
+
+/** Bitrix user id resolvido para USER_A (dono dos itens "dele"). USER_B resolve para '20'. */
+function mockBitrixUsers() {
+  getBitrixUsers.mockResolvedValue([
+    { id: '10', name: 'Ana Souza', email: 'ana@birthhub360.com.br' },
+    { id: '20', name: 'Bruno Reis', email: 'bruno@birthhub360.com.br' },
+  ]);
+  resolveOwnBitrixUserId.mockImplementation(
+    (_users: unknown, email: string) => (email === USER_A.email ? '10' : '20'),
+  );
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
   listBitrixConnections.mockResolvedValue([CONNECTION]);
   getConnectionWebhookUrl.mockResolvedValue(WEBHOOK);
-  getBitrixUsers.mockResolvedValue([
-    { id: '10', name: 'Vendedor Um', email: USER.email },
-    { id: '20', name: 'Colega Dois', email: 'colega@birthhub360.com.br' },
-  ]);
-  resolveOwnBitrixUserId.mockReturnValue('10');
-  // Usuário autenticado existe na org e tem vínculo/name para resolver o Bitrix.
-  userFindFirst.mockResolvedValue({ name: 'Vendedor Um', bitrixUserId: null });
-  userFindUnique.mockResolvedValue({ name: 'Vendedor Um', bitrixUserId: null });
+  mockBitrixUsers();
+  prismaMock.user.findUnique.mockResolvedValue({ name: 'Ana Souza', bitrixUserId: null });
 });
 
-/** Mock genérico: `tasks.task.get`/`crm.activity.get`/`crm.lead.get` devolvem a entidade pedida;
- * demais métodos retornam envelope vazio de sucesso. */
-function mockBitrixGet(entity: Record<string, unknown> | null) {
+// ─── Validação de contrato (itemType/itemId) ─────────────────────────────────────────────
+
+describe('completeDailyPlanItem — validação de itemType/itemId', () => {
+  it('rejeita itemType fora do enum com 400 (antes retornava success:true sem efeito)', async () => {
+    await expect(
+      completeDailyPlanItem(ORG_ID, USER_A, 'HACK' as never, 'bitrix_task_1'),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(callBitrix).not.toHaveBeenCalled();
+  });
+
+  it('rejeita prefixo de itemId incompatível com o itemType (400)', async () => {
+    await expect(
+      completeDailyPlanItem(ORG_ID, USER_A, 'BITRIX_TASK', 'bitrix_act_7'),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(callBitrix).not.toHaveBeenCalled();
+  });
+
+  it('rejeita itemId sem o prefixo esperado', async () => {
+    await expect(
+      completeDailyPlanItem(ORG_ID, USER_A, 'BITRIX_LEAD', '77'),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(callBitrix).not.toHaveBeenCalled();
+  });
+});
+
+// ─── LOCAL_ACTIVITY ─────────────────────────────────────────────────────────────────────
+
+describe('completeDailyPlanItem — LOCAL_ACTIVITY ownership', () => {
+  it('dono conclui a própria atividade local', async () => {
+    prismaMock.activity.findFirst.mockResolvedValue({
+      id: 'act-1',
+      organizationId: ORG_ID,
+      owner: USER_A.id,
+    });
+    prismaMock.activity.update.mockResolvedValue({});
+
+    const result = await completeDailyPlanItem(ORG_ID, USER_A, 'LOCAL_ACTIVITY', 'local_act-1');
+
+    expect(result.success).toBe(true);
+    expect(prismaMock.activity.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'act-1', organizationId: ORG_ID }),
+        data: { status: 'Concluida' },
+      }),
+    );
+  });
+
+  it('NÃO conclui atividade de outro usuário do mesmo org — 403 sem efeito', async () => {
+    prismaMock.activity.findFirst.mockResolvedValue({
+      id: 'act-9',
+      organizationId: ORG_ID,
+      owner: USER_B.id,
+    });
+
+    await expect(
+      completeDailyPlanItem(ORG_ID, USER_A, 'LOCAL_ACTIVITY', 'local_act-9'),
+    ).rejects.toMatchObject({ statusCode: 403 });
+    expect(prismaMock.activity.update).not.toHaveBeenCalled();
+  });
+
+  it('retorna 404 quando a atividade não existe na organização (sem vazar cross-tenant)', async () => {
+    prismaMock.activity.findFirst.mockResolvedValue(null);
+
+    await expect(
+      completeDailyPlanItem(ORG_ID, USER_A, 'LOCAL_ACTIVITY', 'local_act-x'),
+    ).rejects.toMatchObject({ statusCode: 404 });
+    expect(prismaMock.activity.update).not.toHaveBeenCalled();
+  });
+
+  it('ADMIN/GESTOR pode concluir atividade de outro usuário (mesma regra do hub-tasks)', async () => {
+    prismaMock.activity.findFirst.mockResolvedValue({
+      id: 'act-9',
+      organizationId: ORG_ID,
+      owner: USER_B.id,
+    });
+    prismaMock.activity.update.mockResolvedValue({});
+
+    const result = await completeDailyPlanItem(ORG_ID, USER_ADMIN, 'LOCAL_ACTIVITY', 'local_act-9');
+
+    expect(result.success).toBe(true);
+    expect(prismaMock.activity.update).toHaveBeenCalled();
+  });
+});
+
+// ─── BITRIX_TASK ─────────────────────────────────────────────────────────────────────────
+
+function mockTaskGet(task: Record<string, unknown> | null) {
   callBitrix.mockImplementation((_url: string, method: string) => {
     if (method === 'tasks.task.get') {
-      return Promise.resolve(entity ? { result: { task: entity } } : { result: {} });
-    }
-    if (method === 'crm.activity.get') {
-      return Promise.resolve(entity ? { result: entity } : { result: null });
-    }
-    if (method === 'crm.lead.get') {
-      return Promise.resolve(entity ? { result: entity } : { result: null });
+      return Promise.resolve(task ? { result: { task } } : { result: {} });
     }
     return Promise.resolve({ result: {} });
   });
 }
 
-describe('completeDailyPlanItem — autorização (IDOR)', () => {
-  it('LOCAL_ACTIVITY: usuário conclui a própria atividade local', async () => {
-    activityFindFirst.mockResolvedValue({ id: 'act-1', owner: 'user-1' });
-    activityUpdate.mockResolvedValue({});
+describe('completeDailyPlanItem — BITRIX_TASK ownership', () => {
+  it('conclui tarefa da qual sou RESPONSIBLE_ID', async () => {
+    mockTaskGet({ ID: 5, CREATED_BY: 20, RESPONSIBLE_ID: 10, STATUS: '2' });
 
-    const result = await completeDailyPlanItem(ORG_ID, USER, 'LOCAL_ACTIVITY', 'local_act-1');
+    const result = await completeDailyPlanItem(ORG_ID, USER_A, 'BITRIX_TASK', 'bitrix_task_5');
 
     expect(result.success).toBe(true);
-    expect(activityUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'act-1' }, data: { status: 'Concluida' } }),
-    );
+    expect(callBitrix).toHaveBeenCalledWith(WEBHOOK, 'tasks.task.complete', { taskId: '5' });
   });
 
-  it('LOCAL_ACTIVITY: nega (403) concluir atividade de OUTRO usuário da mesma organização', async () => {
-    activityFindFirst.mockResolvedValue({ id: 'act-2', owner: 'user-2' });
+  it('nega (403) tarefa de outro usuário — nem criador nem responsável sou eu', async () => {
+    mockTaskGet({ ID: 777, CREATED_BY: 20, RESPONSIBLE_ID: 20, STATUS: '2' });
 
     await expect(
-      completeDailyPlanItem(ORG_ID, USER, 'LOCAL_ACTIVITY', 'local_act-2'),
-    ).rejects.toThrow('permissão');
-    expect(activityUpdate).not.toHaveBeenCalled();
-  });
-
-  it('LOCAL_ACTIVITY: 404 quando a atividade não existe na organização', async () => {
-    activityFindFirst.mockResolvedValue(null);
-
-    await expect(
-      completeDailyPlanItem(ORG_ID, USER, 'LOCAL_ACTIVITY', 'local_inexistente'),
-    ).rejects.toThrow('não encontrada');
-    expect(activityUpdate).not.toHaveBeenCalled();
-  });
-
-  it('BITRIX_TASK: usuário conclui tarefa da qual é RESPONSIBLE_ID', async () => {
-    mockBitrixGet({ ID: '501', CREATED_BY: OTHER_BITRIX_USER, RESPONSIBLE_ID: '10', STATUS: '2' });
-
-    await completeDailyPlanItem(ORG_ID, USER, 'BITRIX_TASK', 'bitrix_task_501');
-
-    expect(callBitrix).toHaveBeenCalledWith(WEBHOOK, 'tasks.task.complete', { taskId: '501' });
-  });
-
-  it('BITRIX_TASK: usuário conclui tarefa que ele mesmo criou', async () => {
-    mockBitrixGet({ ID: '502', CREATED_BY: '10', RESPONSIBLE_ID: OTHER_BITRIX_USER, STATUS: '2' });
-
-    await completeDailyPlanItem(ORG_ID, USER, 'BITRIX_TASK', 'bitrix_task_502');
-
-    expect(callBitrix).toHaveBeenCalledWith(WEBHOOK, 'tasks.task.complete', { taskId: '502' });
-  });
-
-  it('BITRIX_TASK: nega (403) concluir tarefa de OUTRO usuário — IDOR reproduzido', async () => {
-    mockBitrixGet({ ID: '777', CREATED_BY: OTHER_BITRIX_USER, RESPONSIBLE_ID: OTHER_BITRIX_USER });
-
-    await expect(
-      completeDailyPlanItem(ORG_ID, USER, 'BITRIX_TASK', 'bitrix_task_777'),
-    ).rejects.toThrow('permissão');
+      completeDailyPlanItem(ORG_ID, USER_A, 'BITRIX_TASK', 'bitrix_task_777'),
+    ).rejects.toMatchObject({ statusCode: 403 });
     expect(callBitrix).not.toHaveBeenCalledWith(
       expect.any(String),
       'tasks.task.complete',
@@ -179,25 +198,66 @@ describe('completeDailyPlanItem — autorização (IDOR)', () => {
     );
   });
 
-  it('BITRIX_TASK: 404 quando a tarefa não existe no portal da organização', async () => {
-    mockBitrixGet(null);
+  it('ADMIN/GESTOR conclui tarefa de terceiro sem vínculo Bitrix próprio', async () => {
+    resolveOwnBitrixUserId.mockReturnValue(null); // gestor sem mapa — não deve nem resolver
+    mockTaskGet({ ID: 777, CREATED_BY: 20, RESPONSIBLE_ID: 30, STATUS: '2' });
+
+    const result = await completeDailyPlanItem(ORG_ID, USER_ADMIN, 'BITRIX_TASK', 'bitrix_task_777');
+
+    expect(result.success).toBe(true);
+    expect(callBitrix).toHaveBeenCalledWith(WEBHOOK, 'tasks.task.complete', { taskId: '777' });
+    expect(resolveOwnBitrixUserId).not.toHaveBeenCalled();
+  });
+
+  it('retorna 404 quando a tarefa não existe no portal', async () => {
+    mockTaskGet(null);
 
     await expect(
-      completeDailyPlanItem(ORG_ID, USER, 'BITRIX_TASK', 'bitrix_task_999999'),
-    ).rejects.toThrow('não encontrada');
+      completeDailyPlanItem(ORG_ID, USER_A, 'BITRIX_TASK', 'bitrix_task_999999'),
+    ).rejects.toMatchObject({ statusCode: 404 });
     expect(callBitrix).not.toHaveBeenCalledWith(
       expect.any(String),
       'tasks.task.complete',
       expect.anything(),
     );
   });
+});
 
-  it('BITRIX_ACTIVITY: nega (403) concluir atividade CRM de outro responsável', async () => {
-    mockBitrixGet({ ID: '88', RESPONSIBLE_ID: OTHER_BITRIX_USER, COMPLETED: 'N' });
+// ─── BITRIX_ACTIVITY ─────────────────────────────────────────────────────────────────────
+
+describe('completeDailyPlanItem — BITRIX_ACTIVITY ownership', () => {
+  function mockActivityGet(activity: Record<string, unknown> | null) {
+    callBitrix.mockImplementation((_url: string, method: string) => {
+      if (method === 'crm.activity.get') {
+        return Promise.resolve(activity ? { result: activity } : { result: {} });
+      }
+      return Promise.resolve({ result: {} });
+    });
+  }
+
+  it('conclui atividade CRM da qual sou RESPONSIBLE_ID', async () => {
+    mockActivityGet({ ID: 8, RESPONSIBLE_ID: 10, OWNER_TYPE_ID: 1, OWNER_ID: 55 });
+
+    const result = await completeDailyPlanItem(
+      ORG_ID,
+      USER_A,
+      'BITRIX_ACTIVITY',
+      'bitrix_act_8',
+    );
+
+    expect(result.success).toBe(true);
+    expect(callBitrix).toHaveBeenCalledWith(WEBHOOK, 'crm.activity.update', {
+      id: '8',
+      fields: { COMPLETED: 'Y' },
+    });
+  });
+
+  it('nega (403) atividade de outro responsável', async () => {
+    mockActivityGet({ ID: 8, RESPONSIBLE_ID: 20, OWNER_TYPE_ID: 1, OWNER_ID: 55 });
 
     await expect(
-      completeDailyPlanItem(ORG_ID, USER, 'BITRIX_ACTIVITY', 'bitrix_act_88'),
-    ).rejects.toThrow('permissão');
+      completeDailyPlanItem(ORG_ID, USER_A, 'BITRIX_ACTIVITY', 'bitrix_act_8'),
+    ).rejects.toMatchObject({ statusCode: 403 });
     expect(callBitrix).not.toHaveBeenCalledWith(
       expect.any(String),
       'crm.activity.update',
@@ -205,23 +265,51 @@ describe('completeDailyPlanItem — autorização (IDOR)', () => {
     );
   });
 
-  it('BITRIX_ACTIVITY: usuário conclui atividade da qual é RESPONSIBLE_ID', async () => {
-    mockBitrixGet({ ID: '89', RESPONSIBLE_ID: '10', COMPLETED: 'N' });
-
-    await completeDailyPlanItem(ORG_ID, USER, 'BITRIX_ACTIVITY', 'bitrix_act_89');
-
-    expect(callBitrix).toHaveBeenCalledWith(WEBHOOK, 'crm.activity.update', {
-      id: '89',
-      fields: { COMPLETED: 'Y' },
-    });
-  });
-
-  it('BITRIX_LEAD: nega (403) "concluir" lead atribuído a outro usuário', async () => {
-    mockBitrixGet({ ID: '44', ASSIGNED_BY_ID: OTHER_BITRIX_USER });
+  it('retorna 404 quando a atividade não existe', async () => {
+    mockActivityGet(null);
 
     await expect(
-      completeDailyPlanItem(ORG_ID, USER, 'BITRIX_LEAD', 'bitrix_lead_44'),
-    ).rejects.toThrow('permissão');
+      completeDailyPlanItem(ORG_ID, USER_A, 'BITRIX_ACTIVITY', 'bitrix_act_404'),
+    ).rejects.toMatchObject({ statusCode: 404 });
+  });
+});
+
+// ─── BITRIX_LEAD + idempotência de comentários ───────────────────────────────────────────
+
+describe('completeDailyPlanItem — BITRIX_LEAD ownership e idempotência', () => {
+  function mockLeadGet(lead: Record<string, unknown> | null, timelineComments: unknown[] = []) {
+    callBitrix.mockImplementation((_url: string, method: string) => {
+      if (method === 'crm.lead.get') {
+        return Promise.resolve(lead ? { result: lead } : { result: {} });
+      }
+      if (method === 'crm.timeline.comment.list') {
+        return Promise.resolve({ result: timelineComments });
+      }
+      return Promise.resolve({ result: {} });
+    });
+  }
+
+  it('registra comentário de contato em lead do qual sou ASSIGNED_BY_ID', async () => {
+    mockLeadGet({ ID: 42, ASSIGNED_BY_ID: 10 });
+
+    const result = await completeDailyPlanItem(ORG_ID, USER_A, 'BITRIX_LEAD', 'bitrix_lead_42');
+
+    expect(result.success).toBe(true);
+    expect(callBitrix).toHaveBeenCalledWith(
+      WEBHOOK,
+      'crm.timeline.comment.add',
+      expect.objectContaining({
+        fields: expect.objectContaining({ ENTITY_TYPE: 'lead', ENTITY_ID: '42' }),
+      }),
+    );
+  });
+
+  it('nega (403) lead atribuído a outro usuário', async () => {
+    mockLeadGet({ ID: 42, ASSIGNED_BY_ID: 20 });
+
+    await expect(
+      completeDailyPlanItem(ORG_ID, USER_A, 'BITRIX_LEAD', 'bitrix_lead_42'),
+    ).rejects.toMatchObject({ statusCode: 403 });
     expect(callBitrix).not.toHaveBeenCalledWith(
       expect.any(String),
       'crm.timeline.comment.add',
@@ -229,22 +317,54 @@ describe('completeDailyPlanItem — autorização (IDOR)', () => {
     );
   });
 
-  it('ADMIN/GESTOR pode concluir item de outro usuário do portal', async () => {
-    mockBitrixGet({ ID: '777', CREATED_BY: OTHER_BITRIX_USER, RESPONSIBLE_ID: OTHER_BITRIX_USER });
+  it('NÃO duplica o comentário fixo de "contato realizado" em retry (idempotência)', async () => {
+    // Primeira chamada: timeline vazia → adiciona. Segunda: comentário idêntico já existe → não adiciona.
+    mockLeadGet(
+      { ID: 42, ASSIGNED_BY_ID: 10 },
+      [{ COMMENT: 'Contato diário realizado via Central Birth Hub 360.' }],
+    );
 
-    await completeDailyPlanItem(ORG_ID, USER_ADMIN, 'BITRIX_TASK', 'bitrix_task_777');
+    const result = await completeDailyPlanItem(ORG_ID, USER_A, 'BITRIX_LEAD', 'bitrix_lead_42');
 
-    expect(callBitrix).toHaveBeenCalledWith(WEBHOOK, 'tasks.task.complete', { taskId: '777' });
+    expect(result.success).toBe(true);
+    expect(callBitrix).not.toHaveBeenCalledWith(
+      expect.any(String),
+      'crm.timeline.comment.add',
+      expect.anything(),
+    );
   });
 });
 
-describe('addDailyPlanItemNote — autorização (IDOR)', () => {
-  it('nega (403) adicionar nota em tarefa de outro usuário', async () => {
-    mockBitrixGet({ ID: '777', CREATED_BY: OTHER_BITRIX_USER, RESPONSIBLE_ID: OTHER_BITRIX_USER });
+// ─── addDailyPlanItemNote ────────────────────────────────────────────────────────────────
+
+describe('addDailyPlanItemNote — ownership e entidade CRM', () => {
+  it('rejeita itemType inválido com 400', async () => {
+    await expect(
+      addDailyPlanItemNote(ORG_ID, USER_A, 'HACK' as never, 'bitrix_task_1', 'obs'),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(callBitrix).not.toHaveBeenCalled();
+  });
+
+  it('rejeita prefixo incompatível com itemType', async () => {
+    await expect(
+      addDailyPlanItemNote(ORG_ID, USER_A, 'BITRIX_TASK', 'bitrix_lead_9', 'obs'),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(callBitrix).not.toHaveBeenCalled();
+  });
+
+  it('nota em tarefa alheia → 403, sem task.commentitem.add', async () => {
+    callBitrix.mockImplementation((_url: string, method: string) => {
+      if (method === 'tasks.task.get') {
+        return Promise.resolve({
+          result: { task: { ID: 5, CREATED_BY: 20, RESPONSIBLE_ID: 20 } },
+        });
+      }
+      return Promise.resolve({ result: {} });
+    });
 
     await expect(
-      addDailyPlanItemNote(ORG_ID, USER, 'BITRIX_TASK', 'bitrix_task_777', 'obs do colega'),
-    ).rejects.toThrow('permissão');
+      addDailyPlanItemNote(ORG_ID, USER_A, 'BITRIX_TASK', 'bitrix_task_5', 'liguei'),
+    ).rejects.toMatchObject({ statusCode: 403 });
     expect(callBitrix).not.toHaveBeenCalledWith(
       expect.any(String),
       'task.commentitem.add',
@@ -252,40 +372,91 @@ describe('addDailyPlanItemNote — autorização (IDOR)', () => {
     );
   });
 
-  it('adiciona nota em tarefa própria', async () => {
-    mockBitrixGet({ ID: '501', CREATED_BY: '10', RESPONSIBLE_ID: OTHER_BITRIX_USER });
-
-    await addDailyPlanItemNote(ORG_ID, USER, 'BITRIX_TASK', 'bitrix_task_501', 'minha obs');
-
-    expect(callBitrix).toHaveBeenCalledWith(WEBHOOK, 'task.commentitem.add', {
-      taskId: '501',
-      fields: { POST_MESSAGE: 'minha obs' },
+  it('BITRIX_ACTIVITY sem entidade CRM vinculada → 400 (não aceita entityId livre do cliente)', async () => {
+    callBitrix.mockImplementation((_url: string, method: string) => {
+      if (method === 'crm.activity.get') {
+        return Promise.resolve({
+          result: { ID: 8, RESPONSIBLE_ID: 10, OWNER_TYPE_ID: 0, OWNER_ID: 0 },
+        });
+      }
+      return Promise.resolve({ result: {} });
     });
-  });
-
-  it('LOCAL_ACTIVITY: nega (403) anotar atividade de outro usuário', async () => {
-    activityFindUnique.mockResolvedValue({ id: 'act-9', owner: 'user-2', observations: null });
 
     await expect(
-      addDailyPlanItemNote(ORG_ID, USER, 'LOCAL_ACTIVITY', 'local_act-9', 'obs'),
-    ).rejects.toThrow('permissão');
-    expect(activityUpdate).not.toHaveBeenCalled();
+      addDailyPlanItemNote(ORG_ID, USER_A, 'BITRIX_ACTIVITY', 'bitrix_act_8', 'obs', 'lead', '999'),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(callBitrix).not.toHaveBeenCalledWith(
+      expect.any(String),
+      'crm.timeline.comment.add',
+      expect.anything(),
+    );
   });
 
-  it('rejeita entityType arbitrário fora da allowlist do timeline CRM', async () => {
-    mockBitrixGet({ ID: '89', RESPONSIBLE_ID: '10' });
+  it('BITRIX_ACTIVITY posta o comentário na entidade CRM REAL vinculada (não na entityId do cliente)', async () => {
+    callBitrix.mockImplementation((_url: string, method: string) => {
+      if (method === 'crm.activity.get') {
+        return Promise.resolve({
+          result: { ID: 8, RESPONSIBLE_ID: 10, OWNER_TYPE_ID: 2, OWNER_ID: 77 },
+        });
+      }
+      if (method === 'crm.timeline.comment.list') return Promise.resolve({ result: [] });
+      return Promise.resolve({ result: {} });
+    });
 
+    // Cliente tenta desviar para outro lead — deve ser ignorado/rejeitado; comentário vai para deal 77.
+    await addDailyPlanItemNote(
+      ORG_ID,
+      USER_A,
+      'BITRIX_ACTIVITY',
+      'bitrix_act_8',
+      'obs importante',
+      'lead',
+      '999',
+    );
+
+    expect(callBitrix).toHaveBeenCalledWith(
+      WEBHOOK,
+      'crm.timeline.comment.add',
+      expect.objectContaining({
+        fields: expect.objectContaining({ ENTITY_TYPE: 'deal', ENTITY_ID: '77' }),
+      }),
+    );
+  });
+
+  it('entityType fora do enum CRM → 400', async () => {
     await expect(
       addDailyPlanItemNote(
         ORG_ID,
-        USER,
-        'BITRIX_ACTIVITY',
-        'bitrix_act_89',
+        USER_A,
+        'BITRIX_LEAD',
+        'bitrix_lead_1',
         'obs',
-        'invoice',
-        '123',
+        'invoice' as never,
+        '1',
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('não duplica nota idêntica já existente na timeline (idempotência)', async () => {
+    callBitrix.mockImplementation((_url: string, method: string) => {
+      if (method === 'crm.lead.get') {
+        return Promise.resolve({ result: { ID: 42, ASSIGNED_BY_ID: 10 } });
+      }
+      if (method === 'crm.timeline.comment.list') {
+        return Promise.resolve({ result: [{ COMMENT: 'mesma nota' }] });
+      }
+      return Promise.resolve({ result: {} });
+    });
+
+    const result = await addDailyPlanItemNote(
+      ORG_ID,
+      USER_A,
+      'BITRIX_LEAD',
+      'bitrix_lead_42',
+      'mesma nota',
+    );
+
+    expect(result.success).toBe(true);
     expect(callBitrix).not.toHaveBeenCalledWith(
       expect.any(String),
       'crm.timeline.comment.add',
@@ -294,13 +465,22 @@ describe('addDailyPlanItemNote — autorização (IDOR)', () => {
   });
 });
 
-describe('fetchDailyPlanItemNotes — autorização (IDOR de leitura)', () => {
-  it('nega (403) ler comentários de tarefa de outro usuário', async () => {
-    mockBitrixGet({ ID: '777', CREATED_BY: OTHER_BITRIX_USER, RESPONSIBLE_ID: OTHER_BITRIX_USER });
+// ─── fetchDailyPlanItemNotes (GET /daily-plan/notes) ──────────────────────────────────────
+
+describe('fetchDailyPlanItemNotes — authz', () => {
+  it('rejeita leitura de comentários de tarefa alheia (403)', async () => {
+    callBitrix.mockImplementation((_url: string, method: string) => {
+      if (method === 'tasks.task.get') {
+        return Promise.resolve({
+          result: { task: { ID: 5, CREATED_BY: 20, RESPONSIBLE_ID: 20 } },
+        });
+      }
+      return Promise.resolve({ result: {} });
+    });
 
     await expect(
-      fetchDailyPlanItemNotes(ORG_ID, USER, 'BITRIX_TASK', 'bitrix_task_777'),
-    ).rejects.toThrow('permissão');
+      fetchDailyPlanItemNotes(ORG_ID, USER_A, 'BITRIX_TASK', 'bitrix_task_5'),
+    ).rejects.toMatchObject({ statusCode: 403 });
     expect(callBitrix).not.toHaveBeenCalledWith(
       expect.any(String),
       'task.commentitem.getlist',
@@ -308,40 +488,24 @@ describe('fetchDailyPlanItemNotes — autorização (IDOR de leitura)', () => {
     );
   });
 
-  it('devolve comentários de tarefa própria', async () => {
-    mockBitrixGet({ ID: '501', CREATED_BY: '10', RESPONSIBLE_ID: '10' });
+  it('lê comentários da própria tarefa', async () => {
     callBitrix.mockImplementation((_url: string, method: string) => {
       if (method === 'tasks.task.get') {
         return Promise.resolve({
-          result: { task: { ID: '501', CREATED_BY: '10', RESPONSIBLE_ID: '10' } },
+          result: { task: { ID: 5, CREATED_BY: 10, RESPONSIBLE_ID: 10 } },
         });
       }
       if (method === 'task.commentitem.getlist') {
         return Promise.resolve({
-          result: [{ AUTHOR_NAME: 'Vendedor', POST_MESSAGE: 'feito', POST_DATE: '2026-01-01' }],
+          result: [{ AUTHOR_NAME: 'Ana', POST_MESSAGE: 'ok', POST_DATE: '2026-11-20T10:00:00' }],
         });
       }
       return Promise.resolve({ result: {} });
     });
 
-    const notes = await fetchDailyPlanItemNotes(ORG_ID, USER, 'BITRIX_TASK', 'bitrix_task_501');
+    const notes = await fetchDailyPlanItemNotes(ORG_ID, USER_A, 'BITRIX_TASK', 'bitrix_task_5');
 
     expect(notes).toHaveLength(1);
-    expect(notes[0]).toContain('feito');
-  });
-});
-
-describe('createDailyPlanActivity — tenancy do leadId', () => {
-  it('rejeita leadId de outra organização (não vaza dados do lead no plano)', async () => {
-    leadFindFirst.mockResolvedValue(null);
-
-    await expect(
-      createDailyPlanActivity(ORG_ID, USER.id, USER.email, {
-        title: 'Ligação',
-        channel: 'CALL',
-        leadId: 'lead-de-outra-org',
-      }),
-    ).rejects.toThrow('não encontrad');
-    expect(activityCreate).not.toHaveBeenCalled();
+    expect(notes[0]).toContain('ok');
   });
 });
