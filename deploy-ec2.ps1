@@ -35,7 +35,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "Copying files to EC2..." -ForegroundColor Yellow
-scp -i $KeyPath -r dist "$($EC2User)@$($EC2Host):/home/ubuntu/birthhub-360/dist-new"
+scp -i $KeyPath -o StrictHostKeyChecking=accept-new -r dist "$($EC2User)@$($EC2Host):/home/ubuntu/birthhub-360/dist-new"
 
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Failed to copy dist" -ForegroundColor Red
@@ -47,7 +47,7 @@ $remoteCommands = @'
 cd /home/ubuntu/birthhub-360 && if [ -d dist ]; then mv dist dist-backup-$(date +%Y%m%d-%H%M%S); fi && mv dist-new dist && docker restart birthhub-app && docker ps | grep birthhub-app
 '@
 
-ssh -i $KeyPath "$($EC2User)@$($EC2Host)" $remoteCommands
+ssh -i $KeyPath -o StrictHostKeyChecking=accept-new "$($EC2User)@$($EC2Host)" $remoteCommands
 
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Failed to update server" -ForegroundColor Red
