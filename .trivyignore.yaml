@@ -1,5 +1,6 @@
 # Waivers para o gate de PR do Trivy (.github/workflows/security-trivy.yml, job
-# `trivy-fs-pr-gate`) e para o scan de imagem em produção (.github/workflows/production.yaml).
+# `trivy-fs-pr-gate`) e para o scan de imagem em produção (.github/workflows/production.yaml
+# e docker-publish.yml).
 #
 # Fonte de verdade única de POR QUÊ um advisory é aceito, dono e data de reavaliação:
 # docs/security/AUDIT_WAIVERS.md ("## Waivers ativos"). Este arquivo só espelha o(s) mesmo(s)
@@ -7,175 +8,35 @@
 # `docs/security/AUDIT_WAIVERS.md` mudar (nova entrada, expiração, remoção), atualize este arquivo
 # na mesma alteração. `expired_at` vencido faz o Trivy voltar a reportar o achado normalmente
 # (fail-closed automático, não depende de revisão manual notar a data vencida).
+#
+# 2026-12-01 (RES-045-01, Agente 99 — Vito): removidos os 37 waivers expirados em 2026-11-30
+# (10 já removidos em ONDA-045-T2/c6edaf20cc + 27 restantes) após verificação das versões
+# seguras em package-lock.json (raiz), agente-codigo-local/package-lock.json e
+# landing/package-lock.json na base 3ac2307523 (`deepmerge-ts@8.0.2`, `better-auth@1.7.14`,
+# `dompurify@3.4.17`, `brace-expansion@2.1.7`/`5.0.13`, `nodemailer@10.2.1`,
+# `source-map-js@1.2.2`, `undici@6.29.1`/`7.30.1`/`7.30.2`/`8.12.3`, `@vitest/mocker@4.1.12`,
+# `re2js@2.9.1`) e confirmação de 0 ocorrências em `npm audit --package-lock-only --json`.
+# Mantidos somente os 3 IDs ativos do advisory `picomatch <=4.0.7` (válido até 2026-12-17).
 vulnerabilities:
-  - id: GHSA-ggr8-5vv4-36mx
-    statement: >-
-      deepmerge-ts <8.0.0 via prisma/@prisma/config (carregamento de prisma.config.ts, ferramenta
-      de build/CLI — não processa entrada não confiável em runtime da aplicação). Aceito
-      temporariamente porque o único fix automático rebaixaria o Prisma de uma major para outra.
-      Ver docs/security/AUDIT_WAIVERS.md para o detalhamento completo e o dono do waiver.
-    expired_at: 2026-11-30
-  # Mesma vulnerabilidade que GHSA-ggr8-5vv4-36mx acima (mesmo pacote deepmerge-ts, mesma cadeia
-  # via prisma/@prisma/config, mesmo texto de advisory "stack exhaustion when merging recursive
-  # object graphs") — só indexada por ID diferente na base do Trivy (CVE, não GHSA). Confirmado
-  # rodando `trivy fs` localmente contra este repositório em 2026-08-25 (ver PR #269): sem esta
-  # entrada, o Trivy reporta HIGH em package-lock.json mesmo com o waiver GHSA já presente acima,
-  # porque o Trivy casa por ID exato, não por pacote/descrição.
-  - id: CVE-2026-40345
-    statement: >-
-      Mesma vulnerabilidade de GHSA-ggr8-5vv4-36mx (deepmerge-ts <8.0.0 via prisma/@prisma/config),
-      só sob o ID que o Trivy usa para ela. Ver docs/security/AUDIT_WAIVERS.md para o
-      detalhamento completo e o dono do waiver.
-    expired_at: 2026-11-30
-  - id: GHSA-44JH-23M7-HPCF
-    expired_at: 2026-11-30
-    statement: >-
-      better-auth advisory documentado em docs/security/AUDIT_WAIVERS.md.
-  - id: GHSA-44jh-23m7-hpcf
-    expired_at: 2026-11-30
-    statement: >-
-      better-auth advisory documentado em docs/security/AUDIT_WAIVERS.md.
-  - id: GHSA-R4XP-PRCW-77QF
-    expired_at: 2026-11-30
-    statement: >-
-      better-auth advisory documentado em docs/security/AUDIT_WAIVERS.md.
-  - id: GHSA-r4xp-prcw-77qf
-    expired_at: 2026-11-30
-    statement: >-
-      better-auth advisory documentado em docs/security/AUDIT_WAIVERS.md.
-  - id: GHSA-965C-763C-88JM
-    expired_at: 2026-11-30
-    statement: >-
-      better-auth advisory documentado em docs/security/AUDIT_WAIVERS.md.
-  - id: GHSA-965c-763c-88jm
-    expired_at: 2026-11-30
-    statement: >-
-      better-auth advisory documentado em docs/security/AUDIT_WAIVERS.md.
-  - id: GHSA-CG2G-XH64-V4Q7
-    expired_at: 2026-11-30
-    statement: >-
-      dompurify advisory documentado em docs/security/AUDIT_WAIVERS.md.
-  - id: GHSA-cg2g-xh64-v4q7
-    expired_at: 2026-11-30
-    statement: >-
-      dompurify advisory documentado em docs/security/AUDIT_WAIVERS.md.
-  - id: GHSA-MRV2-3PQR-J5JR
-    expired_at: 2026-11-30
-    statement: >-
-      dompurify advisory documentado em docs/security/AUDIT_WAIVERS.md.
-  - id: GHSA-mrv2-3pqr-j5jr
-    expired_at: 2026-11-30
-    statement: >-
-      dompurify advisory documentado em docs/security/AUDIT_WAIVERS.md.
-  - id: GHSA-C6GR-QVV4-5V3F
-    expired_at: 2026-11-30
-    statement: >-
-      dompurify advisory documentado em docs/security/AUDIT_WAIVERS.md.
-  - id: GHSA-c6gr-qvv4-5v3f
-    expired_at: 2026-11-30
-    statement: >-
-      dompurify advisory documentado em docs/security/AUDIT_WAIVERS.md.
-  - id: GHSA-Q2HR-2G5M-VWHR
-    expired_at: 2026-11-30
-    statement: >-
-      brace-expansion high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-q2hr-2g5m-vwhr
-    expired_at: 2026-11-30
-    statement: >-
-      brace-expansion high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-QHR7-859C-M2P7
-    expired_at: 2026-11-30
-    statement: >-
-      brace-expansion high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-qhr7-859c-m2p7
-    expired_at: 2026-11-30
-    statement: >-
-      brace-expansion high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-6J4F-FJ2G-MC7P
-    expired_at: 2026-11-30
-    statement: >-
-      brace-expansion high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-6j4f-fj2g-mc7p
-    expired_at: 2026-11-30
-    statement: >-
-      brace-expansion high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-G57G-F23G-4646
-    expired_at: 2026-11-30
-    statement: >-
-      brace-expansion high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-g57g-f23g-4646
-    expired_at: 2026-11-30
-    statement: >-
-      brace-expansion high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-V53P-9FQP-M79J
-    expired_at: 2026-11-30
-    statement: >-
-      brace-expansion high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-v53p-9fqp-m79j
-    expired_at: 2026-11-30
-    statement: >-
-      brace-expansion high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-PRGH-XP8R-P3M5
-    expired_at: 2026-11-30
-    statement: >-
-      nodemailer high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-prgh-xp8r-p3m5
-    expired_at: 2026-11-30
-    statement: >-
-      nodemailer high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-7X8W-G892-F33R
-    expired_at: 2026-11-30
-    statement: >-
-      nodemailer high vulnerability, see AUDIT_WAIVERS.md
-  - id: GHSA-7x8w-g892-f33r
-    expired_at: 2026-11-30
-    statement: >-
-      nodemailer high vulnerability, see AUDIT_WAIVERS.md
-  - id: CVE-2026-93749
-    expired_at: 2026-11-30
-    statement: >-
-      source-map-js DoS via malformed indexed source maps. Manifestos oficiais (package-lock.json na raiz e em agente-codigo-local) já atualizados para versão segura >=1.2.2.
-  - id: CVE-2026-84961
-    expired_at: 2026-11-30
-    statement: >-
-      undici TLS cert bypass. Manifesto oficial package-lock.json na raiz já atualizado para versão segura >=6.29.0.
-  - id: CVE-2026-19534
-    expired_at: 2026-11-30
-    statement: >-
-      undici DoS via subprotocol WebSocket. Manifesto oficial package-lock.json na raiz já atualizado para versão segura >=6.29.0.
-  - id: GHSA-qxg6-89mg-rqv8
-    expired_at: 2026-11-30
-    statement: >-
-      @vitest/mocker dev-only em lockfile secundário não instalado em produção.
-  - id: GHSA-xp26-3454-mjgp
-    expired_at: 2026-11-30
-    statement: >-
-      @vitest/mocker dev-only em lockfile secundário não instalado em produção.
-  - id: GHSA-xjj6-f33q-929c
-    expired_at: 2026-11-30
-    statement: >-
-      undici em lockfile secundário legado; manifesto raiz já atualizado.
-  - id: GHSA-4qv8-2p9j-2685
-    expired_at: 2026-11-30
-    statement: >-
-      undici em lockfile secundário legado; manifesto raiz já atualizado.
-  - id: GHSA-f72v-6w45-q472
-    expired_at: 2026-11-30
-    statement: >-
-      undici em lockfile secundário legado; manifesto raiz já atualizado.
-  - id: CVE-2026-116795
-    expired_at: 2026-11-30
-    statement: >-
-      re2js em lockfile secundário agente-codigo-local não instalado em produção.
   - id: GHSA-FC5Q-39XC-VJPF
     expired_at: 2026-12-17
     statement: >-
-      picomatch <=4.0.7 ReDoS em ferramentas de build/lint/test sem versão de patch publicada upstream. Ver docs/security/AUDIT_WAIVERS.md.
+      picomatch <=4.0.7 ReDoS sem versão de patch publicada upstream (4.0.7 em package-lock.json,
+      agente-codigo-local/package-lock.json e landing/package-lock.json). Controle compensatório:
+      dependência exclusiva de tooling dev/build/lint/test (vite/vitest/rollup/eslint/knip),
+      sem processamento de globs de entrada de usuário em runtime de produção. Dono: Agente 00 /
+      Agente 99 (Vito). Prazo: 2026-12-17 (<=90d). Ver docs/security/AUDIT_WAIVERS.md.
   - id: GHSA-fc5q-39xc-vjpf
     expired_at: 2026-12-17
     statement: >-
-      picomatch <=4.0.7 ReDoS em ferramentas de build/lint/test sem versão de patch publicada upstream. Ver docs/security/AUDIT_WAIVERS.md.
+      Variante lowercase de GHSA-FC5Q-39XC-VJPF (picomatch <=4.0.7 ReDoS em tooling
+      dev/build/lint/test sem patch upstream; controle compensatório: fora do runtime de
+      produção). Dono: Agente 00 / Agente 99 (Vito). Prazo: 2026-12-17 (<=90d). Ver
+      docs/security/AUDIT_WAIVERS.md.
   - id: CVE-2026-112366
     expired_at: 2026-12-17
     statement: >-
-      Mesma vulnerabilidade de GHSA-FC5Q-39XC-VJPF (picomatch <=4.0.7 ReDoS em ferramentas de build/lint/test), sob o CVE ID usado pelo Trivy. Ver docs/security/AUDIT_WAIVERS.md.
+      Mesma vulnerabilidade de GHSA-FC5Q-39XC-VJPF (picomatch <=4.0.7 ReDoS em tooling
+      dev/build/lint/test sem patch upstream; controle compensatório: fora do runtime de
+      produção), sob o CVE ID usado pelo Trivy. Dono: Agente 00 / Agente 99 (Vito). Prazo:
+      2026-12-17 (<=90d). Ver docs/security/AUDIT_WAIVERS.md.
