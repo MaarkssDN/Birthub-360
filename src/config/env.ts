@@ -210,6 +210,16 @@ const envSchema = z
     // devolver o resultado da chamada, então precisa ser alcançável de fora.
     PUBLIC_BASE_URL: z.string().url().optional(),
 
+    // ── Schedulers voice-hub (ONDA-034/T02) ──────────────────────────────────
+    // Liga o purge diário de retenção LGPD de CallLog (fila 'callLogRetention') e a amostragem
+    // de readiness da plataforma (fila 'platformSlaCheck'). Default false: o purge roda em massa
+    // cross-tenant e o SLA faz fan-out de writes por tenant a cada 5min — só deve ser ligado
+    // depois de revisão explícita de retenção/PII (ver relatório de schedulers ONDA-011 C-06).
+    VOICE_HUB_SCHEDULERS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+
     // ── Prospecção fria (discagem automática) ────────────────────────────────
     // Duas chaves independentes para ligar: o booleano E a lista de organizações. Discar para quem
     // nunca pediu contato é a operação mais arriscada do sistema — habilitar por engano tem que ser
