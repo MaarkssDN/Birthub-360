@@ -14,6 +14,7 @@ import { requestContext } from '../../../lib/async-context.js';
 import { withTimeout } from '../../../lib/http.js';
 import { logger } from '../../../lib/logger.js';
 import { toE164BR } from '../../../lib/phone.js';
+import { whatsAppAntiBanThrottler } from '../../../lib/integrations/whatsapp/baileys.client.js';
 import { recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import {
   acquireDistributedLock,
@@ -476,6 +477,24 @@ export async function sendWhatsAppMessage(
   const result = results?.[0];
   if (!result?.exists) {
     throw new AppError('O número fornecido não está registrado no WhatsApp.', 422);
+  }
+
+  // ONDA-022/P1-01 (PEND-116): controles de envio LEGÍTIMOS conectados ao caminho real —
+  // rate limiting humanizado por organização (anti-rajada, política do provedor) e presença
+  // "composing" antes do envio. Nada aqui é mecanismo de contorno de detecção: são limites de
+  // cadência e etiqueta de protocolo, não spoofing de comportamento.
+  await whatsAppAntiBanThrottler.throttle(organizationId);
+  try {
+    await withTimeout(
+      sock.sendPresenceUpdate('composing', result.jid),
+      BAILEYS_CALL_TIMEOUT_MS,
+    );
+  } catch (err: any) {
+    // Presença é cortesia de protocolo — falha nela nunca pode derrubar o envio da mensagem.
+    logger.warn(
+      { err, organizationId },
+      '[whatsapp] Falha ao enviar presença "composing" — seguindo com o envio da mensagem',
+    );
   }
 
   try {
