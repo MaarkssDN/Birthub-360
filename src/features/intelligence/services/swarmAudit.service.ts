@@ -33,8 +33,25 @@ interface SwarmAuditLogDelegate {
   }): Promise<Array<{ agentType: string; action: string; _count: number }>>;
 }
 
-const swarmAuditLogDelegate = (prisma as unknown as { swarmAuditLog: SwarmAuditLogDelegate })
+const swarmAuditLogDelegate = (prisma as unknown as { swarmAuditLog?: SwarmAuditLogDelegate })
   .swarmAuditLog;
+
+export class SwarmAuditUnavailableError extends Error {
+  public readonly code = 'AUDIT_UNAVAILABLE';
+  public readonly statusCode = 503;
+
+  constructor(message = 'Auditoria do enxame indisponível: tabela SwarmAuditLog não provisionada.') {
+    super(message);
+    this.name = 'SwarmAuditUnavailableError';
+  }
+}
+
+function requireSwarmAuditDelegate(): SwarmAuditLogDelegate {
+  if (!swarmAuditLogDelegate) {
+    throw new SwarmAuditUnavailableError();
+  }
+  return swarmAuditLogDelegate;
+}
 
 /**
  * Serviço de Auditoria Completa do Swarm
@@ -79,6 +96,13 @@ export async function logSwarmAction(params: {
   ipAddress?: string;
   userAgent?: string;
 }): Promise<void> {
+  if (!swarmAuditLogDelegate) {
+    logger.warn(
+      { organizationId: params.organizationId, agentType: params.agentType, action: params.action },
+      '[SwarmAudit] Delegate swarmAuditLog indisponível — ação não persistida',
+    );
+    return;
+  }
   try {
     await swarmAuditLogDelegate.create({
       data: {
@@ -117,6 +141,7 @@ export async function getSwarmAuditLogs(params: {
   limit?: number;
   offset?: number;
 }): Promise<{ logs: SwarmAuditLog[]; total: number }> {
+  const delegate = requireSwarmAuditDelegate();
   const where: Record<string, unknown> = { organizationId: params.organizationId };
 
   if (params.agentType) where.agentType = params.agentType;
@@ -124,13 +149,13 @@ export async function getSwarmAuditLogs(params: {
   if (params.result) where.result = params.result;
 
   const [logs, total] = await Promise.all([
-    swarmAuditLogDelegate.findMany({
+    delegate.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       take: params.limit || 50,
       skip: params.offset || 0,
     }),
-    swarmAuditLogDelegate.count({ where }),
+    delegate.count({ where }),
   ]);
 
   return {
@@ -163,23 +188,24 @@ export async function getSwarmAuditStats(organizationId: string): Promise<{
   byAction: Record<string, number>;
   errorsLast24h: number;
 }> {
+  const delegate = requireSwarmAuditDelegate();
   const now = new Date();
   const last24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
   const [total, successCount, byAgent, byAction, errorsLast24h] = await Promise.all([
-    swarmAuditLogDelegate.count({ where: { organizationId } }),
-    swarmAuditLogDelegate.count({ where: { organizationId, result: 'success' } }),
-    swarmAuditLogDelegate.groupBy({
+    delegate.count({ where: { organizationId } }),
+    delegate.count({ where: { organizationId, result: 'success' } }),
+    delegate.groupBy({
       by: ['agentType'],
       where: { organizationId },
       _count: true,
     }),
-    swarmAuditLogDelegate.groupBy({
+    delegate.groupBy({
       by: ['action'],
       where: { organizationId },
       _count: true,
     }),
-    swarmAuditLogDelegate.count({
+    delegate.count({
       where: { organizationId, result: 'error', createdAt: { gte: last24h } },
     }),
   ]);

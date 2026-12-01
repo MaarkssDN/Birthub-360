@@ -64,6 +64,15 @@ router.get('/activity', async (req: Request, res: Response, next) => {
     const { logs, total } = await getSwarmAuditLogs({ organizationId, limit });
     res.json({ success: true, data: { logs, total } });
   } catch (err) {
+    const errObj = err as { code?: string; name?: string; message?: string } | null;
+    if (errObj?.code === 'AUDIT_UNAVAILABLE' || errObj?.name === 'SwarmAuditUnavailableError') {
+      res.status(503).json({
+        success: false,
+        code: 'AUDIT_UNAVAILABLE',
+        error: errObj.message || 'Auditoria do enxame indisponível.',
+      });
+      return;
+    }
     next(err);
   }
 });

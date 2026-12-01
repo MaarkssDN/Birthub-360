@@ -171,7 +171,8 @@ router.get('/workspace', async (req: Request, res: Response, next: NextFunction)
  * GET /api/commercial-agent/mission/:id/trace
  * Retorna o trace REAL de execução do Agent Center (handoffs + AgentExecution persistidos +
  * trilha de consentimento LGPD) para uma missão da organização. `default` resolve para a missão
- * mais recente; sem registro persistido retorna 404 — nunca dados sintéticos.
+ * mais recente; sem registro persistido retorna 200 `{ data: null }` (estado vazio explícito) —
+ * IDs explícitos inexistentes continuam retornando 404. Nunca dados sintéticos.
  */
 router.get(
   '/mission/:id/trace',
@@ -197,6 +198,10 @@ router.get(
       });
 
       if (!trace) {
+        if (rawId === 'default') {
+          res.json({ success: true, data: null });
+          return;
+        }
         res.status(404).json({
           success: false,
           error: 'Missão não encontrada para esta organização.',
