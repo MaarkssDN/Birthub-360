@@ -100,24 +100,6 @@ propósito por estar fora de "## Exceções ativas"):
 - **Atualizado em:** 2026-09-29 (correção de proprietário)
 - **Reavaliar até:** 2026-11-30
 
-### `src/features/intelligence/routes/intelligence.routes.ts`
-
-- **Limite excepcional:** 1100 linhas
-- **Dono:** Agente 07 — IA e Automações
-- **Motivo:** O arquivo superou o limite de 1000 linhas devido à adição contínua de rotas e integrações de IA, precisará ser fatiado em sub-rotas por domínio (agents, swarms, automations).
-- **Registrado em:** 2026-10-03
-- **Reavaliar até:** 2026-11-30
-
-### `src/features/market-intelligence/server/marketIntelligenceCompany.service.ts`
-
-- **Limite excepcional:** 1020 linhas
-- **Dono:** Agente 13 — Enxame Autônomo e Governança de Agentes de Runtime (LDR/Market Intelligence, Onda 43)
-- **Motivo:** a formatação de linhas longas no PR #741 elevou a contagem de 994 para 1016 linhas,
-  sem mudança funcional. A exceção mantém a formatação verificada e registra a modularização do
-  serviço como trabalho posterior do dono do domínio.
-- **Registrado em:** 2026-10-14
-- **Reavaliar até:** 2026-11-30
-
 ### `src/lib/voice-hub/services/workflowRuntimeService.ts`
 
 - **Limite excepcional:** 1500 linhas
