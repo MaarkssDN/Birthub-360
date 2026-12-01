@@ -15,10 +15,12 @@
 
 set -e
 
-# Configurações
-EC2_HOST="3.143.251.44"
-EC2_USER="ubuntu"
-KEY_PATH="${1:-C:/Users/marce/OneDrive/Desktop/Birthub360.pem}"
+# Configurações — PEND-184: host e chave NUNCA hardcoded no repositório.
+# Forneça via variáveis de ambiente (BIRTHHUB_EC2_HOST, BIRTHHUB_SSH_KEY,
+# BIRTHHUB_EC2_USER) ou passe o caminho da chave como 1º argumento.
+EC2_HOST="${BIRTHHUB_EC2_HOST:?Defina BIRTHHUB_EC2_HOST com o host da EC2 de producao}"
+EC2_USER="${BIRTHHUB_EC2_USER:-ubuntu}"
+KEY_PATH="${1:-${BIRTHHUB_SSH_KEY:?Defina BIRTHHUB_SSH_KEY com o caminho da chave PEM (ou passe como 1o argumento)}}"
 REMOTE_DIR="/home/ubuntu/birthhub-360"
 APP_PORT="${APP_PORT:-3024}"
 HEALTHCHECK_TIMEOUT="${HEALTHCHECK_TIMEOUT:-90}"   # segundos totais de espera pelo /health/ready

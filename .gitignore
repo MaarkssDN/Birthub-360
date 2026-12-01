@@ -155,3 +155,20 @@ sonar-report/
 scratch/
 
 .vscode/
+
+# Terraform / IaC (Agente 91 — PEND-184): estado, locks e tfvars locais
+# nunca devem ser versionados (state pode conter dados sensíveis; tfvars
+# costuma carregar segredos). .terraform.lock.hcl continua versionado.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+*.tfvars
+!*.tfvars.example
