@@ -74,7 +74,9 @@ describe('AuditService', () => {
       },
     });
 
-    const call = spy.mock.calls.at(-1)?.[0] as { data: Record<string, unknown> & { details: string } };
+    const call = spy.mock.calls.at(-1)?.[0] as {
+      data: Record<string, unknown> & { details: string };
+    };
     const details = JSON.parse(call.data.details);
     expect(details.afterState.password).toBe('[REDACTED]');
     expect(details.afterState.config.apiKey).toBe('[REDACTED]');
