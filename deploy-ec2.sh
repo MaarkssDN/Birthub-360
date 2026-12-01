@@ -40,18 +40,21 @@ echo "📦 Build local..."
 npm run build
 
 # 2. Copiar arquivos para EC2
+# PEND-184 follow-up (R1): StrictHostKeyChecking=accept-new evita prompt
+# interativo 'ask' que trava deploy não interativo e registra a host key
+# no known_hosts na 1ª conexão (mesmo padrão de deploy-aws.ps1).
 echo ""
 echo "📤 Copiando arquivos para EC2..."
-scp -i "$KEY_PATH" -r dist/ "$EC2_USER@$EC2_HOST:$REMOTE_DIR/dist-new/"
-scp -i "$KEY_PATH" -r node_modules/ "$EC2_USER@$EC2_HOST:$REMOTE_DIR/node_modules-new/"
-scp -i "$KEY_PATH" -r prisma/ "$EC2_USER@$EC2_HOST:$REMOTE_DIR/prisma-new/"
-scp -i "$KEY_PATH" package.json "$EC2_USER@$EC2_HOST:$REMOTE_DIR/"
-scp -i "$KEY_PATH" server.ts "$EC2_USER@$EC2_HOST:$REMOTE_DIR/"
+scp -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new -r dist/ "$EC2_USER@$EC2_HOST:$REMOTE_DIR/dist-new/"
+scp -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new -r node_modules/ "$EC2_USER@$EC2_HOST:$REMOTE_DIR/node_modules-new/"
+scp -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new -r prisma/ "$EC2_USER@$EC2_HOST:$REMOTE_DIR/prisma-new/"
+scp -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new package.json "$EC2_USER@$EC2_HOST:$REMOTE_DIR/"
+scp -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new server.ts "$EC2_USER@$EC2_HOST:$REMOTE_DIR/"
 
 # 3. Atualizar aplicação no servidor (migrate -> restart -> healthcheck fail-closed)
 echo ""
 echo "🔄 Atualizando aplicação no servidor..."
-ssh -i "$KEY_PATH" "$EC2_USER@$EC2_HOST" \
+ssh -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new "$EC2_USER@$EC2_HOST" \
   "APP_PORT=$APP_PORT HEALTHCHECK_TIMEOUT=$HEALTHCHECK_TIMEOUT HEALTHCHECK_INTERVAL=$HEALTHCHECK_INTERVAL DEPLOY_VERSION='$DEPLOY_VERSION' bash -s" << 'ENDSSH'
 set -e
 cd /home/ubuntu/birthhub-360
