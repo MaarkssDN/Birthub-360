@@ -221,4 +221,26 @@ describe('VoiceCommandExecutorService (B-07 Elimination)', () => {
     expect(result.simulated).toBe(true);
     expect(result.error).toBe('TRANSFER_CALL_EXECUTOR_NOT_CONNECTED');
   });
+
+  it('should fail-closed on OPT_OUT when recordOptOut returns false (DEBT-0023)', async () => {
+    vi.mocked(recordOptOut).mockResolvedValueOnce(false);
+
+    const command: VoiceCommandRequest = {
+      id: 'cmd-optout-invalid',
+      sessionId,
+      organizationId,
+      leadId,
+      type: 'OPT_OUT',
+      parameters: {
+        phone: 'invalid-phone',
+      },
+      timestamp: new Date(),
+    };
+
+    const result = await voiceCommandExecutorService.executeCommand(command);
+
+    expect(result.executed).toBe(false);
+    expect(result.verified).toBe(false);
+    expect(result.error).toBe('INVALID_PHONE_NUMBER');
+  });
 });

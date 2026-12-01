@@ -8,8 +8,8 @@ import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
 import { scheduleConversationAnalysis } from '../../../lib/queue/whatsappSignal.worker.js';
 import type { WhatsAppMessageEventPayload } from '../../../shared/contracts/domainEventMesh.contract.js';
 import { isOptOutKeyword } from '../../../shared/services/optOutCheck.service.js';
-import { recordOptOut } from '../../cadence/application/optOutService.js';
 import { prismaOptOutRepository } from '../../cadence/infra/PrismaOptOutRepository.js';
+import { recordOptOutAndPurgePendingJobs } from '../../notifications/opt-out/optout.service.js';
 
 /** Grupos (`@g.us`) e o próprio status (`status@broadcast`) não correspondem a um contato do CRM. */
 function isIndividualChat(remoteJid: string | null | undefined): boolean {
@@ -200,7 +200,7 @@ export async function persistWhatsAppMessage(input: PersistWhatsAppMessageInput)
     // scope 'global': "sair"/"parar"/"stop" são pedidos genéricos de parar contato, não uma
     // restrição explícita a um canal ("não me liga mais, pode mandar e-mail") — mesma regra
     // de interpretação do contrato de opt-out unificado.
-    await recordOptOut(prismaOptOutRepository, {
+    await recordOptOutAndPurgePendingJobs(prismaOptOutRepository, {
       organizationId: input.organizationId,
       scope: 'global',
       subject: {

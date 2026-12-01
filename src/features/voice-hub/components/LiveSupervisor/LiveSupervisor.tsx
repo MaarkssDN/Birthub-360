@@ -14,7 +14,6 @@ import {
   Lock,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { io, type Socket } from 'socket.io-client';
 import { useSessionStore } from '../../store/useSessionStore.js';
 import { logger } from '../../../../lib/logger.js';
 
@@ -91,7 +90,6 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
   const [objections, setObjections] = useState<string[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [callDuration, setCallDuration] = useState<number>(0);
-  const [socketInstance, setSocketInstance] = useState<Socket | null>(null);
   const [intervention, setIntervention] = useState<InterventionState | null>(null);
   const [criticalAnnouncement, setCriticalAnnouncement] = useState<string>('');
   // Non-critical (info/warning) alerts also need to reach assistive tech — see
@@ -115,82 +113,80 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
     setCallDuration(0);
     setIntervention(null);
 
-    const socket = io(window.location.origin, {
-      transports: ['websocket', 'polling'],
-    });
+    const streamUrl = `/api/voice/sessions/${encodeURIComponent(sessionId)}/telemetry`;
+    const eventSource = new EventSource(streamUrl, { withCredentials: true });
 
-    setSocketInstance(socket);
-
-    socket.on('connect', () => {
+    eventSource.onopen = () => {
       hasConnectedOnceRef.current = true;
       setConnectionStatus('connected');
-      // Declares intent to watch this specific session so a tenant/session-scoped server can
-      // join this socket to the right room. The current server does not implement this yet —
-      // see handoff 11-para-00-socketio-tenant-rbac-audit.md — so today it is a no-op there.
-      socket.emit('watch_session', { sessionId });
-    });
+    };
 
-    socket.on('connect_error', () => {
+    eventSource.onerror = () => {
+      // EventSource reconecta automaticamente; se já conectou antes, sinaliza reconnecting
+      // em vez de congelar os últimos dados como se fossem ao vivo.
       setConnectionStatus(hasConnectedOnceRef.current ? 'reconnecting' : 'disconnected');
-    });
+    };
 
-    socket.on('disconnect', () => {
-      // socket.io-client reconnects automatically by default, so a drop mid-session is a
-      // "reconnecting" state, never a silent freeze of the last known data as if it were live.
-      setConnectionStatus('reconnecting');
-    });
-
-    socket.on('telemetry_stream', (data: TelemetryPayload) => {
-      if (data?.sessionId && data.sessionId !== sessionId) {
-        logger.warn(
-          {
-            expected: sessionId,
-            received: data.sessionId,
-          },
-          'LiveSupervisor: telemetria ignorada — sessionId não corresponde à sessão observada',
-        );
-        return;
-      }
-      setLastUpdateAt(Date.now());
-      setCallDuration(data.callDuration);
-      setEmotions(data.emotions);
-      setIntent(data.intent);
-      setObjections(data.objections ?? []);
-      setAlerts(data.alerts ?? []);
-    });
-
-    socket.on('intervention_triggered', (data?: InterventionPayload) => {
-      if (data?.sessionId && data.sessionId !== sessionId) return;
-      setIntervention((prev) =>
-        // A local optimistic "triggeredByMe" record always wins over a broadcast echo of our
-        // own action; only a *different* actor's intervention should overwrite it.
-        prev?.triggeredByMe
-          ? prev
-          : {
-              active: true,
-              triggeredByMe: false,
-              actorLabel: data?.by || 'Outro supervisor',
-              at: data?.at ?? Date.now(),
+    const handleTelemetry = (event: MessageEvent<string>) => {
+      try {
+        const data = JSON.parse(event.data) as TelemetryPayload;
+        if (data?.sessionId && data.sessionId !== sessionId) {
+          logger.warn(
+            {
+              expected: sessionId,
+              received: data.sessionId,
             },
-      );
-    });
+            'LiveSupervisor: telemetria ignorada — sessionId não corresponde à sessão observada',
+          );
+          return;
+        }
+        setLastUpdateAt(Date.now());
+        setCallDuration(data.callDuration);
+        setEmotions(data.emotions);
+        setIntent(data.intent);
+        setObjections(data.objections ?? []);
+        setAlerts(data.alerts ?? []);
+      } catch (err) {
+        logger.warn({ err }, 'LiveSupervisor: payload de telemetria SSE inválido');
+      }
+    };
 
-    socket.on('intervention_error', (data?: { message?: string }) => {
-      // The client-side `canIntervene` gate is UX only — the server is the authoritative check
-      // (see server.ts, which enforces the 'supervision:intervene' permission via hasPermission()).
-      // If it rejects the request, roll back the optimistic state instead of showing an
-      // intervention that never actually happened.
-      logger.warn(
-        {
-          message: data?.message,
-        },
-        'LiveSupervisor: intervenção rejeitada pelo servidor',
-      );
-      setIntervention((prev) => (prev?.triggeredByMe ? null : prev));
-    });
+    const handleInterventionTriggered = (event: MessageEvent<string>) => {
+      try {
+        const data = (event.data ? JSON.parse(event.data) : undefined) as
+          | InterventionPayload
+          | undefined;
+        if (data?.sessionId && data.sessionId !== sessionId) return;
+        setIntervention((prev) =>
+          // A local optimistic "triggeredByMe" record always wins over a broadcast echo of our
+          // own action; only a *different* actor's intervention should overwrite it.
+          prev?.triggeredByMe
+            ? prev
+            : {
+                active: true,
+                triggeredByMe: false,
+                actorLabel: data?.by || 'Outro supervisor',
+                at: data?.at ?? Date.now(),
+              },
+        );
+      } catch (err) {
+        logger.warn({ err }, 'LiveSupervisor: payload de intervenção SSE inválido');
+      }
+    };
+
+    eventSource.addEventListener('telemetry', handleTelemetry as EventListener);
+    eventSource.addEventListener(
+      'intervention_triggered',
+      handleInterventionTriggered as EventListener,
+    );
 
     return () => {
-      socket.disconnect();
+      eventSource.removeEventListener('telemetry', handleTelemetry as EventListener);
+      eventSource.removeEventListener(
+        'intervention_triggered',
+        handleInterventionTriggered as EventListener,
+      );
+      eventSource.close();
     };
   }, [sessionId]);
 
@@ -220,9 +216,8 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
     }
   }, [alerts]);
 
-  const handleIntervene = useCallback(() => {
-    if (!socketInstance || !canIntervene || intervention?.active) return;
-    socketInstance.emit('intervene_call', { sessionId });
+  const handleIntervene = useCallback(async () => {
+    if (!canIntervene || intervention?.active) return;
     // Optimistic local state — the server is the source of truth for the audit record (who/when),
     // this only reflects the action was sent while awaiting/echoing confirmation.
     setIntervention({
@@ -231,7 +226,33 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
       actorLabel: user?.email || 'Você',
       at: Date.now(),
     });
-  }, [socketInstance, canIntervene, intervention, sessionId, user]);
+
+    try {
+      const token = typeof window !== 'undefined' ? window.localStorage?.getItem('token') : null;
+      const response = await fetch(
+        `/api/voice/sessions/${encodeURIComponent(sessionId)}/intervene`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        },
+      );
+
+      if (!response.ok) {
+        logger.warn(
+          { status: response.status, sessionId },
+          'LiveSupervisor: intervenção rejeitada pelo servidor',
+        );
+        setIntervention((prev) => (prev?.triggeredByMe ? null : prev));
+      }
+    } catch (err) {
+      logger.warn({ err, sessionId }, 'LiveSupervisor: falha de rede ao intervir na chamada');
+      setIntervention((prev) => (prev?.triggeredByMe ? null : prev));
+    }
+  }, [canIntervene, intervention, sessionId, user]);
 
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60)
@@ -474,7 +495,7 @@ function ConnectionBadge({ status }: { status: ConnectionStatus }) {
       icon: <Loader2 className="w-3 h-3 animate-spin" />,
     },
     connected: {
-      label: 'WS CONECTADO',
+      label: 'SSE CONECTADO',
       className: 'text-emerald-400',
       icon: <Wifi className="w-3 h-3" />,
     },
@@ -484,7 +505,7 @@ function ConnectionBadge({ status }: { status: ConnectionStatus }) {
       icon: <Loader2 className="w-3 h-3 animate-spin" />,
     },
     disconnected: {
-      label: 'WS OFFLINE',
+      label: 'SSE OFFLINE',
       className: 'text-red-400',
       icon: <WifiOff className="w-3 h-3" />,
     },

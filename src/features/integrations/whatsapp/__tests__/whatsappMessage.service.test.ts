@@ -32,13 +32,16 @@ vi.mock('../../../../lib/logger.js', () => ({
 // testes fixam as chaves wa-message:{waMessageId} / wa-engagement:{waMessageId}.
 const { publishMock, recordOptOutMock } = vi.hoisted(() => ({
   publishMock: vi.fn().mockResolvedValue(undefined),
-  recordOptOutMock: vi.fn().mockResolvedValue({ id: 'opt-1' }),
+  recordOptOutMock: vi.fn().mockResolvedValue({
+    record: { id: 'opt-1' },
+    purgeResult: { cancelledJobsCount: 0, jobIds: [] },
+  }),
 }));
 vi.mock('../../../../lib/queue/domainEventMesh.service.js', () => ({
   domainEventMesh: { publish: publishMock },
 }));
-vi.mock('../../../cadence/application/optOutService.js', () => ({
-  recordOptOut: recordOptOutMock,
+vi.mock('../../../notifications/opt-out/optout.service.js', () => ({
+  recordOptOutAndPurgePendingJobs: recordOptOutMock,
 }));
 
 import { prisma } from '../../../../lib/prisma.js';

@@ -61,6 +61,7 @@ import { moduleAccessRoutes } from '../features/module-access/routes/moduleAcces
 import { noteRoutes } from '../features/notes/routes/note.routes.js';
 import { notificationRoutes } from '../features/notifications/notification.routes.js';
 import { sseService } from '../features/notifications/sse.service.js';
+import voiceSessionsRoutes from '../features/voice/voiceSessions.routes.js';
 import { organizationModulesRoutes } from '../features/organization-modules/routes/organizationModules.routes.js';
 import { livingPlaybookRoutes } from '../features/playbook/living-playbook/routes/living-playbook.routes.js';
 import { objectionMatrixRoutes } from '../features/playbook/objection-matrix/routes/objection-matrix.routes.js';
@@ -188,6 +189,8 @@ export function mountFeatureRoutes(app: Express): void {
     const { organizationId } = (req as AuthRequest).user;
     sseService.addClient(req, res, organizationId);
   });
+
+  app.use('/api/voice/sessions', authenticateToken, requireTenant, voiceSessionsRoutes);
 
   app.use('/api/automations', authenticateToken, requireTenant, automationRoutes);
   // ADMIN-only: consumo/custo de IA da organização. A Sidebar (src/components/layout/Sidebar.tsx)

@@ -1,53 +1,62 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import * as socketIoClient from 'socket.io-client';
-import { LiveSupervisor } from './LiveSupervisor.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSessionStore } from '../../store/useSessionStore.js';
+import { LiveSupervisor } from './LiveSupervisor.js';
 
-type Handler = (data?: unknown) => void;
-type MockSocket = {
-  on: ReturnType<typeof vi.fn>;
-  emit: ReturnType<typeof vi.fn>;
-  disconnect: ReturnType<typeof vi.fn>;
-  trigger: (event: string, data?: unknown) => void;
-};
+type Listener = (event: MessageEvent<string>) => void;
 
-// A fresh mock socket is created on every `io(...)` call so each test/render
-// gets an isolated instance instead of accumulating handlers across tests.
-vi.mock('socket.io-client', () => {
-  let lastSocket: MockSocket | null = null;
+class MockEventSource {
+  static lastInstance: MockEventSource | null = null;
+  url: string;
+  withCredentials: boolean;
+  onopen: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  close = vi.fn();
+  private listeners = new Map<string, Listener[]>();
 
-  const io = vi.fn(() => {
-    const handlers = new Map<string, Handler[]>();
-    const socket: MockSocket = {
-      on: vi.fn((event: string, cb: Handler) => {
-        const list = handlers.get(event) ?? [];
-        list.push(cb);
-        handlers.set(event, list);
-      }),
-      emit: vi.fn(),
-      disconnect: vi.fn(),
-      trigger: (event: string, data?: unknown) => {
-        (handlers.get(event) ?? []).forEach((cb) => cb(data));
-      },
-    };
-    lastSocket = socket;
-    return socket;
-  });
+  constructor(url: string, init?: { withCredentials?: boolean }) {
+    this.url = url;
+    this.withCredentials = Boolean(init?.withCredentials);
+    MockEventSource.lastInstance = this;
+  }
 
-  return {
-    io,
-    __getLastSocket: () => lastSocket,
-  };
-});
+  addEventListener(event: string, cb: Listener) {
+    const list = this.listeners.get(event) ?? [];
+    list.push(cb);
+    this.listeners.set(event, list);
+  }
 
-function getMockSocket(): MockSocket {
-  const mod = socketIoClient as unknown as { __getLastSocket: () => MockSocket };
-  const socket = mod.__getLastSocket();
-  if (!socket) throw new Error('Mock socket was not created — did the component call io()?');
-  return socket;
+  removeEventListener(event: string, cb: Listener) {
+    const list = this.listeners.get(event) ?? [];
+    this.listeners.set(
+      event,
+      list.filter((fn) => fn !== cb),
+    );
+  }
+
+  triggerOpen() {
+    this.onopen?.();
+  }
+
+  triggerError() {
+    this.onerror?.();
+  }
+
+  triggerEvent(event: string, data: unknown) {
+    const msg = new MessageEvent<string>(event, { data: JSON.stringify(data) });
+    for (const cb of this.listeners.get(event) ?? []) {
+      cb(msg);
+    }
+  }
+}
+
+function getMockEventSource(): MockEventSource {
+  const es = MockEventSource.lastInstance;
+  if (!es)
+    throw new Error('MockEventSource was not created — did the component call new EventSource()?');
+  return es;
 }
 
 const SUPERVISOR_USER = {
@@ -64,10 +73,6 @@ const AGENT_USER = {
   organizationId: 'tenant-1',
   permissions: [],
 };
-// Dedicated 'supervisor' role (see handoff 01-para-11-supervisor-permission-frontend.md): holds
-// the 'supervision:intervene' permission on the server by default, same as 'admin', but must not
-// get full admin access. `canIntervene` is driven purely by `user.permissions` now (see handoff
-// 02-para-11-permissions-disponivel-no-sessionstore.md) — the role name itself is irrelevant here.
 const DEDICATED_SUPERVISOR_USER = {
   id: 'u3',
   email: 'supervisor.dedicado@teste.com',
@@ -75,8 +80,6 @@ const DEDICATED_SUPERVISOR_USER = {
   organizationId: 'tenant-1',
   permissions: ['supervision:intervene'],
 };
-// A user whose role is outside the old hardcoded allowlist entirely, but who was granted the
-// permission directly — proves `canIntervene` no longer depends on role name at all.
 const CUSTOM_ROLE_WITH_PERMISSION_USER = {
   id: 'u4',
   email: 'custom.permissao@teste.com',
@@ -85,41 +88,49 @@ const CUSTOM_ROLE_WITH_PERMISSION_USER = {
   permissions: ['supervision:intervene'],
 };
 
-describe('LiveSupervisor', () => {
+const fetchMock = vi.fn();
+
+describe('LiveSupervisor (SSE + REST ADR-011)', () => {
   beforeEach(() => {
+    MockEventSource.lastInstance = null;
+    vi.stubGlobal('EventSource', MockEventSource);
+    fetchMock.mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', fetchMock);
     useSessionStore.setState({ user: SUPERVISOR_USER, sessionStatus: 'authenticated' });
   });
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
     useSessionStore.setState({ user: null, sessionStatus: 'idle' });
   });
 
-  it('renders a connecting state with no fabricated telemetry before the socket ever connects', () => {
+  it('renders a connecting state with no fabricated telemetry before the SSE stream connects', () => {
     render(<LiveSupervisor sessionId="sess-123" />);
 
     expect(screen.getByText('LIVE SUPERVISOR')).toBeInTheDocument();
     expect(screen.getByText('CONECTANDO...')).toBeInTheDocument();
-    // No hardcoded/fabricated emotion or intent numbers before real data arrives.
     expect(screen.queryByText('85')).not.toBeInTheDocument();
     expect(screen.getByText(/Sem dados — aguardando conexão/)).toBeInTheDocument();
     expect(screen.getByText('Nenhuma objeção registrada nesta sessão.')).toBeInTheDocument();
   });
 
-  it('joins the watched session and reflects live telemetry pushed over the socket', () => {
+  it('subscribes to the session SSE stream and reflects live telemetry pushed over SSE', () => {
     render(<LiveSupervisor sessionId="sess-123" />);
-    const socket = getMockSocket();
+    const es = getMockEventSource();
+
+    expect(es.url).toBe('/api/voice/sessions/sess-123/telemetry');
+    expect(es.withCredentials).toBe(true);
 
     act(() => {
-      socket.trigger('connect');
+      es.triggerOpen();
     });
 
-    expect(socket.emit).toHaveBeenCalledWith('watch_session', { sessionId: 'sess-123' });
-    expect(screen.getByText('WS CONECTADO')).toBeInTheDocument();
+    expect(screen.getByText('SSE CONECTADO')).toBeInTheDocument();
     expect(screen.getByText('Aguardando dados reais desta chamada...')).toBeInTheDocument();
 
     act(() => {
-      socket.trigger('telemetry_stream', {
+      es.triggerEvent('telemetry', {
         sessionId: 'sess-123',
         callDuration: 65,
         emotions: { empathy: 40, confidence: 30, frustration: 80 },
@@ -144,11 +155,11 @@ describe('LiveSupervisor', () => {
 
   it('ignores telemetry and intervention events stamped with a different sessionId (tenant/session isolation)', () => {
     render(<LiveSupervisor sessionId="sess-123" />);
-    const socket = getMockSocket();
+    const es = getMockEventSource();
 
     act(() => {
-      socket.trigger('connect');
-      socket.trigger('telemetry_stream', {
+      es.triggerOpen();
+      es.triggerEvent('telemetry', {
         sessionId: 'sess-OTHER-TENANT',
         callDuration: 999,
         emotions: { empathy: 1, confidence: 1, frustration: 1 },
@@ -156,7 +167,7 @@ describe('LiveSupervisor', () => {
         objections: [],
         alerts: [],
       });
-      socket.trigger('intervention_triggered', {
+      es.triggerEvent('intervention_triggered', {
         sessionId: 'sess-OTHER-TENANT',
         by: 'outro@tenant.com',
       });
@@ -169,11 +180,11 @@ describe('LiveSupervisor', () => {
 
   it('shows a visible reconnecting state and marks stale data instead of freezing it as live', () => {
     render(<LiveSupervisor sessionId="sess-123" />);
-    const socket = getMockSocket();
+    const es = getMockEventSource();
 
     act(() => {
-      socket.trigger('connect');
-      socket.trigger('telemetry_stream', {
+      es.triggerOpen();
+      es.triggerEvent('telemetry', {
         sessionId: 'sess-123',
         callDuration: 10,
         emotions: { empathy: 50, confidence: 50, frustration: 50 },
@@ -186,24 +197,23 @@ describe('LiveSupervisor', () => {
     expect(screen.getByText('Qualificação')).toBeInTheDocument();
 
     act(() => {
-      socket.trigger('disconnect');
+      es.triggerError();
     });
 
     expect(screen.getByText('RECONECTANDO...')).toBeInTheDocument();
     expect(screen.getByText(/Dados congelados/)).toBeInTheDocument();
-    // Stale data stays visible (for context) but is clearly labeled as no longer live.
     expect(screen.getByText('Qualificação')).toBeInTheDocument();
   });
 
-  it('shows a disconnected state when the socket never manages to connect', () => {
+  it('shows a disconnected state when the SSE stream never manages to connect', () => {
     render(<LiveSupervisor sessionId="sess-123" />);
-    const socket = getMockSocket();
+    const es = getMockEventSource();
 
     act(() => {
-      socket.trigger('connect_error', new Error('unauthorized'));
+      es.triggerError();
     });
 
-    expect(screen.getByText('WS OFFLINE')).toBeInTheDocument();
+    expect(screen.getByText('SSE OFFLINE')).toBeInTheDocument();
   });
 
   it('disables the control for a user lacking the supervision:intervene permission', () => {
@@ -248,27 +258,43 @@ describe('LiveSupervisor', () => {
     expect(screen.getByText(/Apenas supervisores podem intervir/)).toBeInTheDocument();
   });
 
-  it('emits an audited intervention and disables further intervention once triggered', async () => {
+  it('posts an audited intervention via REST and disables further intervention once triggered', async () => {
     const user = userEvent.setup();
     render(<LiveSupervisor sessionId="sess-123" />);
-    const socket = getMockSocket();
 
     const interveneButton = screen.getByRole('button', { name: /intervir na chamada/i });
     expect(interveneButton).not.toBeDisabled();
 
     await user.click(interveneButton);
 
-    expect(socket.emit).toHaveBeenCalledWith('intervene_call', { sessionId: 'sess-123' });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/voice/sessions/sess-123/intervene',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+      }),
+    );
     expect(screen.getByRole('button', { name: /intervenção enviada/i })).toBeDisabled();
     expect(screen.getByText(new RegExp(SUPERVISOR_USER.email))).toBeInTheDocument();
   });
 
+  it('rolls back optimistic intervention state when server rejects with 403', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 403 });
+    const user = userEvent.setup();
+    render(<LiveSupervisor sessionId="sess-123" />);
+
+    const interveneButton = screen.getByRole('button', { name: /intervir na chamada/i });
+    await user.click(interveneButton);
+
+    expect(screen.getByRole('button', { name: /intervir na chamada/i })).not.toBeDisabled();
+  });
+
   it('reflects a concurrent intervention from another supervisor without a silent race', () => {
     render(<LiveSupervisor sessionId="sess-123" />);
-    const socket = getMockSocket();
+    const es = getMockEventSource();
 
     act(() => {
-      socket.trigger('intervention_triggered', {
+      es.triggerEvent('intervention_triggered', {
         sessionId: 'sess-123',
         by: 'outro.supervisor@teste.com',
         at: Date.now(),
@@ -283,11 +309,11 @@ describe('LiveSupervisor', () => {
 
   it('announces a new critical alert through a dedicated aria-live region', () => {
     render(<LiveSupervisor sessionId="sess-123" />);
-    const socket = getMockSocket();
+    const es = getMockEventSource();
 
     act(() => {
-      socket.trigger('connect');
-      socket.trigger('telemetry_stream', {
+      es.triggerOpen();
+      es.triggerEvent('telemetry', {
         sessionId: 'sess-123',
         callDuration: 5,
         emotions: { empathy: 50, confidence: 50, frustration: 90 },
@@ -311,11 +337,11 @@ describe('LiveSupervisor', () => {
 
   it('announces new warning/info alerts through a separate polite region, without duplicating the critical one', () => {
     render(<LiveSupervisor sessionId="sess-123" />);
-    const socket = getMockSocket();
+    const es = getMockEventSource();
 
     act(() => {
-      socket.trigger('connect');
-      socket.trigger('telemetry_stream', {
+      es.triggerOpen();
+      es.triggerEvent('telemetry', {
         sessionId: 'sess-123',
         callDuration: 5,
         emotions: { empathy: 50, confidence: 50, frustration: 60 },
@@ -335,19 +361,13 @@ describe('LiveSupervisor', () => {
 
     const politeRegion = screen.getByRole('status');
     expect(politeRegion).toHaveAttribute('aria-live', 'polite');
-    // Only the latest non-critical alert needs to be present in the polite region's current text —
-    // it is not expected to re-announce every alert ever seen, only what's new.
     expect(politeRegion).toHaveTextContent('Cliente mencionou concorrente');
 
-    // No critical alert arrived, so the assertive region must stay empty (not repurposed for
-    // warning/info, which would defeat the point of keeping the two severities separate).
     const criticalRegion = screen.getByRole('alert');
     expect(criticalRegion).toHaveTextContent('');
 
-    // A later critical alert must still go through the assertive region, not the polite one,
-    // and must not re-trigger the polite region for alerts already announced.
     act(() => {
-      socket.trigger('telemetry_stream', {
+      es.triggerEvent('telemetry', {
         sessionId: 'sess-123',
         callDuration: 6,
         emotions: { empathy: 50, confidence: 50, frustration: 60 },
@@ -372,8 +392,6 @@ describe('LiveSupervisor', () => {
     });
 
     expect(screen.getByRole('alert')).toHaveTextContent('Cliente exige cancelamento imediato');
-    // Still the previous non-critical message — 'warn-1'/'info-1' were already announced above
-    // and must not be re-announced just because the alert list was retransmitted.
     expect(screen.getByRole('status')).toHaveTextContent('Cliente mencionou concorrente');
   });
 });

@@ -269,13 +269,24 @@ export class VoiceCommandExecutorService {
       };
     }
 
-    await recordOptOut({
+    const recorded = await recordOptOut({
       organizationId,
       phone: targetPhone,
       source: 'call-opt-out',
       reason,
       leadId: leadId || undefined,
     });
+
+    if (!recorded) {
+      return {
+        commandId: command.id,
+        type: 'OPT_OUT',
+        executed: false,
+        verified: false,
+        message: 'Telefone inválido ou não normalizável para registrar supressão.',
+        error: 'INVALID_PHONE_NUMBER',
+      };
+    }
 
     await AuditService.log({
       action: 'AGENT_EXECUTED' as AuditAction,
