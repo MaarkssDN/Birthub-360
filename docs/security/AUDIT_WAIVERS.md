@@ -360,3 +360,15 @@ high` no diff de manifests do PR) e Trivy passando a rodar também em PR de form
 
 
 
+- 2026-11-30 — ONDA-045-T2 (PEND-178, revisão de waivers vencidos em 30/11): removidas de
+  `.trivyignore.yaml` 10 entradas cujo próprio texto declarava o manifesto já corrigido e a
+  versão segura foi confirmada nos lockfiles em 2026-11-30 — `deepmerge-ts` 8.0.2 instalado
+  (`GHSA-ggr8-5vv4-36mx`/`CVE-2026-40345`, advisory <8.0.0), `source-map-js` 1.2.2
+  (`CVE-2026-93749`), `undici` 6.29.1/7.30.x/8.12.3 (`CVE-2026-84961`/`CVE-2026-19534` e os três
+  waivers de lockfile secundário `GHSA-xjj6`/`GHSA-4qv8`/`GHSA-f72v`, ausentes de
+  `agente-codigo-local/package-lock.json`), e `@vitest/mocker` (`GHSA-qxg6`/`GHSA-xp26`, ausente
+  do lockfile secundário). Como `expired_at` era o próprio dia, a remoção é equivalente à
+  expiração fail-closed, mas elimina waivers fantasmas. Mantidos (expiram hoje, exigem
+  reavaliação do dono): better-auth (4 IDs), dompurify (6), brace-expansion (12), nodemailer (4),
+  `re2js` (`CVE-2026-116795`, v2.9.1 presente no lockfile secundário sem versão corrigida
+  confirmada) e picomatch (3 IDs, `expired_at: 2026-12-17`, sem patch upstream).
