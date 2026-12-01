@@ -1,3 +1,8 @@
+# Regra global LF (recomendação Agente 09 — reconciliação format:check 2026-12-01):
+# impede checkout Windows com core.autocrlf=true de introduzir CRLF e gerar falsos vermelhos
+# no format:check local (pareado com "lineEnding": "lf" em biome.json).
+* text=auto eol=lf
+
 # Scripts shell devem usar LF
 *.sh text eol=lf
 
