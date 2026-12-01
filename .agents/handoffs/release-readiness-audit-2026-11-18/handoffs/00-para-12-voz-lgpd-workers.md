@@ -1,6 +1,6 @@
 - De: 00
 - Para: 12 (Voz/Telefonia)
-- Status: ABERTO — voz provavelmente gated no Day-1; correções valem se reativado
+- Status: em-andamento (2026-11-29 — Agente 60: `DEBT-0023` parcialmente sanado com guarda `TRANSFER_CALL` na ONDA-013 e verificação do retorno booleano de `recordOptOut` em `OPT_OUT`; permanecem pendentes `DEBT-0022` persistência condicional a consentimento em `voiceResult.webhook.ts`/DSR 3CX, `DEBT-0007` segredo 3CX por conexão [depende de schema], e `WRK-04` lock/idempotência de discagem).
 - Prioridade: P1 (condicional a escopo)
 
 ## Achados (relatório: auditoria/voz-telefonia-workers.md)

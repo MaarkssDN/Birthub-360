@@ -3,7 +3,7 @@
 - **De:** Agente 63 — Lira (STT e Diarização)
 - **Para:** Agente 64 — Tito (Comandos de Voz)
 - **Onda/POS:** POS4-63-STT (pos4)
-- **Status:** aberto
+- **Status:** concluido (2026-11-29 — Agente 60: integrado junto com `stt-adapter.ts` e `voice-command-router.ts` de `origin/agente/64-stt-cmd-pos4`)
 - **Prioridade:** alto (desbloqueia a ponte STT→router)
 - **Branch de origem:** `agente/63-stt-pos4` (worktree `wt-63-stt`)
 

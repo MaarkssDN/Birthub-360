@@ -1,10 +1,16 @@
 De: Agente 16 — Runtime, Workers e Escala
 Para: Agente 12 — Voz e Telefonia
 Onda: 6 (DEM-20261114-007 — MEL-47)
-Status: aberto
+Status: concluido (2026-11-29 — Agente 60)
 Prioridade: alto
 Bloqueador-ref: docs/ADR/ADR-011-realtime-sse-canonico.md
 Sprint destino: Onda 6
+
+## Resolução (2026-11-29 — Agente 60)
+
+- `src/features/notifications/sse.service.ts`: adicionado canal `voice-session-telemetry` (`addVoiceSessionClient`, `publishVoiceSessionTelemetry`, `publishVoiceSessionIntervention`) filtrado por `organizationId` + `sessionId`, com `attachSseKeepAlive` (`: ping` a cada 25s) e `gracefulDrain`.
+- `src/features/voice/voiceSessions.routes.ts` (montado em `/api/voice/sessions` em `src/bootstrap/routes.ts` com `authenticateToken + requireTenant`): `GET /:id/telemetry` (SSE) e `POST /:id/intervene` (exige `ADMIN`/`GESTOR` ou `supervision:intervene`, grava `AuditService.log` e publica `intervention_triggered`).
+- `src/features/voice-hub/components/LiveSupervisor/LiveSupervisor.tsx` e `LiveSupervisor.test.tsx`: migrados de `socket.io-client` para `EventSource` + `fetch` POST `/api/voice/sessions/:id/intervene` com rollback em 403. Remoção de `socket.io`/`socket.io-client` do `package.json` segue com Agente 00 (`16-para-00`).
 
 ## Problema
 

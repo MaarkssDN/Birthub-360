@@ -3,7 +3,7 @@
 - **De:** Agente 63 — Lira (STT e Diarização)
 - **Para:** Agente 00 — Coordenador
 - **Onda/POS:** POS4-63-STT (pos4)
-- **Status:** aberto (aguardando auditoria independente — Agente 09/Silas)
+- **Status:** concluido (2026-11-29 — Agente 60: integrado `c8afd30779` + testes verdes)
 - **Prioridade:** normal
 - **Branch:** `agente/63-stt-pos4` (worktree `wt-63-stt`, base 9f80c07ed)
 

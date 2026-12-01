@@ -91,15 +91,6 @@ propósito por estar fora de "## Exceções ativas"):
 - **Registrado em:** 2026-09-29
 - **Reavaliar até:** 2026-11-30
 
-### `src/features/voice-hub/components/design-system/index.tsx`
-
-- **Limite excepcional:** 1200 linhas
-- **Dono:** Agente 12 — Voz e Telefonia
-- **Motivo:** Catálogo de componentes de design system do Voice Hub. Convertido para re-export canônico na campanha techdebt-2026-09-29 (eliminando 1060 linhas duplicadas).
-- **Registrado em:** 2026-09-28
-- **Atualizado em:** 2026-09-29 (correção de proprietário)
-- **Reavaliar até:** 2026-11-30
-
 ### `src/features/intelligence/routes/intelligence.routes.ts`
 
 - **Limite excepcional:** 1100 linhas
@@ -117,15 +108,6 @@ propósito por estar fora de "## Exceções ativas"):
   serviço como trabalho posterior do dono do domínio.
 - **Registrado em:** 2026-10-14
 - **Reavaliar até:** 2026-11-30
-
-### `src/lib/voice-hub/services/workflowRuntimeService.ts`
-
-- **Limite excepcional:** 1500 linhas
-- **Dono:** Agente 06 — Integrações e Telefonia
-- **Motivo:** Integração massiva e bruta da aplicação satélite Voice Hub na onda 13.
-- **Registrado em:** 2026-09-24
-- **Reavaliar até:** 2026-11-30
-
 
 ### `src/features/crm/components/LeadDetailDrawer.tsx`
 

@@ -4,7 +4,7 @@ De: 69 — Eli (Opt-Out e Conformidade de Canal)
 Para: 06 — Verificação de Realidade / consumidor do contrato de opt-out
 Missão: POS4-69-OPTOUT2
 Onda: POS4
-Status: aberto (contrato pronto para consumo)
+Status: concluido (2026-11-29 — Agente 60: `optout.service.ts` POS4-69-OPTOUT2 integrado e `whatsappMessage.service.ts` atualizado para usar `recordOptOutAndPurgePendingJobs`)
 Prioridade: alto
 Bloqueador-ref: LGPD Art. 18 / supressão de envios
 
