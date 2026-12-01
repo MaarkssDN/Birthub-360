@@ -125,8 +125,8 @@
     "@langchain/langgraph-checkpoint-postgres": "^1.0.5",
     "@langchain/openai": "^1.5.11",
     "@opentelemetry/api": "^1.9.1",
-    "@opentelemetry/exporter-metrics-otlp-http": "^0.220.0",
-    "@opentelemetry/sdk-node": "^0.223.0",
+    "@opentelemetry/exporter-metrics-otlp-http": "^0.223.2",
+    "@opentelemetry/sdk-node": "^0.223.2",
     "@paralleldrive/cuid2": "^3.3.0",
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
@@ -200,7 +200,7 @@
     "react-aria": "^3.52.1",
     "react-dom": "^19.3.0",
     "react-hook-form": "^7.88.0",
-    "react-router-dom": "^7.18.1",
+    "react-router-dom": "^7.18.7",
     "recharts": "^3.10.1",
     "rxdb": "^17.5.0",
     "rxjs": "^7.8.2",
@@ -238,6 +238,7 @@
     "effect": "^3.22.5",
     "brace-expansion": "^2.1.7",
     "minimatch@^11.0.0": {
+      ".": "^11.0.10",
       "brace-expansion": "^5.0.12"
     },
     "dompurify": "^3.4.17",
@@ -248,7 +249,7 @@
     },
     "protobufjs": "7.6.5",
     "lodash": "^4.17.24",
-    "react-router": ">=7.18.0",
+    "react-router": "^7.18.7",
     "js-yaml": "^4.1.0",
     "xcode": {
       "uuid": ">=11.1.1"
@@ -265,29 +266,29 @@
     "ip-address": "^10.7.5",
     "serialize-javascript": "^7.1.4",
     "@joshwooding/vite-plugin-react-docgen-typescript": {
-      "glob": "^14.0.4"
+      "glob": "^14.0.7"
     },
     "cacache": {
-      "glob": "^14.0.4"
+      "glob": "^14.0.7"
     },
     "rimraf@>=5.0.0": {
-      "glob": "^14.0.4"
+      "glob": "^14.0.7"
     },
     "archiver-utils@>=5.0.0": {
-      "glob": "^14.0.4"
+      "glob": "^14.0.7"
     },
     "workbox-build": {
-      "glob": "^14.0.4"
+      "glob": "^14.0.7"
     },
     "@ts-morph/common": {
       "minimatch": {
-        ".": "^11.0.5",
+        ".": "^11.0.10",
         "brace-expansion": "^5.0.12"
       }
     },
     "@typescript-eslint/typescript-estree": {
       "minimatch": {
-        ".": "^11.0.5",
+        ".": "^11.0.10",
         "brace-expansion": "^5.0.12"
       }
     },
@@ -299,7 +300,11 @@
     },
     "tsx": {
       "esbuild": "$esbuild"
-    }
+    },
+    "cross-spawn": "^7.1.2",
+    "engine.io": "^6.6.13",
+    "ws": "^8.23.1",
+    "terser": "^5.51.4"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
@@ -307,8 +312,8 @@
     "@cyclonedx/cyclonedx-npm": "^6.0.1",
     "@eslint/js": "^10.0.1",
     "@faker-js/faker": "^10.6.0",
-    "@opentelemetry/auto-instrumentations-node": "^0.79.0",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.222.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.81.2",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.223.2",
     "@playwright/test": "^1.63.0",
     "@prisma/config": "^7.10.0",
     "@storybook/addon-a11y": "^10.6.3",
@@ -351,7 +356,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "eslint-plugin-storybook": "^10.6.0",
-    "glob": "^14.0.4",
+    "glob": "^14.0.7",
     "jsdom": "^23.0.0",
     "knip": "^6.35.1",
     "msw": "^2.15.0",
