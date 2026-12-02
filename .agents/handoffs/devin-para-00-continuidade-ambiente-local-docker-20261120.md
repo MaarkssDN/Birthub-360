@@ -23,7 +23,7 @@ Escopo executado: ambiente local de desenvolvimento — nada de código de produ
 - **158 migrations Prisma aplicadas** (`npx prisma migrate deploy`) no banco `prospectordb`.
 - `scripts/db/create-app-role.sql` reaplicado manualmente após as migrations (o init do container rodou antes das tabelas existirem) — grants/RLS do papel `prospector_app` corrigidos.
 - `LANDING_LEAD_ORGANIZATION_ID` definido no `.env` (estava vazio e derrubava a validação de env; valor: `org_admin`, id não sensível).
-- Usuário admin criado via `create_admin_user.ts` para `marcelinmark@gmail.com` (`mustChangePassword=true`). A senha inicial foi gerada aleatoriamente e **não está registrada neste handoff por segurança** — recuperar via reset de senha ou reexecutar o script com novo `ADMIN_INITIAL_PASSWORD`. O script precisou rodar com `DATABASE_URL` sobrescrita para o superusuário `prospector` (RLS bloqueia criação da primeira org via `prospector_app`).
+- Usuário admin criado via `create_admin_user.ts` para `marcelo@birthub360.online` (`mustChangePassword=true`). A senha inicial foi gerada aleatoriamente e **não está registrada neste handoff por segurança** — recuperar via reset de senha ou reexecutar o script com novo `ADMIN_INITIAL_PASSWORD`. O script precisou rodar com `DATABASE_URL` sobrescrita para o superusuário `prospector` (RLS bloqueia criação da primeira org via `prospector_app`).
 - Servidor dev rodando: `npm run dev` → http://localhost:3024 (HTTP 200, role check OK).
 
 ### Stack completa (opensource + services, profile tools)
@@ -136,4 +136,4 @@ Se a máquina reiniciar: Docker Desktop sobe sozinho (se configurado), os contai
 - Ambiente local **operacional**: app http://localhost:3024, Postgres :5434, stack de overlays no ar. Não repetir instalação.
 - Docker CLI exige PATH: `$LOCALAPPDATA/Programs/DockerDesktop/resources/bin`.
 - Se o workspace for recriado do zero: seguir `docs/migration/INSTALACAO_NOVA_MAQUINA.md` + correções da seção 4 (sem elas, ~6 serviços falham).
-- Login admin local: `marcelinmark@gmail.com` — senha inicial não registrada aqui; resetar se necessário.
+- Login admin local: `marcelo@birthub360.online` — senha inicial não registrada aqui; resetar se necessário.
