@@ -437,5 +437,27 @@ high` no diff de manifests do PR) e Trivy passando a rodar também em PR de form
   vulnerabilidade. Override alinhado para `^14.0.1`, igual à dependência direta.
 - 2026-10-21 — Auditoria de Dependências / Resolução de Bloqueador de Gate de CI: Resolvido o advisory crítico `GHSA-f2ph-cmg5-wxc8` em `storybook` e `@storybook/addon-vitest` através da atualização pontual das dependências para a versão corrigida `10.6.3` no `package-lock.json`, eliminando os dois achados críticos e garantindo exit code 0 no gate `npm run security:audit-waivers`.
 
+- 2026-12-01 — Reavaliação forçada por expiração (PEND-185 follow-up, Agente 93): todos os
+  waivers de `.trivyignore.yaml` com `expired_at: 2026-11-30` venceram e foram verificados um a
+  um contra as versões resolvidas nos lockfiles escaneados pelos gates (`package-lock.json` da
+  raiz — único lockfile copiado para a imagem Docker —, `agente-codigo-local/package-lock.json`,
+  `landing/package-lock.json`; `pnpm-lock.yaml`/`bun.lock` estão em `skip-files` do gate de PR).
+  **Resultado: todos os CVEs/GHSAs waivados estão resolvidos e as entradas foram removidas de
+  `.trivyignore.yaml`** (não renovadas — renovar waiver de CVE já corrigido seria fail-open
+  desnecessário). Versões verificadas: `deepmerge-ts@8.0.2` (>=8.0.0, resolve
+  `GHSA-ggr8-5vv4-36mx`/`CVE-2026-40345`), `better-auth@1.7.14`, `dompurify@3.4.17`,
+  `nodemailer@10.2.1`, `brace-expansion@2.1.7`/`5.0.13`, `source-map-js@1.2.2`,
+  `undici@6.29.1`/`7.30.1`/`7.30.2`/`8.12.3` (versões corrigidas já documentadas acima),
+  `re2js@2.9.1` (>=2.8.7, resolve `CVE-2026-116795`) e `@vitest/mocker@4.1.12`.
+  `npm audit --audit-level=high --json` no HEAD não reporta nenhum desses pacotes.
+  **Único waiver mantido:** `GHSA-FC5Q-39XC-VJPF`/`CVE-2026-112366` (`picomatch@4.0.7`,
+  ainda <=4.0.7 sem patch upstream, `expired_at: 2026-12-17` — dentro do prazo).
+  **Pendência para o dono (Agente 00/Agente 08):** as entradas correspondentes em
+  "## Waivers ativos" acima (better-auth, dompurify, nodemailer, source-map-js/undici legados,
+  deepmerge-ts, re2js) e os espelhos em `allow-ghsas`
+  (`.github/workflows/dependency-review.yml`, `ci.yml`) estão obsoletos e devem ser removidos/
+  fechados formalmente na mesma alteração — fora do escopo cirúrgico deste follow-up, que tocou
+  apenas `.trivyignore.yaml` (gate Trivy) e registrou a evidência aqui.
+
 
 
