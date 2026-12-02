@@ -354,6 +354,14 @@ export const universalTasksAndNotesTool = new DynamicStructuredTool({
             ok: res.ok,
             taskId: data.result?.task?.id ?? null,
           };
+        } else if (bitrixCfg.ambiguousConnections) {
+          // PEND-170: múltiplos portais Bitrix — fail-closed, nenhuma task é enviada para
+          // não gravar no portal errado.
+          externalResults.bitrix = {
+            ok: false,
+            warning:
+              'Organização com mais de uma conexão Bitrix24 — sincronização de tasks recusada por ambiguidade de portal. Tarefa salva no CRM interno.',
+          };
         }
       }
 

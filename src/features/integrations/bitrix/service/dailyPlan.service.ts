@@ -185,6 +185,16 @@ export async function resolvePlanConnection(
   organizationId: string,
 ): Promise<{ id: string } | null> {
   const connections = await listBitrixConnections(organizationId);
+  // PEND-170 (fail-closed): antes pegava `connections[0]` — o portal mais antigo — e o Plano
+  // Diário lia/escrevia tasks nesse portal mesmo quando a organização tinha vários. Sem
+  // `connectionId` no contexto do plano, múltiplas conexões tornam o destino ambíguo: recusa
+  // explícita em vez de sincronizar com o portal errado.
+  if (connections.length > 1) {
+    throw new AppError(
+      'Esta organização tem mais de uma conexão Bitrix24 — o Plano Diário não consegue escolher o portal automaticamente. Desconecte as conexões excedentes ou aguarde a seleção de conexão por funcionalidade.',
+      409,
+    );
+  }
   return connections[0] ?? null;
 }
 
