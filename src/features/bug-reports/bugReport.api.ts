@@ -18,8 +18,11 @@ export interface CreateBugReportResult {
   status: string;
 }
 
+// PEND-186: lista mantida em sincronia com o fallback regex abaixo e com o hash check.
+// `auth_token`/`bearer`/`credential`/`signature` cobrem variações vistas em fluxos OAuth e
+// deep links; o servidor ainda reaplica redactText (BugReportUseCases) como segunda camada.
 const SENSITIVE_QUERY_PARAM =
-  /^(?:token|access_token|refresh_token|id_token|auth|code|secret|apikey|api_key|password|jwt|session)$/i;
+  /^(?:token|access_token|refresh_token|id_token|auth_token|auth|code|secret|apikey|api_key|password|jwt|session|bearer|credential|credentials|signature|sig)$/i;
 
 /**
  * Remove parâmetros sensíveis (ex.: ?token=, ?access_token=, ?code=) da URL antes de enviar
@@ -39,14 +42,16 @@ export function sanitizeReportUrl(rawUrl: string): string {
     }
     if (
       parsed.hash &&
-      /(?:token|access_token|refresh_token|id_token|code|secret)=/i.test(parsed.hash)
+      /(?:token|access_token|refresh_token|id_token|auth_token|code|secret|bearer|credential|signature)=/i.test(
+        parsed.hash,
+      )
     ) {
       parsed.hash = '';
     }
     return parsed.toString();
   } catch {
     return rawUrl.replace(
-      /([?&#](?:token|access_token|refresh_token|id_token|auth|code|secret|api_?key|password|jwt|session)=)[^&#]*/gi,
+      /([?&#](?:token|access_token|refresh_token|id_token|auth_token|auth|code|secret|api_?key|password|jwt|session|bearer|credential|credentials|signature|sig)=)[^&#]*/gi,
       '$1[REDACTED]',
     );
   }

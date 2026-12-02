@@ -129,6 +129,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         // Ignora erro de CacheStorage indisponível (contexto inseguro / navegador restrito)
       }
+      // PEND-186 (Agente 88): purge de credenciais legadas em texto claro no localStorage
+      // do WebView ('token', 'jwt', 'authToken', 'accessToken', etc. — ver
+      // INSECURE_PLAINTEXT_KEYS em src/mobile/security/storage.ts). Builds antigos podiam
+      // gravar essas chaves e nada as removia no logout; hoje a auth real é cookie de
+      // sessão do better-auth, mas a chave residual sobreviveria ao signOut. Import
+      // dinâmico pelo mesmo motivo do offlineSyncService abaixo (mobile fora do bundle
+      // inicial de auth). Síncrono e à prova de falha: se o módulo não carregar, não há
+      // nada a purgar além do que o bootstrap (src/main.tsx) já removeu.
+      try {
+        const { mobileTokenStorage } = await import('../mobile/security/storage.js');
+        mobileTokenStorage.scrubInsecureLocalStorage();
+      } catch {
+        // Storage module indisponível — segue o logout normalmente.
+      }
       // EXP-03: expurgo da fila offline criptografada (PII/LGPD e isolamento entre
       // usuários no mesmo dispositivo). `clearQueue()` remove as chaves
       // `birthhub_offline_sync_queue_v1` e `birthhub_offline_id_mappings_v1` do
