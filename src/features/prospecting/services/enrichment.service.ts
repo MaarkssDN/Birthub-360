@@ -429,10 +429,7 @@ async function runEnrichment(
   // da empresa, mesmo quando era de outra (contaminação silenciosa).
   if (!finalCnpj && company.tradeName) {
     const discovery = await discoverCnpjByName(company.tradeName, company.legalName);
-    if (
-      (discovery.state === 'confirmado' || discovery.state === 'provavel') &&
-      discovery.cnpj
-    ) {
+    if ((discovery.state === 'confirmado' || discovery.state === 'provavel') && discovery.cnpj) {
       finalCnpj = discovery.cnpj;
       // Reaproveita o lookup já feito na verificação de identidade — evita uma segunda
       // chamada à BrasilAPI para o mesmo CNPJ dentro do mesmo enriquecimento.
@@ -452,9 +449,7 @@ async function runEnrichment(
         // Nenhum estado abaixo de 'confirmado' autoriza dataOrigin 'confirmado' — 'ambiguo' e
         // 'divergente' são explicitamente NÃO-confirmados; 'provavel' fica 'inferido'.
         dataOrigin:
-          discovery.state === 'ambiguo' || discovery.state === 'divergente'
-            ? 'inferido'
-            : null,
+          discovery.state === 'ambiguo' || discovery.state === 'divergente' ? 'inferido' : null,
         appliedToCompany: false,
         rawData: JSON.parse(
           JSON.stringify({
