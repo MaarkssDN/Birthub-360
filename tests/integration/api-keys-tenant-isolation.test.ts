@@ -81,21 +81,25 @@ afterAll(cleanup);
 
 describe('api-keys — isolamento cross-tenant e integridade (persistência real)', () => {
   it('cria chaves em dois tenants e listApiKeys nunca vaza entre eles', async () => {
-    const a = await createApiKey({
-      organizationId: ORG_A,
-      createdByUserId: userAId,
-      name: 'key-a',
-      scopes: ['crm:read'],
-    });
-    const b = await createApiKey({
-      organizationId: ORG_B,
-      createdByUserId: userBId,
-      name: 'key-b',
-      scopes: ['crm:write'],
-    });
+    const a = await requestContext.run({ tenantId: ORG_A }, () =>
+      createApiKey({
+        organizationId: ORG_A,
+        createdByUserId: userAId,
+        name: 'key-a',
+        scopes: ['crm:read'],
+      }),
+    );
+    const b = await requestContext.run({ tenantId: ORG_B }, () =>
+      createApiKey({
+        organizationId: ORG_B,
+        createdByUserId: userBId,
+        name: 'key-b',
+        scopes: ['crm:write'],
+      }),
+    );
 
-    const listA = await listApiKeys(ORG_A);
-    const listB = await listApiKeys(ORG_B);
+    const listA = await requestContext.run({ tenantId: ORG_A }, () => listApiKeys(ORG_A));
+    const listB = await requestContext.run({ tenantId: ORG_B }, () => listApiKeys(ORG_B));
     expect(listA.map((k) => k.id)).toContain(a.key.id);
     expect(listA.map((k) => k.id)).not.toContain(b.key.id);
     expect(listB.map((k) => k.id)).toContain(b.key.id);
@@ -108,15 +112,19 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
   });
 
   it('revokeApiKey de um tenant NÃO revoga chave de outro (IDOR cross-tenant = false)', async () => {
-    const b = await createApiKey({
-      organizationId: ORG_B,
-      createdByUserId: userBId,
-      name: 'key-b-revoke-target',
-      scopes: [],
-    });
+    const b = await requestContext.run({ tenantId: ORG_B }, () =>
+      createApiKey({
+        organizationId: ORG_B,
+        createdByUserId: userBId,
+        name: 'key-b-revoke-target',
+        scopes: [],
+      }),
+    );
 
     // Tentativa de revogar a chave de B "como se fosse" A — where inclui organizationId.
-    const revoked = await revokeApiKey(ORG_A, b.key.id);
+    const revoked = await requestContext.run({ tenantId: ORG_A }, () =>
+      revokeApiKey(ORG_A, b.key.id),
+    );
     expect(revoked).toBe(false);
 
     // A chave de B continua válida.
@@ -126,7 +134,9 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
     expect(verified?.organizationId).toBe(ORG_B);
 
     // O dono consegue revogar.
-    expect(await revokeApiKey(ORG_B, b.key.id)).toBe(true);
+    expect(
+      await requestContext.run({ tenantId: ORG_B }, () => revokeApiKey(ORG_B, b.key.id)),
+    ).toBe(true);
     const afterRevoke = await requestContext.run({ bypassRls: true }, () =>
       verifyApiKey(b.rawKey),
     );
@@ -134,12 +144,14 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
   });
 
   it('RLS: dentro do contexto do tenant A, findMany cru não enxerga chaves de B', async () => {
-    const b = await createApiKey({
-      organizationId: ORG_B,
-      createdByUserId: userBId,
-      name: 'key-b-rls',
-      scopes: [],
-    });
+    const b = await requestContext.run({ tenantId: ORG_B }, () =>
+      createApiKey({
+        organizationId: ORG_B,
+        createdByUserId: userBId,
+        name: 'key-b-rls',
+        scopes: [],
+      }),
+    );
 
     const rowsA = await requestContext.run({ tenantId: ORG_A }, () =>
       prisma.aPIKey.findMany({ where: { organizationId: ORG_A } }),
@@ -155,12 +167,14 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
   });
 
   it('verifyApiKey retorna o organizationId REAL gravado — credencial não escolhe tenant', async () => {
-    const a = await createApiKey({
-      organizationId: ORG_A,
-      createdByUserId: userAId,
-      name: 'key-a-verify',
-      scopes: ['export'],
-    });
+    const a = await requestContext.run({ tenantId: ORG_A }, () =>
+      createApiKey({
+        organizationId: ORG_A,
+        createdByUserId: userAId,
+        name: 'key-a-verify',
+        scopes: ['export'],
+      }),
+    );
 
     const verified = await requestContext.run({ bypassRls: true }, () =>
       verifyApiKey(a.rawKey),
@@ -171,12 +185,14 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
 
     // Chave de B verificada "no contexto de A" continua devolvendo org B —
     // o tenant efetivo vem do banco, nunca do caller.
-    const b = await createApiKey({
-      organizationId: ORG_B,
-      createdByUserId: userBId,
-      name: 'key-b-verify',
-      scopes: [],
-    });
+    const b = await requestContext.run({ tenantId: ORG_B }, () =>
+      createApiKey({
+        organizationId: ORG_B,
+        createdByUserId: userBId,
+        name: 'key-b-verify',
+        scopes: [],
+      }),
+    );
     const verifiedB = await requestContext.run({ bypassRls: true }, () =>
       verifyApiKey(b.rawKey),
     );
@@ -184,18 +200,22 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
   });
 
   it('chave expirada e revogada falham na verificação (mesmo com hash correto)', async () => {
-    const expired = await createApiKey({
-      organizationId: ORG_A,
-      createdByUserId: userAId,
-      name: 'key-expirada',
-      scopes: [],
-      expiresInDays: -1, // forçado direto no banco abaixo
-    });
+    const expired = await requestContext.run({ tenantId: ORG_A }, () =>
+      createApiKey({
+        organizationId: ORG_A,
+        createdByUserId: userAId,
+        name: 'key-expirada',
+        scopes: [],
+        expiresInDays: -1, // forçado direto no banco abaixo
+      }),
+    );
     // expiresInDays<=0 não expira pelo service — força expiresAt no passado via prisma.
-    await prisma.aPIKey.update({
-      where: { id: expired.key.id },
-      data: { expiresAt: new Date(Date.now() - 1000) },
-    });
+    await requestContext.run({ tenantId: ORG_A }, () =>
+      prisma.aPIKey.update({
+        where: { id: expired.key.id },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      }),
+    );
     const vExpired = await requestContext.run({ bypassRls: true }, () =>
       verifyApiKey(expired.rawKey),
     );
@@ -203,22 +223,28 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
   });
 
   it('integridade: keyHash @unique rejeita duplicata no banco (P2002)', async () => {
-    const a = await createApiKey({
-      organizationId: ORG_A,
-      createdByUserId: userAId,
-      name: 'key-unique',
-      scopes: [],
-    });
-    const row = await prisma.aPIKey.findUniqueOrThrow({ where: { id: a.key.id } });
-    await expect(
-      prisma.aPIKey.create({
-        data: {
-          organizationId: ORG_B,
-          keyHash: row.keyHash, // MESMO hash em outro tenant → violação de unique global
-          name: 'dup',
-          scopes: [],
-        },
+    const a = await requestContext.run({ tenantId: ORG_A }, () =>
+      createApiKey({
+        organizationId: ORG_A,
+        createdByUserId: userAId,
+        name: 'key-unique',
+        scopes: [],
       }),
-    ).rejects.toThrow();
+    );
+    const row = await requestContext.run({ tenantId: ORG_A }, () =>
+      prisma.aPIKey.findUniqueOrThrow({ where: { id: a.key.id } }),
+    );
+    await expect(
+      requestContext.run({ tenantId: ORG_B }, () =>
+        prisma.aPIKey.create({
+          data: {
+            organizationId: ORG_B,
+            keyHash: row.keyHash, // MESMO hash em outro tenant → violação de unique global
+            name: 'dup',
+            scopes: [],
+          },
+        }),
+      ),
+    ).rejects.toThrow(/Unique constraint|P2002/i);
   });
 });

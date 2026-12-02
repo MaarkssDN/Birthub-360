@@ -6,6 +6,7 @@
 // a verificação por escopo é feita no middleware que consumir a chave.
 
 import { createHash, randomBytes } from 'node:crypto';
+import { requestContext } from '../../lib/async-context.js';
 import { prisma } from '../../lib/prisma.js';
 
 const KEY_PREFIX = 'bhk_';
@@ -110,8 +111,10 @@ export async function verifyApiKey(rawKey: string): Promise<VerifiedApiKey | nul
   // fire-and-forget com throttle simples (só grava se >5min desde a última).
   const stale = !row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 5 * 60 * 1000;
   if (stale) {
-    prisma.aPIKey
-      .update({ where: { id: row.id }, data: { lastUsedAt: new Date() } })
+    requestContext
+      .run({ tenantId: row.organizationId }, () =>
+        prisma.aPIKey.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } }),
+      )
       .catch(() => undefined);
   }
 
