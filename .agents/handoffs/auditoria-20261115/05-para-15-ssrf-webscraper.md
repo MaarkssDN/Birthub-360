@@ -2,6 +2,7 @@ De: Agente 05
 Para: Agente 15
 Onda: auditoria-20261115
 Status: resolvido — reconciliado 2026-11-28 (T04): correção SSRF/`safeFetch` auditada e APROVADA por revisão independente (`.agents/reviews/24-review-pr401-agente05-aud1-ssrf.md`, APROVADO para HEAD de `agente/05-aud1-ssrf`)
+Status: em-andamento
 Prioridade: bloqueador
 Bloqueador-ref: DEM-20261115-001
 Sprint destino: alto

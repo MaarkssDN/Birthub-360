@@ -4,6 +4,7 @@
 - **Para:** 11 — Pietro (`prisma/schema.prisma`), 12 — Vera (`prisma/migrations/**`), cc: 00 — Astra (aprovação humana)
 - **Onda / Branch:** Onda 3 · `agente/10-data-interceptors-onda3` · DEM-20261123-001
 - **Status:** RESOLVIDO — reconciliado 2026-11-28 (T04): decisão de schema tomada (Opção A endossada por Mara) e aplicada — `deletedBy`/`deleteReason` presentes em `prisma/schema.prisma` e migration `20261124120000_add_deletedby_deletereason_4_models` mergeada em origin/main; parecer Silas APROVADO `09-dem-20261123-squad10-11-12-deletedby`
+- **Status:** RESOLVIDO no código (mitigação) — decisão de schema PENDENTE (melhoria, não bloqueador)
 - **Origem:** handoffs do Agente 20 em `.agents/handoffs/onda-3/` (`20-para-11-12-modelos-auditaveis-sem-deletedby.md`) — replicado aqui porque aqueles arquivos ainda não estavam integrados na baseline.
 
 ---

@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar.js';
 import { AppTopbar } from './AppTopbar.js';
 import { OfflineBanner } from './OfflineBanner.js';
+import { SkipLink } from '../a11y/index.js';
 import { DataFlowLines } from '../ui/DataFlowLines.js';
 import { VoiceCommandWidget } from '../ui/VoiceCommandWidget.js';
 import { ModuleAgentWidget } from '../ui/ModuleAgentWidget.js';
@@ -16,6 +17,8 @@ import { deriveActiveTabFromPath } from './settingsPillarNav.js';
 import type { TabType } from './tabMeta.js';
 import { getActiveModuleId } from './moduleRegistry.js';
 import { getModuleTheme } from './moduleThemes.js';
+import { SidebarV2 } from './v2/SidebarV2.js';
+import { isDesignV2Enabled, DESIGN_V2_FLAGS } from '../../config/feature-flags.js';
 
 interface MainLayoutProps {
   children: ReactNode;
@@ -33,6 +36,9 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
   const activeTab = activeTabProp ?? deriveActiveTabFromPath(pathname);
   const activeModuleId = getActiveModuleId(pathname);
   const activeModuleTheme = getModuleTheme(activeModuleId);
+  // design.newNavigation (Agente 31, Onda ONDA-DESIGN-PREMIUM): chrome premium
+  // da navegação. Flag off → Sidebar v1 intacta (rollback instantâneo).
+  const navigationV2 = isDesignV2Enabled(DESIGN_V2_FLAGS.NEW_NAVIGATION);
   const domainAccent =
     /forecast|revenue|dashboard|analytics|pipeline|performance|metas|predictability/.test(activeTab)
       ? 'gold'
@@ -48,11 +54,16 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
 
   return (
     <div className="relative flex flex-col h-screen h-[100dvh] w-full overflow-hidden bg-bg font-sans text-ink antialiased selection:bg-brand selection:text-on-brand">
+      <SkipLink />
       <OfflineBanner />
 
       <div className="relative flex flex-1 min-h-0 w-full overflow-hidden">
         {/* Sidebar Desktop gerencia o proprio fixed e collapse */}
-        <Sidebar activeTab={activeTab as TabType} />
+        {navigationV2 ? (
+          <SidebarV2 activeTab={activeTab as TabType} />
+        ) : (
+          <Sidebar activeTab={activeTab as TabType} />
+        )}
 
         {/* Drawer Mobile Desacoplado */}
         <MobileNavDrawer
@@ -65,8 +76,14 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
         <div className="flex flex-1 flex-col min-w-0 h-full overflow-hidden">
           <AppTopbar onOpenMobileNav={toggleMobileNav} activeTab={activeTab as TabType} />
 
+          {/* id="main-content" + tabIndex={-1}: alvo do SkipLink (WCAG 2.4.1) entregue pelo
+              Agente 34 em src/components/a11y/SkipLink.tsx (branch agente/34-accessibility-onda3,
+              pendente de merge). Declarativo aqui para que, após o merge, o componente funcione
+              sem nova alteração neste arquivo — ver handoff 31→00 sobre ordem de integração. */}
           <main
-            className="relative flex-1 overflow-y-auto"
+            id="main-content"
+            tabIndex={-1}
+            className="relative flex-1 overflow-y-auto outline-none"
             data-module={activeModuleId}
             data-accent={domainAccent}
             data-page-accent={domainAccent}

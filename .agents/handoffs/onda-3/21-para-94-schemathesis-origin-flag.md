@@ -5,6 +5,7 @@ De: 21 — Zara (Contratos de API, OpenAPI e Schemathesis Zod)
 Para: 94 — Tess (CI/CD e Operações Git/Deploy) — cc: 08 — Dora (QA e Release)
 Onda: 3 (demanda DEM-20261123-001, missão ONDA3-21-API-CONTRACTS)
 Status: resolvido — reconciliado 2026-11-28 (T04): causa-raiz sanada em origin/main — `API_BASE_URL=http://127.0.0.1:3000/api` em `.github/workflows/api-schema-fuzz.yml` (requests agora sob `/api`); fix `--origin` do Agente 94 (`767f856aa`) APROVADO por Silas (`09-dem-20261123-rodada3-31-94-22-43-77`)
+Status: aberto
 Prioridade: alta (Schemathesis é check visível na main e está 100% vermelho)
 Bloqueador-ref: DEM-20261123-001 ("Schemathesis em falha" nos required checks)
 ```

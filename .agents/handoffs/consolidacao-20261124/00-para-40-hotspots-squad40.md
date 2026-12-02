@@ -2,6 +2,7 @@ De: 00 — Astra
 Para: 40 — Ravi (Coordenador Squad 40)
 Onda: Consolidação DEM-20261123-001 (pós-Onda 3)
 Status: em-andamento — reconciliado 2026-11-28 (T04): itens entregues, MAS não integrados em origin/main e sem parecer do Agente 09 (ver `.agents/ESTADO_ATUAL.md` C-05; `leads.routes.ts`/`LeadDetailDrawer.tsx` ainda >1000 linhas em main — exceções vigentes até 30/11)
+Status: aberto
 Prioridade: bloqueador (vencimento 30/11/2026; checkpoint 29/11 21h BRT)
 Bloqueador-ref: AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md §2 itens 5, 10
 Sprint destino: Onda 4 / ciclo imediato

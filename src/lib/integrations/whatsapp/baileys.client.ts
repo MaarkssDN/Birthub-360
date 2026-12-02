@@ -30,14 +30,12 @@ export function calculateAntiBanDelay(
 
 export class WhatsAppAntiBanThrottler {
   private organizationRecords = new Map<string, AntiBanThrottleRecord>();
-  /**
-   * Cadeia de promessas por organização (ONDA-022/P1-01): sem ela, duas chamadas concorrentes
-   * para a MESMA org liam "sem registro anterior" ao mesmo tempo, dormiam o mesmo delay e
-   * disparavam juntas — o throttler existia mas não serializava nada de verdade. Cada
-   * `throttle()` espera a anterior da mesma org terminar antes de medir/aplicar o delay,
-   * garantindo no mínimo `plannedDelay` entre disparos sucessivos por organização.
-   */
-  private chains = new Map<string, Promise<void>>();
+  // Fila por organização: o worker de comandos roda com concurrency > 1 (BullMQ), então duas
+  // chamadas `throttle()` para a MESMA org podem chegar em paralelo. Sem serialização, ambas
+  // leem o mesmo `lastDispatchedAt` e nenhuma dorme — o anti-ban seria contornado exatamente no
+  // cenário de rajada que ele existe para prevenir. Cada org tem sua própria cadeia de promises;
+  // orgs diferentes continuam paralelas entre si.
+  private organizationChains = new Map<string, Promise<unknown>>();
 
   /**
    * Pausa a execução com o delay especificado.
@@ -46,7 +44,29 @@ export class WhatsAppAntiBanThrottler {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  private async applyThrottle(organizationId: string, customDelayMs?: number): Promise<number> {
+  /**
+   * Aplica throttling com jitter humanizado antes do próximo disparo para a organização especificada.
+   * Retorna os milissegundos esperados.
+   */
+  public throttle(organizationId: string, customDelayMs?: number): Promise<number> {
+    const previous = this.organizationChains.get(organizationId) ?? Promise.resolve();
+    const run = previous.then(() => this.throttleSerialized(organizationId, customDelayMs));
+    // A cauda da cadeia nunca rejeita: uma falha inesperada numa chamada não pode travar as
+    // próximas (o erro continua propagando para quem chamou `throttle`).
+    this.organizationChains.set(
+      organizationId,
+      run.then(
+        () => undefined,
+        () => undefined,
+      ),
+    );
+    return run;
+  }
+
+  private async throttleSerialized(
+    organizationId: string,
+    customDelayMs?: number,
+  ): Promise<number> {
     const record = this.organizationRecords.get(organizationId);
     const now = Date.now();
     const plannedDelay = customDelayMs ?? calculateAntiBanDelay();
@@ -78,32 +98,6 @@ export class WhatsAppAntiBanThrottler {
     return plannedDelay;
   }
 
-  /**
-   * Aplica throttling com jitter humanizado antes do próximo disparo para a organização especificada.
-   * Retorna os milissegundos esperados. Chamadas concorrentes da mesma organização são
-   * serializadas pela cadeia interna — a segunda só mede o intervalo depois que a primeira
-   * gravou seu `lastDispatchedAt`.
-   */
-  public async throttle(organizationId: string, customDelayMs?: number): Promise<number> {
-    const previous = this.chains.get(organizationId) ?? Promise.resolve();
-    const run = previous.then(() => this.applyThrottle(organizationId, customDelayMs));
-    const tail = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    this.chains.set(organizationId, tail);
-    try {
-      return await run;
-    } finally {
-      // Limpa a entrada quando esta era a cauda da cadeia — evita crescimento do Map com
-      // organizações que nunca mais enviam. Se outra chamada já se encadeou depois desta,
-      // `chains.get` aponta para a nova cauda e a entrada é preservada.
-      if (this.chains.get(organizationId) === tail) {
-        this.chains.delete(organizationId);
-      }
-    }
-  }
-
   public getRecord(organizationId: string): AntiBanThrottleRecord | undefined {
     return this.organizationRecords.get(organizationId);
   }
@@ -111,10 +105,8 @@ export class WhatsAppAntiBanThrottler {
   public reset(organizationId?: string): void {
     if (organizationId) {
       this.organizationRecords.delete(organizationId);
-      this.chains.delete(organizationId);
     } else {
       this.organizationRecords.clear();
-      this.chains.clear();
     }
   }
 }

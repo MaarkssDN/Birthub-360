@@ -1,9 +1,24 @@
 import { randomUUID } from 'node:crypto';
 import { Queue } from 'bullmq';
-import type { SendWhatsAppMessageContext } from '../../features/integrations/whatsapp/whatsapp.service.js';
 import { logger } from '../logger.js';
 import { registerQueueForMetrics } from './metrics.js';
 import { connection, queuesEnabled } from './redis.js';
+
+export interface SendWhatsAppMessageContext {
+  leadId?: string | null;
+  email?: string | null;
+  skipOptOutCheck?: boolean;
+  fromWorker?: boolean;
+  /**
+   * ONDA-022/P1-01b (PEND-116, compliance de canal): quando `true` E `leadId` está presente,
+   * o envio é bloqueado fora da janela comercial do DESTINATÁRIO (09:00–18:00 seg–sex no fuso
+   * resolvido por `Lead.customFields.timezone` → UF da `Company` → fallback SP — ver
+   * `cadence/domain/businessWindow.ts`). É opt-in por chamada: quem liga a flag é o caller
+   * automatizado (cadência, follow-up diário). O contexto inteiro é propagado pela fila, então a
+   * trava é reavaliada no momento REAL do disparo, não no enqueue.
+   */
+  enforceBusinessWindow?: boolean;
+}
 
 export const WHATSAPP_COMMAND_QUEUE_NAME = 'whatsapp-command';
 export const WHATSAPP_DLQ_QUEUE_NAME = 'whatsapp-messages-dlq';

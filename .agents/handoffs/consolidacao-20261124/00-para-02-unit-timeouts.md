@@ -2,6 +2,7 @@ De: 00 — Astra
 Para: 02 — Bento (Test Harness)
 Onda: Consolidação DEM-20261123-001 (pós-Onda 3)
 Status: resolvido
+Status: aberto
 Prioridade: alto
 Bloqueador-ref: flakes unitários observados na suíte completa Onda 2
 Sprint destino: ciclo imediato

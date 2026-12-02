@@ -4,6 +4,7 @@
 - Para: 30 — Produto, UX, Design System e Marca (coordenador da squad; execução pelo dono de `src/components/layout/**`)
 - Onda: 3
 - Status: resolvido — reconciliado 2026-11-28 (T04): SkipLink adotado no MainLayout e mergeado em origin/main (`MainLayout.tsx` renderiza `<SkipLink />` + `id="main-content"`); pendências de outros paths sem owner seguem em `34-para-30-a11y-paths-sem-owner.md`
+- Status: aberto
 - Prioridade: alto
 - Bloqueador-ref: —
 - Sprint destino: Onda 3

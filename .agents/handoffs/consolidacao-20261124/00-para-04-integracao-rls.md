@@ -2,6 +2,7 @@ De: 00 — Astra
 Para: 04 — Téo (Testes de Integração e Contratos)
 Onda: Consolidação DEM-20261123-001 (pós-Onda 3)
 Status: em-andamento (diagnóstico concluído; execução do gate depende de ambiente autorizado/CI — ver Resolução)
+Status: aberto
 Prioridade: bloqueador para RELEASE_APPROVED (não para integração local)
 Bloqueador-ref: gates de integração/RLS não executados na Onda 2 e Onda 3
 Sprint destino: ciclo imediato

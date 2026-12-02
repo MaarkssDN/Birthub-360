@@ -4,6 +4,7 @@
 - **Destinatários:** 11 — Pietro (`prisma/schema.prisma`), 10 — Mara (Coordenador de Dados; provável dono de `src/lib/prisma*.ts`), cc 00 — Astra
 - **Onda / Branch:** Onda 3 · `agente/20-core-backend-onda3` · baseline `32d07c375`
 - **Status:** RESOLVIDO — reconciliado 2026-11-28 (T04): `TimelineEvent` incluído em `AUDITABLE_MODELS` (`src/lib/prisma-interceptors.ts` ~linha 190 em origin/main, com nota citando este handoff 20→11/10) e soft delete (`deletedAt`/`deletedBy`) presente no model
+- **Status:** ABERTO — correção fora do ownership do Agente 20 (`src/api/index.ts`, `src/api/router.ts` — ver handoff separado sobre ownership inexistente)
 - **Origem:** investigação ONDA3-20-CORE-BACKEND das falhas de domínio `isAuditableModel`/`deleteReason` registradas na matriz de ownership da Onda 3
 
 ---

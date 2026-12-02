@@ -5,6 +5,7 @@
 - **Origem:** `.agents/handoffs/squad-10/10-para-11-12-proposta-deletedby-deletereason.md` (Opção A)
 - **Onda / Branch:** DEM-20261123-001 · `agente/12-deletedby-migration-s10` (base `coord/squad-10` @ `4f41ee3b5`) · worktree `C:/Github/Birthub-360-worktrees/squads/squad-10/wt-12`
 - **Status:** RESOLVIDO — reconciliado 2026-11-28 (T04): migration criada/validada e schema atualizado; pacote completo (11+12) APROVADO por Silas (`09-dem-20261123-squad10-11-12-deletedby`) e presente em origin/main
+- **Status:** MIGRATION CRIADA E VALIDADA — **aguardando edição do schema pelo 11 e decisão humana final**
 
 ---
 

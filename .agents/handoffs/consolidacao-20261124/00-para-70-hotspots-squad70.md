@@ -2,6 +2,7 @@ De: 00 — Astra
 Para: 70 — Orion (Coordenador Squad 70)
 Onda: Consolidação DEM-20261123-001 (pós-Onda 3)
 Status: em-andamento — reconciliado 2026-11-28 (T04): refatoração concluída, MAS sem auditoria independente (Agente 09) e sem integração em origin/main (ver `.agents/ESTADO_ATUAL.md` C-05)
+Status: aberto
 Prioridade: bloqueador (vencimento 30/11/2026; checkpoint 29/11 21h BRT)
 Bloqueador-ref: AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md §2 itens 7, 8
 Sprint destino: Onda 4 / ciclo imediato

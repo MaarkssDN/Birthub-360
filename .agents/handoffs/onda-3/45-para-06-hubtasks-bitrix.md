@@ -2,6 +2,7 @@ De: 45 — Otto (Tarefas, Agendas e Atividades)
 Para: 06 — Integrações e Bitrix
 Onda: 3
 Status: resolvido — reconciliado 2026-11-28 (T04): mesmo defeito de authz hub-tasks resolvido pelo Agente 50 (`5a1e85605`, APROVADO `parecer-50-hubtasks-authz-5a1e85605`); delegação 43→50/45→06 formalizada nos handoffs
+Status: aberto
 Prioridade: alto
 Bloqueador-ref: ONDA3-45-CRM-AGENDA
 Sprint destino: onda-3

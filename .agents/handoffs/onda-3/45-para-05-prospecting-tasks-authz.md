@@ -2,6 +2,7 @@ De: 45 — Otto (Tarefas, Agendas e Atividades)
 Para: 05 — Prospecção
 Onda: 3
 Status: resolvido — reconciliado 2026-11-28 (T04): authz/IDOR de tasks do prospecting corrigido pelo Agente 43 (`2fc7570d0`, APROVADO `09-dem-20261123-slot43-2fc7570d0`, que cita explicitamente os handoffs 45→05 e 22→43)
+Status: aberto
 Prioridade: alto
 Bloqueador-ref: ONDA3-45-CRM-AGENDA
 Sprint destino: onda-3

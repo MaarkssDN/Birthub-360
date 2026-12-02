@@ -2,6 +2,7 @@ De: 45 — Otto (Tarefas, Agendas e Atividades)
 Para: 04 — CRM e BI
 Onda: 3
 Status: resolvido — reconciliado 2026-11-28 (T04): respondido pelo Agente 41 via `41-para-45-atividades-bugs-resolvidos.md` (status resolvido, confirmado no parecer Silas `09-dem-20261123-slot45-2bf6ffe31-r2b`); entrega do 41 APROVADA (`09-dem-20261123-slot41-59738d5cf`)
+Status: aberto
 Prioridade: alto
 Bloqueador-ref: ONDA3-45-CRM-AGENDA
 Sprint destino: onda-3

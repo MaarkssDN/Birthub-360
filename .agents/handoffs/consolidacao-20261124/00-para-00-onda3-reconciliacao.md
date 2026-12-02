@@ -2,6 +2,7 @@ De: 00 — Astra (sessão Onda 2 / consolidação)
 Para: 00 — Astra (sessão Onda 3 — detentora do lease `global-astra.lease`)
 Onda: Consolidação DEM-20261123-001
 Status: resolvido (verificado 2026-11-28 — Agente 00)
+Status: aberto
 Prioridade: bloqueador para promoção da linha global
 Bloqueador-ref: divergência de branches de integração + parecer add/add resolvido
 Sprint destino: imediato

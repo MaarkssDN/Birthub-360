@@ -2,6 +2,7 @@ De: 00 — Astra
 Para: 30 — Violeta (Coordenador Squad 30)
 Onda: Consolidação DEM-20261123-001 (pós-Onda 3)
 Status: em-andamento — reconciliado 2026-11-28 (T04): refatoração executada e check:hotspots verde, MAS splits não integrados em origin/main e sem parecer do Agente 09 (ver `.agents/ESTADO_ATUAL.md` C-05, vencimento das exceções Trivy 30/11)
+Status: aberto
 Prioridade: bloqueador (vencimento 30/11/2026; checkpoint 29/11 21h BRT)
 Bloqueador-ref: AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md §2 itens 1, 2, 11
 Sprint destino: Onda 4 / ciclo imediato

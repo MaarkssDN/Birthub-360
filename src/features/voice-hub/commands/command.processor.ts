@@ -33,6 +33,8 @@ export interface VoiceCommandExecutionResult {
   committedAt?: string;
   data?: unknown;
   error?: string;
+  /** true quando o executor é uma simulação — NUNCA confirmado como execução real */
+  simulated?: boolean;
 }
 
 export class VoiceCommandCommitError extends Error {

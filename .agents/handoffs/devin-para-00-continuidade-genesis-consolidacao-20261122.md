@@ -7,6 +7,7 @@
 **Data:** 2026-11-22
 
 **Status:** Obsoleto (sessão encerrada 2026-11-22) — reconciliado 2026-11-28 (T04): consolidação foi executada em rodada posterior (`.agents/handoffs/consolidacao-20261124/`); homologação/ratificação pendentes constam em `.agents/ESTADO_ATUAL.md` C-02/C-09
+**Status:** Parcial — consolidação executada, auditada e publicada; Draft PR e homologação pendentes de deliberação humana.
 
 ### 1. Missão
 

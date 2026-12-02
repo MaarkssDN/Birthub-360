@@ -2,6 +2,7 @@ De: 00 — Astra
 Para: 99 — Vito (AppSec), sob coordenação de 90 — Hélio
 Onda: Consolidação DEM-20261123-001 (pós-Onda 3)
 Status: resolvido (revalidado em 2026-11-24 — ver ## Resolução)
+Status: aberto
 Prioridade: bloqueador (vencimento 30/11/2026)
 Bloqueador-ref: AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md §3-4
 Sprint destino: ciclo imediato

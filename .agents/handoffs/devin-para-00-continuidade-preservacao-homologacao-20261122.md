@@ -7,6 +7,7 @@
 **Data:** 2026-11-22
 
 **Status:** Em-andamento — reconciliado 2026-11-28 (T04): homologação permanece bloqueada (auditor realmente independente + reparo de integridade do repo local); bloqueio correlato ativo em `.agents/ESTADO_ATUAL.md` C-02/C-09 (AGUARDANDO_HOMOLOGACAO)
+**Status:** PARCIAL — entregas documentais completas; homologação bloqueada por auditoria independente e reparo de integridade do repo local
 
 ### 1. Missão
 

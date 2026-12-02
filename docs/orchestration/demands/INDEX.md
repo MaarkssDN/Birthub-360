@@ -15,6 +15,8 @@
 | DEM-20261114-006 | Backlog de Ondas — Onda 5 (UX states/i18n/onboarding + contraste + API contracts) + TAREFA-SANEAMENTO-011 | 00 → 02/03/18/14 | EM_ANDAMENTO (integração `origin/integracao/onda-5` mergeada em main via `b975fb74c7`; escopo sobreposto a DEM-20261116-001 — ver nota) | 2026-11-28 |
 
 | DEM-20261116-001 | Backlog Ondas — Onda 5 backlog (UX/forms/a11y/API) | 00 → 02/03/18 | EM_ANDAMENTO (integração `origin/integracao/backlog-onda-5` mergeada em main via `f0824e5260`; **duplicata de escopo de DEM-20261114-006** — MEL-33..40 — ver nota) | 2026-11-28 |
+| DEM-20261114-007 | Backlog de Ondas — Onda 6 (APIs, filas, resiliência — MEL-41..48) | 00 → 16/06/18/14/08 | EM_ANDAMENTO | 2026-11-15 |
+| DEM-20261116-001 | Backlog Ondas — Onda 5 backlog (UX/forms/a11y/API) | 00 → 02/03/18 | EM_ANDAMENTO | 2026-11-16 |
 | DEM-20261118-001 | Etapa 0 do Plano de Saneamento — Reconciliação PRs × Achados | 00 | CONCLUÍDA | 2026-11-20 |
 | DEM-20261114-007 | Backlog de Ondas — Onda 6 (APIs, Filas e Resiliência — MEL-41..48) | 00 → 16/06/18/14/08 | EM_ANDAMENTO | 2026-11-28 |
 | DEM-20261123-001 | Retomada global, Fase Zero e bloqueadores P0 | 00 (+94/99/03/09) | EM_VALIDAÇÃO (release NO-GO; nada publicado) | 2026-11-28 |
