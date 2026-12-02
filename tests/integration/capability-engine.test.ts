@@ -77,8 +77,8 @@ describe('Capability & Permission Engine (PROMPT 3 + hardening PROMPT 3B)', () =
 
   describe('seed idempotente', () => {
     it('reexecutar o seed do Capability Engine não duplica nada', async () => {
-      // Timeout maior: o seed grava ~1000 grants sequencialmente (927 AgentCapabilityGrant + 113
-      // RoleCapabilityGrant) — rodar 2x dentro de um mesmo teste passa do timeout default (5s).
+      // Timeout maior: o seed grava ~2170 grants sequencialmente (2053 AgentCapabilityGrant + 116
+      // RoleCapabilityGrant) — rodar 2x dentro de um mesmo teste leva ~65-75s e passa de 60s.
       const before = await prisma.capabilityDefinition.count({
         where: { code: { in: CAPABILITY_CODES } },
       });
@@ -105,7 +105,7 @@ describe('Capability & Permission Engine (PROMPT 3 + hardening PROMPT 3B)', () =
       expect(after).toBe(before);
       expect(afterAgentGrants).toBe(beforeAgentGrants);
       expect(afterRoleGrants).toBe(beforeRoleGrants);
-    }, 60000);
+    }, 180_000);
 
     it('não existem dois CapabilityDefinition com o mesmo code (no schema duplication)', async () => {
       const rows = await prisma.capabilityDefinition.findMany({
