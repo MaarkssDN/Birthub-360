@@ -127,7 +127,9 @@ export function AIPendingActions() {
 
   const fetchFailedActions = useCallback(async () => {
     try {
-      const response = await api.get<{ actions: PendingAction[] }>('/api/intelligence/pending/failed');
+      const response = await api.get<{ actions: PendingAction[] }>(
+        '/api/intelligence/pending/failed',
+      );
       setFailedActions(response.actions || []);
     } catch (error: any) {
       clientLogger.error({ err: error }, 'Error fetching failed AI actions');
@@ -293,7 +295,8 @@ export function AIPendingActions() {
           Ações aprovadas com falha na execução ({failedActions.length})
         </h3>
         <p className="text-xs text-ink-2">
-          Ações já aprovadas que falharam por erro transitório — reexecute após corrigir a integração.
+          Ações já aprovadas que falharam por erro transitório — reexecute após corrigir a
+          integração.
         </p>
       </div>
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">

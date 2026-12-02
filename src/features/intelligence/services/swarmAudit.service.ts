@@ -8,7 +8,9 @@ export class SwarmAuditUnavailableError extends Error {
   public readonly code = 'AUDIT_UNAVAILABLE';
   public readonly statusCode = 503;
 
-  constructor(message = 'Auditoria do enxame indisponível: tabela SwarmAuditLog não provisionada.') {
+  constructor(
+    message = 'Auditoria do enxame indisponível: tabela SwarmAuditLog não provisionada.',
+  ) {
     super(message);
     this.name = 'SwarmAuditUnavailableError';
   }

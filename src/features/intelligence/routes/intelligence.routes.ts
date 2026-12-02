@@ -606,7 +606,9 @@ router.post(
       const db = authRequest.db || prisma;
       const result = await retryPendingAction(db, authRequest.user.organizationId, id);
       if (!result) {
-        res.status(404).json({ success: false, error: 'Ação aprovada elegível para retry não encontrada.' });
+        res
+          .status(404)
+          .json({ success: false, error: 'Ação aprovada elegível para retry não encontrada.' });
         return;
       }
       res.json({ success: true, data: { action: result.action, execution: result.execution } });
