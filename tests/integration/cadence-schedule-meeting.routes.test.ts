@@ -101,7 +101,8 @@ describe('POST /api/cadence/leads/:leadId/schedule-meeting (Postgres real)', () 
 
     expect(res.status).toBe(201);
     expect(res.body.data.scheduled).toBe(true);
-    expect(res.body.data.googleEventId).toMatch(/^fallback-event-/);
+    // ONDA-021 P0-03: sem Google conectado não há evento real — googleEventId é null, nunca fabricado.
+    expect(res.body.data.googleEventId).toBeNull();
     expect(res.body.data.noteId).toBeTruthy();
 
     const event = await asOrg(ORG, () =>

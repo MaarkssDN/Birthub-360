@@ -544,7 +544,8 @@ publicBookingRouter.post(
                 organizationId: link.organizationId,
                 leadId: activeRun.leadId,
                 cadenceRunId: activeRun.id,
-                googleEventId: googleEventId ?? `booking-${activity.id}`,
+                // ONDA-021 P0-03: sem evento real no Google, grava null — nunca um ID fabricado.
+                googleEventId: googleEventId ?? null,
                 meetUrl,
                 iCalUID,
                 confirmationEvidenceType: 'LeadSchedulingLinkClick',
