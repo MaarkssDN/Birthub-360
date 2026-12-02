@@ -118,10 +118,12 @@ async function deleteOrganizationsAsOwner(args?: {
       'AccountSignal',
       'DecisionMaker',
       'IntelligenceEvidence',
-      'AccountScore',
+      // AccountRecommendation referencia AccountScore (ON DELETE RESTRICT) — precisa sair antes.
       'AccountRecommendation',
+      'AccountScore',
       'EconomicRelationship',
       'AccountIntelligenceSnapshot',
+      'CadenceRun',
       'AIGuardrailEvent',
       'AgentExecution',
       'AgentMemoryRecord',
@@ -147,23 +149,21 @@ async function deleteOrganizationsAsOwner(args?: {
     for (const orgId of targetIds) {
       // Seta a flag LGPD oficial (ADR-006 / migration 20261021000000) para permitir DELETE na cadeia desta org
       await client.query(`SELECT set_config('app.lgpd_chain_retention_org', $1, false)`, [orgId]);
-      await client.query(`DELETE FROM "ConsentAuditRecord" WHERE "organizationId" = $1`, [orgId]).catch(() => {});
-      await client.query(`DELETE FROM "ConsentAuditChainHead" WHERE "organizationId" = $1`, [orgId]).catch(() => {});
+      await client.query(`DELETE FROM "ConsentAuditRecord" WHERE "organizationId" = $1`, [orgId]);
+      await client.query(`DELETE FROM "ConsentAuditChainHead" WHERE "organizationId" = $1`, [orgId]);
       for (const table of RESTRICT_FK_TABLES) {
-        await client.query(`DELETE FROM "${table}" WHERE "organizationId" = $1`, [orgId]).catch(() => {});
+        await client.query(`DELETE FROM "${table}" WHERE "organizationId" = $1`, [orgId]);
       }
       // Activity.organizationId e Activity/TimelineEvent.leadId são ON DELETE RESTRICT
       // (schema.prisma): a cascata Organization→Lead não consegue removê-los e o DELETE
       // final falha com FK violation (23503). TimelineEvent não tem organizationId —
       // resolve via leadId dos Leads do tenant.
-      await client
-        .query(
-          `DELETE FROM "TimelineEvent" WHERE "leadId" IN (SELECT id FROM "Lead" WHERE "organizationId" = $1)`,
-          [orgId],
-        )
-        .catch(() => {});
-      await client.query(`DELETE FROM "Activity" WHERE "organizationId" = $1`, [orgId]).catch(() => {});
-      await client.query(`DELETE FROM "user" WHERE "organizationId" = $1`, [orgId]).catch(() => {});
+      await client.query(
+        `DELETE FROM "TimelineEvent" WHERE "leadId" IN (SELECT id FROM "Lead" WHERE "organizationId" = $1)`,
+        [orgId],
+      );
+      await client.query(`DELETE FROM "Activity" WHERE "organizationId" = $1`, [orgId]);
+      await client.query(`DELETE FROM "user" WHERE "organizationId" = $1`, [orgId]);
     }
 
     const deleted = await client.query('DELETE FROM "Organization" WHERE id = ANY($1::text[])', [targetIds]);

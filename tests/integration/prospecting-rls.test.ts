@@ -67,7 +67,7 @@ const hardDeleteOrgData = async (organizationId: string) => {
     await tx.$executeRaw`DELETE FROM "TimelineEvent" WHERE "leadId" IN (SELECT id FROM "Lead" WHERE "organizationId" = ${organizationId})`;
     await tx.$executeRaw`DELETE FROM "BitrixSyncLog" WHERE "organizationId" = ${organizationId}`;
     await tx.$executeRaw`DELETE FROM "Activity" WHERE "organizationId" = ${organizationId}`;
-    await tx.$executeRaw`DELETE FROM "AuditLog" WHERE "tenantId" = ${organizationId}`;
+    // AuditLog é append-only (trigger bloqueia DELETE, SQLSTATE 42501) e não possui FK para Organization.
     // Note não tem organizationId (só leadId/companyId/contactId, ON DELETE CASCADE) — resolve via pais.
     await tx.$executeRaw`DELETE FROM "Note" WHERE "leadId" IN (SELECT id FROM "Lead" WHERE "organizationId" = ${organizationId}) OR "companyId" IN (SELECT id FROM "Company" WHERE "organizationId" = ${organizationId}) OR "contactId" IN (SELECT id FROM "Contact" WHERE "organizationId" = ${organizationId})`;
     await tx.$executeRaw`DELETE FROM "PublicLeadConsent" WHERE "organizationId" = ${organizationId}`;
@@ -87,6 +87,8 @@ describe('Prospecção — regressão RLS fail-closed (SQL cru fora de withRlsCo
       const exists = await prisma.organization.findUnique({ where: { id } });
       if (!exists) await prisma.organization.create({ data: { id, name } });
     }
+    await hardDeleteOrgData(ORG_A);
+    await hardDeleteOrgData(ORG_B);
   });
 
   afterEach(async () => {
