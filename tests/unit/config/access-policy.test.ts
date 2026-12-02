@@ -25,6 +25,6 @@ describe('access policy', () => {
   });
 
   it('normalizes whitespace and letter casing', () => {
-    expect(normalizeLoginEmail(' Joao.Reis@Birthhub360.com.br ')).toBe('joao.reis@birthhub360.com.br');
+    expect(normalizeLoginEmail(' Sdr@Demo.Birthub360.online ')).toBe('sdr@demo.birthub360.online');
   });
 });
