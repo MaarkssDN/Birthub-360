@@ -58,14 +58,7 @@ export async function fetchDailyPlanItemNotes(
   // abaixo de propósito: 403/404 de autorização precisam propagar, não virar lista vazia
   // silenciosa. entityType também passa pela allowlist (vai direto para crm.timeline.comment.list).
   assertTimelineEntityType(entityType);
-  await assertDailyPlanItemAccess(
-    organizationId,
-    connection.id,
-    webhookUrl,
-    user,
-    itemType,
-    rawId,
-  );
+  await assertDailyPlanItemAccess(organizationId, connection.id, webhookUrl, user, itemType, rawId);
 
   try {
     if (itemType === 'BITRIX_TASK') {
@@ -86,8 +79,7 @@ export async function fetchDailyPlanItemNotes(
     // BITRIX_ACTIVITY / BITRIX_LEAD — timeline do lead/negócio/contato/empresa vinculado.
     // BITRIX_LEAD: o item É o próprio lead — ignora entityType/entityId do cliente (mesmo
     // motivo do write path em addDailyPlanItemNote).
-    const finalEntityType =
-      itemType === 'BITRIX_LEAD' ? 'lead' : entityType || undefined;
+    const finalEntityType = itemType === 'BITRIX_LEAD' ? 'lead' : entityType || undefined;
     const finalEntityId = itemType === 'BITRIX_LEAD' ? rawId : entityId || rawId;
     if (!finalEntityType) return [];
 

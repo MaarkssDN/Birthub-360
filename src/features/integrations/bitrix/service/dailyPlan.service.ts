@@ -902,14 +902,7 @@ export async function addDailyPlanItemNote(
   // Mesma autorização do complete (IDOR intra-portal — ver dailyPlanAuthz.ts): nota/comentário
   // também é mutação, e itemId é enumerável. ADMIN/GESTOR passa direto; demais papéis precisam
   // ser responsável/criador do item no Bitrix.
-  await assertDailyPlanItemAccess(
-    organizationId,
-    connection.id,
-    webhookUrl,
-    user,
-    itemType,
-    rawId,
-  );
+  await assertDailyPlanItemAccess(organizationId, connection.id, webhookUrl, user, itemType, rawId);
 
   if (itemType === 'BITRIX_TASK') {
     await callBitrix(webhookUrl, 'task.commentitem.add', {

@@ -167,15 +167,7 @@ describe('addDailyPlanItemNote — IDOR (notas)', () => {
   it('BITRIX_LEAD legítimo ignora entityType/entityId do cliente — comentário sempre no próprio lead', async () => {
     mockBitrixGet('crm.lead.get', { ID: '12', ASSIGNED_BY_ID: '77' });
 
-    await addDailyPlanItemNote(
-      ORG,
-      USER,
-      'BITRIX_LEAD',
-      'bitrix_lead_12',
-      'nota',
-      'deal',
-      '999',
-    );
+    await addDailyPlanItemNote(ORG, USER, 'BITRIX_LEAD', 'bitrix_lead_12', 'nota', 'deal', '999');
 
     expect(bitrixCalls('crm.timeline.comment.add')).toEqual([
       [
@@ -251,10 +243,7 @@ describe('fetchDailyPlanItemNotes — IDOR de leitura', () => {
   it('BITRIX_TASK de outro responsável → 403 e task.commentitem.getlist não chamado', async () => {
     mockBitrixGet('tasks.task.get', { task: { ID: '555', RESPONSIBLE_ID: '88' } });
 
-    await expectStatus(
-      fetchDailyPlanItemNotes(ORG, USER, 'BITRIX_TASK', 'bitrix_task_555'),
-      403,
-    );
+    await expectStatus(fetchDailyPlanItemNotes(ORG, USER, 'BITRIX_TASK', 'bitrix_task_555'), 403);
 
     expect(bitrixCalls('task.commentitem.getlist')).toHaveLength(0);
   });
@@ -262,11 +251,12 @@ describe('fetchDailyPlanItemNotes — IDOR de leitura', () => {
   it('BITRIX_TASK legítimo → histórico de comentários retornado', async () => {
     mockBitrixGet('tasks.task.get', { task: { ID: '555', RESPONSIBLE_ID: '77' } });
     clientMock.callBitrix.mockImplementation(async (_url: string, m: string) => {
-      if (m === 'tasks.task.get')
-        return { result: { task: { ID: '555', RESPONSIBLE_ID: '77' } } };
+      if (m === 'tasks.task.get') return { result: { task: { ID: '555', RESPONSIBLE_ID: '77' } } };
       if (m === 'task.commentitem.getlist')
         return {
-          result: [{ AUTHOR_NAME: 'Vendedor', POST_MESSAGE: 'ok', POST_DATE: '2026-11-20T10:00:00' }],
+          result: [
+            { AUTHOR_NAME: 'Vendedor', POST_MESSAGE: 'ok', POST_DATE: '2026-11-20T10:00:00' },
+          ],
         };
       return { result: {} };
     });

@@ -191,11 +191,7 @@ export async function assertDailyPlanItemAccess(
   if (itemType === 'LOCAL_ACTIVITY') return;
   if (isDailyPlanManager(user.role)) return;
 
-  const ownBitrixUserId = await resolveDailyPlanBitrixUserId(
-    organizationId,
-    connectionId,
-    user,
-  );
+  const ownBitrixUserId = await resolveDailyPlanBitrixUserId(organizationId, connectionId, user);
   await assertBitrixItemOwnership(webhookUrl, itemType, rawId, ownBitrixUserId);
 }
 
