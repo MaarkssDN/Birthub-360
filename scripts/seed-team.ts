@@ -6,11 +6,11 @@ import type { UserRole } from '@prisma/client';
 
 const ORG_NAME = 'Birth Hub 360';
 // Configurável por ambiente (ADMIN_EMAIL/ADMIN_NAME) porque o e-mail/nome do administrador único
-// muda por deploy — o hardcode anterior ("marcelo.nascimento@birthhub360.com.br") era um resquício da
+// muda por deploy — o hardcode anterior ("admin@demo.birthub360.online") era um resquício da
 // marca antiga (Birth Hub 360) e não correspondia ao usuário real desta instância. Mantém o mesmo
 // default por compatibilidade com deploys já existentes que não definem essas variáveis.
 const DEFAULT_ADMIN_EMAIL = process.env.ADMIN_EMAIL?.trim() || 'marcelo@birthub360.online';
-const DEFAULT_ADMIN_NAME = process.env.ADMIN_NAME?.trim() || 'Marcelo Nascimento';
+const DEFAULT_ADMIN_NAME = process.env.ADMIN_NAME?.trim() || 'Admin Demo';
 const DEFAULT_ADMIN_ROLE: UserRole = 'ADMIN';
 const MIN_ADMIN_PASSWORD_LENGTH = 16;
 

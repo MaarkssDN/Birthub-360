@@ -47,10 +47,10 @@ interface SeedUserDefinition {
 // sem erro, mas nunca satisfaz nenhuma checagem de RBAC (cai no fallback `?? 0`, mais restrito que
 // VISUALIZADOR). Bug real encontrado aqui: este script gravava 'admin' minúsculo.
 const USERS: SeedUserDefinition[] = [
-    { name: 'Marcelo Nascimento', email: 'marcelo.nascimento@birthhub360.com.br', role: 'ADMIN', passwordEnvVar: 'SEED_PASSWORD_MARCELO' },
-    { name: 'Kaue Oliveira', email: 'kaue.oliveira@birthhub360.com.br', role: 'CLOSER', passwordEnvVar: 'SEED_PASSWORD_KAUE', joinOrganizationOfEmail: 'marcelo.nascimento@birthhub360.com.br' },
-    { name: 'Joao Reis', email: 'joao.reis@birthhub360.com.br', role: 'SDR', passwordEnvVar: 'SEED_PASSWORD_JOAO', joinOrganizationOfEmail: 'marcelo.nascimento@birthhub360.com.br' },
-    { name: 'Marcelo do Nascimento', email: 'marcelo@birthub360.online', role: 'GESTOR', passwordEnvVar: 'SEED_PASSWORD_MARCELO_GESTOR', joinOrganizationOfEmail: 'marcelo.nascimento@birthhub360.com.br' },
+    { name: 'Admin Demo', email: 'admin@demo.birthub360.online', role: 'ADMIN', passwordEnvVar: 'SEED_PASSWORD_DEMO_ADMIN' },
+    { name: 'Closer Demo', email: 'closer@demo.birthub360.online', role: 'CLOSER', passwordEnvVar: 'SEED_PASSWORD_DEMO_CLOSER', joinOrganizationOfEmail: 'admin@demo.birthub360.online' },
+    { name: 'SDR Demo', email: 'sdr@demo.birthub360.online', role: 'SDR', passwordEnvVar: 'SEED_PASSWORD_DEMO_SDR', joinOrganizationOfEmail: 'admin@demo.birthub360.online' },
+    { name: 'Gestor Demo', email: 'gestor@demo.birthub360.online', role: 'GESTOR', passwordEnvVar: 'SEED_PASSWORD_DEMO_GESTOR', joinOrganizationOfEmail: 'admin@demo.birthub360.online' },
 ];
 
 async function seed() {
@@ -78,7 +78,7 @@ async function seed() {
                 // trocada por uma gerada aleatoriamente sem aviso.
                 const explicitPassword = u.passwordEnvVar && process.env[u.passwordEnvVar];
                 if (explicitPassword) {
-                    // Só o NOME da env var é logado (ex.: "SEED_PASSWORD_MARCELO"), nunca
+                    // Só o NOME da env var é logado (ex.: "SEED_PASSWORD_DEMO_ADMIN"), nunca
                     // process.env[u.passwordEnvVar] — a checagem de taint do CodeQL segue
                     // `explicitPassword` (calculada a partir do valor sensível) até este
                     // console.log próximo, mas o valor em si não é interpolado aqui. O valor real

@@ -1,7 +1,7 @@
 Auditor (Agente 09): Silas (Agente 09 — Auditor Independente e Gate Final)
 Runtime da Auditoria (Devin/Claude/etc): Devin (Cognition) — runtime independente do autor
 Agente Avaliado (ID): 11 — Pietro (Schema Prisma e Modelagem, Squad 10) — entrega conjunta com 12 — Vera
-Runtime do Avaliado: Claude Code (commit `MaarkssDN <marcelinhomarkss@gmail.com>`)
+Runtime do Avaliado: Claude Code (commit `MaarkssDN <marcelo@birthub360.online>`)
 Onda/Branch: DEM-20261123-001 / estrutura de Squads — `agente/11-deletedby-schema-s10` e `agente/12-deletedby-migration-s10` (base `coord/squad-10` = `4f41ee3b5`)
 Hash/Commit Auditado: `2e1d342cc039b9328441e347a5b584a76d5233c1` (schema, Agente 11) — parecer conjunto com `9b73f716af4a727dd67d390a5a265f6a62d90e11` (migration, Agente 12) (OBRIGATÓRIO - Qualquer alteração pós estes hashes invalida o review)
 Worktree de auditoria: `C:\Github\Birthub-360-worktrees\dem-20261123-onda3\wt-09-audit-onda3` — branch `agente/09-audit-onda3`
