@@ -298,8 +298,8 @@ importers:
         specifier: ^2.5.0
         version: 2.5.0
       nodemailer:
-        specifier: ^10.2.1
-        version: 10.3.1
+        specifier: ^10.6.1
+        version: 10.6.1
       ollama:
         specifier: ^0.6.4
         version: 0.6.4
@@ -8801,8 +8801,8 @@ packages:
     resolution: {integrity: sha512-x0InOIyzgdk+eyaWaRJFH5snEtiImgBgblZ2CyPrLmqqcuMQkEvcDPHbzqbD8eDsSeJbVOjn+crzyzHaM4D+/A==}
     engines: {node: '>=18'}
 
-  nodemailer@10.3.1:
-    resolution: {integrity: sha512-uF0AFsJC07Y1vdW7p580DKAnh7rAO+4UPSSB3mDCPNDufoiaOebV6JmrzpxB14OjEEEiBsNdYoM2Y+fN8M7BBA==}
+  nodemailer@10.6.1:
+    resolution: {integrity: sha512-d7kfFfS/tR4Aca+SBvRaQ+MXKNv7d2JiRe5TxaRcFT/kYMh4GGPnW9aKksTIEvyEbA7d/7HYWE4YPDEHxzJj/g==}
     engines: {node: '>=20.0.0'}
 
   nopt@8.1.0:
@@ -20022,7 +20022,7 @@ snapshots:
 
   node-releases@2.0.56: {}
 
-  nodemailer@10.3.1: {}
+  nodemailer@10.6.1: {}
 
   nopt@8.1.0:
     dependencies:
