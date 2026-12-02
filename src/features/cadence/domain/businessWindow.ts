@@ -4,4 +4,4 @@ export {
   isWithinCadenceBusinessWindow,
   resolveBusinessTimeZone,
   timeZoneForBrazilianState,
-} from '../../../shared/policies/businessWindow.js';
+} from '../../../shared/domain/businessWindow.js';

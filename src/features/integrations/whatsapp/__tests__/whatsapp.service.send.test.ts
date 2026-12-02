@@ -57,7 +57,7 @@ vi.mock('../../../../../src/lib/prisma.js', () => ({
 }));
 const isWithinCadenceBusinessWindowMock = vi.fn().mockReturnValue(true);
 const resolveBusinessTimeZoneMock = vi.fn().mockReturnValue('America/Sao_Paulo');
-vi.mock('../../../../../src/shared/policies/businessWindow.js', () => ({
+vi.mock('../../../../../src/shared/domain/businessWindow.js', () => ({
   isWithinCadenceBusinessWindow: (...args: unknown[]) => isWithinCadenceBusinessWindowMock(...args),
   resolveBusinessTimeZone: (...args: unknown[]) => resolveBusinessTimeZoneMock(...args),
 }));
