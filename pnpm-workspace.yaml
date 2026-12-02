@@ -35,7 +35,7 @@ overrides:
   '@xenova/transformers>sharp': ^0.35.3
   protobufjs: 7.6.5
   lodash: ^4.17.24
-  react-router: '>=7.18.0'
+  react-router: ^7.18.7
   js-yaml: ^4.1.0
   'xcode>uuid': '>=11.1.1'
   'openai>zod': $zod
@@ -47,13 +47,18 @@ overrides:
   body-parser: ^2.4.0
   ip-address: ^10.7.5
   serialize-javascript: ^7.1.4
-  '@joshwooding/vite-plugin-react-docgen-typescript>glob': ^14.0.4
-  'cacache>glob': ^14.0.4
-  'rimraf@>=5.0.0>glob': ^14.0.4
-  'archiver-utils@>=5.0.0>glob': ^14.0.4
-  'workbox-build>glob': ^14.0.4
-  '@ts-morph/common>minimatch': ^11.0.5
-  '@typescript-eslint/typescript-estree>minimatch': ^11.0.5
+  '@joshwooding/vite-plugin-react-docgen-typescript>glob': ^14.0.7
+  'cacache>glob': ^14.0.7
+  'rimraf@>=5.0.0>glob': ^14.0.7
+  'archiver-utils@>=5.0.0>glob': ^14.0.7
+  'workbox-build>glob': ^14.0.7
+  '@ts-morph/common>minimatch': ^11.0.10
+  '@typescript-eslint/typescript-estree>minimatch': ^11.0.10
   'mammoth>@xmldom/xmldom': ^0.8.15
   '@capacitor/cli>@xmldom/xmldom': ^0.9.12
   'tsx>esbuild': $esbuild
+  'minimatch@^11.0.0': ^11.0.10
+  cross-spawn: ^7.1.2
+  engine.io: ^6.6.13
+  ws: ^8.23.1
+  terser: ^5.51.4
