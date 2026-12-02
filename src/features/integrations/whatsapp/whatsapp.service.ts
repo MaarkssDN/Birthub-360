@@ -31,7 +31,7 @@ import { isOptedOut } from '../../cadence/application/optOutService.js';
 import {
   isWithinCadenceBusinessWindow,
   resolveBusinessTimeZone,
-} from '../../cadence/domain/businessWindow.js';
+} from '../../../shared/policies/businessWindow.js';
 import { prismaOptOutRepository } from '../../cadence/infra/PrismaOptOutRepository.js';
 import { useRedisAuthState } from './useRedisAuthState.js';
 import { extractMessageText, persistWhatsAppMessage } from './whatsappMessage.service.js';

@@ -67,6 +67,10 @@ export async function runDailyFollowUpScan(): Promise<{ eligible: number; sentCo
           phone,
           `Olá! Tudo bem? Estou passando para dar continuidade ao nosso contato de alguns dias atrás. Faz sentido falarmos sobre a proposta essa semana?`,
           ['Sim, tenho interesse', 'Agora não'],
+          {
+            leadId: lead.id,
+            enforceBusinessWindow: true,
+          },
         );
 
         await prisma.lead.update({

@@ -232,6 +232,7 @@ export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
     try {
       await sendWhatsAppMessage(run.organizationId, phone, messageBody, undefined, {
         leadId: run.leadId,
+        enforceBusinessWindow: true,
       });
 
       // Registra Activity e TimelineEvent de saída para visualização no CRM
