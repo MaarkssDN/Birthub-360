@@ -146,13 +146,21 @@ export class ToolExecutionEngine {
   }
 
   public getAvailableTools(
-    ctx?: Pick<ToolExecutionContext, 'allowedTools'>,
+    ctx?: Pick<ToolExecutionContext, 'allowedTools'> &
+      Partial<Pick<ToolExecutionContext, 'grantedPermissions'>>,
   ): Array<{ name: string; description: string; parameters: Record<string, unknown> }> {
     const tools = Array.from(this.registeredTools.values())
       // Without a context, callers get the full catalog (e.g. an admin-facing tool registry
       // page); with one, only what that tenant/agent may actually invoke — never advertise a
       // tool as "available" that executeTool would then refuse.
-      .filter((t) => !ctx || ctx.allowedTools.includes(t.name));
+      .filter((t) => {
+        if (!ctx) return true;
+        if (!ctx.allowedTools.includes(t.name)) return false;
+        if (t.requiredPermission) {
+          return ctx.grantedPermissions?.includes(t.requiredPermission) ?? false;
+        }
+        return true;
+      });
 
     return tools.map((t) => ({
       name: t.name,
