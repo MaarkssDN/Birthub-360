@@ -3805,6 +3805,94 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /intelligence/pending/failed:
+    get:
+      tags: [Intelligence]
+      summary: Lista ações de IA aprovadas cuja execução falhou e são elegíveis para retry (IA-07)
+      description: |
+        Retorna as `AIPendingAction` do tenant da sessão com `approved=true`, `executed=false` e
+        sem `discardedAt` (execução tentada e falha), ordenadas por `lastAttemptAt` decrescente,
+        limitadas a 30 itens. Papéis: ADMIN, GESTOR, CLOSER, SDR. Escopo sempre `organizationId`
+        da sessão (nunca de parâmetro do cliente).
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Ações aprovadas com execução falha (lista vazia quando não há nenhuma)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: object
+                    required: [actions]
+                    properties:
+                      actions:
+                        type: array
+                        items: { $ref: '#/components/schemas/AIPendingAction' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /intelligence/pending/{id}/retry:
+    parameters:
+      - $ref: '#/components/parameters/IdParam'
+    post:
+      tags: [Intelligence]
+      summary: Reexecuta uma ação de IA aprovada que falhou anteriormente (IA-07)
+      description: |
+        Sem corpo. Só reexecuta ação do tenant da sessão com `approved=true`, `executed=false` e
+        sem `discardedAt`; qualquer outro caso (inexistente, de outro tenant, já executada,
+        descartada ou ainda não aprovada) responde 404. A resposta 200 não implica que a execução
+        teve sucesso: `data.execution.sent=false` com `reason` indica nova falha, que permanece
+        visível em `GET /intelligence/pending/failed`. Papéis: ADMIN, GESTOR, CLOSER, SDR.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Retry processado (ver `data.execution` para o resultado da tentativa)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: object
+                    required: [action, execution]
+                    properties:
+                      action: { $ref: '#/components/schemas/AIPendingAction' }
+                      execution:
+                        type: object
+                        required: [sent]
+                        properties:
+                          sent:
+                            type: boolean
+                            description: true quando a ação foi executada
+                          reason:
+                            type: string
+                            enum:
+                              [
+                                not_configured,
+                                send_failed,
+                                unsupported_action,
+                                missing_owner,
+                                credentials_unreadable,
+                              ]
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Ação aprovada elegível para retry não encontrada neste tenant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /intelligence/pending/awaiting-outcome:
     get:
       tags: [Intelligence]
