@@ -1,5 +1,4 @@
-import { MailerNotConfiguredError } from '../../../../lib/email/mailer.js';
-import { sendEmailAndRecordCrmMessage } from '../../../../lib/integrations/email/outboundEmailLog.js';
+import { MailerNotConfiguredError, sendEmail } from '../../../../lib/email/mailer.js';
 import { logger } from '../../../../lib/logger.js';
 import { prisma } from '../../../../lib/prisma.js';
 import {
@@ -368,15 +367,7 @@ export const emailCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
     // (`isOptOutKeyword` reconhece "SAIR"/"descadastrar" na réplica do lead).
     const body = `${renderedBody}${EMAIL_OPTOUT_SUFFIX}`;
     try {
-      // ONDA-022/P1-03 item 3: envio + persistência outbound em EmailMessage (idempotente por
-      // Message-ID) — antes disto o e-mail saía e NADA ficava registrado para reply-tracking.
-      const { messageId } = await sendEmailAndRecordCrmMessage({
-        to: email,
-        subject,
-        text: body,
-        organizationId: run.organizationId,
-        leadId: run.leadId,
-      });
+      const { messageId } = await sendEmail({ to: email, subject, text: body });
 
       // Registra Activity e TimelineEvent de saída para visualização no CRM
       await prisma.activity

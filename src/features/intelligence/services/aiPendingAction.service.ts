@@ -1,6 +1,5 @@
 import type { AIPendingAction } from '@prisma/client';
-import { MailerNotConfiguredError } from '../../../lib/email/mailer.js';
-import { sendEmailAndRecordCrmMessage } from '../../../lib/integrations/email/outboundEmailLog.js';
+import { MailerNotConfiguredError, sendEmail } from '../../../lib/email/mailer.js';
 import { integrationSettingsRepository } from '../../../lib/integrations/integrationSettings.repository.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
@@ -85,17 +84,10 @@ export async function executeAction(action: ExecutableAction): Promise<Execution
   try {
     if (action.action === 'send_email') {
       const payload = action.payload as SendEmailPayload;
-      if (!action.organizationId || !payload.to || !payload.subject || !payload.body) {
+      if (!payload.to || !payload.subject || !payload.body) {
         return { sent: false, reason: 'unsupported_action' };
       }
-      // ONDA-022/P1-03 item 3: ação de e-mail aprovada por humano também é outbound com
-      // possível lead — persiste em EmailMessage (lead resolvido por e-mail quando não há leadId).
-      await sendEmailAndRecordCrmMessage({
-        to: payload.to,
-        subject: payload.subject,
-        text: payload.body,
-        organizationId: action.organizationId,
-      });
+      await sendEmail({ to: payload.to, subject: payload.subject, text: payload.body });
       return { sent: true };
     }
 

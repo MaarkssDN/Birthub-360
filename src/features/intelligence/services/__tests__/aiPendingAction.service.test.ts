@@ -27,15 +27,6 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-// ONDA-022/P1-03: o caminho send_email agora envia via sendEmailAndRecordCrmMessage
-// (SMTP + persistência outbound em EmailMessage). Este teste cobre a orquestração da ação —
-// a persistência tem suíte própria (outboundEmailLog.test.ts). O mock delega ao sendEmail
-// mockado do mailer com apenas os campos de transporte, como o wrapper faria.
-vi.mock('@/lib/integrations/email/outboundEmailLog', () => ({
-  sendEmailAndRecordCrmMessage: (input: { to: string; subject: string; text: string }) =>
-    sendEmailMock({ to: input.to, subject: input.subject, text: input.text }),
-}));
-
 vi.mock('@/shared/di/container', () => ({
   container: {
     resolve: (name: string) => {
