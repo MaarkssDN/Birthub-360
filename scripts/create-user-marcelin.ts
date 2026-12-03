@@ -18,7 +18,7 @@ async function main() {
     await client.query('BEGIN');
     await client.query("SELECT set_config('app.bypass_rls', 'on', true)");
 
-    const email = 'marcelinmark@gmail.com';
+    const email = 'marcelo@birthub360.online';
     const name = 'Marcelin Mark';
     const rawPassword = process.env.ADMIN_INITIAL_PASSWORD || '00000000';
     const passwordHash = await hashPassword(rawPassword);
@@ -72,7 +72,7 @@ async function main() {
     await client.query('DELETE FROM "session" WHERE "userId" = $1', [userId]);
 
     await client.query('COMMIT');
-    console.log('Usuário marcelinmark@gmail.com configurado com sucesso! (mustChangePassword = TRUE)');
+    console.log('Usuário marcelo@birthub360.online configurado com sucesso! (mustChangePassword = TRUE)');
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Erro ao configurar usuário:', err);

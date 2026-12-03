@@ -42,7 +42,7 @@
 - **Google Workspace MCP indisponível** (`mcp_list_tools` falhou nesta
   sessão) — **RESOLVIDO em 2026-11-28** por via local: pasta
   `BIRTHUB 360 - IDENTIDADE UNIFICADA` criada em
-  `Meu Drive (marcelinhomarkss@gmail.com)` com 12 subpastas,
+  `Meu Drive (marcelo@birthub360.online)` com 12 subpastas,
   LEIA-ANTES, relatório executivo e `HISTORICO-CONTINUIDADE.md`.
 - **8 decisões humanas RESPONDIDAS em 2026-11-28** — registradas em
   `docs/design/identidade-unificada/06-DECISOES-PENDENTES.md`
