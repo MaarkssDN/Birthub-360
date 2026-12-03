@@ -7,6 +7,7 @@ import type {
 } from '../domain/BugReport.js';
 import { VALID_BUG_REPORT_SEVERITIES, VALID_BUG_REPORT_STATUSES } from '../domain/BugReport.js';
 import {
+  redactText,
   sanitizeDescription,
   sanitizeRecentLogs,
   sanitizeTitle,
@@ -41,12 +42,23 @@ export class BugReportUseCases {
       : 'MEDIUM';
 
     const rawContext = input.context ?? {};
+    // PEND-186: o cliente já sanitiza a URL (bugReport.api.ts#sanitizeReportUrl), mas o
+    // contexto é "estrutura livre vinda do frontend" — nunca confiável. url/route/userAgent
+    // passam por redactText no servidor para cobrir clientes antigos, chamadas diretas à API
+    // e parâmetros sensíveis fora da blocklist do cliente (JWT/Bearer/sk-*/token= em qualquer
+    // posição da string, não só em query params conhecidas).
     const context = {
-      url: typeof rawContext.url === 'string' ? rawContext.url.slice(0, 2000) : undefined,
-      route: typeof rawContext.route === 'string' ? rawContext.route.slice(0, 500) : undefined,
+      url:
+        typeof rawContext.url === 'string' ? redactText(rawContext.url).slice(0, 2000) : undefined,
+      route:
+        typeof rawContext.route === 'string'
+          ? redactText(rawContext.route).slice(0, 500)
+          : undefined,
       brand: typeof rawContext.brand === 'string' ? rawContext.brand.slice(0, 50) : undefined,
       userAgent:
-        typeof rawContext.userAgent === 'string' ? rawContext.userAgent.slice(0, 500) : undefined,
+        typeof rawContext.userAgent === 'string'
+          ? redactText(rawContext.userAgent).slice(0, 500)
+          : undefined,
       viewport:
         rawContext.viewport && typeof rawContext.viewport === 'object'
           ? rawContext.viewport

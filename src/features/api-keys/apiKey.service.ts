@@ -22,6 +22,11 @@ export interface ApiKeyPublic {
   revokedAt: Date | null;
 }
 
+// ONDA-029-T02: CodeQL js/insufficient-password-hash é falso positivo aqui — a chave
+// é um token de 32 bytes aleatórios (KEY_BYTES), não uma senha de baixa entropia;
+// SHA-256 sem salt é a prática correta para lookup por hash de segredos de alta entropia
+// (mesmo padrão de API keys da indústria). Adicionar salt/bcrypt não aumentaria a
+// segurança e impediria o lookup determinístico por hash.
 function hashKey(raw: string): string {
   return createHash('sha256').update(raw).digest('hex');
 }

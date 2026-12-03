@@ -2,11 +2,11 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 // server.url faz o WebView carregar a aplicação diretamente do backend, em vez de servir só o
 // bundle estático empacotado em `dist` (webDir). Isso é proposital, não um placeholder: a
-// arquitetura de produção (docs/deploy/producao.md) é um monólito único no Render que serve API +
-// frontend Vite no mesmo domínio. Com server.url apontando pra esse domínio, as chamadas relativas
-// de src/lib/api.ts (`fetch('/api/...')`) e src/lib/auth-client.ts (`window.location.origin`)
-// resolvem contra a própria origem carregada — sem precisar embutir uma VITE_API_URL absoluta no
-// build nem lidar com CORS entre origens diferentes.
+// arquitetura de produção é um monólito único (Node/Express servindo API + frontend Vite no mesmo
+// domínio/origem — ver docs/operations/DEPLOY_EC2.md). Com server.url apontando pra essa origem,
+// as chamadas relativas de src/lib/api.ts (`fetch('/api/...')`) e src/lib/auth-client.ts
+// (`window.location.origin`) resolvem contra a própria origem carregada — sem precisar embutir
+// uma VITE_API_URL absoluta no build nem lidar com CORS entre origens diferentes.
 //
 // ACHADO (Onda 8, Agente 09): este bloco `server` existia antes e foi apagado por engano no commit
 // 5b06b80d ("feat(09): configure capacitor for android and ios wrapper"), que deixou as constantes
@@ -25,12 +25,13 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // `npx cap sync ios` precisam rodar de novo depois desta mudança para propagar o novo appId/scheme
 // aos projetos nativos.
 //
-// `app.birthhub360.com.br` (domínio final, usado em render.yaml/docs/deploy/producao.md como
-// ALLOWED_ORIGINS/BETTER_AUTH_URL/PUBLIC_BASE_URL) ainda não resolve DNS. O fallback documentado
-// em docs/deploy/producao.md §8 ("até lá") é o hostname direto do Render, usado como default
-// abaixo — mas note que Render está desativado desde a transição para modo Local-First
-// (docs/deploy/README.md); o caminho de build mobile contra um backend real precisa ser
-// revisitado à luz disso, não é bloqueador desta troca de nome.
+// `app.birthhub360.com.br` é o domínio canônico pretendido, mas ainda não resolve DNS (verificado
+// em 2026-11-30: NXDOMAIN via 1.1.1.1). A produção atual é a EC2 manual descrita em
+// docs/operations/DEPLOY_EC2.md e docs/security/AUDITORIA_SEGURANCA_PUBLICACAO_AWS_FASE04.md,
+// hoje acessível por IP/HTTP na porta 3024 — não serve como server.url de release porque o
+// AndroidManifest de release não permite cleartext. Enquanto DNS + HTTPS não existirem, builds
+// mobile reais devem exportar CAPACITOR_SERVER_URL explicitamente; o guard de CI abaixo impede
+// que um build de produção no CI use o default sem DNS por acidente.
 //
 // Para apontar para um backend de desenvolvimento local (mesma rede Wi-Fi/LAN) durante testes no
 // celular, exporte CAPACITOR_SERVER_URL=http://<ip-da-sua-maquina>:3005 antes de `npx cap sync
