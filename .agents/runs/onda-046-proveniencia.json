@@ -1,0 +1,80 @@
+{
+  "wave": "ONDA-046",
+  "upstream": {
+    "name": "everything-claude-code (ECC)",
+    "sha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+    "license": "MIT",
+    "retrievedBy": "relatório BIRTHUB360_AUDITORIA_ECC_E_PLANO_DE_INTEGRACAO_V3.html (sha256 e81f8b61b9eb9ff6f870a771b380440603a5c60e9983cd8dd54ed15bda5a664b)"
+  },
+  "vendoring": {
+    "codeCopiedFromUpstream": false,
+    "reason": "Nenhum download do repositório ECC foi autorizado nesta onda; os componentes foram reimplementados de forma independente (PT-BR) a partir do conceito descrito no relatório V3. Sem cópia literal, portanto sem trecho MIT a atribuir além da referência de conceito.",
+    "ifVendoredLater": "copiar com cabeçalho de licença MIT, SHA-40 do upstream e SHA-256 por arquivo neste manifesto; revisão do 99 (Vito) antes"
+  },
+  "components": [
+    {
+      "path": "scripts/ci/check-unicode-safety.mjs",
+      "concept": "check-unicode-safety (ECC)",
+      "origin": "reimplementação independente",
+      "sha256": "95104b4995ab8ec9886f36cb321607bf7681c614c81be8c62426cfa82a89ffb6"
+    },
+    {
+      "path": "scripts/ci/validate-no-personal-paths.mjs",
+      "concept": "validate-no-personal-paths (ECC)",
+      "origin": "reimplementação independente",
+      "sha256": "63562412ae6d5e7e1c6864ed083217543faae16e5cfc9c1040518736b9176dc4"
+    },
+    {
+      "path": "scripts/ci/validate-catalog-references.mjs",
+      "concept": "validate catalog/references (ECC)",
+      "origin": "reimplementação independente",
+      "sha256": "a653cb079deec24f7f5531f1dde12b180e34b4b7d0872acbb92100371f132428"
+    },
+    {
+      "path": "scripts/ci/check-skill-budget.mjs",
+      "concept": "skill budget (ECC PR #3725)",
+      "origin": "reimplementação independente",
+      "sha256": "b5590bccd64021ef10eb30036f428a78a5fdff7c44340daa0e117acfa36bf8d4"
+    },
+    {
+      "path": "scripts/ci/lib/skill-catalog.mjs",
+      "concept": "-",
+      "origin": "original B360",
+      "sha256": "c89d896518cbc7d351143e5bc1892b8b0fd37798c024811a24681d448e299fc3"
+    },
+    {
+      "path": "scripts/ci/lib/scan-files.mjs",
+      "concept": "-",
+      "origin": "original B360",
+      "sha256": "08e7db1767fe07654f56fe427ca6bdaa811565e2ba63047ec245d173af6bdf06"
+    },
+    {
+      "path": ".agents/skills/iterative-retrieval/SKILL.md",
+      "concept": "iterative-retrieval (ECC)",
+      "origin": "texto original em PT-BR",
+      "sha256": "6772c6c457930dfb67c0973e1d42f36c66be02e77610daa8111d75f336bb1041"
+    },
+    {
+      "path": ".agents/context-profiles/lean@1.json",
+      "concept": "context-profile lean (ECC manifests/context-profiles)",
+      "origin": "original B360",
+      "sha256": "b8d510ce1dda6dddb4a4b62c2b6e90ea1550a8adbb6031dcec58ff679e9dce54"
+    },
+    {
+      "path": ".agents/context-profiles/skill-triggers.json",
+      "concept": "-",
+      "origin": "original B360",
+      "sha256": "31052e4caaf1070f4520803c7d089ba0d525e8deda6720d949b6a3e8d3d0ae56"
+    },
+    {
+      "path": "docs/orchestration/POLITICA_MCP.md",
+      "concept": "-",
+      "origin": "original B360",
+      "sha256": "62e990adae22c4f9243f8d051d89a294cec8bf7f4427c047e74c608c38e4b993"
+    }
+  ],
+  "dependencies": {
+    "added": [],
+    "note": "js-tiktoken é opcional e transitivo (já presente no lockfile); package.json/lockfile não foram alterados"
+  }
+}

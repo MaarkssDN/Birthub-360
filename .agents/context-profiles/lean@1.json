@@ -1,0 +1,36 @@
+{
+  "id": "lean@1",
+  "version": 1,
+  "mode": "advisory",
+  "description": "Perfil de contexto enxuto: somente um roteador e um núcleo de skills transversais são carregados no início da sessão. As demais skills (nenhuma removida) são carregadas sob demanda via skill-triggers.json.",
+  "eagerBudgetTokens": 3000,
+  "eager": {
+    "router": "Catálogo de skills sob demanda (lean@1). Antes de agir, consulte .agents/context-profiles/skill-triggers.json: ache o grupo cujas palavras-chave casam com a tarefa e leia SOMENTE o SKILL.md das skills indicadas (.agents/skills/<id>/SKILL.md ou .claude/skills/<id>/SKILL.md). Nenhuma skill foi removida; skills fora do núcleo abaixo não estão carregadas até serem roteadas. Perfis de domínio: frontend, backend, secops, recovery. Para buscas amplas use iterative-retrieval.",
+    "maxDescriptionChars": 90,
+    "skills": [
+      "iterative-retrieval",
+      "release-readiness",
+      "database-integrity",
+      "api-contracts",
+      "integration-audit",
+      "error-resilience",
+      "end-to-end-flow-validator",
+      "functional-completeness",
+      "rls-leak-checker",
+      "lgpd-pii-sanitizer",
+      "prisma-migration-safety",
+      "frontend-design",
+      "accessibility",
+      "visual-qa"
+    ]
+  },
+  "onDemand": {
+    "triggersFile": ".agents/context-profiles/skill-triggers.json",
+    "domainProfiles": ["frontend", "backend", "secops", "recovery"]
+  },
+  "guardrails": {
+    "removesSkills": false,
+    "globalInstall": false,
+    "enforcement": "advisory"
+  }
+}
