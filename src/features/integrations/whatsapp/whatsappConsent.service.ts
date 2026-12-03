@@ -104,7 +104,7 @@ async function resolveContactId(
   const phone = subject.phoneE164 ? toE164BR(subject.phoneE164) : null;
   if (phone) {
     // Import dinâmico pelo mesmo motivo acima (e evita ciclo estático whatsappMessage ↔ consent).
-    const { findContactByPhone } = await import('./whatsappMessage.service.js');
+    const { findContactByPhone } = await import('./whatsappContactLookup.js');
     const found = await findContactByPhone(organizationId, phone);
     if (found) return found.id;
   }
