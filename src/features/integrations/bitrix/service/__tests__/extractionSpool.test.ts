@@ -19,7 +19,9 @@ afterAll(async () => {
 describe('extractionSpool — escrita incremental JSONL', () => {
   // O primeiro teste paga o custo do import dinâmico (env.ts → prisma client) — sob contenção
   // de CPU do worktree isso já passou de 15s uma vez; timeout explícito evita flake ambiental.
-  it('append grava uma linha JSON por registro e close devolve rowCount real', { timeout: 60000 }, async () => {
+  it('append grava uma linha JSON por registro e close devolve rowCount real', {
+    timeout: 60000,
+  }, async () => {
     const { openEntitySpoolWriter } = await import('../extractionSpool.js');
     const spool = await openEntitySpoolWriter(ORG, RUN, 'lead');
     await spool.append([{ ID: '1', NAME: 'Ana' }]);
@@ -154,12 +156,7 @@ describe('extractionSpool — geração de arquivos finais em streaming', () => 
     await spool.close();
 
     await deleteExtractionSpool(ORG, RUN);
-    const spoolDir = path.join(
-      TMP_ROOT,
-      ORG,
-      RUN,
-      'spool',
-    );
+    const spoolDir = path.join(TMP_ROOT, ORG, RUN, 'spool');
     await expect(fs.stat(spoolDir)).rejects.toThrow();
   });
 });

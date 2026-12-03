@@ -212,7 +212,6 @@ export class ActivityService {
     );
 
     if (statusChanged) {
-
       // Gatilho de automação. Sem await: automação é efeito colateral e não pode atrasar nem
       // derrubar a conclusão da atividade em si. Achado real (auditoria de release-readiness,
       // error-resilience): o catch engolia qualquer falha real do motor de automação (ex.: regra

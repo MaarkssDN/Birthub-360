@@ -253,9 +253,7 @@ export async function writeJsonFromSpools(
  * `Record<string,unknown>[]` durante a paginação e as strings CSV/JSON completas simultâneas;
  * o piso de memória passa a ser o workbook, não páginas+datasets+payloads inteiros.
  */
-export async function buildXlsxWorkbookFromSpools(
-  datasets: SpooledDatasetMeta[],
-): Promise<Buffer> {
+export async function buildXlsxWorkbookFromSpools(datasets: SpooledDatasetMeta[]): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Birth Hub 360 Prospector — Extrações Bitrix24';
   workbook.created = new Date();

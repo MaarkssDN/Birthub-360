@@ -32,11 +32,8 @@ vi.mock('@/lib/logger', () => ({
 // a persistência tem suíte própria (outboundEmailLog.test.ts). O mock delega ao sendEmail
 // mockado do mailer com apenas os campos de transporte, como o wrapper faria.
 vi.mock('@/lib/integrations/email/outboundEmailLog', () => ({
-  sendEmailAndRecordCrmMessage: (input: {
-    to: string;
-    subject: string;
-    text: string;
-  }) => sendEmailMock({ to: input.to, subject: input.subject, text: input.text }),
+  sendEmailAndRecordCrmMessage: (input: { to: string; subject: string; text: string }) =>
+    sendEmailMock({ to: input.to, subject: input.subject, text: input.text }),
 }));
 
 vi.mock('@/shared/di/container', () => ({
