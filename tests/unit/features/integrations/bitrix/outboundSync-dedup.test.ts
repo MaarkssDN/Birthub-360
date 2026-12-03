@@ -8,6 +8,10 @@ vi.mock('../../../../../src/lib/prisma.js', () => ({
   prisma: {
     bitrixConnection: {
       findFirst: (...args: unknown[]) => bitrixConnectionFindFirst(...args),
+      findMany: async (...args: unknown[]) => {
+        const single = await bitrixConnectionFindFirst(...args);
+        return single ? [single] : [];
+      },
     },
     lead: {
       findFirst: (...args: unknown[]) => leadFindFirst(...args),
