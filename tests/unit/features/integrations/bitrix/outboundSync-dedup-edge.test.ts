@@ -277,7 +277,7 @@ describe('outboundSync — bordas de dedup e propagação de erro (handoff 16→
 
   it('syncActivityToBitrix: propagateErrors=true repropaga falha na resolução do webhookUrl', async () => {
     mockLinkedLead();
-    getConnectionWebhookUrlMock.mockRejectedValue(new Error('webhook criptografado ilegível'));
+    bitrixConnectionFindFirst.mockRejectedValue(new Error('webhook criptografado ilegível'));
 
     await expect(
       syncActivityToBitrix(

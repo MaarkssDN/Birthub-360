@@ -126,7 +126,10 @@ describe('syncActivityToBitrix', () => {
   });
 
   it('sincroniza atividade com OWNER_TYPE_ID = 2 quando o lead possui bitrixDealId', async () => {
-    bitrixConnectionFindFirst.mockResolvedValue({ id: 'conn-1' });
+    bitrixConnectionFindFirst.mockResolvedValue({
+      id: 'conn-1',
+      webhookUrl: 'https://bitrix.test/webhook/',
+    });
     getConnectionWebhookUrlMock.mockResolvedValue('https://bitrix.test/webhook/');
     leadFindFirst.mockResolvedValue({
       id: 'lead-1',
