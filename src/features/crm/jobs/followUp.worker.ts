@@ -72,6 +72,10 @@ export async function runDailyFollowUpScan(): Promise<{ eligible: number; sentCo
             // PEND-135: follow-up diário é envio proativo/automatizado — exige consentimento
             // opt-in do titular (Contact.customFields.whatsappOptIn), fail-closed sem ele.
             requireOptInConsent: true,
+            // ONDA-022/P1-01b: follow-up automático respeita a janela comercial do destinatário
+            // (o cron das 09h é horário do SERVIDOR — sem esta trava um lead no Acre (UTC-5)
+            // receberia a mensagem às ~6h locais).
+            enforceBusinessWindow: true,
           },
         );
 
@@ -134,12 +138,12 @@ export async function scheduleFollowUpJobs() {
   });
   registerQueueForMetrics(FOLLOWUP_QUEUE_NAME, queue);
 
-  // Roda todo dia as 09:00.
-  // BullMQ v6 removeu `repeat` de `Queue.add` (viraria um job avulso, nunca mais se repete) —
-  // agendamento recorrente agora exige `upsertJobScheduler`, idempotente pelo id abaixo.
+  // Roda todo dia às 09:00 no fuso de Brasília — sem `tz` o pattern usa o fuso do processo
+  // (geralmente UTC em container), o que dispararia às ~6h em SP e bloquearia TODOS os envios
+  // na trava de janela do destinatário (ONDA-022/P1-01b).
   await queue.upsertJobScheduler(
     'daily-followups',
-    { pattern: '0 9 * * *' },
+    { pattern: '0 9 * * *', tz: 'America/Sao_Paulo' },
     {
       name: 'daily-followups',
       data: {},

@@ -58,14 +58,22 @@ export async function extractEntityPages(
   correlationId: string,
   onPage: (processedSoFar: number) => Promise<boolean>,
   signal?: AbortSignal,
+  /**
+   * ONDA-022/P1-03 item 5 (OOM): quando presente, cada página é entregue ao callback (ex.:
+   * spool em disco) e NÃO é acumulada em `rows` — a memória fica limitada a ~1 página por
+   * entidade em vez de todas as páginas de todas as entidades.
+   */
+  onRows?: (pageRows: Record<string, unknown>[]) => Promise<void>,
 ): Promise<{
   rows: Record<string, unknown>[];
+  totalRows: number;
   pagesScanned: number;
   pagesExhausted: boolean;
   cancelled: boolean;
 }> {
   const method = EXTRACTION_ENTITY_SPECS[entity].listMethod;
   const rows: Record<string, unknown>[] = [];
+  let totalRows = 0;
   let start = 0;
   let pagesScanned = 0;
   let pagesExhausted = false;
@@ -132,10 +140,15 @@ export async function extractEntityPages(
       throw new AppError(`Falha ao obter dados da página start=${start} do Bitrix24.`, 502);
     }
 
-    rows.push(...data.result);
+    totalRows += data.result.length;
+    if (onRows) {
+      await onRows(data.result);
+    } else {
+      rows.push(...data.result);
+    }
     pagesScanned++;
 
-    cancelled = await onPage(rows.length);
+    cancelled = await onPage(totalRows);
     if (cancelled) break;
 
     if (data.next == null || data.result.length === 0) {
@@ -145,5 +158,5 @@ export async function extractEntityPages(
     start = data.next;
   }
 
-  return { rows, pagesScanned, pagesExhausted, cancelled };
+  return { rows, totalRows, pagesScanned, pagesExhausted, cancelled };
 }

@@ -23,13 +23,9 @@ import {
   isExtractionEntity,
 } from './extractionEntities.js';
 import {
-  buildXlsxWorkbook,
   deleteExtractionRunFiles,
-  type ExtractionEntityDataset,
   type ExtractionFileFormat,
   readExtractionFile,
-  toCsv,
-  toJson,
   writeExtractionFile,
 } from './extractionFiles.js';
 import {
@@ -37,6 +33,14 @@ import {
   PAGE_SAFETY_CAP,
   waitExtractionRetryBackoff,
 } from './extractionPagination.js';
+import {
+  buildXlsxWorkbookFromSpools,
+  deleteExtractionSpool,
+  openEntitySpoolWriter,
+  type SpooledDatasetMeta,
+  writeCsvFromSpool,
+  writeJsonFromSpools,
+} from './extractionSpool.js';
 import {
   type BitrixExtractionPeriod,
   EXTRACTION_PERIODS,
@@ -204,44 +208,41 @@ async function failRun(
 async function generateFiles(
   organizationId: string,
   runId: string,
-  datasets: ExtractionEntityDataset[],
+  datasets: SpooledDatasetMeta[],
 ): Promise<ExtractionFileMeta[]> {
   const files: ExtractionFileMeta[] = [];
   const now = new Date().toISOString();
 
+  // ONDA-022/P1-03 item 5: CSV/JSON são gerados em STREAMING a partir dos spools em disco —
+  // o conteúdo nunca é montado inteiro em heap. XLSX continua O(n) por natureza do formato
+  // (limitação documentada em extractionSpool.ts).
   for (const dataset of datasets) {
-    const filename = `${dataset.entity}.csv`;
-    const { sizeBytes } = await writeExtractionFile(
+    const { sizeBytes } = await writeCsvFromSpool(
       organizationId,
       runId,
-      filename,
-      toCsv(dataset.rows),
+      dataset.entity,
+      dataset.spoolPath,
     );
-    files.push({ format: 'csv', entity: dataset.entity, filename, sizeBytes, generatedAt: now });
+    files.push({
+      format: 'csv',
+      entity: dataset.entity,
+      filename: `${dataset.entity}.csv`,
+      sizeBytes,
+      generatedAt: now,
+    });
   }
 
-  const jsonPayload = {
-    generatedAt: now,
-    entities: datasets.map((d) => ({ entity: d.entity, label: d.label, count: d.rows.length })),
-    data: Object.fromEntries(datasets.map((d) => [d.entity, d.rows])),
-  };
-  const jsonFilename = 'extraction.json';
-  const jsonMeta = await writeExtractionFile(
-    organizationId,
-    runId,
-    jsonFilename,
-    toJson(jsonPayload),
-  );
+  const jsonMeta = await writeJsonFromSpools(organizationId, runId, now, datasets);
   files.push({
     format: 'json',
     entity: null,
-    filename: jsonFilename,
+    filename: 'extraction.json',
     sizeBytes: jsonMeta.sizeBytes,
     generatedAt: now,
   });
 
   const xlsxFilename = 'extraction.xlsx';
-  const xlsxBuffer = await buildXlsxWorkbook(datasets);
+  const xlsxBuffer = await buildXlsxWorkbookFromSpools(datasets);
   const xlsxMeta = await writeExtractionFile(organizationId, runId, xlsxFilename, xlsxBuffer);
   files.push({
     format: 'xlsx',
@@ -250,6 +251,13 @@ async function generateFiles(
     sizeBytes: xlsxMeta.sizeBytes,
     generatedAt: now,
   });
+
+  // Spools cumpriram o papel — remove o diretório intermediário para não duplicar o volume
+  // em disco (os arquivos finais já estão gerados; em caso de falha acima, os spools ficam
+  // para diagnóstico e o purge por retenção remove o runDir inteiro).
+  await deleteExtractionSpool(organizationId, runId).catch((err) =>
+    logger.warn({ err, organizationId, runId }, '[bitrix] Falha ao remover spools da extração'),
+  );
 
   return files;
 }
@@ -310,7 +318,9 @@ export async function executeExtractionRun(organizationId: string, runId: string
   // impede que uma página/entidade seguinte seja sequer requisitada depois do cancelamento.
   const runAbortController = new AbortController();
 
-  const datasets: ExtractionEntityDataset[] = [];
+  // ONDA-022/P1-03 item 5: datasets não retêm mais linhas em memória — cada entidade grava um
+  // spool JSONL em disco durante a paginação e só metadados (contagem/caminho) ficam em heap.
+  const spooledDatasets: SpooledDatasetMeta[] = [];
   const countByEntity: Record<string, number> = {};
   const progressEntities: ExtractionEntityProgress[] = entities.map((entity) => ({
     entity,
@@ -366,8 +376,12 @@ export async function executeExtractionRun(organizationId: string, runId: string
     const maxEntityAttempts = 2;
 
     while (entityAttempt <= maxEntityAttempts && !entitySuccess) {
+      // Spool por tentativa: reaberto com 'w' a cada retentativa — uma nova tentativa recomeça
+      // a paginação do zero, então o conteúdo da tentativa anterior é descartado (nunca
+      // duplica registros). Em cancelamento/falha definitiva o spool parcial é removido.
+      const spool = await openEntitySpoolWriter(organizationId, runId, entity);
       try {
-        const { rows, pagesScanned, pagesExhausted, cancelled } = await extractEntityPages(
+        const { totalRows, pagesScanned, pagesExhausted, cancelled } = await extractEntityPages(
           organizationId,
           webhookUrl,
           entity,
@@ -388,15 +402,27 @@ export async function executeExtractionRun(organizationId: string, runId: string
             return cancelled;
           },
           runAbortController.signal,
+          (pageRows) => spool.append(pageRows),
         );
 
         entry.pagesScanned = pagesScanned;
         entry.pagesExhausted = pagesExhausted;
-        entry.processed = rows.length;
+        entry.processed = totalRows;
         entry.status = cancelled ? 'pending' : 'done';
-        countByEntity[entity] = rows.length;
-        totalCount += rows.length;
-        datasets.push({ entity, label: EXTRACTION_ENTITY_SPECS[entity].label, rows });
+        countByEntity[entity] = totalRows;
+        totalCount += totalRows;
+        if (cancelled) {
+          // Run cancelado — o spool parcial não alimenta nenhum arquivo; remove do disco.
+          await spool.discard();
+        } else {
+          const closed = await spool.close();
+          spooledDatasets.push({
+            entity,
+            label: EXTRACTION_ENTITY_SPECS[entity].label,
+            rowCount: closed.rowCount,
+            spoolPath: closed.spoolPath,
+          });
+        }
 
         // Só avança o checkpoint quando a entidade de fato esgotou o portal sem cancelamento —
         // uma entidade que bateu no teto de segurança (`pagesExhausted: false`) ainda tem
@@ -423,6 +449,7 @@ export async function executeExtractionRun(organizationId: string, runId: string
         }
         entitySuccess = true;
       } catch (err: any) {
+        await spool.discard().catch(() => undefined);
         // Cancelamento cooperativo (TAREFA-SANEAMENTO-046): o signal abortou porque a linha já
         // está 'cancelled' (gravado por cancelExtractionRun) — não é falha da extração. Mesmo
         // desfecho do cancelamento detectado entre páginas: nenhum arquivo gerado, histórico
@@ -483,7 +510,7 @@ export async function executeExtractionRun(organizationId: string, runId: string
       : null;
 
   try {
-    const files = await generateFiles(organizationId, runId, datasets);
+    const files = await generateFiles(organizationId, runId, spooledDatasets);
     await prisma.bitrixExtractionRun.update({
       where: { id: runId },
       data: {

@@ -212,6 +212,56 @@ describe('syncLeadToBitrix — criação (P1-3, P2-2, P2-3 da auditoria)', () =>
     expect(point?.value).toBe(1);
   });
 
+  it('ONDA-021 P0-01/T07: o claim aceita ' + "'syncing'" + ' não-sincronizado OU syncing órfão mais velho que o TTL (recuperação de lead preso em 409)', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({ ...baseLead });
+    clientMock.getConnectionWebhookUrl.mockResolvedValue(WEBHOOK_URL);
+    clientMock.callBitrix.mockImplementation(async (_url: string, method: string) => {
+      if (method === 'crm.duplicate.findbycomm') return { result: {} };
+      if (method === 'crm.lead.add') return { result: '888' };
+      return { result: {} };
+    });
+
+    const { exportLeadToBitrixNow, BITRIX_SYNCING_STALE_TTL_MS } = await import(
+      '../outboundSync.js'
+    );
+    await exportLeadToBitrixNow('org-1', 'lead-1', 'conn-1');
+
+    expect(BITRIX_SYNCING_STALE_TTL_MS).toBe(15 * 60 * 1000);
+    const updateManyCall = prismaMock.lead.updateMany.mock.calls[0]?.[0] as {
+      where: { OR: unknown[] };
+    };
+    // O where precisa ter a cláusula OR de reclaim: sem ela um lead órfão em 'syncing'
+    // nunca mais poderia ser exportado (count sempre 0 → 409 eterno).
+    expect(updateManyCall.where.OR).toHaveLength(2);
+    expect(updateManyCall.where.OR[1]).toEqual(
+      expect.objectContaining({
+        bitrixSyncStatus: 'syncing',
+        updatedAt: expect.objectContaining({ lt: expect.any(Date) }),
+      }),
+    );
+    const staleBefore = (
+      updateManyCall.where.OR[1] as { updatedAt: { lt: Date } }
+    ).updatedAt.lt.getTime();
+    expect(Date.now() - staleBefore).toBeGreaterThanOrEqual(BITRIX_SYNCING_STALE_TTL_MS);
+  });
+
+  it('ONDA-021 P0-01/T07: quando o reclaim atômico perde a corrida (count 0), o lead NÃO é duplicado no Bitrix — segue 409', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({ ...baseLead });
+    clientMock.getConnectionWebhookUrl.mockResolvedValue(WEBHOOK_URL);
+    prismaMock.lead.updateMany.mockResolvedValue({ count: 0 });
+
+    const { exportLeadToBitrixNow } = await import('../outboundSync.js');
+    await expect(exportLeadToBitrixNow('org-1', 'lead-1', 'conn-1')).rejects.toThrow(
+      /já está sendo sincronizado/i,
+    );
+    expect(clientMock.callBitrix).not.toHaveBeenCalledWith(
+      expect.anything(),
+      'crm.lead.add',
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
   it('inclui STATUS_ID/ASSIGNED_BY_ID no payload quando overrides são passados (P3-2)', async () => {
     prismaMock.lead.findFirst.mockResolvedValue({ ...baseLead, bitrixLeadId: '555' });
     clientMock.getConnectionWebhookUrl.mockResolvedValue(WEBHOOK_URL);

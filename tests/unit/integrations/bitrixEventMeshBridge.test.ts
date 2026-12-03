@@ -342,4 +342,53 @@ describe('BitrixEventMeshBridgeService — Sincronização de Webhooks Bitrix24 
     const opts = syncActivitySpy.mock.calls[0][3] as { dedupRef?: string };
     expect(opts.dedupRef).toBe(envelope.eventId);
   });
+
+  // ONDA-021 P0-03: evento marcado `simulated` (ex.: MEETING_SCHEDULED_CALENDAR do
+  // AutonomousSdrService — nenhuma chamada real ao Google Calendar/Meet) não pode virar
+  // atividade "reunião agendada" na timeline do Bitrix: seria afirmar um compromisso que não
+  // existe em calendário nenhum.
+  it('ONDA-021 P0-03: ignora MEETING_SCHEDULED_CALENDAR com simulated:true (sem evidência de provedor)', async () => {
+    await domainEventMesh.publish({
+      eventType: 'MEETING_SCHEDULED_CALENDAR',
+      eventVersion: '1.0.0',
+      organizationId: 'tenant-alpha',
+      correlationId: 'meeting-sim-001',
+      producer: 'autonomous-sdr-scheduler',
+      aggregateId: 'lead-123',
+      payload: {
+        meetingId: 'mtg-fake-1',
+        startTime: '2026-10-25T15:00:00Z',
+        simulated: true,
+      },
+    });
+
+    expect(syncActivitySpy).not.toHaveBeenCalled();
+  });
+
+  it('ONDA-021 P0-03: reunião sem googleCalendarEventId real não é descrita como "confirmada no calendário"', async () => {
+    await domainEventMesh.publish({
+      eventType: 'MEETING_SCHEDULED_CALENDAR',
+      eventVersion: '1.0.0',
+      organizationId: 'tenant-alpha',
+      correlationId: 'meeting-noev-001',
+      producer: 'calendar-service',
+      aggregateId: 'lead-123',
+      payload: {
+        leadId: 'lead-123',
+        title: 'Reunião sem evidência',
+      },
+    });
+
+    expect(syncActivitySpy).toHaveBeenCalledWith(
+      'tenant-alpha',
+      'lead-123',
+      expect.objectContaining({
+        type: 'meeting',
+        description: expect.stringContaining('não verificada'),
+      }),
+      expect.anything(),
+    );
+    const activity = syncActivitySpy.mock.calls.at(-1)?.[2] as { description?: string };
+    expect(activity.description).not.toContain('confirmada no calendário');
+  });
 });
