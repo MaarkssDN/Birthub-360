@@ -8,8 +8,27 @@ import { initPostHogClient } from './lib/analytics/posthog-client.js';
 
 initSentry(false);
 initPostHogClient();
+
+// Aurora Glass v3.2 — fallback de baixo desempenho: html[data-perf="low"]
+// desliga o blur das superfícies de vidro (aurora-glass.css). Heurística
+// conservadora: CPU muito fraca, CPU+RAM fracas ou modo economia de dados.
+try {
+  const nav = navigator as Navigator & {
+    deviceMemory?: number;
+    connection?: { saveData?: boolean };
+  };
+  const cores = nav.hardwareConcurrency ?? 8;
+  const mem = nav.deviceMemory ?? 8;
+  if (cores <= 2 || (cores <= 4 && mem <= 4) || nav.connection?.saveData === true) {
+    document.documentElement.dataset.perf = 'low';
+  }
+} catch {
+  // Heurística best-effort — nunca bloquear a renderização.
+}
+
 import './styles/globals.css';
 import './styles/official-identity.css';
+import './styles/aurora-glass.css';
 import { registerSW } from 'virtual:pwa-register';
 
 if (import.meta.env.PROD) {

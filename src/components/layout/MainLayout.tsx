@@ -83,7 +83,7 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
           <main
             id="main-content"
             tabIndex={-1}
-            className="relative flex-1 overflow-y-auto outline-none"
+            className="bh-app-canvas relative flex-1 overflow-y-auto outline-none"
             data-module={activeModuleId}
             data-accent={domainAccent}
             data-page-accent={domainAccent}

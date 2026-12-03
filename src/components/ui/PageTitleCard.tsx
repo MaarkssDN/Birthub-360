@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '../../lib/utils.js';
 
 export type PageTitleAccent =
@@ -112,11 +112,12 @@ export function PageTitleCard({
         {iconNode && (
           <span
             className={cn(
-              'grid h-10 w-10 shrink-0 place-items-center rounded-full border',
+              'aurora-icon-well grid h-10 w-10 shrink-0 place-items-center rounded-full border',
               accent
                 ? a.chip
                 : 'text-[color:var(--card-accent)] border-[color:var(--card-accent)] bg-surface-elevated',
             )}
+            style={{ '--icon-3d-accent': 'var(--card-accent)' } as CSSProperties}
           >
             {iconNode}
           </span>
@@ -124,7 +125,10 @@ export function PageTitleCard({
         <div className="min-w-0">
           {eyebrow && (
             <p
-              className={cn('mb-1 text-[11px] font-medium uppercase tracking-[0.08em]', a.eyebrow)}
+              className={cn(
+                'type-meta mb-1 text-[11px] font-medium uppercase tracking-[0.08em]',
+                a.eyebrow,
+              )}
             >
               {eyebrow}
             </p>
@@ -141,7 +145,7 @@ export function PageTitleCard({
             {badge}
           </div>
           {subtitle && (
-            <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-2">{subtitle}</p>
+            <p className="type-body mt-1 max-w-3xl text-sm leading-relaxed">{subtitle}</p>
           )}
         </div>
       </div>
