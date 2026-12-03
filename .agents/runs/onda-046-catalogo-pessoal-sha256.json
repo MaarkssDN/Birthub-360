@@ -11,7 +11,7 @@
           "dir": "agente-analisador-de-currículo-vaga-e-preparador-de-entrevista",
           "fileCount": 2,
           "files": {
-            "curriculo-pessoal-01.pdf": "3465aa9b5285c270e5420e075552a526946d2edb1af536d133708e9320c9165c",
+            "curriculo-pessoal-01.pdf": "[hash omitido: arquivo com dado pessoal; manifesto completo fora do Git]",
             "SKILL.md": "e204c8e981d7252b27bec0e6a14ece3dc1d4c1cdc5c94884e82a4a689af35b02"
           }
         },
@@ -19,7 +19,7 @@
           "dir": "agente-analisador-de-currículo-vaga-e-preparador-de-entrevista",
           "fileCount": 2,
           "files": {
-            "curriculo-pessoal-01.pdf": "3465aa9b5285c270e5420e075552a526946d2edb1af536d133708e9320c9165c",
+            "curriculo-pessoal-01.pdf": "[hash omitido: arquivo com dado pessoal; manifesto completo fora do Git]",
             "SKILL.md": "e204c8e981d7252b27bec0e6a14ece3dc1d4c1cdc5c94884e82a4a689af35b02"
           }
         }
@@ -208,7 +208,7 @@
           "dir": "definindo-o-comercial-de-uma-empresa",
           "fileCount": 2,
           "files": {
-            "Manual de Operações GTM (Base de Conhecimento).pdf": "bd9c79ed2217417531fa8b64b8f7e2e8f679696e2d33d0a8d3a916fbfade9640",
+            "Manual de Operações GTM (Base de Conhecimento).pdf": "[hash omitido: arquivo com dado pessoal; manifesto completo fora do Git]",
             "SKILL.md": "35752d5679237efd63136092811e08eccc2cb9f01b2bd63661d5f8491615dd54"
           }
         },
@@ -216,7 +216,7 @@
           "dir": "definindo-o-comercial-de-uma-empresa",
           "fileCount": 2,
           "files": {
-            "Manual de Operações GTM (Base de Conhecimento).pdf": "bd9c79ed2217417531fa8b64b8f7e2e8f679696e2d33d0a8d3a916fbfade9640",
+            "Manual de Operações GTM (Base de Conhecimento).pdf": "[hash omitido: arquivo com dado pessoal; manifesto completo fora do Git]",
             "SKILL.md": "35752d5679237efd63136092811e08eccc2cb9f01b2bd63661d5f8491615dd54"
           }
         }
@@ -671,5 +671,6 @@
       "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
       "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
     }
-  ]
+  ],
+  "notaPrivacidade": "Hashes de arquivos .pdf (podem conter dado pessoal, ex.: currículo) foram omitidos deste arquivo versionado (revisão 07 Íris, O2); o manifesto completo fica fora do Git, no catálogo local do titular."
 }

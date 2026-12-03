@@ -5,7 +5,7 @@
 // Contagem: estimativa chars/4 (reprodutível, igual ao relatório V3) e BPE cl100k_base
 // via js-tiktoken quando disponível (dependência transitiva; não adicionada ao package.json).
 // Uso: node scripts/ci/check-skill-budget.mjs [--profile lean@1] [--write <arquivo.json>] [--strict]
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,6 +62,15 @@ export function measure(repoRoot, profileId = 'lean@1') {
     tokensEst: estimateTokens(leanText),
     tokensBpe: bpeTokens(leanText),
   };
+  // Piso real: o roteador manda ler skill-triggers.json, então ele conta no orçamento (revisão 78 Oz, O2).
+  const triggersPath = join(repoRoot, profile.onDemand?.triggersFile ?? '');
+  const triggersFound = Boolean(profile.onDemand?.triggersFile) && existsSync(triggersPath);
+  const floorText = triggersFound ? `${leanText}\n${readFileSync(triggersPath, 'utf8')}` : leanText;
+  const floor = {
+    chars: floorText.length,
+    tokensEst: estimateTokens(floorText),
+    tokensBpe: bpeTokens(floorText),
+  };
   const budget = profile.eagerBudgetTokens;
   const reduction = (a, b) => (a && b != null ? Number((((a - b) / a) * 100).toFixed(2)) : null);
   return {
@@ -71,10 +80,15 @@ export function measure(repoRoot, profileId = 'lean@1') {
     perRoot,
     baseline: base,
     lean,
+    floor,
+    triggersCounted: triggersFound,
     eagerBudgetTokens: budget,
     reductionPctEst: reduction(base.tokensEst, lean.tokensEst),
     reductionPctBpe: reduction(base.tokensBpe, lean.tokensBpe),
-    withinBudget: lean.tokensEst <= budget && (lean.tokensBpe == null || lean.tokensBpe <= budget),
+    reductionPctFloorEst: reduction(base.tokensEst, floor.tokensEst),
+    reductionPctFloorBpe: reduction(base.tokensBpe, floor.tokensBpe),
+    withinBudget:
+      floor.tokensEst <= budget && (floor.tokensBpe == null || floor.tokensBpe <= budget),
     missingEagerSkills: missing,
     deletedSkills: 0,
   };

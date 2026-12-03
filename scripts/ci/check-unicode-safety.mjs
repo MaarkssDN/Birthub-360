@@ -25,6 +25,21 @@ const RANGES = [
   [0x00ad, 0x00ad, 'soft-hyphen'],
   [0x180e, 0x180e, 'mongolian-vowel-separator'],
   [0xe0000, 0xe007f, 'tag-characters'],
+  // Revisão 99 Vito: caracteres invisíveis/de preenchimento usados em esteganografia.
+  // U+FE0F (emoji presentation) fica de fora de propósito: é legítimo em emoji.
+  [0x061c, 0x061c, 'arabic-letter-mark'],
+  [0x034f, 0x034f, 'combining-grapheme-joiner'],
+  [0x115f, 0x1160, 'hangul-filler'],
+  [0x17b4, 0x17b5, 'khmer-invisivel'],
+  [0x206a, 0x206f, 'format-controls-obsoletos'],
+  [0x3164, 0x3164, 'hangul-filler'],
+  [0xffa0, 0xffa0, 'hangul-filler'],
+  [0xfff9, 0xfffb, 'interlinear-annotation'],
+  [0xfe00, 0xfe0e, 'variation-selector'],
+  [0xe0100, 0xe01ef, 'variation-selector-suplementar'],
+  [0x2028, 0x2029, 'separador-de-linha-paragrafo'],
+  [0x1d173, 0x1d17a, 'musical-format'],
+  [0x2800, 0x2800, 'braille-vazio'],
 ];
 
 /** Retorna achados {line, col, codePoint, category}. U+FEFF só é aceito como BOM no início do arquivo. */
@@ -60,15 +75,28 @@ export function scanUnicode(text) {
 export const severityOf = (category) => (category === 'soft-hyphen' ? 'info' : 'alta');
 
 // Dados de teste legítimos (strings BiDi/ZWJ usadas como entrada de "tours" exploratórios). Não editar o conteúdo.
-export const ALLOWED_FILES = new Map([
+// Allowlist POR LINHA (revisão 99 Vito): só as linhas listadas são aceitas; qualquer outro caractere invisível
+// no mesmo arquivo continua acionável.
+export const ALLOWED_LINES = new Map([
   [
     '.agents/skills/exploratory-testing/references/tours.md',
-    'dados de teste: strings BiDi/ZWJ de tour exploratório',
+    { lines: [192, 194], reason: 'dados de teste: strings BiDi/ZWJ de tour exploratório' },
+  ],
+  [
+    '.agents/runs/auditoria-saneamento-local-20261124/despacho-03-agente-02-nao-commitadas.md',
+    {
+      lines: [79, 93],
+      reason: 'pré-existente: nome de arquivo-lixo (U+206E) citado em texto de despacho',
+    },
   ],
 ]);
 
 export function actionable(findings) {
-  return findings.filter((f) => severityOf(f.category) === 'alta' && !ALLOWED_FILES.has(f.file));
+  return findings.filter((f) => {
+    if (severityOf(f.category) !== 'alta') return false;
+    const allowed = ALLOWED_LINES.get(f.file);
+    return !(allowed && f.line != null && allowed.lines.includes(f.line));
+  });
 }
 
 export function scanRepo(repoRoot, scope = DEFAULT_SCOPE) {
@@ -95,7 +123,11 @@ function main(argv) {
         total: findings.length,
         byCategory: byCat,
         actionable: act.length,
-        allowlisted: [...ALLOWED_FILES.keys()],
+        allowlisted: [...ALLOWED_LINES.entries()].map(([file, a]) => ({
+          file,
+          lines: a.lines,
+          reason: a.reason,
+        })),
         sample: act.slice(0, 20),
       },
       null,

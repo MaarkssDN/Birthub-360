@@ -11,3 +11,7 @@ Ressalvas aceitas (permanecem como dívida conhecida, detalhadas em `.agents/run
 - Vito: lacunas do detector Unicode e demais itens opcionais.
 
 Nenhum merge, push ou deploy autorizado por esta decisão. NO-GO global mantido.
+
+---
+## Atualização — decisão SUPERSEDE a anterior
+Data: 2026-12-03. O Orquestrador Humano decidiu **SIM, CORRIGIR** (a decisão de aceitar acima foi substituída; o histórico foi preservado). Correções aplicadas em commit próprio: Oz O1 (texto do relatório), Oz O2 (orçamento passa a incluir skill-triggers.json), Íris O2 (hashes de .pdf pessoais fora do Git; manifesto completo local fora do repositório), Vito (faixas Unicode ampliadas e allowlist por linha). O conteúdo mudou: **o parecer do 09 sobre 65ccf68006 não cobre este commit; nova auditoria independente é obrigatória.**

@@ -16,7 +16,7 @@
       "path": "scripts/ci/check-unicode-safety.mjs",
       "concept": "check-unicode-safety (ECC)",
       "origin": "reimplementação independente",
-      "sha256": "95104b4995ab8ec9886f36cb321607bf7681c614c81be8c62426cfa82a89ffb6"
+      "sha256": "aabe8a666d9422fa9fa9d13b80f0a0ef38859e720bae6a983bbc91b9c28f703f"
     },
     {
       "path": "scripts/ci/validate-no-personal-paths.mjs",
@@ -34,7 +34,7 @@
       "path": "scripts/ci/check-skill-budget.mjs",
       "concept": "skill budget (ECC PR #3725)",
       "origin": "reimplementação independente",
-      "sha256": "b5590bccd64021ef10eb30036f428a78a5fdff7c44340daa0e117acfa36bf8d4"
+      "sha256": "d836e9eaefd02b68c9c54cccb33254cd317c5b2d422a18e681e13bdc3d21ae65"
     },
     {
       "path": "scripts/ci/lib/skill-catalog.mjs",

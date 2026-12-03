@@ -32,14 +32,24 @@ describe('ONDA-046 · check-unicode-safety', () => {
     expect(scanUnicode('\uFEFFtexto')).toEqual([]);
     expect(scanUnicode('texto\uFEFFx')).toHaveLength(1);
   });
-  it('soft-hyphen é info e allowlist de dado de teste não é acionável', () => {
+  it('soft-hyphen é info e allowlist é por linha (outra linha do mesmo arquivo continua acionável)', () => {
     expect(severityOf('soft-hyphen')).toBe('info');
+    const tours = '.agents/skills/exploratory-testing/references/tours.md';
     const list = [
-      { file: 'a.md', category: 'soft-hyphen' },
-      { file: '.agents/skills/exploratory-testing/references/tours.md', category: 'bidi-embedding/override' },
-      { file: 'b.md', category: 'bidi-embedding/override' },
+      { file: 'a.md', line: 1, category: 'soft-hyphen' },
+      { file: tours, line: 192, category: 'bidi-embedding/override' },
+      { file: tours, line: 5, category: 'zero-width/marca-direcional' },
+      { file: 'b.md', line: 3, category: 'bidi-embedding/override' },
     ];
-    expect(actionable(list)).toEqual([{ file: 'b.md', category: 'bidi-embedding/override' }]);
+    expect(actionable(list)).toEqual([
+      { file: tours, line: 5, category: 'zero-width/marca-direcional' },
+      { file: 'b.md', line: 3, category: 'bidi-embedding/override' },
+    ]);
+  });
+  it('detecta as faixas ampliadas (variation selector suplementar, hangul filler, U+206E) e aceita emoji com U+FE0F', () => {
+    const f = scanUnicode(`a\u{E0100}b\u3164c\u206Ed`);
+    expect(f.map((i: { codePoint: string }) => i.codePoint)).toEqual(['U+E0100', 'U+3164', 'U+206E']);
+    expect(scanUnicode(`\u{1F6E1}\uFE0F ok \u2696\uFE0F`)).toEqual([]);
   });
 });
 
@@ -111,6 +121,35 @@ describe('ONDA-046 · check-skill-budget (lean@1)', () => {
     expect(r.missingEagerSkills).toEqual([]);
     expect(r.deletedSkills).toBe(0);
     expect(r.reductionPctEst).toBeGreaterThanOrEqual(85);
+  });
+  it('o piso real inclui skill-triggers.json e continua dentro do orçamento (revisão 78 Oz, O2)', () => {
+    const r = measure(REPO, 'lean@1');
+    expect(r.triggersCounted).toBe(true);
+    expect(r.floor.tokensEst).toBeGreaterThan(r.lean.tokensEst + 1000);
+    expect(r.floor.tokensEst).toBeLessThanOrEqual(3000);
+    if (r.floor.tokensBpe != null) expect(r.floor.tokensBpe).toBeLessThanOrEqual(3000);
+    expect(r.reductionPctFloorEst).toBeGreaterThanOrEqual(85);
+  });
+  it('piso acima do orçamento reprova mesmo com lean pequeno (caso negativo)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'b360-floor-'));
+    mkdirSync(join(dir, '.agents/context-profiles'), { recursive: true });
+    mkdirSync(join(dir, '.agents/skills/s1'), { recursive: true });
+    writeFileSync(join(dir, '.agents/skills/s1/SKILL.md'), '---\nname: s1\ndescription: curta\n---\n');
+    writeFileSync(join(dir, '.agents/context-profiles/skill-triggers.json'), 'x'.repeat(4000));
+    writeFileSync(
+      join(dir, '.agents/context-profiles/lean@1.json'),
+      JSON.stringify({
+        id: 'lean@1',
+        mode: 'advisory',
+        eagerBudgetTokens: 500,
+        eager: { router: 'r', skills: ['s1'] },
+        onDemand: { triggersFile: '.agents/context-profiles/skill-triggers.json' },
+      }),
+    );
+    const r = measure(dir, 'lean@1');
+    expect(r.lean.tokensEst).toBeLessThan(500);
+    expect(r.floor.tokensEst).toBeGreaterThan(500);
+    expect(r.withinBudget).toBe(false);
   });
   it('renderEager acusa skill inexistente e trunca descrições', () => {
     const profile = { eager: { router: 'R', skills: ['a', 'faltando'], maxDescriptionChars: 10 } };
