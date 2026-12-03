@@ -69,7 +69,6 @@ export async function runDailyFollowUpScan(): Promise<{ eligible: number; sentCo
           ['Sim, tenho interesse', 'Agora não'],
           {
             leadId: lead.id,
-            enforceBusinessWindow: true,
             // PEND-135: follow-up diário é envio proativo/automatizado — exige consentimento
             // opt-in do titular (Contact.customFields.whatsappOptIn), fail-closed sem ele.
             requireOptInConsent: true,

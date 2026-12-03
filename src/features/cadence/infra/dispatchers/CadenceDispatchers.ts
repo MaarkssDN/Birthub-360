@@ -240,7 +240,6 @@ export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
     try {
       await sendWhatsAppMessage(run.organizationId, phone, messageBody, undefined, {
         leadId: run.leadId,
-        enforceBusinessWindow: true,
         // PEND-135: toque de cadência é envio proativo/automatizado — exige consentimento
         // opt-in do titular (Contact.customFields.whatsappOptIn), fail-closed sem ele.
         requireOptInConsent: true,
