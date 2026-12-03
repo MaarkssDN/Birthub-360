@@ -56,7 +56,7 @@ propósito por estar fora de "## Exceções ativas"):
   subdomínio (mantendo este arquivo como barrel de re-export) é o caminho certo, mas é uma
   refatoração mecânica ampla que não cabe junto de uma correção de CI.
 - **Registrado em:** 2026-09-23
-- **Reavaliar até:** 2026-11-30 (mesmo checkpoint dos demais itens desta lista)
+- **Reavaliar até:** 2026-12-31 (mesmo checkpoint dos demais itens desta lista)
 
 ## Débito conhecido, abaixo do limite de falha (sem exceção necessária)
 
