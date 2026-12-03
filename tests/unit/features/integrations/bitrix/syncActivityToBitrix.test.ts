@@ -11,6 +11,10 @@ vi.mock('../../../../../src/lib/prisma.js', () => ({
     lead: {
       findFirst: (...args: unknown[]) => leadFindFirst(...args),
     },
+    // connectionResolver (PEND-170, LOTE 1) consulta o histórico de sync para resolver o portal.
+    bitrixSyncLog: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
   },
 }));
 
