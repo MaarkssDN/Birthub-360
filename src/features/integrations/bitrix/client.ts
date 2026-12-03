@@ -1,6 +1,10 @@
 /**
  * client.ts (Passo 053)
  * Cliente HTTP para a API Bitrix24 com rate limiting estrito de 500ms e retry exponencial contra 429.
+ *
+ * @deprecated ONDA-034 (T04): implementação paralela órfã — zero callers de produção.
+ * O caminho canônico é `src/features/integrations/bitrix/service/client.ts`
+ * (fachada em `src/features/integrations/bitrix/bitrix.service.ts`). Não adicionar novos usos.
  */
 
 import { logger } from '../../../lib/logger.js';
