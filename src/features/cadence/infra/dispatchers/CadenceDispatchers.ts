@@ -1,4 +1,5 @@
-import { MailerNotConfiguredError, sendEmail } from '../../../../lib/email/mailer.js';
+import { MailerNotConfiguredError } from '../../../../lib/email/mailer.js';
+import { sendEmailAndRecordCrmMessage } from '../../../../lib/integrations/email/outboundEmailLog.js';
 import { logger } from '../../../../lib/logger.js';
 import { prisma } from '../../../../lib/prisma.js';
 import {
@@ -8,6 +9,7 @@ import {
 import { checkOptOutStatus } from '../../../../shared/services/optOutCheck.service.js';
 import { syncActivityToBitrix } from '../../../integrations/bitrix/service/outboundSync.js';
 import { sendWhatsAppMessage } from '../../../integrations/whatsapp/whatsapp.service.js';
+import { sanitizeFreeTextVariable } from '../../../notifications/templates/sanitizer.js';
 import type { CadenceDispatcher } from '../../application/cadenceService.js';
 import type { CadenceRunState, CadenceTouch } from '../../domain/cadence.js';
 
@@ -140,12 +142,19 @@ async function resolveCadenceTemplateContext(
     bookingLinkUrl = `${baseUrl}/book/${bookingLink.slug}`;
   }
 
+  // ONDA-022/P1-01b (templates sanitizados): todo valor interpolado no template passa por
+  // `sanitizeFreeTextVariable` — remove CPF/cartão/JWT/dados clínicos, tags HTML e sequências
+  // `{{ }}` que poderiam injetar placeholder não previsto no texto final. URLs de meeting/
+  // booking não casam com nenhum padrão de redação e passam intactas.
+  const sanitized = (value: string | null): string | null =>
+    value === null ? null : sanitizeFreeTextVariable(value).cleanValue || null;
+
   return {
-    contact_name: lead?.contact?.name ?? null,
-    company_name: lead?.company?.tradeName ?? lead?.company?.legalName ?? null,
-    meeting_url: meeting?.meetUrl ?? null,
+    contact_name: sanitized(lead?.contact?.name ?? null),
+    company_name: sanitized(lead?.company?.tradeName ?? lead?.company?.legalName ?? null),
+    meeting_url: sanitized(meeting?.meetUrl ?? null),
     meeting_time: meeting ? MEETING_TIME_FORMAT.format(meeting.scheduledStart) : null,
-    booking_link: bookingLinkUrl,
+    booking_link: sanitized(bookingLinkUrl),
   };
 }
 
@@ -235,6 +244,10 @@ export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
         // PEND-135: toque de cadência é envio proativo/automatizado — exige consentimento
         // opt-in do titular (Contact.customFields.whatsappOptIn), fail-closed sem ele.
         requireOptInConsent: true,
+        // ONDA-022/P1-01b: trava de janela comercial reavaliada no momento real do disparo
+        // (o contexto atravessa a fila WhatsApp). A decisão de cadência já checa janela, mas
+        // com fuso fixo SP — esta flag aplica o fuso DO DESTINATÁRIO como segunda camada.
+        enforceBusinessWindow: true,
       });
 
       // Registra Activity e TimelineEvent de saída para visualização no CRM
@@ -355,7 +368,15 @@ export const emailCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
     // (`isOptOutKeyword` reconhece "SAIR"/"descadastrar" na réplica do lead).
     const body = `${renderedBody}${EMAIL_OPTOUT_SUFFIX}`;
     try {
-      const { messageId } = await sendEmail({ to: email, subject, text: body });
+      // ONDA-022/P1-03 item 3: envio + persistência outbound em EmailMessage (idempotente por
+      // Message-ID) — antes disto o e-mail saía e NADA ficava registrado para reply-tracking.
+      const { messageId } = await sendEmailAndRecordCrmMessage({
+        to: email,
+        subject,
+        text: body,
+        organizationId: run.organizationId,
+        leadId: run.leadId,
+      });
 
       // Registra Activity e TimelineEvent de saída para visualização no CRM
       await prisma.activity
