@@ -115,6 +115,13 @@ import { initMeiliIndexes } from '../lib/search/index.js';
 // processo dedicado). Sem ele, o modo embutido (ENABLE_EMBEDDED_WORKERS) enfileirava entregas
 // de webhook que nunca eram processadas.
 import { startWebhookWorker } from '../lib/voice-hub/services/webhook.worker.js';
+// ONDA-034/T02: schedulers voice-hub sem caller (ONDA-011 C-06) — purge LGPD de CallLog e
+// amostragem de SLA. Gate duplo: no modo embutido seguem o mesmo gate dos demais workers
+// (ENABLE_EMBEDDED_WORKERS + Redis) E a flag VOICE_HUB_SCHEDULERS_ENABLED (default off) —
+// o purge é cross-tenant e o SLA faz fan-out de writes por tenant, então nunca sobem sem
+// opt-in explícito, nem no processo worker.ts dedicado.
+import { startRetentionScheduler } from '../lib/voice-hub/services/retentionScheduler.js';
+import { startSlaScheduler } from '../lib/voice-hub/services/slaScheduler.js';
 
 // `unknown` não serve aqui: os workers reais guardados neste handle têm DataType/ResultType todos
 // diferentes entre si (AgentJobData, EnrichmentJobData, WhatsAppSignalJobData, void, objetos de
@@ -172,6 +179,10 @@ export interface EmbeddedWorkersHandle {
   swarmSchedulerWorker: CloseableWorker;
   /** Consumidor da fila 'webhooks' (entregas de saída com HMAC/retry/DLQ) — MEL-08, Onda 2. */
   webhookWorker: CloseableWorker;
+  /** Purge diário de retenção LGPD de CallLog (fila 'callLogRetention') — ONDA-034/T02. */
+  callLogRetentionWorker: CloseableWorker;
+  /** Amostragem de readiness da plataforma a cada 5min (fila 'platformSlaCheck') — ONDA-034/T02. */
+  platformSlaWorker: CloseableWorker;
   /** MEL-21: relay da outbox transacional de eventos de domínio (null fora do modo prisma). */
   domainEventOutboxRelay: OutboxRelay | null;
 }
@@ -234,6 +245,14 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     coldCallWorker: null,
     swarmSchedulerWorker: null,
     webhookWorker: embeddedWorkersEnabled ? startWebhookWorker() : null,
+    callLogRetentionWorker:
+      embeddedWorkersEnabled && env.VOICE_HUB_SCHEDULERS_ENABLED
+        ? (startRetentionScheduler()?.worker ?? null)
+        : null,
+    platformSlaWorker:
+      embeddedWorkersEnabled && env.VOICE_HUB_SCHEDULERS_ENABLED
+        ? (startSlaScheduler()?.worker ?? null)
+        : null,
     // MEL-21: o relay fala direto com o Postgres (claimBatch/ConsumptionStore), mas só faz
     // sentido onde os eventos são consumidos. Em topologia com worker.ts dedicado, cada
     // réplica web iniciaria um relay próprio (scan listTenants + claimBatch por tenant a

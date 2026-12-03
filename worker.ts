@@ -110,6 +110,13 @@ import { MeetingSynthesisService } from './src/features/chatbook/services/meetin
 // MEL-08 (Onda 2): consumidor da fila BullMQ 'webhooks' (webhook.service.ts enfileira, este
 // worker entrega com HMAC/retry/DLQ). Sem este registro as entregas nunca saíam do processo.
 import { startWebhookWorker } from './src/lib/voice-hub/services/webhook.worker.js';
+// ONDA-034/T02: schedulers voice-hub (ONDA-011 C-06) implementados mas sem nenhum caller — o purge
+// diário de retenção LGPD de CallLog e a amostragem de SLA da plataforma nunca executavam.
+// Mesmo padrão do webhookWorker: BullMQ repeatable idempotente, "never throws" no boot.
+// Gated por VOICE_HUB_SCHEDULERS_ENABLED (default off): o purge é cross-tenant e o SLA faz
+// fan-out de writes por tenant — só sobem com a flag explicitamente ligada.
+import { startRetentionScheduler } from './src/lib/voice-hub/services/retentionScheduler.js';
+import { startSlaScheduler } from './src/lib/voice-hub/services/slaScheduler.js';
 // MEL-21 (Onda 3): relay da DomainEventOutbox + registro dos consumidores de domínio.
 // Sem o relay, registros FAILED/PENDING da outbox transacional nunca eram reprocessados
 // (startDomainEventOutboxRelay existia mas nenhum entrypoint o chamava). Os consumidores
@@ -164,6 +171,10 @@ async function start() {
     meetingSynthesisPort: new MeetingSynthesisService(),
   });
   const webhookWorker = startWebhookWorker();
+  const callLogRetentionScheduler = env.VOICE_HUB_SCHEDULERS_ENABLED
+    ? startRetentionScheduler()
+    : null;
+  const platformSlaScheduler = env.VOICE_HUB_SCHEDULERS_ENABLED ? startSlaScheduler() : null;
 
   const searchWorker = env.ENABLE_SEARCH ? createSearchWorker() : null;
   if (env.ENABLE_SEARCH) {
@@ -217,6 +228,8 @@ async function start() {
     { name: 'forecast-snapshot-weekly-queue', worker: forecastSnapshotWorker },
     { name: 'copiloto-ia-transcription-queue', worker: copilotoTranscriptionWorker },
     { name: 'webhooks', worker: webhookWorker },
+    { name: 'call-log-retention', worker: callLogRetentionScheduler?.worker ?? null },
+    { name: 'platform-sla-check', worker: platformSlaScheduler?.worker ?? null },
   ];
 
   await startWorkerServer(
