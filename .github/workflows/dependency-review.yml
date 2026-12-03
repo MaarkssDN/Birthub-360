@@ -11,8 +11,9 @@ name: Security - Dependency Review
 # repositório em vez de dois limiares divergentes.
 #
 # `allow-ghsas` replica os waivers ativos hoje em docs/security/AUDIT_WAIVERS.md
-# (GHSA-fc5q-39xc-vjpf / GHSA-FC5Q-39XC-VJPF — picomatch <=4.0.7 em tooling dev/build/lint/test,
-# alinhado a .trivyignore.yaml). AUDIT_WAIVERS.md é a fonte de verdade única para dono/motivo/data de reavaliação de cada
+# ("## Waivers ativos"). Em 2026-12-01 (RES-045-01 / paridade com 7fca35c9da), nenhum waiver
+# permanece ativo (pacotes corrigidos e picomatch GHSA-FC5Q-39XC-VJPF withdrawn upstream em
+# 2026-11-18). AUDIT_WAIVERS.md é a fonte de verdade única para dono/motivo/data de reavaliação de cada
 # waiver — qualquer mudança nele (nova entrada, expiração, remoção) precisa ser refletida aqui na
 # mesma alteração, senão este action volta a bloquear PRs que só tocam uma dependência já aceita,
 # ou passa a aceitar silenciosamente um waiver que já expirou lá.
@@ -50,7 +51,7 @@ jobs:
           # GHSA-WC9G-MQFW-JRWM, GHSA-QFVM-CV95-JQJF, GHSA-QVFW-J98X-7Q72, GHSA-535W-7CP7-47Q4,
           # GHSA-8M3C-C648-2XJJ, GHSA-WMMP-3585-3RMP, GHSA-2X7J-588G-CCC2, GHSA-CC9R-2J5M-2M83)
           # conforme histórico em AUDIT_WAIVERS.md.
-          # Atualizado em 2026-12-01 (RES-045-01): removidos 7 waivers obsoletos/expirados
-          # (GHSA-ggr8-5vv4-36mx, GHSA-Q2HR-2G5M-VWHR, GHSA-QHR7-859C-M2P7, GHSA-6J4F-FJ2G-MC7P,
-          # GHSA-G57G-F23G-4646, GHSA-V53P-9FQP-M79J, GHSA-PRGH-XP8R-P3M5); mantido apenas picomatch.
-          allow-ghsas: GHSA-fc5q-39xc-vjpf, GHSA-FC5Q-39XC-VJPF
+          # Atualizado em 2026-12-01 (RES-045-01 / paridade com 7fca35c9da): removidos todos os
+          # 9 GHSAs obsoletos (7 corrigidos nos lockfiles + GHSA-fc5q-39xc-vjpf / GHSA-FC5Q-39XC-VJPF
+          # de picomatch withdrawn upstream em 2026-11-18). Nenhum waiver ativo no momento.
+          allow-ghsas: ''
