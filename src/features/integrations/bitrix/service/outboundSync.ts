@@ -525,8 +525,8 @@ export async function pushLeadToBitrix(organizationId: string, leadId: string): 
     } catch (resolveErr) {
       if (resolveErr instanceof AppError && resolveErr.statusCode === 409) {
         await prisma.lead
-          .update({
-            where: { id: leadId },
+          .updateMany({
+            where: { id: leadId, organizationId },
             data: { bitrixSyncStatus: 'failed', bitrixSyncError: resolveErr.message },
           })
           .catch((updateErr) =>
