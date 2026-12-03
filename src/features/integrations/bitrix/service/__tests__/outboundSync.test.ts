@@ -310,8 +310,9 @@ describe('PEND-170 — resolução fail-closed de conexão multi-portal', () => 
 
     expect(clientMock.callBitrix).not.toHaveBeenCalled();
     expect(prismaMock.lead.findFirst).not.toHaveBeenCalled(); // nem chegou a ler o lead p/ sync
-    expect(prismaMock.lead.update).toHaveBeenCalledWith(
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { id: 'lead-1', organizationId: 'org-1' },
         data: expect.objectContaining({
           bitrixSyncStatus: 'failed',
           bitrixSyncError: expect.stringContaining('mais de uma conexão'),
