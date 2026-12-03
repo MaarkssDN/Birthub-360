@@ -20,6 +20,7 @@
 | S3 backups (versioning, AES256, public access block, lifecycle) | `storage.tf` | Destino off-box p/ dumps/snapshots |
 | AWS Backup diário EC2/EBS, retenção 30d | `backup.tf` | "Backup prod sem agendamento" |
 | SNS + alarmes CloudWatch (status check, CPU) | `observability.tf` | "Observabilidade zero em prod" (nível infra) |
+| CloudWatch Agent scrape `/metrics` (app+worker) → namespace `BirthHub360/App` + alarmes de app (worker down, Redis bullmq, pool pg) | `app-metrics.tf` | "Observabilidade zero em prod" (nível aplicação) — PEND-184/Agente 95 |
 
 ## O que este rascunho NÃO cobre (handoffs)
 
@@ -27,7 +28,13 @@
   (`scripts/backup/**`). O backup EBS do AWS Backup é crash-consistent;
   dump lógico é necessário para restore granular e RPO < 24h.
 - **Métricas/alertas de aplicação** (`/metrics`, filas BullMQ, sync
-  Bitrix): Agente 95-Íon. O rascunho entrega apenas alarmes de infra AWS.
+  Bitrix): Agente 95-Íon — rascunho entregue em `app-metrics.tf`
+  (`app_metrics_enabled=false` por default; exige `EXPOSE_METRICS=true` +
+  `PLATFORM_OPERATOR_TOKEN` na app/worker e, idealmente, worker dedicado no
+  mesmo nó para o alarme `AppWorkerDown` não dar falso positivo). Alertas
+  baseados em rate/razão (5xx%, Bitrix, IA budget) seguem só em
+  `infrastructure/observability/alert.rules.yml` (Prometheus) — CloudWatch
+  não porta essas regras; ver limitações no cabeçalho de `app-metrics.tf`.
 - **Qdrant/MinIO snapshots agendados**: vivem no disco do nó EC2 (cobertos
   pelo AWS Backup); snapshot lógico para o bucket S3 é decisão do 19/95.
 - **Helm/K8s**: `charts/**` e `infrastructure/k8s/**` são do Agente 92-Kora —

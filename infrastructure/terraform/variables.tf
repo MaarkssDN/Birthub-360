@@ -63,3 +63,36 @@ variable "alarm_email" {
   type        = string
   default     = ""
 }
+
+# --- PEND-184 / Agente 95: métricas de aplicação (CloudWatch Agent → /metrics) ---
+
+variable "app_metrics_enabled" {
+  description = "Liga a coleta de métricas de aplicação no nó EC2 (SSM doc + CloudWatch Agent scrape /metrics do app e do worker, namespace BirthHub360/App) e os alarmes correspondentes. Só ativar quando a aplicação roda com EXPOSE_METRICS=true e PLATFORM_OPERATOR_TOKEN configurado — e, idealmente, com o worker dedicado (ENABLE_QUEUES=true) no mesmo nó, senão o alarme AppWorkerDown dispara falso positivo."
+  type        = bool
+  default     = false
+}
+
+variable "app_metrics_operator_token" {
+  description = "Token de operador de plataforma (PLATFORM_OPERATOR_TOKEN da aplicação) usado pelo CloudWatch Agent no scrape de /metrics. Armazenado em SSM SecureString — nunca em user_data. Vazio desativa todo o módulo de métricas de app. Fornecer via tfvars/variável de ambiente, nunca commitar valor real."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "app_metrics_app_port" {
+  description = "Porta HTTP do processo app no nó (env.PORT; default da aplicação é 3005). Deve casar com o PORT configurado no deploy."
+  type        = string
+  default     = "3005"
+}
+
+variable "app_metrics_worker_port" {
+  description = "Porta do health/metrics server do worker dedicado (WORKER_HEALTH_PORT; default 3006)."
+  type        = string
+  default     = "3006"
+}
+
+variable "app_metrics_scrape_interval_seconds" {
+  description = "Intervalo de scrape do CloudWatch Agent para /metrics (segundos). Mínimo prático 60 — CW Agent não recomenda <60 para alta cardinalidade."
+  type        = number
+  default     = 60
+}
