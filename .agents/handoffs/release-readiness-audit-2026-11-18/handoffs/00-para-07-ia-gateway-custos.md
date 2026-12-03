@@ -1,6 +1,6 @@
 - De: 00
 - Para: 07 (IA) + 13 (Enxame)
-- Status: ABERTO — Trilha 3, executa SE IA/enxame for escopo Day-1
+- Status: PARCIALMENTE RESOLVIDO (código saneado em HEAD; apenas DEBT-0013 aguarda decisão jurídica)
 - Prioridade: P1
 
 ## Achados (relatório: auditoria/ia-autonomo-custos.md)
@@ -29,3 +29,11 @@
 ## Contexto
 Núcleo maduro: gateway multi-provedor, RAG c/ tenant, ledger AIPendingAction, consent gate ~15 chokepoints, enxame BullMQ real. Dívida concentra-se no caminho executeWithTools.
 Verificar PR #382/#388 antes de codar.
+
+## Verificação em HEAD (Agente 70 — 2026-11-29)
+- **DEBT-0012:** já implementado em `AgentExecutor.ts` (`enforceIterationGates` com quota/budget/requestContext por iteração) e `fallback.util.ts` (`buildModelWithFallback` com `bindTools` em todos candidatos).
+- **DEBT-0014:** já implementado em `tokenQuota.service.ts` (`recordTokenQuotaFailOpen` observável).
+- **DEBT-0015:** já implementado em `scriptAndPromptTool.ts` (sem fallback fabricado).
+- **DEBT-0036:** documentado em `automation.engine.ts:47-53` (pré-autorização humana na criação da regra).
+- **DEBT-IA-07:** implementado em `pending-actions.service.ts` (`listFailedApprovedActions`, `retryPendingAction`), `intelligence.routes.ts` (`GET /pending/failed`, `POST /pending/:id/retry`) e `AIPendingActions.tsx` (seção com botão Reexecutar).
+- **DEBT-0013:** permanece pendente de decisão jurídica/humana (ver `00-para-21-lgpd-voz-consentimento.md`).
