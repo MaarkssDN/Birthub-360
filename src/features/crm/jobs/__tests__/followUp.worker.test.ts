@@ -71,6 +71,7 @@ describe('runDailyFollowUpScan — business window enforcement', () => {
       {
         leadId: 'lead-followup-1',
         enforceBusinessWindow: true,
+        requireOptInConsent: true,
       },
     );
   });
