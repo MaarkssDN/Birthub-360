@@ -25,7 +25,7 @@ vi.mock('../../../../../src/lib/prisma.js', () => ({
 }));
 
 const findContactByPhoneMock = vi.fn();
-vi.mock('../../../../../src/features/integrations/whatsapp/whatsappMessage.service.js', () => ({
+vi.mock('../../../../../src/features/integrations/whatsapp/whatsappContactLookup.js', () => ({
   findContactByPhone: (...args: unknown[]) => findContactByPhoneMock(...args),
 }));
 
