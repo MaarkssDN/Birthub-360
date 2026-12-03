@@ -31,12 +31,8 @@ export function EmptyState({ title, description, actionLabel, onAction, icon }: 
         {icon || <Sparkles className="h-5 w-5" strokeWidth={1.5} />}
       </div>
 
-      <h3 className="type-heading relative z-10 mb-2 text-xl leading-tight">
-        {title}
-      </h3>
-      <p className="type-body relative z-10 max-w-md mb-6 text-sm leading-relaxed">
-        {description}
-      </p>
+      <h3 className="type-heading relative z-10 mb-2 text-xl leading-tight">{title}</h3>
+      <p className="type-body relative z-10 max-w-md mb-6 text-sm leading-relaxed">{description}</p>
 
       {actionLabel && onAction && (
         <Button

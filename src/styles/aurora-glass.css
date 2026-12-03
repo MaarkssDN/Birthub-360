@@ -60,9 +60,7 @@
   backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
   border: 1px solid var(--glass-border);
-  box-shadow:
-    var(--glass-highlight),
-    var(--depth-2);
+  box-shadow: var(--glass-highlight), var(--depth-2);
 }
 
 /* Vidro elevado: para headers, topbar, painéis flutuantes */
@@ -71,9 +69,7 @@
   backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
   -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
   border: 1px solid var(--glass-border-strong);
-  box-shadow:
-    var(--glass-highlight),
-    var(--depth-3);
+  box-shadow: var(--glass-highlight), var(--depth-3);
 }
 
 /* Vidro sutil: chips, badges, inputs — quase invisível, só luminoso */
@@ -86,10 +82,22 @@
 }
 
 /* Halo de acento: borda luminosa colorida (uso pontual — hero, CTA, módulo ativo) */
-.aurora-halo-cyan { box-shadow: var(--glass-highlight), var(--halo-cyan), var(--depth-2); border-color: color-mix(in srgb, var(--brand) 40%, transparent); }
-.aurora-halo-pink { box-shadow: var(--glass-highlight), var(--halo-pink), var(--depth-2); border-color: color-mix(in srgb, var(--brand-2) 40%, transparent); }
-.aurora-halo-gold { box-shadow: var(--glass-highlight), var(--halo-gold), var(--depth-2); border-color: color-mix(in srgb, var(--neon-gold) 40%, transparent); }
-.aurora-halo-iris { box-shadow: var(--glass-highlight), var(--halo-iris), var(--depth-2); border-color: color-mix(in srgb, var(--iris) 40%, transparent); }
+.aurora-halo-cyan {
+  box-shadow: var(--glass-highlight), var(--halo-cyan), var(--depth-2);
+  border-color: color-mix(in srgb, var(--brand) 40%, transparent);
+}
+.aurora-halo-pink {
+  box-shadow: var(--glass-highlight), var(--halo-pink), var(--depth-2);
+  border-color: color-mix(in srgb, var(--brand-2) 40%, transparent);
+}
+.aurora-halo-gold {
+  box-shadow: var(--glass-highlight), var(--halo-gold), var(--depth-2);
+  border-color: color-mix(in srgb, var(--neon-gold) 40%, transparent);
+}
+.aurora-halo-iris {
+  box-shadow: var(--glass-highlight), var(--halo-iris), var(--depth-2);
+  border-color: color-mix(in srgb, var(--iris) 40%, transparent);
+}
 
 /* ==========================================================================
    ÍCONES 3D — volume por luz empilhada (CSS puro, sem WebGL)
@@ -104,7 +112,12 @@
   position: relative;
   border-radius: 14px;
   background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02) 55%, rgba(0, 0, 0, 0.06)),
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.14),
+      rgba(255, 255, 255, 0.02) 55%,
+      rgba(0, 0, 0, 0.06)
+    ),
     color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 35%, transparent);
   box-shadow:
@@ -125,36 +138,80 @@
   position: relative;
   z-index: 1;
   /* Extrusão: sombra projetada para baixo-direita simulando faces laterais */
-  filter:
-    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28))
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28))
     drop-shadow(0 2px 1px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 45%, transparent))
     drop-shadow(0 4px 6px rgba(0, 0, 0, 0.22));
   transition: filter var(--motion-base) var(--ease-out-expo);
 }
 
 /* Tamanhos canônicos do poço 3D */
-.icon-3d-sm { width: 34px; height: 34px; border-radius: 10px; }
-.icon-3d-sm > svg { width: 16px; height: 16px; }
-.icon-3d-md { width: 44px; height: 44px; border-radius: 13px; }
-.icon-3d-md > svg { width: 20px; height: 20px; }
-.icon-3d-lg { width: 56px; height: 56px; border-radius: 16px; }
-.icon-3d-lg > svg { width: 26px; height: 26px; }
-.icon-3d-xl { width: 72px; height: 72px; border-radius: 20px; }
-.icon-3d-xl > svg { width: 34px; height: 34px; }
+.icon-3d-sm {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.icon-3d-sm > svg {
+  width: 16px;
+  height: 16px;
+}
+.icon-3d-md {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+}
+.icon-3d-md > svg {
+  width: 20px;
+  height: 20px;
+}
+.icon-3d-lg {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+}
+.icon-3d-lg > svg {
+  width: 26px;
+  height: 26px;
+}
+.icon-3d-xl {
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+}
+.icon-3d-xl > svg {
+  width: 34px;
+  height: 34px;
+}
 
 /* Variantes de acento — só trocam a cor do poço e do halo */
-.icon-3d-cyan  { --icon-3d-accent: var(--brand); }
-.icon-3d-pink  { --icon-3d-accent: var(--brand-2); }
-.icon-3d-gold  { --icon-3d-accent: var(--neon-gold); }
-.icon-3d-iris  { --icon-3d-accent: var(--iris); }
-.icon-3d-ok    { --icon-3d-accent: var(--ok); }
-.icon-3d-warn  { --icon-3d-accent: var(--warn); }
+.icon-3d-cyan {
+  --icon-3d-accent: var(--brand);
+}
+.icon-3d-pink {
+  --icon-3d-accent: var(--brand-2);
+}
+.icon-3d-gold {
+  --icon-3d-accent: var(--neon-gold);
+}
+.icon-3d-iris {
+  --icon-3d-accent: var(--iris);
+}
+.icon-3d-ok {
+  --icon-3d-accent: var(--ok);
+}
+.icon-3d-warn {
+  --icon-3d-accent: var(--warn);
+}
 
 /* Estado ativo/selecionado: poço aceso */
 .icon-3d-active {
   border-color: color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 65%, transparent);
   background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.04)),
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.2),
+      rgba(255, 255, 255, 0.04) 55%,
+      rgba(0, 0, 0, 0.04)
+    ),
     color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 26%, transparent);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
@@ -191,8 +248,7 @@
 .icon-3d:hover > *:first-child,
 .icon-3d:focus-visible > svg,
 .icon-3d:focus-visible > *:first-child {
-  filter:
-    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.32))
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.32))
     drop-shadow(0 3px 2px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 55%, transparent))
     drop-shadow(0 8px 12px rgba(0, 0, 0, 0.28));
 }
@@ -256,15 +312,11 @@ a[class*="bh-"]:not([class*="transition"]) {
   backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
   border-color: var(--glass-border);
-  box-shadow:
-    var(--glass-highlight),
-    var(--depth-2);
+  box-shadow: var(--glass-highlight), var(--depth-2);
 }
 .bh-platform-card:not(.bh-landing-card):hover {
   border-color: var(--glass-border-strong);
-  box-shadow:
-    var(--glass-highlight),
-    var(--depth-3);
+  box-shadow: var(--glass-highlight), var(--depth-3);
 }
 .bh-platform-card:not(.bh-landing-card)[data-accent] {
   border-color: color-mix(in srgb, var(--card-accent) 45%, transparent);
@@ -298,7 +350,12 @@ a[class*="bh-"]:not([class*="transition"]) {
 /* Well de ícone da navegação — mini-poço 3D contínuo com o Icon3D */
 .aurora-icon-well {
   background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02) 60%, rgba(0, 0, 0, 0.05)),
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.12),
+      rgba(255, 255, 255, 0.02) 60%,
+      rgba(0, 0, 0, 0.05)
+    ),
     color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 30%, transparent);
   box-shadow:
@@ -334,8 +391,16 @@ button:hover > .aurora-icon-well,
 /* Fundo ambiente: aurora radial muito sutil atrás do conteúdo do app */
 .bh-app-canvas {
   background-image:
-    radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--brand) 7%, transparent), transparent 60%),
-    radial-gradient(50rem 28rem at -10% 110%, color-mix(in srgb, var(--brand-2) 6%, transparent), transparent 60%);
+    radial-gradient(
+      60rem 30rem at 85% -10%,
+      color-mix(in srgb, var(--brand) 7%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      50rem 28rem at -10% 110%,
+      color-mix(in srgb, var(--brand-2) 6%, transparent),
+      transparent 60%
+    );
   background-attachment: fixed;
 }
 
@@ -395,10 +460,18 @@ button:hover > .aurora-icon-well,
 }
 
 /* Texto neon suave por família — substitui texto branco/neon puro */
-.text-neon-cyan { color: var(--neon-text-cyan); }
-.text-neon-pink { color: var(--neon-text-pink); }
-.text-neon-gold { color: var(--neon-text-gold); }
-.text-neon-iris { color: var(--neon-text-iris); }
+.text-neon-cyan {
+  color: var(--neon-text-cyan);
+}
+.text-neon-pink {
+  color: var(--neon-text-pink);
+}
+.text-neon-gold {
+  color: var(--neon-text-gold);
+}
+.text-neon-iris {
+  color: var(--neon-text-iris);
+}
 
 /* --- Redução de branco dentro do shell do produto ------------------------
    Escopo: somente áreas autenticadas ([data-page-accent] no <main>).
@@ -441,7 +514,7 @@ button:hover > .aurora-icon-well,
   position: relative;
 }
 .aurora-kpi::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0 0 auto 0;
   height: 1px;
@@ -618,7 +691,7 @@ button:hover > .aurora-icon-well,
 /* Reflexo especular direcional (145°, topo-esquerda) — o glifo fica acima
    do véu via z-index para não ser "lavado" pelo brilho. */
 .icon-3d::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -650,7 +723,10 @@ button:hover > .aurora-icon-well,
 
 /* Sem filter: drop-shadow() o ícone perde a extrusão — sombra única de
    fallback mantém a leitura de volume. */
-@supports not ((filter: drop-shadow(0px 0px 1px black)) or (-webkit-filter: drop-shadow(0px 0px 1px black))) {
+@supports not (
+    (filter: drop-shadow(0px 0px 1px black)) or
+    (-webkit-filter: drop-shadow(0px 0px 1px black))
+  ) {
   .icon-3d > svg,
   .icon-3d > *:first-child {
     filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.28));
@@ -704,19 +780,19 @@ button:hover > .aurora-icon-well,
   }
 }
 
-html[data-perf='low'] .aurora-glass,
-html[data-perf='low'] .aurora-glass-strong,
-html[data-perf='low'] .aurora-glass-subtle,
-html[data-perf='low'] .aurora-glass-pop,
-html[data-perf='low'] .bh-platform-card:not(.bh-landing-card),
-html[data-perf='low'] .bh-module-rail,
-html[data-perf='low'] .bh-module-panel,
-html[data-perf='low'] .bh-topbar {
+html[data-perf="low"] .aurora-glass,
+html[data-perf="low"] .aurora-glass-strong,
+html[data-perf="low"] .aurora-glass-subtle,
+html[data-perf="low"] .aurora-glass-pop,
+html[data-perf="low"] .bh-platform-card:not(.bh-landing-card),
+html[data-perf="low"] .bh-module-rail,
+html[data-perf="low"] .bh-module-panel,
+html[data-perf="low"] .bh-topbar {
   background: var(--surface);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-html[data-perf='low'] .aurora-scrim {
+html[data-perf="low"] .aurora-scrim {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
