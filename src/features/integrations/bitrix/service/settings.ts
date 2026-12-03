@@ -1,9 +1,16 @@
-import { prisma } from '../../../../lib/prisma.js';
 import { env } from '../../../../config/env.js';
+import { prisma } from '../../../../lib/prisma.js';
 
 export interface BitrixSettings {
   webhookUrl: string | null;
   enabled: boolean;
+  /**
+   * PEND-170: true quando a organização tem MAIS DE UMA conexão Bitrix24. Nesse caso
+   * `webhookUrl` vem `null` (fail-closed) — devolver a URL de qualquer portal arriscaria
+   * sincronizar tasks/eventos no portal errado. Consumidores de escrita devem recusar ou
+   * avisar, nunca assumir um portal.
+   */
+  ambiguousConnections?: boolean;
 }
 
 /**
@@ -24,16 +31,24 @@ export function resolveGlobalBitrixWebhookUrl(organizationId: string): string | 
 }
 
 export async function getBitrixSettings(organizationId: string): Promise<BitrixSettings> {
-  const connection = await prisma.bitrixConnection.findFirst({
+  // PEND-170 (fail-closed): antes pegava a conexão mais recente (`createdAt desc`) — numa org
+  // multi-portal, consumidores como universalTasksAndNotesTool gravavam tasks no portal
+  // errado. Agora: 0 conexões → fallback de env (allowlist); 1 → ela; >1 → webhookUrl null
+  // + `ambiguousConnections`, sem escolher portal nenhum.
+  const connections = await prisma.bitrixConnection.findMany({
     where: { organizationId },
     select: { webhookUrl: true },
-    orderBy: { createdAt: 'desc' },
+    take: 2,
   });
 
-  const webhookUrl = connection?.webhookUrl || resolveGlobalBitrixWebhookUrl(organizationId);
+  const ambiguousConnections = connections.length > 1;
+  const webhookUrl = ambiguousConnections
+    ? null
+    : (connections[0]?.webhookUrl ?? resolveGlobalBitrixWebhookUrl(organizationId));
 
   return {
     webhookUrl,
-    enabled: Boolean(webhookUrl),
+    enabled: Boolean(webhookUrl) || ambiguousConnections,
+    ambiguousConnections,
   };
 }

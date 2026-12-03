@@ -50,6 +50,15 @@ const HUB_TASK_LIST_LIMIT = 30;
 
 async function resolveConnection(organizationId: string): Promise<{ id: string }> {
   const connections = await listBitrixConnections(organizationId);
+  // PEND-170 (fail-closed): antes pegava `connections[0]` — o portal mais antigo — e as tasks
+  // do Hub iam para ele mesmo com vários portais conectados. Sem `connectionId` no contexto,
+  // múltiplas conexões são ambíguas: recusa explícita em vez de gravar no portal errado.
+  if (connections.length > 1) {
+    throw new AppError(
+      'Esta organização tem mais de uma conexão Bitrix24 — as tarefas do Hub não conseguem escolher o portal automaticamente. Desconecte as conexões excedentes ou aguarde a seleção de conexão por funcionalidade.',
+      409,
+    );
+  }
   const connection = connections[0];
   if (!connection) {
     throw new AppError('Conexão com Bitrix24 não encontrada para esta organização.', 400);

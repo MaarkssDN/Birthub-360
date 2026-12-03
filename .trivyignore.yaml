@@ -1,5 +1,6 @@
 # Waivers para o gate de PR do Trivy (.github/workflows/security-trivy.yml, job
-# `trivy-fs-pr-gate`) e para o scan de imagem em produção (.github/workflows/production.yaml).
+# `trivy-fs-pr-gate`) e para o scan de imagem em produção (.github/workflows/production.yaml
+# e docker-publish.yml).
 #
 # Fonte de verdade única de POR QUÊ um advisory é aceito, dono e data de reavaliação:
 # docs/security/AUDIT_WAIVERS.md ("## Waivers ativos"). Este arquivo só espelha o(s) mesmo(s)
