@@ -161,6 +161,10 @@ describe('LGPD Data Subject Portability Service (Art. 18, V / DIV-AGENTE-21-002)
         }),
       }),
     );
+    const auditDetails = JSON.parse(auditLogCreateMock.mock.calls[0][0].data.details as string);
+    expect(auditDetails.exportId).toBe(dossier.metadata.exportId);
+    expect(auditDetails.dataSubjectHash).toBe(dossier.metadata.dataSubjectHash);
+    expect(auditLogCreateMock.mock.calls[0][0].data.details).not.toContain('alice@silva.com.br');
   });
 
   it('gera pacote criptografado com AES-256-GCM decifrável quando senha for providenciada', async () => {
@@ -185,7 +189,9 @@ describe('LGPD Data Subject Portability Service (Art. 18, V / DIV-AGENTE-21-002)
     const decipher = createDecipheriv('aes-256-gcm', key, ivBuf);
     decipher.setAuthTag(tagBuf);
 
-    const decryptedText = Buffer.concat([decipher.update(cipherBuf), decipher.final()]).toString('utf8');
+    const decryptedText = Buffer.concat([decipher.update(cipherBuf), decipher.final()]).toString(
+      'utf8',
+    );
     const parsedDecrypted = JSON.parse(decryptedText);
 
     expect(parsedDecrypted.contact.name).toBe('Alice da Silva');

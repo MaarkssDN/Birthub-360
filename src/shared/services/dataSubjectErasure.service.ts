@@ -3,6 +3,7 @@ import { requestContext } from '../../lib/async-context.js';
 import { logger } from '../../lib/logger.js';
 import { prisma, runInTransaction } from '../../lib/prisma.js';
 import { getRedisClient, isRedisConfigured } from '../../lib/redis/client.js';
+import { sanitizeAuditPayload } from '../../lib/security/auditSanitizer.js';
 import { deleteObject } from '../../lib/storage/index.js';
 
 export interface ErasureTarget {
@@ -299,16 +300,18 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
               entityId: target.contactId,
               actorId: target.actorUserId ?? null,
               tenantId: target.organizationId,
-              details: JSON.stringify({
-                subjectHash,
-                whatsAppMessagesMasked,
-                conversationSignalsRedacted,
-                timelineEventsRedacted,
-                voiceCallLogsRedacted,
-                copilotoTranscriptSegmentsRedacted,
-                copilotoInsightsRedacted,
-                executedAt: new Date().toISOString(),
-              }),
+              details: JSON.stringify(
+                sanitizeAuditPayload({
+                  subjectHash,
+                  whatsAppMessagesMasked,
+                  conversationSignalsRedacted,
+                  timelineEventsRedacted,
+                  voiceCallLogsRedacted,
+                  copilotoTranscriptSegmentsRedacted,
+                  copilotoInsightsRedacted,
+                  executedAt: new Date().toISOString(),
+                }),
+              ),
             },
           });
         }

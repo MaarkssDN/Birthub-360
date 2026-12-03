@@ -103,6 +103,15 @@ describe('dsrRequest.service', () => {
 
     expect(res).toBe('created');
     expect(mockDsrCreate).toHaveBeenCalledTimes(1);
+    expect(mockAuditCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'DSR_REQUEST_CREATED',
+          entity: 'DataSubjectRequest',
+          details: expect.stringMatching(/"subjectHash":"[0-9a-f]{64}"/),
+        }),
+      }),
+    );
 
     mockSendEmail.mockRejectedValueOnce(new Error('smtp network failure'));
     const res2 = await createDataSubjectRequest({
