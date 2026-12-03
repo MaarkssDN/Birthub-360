@@ -7343,6 +7343,78 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
 
+  /whatsapp/consent:
+    post:
+      tags: [WhatsApp]
+      summary: Registra ou revoga o consentimento opt-in de WhatsApp do titular (PEND-135)
+      description: |
+        Registra (`grant`) ou revoga (`revoke`) o consentimento do titular para receber mensagens
+        de WhatsApp iniciadas pela empresa. O estado fica em `Contact.customFields.whatsappOptIn`
+        e a prova é anexada à cadeia de auditoria de consentimento. Envios automatizados com
+        `requireOptInConsent` permanecem bloqueados (fail-closed) sem consentimento ativo.
+        O tenant vem sempre da sessão (JWT), nunca do corpo; o titular é resolvido apenas dentro
+        da organização, por `contactId`, depois `leadId`, depois `phone` (normalizado para E.164
+        BR). Ao menos um identificador é obrigatório. Papéis: ADMIN, GESTOR.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [grant, revoke] }
+                contactId: { type: string }
+                leadId: { type: string }
+                phone:
+                  type: string
+                  description: Telefone do titular; normalizado para E.164 BR no servidor
+                source:
+                  type: string
+                  description: Como o consentimento foi obtido (padrão `manual_record`; só usado em `grant`)
+            example:
+              action: grant
+              contactId: ckexamplecontactid
+              source: manual_record
+      responses:
+        '200':
+          description: |
+            Requisição processada. `data.recorded=false` com `reason=already_recorded` (grant já
+            ativo) ou `reason=not_found` (revoke sem consentimento ativo) não é erro.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: object
+                    required: [recorded, contactId]
+                    properties:
+                      recorded: { type: boolean }
+                      contactId: { type: string, nullable: true }
+                      reason:
+                        type: string
+                        enum: [contact_not_found, already_recorded, not_found]
+        '400':
+          description: "`action` ausente/inválida (diferente de `grant`/`revoke`) ou nenhum identificador (`contactId`, `leadId`, `phone`) informado"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Nenhum contato do titular encontrado nesta organização
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   # ───────────────────────────── Google ─────────────────────────────
   /google/auth-url:
     get:
