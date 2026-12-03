@@ -3805,6 +3805,49 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /intelligence/pending/failed:
+    get:
+      tags: [Intelligence]
+      summary: Lista ações de IA aprovadas cuja execução falhou e são elegíveis para retry (IA-07)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      actions:
+                        type: array
+                        items: { $ref: '#/components/schemas/AIPendingAction' }
+
+  /intelligence/pending/{id}/retry:
+    parameters:
+      - $ref: '#/components/parameters/IdParam'
+    post:
+      tags: [Intelligence]
+      summary: Reexecuta uma ação de IA aprovada que falhou anteriormente (IA-07)
+      responses:
+        '200':
+          description: Ação reexecutada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      action: { $ref: '#/components/schemas/AIPendingAction' }
+                      execution: { type: object }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /intelligence/pending/awaiting-outcome:
     get:
       tags: [Intelligence]
@@ -7254,6 +7297,38 @@ paths:
                   message: { type: string }
         '400':
           $ref: '#/components/responses/BadRequest'
+
+  /whatsapp/consent:
+    post:
+      tags: [WhatsApp]
+      summary: Registra ou revoga o consentimento opt-in de WhatsApp do titular (PEND-135)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [grant, revoke] }
+                contactId: { type: string }
+                leadId: { type: string }
+                phone: { type: string }
+                source: { type: string }
+      responses:
+        '200':
+          description: Consentimento registrado ou revogado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { type: object }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   # ───────────────────────────── Google ─────────────────────────────
   /google/auth-url:
