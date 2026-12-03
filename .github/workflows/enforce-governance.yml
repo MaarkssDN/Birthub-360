@@ -1,7 +1,9 @@
 name: Governance Enforcement
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # PEND-105: `ready_for_review` incluído — um draft marcado como ready sem novo push
+    # não disparava `synchronize`, deixando o gate de governança sem revalidação.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -11,6 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
+        # PEND-105: pin por SHA completo, mesmo padrão dos demais workflows do repo
+        # (actions/checkout v7.0.1) — a tag `@v4` é mutável e foge da política de
+        # supply-chain do projeto.
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

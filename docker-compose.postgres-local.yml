@@ -15,7 +15,7 @@
 # Nunca aponte DATABASE_URL da aplicação para ele de novo sem uma decisão registrada.
 services:
   postgres:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:0.8.7-pg17
     # Para compilar imagem personalizada com PostGIS 17 + pgvector + TLS autoassinado
     # (certificado gerado em RUNTIME pelo entrypoint, não em build — PEND-185):
     # build:
