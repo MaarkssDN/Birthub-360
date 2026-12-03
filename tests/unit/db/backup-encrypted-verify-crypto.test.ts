@@ -1,10 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-const script = resolve(process.cwd(), 'scripts/db/backup-encrypted.sh');
+const script = resolve(process.cwd(), 'scripts/db/backup-encrypted.sh').replace(/\\/g, '/');
+const GIT_BASH_WIN = 'C:\\Program Files\\Git\\bin\\bash.exe';
+const bashBin =
+  process.platform === 'win32' && existsSync(GIT_BASH_WIN) ? GIT_BASH_WIN : 'bash';
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
@@ -22,16 +25,35 @@ function fakeOpenssl(body: string): string {
   return dir;
 }
 
+function toBashPath(p: string): string {
+  if (process.platform !== 'win32') return p;
+  return p.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d: string) => `/${d.toLowerCase()}`);
+}
+
 function runVerify(extraPath?: string) {
   const backupDir = makeTempDir();
-  const result = spawnSync('bash', [script, '--verify-crypto'], {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  const inheritedPath = env.PATH ?? env.Path ?? '';
+  delete env.Path;
+  const pathEntries = [
+    ...(extraPath ? [extraPath] : []),
+    ...(process.platform === 'win32'
+      ? ['C:\\Program Files\\Git\\usr\\bin', 'C:\\Program Files\\Git\\bin']
+      : []),
+    inheritedPath,
+  ].filter(Boolean);
+  env.BACKUP_DIR = toBashPath(backupDir);
+  env.BACKUP_VERIFY_KEY = 'unit-test-only-key';
+  env.PATH = pathEntries.join(delimiter);
+
+  const scriptPosix = toBashPath(script);
+  const args = extraPath
+    ? ['-c', 'export PATH="$1:$PATH"; exec "$2" --verify-crypto', 'bash', toBashPath(extraPath), scriptPosix]
+    : [scriptPosix, '--verify-crypto'];
+
+  const result = spawnSync(bashBin, args, {
     encoding: 'utf8',
-    env: {
-      ...process.env,
-      BACKUP_DIR: backupDir,
-      BACKUP_VERIFY_KEY: 'unit-test-only-key',
-      PATH: extraPath ? `${extraPath}:${process.env.PATH ?? ''}` : process.env.PATH,
-    },
+    env,
   });
   return { ...result, backupDir };
 }
