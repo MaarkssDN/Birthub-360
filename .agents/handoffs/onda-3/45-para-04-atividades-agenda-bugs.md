@@ -121,3 +121,7 @@ BR) e item 2 (integridade/tenancy).
 Escopo de escrita do Agente 45 é somente `src/features/crm/tasks/**`; por isso abro handoff
 em vez de corrigir. O helper `wallTimeInZoneToUtcIso` está testado
 (`src/features/crm/tasks/__tests__/calendar.utils.test.ts`, 14 testes verdes).
+
+## Resolução anexada na integração do LOTE 4 (recovery/agente-45-crm-agenda-20261125 @ 79124a3364)
+Texto da branch recovery-45, preservado sem apagar o pedido original nem o status da base:
+> Status: RESOLVIDO — correções da main + delta recuperado na branch `recovery/agente-45-crm-agenda-20261125` (despacho-09, execução técnica Devin 2026-11-25). Ver `.agents/runs/onda-3/45-relatorio-round2.md`.

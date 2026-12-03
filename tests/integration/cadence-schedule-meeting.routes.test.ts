@@ -109,6 +109,9 @@ describe('POST /api/cadence/leads/:leadId/schedule-meeting (Postgres real)', () 
       prisma.cadenceCalendarEvent.findFirstOrThrow({ where: { leadId: lead.id } }),
     );
     expect(event.organizationId).toBe(ORG);
+    // O ID persistido é exatamente o devolvido na resposta (null ou ID real do Google) —
+    // nunca um valor fabricado divergente do que o provedor confirmou.
+    expect(event.googleEventId ?? null).toBe(res.body.data.googleEventId ?? null);
     expect(event.confirmationEvidenceType).toBe('ManualVerified');
     expect(event.confirmationEvidenceRef).toBe(res.body.data.noteId);
     expect(event.cadenceRunId).toBeNull();

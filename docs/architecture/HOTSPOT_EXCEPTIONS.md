@@ -46,31 +46,6 @@ propósito por estar fora de "## Exceções ativas"):
 
 ## Exceções ativas
 
-### `src/features/landing/pages/Landing360.tsx`
-
-- **Limite excepcional:** 3500 linhas
-- **Dono:** Marks-Mah
-- **Motivo:** Nova landing page 360 integrada ao portal comercial e vitrine visual (adicionados gaveta de navegação mobile, links de conformidade, pipeline unificado, atração magnética, levitação parallax e modal de acesso); pendente de modularização de seções.
-- **Registrado em:** 2026-10-07
-- **Atualizado em:** 2026-11-10
-- **Reavaliar até:** 2026-12-31
-
-### `src/features/landing/pages/Landing360Impeccable.tsx`
-
-- **Limite excepcional:** 1050 linhas
-- **Dono:** Agente 15 — Segurança Aplicada
-- **Motivo:** o formatador do Biome no PR #220 reformatou o arquivo (384 linhas com linhas longas na main → 1021 linhas após quebras automáticas), cruzando o limite rígido de 1000 sem mudança de lógica. A exceção desbloqueia o `check:hotspots` enquanto a modularização das seções da landing fica para o dono de produto/UX; o limite excepcional é apertado (1050) para não liberar crescimento adicional.
-- **Registrado em:** 2026-11-11
-- **Reavaliar até:** 2026-12-31
-
-### `src/features/integrations/bitrix/service/extraction.ts`
-
-- **Limite excepcional:** 1100 linhas
-- **Dono:** Agente 06A — Extrações Bitrix
-- **Motivo:** Motor de extração incremental e paginação com streaming de dados Bitrix24.
-- **Registrado em:** 2026-10-08
-- **Reavaliar até:** 2026-12-31
-
 ### `src/features/commercial-intelligence/domain/CommercialIntelligence.ts`
 
 - **Limite excepcional:** 1250 linhas
@@ -82,52 +57,6 @@ propósito por estar fora de "## Exceções ativas"):
   refatoração mecânica ampla que não cabe junto de uma correção de CI.
 - **Registrado em:** 2026-09-23
 - **Reavaliar até:** 2026-12-31 (mesmo checkpoint dos demais itens desta lista)
-
-### `src/features/prospecting/outbound/server/routes/leads.routes.ts`
-
-- **Limite excepcional:** 1500 linhas
-- **Dono:** Agente 05 — Prospecção
-- **Motivo:** Modularizado na campanha techdebt-2026-09-29 (extraídos leadSearch.service, formatLead, e sub-routers auth, campaigns, tasks, chat, system, integrations), reduzindo de 3614 para 1368 linhas.
-- **Registrado em:** 2026-09-29
-- **Reavaliar até:** 2026-12-31
-
-### `src/features/voice-hub/components/design-system/index.tsx`
-
-- **Limite excepcional:** 1200 linhas
-- **Dono:** Agente 12 — Voz e Telefonia
-- **Motivo:** Catálogo de componentes de design system do Voice Hub. Convertido para re-export canônico na campanha techdebt-2026-09-29 (eliminando 1060 linhas duplicadas).
-- **Registrado em:** 2026-09-28
-- **Atualizado em:** 2026-09-29 (correção de proprietário)
-- **Reavaliar até:** 2026-12-31
-
-### `src/lib/voice-hub/services/workflowRuntimeService.ts`
-
-- **Limite excepcional:** 1500 linhas
-- **Dono:** Agente 06 — Integrações e Telefonia
-- **Motivo:** Integração massiva e bruta da aplicação satélite Voice Hub na onda 13.
-- **Registrado em:** 2026-09-24
-- **Reavaliar até:** 2026-12-31
-
-
-### `src/features/crm/components/LeadDetailDrawer.tsx`
-
-- **Limite excepcional:** 1100 linhas
-- **Dono:** Agente 02 — Produto e UX
-- **Motivo:** O drawer de detalhes do lead reúne abas de informações da empresa, contatos, atividades, histórico e enriquecimento em um único componente coeso. Ultrapassou ligeiramente 1000 linhas (1008 linhas) ao exibir metadados avançados de enriquecimento. A exceção desbloqueia o gate enquanto os sub-painéis são extraídos para componentes filhos.
-- **Registrado em:** 2026-10-16
-- **Reavaliar até:** 2026-12-31
-
-### `src/features/landing/components/pillars/PillarRegistry.tsx`
-
-- **Limite excepcional:** 1450 linhas
-- **Dono:** Agente 02 — Produto e UX / Agente 03 — Design e Acessibilidade
-- **Motivo:** Registro central dos 8 pilares editoriais oficiais do Birth Hub 360°, incluindo metadados, métricas e visualizadores operacionais de interface renderizáveis tanto em Dark Mode quanto em Light Mode com alta fidelidade e acessibilidade WCAG 2.2 AA. Reduzido de 1773 para 1609 linhas na Onda 1 (`HubComercialViewer.tsx`) e agora para 1402 linhas na Onda 2 com a extração cirúrgica de `MercadoViewer.tsx` e `OrquestracaoViewer.tsx` (em `src/features/landing/components/pillars/viewers/`). A modularização progressiva dos demais 5 visualizadores levará o arquivo abaixo de 700 linhas, eliminando o hotspot definitivamente.
-- **Registrado em:** 2026-11-07
-- **Atualizado em:** 2026-11-10
-- **Reavaliar até:** 2026-12-31
-
-
-
 
 ## Débito conhecido, abaixo do limite de falha (sem exceção necessária)
 
