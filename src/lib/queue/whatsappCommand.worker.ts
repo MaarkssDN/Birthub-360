@@ -5,7 +5,7 @@ import {
   sendWhatsAppMessage,
 } from '../../features/integrations/whatsapp/whatsapp.service.js';
 import { logger } from '../logger.js';
-import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
+import { isFinalAttempt, recordDeadLetter, sanitizeError } from './deadLetter.js';
 import { recordQueueDlqMessage, recordQueueJobCompleted } from './metrics.js';
 import { connection } from './redis.js';
 import {
@@ -126,7 +126,9 @@ export async function handleWhatsAppJobFailure(
       correlationId: job.data.correlationId,
       attemptsMade: job.attemptsMade,
       reason,
-      errorMessage: err.message,
+      // NP-O02-S01: err.message pode ecoar telefone/JID/PII do destinatário —
+      // mesma sanitização (segredos + PII) aplicada ao lastError do AuditLog.
+      errorMessage: sanitizeError(err),
       command: job.data,
       failedAt: new Date().toISOString(),
     }),
