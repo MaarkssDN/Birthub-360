@@ -1,6 +1,6 @@
 - De: 00
 - Para: 13 (Enxame autônomo) — cc 07
-- Status: ABERTO — Trilha 3 (se enxame for Day-1)
+- Status: PARCIALMENTE RESOLVIDO (DEBT-0012 e IA-07 resolvidos; DEBT-0013 aguarda decisão jurídica)
 - Prioridade: P1
 
 ## Achados (detalhes em 00-para-07-ia-gateway-custos.md)
@@ -19,3 +19,8 @@ Comportamento seguro; documentar runbook de habilitação por org.
 
 ## Contexto positivo
 Enxame 24/7 real (BullMQ, dedupe, MAX_STEPS, dead-letter, SLO), SWARM_AUTONOMY_MODE default supervised, consent gate ~15 chokepoints. Governança de runtime do PR #388 pode alterar partes — verificar diff.
+
+## Verificação em HEAD (Agente 70 — 2026-11-29)
+- **DEBT-0012:** já resolvido em `AgentExecutor.ts` e `fallback.util.ts`.
+- **IA-07:** resolvido (`GET /pending/failed`, `POST /pending/:id/retry` e UI de retry em `AIPendingActions.tsx`).
+- **DEBT-0013:** permanece pendente de decisão jurídica/humana sobre persistência de consentimento.

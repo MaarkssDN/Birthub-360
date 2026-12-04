@@ -59,4 +59,36 @@ describe('ToolEngine Runtime Timeout & B-08 Compliance', () => {
   it('enforces maximum runtime timeout boundary of 15 seconds (MAX_RUNTIME_TOOL_TIMEOUT_MS)', () => {
     expect(MAX_RUNTIME_TOOL_TIMEOUT_MS).toBe(15000);
   });
+
+  it('filters tools by requiredPermission in getAvailableTools (B-08)', () => {
+    const engine = new ToolExecutionEngine();
+    engine.registerTool({
+      name: 'publicTool',
+      description: 'No special permission',
+      parameters: {},
+      execute: async () => ({ ok: true }),
+    });
+    engine.registerTool({
+      name: 'adminTool',
+      description: 'Requires tools:admin',
+      parameters: {},
+      requiredPermission: 'tools:admin',
+      execute: async () => ({ ok: true }),
+    });
+
+    const withoutPerm = engine.getAvailableTools({
+      allowedTools: ['publicTool', 'adminTool'],
+      grantedPermissions: [],
+    });
+    expect(withoutPerm.map((t) => t.name)).toEqual(['publicTool']);
+
+    const withPerm = engine.getAvailableTools({
+      allowedTools: ['publicTool', 'adminTool'],
+      grantedPermissions: ['tools:admin'],
+    });
+    expect(withPerm.map((t) => t.name)).toEqual(['publicTool', 'adminTool']);
+
+    const allCatalog = engine.getAvailableTools();
+    expect(allCatalog.map((t) => t.name)).toEqual(['publicTool', 'adminTool']);
+  });
 });

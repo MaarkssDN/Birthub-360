@@ -6,6 +6,7 @@
 
 **Data:** 2026-11-20
 
+**Status:** Obsoleto (snapshot de sessão encerrada em 2026-11-20) — reconciliado 2026-11-28 (T04): merges dependentes de CI foram resolvidos em rodadas posteriores; estado de integração vigente em `.agents/ESTADO_ATUAL.md`
 **Status:** Parcial — conflitos resolvidos e pushes feitos; merges dependem de CI + auto-merge armado.
 
 ### 1. Missão

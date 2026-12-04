@@ -50,7 +50,10 @@ describe('Onda 03 — Teste de Homologação E2E da Jornada de Autonomia Comerci
 
     expect(sdrCall.disposition).toBe('meeting_scheduled');
     expect(sdrCall.meetingScheduled).toBeDefined();
-    expect(sdrCall.meetingScheduled?.googleMeetLink).toMatch(/^https:\/\/meet\.google\.com\//);
+    // ONDA-021 P0-03: o SDR autônomo é um simulador — não publica link/ID de provedor
+    // fabricado; `simulated: true` é a marca honesta.
+    expect(sdrCall.meetingScheduled?.simulated).toBe(true);
+    expect(sdrCall.meetingScheduled?.googleMeetLink).toBeUndefined();
 
     // 2. Matrícula na Cadência Multicanal Adaptativa (store durável — roda no contexto do tenant)
     const enrollment = await asTenant(tenantA, async () => {

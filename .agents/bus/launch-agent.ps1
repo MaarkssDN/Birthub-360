@@ -10,7 +10,11 @@ param(
   [Parameter(Mandatory=$true)]
   [string]$AgentId,
 
-  [switch]$CreateWorktree
+  [switch]$CreateWorktree,
+
+  # Baseline explícita para o worktree (ex.: integracao/onda-N, main).
+  # Se omitida, usa a branch atual do repositório — nunca assume uma branch fixa.
+  [string]$BaseRef
 )
 
 $RepoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
@@ -43,11 +47,27 @@ if ($BusCheck -ne 200) {
 
 $WorktreeDir = $RepoRoot
 if ($CreateWorktree -and $AgentId -ne "00") {
+  # Baseline explícita e validada: -BaseRef ou branch atual do checkout.
+  if (-not $BaseRef) {
+    $BaseRef = (git -C $RepoRoot branch --show-current).Trim()
+    if (-not $BaseRef) { $BaseRef = "HEAD" }
+    Write-Host "BaseRef não informado — usando branch atual: $BaseRef" -ForegroundColor Yellow
+  }
+  git -C $RepoRoot rev-parse --verify --quiet "$BaseRef" | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    Write-Error "BaseRef '$BaseRef' não existe ou não é válida. Informe -BaseRef <branch|SHA>."
+    exit 1
+  }
+  Write-Host "Baseline do worktree: $BaseRef" -ForegroundColor Gray
   $BranchName = "agente/$($Agent.id)-$($Agent.slug)"
   $WorktreeDir = Join-Path (Split-Path -Parent $RepoRoot) "birthub-agente-$($Agent.id)"
   if (-not (Test-Path $WorktreeDir)) {
-    Write-Host "Criando Git Worktree em $WorktreeDir na branch $BranchName..." -ForegroundColor Green
-    git worktree add $WorktreeDir -b $BranchName integracao/onda-1
+    Write-Host "Criando Git Worktree em $WorktreeDir na branch $BranchName a partir de $BaseRef..." -ForegroundColor Green
+    git worktree add $WorktreeDir -b $BranchName $BaseRef
+    if ($LASTEXITCODE -ne 0) {
+      Write-Error "Falha ao criar worktree a partir de '$BaseRef'."
+      exit 1
+    }
   }
 }
 

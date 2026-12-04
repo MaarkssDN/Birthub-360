@@ -89,6 +89,8 @@ describe('Prospecção — regressão RLS fail-closed (SQL cru fora de withRlsCo
       const exists = await prisma.organization.findUnique({ where: { id } });
       if (!exists) await prisma.organization.create({ data: { id, name } });
     }
+    await hardDeleteOrgData(ORG_A);
+    await hardDeleteOrgData(ORG_B);
   });
 
   afterEach(async () => {

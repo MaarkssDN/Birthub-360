@@ -52,7 +52,7 @@ async function createLead(organizationId: string): Promise<{ id: string }> {
  * de src/features/crm360/services/crm360.service.ts, que nenhuma rota da aplicação usa (removida
  * na Sprint 05/Onda 17, DATA-004, por ser um segundo conjunto de LEAD_STAGES/DEAL_STAGES mantido
  * manualmente em paralelo ao real, sem nenhum import fora de si mesma). */
-async function firstDealStageId(organizationId: string): Promise<string> {
+async function firstLeadStageId(organizationId: string): Promise<string> {
   return withTenant(organizationId, async () => {
     const { PrismaCrm360Repository } =
       await import('../../src/features/crm360/infra/PrismaCrm360Repository');
@@ -62,10 +62,10 @@ async function firstDealStageId(organizationId: string): Promise<string> {
     const pipelines = await new PrismaCrm360Repository(new StripeChargeAdapter()).getPipelines(
       organizationId,
     );
-    const dealPipeline = pipelines.find((p) => p.entity === 'Negocio');
-    const stage = dealPipeline?.stages[0];
+    const leadPipeline = pipelines.find((p) => p.entity === 'Lead');
+    const stage = leadPipeline?.stages[1] ?? leadPipeline?.stages[0];
     if (!stage)
-      throw new Error('Pipeline de Negócio sem etapa inicial — setup do teste está errado.');
+      throw new Error('Pipeline de Lead sem etapa inicial — setup do teste está errado.');
     return stage.id;
   });
 }
@@ -111,7 +111,7 @@ describe('RBAC ponta-a-ponta — operações do CRM (Etapa 02)', () => {
   describe('PUT /api/crm/records/:id/stage (mover lead entre estágios)', () => {
     it('SDR (writeRoles) no próprio tenant: move de verdade (200)', async () => {
       const lead = await createLead(vendedorA.organizationId);
-      const stageId = await firstDealStageId(vendedorA.organizationId);
+      const stageId = await firstLeadStageId(vendedorA.organizationId);
 
       const res = await request(app)
         .put(`/api/crm/records/${lead.id}/stage`)
@@ -129,7 +129,7 @@ describe('RBAC ponta-a-ponta — operações do CRM (Etapa 02)', () => {
       // pipeline padrão (attachLegacyRecords) como efeito colateral — precisa rodar ANTES de
       // capturar o estado "antes", senão o teste compara contra um estado que ainda ia mudar por
       // um motivo não relacionado ao RBAC sendo testado aqui.
-      const stageId = await firstDealStageId(viewerA.organizationId);
+      const stageId = await firstLeadStageId(viewerA.organizationId);
       const before = await withTenant(viewerA.organizationId, () =>
         prisma.lead.findUnique({ where: { id: lead.id } }),
       );
@@ -150,7 +150,7 @@ describe('RBAC ponta-a-ponta — operações do CRM (Etapa 02)', () => {
 
     it('isolamento de tenant: ADMIN da Org B não move lead da Org A usando um stageId da própria Org B', async () => {
       const leadFromOrgA = await createLead(adminA.organizationId);
-      const stageIdFromOrgB = await firstDealStageId(adminB.organizationId);
+      const stageIdFromOrgB = await firstLeadStageId(adminB.organizationId);
 
       const res = await request(app)
         .put(`/api/crm/records/${leadFromOrgA.id}/stage`)
@@ -171,7 +171,7 @@ describe('RBAC ponta-a-ponta — operações do CRM (Etapa 02)', () => {
 
     it('isolamento de tenant: ADMIN da Org B não consegue nem referenciar um stageId da Org A (etapa não encontrada)', async () => {
       const leadFromOrgB = await createLead(adminB.organizationId);
-      const stageIdFromOrgA = await firstDealStageId(adminA.organizationId);
+      const stageIdFromOrgA = await firstLeadStageId(adminA.organizationId);
 
       const res = await request(app)
         .put(`/api/crm/records/${leadFromOrgB.id}/stage`)

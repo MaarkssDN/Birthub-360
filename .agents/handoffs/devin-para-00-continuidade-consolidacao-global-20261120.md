@@ -3,7 +3,7 @@
 - **Origem:** Conversa Devin Desktop — "Central de Inteligência e Orquestração Birthub 360" (Protocolo V2.0) + sessão anterior de débitos/login/CRM.
 - **Responsável:** Devin ( atuando como executor sob autoridade do Orquestrador Humano )
 - **Data:** 2026-11-20
-- **Status:** Parcial (consolidação entregue; incidentes de infraestrutura em aberto)
+- **Status:** Obsoleto (snapshot de sessão encerrada em 2026-11-20) — reconciliado 2026-11-28 (T04): consolidação V2.0 entregue; decisões D-P1..D-P12 e incidentes de infra absorvidos por rodadas posteriores (ver `.agents/ESTADO_ATUAL.md`)
 
 ## 1. Missão
 Assumir a função de Central de Inteligência/Governança do Birthub 360: consolidar múltiplas conversas, reconstruir estado global, backlog mestre, decisões e pendências — sem implementar sem autorização. Depois: executar 4 aprovações (documentos, merge #465, mapa de agentes, re-reconciliação).

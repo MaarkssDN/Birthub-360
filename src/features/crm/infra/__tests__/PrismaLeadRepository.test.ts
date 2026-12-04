@@ -352,4 +352,16 @@ describe('PrismaLeadRepository — validação de tenant das FKs (handoff 01A→
     expect(prismaMock.contact.findFirst).not.toHaveBeenCalled();
     expect(prismaMock.lead.update).toHaveBeenCalled();
   });
+
+  it('delete(): converte P2025 (lead inexistente ou isolado por RLS) em AppError 404', async () => {
+    prismaMock.lead.update.mockRejectedValue(
+      Object.assign(new Error('Record to update not found.'), { code: 'P2025' }),
+    );
+    const repo = new PrismaLeadRepository();
+
+    await expect(repo.delete('org-b', 'lead-de-org-a')).rejects.toMatchObject({
+      statusCode: 404,
+      message: 'Lead not found',
+    });
+  });
 });

@@ -1,6 +1,11 @@
 /**
  * syncActivityToBitrix.ts (Passo 054)
  * Sincronização de atividades do Birth Hub para o Bitrix24 com detecção de conflitos.
+ *
+ * @deprecated ONDA-034 (T04): implementação paralela órfã — zero callers de produção.
+ * O caminho canônico é `src/features/integrations/bitrix/service/outboundSync.ts`
+ * (função `syncActivityToBitrix`, já usada por cadence, threecx e birth-voice).
+ * Não adicionar novos usos.
  */
 
 export interface SyncActivityInput {

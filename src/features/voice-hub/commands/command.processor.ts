@@ -28,6 +28,8 @@ export interface VoiceCommandExecutionResult {
   organizationId: string;
   success: boolean;
   confirmed: boolean;
+  /** true quando o executor é uma simulação — NUNCA confirmado como execução real (B-07) */
+  simulated?: boolean;
   committedAt?: string;
   data?: unknown;
   error?: string;
@@ -51,7 +53,7 @@ export interface DatabaseMutationRunner {
   mutate(organizationId: string, command: VoiceCommandPayload): Promise<unknown>;
   /**
    * true = executor de simulação/dry-run. Um runner simulado NUNCA pode
-   * produzir confirmed: true — resposta honesta exige commit real.
+   * produzir confirmed: true — resposta honesta exige commit real (B-07).
    */
   readonly simulation?: boolean;
 }

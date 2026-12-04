@@ -36,11 +36,12 @@ describe('Trivy PR gate policy', () => {
       vulnerabilities?: Array<{ id?: string; expired_at?: string }>;
     };
 
-    // Estado verificado em 2026-11-24 (triagem POS4 do Agente 99): todos os waivers foram
-    // encerrados — cada pacote já resolve em versão corrigida nos lockfiles varridos e o
-    // advisory de `picomatch` foi retirado upstream. Zero waivers ativos é o estado
-    // ESPERADO; qualquer waiver novo exige registro em docs/security/AUDIT_WAIVERS.md
-    // ("## Waivers ativos") e atualização deste teste na mesma alteração.
+    // Estado verificado em 2026-11-24 (triagem POS4 do Agente 99) e reconfirmado em
+    // 2026-12-01 (ONDA-045/PEND-178): todos os waivers foram encerrados — cada pacote já
+    // resolve em versão corrigida nos lockfiles varridos e o advisory de `picomatch` foi
+    // retirado upstream. Zero waivers ativos é o estado ESPERADO; qualquer waiver novo
+    // exige registro em docs/security/AUDIT_WAIVERS.md ("## Waivers ativos") e atualização
+    // deste teste na mesma alteração.
     expect(ignoreFile.vulnerabilities).toEqual([]);
 
     // Se um waiver for (re)introduzido, ele precisa manter a disciplina mínima: ID

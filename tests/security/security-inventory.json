@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "description": "Inventário aprovado da suíte tests/security/** (ONDA-020 / DEC-03 / PEND-112). O gate 'Security Gate' falha se a suíte estiver ausente, se a contagem de casos divergir deste inventário, se houver falha de segurança ou skip sem justificativa aprovada registrada em allowedSkips.",
+  "approvedBy": "ONDA-020 (sessão secundária, agente 02-Bento/13-Nilo)",
+  "approvedAt": "2026-11-28",
+  "totalCases": 40,
+  "allowedSkips": [],
+  "files": {
+    "tests/security/commercialV3.security.test.ts": {
+      "cases": 13,
+      "class": "unit-integration (supertest + mocks; sem banco)",
+      "scope": "RBAC 6 personas, multi-tenancy de organizationId, prompt injection, handoffs viaSupervisor, isolamento de skills"
+    },
+    "tests/security/crossTenantIsolation.test.ts": {
+      "cases": 7,
+      "class": "unit (Prisma mockado via $extends; sem banco)",
+      "scope": "AsyncLocalStorage, override de tenant em WHERE/CREATE/UPDATE/agregações, anti-N+1, purga cross-tenant"
+    },
+    "tests/security/rlsPenetration.test.ts": {
+      "cases": 20,
+      "class": "unit (vetores de penetração simulados; sem banco)",
+      "scope": "Vatores 01-20: override de tenant, IDOR, SQLi, prototype pollution, fail-closed, outbox lock, consentimento LGPD, tool calling"
+    }
+  }
+}

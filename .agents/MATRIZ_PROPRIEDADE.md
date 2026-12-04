@@ -137,6 +137,77 @@
 | `93` | `Dockerfile`, `docker-compose.yml`, `infrastructure/docker/**` |
 | `94` | `.github/workflows/**`, `scripts/deploy/**` |
 | `95` | `infrastructure/observability/**` |
+| `96` | `src/lib/auth/**` |
+| `97` | `src/lib/auth/rbac/**` |
+| `98` | `infrastructure/secrets/**` |
+| `99` | `scripts/security/**` (exceto `rls-coverage.ts` e `check-rls-coverage.ts`, do Agente 13), `.semgrep.yml` (e similares) |
+
+## Squad 100 — Production Recovery & Quality Engineering
+
+Squad transversal de recuperação e estabilização criado pela OPERAÇÃO
+PHOENIX — MISSÃO 000 (2026-11-25). **Não possui domínio de produto
+permanente.** A escrita em código de produção exige autorização explícita
+da missão despachada por `100 — Catarina` ou handoff formal do
+proprietário do domínio. Ver `.agents/squads/100-production-recovery/05-MATRIZ-OWNERSHIP.md`.
+
+| ID | Nome | Domínio de atuação (diagnóstico) | Escrita autorizada |
+|:---:|:---|:---|:---|
+| `100` | Catarina | Coordenação do squad, `.agents/runs/squad-100/**` | `.agents/squads/100-production-recovery/**`, `.agents/runs/squad-100/**`, `.agents/handoffs/squad-100/**` |
+| `101` | Rafael | `src/**` — TypeScript, imports, lógica, contratos internos | Somente `.agents/runs/squad-100/**` (Investigador) |
+| `102` | Helena | `src/**` — correção de TS e lógica | Conforme missão autorizada por `100` |
+| `103` | Breno | Arquitetura, testes de regressão, `tests/**` | Somente `.agents/runs/squad-100/**` (Validador) |
+| `104` | Marina | `tests/unit/**`, `tests/integration/**`, fixtures, mocks | Somente `.agents/runs/squad-100/**` (Investigador) |
+| `105` | Caio | `tests/**` — correção de testes e contratos | Conforme missão autorizada por `100` |
+| `106` | Bianca | Cobertura, isolamento, determinismo de testes | Somente `.agents/runs/squad-100/**` (Validador) |
+| `107` | Lucas | `tests/e2e/**`, Playwright, jornadas críticas | Somente `.agents/runs/squad-100/**` (Investigador) |
+| `108` | Ester | Correção de regressões funcionais e visuais | Conforme missão autorizada por `100` |
+| `109` | Otávio | Estabilidade E2E, flaky tests, paridade de ambientes | Somente `.agents/runs/squad-100/**` (Validador) |
+| `110` | Frederico | `.github/workflows/**`, diagnóstico de pipelines | Somente `.agents/runs/squad-100/**` (Investigador) |
+| `111` | Valentina | `.github/workflows/**` — correção de CI/CD | Conforme missão autorizada por `100` |
+| `112` | Miguel | Pipelines, builds, gates de CI | Somente `.agents/runs/squad-100/**` (Validador) |
+| `113` | Yasmin | `src/lib/auth/**` — login, tokens, sessões | Somente `.agents/runs/squad-100/**` (Investigador) |
+| `114` | Samuel | RBAC, RLS, IDOR, isolamento multi-tenant | Conforme missão autorizada por `100` |
+| `115` | Laura | Testes negativos de segurança, regressão de segurança | Somente `.agents/runs/squad-100/**` (Validador) |
+| `116` | Noemi | `prisma/**`, migrations, integridade de dados | Somente `.agents/runs/squad-100/**` (Investigador) |
+| `117` | Isabela | `src/lib/queue/**`, `src/workers/**`, Redis, BullMQ | Conforme missão autorizada por `100` |
+| `118` | André | APIs, contratos, persistência entre serviços | Somente `.agents/runs/squad-100/**` (Validador) |
+| `119` | Renata | `src/**` frontend — React, rotas, componentes | Somente `.agents/runs/squad-100/**` (Investigador) |
+| `120` | Gustavo | Web, mobile, responsividade, componentes | Conforme missão autorizada por `100` |
+| `121` | Celeste | WCAG 2.2 AA, funcionalidade, regressão visual | Somente `.agents/runs/squad-100/**` (Validador) |
+| `122` | Daniel | `Dockerfile`, `docker-compose*`, `infrastructure/**` | Somente `.agents/runs/squad-100/**` (Investigador) |
+| `123` | Priscila | Gargalos, capacidade, confiabilidade | Conforme missão autorizada por `100` |
+| `124` | Felipe | Health checks, métricas, alertas, observabilidade | Somente `.agents/runs/squad-100/**` (Validador) |
+| `125` | Teresa | Biome, ESLint, formatação, estilo | Somente `.agents/runs/squad-100/**` (Investigador) |
+| `126` | Vinícius | Lint, formatação, violações técnicas | Conforme missão autorizada por `100` |
+| `127` | Manuela | Integridade semântica, regressão de qualidade estática | Somente `.agents/runs/squad-100/**` (Validador) |
+| `128` | Beatriz | Gates de CI, prontidão de release, riscos de produção | Somente `.agents/runs/squad-100/**` (Investigador) |
+| `129` | Henrique | Jornadas críticas, critérios de aceite de release | Conforme missão autorizada por `100` |
+| `130` | Joana | Backup, restore, rollback, prontidão operacional | Somente `.agents/runs/squad-100/**` (Validador) |
+
+## Squads Funcionais AUD e GIT (células, criados 2026-11-26)
+
+Squads de **verificação e integração** institucionalizados pela Missão
+Mestre do Orquestrador Humano (pacote `B360_SQUADS_AUDITORIA_E_GIT_TXT`).
+Células `AUD-01..10` e `GIT-01..10` **não são IDs de agente** — mobilizam
+agentes existentes 00–130 por missão. Ver
+`.agents/squads/audit-independent/` e
+`.agents/squads/git-integration-operations/`.
+
+| Célula/Entidade | Ownership de artefatos |
+|:---|:---|
+| Coordenador Squad AUD (pendente ratificação) | `.agents/squads/audit-independent/**` |
+| `AUD-01..AUD-10` | `.agents/audits/squad-auditoria/AUD-NN/` (evidências); `.agents/reviews/AUD-*.md` (pareceres finais) |
+| Coordenador Squad GIT (pendente ratificação) | `.agents/squads/git-integration-operations/**` |
+| `GIT-01..GIT-10` | `.agents/git-ops/GIT-NN/` (autorizações, inventários, dossiês) |
+| Ambos | `.agents/runs/squads-auditoria-git-20261126/**`, `.agents/handoffs/` |
+
+**Limites:** Squad AUD não escreve código de produto (somente leitura +
+evidências); Squad GIT não escreve código de produto e opera Git somente
+com autorização específica por ação. Propriedade de
+`.github/workflows/**` e `scripts/deploy/**` permanece do Agente 94;
+`.agents/reviews/09-*` permanece do Agente 09; `.agents/templates/**`
+permanece do Agente 01 (templates dos squads ficam em seus próprios
+diretórios até promoção formal).
 | `96` | `src/lib/auth/**`, `src/lib/auth.ts`, `src/lib/auth-client.ts` |
 | `97` | `src/lib/auth/rbac/**` (precedência sobre o guarda-chuva do 96) |
 | `98` | `infrastructure/secrets/**`, `src/config/env.ts` |

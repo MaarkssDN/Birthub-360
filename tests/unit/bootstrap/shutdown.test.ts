@@ -40,6 +40,8 @@ function buildDeps(calls: string[], overrides: Partial<ShutdownDeps> = {}): Shut
     coldCallWorker: fakeWorker('coldCall', calls),
     swarmSchedulerWorker: null,
     webhookWorker: null,
+    callLogRetentionWorker: null,
+    platformSlaWorker: null,
     domainEventOutboxRelay: null,
   };
 
@@ -214,6 +216,8 @@ describe('bootstrap/shutdown', () => {
       'coldCallWorker',
       'swarmSchedulerWorker',
       'webhookWorker',
+      'callLogRetentionWorker',
+      'platformSlaWorker',
       'domainEventOutboxRelay',
     ] as const satisfies readonly (keyof EmbeddedWorkersHandle)[];
 

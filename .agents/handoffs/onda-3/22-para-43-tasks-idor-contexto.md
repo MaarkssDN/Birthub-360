@@ -3,6 +3,7 @@
 De: 22 — Hugo (Camada HTTP, Middlewares e Rotas)
 Para: 43 — dono de `src/features/prospecting/outbound/**`
 Onda: 3 (dem-20261123)
+Status: resolvido — reconciliado 2026-11-28 (T04): IDOR/authz corrigido pelo Agente 43 (commit `2fc7570d0`, parecer Silas APROVADO `09-dem-20261123-slot43-2fc7570d0`); `tasks.routes.ts` em origin/main valida sessão/tenant e `userId` do body
 Status: aberto
 Prioridade: alto (corrigir ANTES de qualquer reabertura do módulo; hoje inalcançável)
 Bloqueador-ref: achado original do Agente 45 (Onda 3)

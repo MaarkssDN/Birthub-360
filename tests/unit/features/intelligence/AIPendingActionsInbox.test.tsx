@@ -188,9 +188,7 @@ describe('AIPendingActionsInbox — Componente HITL e Acessibilidade (WCAG 2.2 A
       fireEvent.click(approveBtn);
 
       await waitFor(() => {
-        expect(api.post).toHaveBeenCalledWith(
-          '/api/agent/commercial-cell/pending-actions/act-001/approve',
-        );
+        expect(api.post).toHaveBeenCalledWith('/api/intelligence/pending/act-001/approve');
       });
 
       expect(onActionProcessed).toHaveBeenCalledWith('act-001', 'approved');
@@ -205,7 +203,7 @@ describe('AIPendingActionsInbox — Componente HITL e Acessibilidade (WCAG 2.2 A
   describe('6. Rejeição em 1 Clique (HITL 1-Click Reject)', () => {
     it('rejeita e descarta ação imediatamente ao clicar em Rejeitar', async () => {
       vi.mocked(api.get).mockResolvedValue(mockPendingActions);
-      vi.mocked(api.post).mockResolvedValue({ success: true });
+      vi.mocked(api.delete).mockResolvedValue({ success: true });
 
       const onActionProcessed = vi.fn();
       render(<AIPendingActionsInbox onActionProcessed={onActionProcessed} />);
@@ -220,9 +218,7 @@ describe('AIPendingActionsInbox — Componente HITL e Acessibilidade (WCAG 2.2 A
       fireEvent.click(rejectBtn);
 
       await waitFor(() => {
-        expect(api.post).toHaveBeenCalledWith(
-          '/api/agent/commercial-cell/pending-actions/act-002/reject',
-        );
+        expect(api.delete).toHaveBeenCalledWith('/api/intelligence/pending/act-002');
       });
 
       expect(onActionProcessed).toHaveBeenCalledWith('act-002', 'rejected');
@@ -368,25 +364,24 @@ describe('AIPendingActionsInbox — Componente HITL e Acessibilidade (WCAG 2.2 A
       expect(presentationFor(extras[1]).title).toBe('Cadência Multicanal Autônoma');
     });
 
-    it('aceita envelope { data } e cai no endpoint canônico quando o primário falha', async () => {
+    it('carrega diretamente do endpoint canônico e trata resposta não-array com segurança', async () => {
       vi.mocked(api.get).mockResolvedValueOnce({ success: true, data: mockPendingActions });
       const { unmount } = render(<AIPendingActionsInbox />);
-      expect(await screen.findByText('E-mail Comercial (SDR / Closer)')).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: /nenhuma ação pendente de aprovação humana/i }),
+      ).toBeInTheDocument();
+      expect(api.get).toHaveBeenCalledWith('/api/intelligence/pending');
       unmount();
 
-      vi.mocked(api.get)
-        .mockRejectedValueOnce(new Error('primário fora'))
-        .mockResolvedValueOnce(mockPendingActions);
+      vi.mocked(api.get).mockResolvedValueOnce(mockPendingActions);
       render(<AIPendingActionsInbox />);
       expect(await screen.findByText('E-mail Comercial (SDR / Closer)')).toBeInTheDocument();
       expect(api.get).toHaveBeenCalledWith('/api/intelligence/pending');
     });
 
-    it('aprova via fallback e abre mailto quando o e-mail não foi enviado; fecha o feedback', async () => {
+    it('aprova no endpoint canônico e abre mailto quando o e-mail não foi enviado; fecha o feedback', async () => {
       vi.mocked(api.get).mockResolvedValue(mockPendingActions);
-      vi.mocked(api.post)
-        .mockRejectedValueOnce(new Error('primário fora'))
-        .mockResolvedValueOnce({ execution: { sent: false, reason: 'smtp' } });
+      vi.mocked(api.post).mockResolvedValueOnce({ execution: { sent: false, reason: 'smtp' } });
       const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
       render(<AIPendingActionsInbox />);
       fireEvent.click(

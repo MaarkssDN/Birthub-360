@@ -1,5 +1,6 @@
 # Waivers para o gate de PR do Trivy (.github/workflows/security-trivy.yml, job
-# `trivy-fs-pr-gate`) e para o scan de imagem em produção (.github/workflows/production.yaml).
+# `trivy-fs-pr-gate`) e para o scan de imagem em produção (.github/workflows/production.yaml
+# e docker-publish.yml).
 #
 # Fonte de verdade única de POR QUÊ um advisory é aceito, dono e data de reavaliação:
 # docs/security/AUDIT_WAIVERS.md ("## Waivers ativos"). Este arquivo só espelha o(s) mesmo(s)
@@ -18,4 +19,14 @@
 # .agents/handoffs/onda-pos4/99-para-00-sec-triage-pos4.md e docs/security/AUDIT_WAIVERS.md
 # (seção "## Histórico"). Nenhum waiver está ativo — achados HIGH/CRITICAL novos voltam a
 # bloquear o gate normalmente.
+#
+# 2026-12-01 (Agente 99 — Vito, ONDA-045/PEND-178): a consolidação de branches havia ressuscitado
+# a versão anterior deste arquivo (~40 entradas, todas com `expired_at: 2026-11-30` vencido).
+# Revisão individual dos 37+ IDs confirmada novamente contra os lockfiles em ae395c348e:
+# todos os pacotes seguem em versão corrigida (deepmerge-ts 8.0.2, better-auth 1.7.14/1.7.15,
+# dompurify 3.4.17, brace-expansion 2.1.7/5.0.13, nodemailer 10.2.1/10.3.1, undici
+# 6.29.1/7.30.x/8.12.x, source-map-js 1.2.2, @vitest/mocker 4.1.12, re2js 2.9.1) e o advisory
+# de picomatch foi retirado upstream (GHSA-fc5q-39xc-vjpf withdrawn em 2026-11-18). Estado
+# reconfirmado: `vulnerabilities: []`. Evidências: .agents/runs/20261201-onda-045-waivers-relatorio.md
+# e docs/security/AUDIT_WAIVERS.md ("## Histórico").
 vulnerabilities: []

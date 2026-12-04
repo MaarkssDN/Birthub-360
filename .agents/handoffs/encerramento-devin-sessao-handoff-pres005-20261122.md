@@ -85,7 +85,7 @@ A sessão executou integralmente a missão original (sync + integração + gate 
 - Reviews PR #421: `24-revisao-pr421-20261119.md` (REPROVADO) + `24-revisao-pos-merge-pr421-20261119.md` (APROVADO) — ambos na main.
 - Backups: `C:\Github\Birthub-360-backups\pres005-20261122\` — bundle canônico `integracao-consolidacao-20261121-FULL-v4.bundle` @ `5ce58788b`; restore-test `restore-test-v4` (6499 commits, fsck limpo).
 - PRs: #530 OPEN @ `63b479b2f` (este handoff); #534 `5d6a61c19`, #535 `4d01e6b07`, #536 `f80aca2be`, #537 `9d0d7cf83` — todos OPEN; #539 OPEN @ `da55b8d62` (sessão Genesis — documento paralelo, não desta sessão).
-- Canal Devin↔ChatGPT: `C:\Users\Marcelo\Meu Drive (marcelinhomarkss@gmail.com)\Chatgpt Responder.txt` — última deliberação ChatGPT linha 217; entradas posteriores são de sessões Devin.
+- Canal Devin↔ChatGPT: `C:\Users\Marcelo\Meu Drive (marcelo@birthub360.online)\Chatgpt Responder.txt` — última deliberação ChatGPT linha 217; entradas posteriores são de sessões Devin.
 
 ## 7. TRABALHOS INCOMPLETOS
 

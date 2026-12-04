@@ -1,7 +1,7 @@
 Auditor (Agente 09): Silas (Agente 09 — Auditor Independente e Gate Final)
 Runtime da Auditoria (Devin/Claude/etc): Devin (Cognition) — subagente independente do autor
 Agente Avaliado (ID): 67 — Teca (Templates e Sanitização de Mensagens, Squad 60)
-Runtime do Avaliado: não informado no run doc; commit author `MaarkssDN <marcelinhomarkss@gmail.com>`
+Runtime do Avaliado: não informado no run doc; commit author `MaarkssDN <marcelo@birthub360.online>`
 Onda/Branch: DEM-20261123-001 / estrutura de Squads — `agente/67-templates-pii-s60` (worktree `squads/squad-60/wt-67`, base `integracao/onda-3-dem20261123` = `5422d99c3e`)
 Hash/Commit Auditado: `adae9741f1e1978fccad42b8a472e19dfffcda42` (OBRIGATÓRIO - Qualquer alteração pós este hash invalida o review)
 Worktree de auditoria: `C:\Github\Birthub-360-worktrees\dem-20261123-onda3\wt-09-audit-onda3` — branch `agente/09-audit-onda3`

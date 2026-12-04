@@ -60,4 +60,20 @@ describe('Voice Command Execution & Atomic Post-Commit Confirmation (B-07 Tito)'
     expect(resFail.commandId).toBe('cmd-voice-001');
     expect(resFail.organizationId).toBe('tenant-voice-hub');
   });
+
+  it('rejects simulated DatabaseMutationRunner before mutating (B-07)', async () => {
+    const simRunner: DatabaseMutationRunner = {
+      mutate: vi.fn().mockResolvedValue({ simulated: true }),
+      simulation: true,
+    };
+
+    const result = await executeVoiceCommandWithCommit(baseCommand, simRunner);
+
+    expect(result.success).toBe(false);
+    expect(result.confirmed).toBe(false);
+    expect(result.simulated).toBe(true);
+    expect(result.committedAt).toBeUndefined();
+    expect(result.error).toContain('EXECUTOR_SIMULATION_NOT_ALLOWED');
+    expect(simRunner.mutate).not.toHaveBeenCalled();
+  });
 });

@@ -1,0 +1,117 @@
+{
+  "squad": "100",
+  "name": "Production Recovery & Quality Engineering",
+  "orchestrator": {
+    "id": "100",
+    "name": "Catarina",
+    "role": "Orquestradora Independente de Recuperação e Estabilização",
+    "prompt": ".agents/prompts/100-production-recovery-quality/100-papel-especifico.md",
+    "authority": "operational-command-over-101-130",
+    "subordinateTo": "Orquestrador Humano",
+    "independentFrom": "00-Astra (governanca global)",
+    "auditor": "09-Silas"
+  },
+  "cells": [
+    {
+      "id": "01",
+      "name": "Codigo e TypeScript",
+      "members": [
+        { "id": "101", "name": "Rafael", "role": "Especialista em Diagnostico de Codigo", "trio": "investigador", "prompt": ".agents/prompts/100-production-recovery-quality/101-papel-especifico.md" },
+        { "id": "102", "name": "Helena", "role": "Engenheira de Correcao de Codigo", "trio": "executor", "prompt": ".agents/prompts/100-production-recovery-quality/102-papel-especifico.md" },
+        { "id": "103", "name": "Breno", "role": "Engenheiro de Validacao Arquitetural", "trio": "validador", "prompt": ".agents/prompts/100-production-recovery-quality/103-papel-especifico.md" }
+      ]
+    },
+    {
+      "id": "02",
+      "name": "Testes Unitarios e Integracao",
+      "members": [
+        { "id": "104", "name": "Marina", "role": "Especialista em Diagnostico de Testes", "trio": "investigador", "prompt": ".agents/prompts/100-production-recovery-quality/104-papel-especifico.md" },
+        { "id": "105", "name": "Caio", "role": "Engenheiro de Correcao de Testes", "trio": "executor", "prompt": ".agents/prompts/100-production-recovery-quality/105-papel-especifico.md" },
+        { "id": "106", "name": "Bianca", "role": "Especialista em Validacao de Testes", "trio": "validador", "prompt": ".agents/prompts/100-production-recovery-quality/106-papel-especifico.md" }
+      ]
+    },
+    {
+      "id": "03",
+      "name": "E2E e Regressao Visual",
+      "members": [
+        { "id": "107", "name": "Lucas", "role": "Especialista em Diagnostico E2E", "trio": "investigador", "prompt": ".agents/prompts/100-production-recovery-quality/107-papel-especifico.md" },
+        { "id": "108", "name": "Ester", "role": "Engenheira de Correcao de Regressoes", "trio": "executor", "prompt": ".agents/prompts/100-production-recovery-quality/108-papel-especifico.md" },
+        { "id": "109", "name": "Otavio", "role": "Especialista em Estabilidade E2E", "trio": "validador", "prompt": ".agents/prompts/100-production-recovery-quality/109-papel-especifico.md" }
+      ]
+    },
+    {
+      "id": "04",
+      "name": "CI/CD e GitHub Actions",
+      "members": [
+        { "id": "110", "name": "Frederico", "role": "Especialista em Diagnostico de Pipelines", "trio": "investigador", "prompt": ".agents/prompts/100-production-recovery-quality/110-papel-especifico.md" },
+        { "id": "111", "name": "Valentina", "role": "Engenheira de Automacao CI/CD", "trio": "executor", "prompt": ".agents/prompts/100-production-recovery-quality/111-papel-especifico.md" },
+        { "id": "112", "name": "Miguel", "role": "Especialista em Validacao de Builds", "trio": "validador", "prompt": ".agents/prompts/100-production-recovery-quality/112-papel-especifico.md" }
+      ]
+    },
+    {
+      "id": "05",
+      "name": "Seguranca e Multi-Tenancy",
+      "members": [
+        { "id": "113", "name": "Yasmin", "role": "Especialista em Autenticacao e Sessoes", "trio": "investigador", "prompt": ".agents/prompts/100-production-recovery-quality/113-papel-especifico.md" },
+        { "id": "114", "name": "Samuel", "role": "Engenheiro de Autorizacao e Isolamento", "trio": "executor", "prompt": ".agents/prompts/100-production-recovery-quality/114-papel-especifico.md" },
+        { "id": "115", "name": "Laura", "role": "Especialista em Validacao de Seguranca", "trio": "validador", "prompt": ".agents/prompts/100-production-recovery-quality/115-papel-especifico.md" }
+      ]
+    },
+    {
+      "id": "06",
+      "name": "Banco, Filas e Integracoes",
+      "members": [
+        { "id": "116", "name": "Noemi", "role": "Especialista em Diagnostico de Persistencia", "trio": "investigador", "prompt": ".agents/prompts/100-production-recovery-quality/116-papel-especifico.md" },
+        { "id": "117", "name": "Isabela", "role": "Engenheira de Recuperacao de Servicos", "trio": "executor", "prompt": ".agents/prompts/100-production-recovery-quality/117-papel-especifico.md" },
+        { "id": "118", "name": "Andre", "role": "Especialista em Validacao de Integracoes", "trio": "validador", "prompt": ".agents/prompts/100-production-recovery-quality/118-papel-especifico.md" }
+      ]
+    },
+    {
+      "id": "07",
+      "name": "Frontend, Mobile e Acessibilidade",
+      "members": [
+        { "id": "119", "name": "Renata", "role": "Especialista em Diagnostico de Frontend", "trio": "investigador", "prompt": ".agents/prompts/100-production-recovery-quality/119-papel-especifico.md" },
+        { "id": "120", "name": "Gustavo", "role": "Engenheiro de Correcao de Interfaces", "trio": "executor", "prompt": ".agents/prompts/100-production-recovery-quality/120-papel-especifico.md" },
+        { "id": "121", "name": "Celeste", "role": "Especialista em Acessibilidade e Validacao", "trio": "validador", "prompt": ".agents/prompts/100-production-recovery-quality/121-papel-especifico.md" }
+      ]
+    },
+    {
+      "id": "08",
+      "name": "Performance e Infraestrutura",
+      "members": [
+        { "id": "122", "name": "Daniel", "role": "Especialista em Diagnostico de Infraestrutura", "trio": "investigador", "prompt": ".agents/prompts/100-production-recovery-quality/122-papel-especifico.md" },
+        { "id": "123", "name": "Priscila", "role": "Engenheira de Performance e Resiliencia", "trio": "executor", "prompt": ".agents/prompts/100-production-recovery-quality/123-papel-especifico.md" },
+        { "id": "124", "name": "Felipe", "role": "Especialista em Observabilidade e Validacao Operacional", "trio": "validador", "prompt": ".agents/prompts/100-production-recovery-quality/124-papel-especifico.md" }
+      ]
+    },
+    {
+      "id": "09",
+      "name": "Formatacao e Qualidade Estatica",
+      "members": [
+        { "id": "125", "name": "Teresa", "role": "Especialista em Diagnostico de Qualidade Estatica", "trio": "investigador", "prompt": ".agents/prompts/100-production-recovery-quality/125-papel-especifico.md" },
+        { "id": "126", "name": "Vinicius", "role": "Engenheiro de Correcao de Qualidade", "trio": "executor", "prompt": ".agents/prompts/100-production-recovery-quality/126-papel-especifico.md" },
+        { "id": "127", "name": "Manuela", "role": "Especialista em Validacao de Qualidade Estatica", "trio": "validador", "prompt": ".agents/prompts/100-production-recovery-quality/127-papel-especifico.md" }
+      ]
+    },
+    {
+      "id": "10",
+      "name": "Homologacao e Release",
+      "members": [
+        { "id": "128", "name": "Beatriz", "role": "Especialista em Diagnostico de Prontidao", "trio": "investigador", "prompt": ".agents/prompts/100-production-recovery-quality/128-papel-especifico.md" },
+        { "id": "129", "name": "Henrique", "role": "Engenheiro de Preparacao de Release", "trio": "executor", "prompt": ".agents/prompts/100-production-recovery-quality/129-papel-especifico.md" },
+        { "id": "130", "name": "Joana", "role": "Especialista em Validacao de Release", "trio": "validador", "prompt": ".agents/prompts/100-production-recovery-quality/130-papel-especifico.md" }
+      ]
+    }
+  ],
+  "expansion": {
+    "nextId": 131,
+    "rule": "criacao mediante necessidade comprovada e aprovacao do Orquestrador Humano",
+    "procedure": ".agents/squads/100-production-recovery/06-PLANO-EXPANSAO.md"
+  },
+  "created": "2026-11-25",
+  "mission": "OPERAO PHOENIX — MISSÃO 000",
+  "baseSha": "95db5dbd595e4be978b3ae5e7dd68b5533d8b91a",
+  "platformState": "NO-GO",
+  "agentCount": 31,
+  "status": "CONFIGURADO"
+}

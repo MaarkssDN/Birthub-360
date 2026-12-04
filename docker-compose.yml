@@ -34,7 +34,9 @@ services:
     image: getmeili/meilisearch:v1.6@sha256:634e83ffe5bad15239fa26bd04d06bccb84a1f2f06ad8a35135b510711348792
     container_name: birthhub_meilisearch
     environment:
-      - MEILI_MASTER_KEY=${MEILI_MASTER_KEY:-birthhub_meili_master_key}
+      # Fail-closed como MINIO_ROOT_PASSWORD/LITELLM_MASTER_KEY: sem default commitado.
+      # .env.example já documenta MEILI_MASTER_KEY= (vazio) — defina no .env local.
+      - MEILI_MASTER_KEY=${MEILI_MASTER_KEY:?defina MEILI_MASTER_KEY no .env}
       - MEILI_ENV=development
     ports:
       - '127.0.0.1:7700:7700'

@@ -1,15 +1,17 @@
 import type { WAMessage } from '@whiskeysockets/baileys';
-import { last8DigitsIndex, last9DigitsIndex } from '../../../lib/crypto/piiIndex.js';
-import { decryptField } from '../../../lib/crypto/secretFields.js';
 import { logger } from '../../../lib/logger.js';
 import { toE164BR } from '../../../lib/phone.js';
-import { prisma, withRlsContext } from '../../../lib/prisma.js';
+import { prisma } from '../../../lib/prisma.js';
+import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
 import { scheduleConversationAnalysis } from '../../../lib/queue/whatsappSignal.worker.js';
 import { prismaOptOutRepository } from '../../cadence/infra/PrismaOptOutRepository.js';
 import { recordOptOutAndPurgePendingJobs } from '../../notifications/opt-out/optout.service.js';
 import { isOptOutKeyword } from '../../../shared/services/optOutCheck.service.js';
-import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
 import type { WhatsAppMessageEventPayload } from '../../../shared/contracts/domainEventMesh.contract.js';
+import { findContactByPhone } from './whatsappContactLookup.js';
+
+// Reexport para manter a API pública existente (rotas e testes importam daqui).
+export { findContactByPhone };
 
 /** Grupos (`@g.us`) e o próprio status (`status@broadcast`) não correspondem a um contato do CRM. */
 function isIndividualChat(remoteJid: string | null | undefined): boolean {
@@ -27,58 +29,6 @@ export function extractMessageText(message: WAMessage): string | null {
     content.videoMessage?.caption ||
     null
   );
-}
-
-/**
- * Encontra o Contact deste tenant cujo telefone/whatsapp cadastrado bate com o número informado.
- *
- * Compara pelos últimos 9 dígitos em vez de exigir formato idêntico: o cadastro do Contact aceita
- * texto livre (com/sem "+55", com/sem o 9 inicial de celular), então uma igualdade exata deixaria
- * de casar contatos reais por uma diferença só de formatação.
- *
- * Contact.phone/whatsapp/email cifrados em repouso (ver src/lib/crypto/piiFields.ts) — o antigo
- * `regexp_replace(...) LIKE '%últimosDígitos'` contra o campo cifrado nunca mais casaria (IV
- * aleatório por valor), substituído por igualdade contra o índice cego dos últimos 8 ou 9 dígitos
- * (`phoneLast8Index`/`phoneLast9Index` etc., ver src/lib/crypto/piiIndex.ts) — 8 quando o número
- * recebido só tem 8 dígitos significativos, 9 no caso comum (replica exatamente qual sufixo o
- * `LIKE` antigo usava em cada caso, sem mudar o comprimento de corte).
- *
- * `$queryRaw` não passa pela extensão `$allOperations` de `src/lib/prisma.ts` (RLS/tenant
- * scoping, e por isso também não decifra `email` automaticamente) — roda via `withRlsContext`
- * (seta `app.current_tenant_id` na transação; sem isso a policy de RLS de "Contact" devolve zero
- * linhas sempre, mesmo com o WHERE certo) e mantém o filtro explícito de `organizationId` como
- * defesa em profundidade, igual ao padrão já usado em `src/features/knowledge/search.service.ts`.
- * `email` é decifrado manualmente abaixo antes de devolver — só as colunas `*Index` (hash, não
- * cifra) podem ser comparadas em SQL cru sem passar pela extensão.
- */
-async function findContactByPhone(organizationId: string, phoneE164: string) {
-  const digits = phoneE164.replace(/\D/g, '');
-  const significant = digits.slice(-9);
-  if (significant.length < 8) return null;
-
-  // `email` incluído aqui (além de `id`) para o registro de opt-out unificado abaixo poder casar
-  // por e-mail também — ver contrato em .agents/handoffs/onda-7/17-para-05-06-12-contrato-optout.md
-  // ("passem email e phoneE164 sempre que o canal já os tiver carregados").
-  const [found] =
-    significant.length >= 9
-      ? await withRlsContext(
-          (tx) => tx.$queryRaw<{ id: string; email: string | null }[]>`
-            SELECT id, email FROM "Contact"
-            WHERE "organizationId" = ${organizationId}
-              AND ("phoneLast9Index" = ${last9DigitsIndex(significant)} OR "whatsappLast9Index" = ${last9DigitsIndex(significant)})
-            LIMIT 1
-        `,
-        )
-      : await withRlsContext(
-          (tx) => tx.$queryRaw<{ id: string; email: string | null }[]>`
-            SELECT id, email FROM "Contact"
-            WHERE "organizationId" = ${organizationId}
-              AND ("phoneLast8Index" = ${last8DigitsIndex(significant)} OR "whatsappLast8Index" = ${last8DigitsIndex(significant)})
-            LIMIT 1
-        `,
-        );
-  if (!found) return null;
-  return { id: found.id, email: found.email ? decryptField(found.email) : null };
 }
 
 /** Lead em aberto mais recente deste contato — mensagens ficam associadas a ele quando existir um. */
@@ -218,6 +168,22 @@ export async function persistWhatsAppMessage(input: PersistWhatsAppMessageInput)
       logger.error(
         { err: error, leadId: lead?.id ?? null },
         'Falha ao registrar opt-out unificado a partir do WhatsApp.',
+      );
+    });
+
+    // PEND-135: o pedido de parada (STOP/SAIR) também revoga o consentimento opt-in do
+    // titular — supressão de envio e prova de consentimento ficam consistentes. Import
+    // dinâmico para não criar ciclo estático whatsappMessage ↔ whatsappConsent (o serviço
+    // de consentimento importa `findContactByPhone` daqui).
+    const { revokeWhatsAppOptIn } = await import('./whatsappConsent.service.js');
+    await revokeWhatsAppOptIn(input.organizationId, {
+      contactId: contact?.id ?? null,
+      leadId: lead?.id ?? null,
+      phoneE164,
+    }).catch((error) => {
+      logger.error(
+        { err: error, leadId: lead?.id ?? null },
+        'Falha ao revogar consentimento opt-in de WhatsApp a partir do opt-out.',
       );
     });
   }
