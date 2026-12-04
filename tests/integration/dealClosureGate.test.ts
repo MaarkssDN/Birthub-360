@@ -26,7 +26,7 @@ const withRlsBypass = <T>(fn: () => Promise<T>): Promise<T> =>
 const asOrg = <T>(organizationId: string, fn: () => Promise<T>): Promise<T> =>
   requestContext.run({ tenantId: organizationId }, fn);
 
-async function seedLead(status = 'Lead_Recebido') {
+async function seedLead(status = 'Lead_Recebido', funnel: 'Lead' | 'Negocio' = 'Lead') {
   return asOrg(ORG, async () => {
     const company = await prisma.company.create({
       data: { legalName: 'Empresa Teste', tradeName: 'Empresa Teste', organizationId: ORG },
@@ -39,6 +39,7 @@ async function seedLead(status = 'Lead_Recebido') {
         companyId: company.id,
         contactId: contact.id,
         organizationId: ORG,
+        funnel,
         status: status as never,
       },
     });
@@ -165,7 +166,7 @@ describe('CYC-007 — LeadUseCases.updateLead (edição completa)', () => {
 describe('CYC-007 — PrismaCrm360Repository.updateLeadStage (módulo CRM360)', () => {
   it('humano real: mover para a etapa "Negócios Ganhos" grava evidência real', async () => {
     await asOrg(ORG, () => ensureDefaultPipelines(ORG));
-    const lead = await seedLead();
+    const lead = await seedLead('Nova_Oportunidade', 'Negocio');
     const wonStage = await asOrg(ORG, () =>
       prisma.crmPipelineStage.findFirstOrThrow({
         where: { pipeline: { organizationId: ORG }, code: 'ganho' },
@@ -186,7 +187,7 @@ describe('CYC-007 — PrismaCrm360Repository.updateLeadStage (módulo CRM360)', 
 
   it('sem actorUserId: rejeitado, lead permanece na etapa original', async () => {
     await asOrg(ORG, () => ensureDefaultPipelines(ORG));
-    const lead = await seedLead();
+    const lead = await seedLead('Nova_Oportunidade', 'Negocio');
     const wonStage = await asOrg(ORG, () =>
       prisma.crmPipelineStage.findFirstOrThrow({
         where: { pipeline: { organizationId: ORG }, code: 'ganho' },
@@ -207,7 +208,7 @@ describe('CYC-007 — PrismaCrm360Repository.updateLeadStage (módulo CRM360)', 
 
   it('mover para uma etapa que NÃO é "Negócios Ganhos" nunca aciona o gate', async () => {
     await asOrg(ORG, () => ensureDefaultPipelines(ORG));
-    const lead = await seedLead();
+    const lead = await seedLead('Nova_Oportunidade', 'Negocio');
     const openStage = await asOrg(ORG, () =>
       prisma.crmPipelineStage.findFirstOrThrow({
         where: { pipeline: { organizationId: ORG }, code: 'nova-oportunidade' },

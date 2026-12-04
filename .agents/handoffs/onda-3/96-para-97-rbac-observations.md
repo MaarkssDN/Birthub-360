@@ -4,6 +4,7 @@
 De: 96 — Nera (Autenticação, Sessões e OAuth)
 Para: 97 — Rocco (RBAC e Autorização Centralizada)
 Onda: 3
+Status: resolvido (informativo) — reconciliado 2026-11-28 (T04): observação 2 atendida pelo Agente 97 — `enforceRole` ganhou fail-closed sem `organizationId` (`src/lib/auth/rbac/enforcer.ts`, APROVADO `09-dem-20261123-slot97-33f6cf1e7`)
 Status: aberto (informativo — sem bug bloqueante confirmado)
 Prioridade: baixa
 Bloqueador-ref: B-01/B-02 (domínio do destinatário)

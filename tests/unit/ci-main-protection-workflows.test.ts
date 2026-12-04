@@ -166,7 +166,7 @@ describe('SonarQube cannot succeed without scanner and quality gate', () => {
     expect(scan['continue-on-error']).not.toBe(true);
     expect(scan.with?.args).toContain('-Dsonar.qualitygate.wait=true');
     expect(readFileSync('sonar-project.properties', 'utf8')).toContain(
-      'sonar.projectKey=MarksNN_Birthub-360',
+      'sonar.projectKey=MaarkssDN_Birthub-360',
     );
   });
 });

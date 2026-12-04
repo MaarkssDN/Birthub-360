@@ -204,7 +204,7 @@ describe('OfflineSyncService (Mobile / Capacitor / PWA)', () => {
       // Verifica chamadas da API
       expect(mockApiClient.request).toHaveBeenCalledTimes(3);
 
-      // 1ª chamada: criação do lead
+      // 1ª chamada: criação do lead (com header de idempotência do outbox)
       expect(mockApiClient.request).toHaveBeenNthCalledWith(1, {
         endpoint: '/api/leads',
         method: 'POST',

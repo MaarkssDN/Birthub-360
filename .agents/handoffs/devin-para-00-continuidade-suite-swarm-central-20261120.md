@@ -3,7 +3,7 @@
 - **Origem:** Central de Auditoria e Handoff (sessão Devin, repo `C:\Github\Central-de-Auditoria-e-Handoffs`)
 - **Destino:** Nova Central de Coordenação
 - **Data:** 2026-11-20
-- **Status:** CONCLUÍDO (redesenho entregue, typecheck/build verdes e commitado em `eea55a8`; validação visual final pendente do usuário)
+- **Status:** CONCLUÍDO — reconciliado 2026-11-28 (T04): sessão encerrada; entrega commitada (`eea55a8`); validação visual final era pendência do usuário, não de engenharia
 
 ---
 

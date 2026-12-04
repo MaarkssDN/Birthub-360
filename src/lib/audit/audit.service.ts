@@ -1,5 +1,6 @@
 import { logger } from '../logger.js';
 import { isInActiveTransaction, prisma } from '../prisma.js';
+import { sanitizeAuditPayload } from '../security/auditSanitizer.js';
 
 export type AuditAction =
   | 'LOGIN'
@@ -35,11 +36,18 @@ export interface AuditLogParams {
 export const AuditService = {
   async log(params: AuditLogParams): Promise<void> {
     try {
-      const details = JSON.stringify({
-        device: params.device,
-        beforeState: params.beforeState,
-        afterState: params.afterState,
-      });
+      // PII (CPF/CNPJ/e-mail/telefone) e credenciais em before/afterState são
+      // sanitizadas antes de persistir: AuditLog.details é texto sem TTL e
+      // vazava PII em dumps de modelo (V-01, ONDA-009-T06 / ONDA-029-T03).
+      // sanitizeAuditPayload mascara PII em strings e redacta chaves sensíveis,
+      // preservando estrutura JSON e campos forenses não sensíveis.
+      const details = JSON.stringify(
+        sanitizeAuditPayload({
+          device: params.device,
+          beforeState: params.beforeState,
+          afterState: params.afterState,
+        }),
+      );
 
       await prisma.auditLog.create({
         data: {

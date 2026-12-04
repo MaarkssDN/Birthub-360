@@ -6,6 +6,11 @@
  * Em caso de falhas consecutivas ou instabilidade do Bitrix24, o circuito se abre e requisições
  * subsequentes falham rapidamente (fail-fast) retornando status 503 com cabeçalho Retry-After,
  * evitando congelar workers de sync e esgotar sockets do sistema.
+ *
+ * @deprecated ONDA-034 (T04): implementação paralela órfã — zero callers de produção.
+ * O caminho canônico é `src/features/integrations/bitrix/service/client.ts`,
+ * que já possui circuit breaker interno por webhookUrl (ver `__resetBitrixCircuitBreakerForTests`).
+ * Não adicionar novos usos.
  */
 
 import { logger } from '../../logger.js';

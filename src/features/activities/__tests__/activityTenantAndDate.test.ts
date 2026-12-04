@@ -19,7 +19,14 @@ const prismaMock = {
   lead: { findFirst: vi.fn() },
 };
 
-vi.mock('../../../lib/prisma.js', () => ({ prisma: prismaMock }));
+vi.mock('../../../lib/prisma.js', () => ({
+  prisma: prismaMock,
+  // activity.service.create/update migraram para runInTransaction (B1 do despacho-09): o mock
+  // executa o callback com um tx que delega aos mesmos mocks de model.
+  runInTransaction: vi.fn((fn: (tx: unknown) => unknown) =>
+    fn({ activity: prismaMock.activity, timelineEvent: prismaMock.timelineEvent }),
+  ),
+}));
 vi.mock('../../../lib/logger.js', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));

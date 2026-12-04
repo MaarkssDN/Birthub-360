@@ -140,6 +140,7 @@ export const BYPASS_RLS_ALLOWED_MODELS = [
   'AILog',
   'PublicBookingLink',
   'VoiceHubConnection',
+  'APIKey',
 ];
 
 /**

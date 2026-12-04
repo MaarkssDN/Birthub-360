@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { logger } from '../logger.js';
 import { prisma } from '../prisma.js';
+import { maskPiiInText } from '../security/piiMask.js';
 
 const SENSITIVE_KEY = /(authorization|api[-_]?key|token|secret|password|webhook|cookie)/i;
 const MAX_STRING_LENGTH = 500;
@@ -8,7 +9,10 @@ const MAX_STRING_LENGTH = 500;
 function sanitize(value: unknown, depth = 0): unknown {
   if (depth > 4) return '[TRUNCATED_DEPTH]';
   if (value == null || typeof value === 'number' || typeof value === 'boolean') return value;
-  if (typeof value === 'string') return value.slice(0, MAX_STRING_LENGTH);
+  // PII em texto livre (CPF/CNPJ/e-mail/telefone) é mascarada de forma irreversível
+  // antes de persistir no AuditLog.details da DLQ — payloads de jobs carregam
+  // phoneE164/body/e-mail (V-02, ONDA-009-T06 / ONDA-029-T03).
+  if (typeof value === 'string') return maskPiiInText(value).slice(0, MAX_STRING_LENGTH);
   if (Array.isArray(value)) return value.slice(0, 50).map((item) => sanitize(item, depth + 1));
   if (typeof value === 'object') {
     return Object.fromEntries(
@@ -23,15 +27,17 @@ function sanitize(value: unknown, depth = 0): unknown {
   return String(value).slice(0, MAX_STRING_LENGTH);
 }
 
+/** Aplica maskPiiInText ao texto final — cobre PII que os replaces de segredo não tocam. */
 function sanitizeError(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
-  return raw
-    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+/gi, 'Bearer [REDACTED]')
-    .replace(/\b(?:gsk|sk)[_-][A-Za-z0-9_-]{12,}\b/gi, '[REDACTED]')
-    .replace(/(api[_-]?key|token|secret|password)\s*[:=]\s*["']?[^"',\s}]+/gi, '$1=[REDACTED]')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_STRING_LENGTH);
+  return maskPiiInText(
+    raw
+      .replace(/Bearer\s+[A-Za-z0-9._~+/-]+/gi, 'Bearer [REDACTED]')
+      .replace(/\b(?:gsk|sk)[_-][A-Za-z0-9_-]{12,}\b/gi, '[REDACTED]')
+      .replace(/(api[_-]?key|token|secret|password)\s*[:=]\s*["']?[^"',\s}]+/gi, '$1=[REDACTED]')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  ).slice(0, MAX_STRING_LENGTH);
 }
 
 export interface DeadLetterInput {

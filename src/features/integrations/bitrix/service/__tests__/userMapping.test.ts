@@ -34,28 +34,28 @@ describe('resolveOwnBitrixUserId', () => {
   it('sem e-mail correspondente, cai para o nome completo (sem acento/caixa) quando é único', async () => {
     const { resolveOwnBitrixUserId } = await import('../userMapping.js');
     const users = [
-      { id: '308', name: 'João Ricardo Denóis', email: null },
-      { id: '392', name: 'João Reis', email: 'joao.pessoal@gmail.com' },
+      { id: '308', name: 'Sérgio Ricardo Dantas', email: null },
+      { id: '392', name: 'Sérgio Dias', email: 'sergio.pessoal@example.com' },
     ];
-    expect(resolveOwnBitrixUserId(users, 'joao.reis@birthhub360.com.br', 'Joao  Reis')).toBe('392');
+    expect(resolveOwnBitrixUserId(users, 'sdr@demo.birthub360.online', 'Sergio  Dias')).toBe('392');
   });
 
   it('nome ambíguo (dois homônimos) devolve null — nunca escolhe por aproximação', async () => {
     const { resolveOwnBitrixUserId } = await import('../userMapping.js');
     const users = [
-      { id: '1', name: 'João Reis', email: null },
-      { id: '2', name: 'Joao Reis', email: null },
+      { id: '1', name: 'Sérgio Dias', email: null },
+      { id: '2', name: 'Sergio Dias', email: null },
     ];
-    expect(resolveOwnBitrixUserId(users, 'joao.reis@birthhub360.com.br', 'João Reis')).toBeNull();
+    expect(resolveOwnBitrixUserId(users, 'sdr@demo.birthub360.online', 'Sérgio Dias')).toBeNull();
   });
 
   it('e-mail tem precedência sobre o nome', async () => {
     const { resolveOwnBitrixUserId } = await import('../userMapping.js');
     const users = [
-      { id: '1', name: 'João Reis', email: 'outro@birthhub360.com.br' },
-      { id: '2', name: 'Maria', email: 'joao.reis@birthhub360.com.br' },
+      { id: '1', name: 'Sérgio Dias', email: 'outro@birthhub360.com.br' },
+      { id: '2', name: 'Maria', email: 'sdr@demo.birthub360.online' },
     ];
-    expect(resolveOwnBitrixUserId(users, 'joao.reis@birthhub360.com.br', 'João Reis')).toBe('2');
+    expect(resolveOwnBitrixUserId(users, 'sdr@demo.birthub360.online', 'Sérgio Dias')).toBe('2');
   });
 });
 

@@ -3,7 +3,7 @@
 - **Origem:** sessão Devin CLI — auditoria de worktrees/branches, resgate de trabalho não commitado, reconciliação de PRs e merges sequenciais
 - **Responsável:** Devin (agindo como executor do Orquestrador Humano)
 - **Data:** 2026-11-20
-- **Status:** Parcial — resgate e merges bloqueantes concluídos; repo local perdeu `.git` no fim da sessão; CI dos PRs restantes em andamento
+- **Status:** Obsoleto (snapshot de sessão encerrada em 2026-11-20; repo local perdeu `.git` no fim) — reconciliado 2026-11-28 (T04): resgates/merges posteriores consolidados; estado vigente em `.agents/ESTADO_ATUAL.md`
 
 ## 1. Missão
 

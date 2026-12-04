@@ -37,8 +37,10 @@ describe('F04-04: dados fabricados marcados como simulated', () => {
 
     expect(result.simulated).toBe(true);
     expect(result.meetingScheduled?.simulated).toBe(true);
-    // IDs/URL fabricados continuam existindo, mas agora sinalizados.
-    expect(result.meetingScheduled?.googleMeetLink).toBeTruthy();
+    // ONDA-021 P0-03: IDs/URL de provedor NÃO são mais fabricados — os campos ficam
+    // undefined; `simulated: true` continua sendo a marca de que nada é real.
+    expect(result.meetingScheduled?.googleMeetLink).toBeUndefined();
+    expect(result.meetingScheduled?.googleCalendarEventId).toBeUndefined();
   });
 
   it('eventos do domainEventMesh carregam simulated:true nos payloads fabricados (ressalva 24)', async () => {

@@ -4,6 +4,7 @@
 - Para: 40 — Ravi (Coordenador Squad 40)
 - Onda/Demanda: DEM-20261123-001 (`SQUAD40-48-DEDUP`)
 - Data: 2026-11-24
+- Status: resolvido — reconciliado 2026-11-28 (T04): entrega auditada e APROVADA (`.agents/reviews/squad-40-48-jade-dedup-20261124.md` — veredito APROVADO para integração via `integracao/squad-40`)
 - Status: entregue para revisão/auditoria (SHA congelado no run doc)
 - Prioridade: médio
 - Ownership: `src/features/crm/deduplication/**`

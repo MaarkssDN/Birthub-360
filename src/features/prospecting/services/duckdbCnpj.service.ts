@@ -7,6 +7,13 @@
  * Fallback transparente: caso o DuckDB não esteja compilado ou o arquivo .duckdb
  * local não esteja presente, delega suavemente para as fontes públicas (BrasilAPI / MinhaReceita)
  * garantindo resiliência e sem quebrar a UI.
+ *
+ * @deprecated ONDA-034 (T04): implementação paralela órfã — único caller é
+ * `__tests__/duckdbCnpj.service.test.ts`; DuckDB não é dependência ativa.
+ * O caminho canônico de enriquecimento CNPJ é
+ * `src/features/prospecting/services/enrichment.service.ts` +
+ * `src/features/prospecting/services/enrichment/cnpjLookup.ts` +
+ * `enrichmentCascade.service.ts`. Não adicionar novos usos.
  */
 
 import fs from 'node:fs';

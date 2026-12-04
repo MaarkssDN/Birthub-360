@@ -452,10 +452,13 @@ async function runPrepareIntegrationEnv() {
       }
     }
 
+    const createAppRoleSqlPath = path.resolve(process.cwd(), 'scripts/db/create-app-role.sql');
+    const createAppRoleSql = readFileSync(createAppRoleSqlPath, 'utf-8');
     const bootstrap = spawnSync(
       'docker',
       [
         'exec',
+        '-i',
         POSTGRES_CONTAINER,
         'psql',
         '-v',
@@ -469,9 +472,9 @@ async function runPrepareIntegrationEnv() {
         '-v',
         `migrator_password=${MIGRATOR_ROLE_PASSWORD}`,
         '-f',
-        '/docker-entrypoint-initdb.d/create-app-role.sql.tpl',
+        '-',
       ],
-      { stdio: 'inherit' },
+      { input: createAppRoleSql, stdio: ['pipe', 'inherit', 'inherit'] },
     );
     if (bootstrap.status !== 0) {
       console.error(`Falha ao preparar papel/extensão em "${TEST_DB_NAME}".`);
