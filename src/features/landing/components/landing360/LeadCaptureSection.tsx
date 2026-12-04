@@ -271,10 +271,10 @@ export function LeadCaptureSection({ abVariant }: LeadCaptureSectionProps) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-mono text-slate-300 mb-1.5">
+                  <span id="lead-team-label" className="block text-xs font-mono text-slate-300 mb-1.5">
                     Tamanho da Equipe Comercial
-                  </label>
-                  <div className="b360-team-chips">
+                  </span>
+                  <div className="b360-team-chips" role="group" aria-labelledby="lead-team-label">
                     {['1 a 5', '6 a 15', '16 a 50', '50+'].map((sz) => (
                       <button
                         key={sz}
