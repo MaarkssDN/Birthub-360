@@ -1,0 +1,16 @@
+{
+  "name": "birthub360-stryker-pilot-p2-verification",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "mutation": "stryker run"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "^8.7.1",
+    "@stryker-mutator/vitest-runner": "^8.7.1",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
