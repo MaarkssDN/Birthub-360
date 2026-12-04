@@ -172,6 +172,12 @@ afterEach(async () => {
     await prisma.lead.deleteMany({ where: { organizationId: ORG } });
     await prisma.contact.deleteMany({ where: { organizationId: ORG } });
     await prisma.company.deleteMany({ where: { organizationId: ORG } });
+    // A BitrixConnection é criada uma vez no beforeAll: restaura o estado que um teste possa ter
+    // alterado (ex.: inboundEventsEnabled=false), senão o vazamento mascara os testes seguintes.
+    await prisma.bitrixConnection.updateMany({
+      where: { organizationId: ORG },
+      data: { inboundEventsEnabled: true },
+    });
   });
 });
 
