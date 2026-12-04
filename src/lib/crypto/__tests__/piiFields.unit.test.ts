@@ -137,6 +137,54 @@ describe('piiFields — cifra em repouso de credenciais de integração', () => 
     expect(decryptSensitiveRecord('Contact', encrypted)).toEqual(plaintext);
   });
 
+  // ONDA-022/P1-02 (PEND-121): EmailMessage entrou no mapa — fromEmail/toEmail/subject/body são
+  // PII direta de comunicação. providerMessageId/inReplyTo/direction/leadId ficam de fora de
+  // propósito (identificadores técnicos e chave de idempotência, não dado pessoal).
+  it('EmailMessage cifra fromEmail/toEmail/subject/body e devolve o roundtrip exato — campos técnicos intactos', () => {
+    expect(ENCRYPTED_MODEL_FIELDS.EmailMessage).toEqual([
+      'fromEmail',
+      'toEmail',
+      'subject',
+      'body',
+    ]);
+    const plaintext = {
+      id: 'em-1',
+      organizationId: 'org-1',
+      providerMessageId: '<abc@mail.example>',
+      inReplyTo: null,
+      direction: 'outbound',
+      fromEmail: 'vendas@empresa.com',
+      toEmail: 'lead@cliente.com',
+      subject: 'Proposta comercial',
+      body: 'Olá, segue a proposta.',
+      leadId: 'lead-1',
+    };
+
+    const encrypted = encryptSensitiveFields('EmailMessage', plaintext);
+    for (const field of ['fromEmail', 'toEmail', 'subject', 'body'] as const) {
+      expect(String(encrypted[field])).toMatch(/^enc:v1:/);
+    }
+    // Identificadores técnicos e de tenant NÃO são cifrados.
+    expect(encrypted.providerMessageId).toBe(plaintext.providerMessageId);
+    expect(encrypted.direction).toBe('outbound');
+    expect(encrypted.organizationId).toBe('org-1');
+
+    expect(decryptSensitiveRecord('EmailMessage', encrypted)).toEqual(plaintext);
+  });
+
+  it('EmailMessage legado em texto puro (pré-cifra) continua legível — passthrough sem enc:v1:', () => {
+    const legacy = {
+      id: 'em-legacy',
+      fromEmail: 'lead@cliente.com',
+      toEmail: 'vendas@empresa.com',
+      subject: null,
+      body: 'corpo antigo em texto puro',
+    };
+    const decrypted = decryptSensitiveRecord('EmailMessage', legacy);
+    expect(decrypted.fromEmail).toBe('lead@cliente.com');
+    expect(decrypted.body).toBe('corpo antigo em texto puro');
+  });
+
   // Comportamento mudado nesta rodada (ver secretFields.ts, tryDecryptField): antes,
   // decryptSensitiveRecord lançava direto em ciphertext adulterado/chave errada — o que, chamado
   // por decryptSensitiveResult sobre um array (findMany), derrubava a QUERY INTEIRA por causa de

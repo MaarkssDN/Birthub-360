@@ -7,9 +7,17 @@ vi.mock('../../../../../src/lib/prisma.js', () => ({
   prisma: {
     bitrixConnection: {
       findFirst: (...args: unknown[]) => bitrixConnectionFindFirst(...args),
+      findMany: async (...args: unknown[]) => {
+        const single = await bitrixConnectionFindFirst(...args);
+        return single ? [single] : [];
+      },
     },
     lead: {
       findFirst: (...args: unknown[]) => leadFindFirst(...args),
+    },
+    // connectionResolver (PEND-170, LOTE 1) consulta o histórico de sync para resolver o portal.
+    bitrixSyncLog: {
+      findMany: vi.fn().mockResolvedValue([]),
     },
   },
 }));
@@ -118,7 +126,10 @@ describe('syncActivityToBitrix', () => {
   });
 
   it('sincroniza atividade com OWNER_TYPE_ID = 2 quando o lead possui bitrixDealId', async () => {
-    bitrixConnectionFindFirst.mockResolvedValue({ id: 'conn-1' });
+    bitrixConnectionFindFirst.mockResolvedValue({
+      id: 'conn-1',
+      webhookUrl: 'https://bitrix.test/webhook/',
+    });
     getConnectionWebhookUrlMock.mockResolvedValue('https://bitrix.test/webhook/');
     leadFindFirst.mockResolvedValue({
       id: 'lead-1',

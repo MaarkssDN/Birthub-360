@@ -30,22 +30,18 @@ interface HubTaskUserContext {
   email: string;
   name?: string | null;
   bitrixUserId?: number | null;
-  /** Papel RBAC da Central — ADMIN/GESTOR podem alternar qualquer tarefa do portal (mesma regra
-   * de `resolveScopedAssignedById` em bitrix.routes.ts: gestores enxergam o time inteiro). */
+  /** Papel RBAC do usuário (User.role) — ADMIN/GESTOR contornam a checagem de posse
+   * intra-portal no toggleHubTask (mesma hierarquia de requireRole/hasRequiredRole). */
   role?: string;
 }
 
 interface BitrixTaskRaw {
   ID: string | number;
   TITLE?: string;
-  RESPONSIBLE_ID?: string | number;
   CREATED_BY?: string | number;
+  RESPONSIBLE_ID?: string | number;
   STATUS?: string;
 }
-
-/** Papéis que podem mutar tarefa alheia no portal — gestor/admin enxerga o trabalho do time
- * inteiro (widget do Hub), vendedor/SDR só mexe no que criou ou no que foi delegado a ele. */
-const HUB_TASK_MANAGER_ROLES = ['ADMIN', 'GESTOR'] as const;
 
 /** Tetos de listagem — este é um widget compacto (mostra só as mais recentes), não o Plano Diário
  * completo; sem isso, um gestor com centenas de tarefas delegadas ao longo do tempo pagaria uma
@@ -54,6 +50,15 @@ const HUB_TASK_LIST_LIMIT = 30;
 
 async function resolveConnection(organizationId: string): Promise<{ id: string }> {
   const connections = await listBitrixConnections(organizationId);
+  // PEND-170 (fail-closed): antes pegava `connections[0]` — o portal mais antigo — e as tasks
+  // do Hub iam para ele mesmo com vários portais conectados. Sem `connectionId` no contexto,
+  // múltiplas conexões são ambíguas: recusa explícita em vez de gravar no portal errado.
+  if (connections.length > 1) {
+    throw new AppError(
+      'Esta organização tem mais de uma conexão Bitrix24 — as tarefas do Hub não conseguem escolher o portal automaticamente. Desconecte as conexões excedentes ou aguarde a seleção de conexão por funcionalidade.',
+      409,
+    );
+  }
   const connection = connections[0];
   if (!connection) {
     throw new AppError('Conexão com Bitrix24 não encontrada para esta organização.', 400);
@@ -101,37 +106,45 @@ export async function listHubTasks(
   ]);
   const nameById = new Map(assignees.map((a) => [a.id, a.name]));
 
-  // O widget mostra a fila de trabalho do usuário: o que ELE delegou (CREATED_BY) mais o que foi
-  // delegado PARA ele (RESPONSIBLE_ID). Antes só o primeiro filtro existia — a tarefa recebida
-  // pelo colega ficava invisível para o responsável real (handoff 45→06 / 43→50). O Bitrix não
-  // aceita OR entre campos distintos num único filter de tasks.task.list, então são duas
-  // chamadas fundidas aqui com dedup por ID.
-  const [createdByMe, assignedToMe] = await Promise.all([
-    callBitrix<{ result?: { tasks?: BitrixTaskRaw[] } }>(webhookUrl, 'tasks.task.list', {
-      filter: { CREATED_BY: creatorId },
-      select: ['ID', 'TITLE', 'RESPONSIBLE_ID', 'STATUS'],
-      order: { ID: 'DESC' },
-    }),
-    callBitrix<{ result?: { tasks?: BitrixTaskRaw[] } }>(webhookUrl, 'tasks.task.list', {
-      filter: { RESPONSIBLE_ID: creatorId },
-      select: ['ID', 'TITLE', 'RESPONSIBLE_ID', 'STATUS'],
-      order: { ID: 'DESC' },
-    }),
-  ]).catch((err) => {
+  // O widget mostra "minhas tarefas" no sentido do portal: as que eu CRIEI (delegadas a
+  // colegas) E as que foram delegadas PARA MIM (sou o RESPONSIBLE_ID). Antes só a primeira
+  // consulta existia — tarefas recebidas de colegas não apareciam aqui.
+  const listTasks = async (filter: Record<string, string>) => {
+    const payload = await callBitrix<{ result?: { tasks?: BitrixTaskRaw[] } }>(
+      webhookUrl,
+      'tasks.task.list',
+      {
+        filter,
+        select: ['ID', 'TITLE', 'CREATED_BY', 'RESPONSIBLE_ID', 'STATUS'],
+        order: { ID: 'DESC' },
+      },
+    );
+    return payload.result?.tasks ?? [];
+  };
+
+  let rawTasks: BitrixTaskRaw[];
+  try {
+    const [created, assigned] = await Promise.all([
+      listTasks({ CREATED_BY: creatorId }),
+      listTasks({ RESPONSIBLE_ID: creatorId }),
+    ]);
+    // Dedupe por ID: uma tarefa que criei E da qual sou responsável aparece nas duas
+    // consultas — deve renderizar uma única vez.
+    const byId = new Map<string, BitrixTaskRaw>();
+    for (const t of [...created, ...assigned]) {
+      const id = String(t.ID);
+      if (!byId.has(id)) byId.set(id, t);
+    }
+    rawTasks = [...byId.values()]
+      .sort((a, b) => Number(b.ID) - Number(a.ID))
+      .slice(0, HUB_TASK_LIST_LIMIT);
+  } catch (err: any) {
     logger.warn(
       { err, organizationId, creatorId },
-      '[hub-tasks] Falha ao listar tarefas no Bitrix24',
+      '[hub-tasks] Falha ao listar tarefas delegadas no Bitrix24',
     );
     throw err;
-  });
-
-  const byId = new Map<string, BitrixTaskRaw>();
-  for (const t of [...(createdByMe.result?.tasks ?? []), ...(assignedToMe.result?.tasks ?? [])]) {
-    byId.set(String(t.ID), t);
   }
-  const rawTasks = [...byId.values()]
-    .sort((a, b) => Number(b.ID) - Number(a.ID))
-    .slice(0, HUB_TASK_LIST_LIMIT);
 
   return rawTasks.map((t) => {
     const assigneeId = t.RESPONSIBLE_ID != null ? String(t.RESPONSIBLE_ID) : '';
@@ -172,21 +185,6 @@ export async function createHubTask(
   return listHubTasks(organizationId, user);
 }
 
-/** Carrega a tarefa no portal para autorizar a mutação — `tasks.task.get` só enxerga tarefas do
- * portal da conexão desta organização, então o escopo de tenancy já vem de graça do webhook. */
-async function fetchHubTaskForAuthz(webhookUrl: string, taskId: string): Promise<BitrixTaskRaw> {
-  const payload = await callBitrix<{ result?: { task?: BitrixTaskRaw } }>(
-    webhookUrl,
-    'tasks.task.get',
-    { taskId, select: ['ID', 'TITLE', 'CREATED_BY', 'RESPONSIBLE_ID', 'STATUS'] },
-  );
-  const task = payload.result?.task;
-  if (!task || task.ID == null) {
-    throw new AppError('Tarefa não encontrada no Bitrix24 desta organização.', 404);
-  }
-  return task;
-}
-
 export async function toggleHubTask(
   organizationId: string,
   user: HubTaskUserContext,
@@ -196,16 +194,30 @@ export async function toggleHubTask(
   const connection = await resolveConnection(organizationId);
   const webhookUrl = await getConnectionWebhookUrl(organizationId, connection.id);
 
-  // Autorização ANTES de mutar (IDOR intra-portal — IDs do Bitrix são sequenciais/enumeráveis,
-  // sem esta checagem qualquer usuário da org concluía/abria a tarefa de qualquer colega pelo
-  // portal — handoffs 45→06 e 43→50, onda 3). Gestor/admin pode mexer em qualquer tarefa do
-  // portal; os demais só na que criaram ou na que lhes foi delegada (RESPONSIBLE_ID).
-  const task = await fetchHubTaskForAuthz(webhookUrl, taskId);
-  if (!hasRequiredRole(user.role ?? '', HUB_TASK_MANAGER_ROLES)) {
-    const ownBitrixId = await resolveCreatorBitrixUserId(organizationId, connection.id, user);
-    const createdBy = task.CREATED_BY != null ? String(task.CREATED_BY) : null;
-    const responsibleId = task.RESPONSIBLE_ID != null ? String(task.RESPONSIBLE_ID) : null;
-    if (createdBy !== ownBitrixId && responsibleId !== ownBitrixId) {
+  // ADMIN/GESTOR administram o portal inteiro — não precisam de usuário Bitrix próprio nem de
+  // checagem de posse (mesma hierarquia de requireRole/hasRequiredRole). Demais papéis só
+  // alternam tarefas que são deles: CREATED_BY ou RESPONSIBLE_ID igual ao próprio
+  // bitrixUserId — antes disto qualquer usuário logado concluía/renovava QUALQUER tarefa do
+  // portal pelo ID (IDOR intra-portal, handoffs 43→50 e 45→06).
+  const isManager = hasRequiredRole(user.role ?? '', ['ADMIN', 'GESTOR']);
+  const ownBitrixUserId = isManager
+    ? null
+    : await resolveCreatorBitrixUserId(organizationId, connection.id, user);
+
+  const getPayload = await callBitrix<{ result?: { task?: BitrixTaskRaw } }>(
+    webhookUrl,
+    'tasks.task.get',
+    { taskId },
+  );
+  const task = getPayload.result?.task;
+  if (!task) {
+    throw new AppError('Tarefa não encontrada no Bitrix24.', 404);
+  }
+
+  if (!isManager) {
+    const creatorId = task.CREATED_BY != null ? String(task.CREATED_BY) : '';
+    const responsibleId = task.RESPONSIBLE_ID != null ? String(task.RESPONSIBLE_ID) : '';
+    if (creatorId !== ownBitrixUserId && responsibleId !== ownBitrixUserId) {
       throw new AppError('Você não tem permissão para alterar esta tarefa.', 403);
     }
   }

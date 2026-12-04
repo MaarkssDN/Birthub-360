@@ -20,7 +20,7 @@ describe('scripts/import-agent-catalog.ts — PROMPT 2 (Birth Hub 360)', () => {
     // teste começa vazio, diferente do ambiente real onde o seed do Prompt 1 já foi aplicado.
     await runMultiCargoSeed();
     await runAgentCatalogImport();
-  });
+  }, 90_000);
 
   afterAll(async () => {
     await prisma.roleAgentGrant.deleteMany({
@@ -57,9 +57,9 @@ describe('scripts/import-agent-catalog.ts — PROMPT 2 (Birth Hub 360)', () => {
     expect(after).toBe(before);
     expect(afterGrants).toBe(beforeGrants);
     // Timeout maior: importar os 379 agentes 2x é ~700 upserts sequenciais — dentro do timeout
-    // default (5s) quando este arquivo roda sozinho, mas passa disso quando a suíte de integração
-    // inteira acumula estado (mais linhas nas mesmas tabelas tornam cada upsert mais lento).
-  }, 30000);
+    // default (5s) quando este arquivo roda sozinho, mas passa de 30s quando cada query roda
+    // dentro de executeWithRls (transação + set_config) em Docker/Windows.
+  }, 90000);
 
   it('não existem dois AgentDefinition com o mesmo code (unicidade)', async () => {
     const rows = await prisma.agentDefinition.findMany({
@@ -197,5 +197,5 @@ describe('scripts/import-agent-catalog.ts — PROMPT 2 (Birth Hub 360)', () => {
     const reloaded = await prisma.user.findUnique({ where: { id: admin.id } });
     expect(reloaded?.role).toBe('ADMIN');
     await prisma.user.delete({ where: { id: admin.id } });
-  }, 30000);
+  }, 90000);
 });

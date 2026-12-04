@@ -4,6 +4,7 @@
 - Para: 40 — Ravi (coordenador CRM & Receita; `src/features/crm/components/**`
   não consta nominalmente na MATRIZ — provável dono 42/41, a designar)
 - Onda: 3 (ONDA3-34-ACCESSIBILITY, demanda DEM-20261123-001)
+- Status: resolvido — reconciliado 2026-11-28 (T04): débitos a11y do KanbanBoard tratados na entrega do Squad 40 (`src/features/crm/components/KanbanBoard.tsx`, APROVADO `09-dem-20261123-slot40-f3fc2f203`, que cita explicitamente este handoff)
 - Status: aberto
 - Prioridade: baixo-médio
 - Bloqueador-ref: `.agents/runs/onda-3/34-relatorio.md`

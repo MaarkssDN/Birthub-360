@@ -380,6 +380,18 @@ export async function processQueuedWebhookEvent(data: BitrixWebhookJobData): Pro
     connection.organizationId !== data.organizationId ||
     !connection.inboundEventsEnabled
   ) {
+    // Job concluído sem efeito de propósito (conexão removida/desabilitada ou payload forjado
+    // com tenant divergente) — mas nunca em silêncio: sem este log um evento "processado" pela
+    // fila seria indistinguível de um processado de verdade nos dashboards.
+    logger.warn(
+      {
+        organizationId: data.organizationId,
+        connectionId: data.connectionId,
+        eventType: data.eventType,
+        bitrixRecordId: data.bitrixRecordId,
+      },
+      '[bitrix] Job inbound descartado: conexão inexistente, tenant divergente ou inboundEventsEnabled desligado',
+    );
     return;
   }
   await processEvent(

@@ -6,7 +6,11 @@
  * (critério de aceite: "erros e respostas padronizados entre providers").
  */
 import { readProviderError } from './redaction.js';
-import type { ChatCompletionMessage, ChatCompletionResponse } from './types.js';
+import type {
+  ChatCompletionMessage,
+  ChatCompletionResponse,
+  ChatCompletionToolDefinition,
+} from './types.js';
 
 const DEFAULT_GATEWAY_TIMEOUT_MS = 30_000;
 const DEFAULT_FALLBACK_TIMEOUT_MS = 60_000;
@@ -69,7 +73,12 @@ export async function requestChatCompletion(
   agentContext: string,
   timeoutMs: number,
   includeMetadata: boolean,
-  options?: { maxTokens?: number; jsonMode?: boolean },
+  options?: {
+    maxTokens?: number;
+    jsonMode?: boolean;
+    tools?: ChatCompletionToolDefinition[];
+    toolChoice?: 'auto' | 'none';
+  },
 ): Promise<ChatCompletionResponse> {
   const body: Record<string, unknown> = {
     model,
@@ -78,6 +87,10 @@ export async function requestChatCompletion(
   };
   if (options?.maxTokens !== undefined) body.max_tokens = options.maxTokens;
   if (options?.jsonMode) body.response_format = { type: 'json_object' };
+  if (options?.tools && options.tools.length > 0) {
+    body.tools = options.tools;
+    body.tool_choice = options.toolChoice ?? 'auto';
+  }
   if (includeMetadata) {
     body.user = agentContext.slice(0, 128);
     body.metadata = { agent: agentContext.slice(0, 128) };
@@ -98,8 +111,10 @@ export async function requestChatCompletion(
   }
 
   const data = (await response.json()) as ChatCompletionResponse;
-  const content = data.choices?.[0]?.message?.content;
-  if (typeof content !== 'string' || content.trim().length === 0) {
+  const message = data.choices?.[0]?.message;
+  const content = message?.content;
+  const hasToolCalls = Array.isArray(message?.tool_calls) && message.tool_calls.length > 0;
+  if (!hasToolCalls && (typeof content !== 'string' || content.trim().length === 0)) {
     throw new Error('O provedor retornou uma resposta vazia.');
   }
   return data;

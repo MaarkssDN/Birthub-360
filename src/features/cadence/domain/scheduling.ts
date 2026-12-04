@@ -101,11 +101,15 @@ export function buildCalendarEventDraft(
 /** Porta implementada por quem tem acesso real ao Google Calendar (`google.service.ts`, 06) — cria
  * o evento (com Google Meet, quando possível) e devolve os identificadores reais do Google.
  * `meetUrl`/`iCalUID` opcionais na assinatura para não quebrar um mock de teste que só devolvia
- * `googleEventId` antes desta mudança. */
+ * `googleEventId` antes desta mudança.
+ *
+ * ONDA-021 P0-03: `googleEventId` é `string | null` — uma implementação NUNCA deve fabricar um
+ * ID sintético quando a chamada ao provedor falha; `null` é a resposta honesta ("não há evento
+ * no Google"), e `scheduleMeetingIfConfirmed`/`ScheduleMeetingResult` já propagam `null`. */
 export interface CalendarSchedulerPort {
   createEvent(
     draft: CalendarEventDraft,
-  ): Promise<{ googleEventId: string; meetUrl?: string | null; iCalUID?: string | null }>;
+  ): Promise<{ googleEventId: string | null; meetUrl?: string | null; iCalUID?: string | null }>;
 }
 
 export interface ScheduleMeetingResult {

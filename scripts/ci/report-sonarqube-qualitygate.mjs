@@ -137,7 +137,7 @@ export async function reportQualityGate(options = {}) {
   const defaultProjectKey = (
     options.projectKey ??
     process.env.SONAR_PROJECT_KEY ??
-    'MarksNN_Birthub-360'
+    'MaarkssDN_Birthub-360'
   ).trim();
   const prNumber = (options.prNumber ?? process.env.PR_NUMBER ?? '').trim();
   const branch = (options.branch ?? process.env.GITHUB_BRANCH ?? '').trim();

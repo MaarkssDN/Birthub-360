@@ -9,13 +9,13 @@ import type { CopilotoVoiceIngestionPort } from '../../../shared/contracts/copil
 import { container } from '../../../shared/di/container.js';
 import {
   claimWebhookDelivery,
-  webhookDeliveryFingerprint,
   validateWebhookTimestamp,
+  webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
-import { resolveCadencePendingVoiceTouch } from '../../cadence/infra/cadenceWebhookResolver.js';
-import { sendWhatsAppMessage } from '../whatsapp/whatsapp.service.js';
 import { checkOptOutStatus } from '../../../shared/services/optOutCheck.service.js';
+import { resolveCadencePendingVoiceTouch } from '../../cadence/infra/cadenceWebhookResolver.js';
 import { syncActivityToBitrix } from '../bitrix/service/outboundSync.js';
+import { sendWhatsAppMessage } from '../whatsapp/whatsapp.service.js';
 import {
   buildObservations,
   type CallEndedData,
@@ -175,6 +175,12 @@ async function recordCallResult(
             organizationId,
             whatsappNumber,
             'Olá! Tentamos contato agora pouco por telefone mas não conseguimos falar. Quando seria o melhor horário para conversarmos rapidamente?\n\n*Responda SAIR para não receber mais mensagens.*',
+            undefined,
+            {
+              leadId,
+              // PEND-135: fallback pós-chamada é envio proativo — exige consentimento opt-in.
+              requireOptInConsent: true,
+            },
           );
         } catch (err: any) {
           logger.warn(

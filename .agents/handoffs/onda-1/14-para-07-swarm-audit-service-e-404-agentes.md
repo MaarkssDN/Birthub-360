@@ -1,7 +1,7 @@
 De: Agente 14 (Ambiente de Execução e Test Harness)
 Para: Agente 07 (IA e Automações) — copiar 18 (contratos) e 13 (dono provável de src/features/characters/**; sem AGENTS.md local)
 Onda: 1
-Status: aberto
+Status: resolvido
 Prioridade: alto
 Bloqueador-ref: B-09
 Sprint destino: Onda 1
@@ -47,3 +47,12 @@ Playwright em cada rota com org nova: nenhuma resposta `>=400` em `/api/**` e ne
 
 ## Contexto adicional
 Corrigir o 404 não deve introduzir dados sintéticos. Não alterei produto (propriedade de 07/13/18).
+
+## Resolução (Agente 70 — 2026-11-29)
+- `src/features/intelligence/services/swarmAudit.service.ts` + `src/features/characters/characterRuntime.routes.ts` + `src/features/characters/CharacterGalleryView.tsx`:
+  - `SwarmAuditUnavailableError` (`503`, `AUDIT_UNAVAILABLE`) lançada quando `prisma.swarmAuditLog` não está provisionado, evitando `TypeError` (500); `logSwarmAction` faz early-return com warning.
+  - `CharacterGalleryView.tsx` exibe alerta explícito quando `GET /api/agent/characters/activity` falha, sem mascarar como vazio.
+- `src/features/intelligence/components/AIPendingActionsInbox.tsx`:
+  - Removidas as chamadas primárias a `/api/agent/commercial-cell/pending-actions*` e o fallback silencioso; usa diretamente a rota canônica `/api/intelligence/pending*`.
+- `src/features/intelligence/routes/commercial-agent.routes.ts`:
+  - `GET /api/commercial-agent/mission/default/trace` sem missão persistida retorna `200 { success: true, data: null }` (estado vazio explícito); IDs explícitos inexistentes continuam retornando `404`.

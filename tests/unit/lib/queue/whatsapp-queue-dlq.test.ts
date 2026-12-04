@@ -183,4 +183,53 @@ describe('WhatsApp Command Worker — Dead Letter Queue & Error Classification (
       }),
     );
   });
+
+  it('propagates enforceBusinessWindow: true and leadId from job context to sendWhatsAppMessage with fromWorker: true', async () => {
+    mockSendWhatsAppMessage.mockResolvedValueOnce(true);
+
+    const job = makeSendJob({
+      data: {
+        type: 'send',
+        organizationId: 'org-1',
+        correlationId: 'corr-1',
+        number: '5511999999999',
+        text: 'Olá!',
+        context: {
+          leadId: 'lead-1',
+          enforceBusinessWindow: true,
+        },
+      },
+    });
+
+    await processWhatsAppCommandJob(job);
+
+    expect(mockSendWhatsAppMessage).toHaveBeenCalledWith(
+      'org-1',
+      '5511999999999',
+      'Olá!',
+      undefined,
+      {
+        leadId: 'lead-1',
+        enforceBusinessWindow: true,
+        fromWorker: true,
+      },
+    );
+  });
+
+  it('does not enable enforceBusinessWindow when omitted (manual send)', async () => {
+    mockSendWhatsAppMessage.mockResolvedValueOnce(true);
+
+    const job = makeSendJob();
+    await processWhatsAppCommandJob(job);
+
+    expect(mockSendWhatsAppMessage).toHaveBeenCalledWith(
+      'org-1',
+      '5511999999999',
+      'Olá!',
+      undefined,
+      {
+        fromWorker: true,
+      },
+    );
+  });
 });

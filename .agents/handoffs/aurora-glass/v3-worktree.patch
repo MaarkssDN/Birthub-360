@@ -1,0 +1,1318 @@
+diff --git a/src/components/icons/index.ts b/src/components/icons/index.ts
+index 8863834d06..c445ec3224 100644
+--- a/src/components/icons/index.ts
++++ b/src/components/icons/index.ts
+@@ -1,3 +1,4 @@
++export * from './Icon3D.js';
+ export * from './brandIconBase.js';
+ export * from './BrandIcons.js';
+ export * from './BrandIconsExtended.js';
+diff --git a/src/components/layout/AppTopbar.tsx b/src/components/layout/AppTopbar.tsx
+index 6fc3682076..94a0d31969 100644
+--- a/src/components/layout/AppTopbar.tsx
++++ b/src/components/layout/AppTopbar.tsx
+@@ -9,6 +9,7 @@ import { useLiveClock } from '../../hooks/useLiveClock.js';
+ import { OPEN_COMMAND_PALETTE_EVENT } from '../../lib/paletteIntent.js';
+ import { SoundFX } from '../../lib/soundEffects.js';
+ import { BirthHubLogo } from '../brand/BirthHubLogo.js';
++import { Icon3D } from '../icons/Icon3D.js';
+ import { AppBreadcrumbs } from './AppBreadcrumbs.js';
+ import { OfflineBadge, SyncIndicator } from './SyncIndicator.js';
+ import { TAB_META, type TabType } from './tabMeta.js';
+@@ -82,7 +83,7 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
+   };
+ 
+   return (
+-    <header className="relative sticky top-0 z-20 flex h-14 sm:h-16 shrink-0 items-center gap-1.5 sm:gap-2.5 bg-surface/85 dark:bg-bg/85 backdrop-blur-xl border-b border-line/80 px-2.5 sm:px-6 overflow-hidden immobile-element">
++    <header className="bh-topbar relative sticky top-0 z-20 flex h-14 sm:h-16 shrink-0 items-center gap-1.5 sm:gap-2.5 bg-surface/85 dark:bg-bg/85 backdrop-blur-xl border-b border-line/80 px-2.5 sm:px-6 overflow-hidden immobile-element">
+       <button
+         type="button"
+         onClick={onOpenMobileNav}
+@@ -112,17 +113,9 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
+           animated
+           className="h-7 w-7 sm:h-8 sm:w-8 shrink-0 drop-shadow-[0_0_12px_rgba(0,212,255,0.45)]"
+         />
+-        <div
+-          className="hidden sm:grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[color:var(--color-border-strong)]"
+-          style={{
+-            background: 'linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%)',
+-          }}
+-        >
+-          <Icon
+-            className="h-4 w-4 shrink-0 text-[color:var(--color-brand-accent)]"
+-            strokeWidth={1.5}
+-          />
+-        </div>
++        <Icon3D size="sm" tone="cyan" className="border-brand/40">
++          <Icon className="h-4 w-4 text-[color:var(--color-brand-accent)]" strokeWidth={1.5} />
++        </Icon3D>
+         <div className="flex min-w-0 flex-col leading-none overflow-hidden">
+           <AppBreadcrumbs className="mb-1 hidden sm:flex" />
+           <h1 className="truncate font-display text-sm sm:text-base text-brand-ink dark:text-brand font-bold">
+diff --git a/src/components/layout/MainLayout.tsx b/src/components/layout/MainLayout.tsx
+index 0076c02370..e160f79ee7 100644
+--- a/src/components/layout/MainLayout.tsx
++++ b/src/components/layout/MainLayout.tsx
+@@ -66,7 +66,7 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
+           <AppTopbar onOpenMobileNav={toggleMobileNav} activeTab={activeTab as TabType} />
+ 
+           <main
+-            className="relative flex-1 overflow-y-auto"
++            className="bh-app-canvas relative flex-1 overflow-y-auto"
+             data-module={activeModuleId}
+             data-accent={domainAccent}
+             data-page-accent={domainAccent}
+diff --git a/src/components/layout/ModuleNavPanel.tsx b/src/components/layout/ModuleNavPanel.tsx
+index 66978b44ab..74d5cdace8 100644
+--- a/src/components/layout/ModuleNavPanel.tsx
++++ b/src/components/layout/ModuleNavPanel.tsx
+@@ -1,4 +1,4 @@
+-import type { MouseEvent } from 'react';
++import type { CSSProperties, MouseEvent } from 'react';
+ import { useMemo } from 'react';
+ import { useLocation } from 'react-router-dom';
+ import { useAuth } from '../../contexts/AuthContext.js';
+@@ -33,7 +33,7 @@ const FOCUS_RING =
+   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+ const ITEM = `sidebar-nav-card group relative flex w-full items-center gap-3 rounded-[14px] border border-transparent px-3 text-[13.5px] tracking-[-0.012em] ${EASE} ${FOCUS_RING}`;
+ const ICON_WELL =
+-  'grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] motion-safe:transition-all motion-safe:duration-[220ms]';
++  'aurora-icon-well grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] motion-safe:transition-all motion-safe:duration-[220ms]';
+ 
+ function currentAppPath(pathname: string): string {
+   return pathname.replace(/^\/app\/?/, '').replace(/\/+$/, '');
+@@ -155,7 +155,7 @@ export function ModuleNavPanel({
+   const showModuleLauncher = isHub || mobile;
+ 
+   return (
+-    <div className="flex h-full min-h-0 w-full flex-col bg-surface/95 dark:bg-bg/95">
++    <div className="bh-module-panel flex h-full min-h-0 w-full flex-col bg-surface/95 dark:bg-bg/95">
+       {launch && <NavLaunchFallback launch={launch} onFinish={finishLaunch} />}
+ 
+       {/* Cabeçalho do módulo */}
+@@ -252,17 +252,20 @@ export function ModuleNavPanel({
+                   className={`${ITEM} h-[44px] transition-all duration-200 ${
+                     mobileOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                   } ${isCurrentModule ? 'font-semibold text-ink shadow-sm' : 'text-ink-2 hover:text-ink'}`}
+-                  style={{
+-                    backgroundColor: isCurrentModule
+-                      ? `color-mix(in srgb, ${theme.primaryColor} 12%, transparent)`
+-                      : `color-mix(in srgb, ${theme.primaryColor} 4%, transparent)`,
+-                    borderColor: isCurrentModule
+-                      ? theme.primaryColor
+-                      : `color-mix(in srgb, ${theme.primaryColor} 22%, transparent)`,
+-                    boxShadow: isCurrentModule
+-                      ? `0 0 14px color-mix(in srgb, ${theme.primaryColor} 22%, transparent)`
+-                      : undefined,
+-                  }}
++                  style={
++                    {
++                      '--icon-3d-accent': theme.primaryColor,
++                      backgroundColor: isCurrentModule
++                        ? `color-mix(in srgb, ${theme.primaryColor} 12%, transparent)`
++                        : `color-mix(in srgb, ${theme.primaryColor} 4%, transparent)`,
++                      borderColor: isCurrentModule
++                        ? theme.primaryColor
++                        : `color-mix(in srgb, ${theme.primaryColor} 22%, transparent)`,
++                      boxShadow: isCurrentModule
++                        ? `0 0 14px color-mix(in srgb, ${theme.primaryColor} 22%, transparent)`
++                        : undefined,
++                    } as CSSProperties
++                  }
+                   onMouseEnter={(e) => {
+                     if (!mobileOnly && !isCurrentModule) {
+                       e.currentTarget.style.borderColor = theme.primaryColor;
+@@ -290,11 +293,14 @@ export function ModuleNavPanel({
+                   )}
+                   <span
+                     className={`${ICON_WELL} border`}
+-                    style={{
+-                      color: theme.primaryColor,
+-                      backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 15%, transparent)`,
+-                      borderColor: `color-mix(in srgb, ${theme.primaryColor} 30%, transparent)`,
+-                    }}
++                    style={
++                      {
++                        '--icon-3d-accent': theme.primaryColor,
++                        color: theme.primaryColor,
++                        backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 15%, transparent)`,
++                        borderColor: `color-mix(in srgb, ${theme.primaryColor} 30%, transparent)`,
++                      } as CSSProperties
++                    }
+                   >
+                     <Icon className="h-4 w-4" aria-hidden="true" />
+                   </span>
+diff --git a/src/components/layout/ModuleRail.tsx b/src/components/layout/ModuleRail.tsx
+index 157b73d3a8..14d03c6cf9 100644
+--- a/src/components/layout/ModuleRail.tsx
++++ b/src/components/layout/ModuleRail.tsx
+@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext.js';
+ import { hasRequiredRole } from '../../lib/auth/authorization.js';
+ import { SoundFX } from '../../lib/soundEffects.js';
+ import { BirthHubLogo } from '../brand/BirthHubLogo.js';
++import { Icon3D } from '../icons/Icon3D.js';
+ import { getActiveModuleId, getRailModules, type ProductModule } from './moduleRegistry.js';
+ 
+ interface ModuleRailProps {
+@@ -153,7 +154,9 @@ export function ModuleRail({ panelCollapsed, onTogglePanel }: ModuleRailProps) {
+                   className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full ${activeBarClass(accent)}`}
+                 />
+               )}
+-              <Icon isActive={isActive} className="h-5 w-5" aria-hidden="true" />
++              <Icon3D tone={accent} size="sm" active={isActive}>
++                <Icon isActive={isActive} className="h-5 w-5" aria-hidden="true" />
++              </Icon3D>
+             </button>
+           );
+         })}
+diff --git a/src/components/ui/Badge.tsx b/src/components/ui/Badge.tsx
+index f64c45e21e..113b3d7ebd 100644
+--- a/src/components/ui/Badge.tsx
++++ b/src/components/ui/Badge.tsx
+@@ -7,8 +7,8 @@ const badgeVariants = cva(
+   {
+     variants: {
+       variant: {
+-        default: 'border-line bg-surface-2',
+-        secondary: 'border-line bg-surface',
++        default: 'aurora-glass-subtle border-line bg-surface-2',
++        secondary: 'aurora-glass-subtle border-line bg-surface',
+         destructive: 'border-line bg-[color:color-mix(in_srgb,var(--critical)_10%,var(--surface))]',
+         danger: 'border-line bg-[color:color-mix(in_srgb,var(--critical)_10%,var(--surface))]',
+         outline: 'border-line bg-transparent',
+diff --git a/src/components/ui/BottomSheet.tsx b/src/components/ui/BottomSheet.tsx
+index bcd46c7b0b..11bfa9bb55 100644
+--- a/src/components/ui/BottomSheet.tsx
++++ b/src/components/ui/BottomSheet.tsx
+@@ -45,11 +45,11 @@ export function BottomSheet({
+     >
+       <Drawer.Portal>
+         {/* Overlay semi-transparente */}
+-        <Drawer.Overlay className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" />
++        <Drawer.Overlay className="aurora-scrim fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" />
+ 
+         {/* Painel deslizável */}
+         <Drawer.Content
+-          className="fixed bottom-0 left-0 right-0 z-50 flex flex-col rounded-t-2xl border-t border-line bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
++          className="aurora-glass-pop fixed bottom-0 left-0 right-0 z-50 flex flex-col rounded-t-2xl border-t border-line bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+           aria-describedby={description ? 'bottom-sheet-description' : undefined}
+         >
+           {/* Handle de arraste */}
+diff --git a/src/components/ui/Button.tsx b/src/components/ui/Button.tsx
+index 81d2c0e6d3..594de20a77 100644
+--- a/src/components/ui/Button.tsx
++++ b/src/components/ui/Button.tsx
+@@ -30,10 +30,10 @@ const buttonVariants = cva(
+ 
+         // Card Superfície / Secundário Flutuante
+         secondary:
+-          'rounded-2xl border border-line bg-surface/90 hover:bg-surface text-ink shadow-[0_2px_8px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-line-strong hover:scale-[1.01]',
++          'aurora-glass-subtle rounded-2xl border border-line bg-surface/90 hover:bg-surface text-ink shadow-[0_2px_8px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-line-strong hover:scale-[1.01]',
+ 
+         tertiary:
+-          'rounded-2xl bg-surface text-ink hover:bg-surface-interactive border border-line shadow-xs',
++          'aurora-glass-subtle rounded-2xl bg-surface text-ink hover:bg-surface-interactive border border-line shadow-xs',
+ 
+         success:
+           'rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm hover:brightness-105 border-t border-t-white/20',
+@@ -42,7 +42,7 @@ const buttonVariants = cva(
+           'rounded-2xl bg-gradient-to-b from-rose-600 to-rose-700 text-white shadow-sm hover:brightness-105 border-t border-t-white/20',
+ 
+         outline:
+-          'rounded-2xl border border-line bg-transparent text-ink hover:bg-surface hover:border-line-strong',
++          'aurora-glass-subtle rounded-2xl border border-line bg-transparent text-ink hover:bg-surface hover:border-line-strong',
+ 
+         ghost: 'rounded-2xl border border-transparent text-ink-2 hover:bg-surface-2 hover:text-ink',
+ 
+@@ -52,7 +52,7 @@ const buttonVariants = cva(
+           'rounded-2xl bg-gradient-to-r from-slate-900 via-[#14141A] to-slate-900 text-white border border-brand/30 shadow-[0_2px_14px_rgba(0,212,255,0.2)] hover:border-brand/60 hover:shadow-[0_4px_22px_rgba(0,212,255,0.3)]',
+ 
+         vancouver:
+-          'rounded-2xl border border-line bg-surface/40 hover:bg-surface/80 text-ink hover:border-brand/40 shadow-xs',
++          'aurora-glass-subtle rounded-2xl border border-line bg-surface/40 hover:bg-surface/80 text-ink hover:border-brand/40 shadow-xs',
+       },
+       size: {
+         default: 'h-9 px-4 py-2',
+diff --git a/src/components/ui/Dialog.tsx b/src/components/ui/Dialog.tsx
+index 7ff5a91ad6..5a72d8ced9 100644
+--- a/src/components/ui/Dialog.tsx
++++ b/src/components/ui/Dialog.tsx
+@@ -20,7 +20,7 @@ export interface DialogProps extends React.ComponentPropsWithoutRef<typeof Dialo
+    Mobile (A03-P1-04): margem lateral de 1rem, altura limitada à viewport dinâmica e rolagem
+    interna, para o modal nunca estourar a tela em 390px. */
+ const DIALOG_SURFACE =
+-  'fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[var(--radius-modal)] border border-line bg-surface-elevated p-6 text-ink duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95';
++  'fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[var(--radius-modal)] border border-line aurora-glass-pop p-6 text-ink duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95';
+ 
+ const DIALOG_CLOSE_CLASS =
+   'absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none';
+@@ -36,7 +36,7 @@ const DialogOverlay = React.forwardRef<
+   <DialogPrimitive.Overlay
+     ref={ref}
+     className={cn(
+-      'fixed inset-0 z-50 bg-overlay backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
++      'aurora-scrim fixed inset-0 z-50 bg-overlay backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+       className,
+     )}
+     {...props}
+diff --git a/src/components/ui/Drawer.tsx b/src/components/ui/Drawer.tsx
+index eb8c27e75f..b164e50242 100644
+--- a/src/components/ui/Drawer.tsx
++++ b/src/components/ui/Drawer.tsx
+@@ -16,7 +16,7 @@ const DrawerOverlay = React.forwardRef<
+     ref={ref}
+     data-testid="drawer-overlay"
+     className={cn(
+-      'fixed inset-0 z-50 bg-overlay backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
++      'aurora-scrim fixed inset-0 z-50 bg-overlay backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+       className,
+     )}
+     {...props}
+@@ -49,7 +49,7 @@ const DrawerContent = React.forwardRef<
+         ref={ref}
+         aria-modal="true"
+         className={cn(
+-          'fixed z-50 gap-4 overflow-y-auto overscroll-contain border-line bg-surface p-6 text-ink shadow-card motion-safe:transition-transform motion-safe:ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-300',
++          'fixed z-50 gap-4 overflow-y-auto overscroll-contain border-line aurora-glass-pop p-6 text-ink shadow-card motion-safe:transition-transform motion-safe:ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-300',
+           sideVariants[side],
+           className,
+         )}
+diff --git a/src/components/ui/DropdownMenu.tsx b/src/components/ui/DropdownMenu.tsx
+index 7c2c18537c..a223553a61 100644
+--- a/src/components/ui/DropdownMenu.tsx
++++ b/src/components/ui/DropdownMenu.tsx
+@@ -18,7 +18,7 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({ triggerLabel, items
+         aria-expanded={isOpen}
+         aria-controls={menuId}
+         onClick={() => setIsOpen(!isOpen)}
+-        className="px-4 py-2 bg-slate-800 text-white rounded focus-visible:ring-2"
++        className="px-4 py-2 aurora-glass-subtle text-ink rounded focus-visible:ring-2"
+       >
+         {triggerLabel}
+       </button>
+@@ -27,7 +27,7 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({ triggerLabel, items
+         <div
+           id={menuId}
+           role="menu"
+-          className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-900 border rounded shadow-lg z-50"
++          className="aurora-glass-pop absolute right-0 mt-2 w-48 border rounded shadow-lg z-50 overflow-hidden"
+         >
+           {items.map((item, idx) => (
+             <div key={idx} role="none">
+@@ -38,7 +38,7 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({ triggerLabel, items
+                   item.onClick();
+                   setIsOpen(false);
+                 }}
+-                className="w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-800"
++                className="aurora-row-hover w-full text-left px-4 py-2 text-ink"
+               >
+                 {item.label}
+               </button>
+diff --git a/src/components/ui/EmptyState.tsx b/src/components/ui/EmptyState.tsx
+index 3f0aed6080..d18310410d 100644
+--- a/src/components/ui/EmptyState.tsx
++++ b/src/components/ui/EmptyState.tsx
+@@ -25,7 +25,8 @@ export function EmptyState({ title, description, actionLabel, onAction, icon }:
+           (evita anúncio redundante por leitor de tela). */}
+       <div
+         aria-hidden="true"
+-        className="relative z-10 mb-4 grid h-12 w-12 place-items-center rounded-full bg-[color:color-mix(in_srgb,var(--ink)_4%,var(--surface))] text-ink ring-1 ring-line"
++        className="icon-3d icon-3d-cyan relative z-10 mb-4 text-[color:var(--color-brand-accent)]"
++        style={{ width: 48, height: 48, borderRadius: '9999px' }}
+       >
+         {icon || <Sparkles className="h-5 w-5" strokeWidth={1.5} />}
+       </div>
+diff --git a/src/components/ui/Input.tsx b/src/components/ui/Input.tsx
+index a0956d7473..ec63bb345e 100644
+--- a/src/components/ui/Input.tsx
++++ b/src/components/ui/Input.tsx
+@@ -4,7 +4,7 @@ import * as React from 'react';
+ import { cn } from '../../lib/utils.js';
+ 
+ const inputVariants = cva(
+-  'bh-official-control flex w-full rounded-control border border-line bg-surface text-ink placeholder:text-ink-2 motion-safe:transition-colors motion-safe:duration-200 hover:border-line-strong focus-visible:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60 disabled:hover:border-line',
++  'bh-official-control aurora-glass-subtle flex w-full rounded-control border border-line bg-surface text-ink placeholder:text-ink-2 motion-safe:transition-colors motion-safe:duration-200 hover:border-line-strong focus-visible:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60 disabled:hover:border-line',
+   {
+     variants: {
+       inputSize: {
+diff --git a/src/components/ui/PageTitleCard.tsx b/src/components/ui/PageTitleCard.tsx
+index 24384b24ab..f4054242e4 100644
+--- a/src/components/ui/PageTitleCard.tsx
++++ b/src/components/ui/PageTitleCard.tsx
+@@ -1,4 +1,4 @@
+-import type { ReactNode } from 'react';
++import type { CSSProperties, ReactNode } from 'react';
+ import { cn } from '../../lib/utils.js';
+ 
+ export type PageTitleAccent =
+@@ -112,11 +112,12 @@ export function PageTitleCard({
+         {iconNode && (
+           <span
+             className={cn(
+-              'grid h-10 w-10 shrink-0 place-items-center rounded-full border',
++              'aurora-icon-well grid h-10 w-10 shrink-0 place-items-center rounded-full border',
+               accent
+                 ? a.chip
+                 : 'text-[color:var(--card-accent)] border-[color:var(--card-accent)] bg-surface-elevated',
+             )}
++            style={{ '--icon-3d-accent': 'var(--card-accent)' } as CSSProperties}
+           >
+             {iconNode}
+           </span>
+diff --git a/src/components/ui/Skeleton.tsx b/src/components/ui/Skeleton.tsx
+index e359fb4601..13d3d9f0b9 100644
+--- a/src/components/ui/Skeleton.tsx
++++ b/src/components/ui/Skeleton.tsx
+@@ -9,7 +9,7 @@ export function Skeleton({ className, shimmer = true, ...props }: SkeletonProps)
+   return (
+     <div
+       className={cn(
+-        'rounded-md transition-all duration-300',
++        'aurora-skeleton rounded-md transition-all duration-300',
+         shimmer
+           ? 'bh-skeleton-shimmer relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-brand/10 before:to-transparent bg-surface-2'
+           : 'animate-pulse bg-surface-2',
+diff --git a/src/components/ui/Table.tsx b/src/components/ui/Table.tsx
+index 1ca30015d7..13b0d32d1f 100644
+--- a/src/components/ui/Table.tsx
++++ b/src/components/ui/Table.tsx
+@@ -19,7 +19,7 @@ const Table = React.forwardRef<HTMLTableElement, TableProps>(
+       aria-label={scrollRegionLabel}
+       // biome-ignore lint/a11y/noNoninteractiveTabindex: scroll horizontal precisa ser focável por teclado (axe scrollable-region-focusable, WCAG 2.1.1).
+       tabIndex={0}
+-      className="relative w-full overflow-auto rounded-2xl border border-line bg-surface shadow-sm"
++      className="aurora-glass relative w-full overflow-auto rounded-2xl border border-line bg-surface shadow-sm"
+     >
+       <table ref={ref} className={cn('w-full caption-bottom text-sm', className)} {...props} />
+     </div>
+diff --git a/src/main.tsx b/src/main.tsx
+index 765c79bcbc..cdf396bc49 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -10,6 +10,7 @@ initSentry(false);
+ initPostHogClient();
+ import './styles/globals.css';
+ import './styles/official-identity.css';
++import './styles/aurora-glass.css';
+ import { registerSW } from 'virtual:pwa-register';
+ 
+ if (import.meta.env.PROD) {
+diff --git a/src/styles/aurora-glass.css b/src/styles/aurora-glass.css
+new file mode 100644
+index 0000000000..d9be7e3b8c
+--- /dev/null
++++ b/src/styles/aurora-glass.css
+@@ -0,0 +1,481 @@
++/* ==========================================================================
++   AURORA GLASS — camada visual v3 (Squad 30 · redesign translúcido/minimalista)
++   Superfícies de vidro fosco, profundidade por luz (não por borda), motion
++   contínuo com easing canônico e ícones com volume 3D em CSS puro.
++   Importado DEPOIS de globals.css e luxury-tokens.css em index.css.
++   ========================================================================== */
++
++:root {
++  /* --- Vidro: superfícies translúcidas com blur e hairline de luz ---------- */
++  --glass-blur: 22px;
++  --glass-blur-strong: 32px;
++  --glass-tint: color-mix(in srgb, var(--surface) 72%, transparent);
++  --glass-tint-strong: color-mix(in srgb, var(--surface-elevated) 82%, transparent);
++  --glass-tint-subtle: color-mix(in srgb, var(--surface) 55%, transparent);
++  --glass-border: color-mix(in srgb, var(--line) 70%, transparent);
++  --glass-border-strong: color-mix(in srgb, var(--line-strong) 80%, transparent);
++  --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
++  --glass-highlight-dark: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
++
++  /* --- Profundidade: sombras frias em camadas (luz vem de cima) ----------- */
++  --depth-1: 0 1px 2px rgba(2, 6, 23, 0.06);
++  --depth-2: 0 2px 8px -2px rgba(2, 6, 23, 0.08), 0 8px 24px -8px rgba(2, 6, 23, 0.12);
++  --depth-3: 0 4px 16px -4px rgba(2, 6, 23, 0.1), 0 16px 48px -16px rgba(2, 6, 23, 0.18);
++  --depth-4: 0 8px 32px -8px rgba(2, 6, 23, 0.14), 0 32px 80px -24px rgba(2, 6, 23, 0.22);
++
++  /* --- Acentos de profundidade por família de cor (halo suave) ------------ */
++  --halo-cyan: 0 0 24px -6px color-mix(in srgb, var(--brand) 45%, transparent);
++  --halo-pink: 0 0 24px -6px color-mix(in srgb, var(--brand-2) 45%, transparent);
++  --halo-gold: 0 0 24px -6px color-mix(in srgb, var(--neon-gold) 45%, transparent);
++  --halo-iris: 0 0 24px -6px color-mix(in srgb, var(--iris) 45%, transparent);
++
++  /* --- Motion v3: microtransições contínuas ------------------------------- */
++  --motion-fast: 160ms;
++  --motion-base: 240ms;
++  --motion-slow: 360ms;
++  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
++  --ease-spring-soft: cubic-bezier(0.34, 1.4, 0.64, 1);
++}
++
++.dark {
++  --glass-tint: color-mix(in srgb, var(--surface) 68%, transparent);
++  --glass-tint-strong: color-mix(in srgb, var(--surface-elevated) 78%, transparent);
++  --glass-tint-subtle: color-mix(in srgb, var(--surface) 50%, transparent);
++  --glass-border: color-mix(in srgb, var(--line) 60%, transparent);
++  --glass-border-strong: color-mix(in srgb, var(--line-strong) 75%, transparent);
++  --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
++  --depth-1: 0 1px 2px rgba(0, 0, 0, 0.35);
++  --depth-2: 0 2px 8px -2px rgba(0, 0, 0, 0.4), 0 8px 24px -8px rgba(0, 0, 0, 0.5);
++  --depth-3: 0 4px 16px -4px rgba(0, 0, 0, 0.5), 0 16px 48px -16px rgba(0, 0, 0, 0.6);
++  --depth-4: 0 8px 32px -8px rgba(0, 0, 0, 0.55), 0 32px 80px -24px rgba(0, 0, 0, 0.7);
++}
++
++/* ==========================================================================
++   SUPERFÍCIES DE VIDRO — vidro fosco translúcido
++   ========================================================================== */
++
++/* Card de vidro padrão: translúcido, blur, hairline clara, profundidade suave */
++.aurora-glass {
++  background: var(--glass-tint);
++  backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
++  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
++  border: 1px solid var(--glass-border);
++  box-shadow:
++    var(--glass-highlight),
++    var(--depth-2);
++}
++
++/* Vidro elevado: para headers, topbar, painéis flutuantes */
++.aurora-glass-strong {
++  background: var(--glass-tint-strong);
++  backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
++  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
++  border: 1px solid var(--glass-border-strong);
++  box-shadow:
++    var(--glass-highlight),
++    var(--depth-3);
++}
++
++/* Vidro sutil: chips, badges, inputs — quase invisível, só luminoso */
++.aurora-glass-subtle {
++  background: var(--glass-tint-subtle);
++  backdrop-filter: blur(14px) saturate(1.3);
++  -webkit-backdrop-filter: blur(14px) saturate(1.3);
++  border: 1px solid var(--glass-border);
++  box-shadow: var(--glass-highlight-dark);
++}
++
++/* Halo de acento: borda luminosa colorida (uso pontual — hero, CTA, módulo ativo) */
++.aurora-halo-cyan { box-shadow: var(--glass-highlight), var(--halo-cyan), var(--depth-2); border-color: color-mix(in srgb, var(--brand) 40%, transparent); }
++.aurora-halo-pink { box-shadow: var(--glass-highlight), var(--halo-pink), var(--depth-2); border-color: color-mix(in srgb, var(--brand-2) 40%, transparent); }
++.aurora-halo-gold { box-shadow: var(--glass-highlight), var(--halo-gold), var(--depth-2); border-color: color-mix(in srgb, var(--neon-gold) 40%, transparent); }
++.aurora-halo-iris { box-shadow: var(--glass-highlight), var(--halo-iris), var(--depth-2); border-color: color-mix(in srgb, var(--iris) 40%, transparent); }
++
++/* ==========================================================================
++   ÍCONES 3D — volume por luz empilhada (CSS puro, sem WebGL)
++   Camadas: face do glifo (currentColor) + extrusão inferior (drop-shadow
++   escalonado) + reflexo especular superior (inset highlight via ::after).
++   O wrapper .icon-3d dá o "poço" de vidro onde o ícone flutua.
++   ========================================================================== */
++
++.icon-3d {
++  display: inline-grid;
++  place-items: center;
++  position: relative;
++  border-radius: 14px;
++  background:
++    linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02) 55%, rgba(0, 0, 0, 0.06)),
++    color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 14%, transparent);
++  border: 1px solid color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 35%, transparent);
++  box-shadow:
++    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
++    inset 0 -1px 0 0 rgba(0, 0, 0, 0.12),
++    0 6px 16px -4px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 35%, transparent),
++    0 2px 6px -2px rgba(0, 0, 0, 0.18);
++  transition:
++    transform var(--motion-base) var(--ease-spring-soft),
++    box-shadow var(--motion-base) var(--ease-out-expo),
++    border-color var(--motion-base) var(--ease-out-expo);
++  transform-style: preserve-3d;
++}
++
++.icon-3d > svg,
++.icon-3d > *:first-child {
++  /* Extrusão: sombra projetada para baixo-direita simulando faces laterais */
++  filter:
++    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28))
++    drop-shadow(0 2px 1px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 45%, transparent))
++    drop-shadow(0 4px 6px rgba(0, 0, 0, 0.22));
++  transition: filter var(--motion-base) var(--ease-out-expo);
++}
++
++/* Tamanhos canônicos do poço 3D */
++.icon-3d-sm { width: 34px; height: 34px; border-radius: 10px; }
++.icon-3d-sm > svg { width: 16px; height: 16px; }
++.icon-3d-md { width: 44px; height: 44px; border-radius: 13px; }
++.icon-3d-md > svg { width: 20px; height: 20px; }
++.icon-3d-lg { width: 56px; height: 56px; border-radius: 16px; }
++.icon-3d-lg > svg { width: 26px; height: 26px; }
++.icon-3d-xl { width: 72px; height: 72px; border-radius: 20px; }
++.icon-3d-xl > svg { width: 34px; height: 34px; }
++
++/* Variantes de acento — só trocam a cor do poço e do halo */
++.icon-3d-cyan  { --icon-3d-accent: var(--brand); }
++.icon-3d-pink  { --icon-3d-accent: var(--brand-2); }
++.icon-3d-gold  { --icon-3d-accent: var(--neon-gold); }
++.icon-3d-iris  { --icon-3d-accent: var(--iris); }
++.icon-3d-ok    { --icon-3d-accent: var(--ok); }
++.icon-3d-warn  { --icon-3d-accent: var(--warn); }
++
++/* Estado ativo/selecionado: poço aceso */
++.icon-3d-active {
++  border-color: color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 65%, transparent);
++  background:
++    linear-gradient(145deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.04)),
++    color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 26%, transparent);
++  box-shadow:
++    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
++    inset 0 -1px 0 0 rgba(0, 0, 0, 0.1),
++    0 8px 22px -4px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 55%, transparent),
++    0 2px 6px -2px rgba(0, 0, 0, 0.2);
++}
++
++/* Modo reduced-motion: mantém o volume estático, zera a transição de transform */
++@media (prefers-reduced-motion: reduce) {
++  .icon-3d,
++  .icon-3d > svg,
++  .icon-3d > *:first-child {
++    transition: none;
++  }
++  .icon-3d:hover,
++  .icon-3d:focus-visible {
++    transform: none;
++  }
++}
++
++.icon-3d:hover,
++.icon-3d:focus-visible {
++  transform: translateY(-2px) rotateX(6deg) rotateY(-6deg);
++  border-color: color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 60%, transparent);
++  box-shadow:
++    inset 0 1px 0 0 rgba(255, 255, 255, 0.3),
++    inset 0 -1px 0 0 rgba(0, 0, 0, 0.1),
++    0 10px 24px -6px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 50%, transparent),
++    0 4px 10px -2px rgba(0, 0, 0, 0.22);
++}
++
++.icon-3d:hover > svg,
++.icon-3d:hover > *:first-child,
++.icon-3d:focus-visible > svg,
++.icon-3d:focus-visible > *:first-child {
++  filter:
++    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.32))
++    drop-shadow(0 3px 2px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 55%, transparent))
++    drop-shadow(0 8px 12px rgba(0, 0, 0, 0.28));
++}
++
++/* ==========================================================================
++   TRANSIÇÕES GLOBAIS APERFEIÇOADAS
++   Elementos interativos ganham micro-lift + troca de cor/borda suaves.
++   Escopo proposital: botões, links, itens de nav — nunca texto corrido.
++   ========================================================================== */
++
++/* Transição padrão v3 para qualquer controle clicável sem transition própria */
++button:not([class*="transition"]),
++a[class*="bh-"]:not([class*="transition"]) {
++  transition:
++    transform var(--motion-fast) var(--ease-out-expo),
++    opacity var(--motion-fast) var(--ease-out-expo),
++    color var(--motion-base) var(--ease-out-expo),
++    background-color var(--motion-base) var(--ease-out-expo),
++    border-color var(--motion-base) var(--ease-out-expo),
++    box-shadow var(--motion-base) var(--ease-out-expo);
++}
++
++/* Micro-lift em cards interativos que já usam bh-interactive */
++.bh-interactive:active {
++  transform: scale(0.98);
++}
++
++/* Foco visível reforçado com halo suave (além do outline) */
++:focus-visible {
++  outline: 2px solid var(--focus-ring);
++  outline-offset: 2px;
++  box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus-ring) 18%, transparent);
++}
++
++/* Scrollbar mais fina e luminosa */
++::-webkit-scrollbar {
++  width: 6px;
++  height: 6px;
++}
++::-webkit-scrollbar-thumb {
++  background: color-mix(in srgb, var(--ink) 16%, transparent);
++  border-radius: 999px;
++}
++::-webkit-scrollbar-thumb:hover {
++  background: color-mix(in srgb, var(--brand) 45%, transparent);
++}
++
++/* Seleção de texto com gradiente da marca */
++::selection {
++  background: color-mix(in srgb, var(--brand) 30%, transparent);
++}
++
++/* ==========================================================================
++   PROPAGAÇÃO GLOBAL — superfícies centrais herdam o vidro automaticamente
++   ========================================================================== */
++
++/* Todo card de plataforma vira vidro fosco translúcido (mantém data-accent
++   e overrides de official-identity.css intactos — esta regra carrega depois). */
++.bh-platform-card:not(.bh-landing-card) {
++  background: var(--glass-tint-strong);
++  backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
++  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
++  border-color: var(--glass-border);
++  box-shadow:
++    var(--glass-highlight),
++    var(--depth-2);
++}
++.bh-platform-card:not(.bh-landing-card):hover {
++  border-color: var(--glass-border-strong);
++  box-shadow:
++    var(--glass-highlight),
++    var(--depth-3);
++}
++.bh-platform-card:not(.bh-landing-card)[data-accent] {
++  border-color: color-mix(in srgb, var(--card-accent) 45%, transparent);
++  box-shadow:
++    var(--glass-highlight),
++    0 0 24px -8px color-mix(in srgb, var(--card-accent) 40%, transparent),
++    var(--depth-2);
++}
++
++/* Rail de módulos e painel contextual: vidro estrutural fixo */
++.bh-module-rail {
++  background: var(--glass-tint-strong);
++  backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
++  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
++  border-right-color: var(--glass-border);
++}
++.bh-module-panel {
++  background: var(--glass-tint);
++  backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
++  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
++}
++
++/* Topbar: header sticky translúcido */
++.bh-topbar {
++  background: var(--glass-tint-strong);
++  backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
++  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(1.5);
++  border-bottom-color: var(--glass-border);
++}
++
++/* Well de ícone da navegação — mini-poço 3D contínuo com o Icon3D */
++.aurora-icon-well {
++  background:
++    linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02) 60%, rgba(0, 0, 0, 0.05)),
++    color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 12%, transparent);
++  border: 1px solid color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 30%, transparent);
++  box-shadow:
++    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
++    inset 0 -1px 0 0 rgba(0, 0, 0, 0.1),
++    0 3px 8px -2px rgba(0, 0, 0, 0.15);
++  transition:
++    transform var(--motion-fast) var(--ease-out-expo),
++    box-shadow var(--motion-base) var(--ease-out-expo),
++    border-color var(--motion-base) var(--ease-out-expo),
++    background-color var(--motion-base) var(--ease-out-expo);
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .aurora-icon-well,
++  button:hover > .aurora-icon-well,
++  .group:hover .aurora-icon-well {
++    transition: none;
++    transform: none;
++  }
++}
++
++button:hover > .aurora-icon-well,
++.group:hover .aurora-icon-well {
++  transform: translateY(-1px);
++  border-color: color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 55%, transparent);
++  box-shadow:
++    inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
++    inset 0 -1px 0 0 rgba(0, 0, 0, 0.08),
++    0 6px 14px -3px color-mix(in srgb, var(--icon-3d-accent, var(--brand)) 40%, transparent);
++}
++
++/* Fundo ambiente: aurora radial muito sutil atrás do conteúdo do app */
++.bh-app-canvas {
++  background-image:
++    radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--brand) 7%, transparent), transparent 60%),
++    radial-gradient(50rem 28rem at -10% 110%, color-mix(in srgb, var(--brand-2) 6%, transparent), transparent 60%);
++  background-attachment: fixed;
++}
++
++/* ==========================================================================
++   AURORA GLASS v3.1 — neon translúcido, tipografia suave, pops e overlays
++   Premium · technological · sophisticated — sem aparência gamer.
++   ========================================================================== */
++
++:root {
++  /* Aurora gradients — iluminação difusa em 3 stops da marca (nunca arco-íris) */
++  --aurora-grad-soft: linear-gradient(
++    120deg,
++    color-mix(in srgb, var(--brand) 50%, transparent),
++    color-mix(in srgb, var(--brand-2) 42%, transparent) 55%,
++    color-mix(in srgb, var(--neon-gold) 38%, transparent)
++  );
++  --aurora-grad-title: linear-gradient(
++    115deg,
++    var(--color-heading-cyan) 0%,
++    var(--color-heading-pink) 55%,
++    var(--color-heading-gold) 100%
++  );
++  --aurora-grad-iris: linear-gradient(
++    115deg,
++    var(--color-heading-blue) 0%,
++    var(--color-heading-iris) 60%,
++    var(--color-heading-pink) 100%
++  );
++
++  /* Neon suave para títulos/indicadores — versão "aveludada" do neon puro,
++     calculada para manter >= 4.5:1 sobre --surface nos dois temas. */
++  --neon-text-cyan: color-mix(in srgb, var(--color-heading-cyan) 80%, var(--color-text-primary));
++  --neon-text-pink: color-mix(in srgb, var(--color-heading-pink) 78%, var(--color-text-primary));
++  --neon-text-gold: color-mix(in srgb, var(--color-heading-gold) 76%, var(--color-text-primary));
++  --neon-text-iris: color-mix(in srgb, var(--color-heading-iris) 80%, var(--color-text-primary));
++}
++
++/* --- Títulos e indicadores em neon suave --------------------------------- */
++
++/* Eyebrow/kicker de seção: mono, discreto, cor do módulo */
++.aurora-kicker {
++  font-family: var(--font-mono, ui-monospace, monospace);
++  font-size: 0.68rem;
++  font-weight: 600;
++  letter-spacing: 0.14em;
++  text-transform: uppercase;
++  color: var(--neon-text-iris);
++}
++
++/* Título com degradê aurora suave (uso pontual: hero de módulo, empty states) */
++.aurora-title {
++  background: var(--aurora-grad-title);
++  -webkit-background-clip: text;
++  background-clip: text;
++  -webkit-text-fill-color: transparent;
++  color: transparent;
++}
++
++/* Texto neon suave por família — substitui texto branco/neon puro */
++.text-neon-cyan { color: var(--neon-text-cyan); }
++.text-neon-pink { color: var(--neon-text-pink); }
++.text-neon-gold { color: var(--neon-text-gold); }
++.text-neon-iris { color: var(--neon-text-iris); }
++
++/* --- Redução de branco dentro do shell do produto ------------------------
++   Escopo: somente áreas autenticadas ([data-page-accent] no <main>).
++   Não afeta landing nem superfícies de marca fora do app. */
++[data-page-accent] .text-white {
++  color: var(--color-text-primary);
++}
++[data-page-accent] .text-slate-100 {
++  color: var(--ink);
++}
++[data-page-accent] .text-slate-200,
++[data-page-accent] .text-slate-300 {
++  color: var(--ink-2);
++}
++
++/* --- Vidro para camadas flutuantes (modal, drawer, popover, dropdown) ----- */
++
++.aurora-glass-pop {
++  background: var(--glass-tint-strong);
++  backdrop-filter: blur(28px) saturate(1.6);
++  -webkit-backdrop-filter: blur(28px) saturate(1.6);
++  border: 1px solid var(--glass-border-strong);
++  box-shadow:
++    var(--glass-highlight),
++    var(--depth-4),
++    0 1px 0 0 rgba(255, 255, 255, 0.03) inset;
++}
++
++/* Scrim de overlays: mais profundo e levemente azulado */
++.aurora-scrim {
++  background: color-mix(in srgb, var(--lux-obsidian, #0d0d0d) 55%, transparent);
++  backdrop-filter: blur(6px);
++  -webkit-backdrop-filter: blur(6px);
++}
++
++/* --- KPIs e superfícies de dados ----------------------------------------- */
++
++/* KPI card: vidro + hairline de acento no topo (hierarquia sutil) */
++.aurora-kpi {
++  position: relative;
++}
++.aurora-kpi::before {
++  content: '';
++  position: absolute;
++  inset: 0 0 auto 0;
++  height: 1px;
++  border-radius: inherit;
++  background: linear-gradient(
++    90deg,
++    transparent,
++    color-mix(in srgb, var(--card-accent, var(--brand)) 55%, transparent),
++    transparent
++  );
++  pointer-events: none;
++}
++
++/* Skeletons: tinta de vidro em vez de superfície chapada */
++.aurora-skeleton {
++  background: var(--glass-tint-subtle);
++  border: 1px solid var(--glass-border);
++}
++
++/* --- Microinteração: realce de borda no hover para itens de lista --------- */
++.aurora-row-hover {
++  transition:
++    background-color var(--motion-base) var(--ease-out-expo),
++    border-color var(--motion-base) var(--ease-out-expo),
++    box-shadow var(--motion-base) var(--ease-out-expo),
++    transform var(--motion-fast) var(--ease-out-expo);
++}
++.aurora-row-hover:hover {
++  background: var(--glass-tint-subtle);
++  border-color: var(--glass-border-strong);
++  box-shadow: var(--glass-highlight-dark), var(--depth-1);
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .aurora-row-hover,
++  .aurora-row-hover:hover {
++    transition: none;
++    transform: none;
++  }
++}
+diff --git a/src/components/icons/Icon3D.tsx b/src/components/icons/Icon3D.tsx
+new file mode 100644
+index 0000000000..a43f5dfe10
+--- /dev/null
++++ b/src/components/icons/Icon3D.tsx
+@@ -0,0 +1,87 @@
++import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
++import type { LucideIcon } from 'lucide-react';
++import { cn } from '../../lib/utils.js';
++
++type Icon3DTone = 'cyan' | 'pink' | 'gold' | 'iris' | 'ok' | 'warn';
++
++type Icon3DSize = 'sm' | 'md' | 'lg' | 'xl';
++
++interface Icon3DProps extends HTMLAttributes<HTMLSpanElement> {
++  /** Ícone lucide (ou qualquer SVG). */
++  icon?: LucideIcon;
++  /** Conteúdo alternativo já renderizado (ex.: BrandIcon). Tem precedência sobre `icon`. */
++  children?: ReactNode;
++  tone?: Icon3DTone;
++  size?: Icon3DSize;
++  /** Aplica o estado "aceso" (item selecionado, módulo ativo). */
++  active?: boolean;
++  /** Rótulo acessível — obrigatório quando o ícone é o único conteúdo interativo. */
++  label?: string;
++}
++
++const TONE_CLASS: Record<Icon3DTone, string> = {
++  cyan: 'icon-3d-cyan',
++  pink: 'icon-3d-pink',
++  gold: 'icon-3d-gold',
++  iris: 'icon-3d-iris',
++  ok: 'icon-3d-ok',
++  warn: 'icon-3d-warn',
++};
++
++const SIZE_CLASS: Record<Icon3DSize, string> = {
++  sm: 'icon-3d-sm',
++  md: 'icon-3d-md',
++  lg: 'icon-3d-lg',
++  xl: 'icon-3d-xl',
++};
++
++/**
++ * Ícone 3D da plataforma: "poço" de vidro com extrusão por luz (CSS puro,
++ * sem WebGL — seguro para o app Android/Capacitor). Use `tone` para casar
++ * com a cor do módulo e `active` para o estado selecionado.
++ *
++ * Ex.: <Icon3D icon={LayoutDashboard} tone="cyan" size="md" active />
++ */
++export const Icon3D = forwardRef<HTMLSpanElement, Icon3DProps>(function Icon3D(
++  { icon: Icon, children, tone = 'cyan', size = 'md', active = false, label, className, ...props },
++  ref,
++) {
++  if (label) {
++    return (
++      <span
++        ref={ref}
++        role="img"
++        aria-label={label}
++        className={cn(
++          'icon-3d shrink-0',
++          TONE_CLASS[tone],
++          SIZE_CLASS[size],
++          active && 'icon-3d-active',
++          className,
++        )}
++        {...props}
++      >
++        {Icon ? <Icon aria-hidden="true" /> : children}
++      </span>
++    );
++  }
++
++  return (
++    <span
++      ref={ref}
++      aria-hidden="true"
++      className={cn(
++        'icon-3d shrink-0',
++        TONE_CLASS[tone],
++        SIZE_CLASS[size],
++        active && 'icon-3d-active',
++        className,
++      )}
++      {...props}
++    >
++      {Icon ? <Icon aria-hidden="true" /> : children}
++    </span>
++  );
++});
++
++export type { Icon3DProps, Icon3DTone, Icon3DSize };
+diff --git a/docs/design/AURORA-GLASS-V3.md b/docs/design/AURORA-GLASS-V3.md
+new file mode 100644
+index 0000000000..46cfc45b63
+--- /dev/null
++++ b/docs/design/AURORA-GLASS-V3.md
+@@ -0,0 +1,151 @@
++# AURORA GLASS v3 — Proposta de Evolução do Design System
++
++**Status**: PROPOSTA EM IMPLEMENTAÇÃO (não homologado — ver §8 Evidências)
++**Data**: 2026-11-27 · **Autor**: Devin (Squad 30 — Produto/UX/Design)
++**Branch**: `feat/squad-100-criacao-20261125` · **SHA base**: `8b4d92729e`
++**Worktree**: `D:\Github\Birthub-360` (principal)
++**Ownership tocado**: `src/styles/` (Agente 03), `src/components/ui/` (Agente 03), `src/components/layout/` (Agente 02), `src/components/icons/` (Squad 30)
++
++> Documento complementar a `BIRTHHUB-360-DESIGN-LANGUAGE.md` (fonte canônica).
++> Nada aqui substitui a constituição de marca — é uma camada de superfície
++> (vidro, profundidade, tipografia neon suave) sobre os tokens oficiais.
++
++---
++
++## 1. Visão
++
++Identidade **premium, tecnológica e sofisticada**: superfícies de vidro
++fosco em camadas, neon translúcido (ciano/rosa/âmbar/violeta), tipografia
++que evita branco puro, ícones com volume 3D em CSS puro e motion contínuo
++com easing inercial. Sem aparência gamer, sem glow infinito, sem branco
++puro dominante.
++
++## 2. Paleta reconciliada (fonte canônica)
++
++| Papel | Token canônico | Hex | Uso Aurora |
++|---|---|---|---|
++| Ciano tech | `--color-heading-cyan` / `--brand` | `#00D4FF` | vidro, bordas, ícones 3D |
++| Rosa tático | `--color-heading-pink` / `--brand-2` | `#FF2D9B` | acento secundário |
++| Âmbar/ouro | `--color-heading-gold` / `--neon-gold` | `#FFC107` | métricas, sinais |
++| **Violeta** | `--color-heading-iris` / `--iris` | **`#8B7DFF`** | profundidade, IA, nós |
++| Tinta | `--color-text-primary` | `#F8F9FF` | texto principal (nunca `#FFF`) |
++| Texto corrido | `--color-text-secondary` (`--ink-2`) | cinza azulado | corpo, metadados |
++
++O violeta `#8B7DFF` já é canônico (`--color-heading-iris`, alias `--iris`,
++`--accent-violet`). No Aurora ele aparece como: `icon-3d-iris`,
++`text-neon-iris`, `aurora-halo-iris`, `aurora-grad-iris` e tema `iris`
++dos módulos — **sem criar cor nova**.
++
++## 3. Tokens novos (`src/styles/aurora-glass.css`)
++
++- **Vidro**: `--glass-tint{,-strong,-subtle}`, `--glass-blur{,‑strong}`,
++  `--glass-border{,-strong}`, `--glass-highlight` — 3 níveis de
++  transparência/profundidade.
++- **Profundidade**: `--depth-1…4` (sombras frias em camadas; luz vem de
++  cima via `inset 0 1px 0`).
++- **Halos**: `--halo-{cyan,pink,gold,iris}` — uso pontual apenas.
++- **Motion**: `--motion-{fast,base,slow}` + `--ease-out-expo`,
++  `--ease-spring-soft`.
++- **Aurora v3.1**: `--aurora-grad-{soft,title,iris}`,
++  `--neon-text-{cyan,pink,gold,iris}` (neon "aveludado", mistura 76–80%
++  com `--color-text-primary` para contraste AA).
++
++## 4. Cobertura — inventário de componentes
++
++### Já migrados (v3.0 + v3.1)
++| Superfície | Mecanismo | Arquivo |
++|---|---|---|
++| Todos os cards de plataforma | `.bh-platform-card` → vidro | `aurora-glass.css` |
++| Topbar / rail / painel de módulo | `.bh-topbar`, `.bh-module-rail`, `.bh-module-panel` | `aurora-glass.css` |
++| Fundo do app | `.bh-app-canvas` (aurora radial sutil) | `MainLayout.tsx` |
++| Ícones de módulo (rail, topbar, panel, empty state) | `<Icon3D>` + `.aurora-icon-well` | `Icon3D.tsx` |
++| Button secondary/tertiary/outline/vancouver | `.aurora-glass-subtle` | `Button.tsx` |
++| Input base | `.aurora-glass-subtle` | `Input.tsx` |
++| Badge default/secondary | `.aurora-glass-subtle` | `Badge.tsx` |
++| Tabela (wrapper) | `.aurora-glass` | `Table.tsx` |
++| PageTitleCard / PageHeader | `.bh-platform-card` + `.aurora-icon-well` | `PageTitleCard.tsx` |
++| EmptyState | `.icon-3d` | `EmptyState.tsx` |
++| Dialog / Drawer / BottomSheet | `.aurora-glass-pop` + `.aurora-scrim` | `Dialog/Drawer/BottomSheet.tsx` |
++| DropdownMenu (legado) | `.aurora-glass-pop` + `.aurora-row-hover` | `DropdownMenu.tsx` |
++| Skeletons | `.aurora-skeleton` | `Skeleton.tsx` |
++
++### Onda 2 — pendente (próxima sessão, com evidência visual)
++- KPI cards / dashboards (`KpiCard`, `MetricCard`, gráficos Recharts):
++  aplicar `.aurora-kpi` (hairline de acento no topo) e revisar grid de
++  transparência para não "vazar" fundo atrás de dados densos.
++- Gráficos: tooltip/popover de chart → `.aurora-glass-pop`; grids e
++  eixos em `--ink-2` (já majoritariamente tokenizados).
++- Filtros/toolbar: `.aurora-glass-subtle` em segmented controls.
++- Tooltips/popovers (`ContextualTip`, `AIContextPopover`): pop glass.
++- Notificações/toasts (`Toaster`, `AssistantsDock`): pop glass + scrim
++  consistente.
++- Páginas de autenticação e landing: **fora do escopo desta onda** —
++  landing é propriedade do Agente 36; auth requer revisão de contraste
++  dedicada (fundo escuro + vidro pode reduzir legibilidade de formulários).
++- Interfaces mobile: validar `BottomSheet`, drawers e rail em
++  viewport < 768px + safe-area.
++
++## 5. Tipografia — redução de branco
++
++- `[data-page-accent] .text-white` → `var(--color-text-primary)` (#F8F9FF,
++  nunca `#FFF`) — escopo restrito ao shell autenticado.
++- `.text-slate-100` → `var(--ink)`; `.text-slate-200/300` → `var(--ink-2)`
++  (cinza azulado, pares AA já calibrados).
++- Títulos/indicadores: usar `.text-neon-{cyan,pink,gold,iris}` ou
++  `.aurora-title` (degradê) — nunca neon puro `#00D4FF` em texto corrido.
++- `.aurora-kicker` para eyebrows mono discretos.
++
++## 6. Ícones 3D (`Icon3D`)
++
++- CSS puro (sem WebGL/Three.js) — viável no Capacitor/Android.
++- "Poço" de vidro + extrusão por `drop-shadow` + tilt 3D no hover
++  (desligado em `prefers-reduced-motion` e touch).
++- Tons: `cyan | pink | gold | iris | ok | warn`; tamanhos
++  `sm 34 / md 44 / lg 56 / xl 72`.
++- `.aurora-icon-well` para wells menores (nav, headers) — mesma linguagem.
++
++## 7. Critérios WCAG 2.2 AA (gate por superfície)
++
++1. Texto ≥ 4.5:1 (3:1 para texto grande ≥18pt/14pt bold) sobre o vidro —
++   `--glass-tint` já é ≥72% opaco; validar em light E dark.
++2. `--neon-text-*` ≥ 4.5:1 sobre `--surface` nos dois temas.
++3. Foco visível: outline 2px `--focus-ring` + halo 4px (já global).
++4. `prefers-reduced-motion`: zero transform/tilt/transição decorativa.
++5. Vidro nunca sobre texto corrido denso (tabelas, artigos) sem fallback
++   opaco — usar `.bh-platform-card` (72–82% opaco) como piso.
++6. Contraste de bordas luminosas é decorativo — nunca único indicador
++   de estado (AGENTS.md `src/styles/`).
++
++## 8. Evidências e protótipos comparativos
++
++- [x] `npm run typecheck` → PASS (exit 0)
++- [x] `biome lint` nos arquivos tocados → limpo
++- [x] `npm run build` + `verify:pwa-precache` → PASS (295 entradas)
++- [ ] Screenshots light/dark desktop + mobile das superfícies migradas
++- [ ] axe-core nas rotas críticas (dashboard, CRM, settings)
++- [ ] Protótipo comparativo A/B (vidro atual vs. vidro v3.1 com
++      `.aurora-kpi`/`.aurora-title`) — pendente, requer dev server +
++      captura via `agent-browser`/Playwright
++- [ ] Validação de performance: `backdrop-filter` em listas longas
++      (tabelas com blur podem custar FPS no Android — medir)
++
++### Protótipos comparativos propostos (para aprovação visual)
++- **A — Actual**: vidro v3.0 (implementado).
++- **B — v3.1 completo**: + neon-text, pops, scrim, KPI hairline.
++- **C — Conservador**: vidro apenas em cards/pops; tabelas e forms
++  permanecem opacos (fallback se blur degradar contraste/perf).
++
++## 9. Restrições registradas
++
++- Sem merge/push/deploy; sem alterar trabalho concorrente de outros
++  agentes (consolidação global em andamento).
++- Sem aparência gamer: proibido glow infinito, scan loops, arco-íris.
++- `backdrop-filter` tem custo — camadas de blur ficam em shells, cards
++  e pops; **não** aplicar em itens de lista repetidos.
++
++## 10. Próximos passos
++
++1. Capturar evidências visuais (A/B/C) e rodar axe.
++2. Onda 2: KPI cards, gráficos, filtros, toasts, auth (com owner).
++3. Atualizar `BIRTHHUB-360-DESIGN-SYSTEM.md` e manuais de componentes/
++   animação após homologação visual.
+diff --git a/docs/design/AURORA-GLASS-V3.2-PLANO.md b/docs/design/AURORA-GLASS-V3.2-PLANO.md
+new file mode 100644
+index 0000000000..ac1aa6c942
+--- /dev/null
++++ b/docs/design/AURORA-GLASS-V3.2-PLANO.md
+@@ -0,0 +1,176 @@
++# AURORA GLASS v3.2 — Plano de Evolução (NÃO HOMOLOGADO · NO-GO)
++
++**Status**: PLANO — aguardando isolamento operacional da worktree e homologação independente.
++**Data**: 2026-11-27 · **Autor**: Devin (Squad 30)
++**Worktree**: `D:\Github\Birthub-360` (principal — CONGELADA para `src/` até isolamento)
++**Branch**: `feat/squad-100-criacao-20261125` · **Snapshot de preservação**: `d3ccc717fc`
++**Patch de preservação**: `.agents/handoffs/aurora-glass/v3-worktree.patch`
++
++> v3.2 NÃO cria identidade paralela. É aprofundamento da camada Aurora
++> Glass sobre a paleta Neon oficial (imutável). Fonte canônica:
++> `BIRTHHUB-360-DESIGN-LANGUAGE.md` + `AURORA-GLASS-V3.md`.
++
++---
++
++## 1. Princípio norteador
++
++O vidro é **infraestrutura de superfície**, não decoração. Cada nível de
++transparência tem função: fundo → navegação → conteúdo → flutuante →
++destaque. Neon é dosado por hierarquia tipográfica, nunca uniforme.
++
++## 2. Tipografia semântica (substitui o remap `text-white` da v3.1)
++
++A v3.1 usou `[data-page-accent] .text-white` — funciona, mas é remendo.
++A v3.2 propõe **tokens semânticos de tipografia**:
++
++```
++--type-display   → títulos de página (neon gradiente suave, aurora-grad-title)
++--type-heading   → títulos de card/seção (neon-text da família do módulo)
++--type-subtitle  → subtítulos (ink-2 azulado, nunca branco)
++--type-body      → texto corrido (ink-2; ink apenas para ênfase)
++--type-kpi       → indicadores/KPIs (neon-text-{gold,cyan} dessaturado)
++--type-meta      → metadados mono (ink-2 + tracking)
++--type-link      → links (brand com underline-offset; hover sobe saturação)
++--type-active    → estados ativos/selecionados (neon-text + peso)
++```
++
++- #F8F9FF deixa de ser "texto padrão" — vira topo da escala só para
++  display em dark. Corpo converge para `--ink-2` (cinza azulado).
++- Implementação: utilities `.type-display|heading|subtitle|body|kpi|meta|link|active`
++  + migração progressiva por feature (não big-bang).
++- WCAG: cada par texto/fundo ≥ 4.5:1 medido em light E dark (axe +
++  checagem manual dos neon-text).
++
++## 3. Escala de Neon translúcido (intensidades)
++
++| Intensidade | Token | Uso |
++|---|---|---|
++| `neon-100` | `--neon-text-*` (atual) | títulos display |
++| `neon-200` | `color-mix(neon 65%, ink)` | headings de card |
++| `neon-300` | `color-mix(neon 45%, ink-2)` | subtítulos com tint |
++| `neon-400` | `color-mix(neon 30%, ink-2)` | links/estados sutis |
++| `neon-solid` | cor canônica pura | APENAS fills/bordas, nunca texto corrido |
++
++Regras: texto corrido nunca recebe neon; neon-text só em display,
++headings, KPIs e estados ativos. Previsível entre temas via `color-mix`
++sobre tokens (não hex).
++
++## 4. Taxonomia de superfícies (5 níveis)
++
++| Nível | Classe | Blur | Opacidade | Uso |
++|---|---|---|---|---|
++| Fundo | `.bh-app-canvas` | — | — | aurora radial ambiente |
++| Navegação | `.bh-module-rail`, `.bh-module-panel`, `.bh-topbar` | 32px | 68–78% | chrome fixo |
++| Conteúdo | `.bh-platform-card`, `.aurora-glass` | 22px | 68–82% | cards, painéis |
++| Flutuante | `.aurora-glass-pop` | 28px | 78% | modal, drawer, popover, toast |
++| Destaque | `.aurora-halo-*`, `.aurora-kpi` | — | — | hero, CTA, KPI hairline |
++
++Hierarquia garantida por: opacidade crescente + `--depth-*` crescente +
++borda mais forte no flutuante. Nada de vidro sobre vidro sem separação
++de ≥1 nível de blur.
++
++## 5. Icon3D v3.2
++
++Aprimoramentos (mantendo CSS puro, sem WebGL):
++- Translucidez real: `color-mix` no poço em vez de alpha fixo — o ícone
++  "reage" ao fundo (vidro verdadeiro).
++- Reflexo especular direcional: `::before` com gradiente linear 145°
++  (topo-esquerda) em vez de highlight uniforme.
++- Extrusão por 3 `drop-shadow` já existe — refinar para 4 camadas com
++  fallback `@supports not (filter: drop-shadow)` → sombra única.
++- Microinteração: tilt ±6°/translateY(-2px) já existe; adicionar
++  `:active` scale(0.96) para feedback tátil.
++- Performance: `will-change` SOMENTE no hover (nunca em resting —
++  `.motion-gpu` já cobre o padrão); `prefers-reduced-motion` zera tilt.
++
++## 6. Fallback para baixo desempenho
++
++```css
++@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
++  .aurora-glass, .aurora-glass-strong, .aurora-glass-subtle,
++  .aurora-glass-pop, .bh-platform-card, .bh-module-rail,
++  .bh-module-panel, .bh-topbar {
++    background: var(--surface); /* opaco tokenizado */
++    backdrop-filter: none;
++  }
++}
++/* Gating extra por hardware: html[data-perf="low"] → idem,
++   setado por heurística navigator.hardwareConcurrency/deviceMemory */
++```
++
++## 7. Reconciliação V2 × Aurora
++
++- `src/components/ui/v2/*`, `src/styles/design-v2.css`,
++  `motion-v2.css`, `src/components/states/v2/*`, `layout/v2/` existem
++  como **untracked** (trabalho de outro agente — Agente 33).
++  Plano: após isolamento, auditar uso real; se inertes → handoff para
++  remoção; se vivos → migrar para tokens Aurora, nunca manter dois
++  sistemas de card/button/dialog paralelos.
++- Flags V2: mapear onde `variant="v2"`/imports `ui/v2` são consumidos
++  antes de qualquer merge — risco de duplicidade visual.
++
++## 8. Investigações incorporadas ao plano
++
++1. **Erro `classList null`**: caçar em `src/` — provável ref/efeito
++   chamando `classList` em nó desmontado ou ref de portal. Critério:
++   reprodução + teste de regressão antes de fechar.
++2. **Bloqueadores de autenticação**: mapear gates de auth que impedem
++   QA visual autenticado (login demo/seed) — pré-requisito de TODA
++   evidência abaixo.
++3. **Cobertura CI da identidade visual**: hoje não há gate que detecte
++   regressão de tokens/cores. Propor: script `verify:design-tokens`
++   (hex hardcoded fora da paleta canônica + contraste mínimo) no CI —
++   handoff para Agente 94/99.
++
++## 9. Matriz de evidências exigidas (aceite)
++
++| # | Evidência | Ferramenta | Critério |
++|---|---|---|---|
++| E1 | Dark + Light | screenshots Playwright/agent-browser | paridade visual, sem perda de contraste |
++| E2 | Desktop/tablet/mobile (390px) | mesma captura | zero overflow, safe-area ok |
++| E3 | Antes/depois | mesma rota, 2 builds | diff revisável |
++| E4 | Contraste WCAG | axe-core + manual dos neon-text | ≥4.5:1 texto, ≥3:1 UI |
++| E5 | axe-core | `@axe-core/playwright` nas rotas críticas | 0 serious/critical |
++| E6 | Teclado | Tab/Shift+Tab/Esc | ordem lógica, foco visível |
++| E7 | focus-visible | captura | outline+halo consistente |
++| E8 | reduced-motion | emulação | zero transform/tilt |
++| E9 | Android/Capacitor | device ou emulação + `chrome://inspect` | FPS estável, blur não trava |
++| E10 | Regressão visual | `test:visual` (Playwright snapshots) | diffs explicados |
++| E11 | Gates | `typecheck`, `lint`, `build`, `verify:pwa-precache` | exit 0 |
++
++## 10. Critérios de aceite (DoD v3.2)
++
++- [ ] Isolamento confirmado (worktree própria ou freeze formal do
++      Agente 00) antes de qualquer edição em `src/`.
++- [ ] Inventário v2 reconciliado (sem sistema paralelo).
++- [ ] Tokens `--type-*` implementados e adotados nos primitivos.
++- [ ] Escala `neon-*` documentada e aplicada (zero neon em texto corrido).
++- [ ] Taxonomia de 5 superfícies aplicada sem vidro-sobre-vidro.
++- [ ] Icon3D v3.2 (translucidez, reflexo, :active) sem regressão de FPS.
++- [ ] `@supports` fallback + flag `data-perf="low"` implementados.
++- [ ] E1–E11 com artefatos anexados ao handoff.
++- [ ] Brandbook, Design System, Design Language, Motion System,
++      manual de componentes e iconografia atualizados.
++- [ ] Parecer independente (Agente 09/Silas) — **NO-GO até lá**.
++
++## 11. Ordem de execução proposta (ondas)
++
++1. **O0 — Preservação**: patch + hashes registrados (feito nesta sessão).
++2. **O1 — Isolamento**: worktree `agente/30-aurora-glass-v32` a partir de
++   `feat/squad-100-criacao-20261125` + cherry-pick do patch v3.
++3. **O2 — Tokens**: `--type-*`, escala `neon-*`, fallback `@supports`.
++4. **O3 — Primitivos**: migrar Card/Button/Input/Badge/Table/EmptyState/
++   PageTitleCard para `--type-*`; Icon3D v3.2.
++5. **O4 — Cobertura**: KPI cards, gráficos/tooltips, filtros, toasts,
++   notificações, menus, busca, auth (com owner), mobile.
++6. **O5 — Evidências**: E1–E11.
++7. **O6 — Docs**: Brandbook/DS/DL/Motion/manuais + handoff final.
++
++## 12. Estado das evidências existentes (reuso — não repetir pesado)
++
++- `typecheck` PASS e `biome lint` limpo valem para o estado **pós-v3.1
++  até o hash do último arquivo tocado**; o build+precache rodou **antes**
++  das edições v3.1 (Dialog/Drawer/BottomSheet/DropdownMenu/Skeleton +
++  CSS v3.1) — portanto **NÃO cobre v3.1 completa**. Hashes dos arquivos
++  validados estão no handoff de preservação; build de confirmação
++  deve rodar na worktree isolada (O1), não na principal.

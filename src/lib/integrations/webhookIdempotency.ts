@@ -1,3 +1,9 @@
+/**
+ * @deprecated ONDA-034 (T04 / S-03): legado substituído — zero callers de produção.
+ * Produção usa `src/lib/integrations/webhookReplayGuard.ts` (e a cópia de domínio em
+ * `src/lib/voice-hub/features/prospecting/lib/webhookIdempotency.ts`).
+ * Não adicionar novos usos.
+ */
 import { createHash } from 'node:crypto';
 
 export type WebhookProviderKey =

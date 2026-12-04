@@ -3,7 +3,7 @@
 - **Origem:** sessão Devin Desktop em `C:\Github\Birthub-360`, 2026-11-18 → 2026-11-20
 - **Responsável:** Devin (função de Coordenador/central de inteligência operacional)
 - **Data:** 2026-11-20
-- **Status:** Concluído (consolidação) / Pendente (execução do plano — é do 00)
+- **Status:** Obsoleto (snapshot de sessão encerrada em 2026-11-20) — reconciliado 2026-11-28 (T04): consolidação V2 entregue; execução do plano é decisão do 00 rastreada nos planos de deliberação atuais (ESTADO_ATUAL C-07)
 
 ## 1. Missão
 

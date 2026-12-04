@@ -2,8 +2,24 @@
  * Mobile Secure Token Storage Adapter
  * Bloqueador Sasha (Squad 80 - Agente 88)
  *
- * Migra tokens JWT de autenticação do LocalStorage para armazenamento seguro (Keystore/Keychain/Capacitor SecureStorage).
- * Garante que nenhuma credencial permaneça acessível em texto claro no localStorage do WebView.
+ * PEND-186 (30/11/2026): estado real documentado — NÃO existe plugin nativo de
+ * Keystore/Keychain/SecureStorage instalado no projeto (ver package.json: nenhum
+ * @capacitor/preferences, @aparajita/capacitor-secure-storage ou similar). O backend
+ * padrão `InMemorySecureBackend` é apenas session-scoped: tokens "seguros" não
+ * sobrevivem a reload/restart do WebView. Autenticação real hoje é por cookie de
+ * sessão do better-auth (src/lib/auth-client.ts) — este módulo NÃO é o caminho de
+ * auth em produção.
+ *
+ * Papel efetivo e vivo deste módulo: `scrubInsecureLocalStorage()` remove chaves
+ * legadas de token em texto claro do localStorage do WebView — chaves que builds
+ * antigos podiam ter gravado e que hoje são lidas (sem purge) por api.ts, sse.ts,
+ * useDatabase.ts etc. É invocado no bootstrap (src/main.tsx) e no logout
+ * (src/contexts/AuthContext.tsx).
+ *
+ * Backend nativo real (Keystore/Keychain via plugin Capacitor + biometria) segue
+ * como funcionalidade PREVISTA, não implementada — decisão de adição de dependência
+ * nativa pertence ao Squad 80 (Agentes 81/88) e exige missão própria. Até lá, este
+ * arquivo é mantido (artefato protegido do PR#485) e não deve ser removido.
  */
 
 export const SECURE_AUTH_TOKEN_KEY = 'bh360_auth_token_secure';

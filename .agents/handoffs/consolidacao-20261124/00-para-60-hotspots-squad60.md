@@ -1,6 +1,7 @@
 De: 00 — Astra
 Para: 60 — Aurora (Coordenador Squad 60)
 Onda: Consolidação DEM-20261123-001 (pós-Onda 3)
+Status: em-andamento — reconciliado 2026-11-28 (T04): entrega concluída (run `.agents/runs/2026-11-24-60-hotspots-squad60.md`), MAS aguardando integração em main e parecer do Agente 09 (ver `.agents/ESTADO_ATUAL.md` C-05)
 Status: aberto
 Prioridade: bloqueador (vencimento 30/11/2026; checkpoint 29/11 21h BRT)
 Bloqueador-ref: AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md §2 itens 6, 9
@@ -40,3 +41,15 @@ Dois arquivos do Squad 60 possuem exceções de hotspot arquiteturais ativas que
 - Decisão humana pendente: extensão de 14 dias condicionada a branches de refatoração.
 - Agente 65 (Lena) entregou na Onda 3 (`b8a39713e`, APROVADO) — coordenar ownership em `src/features/voice-hub/**`.
 - Registrar SHAs congelados e submeter ao Agente 09 antes de integrar.
+
+## Verificação 2026-11-28 (Agente 00 — sessão secundária)
+
+- Execução comprovada: `.agents/runs/2026-11-24-60-hotspots-squad60.md` — splits documentados
+  (design-system 1098→634 em 5 módulos; workflowRuntimeService 1436→551 em 3 módulos).
+- **Porém NÃO integrado em `origin/main`:** `git show origin/main:` mede
+  `design-system/index.tsx` = 1098 linhas e `workflowRuntimeService.ts` = 1436 linhas.
+  Os módulos split (`workflowRuntimeShared.ts`, `workflowRuntimeNodes.ts`, `tabs/table/modal/feedback.tsx`)
+  existem na branch local atual e em `agente/00-recuperacao-onda-consolidacao-20261124`,
+  mas não em `origin/main`.
+- Exceções em `docs/architecture/HOTSPOT_EXCEPTIONS.md` seguem vigentes até 2026-11-30.
+- **Pendente real:** promoção/merge do split + parecer Agente 09. Risco de CI BREAK se 30/11 chegar sem integração.
