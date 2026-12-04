@@ -23,8 +23,21 @@ export function bootstrapApplicationServices(): void {
     container
       .resolve<FeatureFlagsUseCases>('FeatureFlagsUseCases')
       .syncRegistry()
-      .catch((err) =>
-        logger.error({ err }, 'Falha ao sincronizar catálogo de feature flags no boot'),
-      ),
+      .catch((err) => {
+        // P2021 ("table does not exist") aqui quase sempre significa banco alvo sem a
+        // migration 20260815030000_feature_flags_and_bug_reports aplicada — o catálogo de
+        // flags fica vazio até `prisma migrate deploy` rodar; o restante do servidor segue
+        // normal (flags resolvem fail-closed via isEnabled). Log dedicado para o smoke :3024
+        // distinguir "migration pendente" de falha transitória de banco.
+        const code = (err as { code?: unknown } | null)?.code;
+        if (code === 'P2021') {
+          logger.error(
+            { err },
+            'FeatureFlag table ausente no banco (P2021): migration pendente — rode `prisma migrate deploy` no ambiente alvo',
+          );
+          return;
+        }
+        logger.error({ err }, 'Falha ao sincronizar catálogo de feature flags no boot');
+      }),
   );
 }

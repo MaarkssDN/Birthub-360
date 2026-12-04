@@ -70,12 +70,30 @@ export class FeatureFlagsUseCases {
     }));
   }
 
-  /** Checagem pontual — usada por outras features do backend para decidir comportamento. */
+  /**
+   * Checagem pontual — usada por outras features do backend para decidir comportamento.
+   *
+   * Fail-closed em erro de infraestrutura (ex.: P2021 "table does not exist" quando o banco
+   * alvo ainda não rodou `prisma migrate deploy` da migration
+   * 20260815030000_feature_flags_and_bug_reports): um flag que não pode ser lido NUNCA deve
+   * liberar comportamento nem derrubar a request do caller — resolve `false`, mesmo raciocínio
+   * do flag desconhecido abaixo. O erro é logado (warn) para não mascarar um banco desatualizado
+   * em silêncio; smoke :3024 deve tratar o warn como sinal de migration pendente.
+   */
   async isEnabled(key: string, organizationId: string): Promise<boolean> {
-    const flag = await this.featureFlagRepository.findByKeyWithOrganizationOverride(
-      key,
-      organizationId,
-    );
+    let flag: Awaited<ReturnType<FeatureFlagRepository['findByKeyWithOrganizationOverride']>>;
+    try {
+      flag = await this.featureFlagRepository.findByKeyWithOrganizationOverride(
+        key,
+        organizationId,
+      );
+    } catch (error) {
+      logger.warn(
+        { key, organizationId, err: error },
+        '[FeatureFlags] Falha ao ler flag; resolvendo fail-closed (desabilitado)',
+      );
+      return false;
+    }
     // Chave desconhecida (nunca registrada) resolve para desligada — mesmo raciocínio
     // fail-closed de UNVERIFIED_ROLE em src/lib/auth/authorization.ts: um flag que não existe
     // nunca deve acidentalmente liberar um comportamento.
