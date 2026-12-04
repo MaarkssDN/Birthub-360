@@ -38,3 +38,37 @@ Após A resolvido, novo run do job com contagem de ST103/401 próxima de zero e 
 
 ## Contexto adicional
 Logs analisados via `gh run view --log` (runs 47242147248, 47239054777, 47042973949). Nenhum arquivo de src/workflows foi editado por 21. docs/openapi.yaml: nenhum ajuste necessário (503 já documentados).
+
+---
+
+## Adendo 2026-12-04 — run 47258552508 (head 404667b3c4) — pedido do 00 (a/b/c/d)
+Mesmos números do resumo colado pelo humano: 551 falhas únicas / 57163 casos; ST103=511, ST204=12, ST101=12, ST201=6, ST202=5, ST108=3, ST401=2; warnings: 536 ops só 401/403, 4 ops 429, 6 ops 404 (sem dados de teste). O artefato não subiu (`Artifact storage quota has been hit`), então a análise usa o log do job (`gh run view 47258552508 --log`).
+
+### (a)(b) Contrato — CORRIGIDO por 21 (commit na branch local `agente/21-openapi-fuzz-404`, ver relatório)
+| Check | Operação | Causa real | Correção em `docs/openapi.yaml` |
+|---|---|---|---|
+| ST108 | GET /auth/get-session | Better Auth responde `200 null` sem sessão; schema exigia objeto | `AuthSessionOrNull` (`nullable`) + `security: []` |
+| ST108 ×2 / ST202 | POST /auth/sign-up/email | 400 vem do Better Auth (`{message, code}`, sem `success`; `code` livre, ex. `PASSWORD_TOO_SHORT`); senha mínima real é 8 (default Better Auth; `src/lib/auth.ts` não define `minPasswordLength`) e o spec dizia 6 | `BetterAuthBadRequest`/`BetterAuthError`; `password` 8..128; mesmo 400 em sign-in |
+| ST202 | POST /auth/sso-discover | handler devolve 400 sem `domain`/`email`; schema aceitava `{}` | `anyOf` required + `minLength`/`pattern` espelhando o handler |
+| ST202 | POST /public/demo-leads, /public/lead-capture | `z.literal(true)` no consentimento (LGPD); schema aceitava `false` | `consent: enum [true]` |
+| ST202 | POST /integrations/bitrix/webhook/{connectionId} | 400 sem `auth.application_token`; timestamp anti-replay 401; conexão inexistente 404 (spec dizia 401) | `auth.application_token` obrigatório, header `x-bitrix-timestamp`, 400/401/404 documentados |
+| ST201 | POST /agent/swarm/learn | spec exigia body `{userId, organizationId}`; handler ignora o body (tenant/usuário vêm da sessão, por segurança) | `requestBody` removido + `pendingApproval` na resposta |
+| ST401 / ST201 | GET /auth/get-session, POST /auth/sign-out | públicos por desenho (200 sem sessão) mas herdavam `sessionCookie` | `security: []` |
+| ST103 | 17 POSTs com validação Zod (access-requests approve/deny/revoke, agent-builder proposals approve/reject, agent-bus complete/fail, agent/tts, 8× commercial-cell/*/run, rebalance/approvals) e GET/POST /calendar/book/{slug} 404 | status real não documentado | `400 BadRequest` / `404` |
+
+NÃO corrigível no contrato (ST201 restante, 3 casos): POST /api-keys, /auth-extra/sessions/revoke-others, /auth-extra/welcome-email — "Missing `better-auth.session_token` at cookie" aceito com 200 porque o workflow injeta o cookie via `-H "Cookie: …"` em TODA requisição, anulando a mutação negativa do cookie. É limitação do harness (Tess), não defeito da API.
+
+### (c) Para o Hugo (22) — rota/runtime, NÃO é contrato
+12 respostas ST101 (5×500 + 7×503):
+- 500 `POST /agent/ecosystem/connectors/{provider}/test` — `prisma.slackConnection.findFirst()` com campos `enabled/channelName` inexistentes no model (dono: 70/11; ver seção C1 acima).
+- 500 `POST /integrations/birth-voice/webhook` e `POST /integrations/stripe/webhook/{connectionId}` — "Configuração de rota inválida." quando `req.body` não é Buffer (o spec do Stripe já documenta 500 como "montada incorretamente"; entrada do cliente não deveria produzir 500 → 400). Padrão repetido em chatwoot/email/signature.
+- 500 `TRACE /auth/sso-discover` e `TRACE /auth/sso-providers` — método TRACE cai no error handler (`{"error":"Erro interno no servidor"}`, sem `success`) em vez de 405.
+- 503 ×7 (`/auth/sso-discover`, 3cx, birth-voice, chatwoot, email, signature, voice-result): fail-closed intencional "não configurado"; já documentado. ST101 conta qualquer 5xx → ajuste de check no workflow (Tess), não no app.
+ST204 (12): métodos não declarados respondem 404 (`{"success":false,"error":"Not found"}`) em 9 rotas e 401 em chatwoot/webhook; Schemathesis espera 405. Pedido ao Hugo: responder 405 (+ `Allow`) para método não suportado em rota existente, e tratar TRACE/OPTIONS antes do error handler. Se virar 405, o contrato não muda (método não declarado).
+Quando o Hugo mudar webhooks para 400, 21 atualiza o spec (já documentado o 400 do Stripe; faltam birth-voice/chatwoot/email/signature).
+
+### (d) 401/403 em massa — workflow (Tess/94), não o app (evidência + grau de certeza)
+1. A autenticação do workflow FUNCIONA: provisiona usuário (sign-up+sign-in) e valida o cookie com `get-session` contendo o e-mail antes do fuzz (api-schema-fuzz.yml, passo "Provisionar sessão de teste"). Nas rotas testadas enquanto a sessão estava viva, o cookie injetado foi aceito: `/api-keys` 201, `/auth-extra/sessions/revoke-others` 200 `{revoked:1}`, `/agent/swarm/learn` 200.
+2. O fuzz inclui `POST /auth/sign-out` com o cookie real injetado por `-H` e a API respondeu `200 {"success":true}` (caso YjT9Ua). Sign-out do Better Auth REVOGA a sessão → todo o resto da execução recebe 401 "Autenticação necessária." (483 ST103 = 401; 536 de 558 ops "só 401/403"; as ~22 restantes são as públicas e as testadas antes do sign-out). O mesmo vale para ops 2xx→401 dentro da mesma operação (swarm/learn: caso 1 = 200, caso 2 = 401).
+3. Nível de certeza: ALTO (circunstancial, consistente com todos os dados), NÃO reproduzido localmente (precisa de app+Postgres+Redis). Verificação barata para a Tess: rodar com `--exclude-path /auth/sign-out` (flag existe no Schemathesis 4.34.4: `--exclude-TYPE VALUE`) e comparar o aviso "Authentication failed: N operations"; se persistir, abrir `st replay` de um caso 401 para ver o Cookie realmente enviado.
+4. Outro problema do workflow, separado: o job "Schemathesis API Fuzzing Gate" (`schemathesis-fuzzing.yml`, run 47258552631) falha em `Error: No such option '--junit-xml'` (4.34.4 usa `--report junit --report-junit-path …`); o passo de upload não acha o XML. Fora do escopo (workflow = Tess).
