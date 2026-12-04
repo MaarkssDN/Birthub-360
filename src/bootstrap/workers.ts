@@ -45,6 +45,10 @@ import {
 } from '../features/crm/jobs/weeklyPdfReport.worker.js';
 import { enabledOrganizations } from '../features/integrations/birth-voice/coldCall.service.js';
 import {
+  createBitrixDriftScanWorker,
+  scheduleBitrixDriftScanJob,
+} from '../features/integrations/bitrix/jobs/bitrixDriftScan.worker.js';
+import {
   createBitrixExtractionPurgeWorker,
   scheduleBitrixExtractionPurgeJob,
 } from '../features/integrations/bitrix/jobs/bitrixExtractionPurge.worker.js';
@@ -140,6 +144,8 @@ export interface EmbeddedWorkersHandle {
   bitrixWebhookWorker: CloseableWorker;
   externalCrmOutboundWorker: CloseableWorker;
   bitrixExtractionPurgeWorker: CloseableWorker;
+  /** Scan periódico de drift Bitrix ↔ banco local (fila 'bitrix-drift-scan', cron 6h). */
+  bitrixDriftScanWorker: CloseableWorker;
   followUpWorker: CloseableWorker;
   execSummaryWorker: CloseableWorker;
   deduplicationWorker: CloseableWorker;
@@ -200,6 +206,7 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     bitrixExtractionPurgeWorker: embeddedWorkersEnabled
       ? createBitrixExtractionPurgeWorker()
       : null,
+    bitrixDriftScanWorker: embeddedWorkersEnabled ? createBitrixDriftScanWorker() : null,
     followUpWorker: embeddedWorkersEnabled ? createFollowUpWorker() : null,
     execSummaryWorker: embeddedWorkersEnabled ? createExecutiveSummaryWorker() : null,
     deduplicationWorker: embeddedWorkersEnabled ? createDeduplicationWorker() : null,
@@ -249,6 +256,9 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     );
     scheduleBitrixExtractionPurgeJob().catch((err) =>
       logger.error({ err }, 'Falha ao agendar job de expurgo de extrações Bitrix'),
+    );
+    scheduleBitrixDriftScanJob().catch((err) =>
+      logger.error({ err }, 'Falha ao agendar job de scan de drift Bitrix'),
     );
     scheduleFollowUpJobs().catch((err) =>
       logger.error({ err }, 'Falha ao agendar jobs de follow-up'),

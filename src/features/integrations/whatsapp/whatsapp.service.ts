@@ -535,10 +535,7 @@ export async function sendWhatsAppMessage(
   // cadência e etiqueta de protocolo, não spoofing de comportamento.
   await whatsAppAntiBanThrottler.throttle(organizationId);
   try {
-    await withTimeout(
-      sock.sendPresenceUpdate('composing', result.jid),
-      BAILEYS_CALL_TIMEOUT_MS,
-    );
+    await withTimeout(sock.sendPresenceUpdate('composing', result.jid), BAILEYS_CALL_TIMEOUT_MS);
   } catch (err: any) {
     // Presença é cortesia de protocolo — falha nela nunca pode derrubar o envio da mensagem.
     logger.warn(
