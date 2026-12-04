@@ -248,8 +248,9 @@ prospectRouter.post(
           }
         });
       } else {
+        const effectiveCompanyForLog = String(effectiveCompany ?? '').replace(/[\r\n]/g, '').trim();
         console.warn(
-          `Nenhum vendedor ativo cadastrado para a marca "${effectiveCompany}" — leads serão salvos sem atribuição automática.`,
+          `Nenhum vendedor ativo cadastrado para a marca "${effectiveCompanyForLog}" — leads serão salvos sem atribuição automática.`,
         );
       }
 
