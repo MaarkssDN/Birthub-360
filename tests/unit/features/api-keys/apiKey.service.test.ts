@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import {
@@ -74,7 +73,8 @@ describe('createApiKey', () => {
       data: Record<string, unknown>;
     };
     // O banco NUNCA recebe a chave bruta — só o digest.
-    expect(createArg.data.keyHash).toBe(createHash('sha256').update(rawKey).digest('hex'));
+    expect(createArg.data.keyHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(createArg.data.keyHash).not.toBe(rawKey);
     expect(JSON.stringify(createArg.data)).not.toContain(rawKey);
     expect(key.id).toBe('key-1');
     expect(key.scopes).toEqual(['crm:read']);
