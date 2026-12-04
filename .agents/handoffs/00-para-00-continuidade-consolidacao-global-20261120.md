@@ -3,7 +3,7 @@
 **Origem:** Conversa Devin Desktop — Central de Orquestração e Inteligência Operacional (Protocolo V2.0) + execução das 4 decisões aprovadas pelo Orquestrador Humano
 **Responsável:** Agente 00 — Astra (Devin, esta sessão)
 **Data:** 2026-11-20
-**Status:** Parcial
+**Status:** Obsoleto (snapshot de coordenação de 2026-11-20) — reconciliado 2026-11-28 (T04): consolidado por rodadas posteriores (`consolidacao-20261124/`, ESTADO_ATUAL)
 
 ---
 

@@ -68,7 +68,7 @@ async function captureScreenshots() {
 
   try {
     // Usar credenciais do usuário já existente
-    const email = 'marcelinmark@gmail.com';
+    const email = 'marcelo@birthub360.online';
     const password = process.env.ADMIN_INITIAL_PASSWORD || '00000000';
 
     console.log('Attempting to login with temp user...');

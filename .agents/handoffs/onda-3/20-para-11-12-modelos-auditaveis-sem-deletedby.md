@@ -3,6 +3,7 @@
 - **Agente emissor:** 20 — Ciro
 - **Destinatários:** 11 — Pietro (`prisma/schema.prisma`), 12 — Vera (`prisma/migrations/**`), cc 10 — Mara, 00 — Astra
 - **Onda / Branch:** Onda 3 · `agente/20-core-backend-onda3` · baseline `32d07c375`
+- **Status:** RESOLVIDO — reconciliado 2026-11-28 (T04): colunas `deletedBy`/`deleteReason` aplicadas ao schema e à migration `20261124120000` (Squad 10/11/12, APROVADO `09-dem-20261123-squad10-11-12-deletedby`); ver também `10-para-11-12-modelos-auditaveis-sem-deletedby.md`
 - **Status:** ABERTO — correção fora do ownership do Agente 20
 
 ---

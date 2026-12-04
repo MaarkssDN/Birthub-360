@@ -23,12 +23,12 @@ async function createAdminUser() {
     const passwordHash = await bcrypt.hash(initialPassword, 10);
 
     const user = await prisma.user.upsert({
-      where: { email: 'marcelinmark@gmail.com' },
+      where: { email: 'marcelo@birthub360.online' },
       update: {},
       create: {
         id: 'user_admin_001',
         name: 'Marcelin Admin',
-        email: 'marcelinmark@gmail.com',
+        email: 'marcelo@birthub360.online',
         passwordHash,
         organizationId: 'org_admin',
         emailVerified: true,

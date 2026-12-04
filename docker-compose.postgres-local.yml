@@ -15,11 +15,12 @@
 # Nunca aponte DATABASE_URL da aplicação para ele de novo sem uma decisão registrada.
 services:
   postgres:
-    image: pgvector/pgvector:pg17
-    # Para compilar imagem personalizada com PostGIS 17 + pgvector + TLS autoassinado:
+    image: pgvector/pgvector:0.8.7-pg17
+    # Para compilar imagem personalizada com PostGIS 17 + pgvector + TLS autoassinado
+    # (certificado gerado em RUNTIME pelo entrypoint, não em build — PEND-185):
     # build:
-    #   context: .
-    #   dockerfile: docker/postgres/Dockerfile
+    #   context: docker/postgres
+    #   dockerfile: Dockerfile
     container_name: birthhub_postgres
     environment:
       # Superusuario de bootstrap — usado só pela inicialização do container (criar a extension

@@ -83,8 +83,8 @@ Exemplos:
 
 "Fazer funcionar" não é critério de sucesso.
 
-## 3. Roster oficial de agentes (Arquitetura 100 Agentes)
-Todos os agentes abaixo estão ativos e disponíveis para execução, distribuídos em 10 Esquadrões (Squads) temáticos.
+## 3. Roster oficial de agentes (Arquitetura 131 Agentes)
+Todos os agentes abaixo estão ativos e disponíveis para execução, distribuídos em 11 Esquadrões (Squads) temáticos — Squads 00–90 (100 agentes) e Squad 100 (31 agentes, Production Recovery & Quality Engineering).
 "Ativo" significa que o Coordenador pode acionar o agente quando a missão exigir sua especialidade.
 Ativo não significa que todos devam executar simultaneamente.
 
@@ -207,6 +207,50 @@ Ativo não significa que todos devam executar simultaneamente.
 - **97 — Rocco**: RBAC e Autorização Centralizada (Fonte única de permissões e proteção admin - B-01/B-02).
 - **98 — Safira**: Gestão de Segredos e Rotação de Chaves (Cofre de segredos e rotação segura - B-04).
 - **99 — Vito**: AppSec, SAST e Secret Scanning (Varredura de dependências, Semgrep e npm audit).
+
+### Squad 100 · Production Recovery & Quality Engineering
+Criado pela OPERAÇÃO PHOENIX — MISSÃO 000 (Orquestrador Humano, 2026-11-25).
+Squad transversal de recuperação, correção de falhas, estabilização e
+preparação para produção. **Não possui domínio de produto permanente:**
+a escrita em código de produção exige missão autorizada por `100 —
+Catarina` ou handoff formal do proprietário do domínio (ver
+`.agents/MATRIZ_PROPRIEDADE.md` e `.agents/squads/100-production-recovery/`).
+Possui comando operacional próprio sobre 101–130, independente do comando
+diário do Agente 00; o Agente 09 (Silas) permanece auditor independente.
+Expansão permitida a partir do ID 131 mediante necessidade comprovada
+(ver `.agents/squads/100-production-recovery/06-PLANO-EXPANSAO.md`).
+
+- **100 — Catarina**: Orquestradora Independente de Recuperação e Estabilização (Comando das 10 células; delegação, priorização P0–P3, consolidação de handoffs e relatórios executivos de prontidão).
+- **101 — Rafael**: Especialista em Diagnóstico de Código (Célula 01 · Investigador — TypeScript, imports, lógica, contratos internos).
+- **102 — Helena**: Engenheira de Correção de Código (Célula 01 · Executor — correção de TS, inconsistências e defeitos).
+- **103 — Breno**: Engenheiro de Validação Arquitetural (Célula 01 · Validador — integridade arquitetural e regressão).
+- **104 — Marina**: Especialista em Diagnóstico de Testes (Célula 02 · Investigador — falhas Vitest, fixtures, mocks).
+- **105 — Caio**: Engenheiro de Correção de Testes (Célula 02 · Executor — testes e contratos).
+- **106 — Bianca**: Especialista em Validação de Testes (Célula 02 · Validador — cobertura, isolamento, determinismo).
+- **107 — Lucas**: Especialista em Diagnóstico E2E (Célula 03 · Investigador — Playwright e jornadas críticas).
+- **108 — Ester**: Engenheira de Correção de Regressões (Célula 03 · Executor — comportamentos e regressão visual).
+- **109 — Otávio**: Especialista em Estabilidade E2E (Célula 03 · Validador — jornadas, flaky, paridade de ambientes).
+- **110 — Frederico**: Especialista em Diagnóstico de Pipelines (Célula 04 · Investigador — workflows e runners).
+- **111 — Valentina**: Engenheira de Automação CI/CD (Célula 04 · Executor — workflows, jobs, integração contínua).
+- **112 — Miguel**: Especialista em Validação de Builds (Célula 04 · Validador — pipelines, builds, gates).
+- **113 — Yasmin**: Especialista em Autenticação e Sessões (Célula 05 · Investigador — login, tokens, sessões).
+- **114 — Samuel**: Engenheiro de Autorização e Isolamento (Célula 05 · Executor — RBAC, RLS, IDOR, tenancy).
+- **115 — Laura**: Especialista em Validação de Segurança (Célula 05 · Validador — testes negativos e regressão de segurança).
+- **116 — Noemi**: Especialista em Diagnóstico de Persistência (Célula 06 · Investigador — Prisma, migrations, integridade).
+- **117 — Isabela**: Engenheira de Recuperação de Serviços (Célula 06 · Executor — Redis, BullMQ, workers).
+- **118 — André**: Especialista em Validação de Integrações (Célula 06 · Validador — APIs, contratos, persistência).
+- **119 — Renata**: Especialista em Diagnóstico de Frontend (Célula 07 · Investigador — React, navegação, componentes).
+- **120 — Gustavo**: Engenheiro de Correção de Interfaces (Célula 07 · Executor — web, mobile, responsividade).
+- **121 — Celeste**: Especialista em Acessibilidade e Validação (Célula 07 · Validador — WCAG 2.2 AA, regressão visual).
+- **122 — Daniel**: Especialista em Diagnóstico de Infraestrutura (Célula 08 · Investigador — Docker, serviços, dependências).
+- **123 — Priscila**: Engenheira de Performance e Resiliência (Célula 08 · Executor — gargalos, capacidade, confiabilidade).
+- **124 — Felipe**: Especialista em Observabilidade e Validação Operacional (Célula 08 · Validador — métricas, health checks, alertas).
+- **125 — Teresa**: Especialista em Diagnóstico de Qualidade Estática (Célula 09 · Investigador — Biome, formatação, estilo).
+- **126 — Vinícius**: Engenheiro de Correção de Qualidade (Célula 09 · Executor — lint, formatação, violações).
+- **127 — Manuela**: Especialista em Validação de Qualidade Estática (Célula 09 · Validador — integridade semântica, regressão).
+- **128 — Beatriz**: Especialista em Diagnóstico de Prontidão (Célula 10 · Investigador — bloqueadores de homologação e riscos).
+- **129 — Henrique**: Engenheiro de Preparação de Release (Célula 10 · Executor — jornadas críticas e critérios de aceite).
+- **130 — Joana**: Especialista em Validação de Release (Célula 10 · Validador — backup, restore, rollback, prontidão).
 
 ## 4. Transição dos Agentes 19, 20 e 24
 Os slots 19 e 20 agora estão oficialmente ativos e possuem donos no novo sistema de 100 agentes:

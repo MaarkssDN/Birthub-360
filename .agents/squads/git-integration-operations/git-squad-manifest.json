@@ -1,0 +1,38 @@
+{
+  "squad": "GIT",
+  "name": "Integracao e Operacoes Git",
+  "type": "functional-cells",
+  "officialAgentIds": "none — células funcionais GIT-01..10 não são IDs de agente; mobilizam agentes existentes 00–130",
+  "coordinator": {
+    "status": "PENDING_HUMAN_RATIFICATION",
+    "proposal": "94-Tess (CI/CD e Operações Git/Deploy) ou designação direta do Orquestrador Humano",
+    "interimOperationalCoordination": "00-Astra (escopo da missão de institucionalização)",
+    "naturalExecutor": "94-Tess + especialistas Squad 100 (célula 04)"
+  },
+  "cells": [
+    { "id": "GIT-01", "name": "Inventário de branches e commits", "scope": "Origem, ancestralidade, commits órfãos, divergências", "enabledAgents": ["00", "94"], "mobilizable": ["110", "128"], "evidenceDir": ".agents/git-ops/GIT-01/" },
+    { "id": "GIT-02", "name": "Worktrees e preservação", "scope": "Inventário de árvores, untracked, bundle/patch/tag autorizado, prova de recuperação", "enabledAgents": ["00", "94", "02"], "mobilizable": ["122"], "evidenceDir": ".agents/git-ops/GIT-02/" },
+    { "id": "GIT-03", "name": "Diff e deduplicação", "scope": "Base/candidato/main, patch-id, classificação de conteúdo", "enabledAgents": ["94", "21"], "mobilizable": ["101", "128"], "evidenceDir": ".agents/git-ops/GIT-03/" },
+    { "id": "GIT-04", "name": "Conflitos e candidato isolado", "scope": "Conflitos, ownership, candidato isolado somente com autorização", "enabledAgents": ["00", "94"], "mobilizable": ["103", "128"], "evidenceDir": ".agents/git-ops/GIT-04/" },
+    { "id": "GIT-05", "name": "Commits e rastreabilidade", "scope": "Staging, escopo, mensagem, origem, SHA, segredos; sem reescrever histórico", "enabledAgents": ["94"], "mobilizable": ["111"], "evidenceDir": ".agents/git-ops/GIT-05/" },
+    { "id": "GIT-06", "name": "Pull Requests", "scope": "PR real com metadados, base/head, parecer, autorização específica", "enabledAgents": ["94", "20"], "mobilizable": ["111"], "evidenceDir": ".agents/git-ops/GIT-06/" },
+    { "id": "GIT-07", "name": "GitHub Actions e gates", "scope": "Runs/checks/logs, main vs candidato, regressão vs infra, CI vermelho bloqueia", "enabledAgents": ["94", "95", "99"], "mobilizable": ["110", "111", "112"], "evidenceDir": ".agents/git-ops/GIT-07/" },
+    { "id": "GIT-08", "name": "Merge controlado", "scope": "Somente após autorização vinculada ao SHA; revalidação completa", "enabledAgents": ["94", "00"], "mobilizable": ["112", "129"], "evidenceDir": ".agents/git-ops/GIT-08/" },
+    { "id": "GIT-09", "name": "Preservação e recuperação pós-integração", "scope": "Tags/bundles/patches, manifesto, prova de recuperação, limpeza autorizada", "enabledAgents": ["94", "19"], "mobilizable": ["122", "130"], "evidenceDir": ".agents/git-ops/GIT-09/" },
+    { "id": "GIT-10", "name": "Release e encerramento", "scope": "Main resultante, checks, versionamento, changelog, rollback; release = gate próprio", "enabledAgents": ["00", "94", "90"], "mobilizable": ["128", "129", "130"], "evidenceDir": ".agents/git-ops/GIT-10/" }
+  ],
+  "rules": {
+    "requiresAuditApprovalOnExactSha": true,
+    "authorizationPerWriteAction": true,
+    "readModeDefault": true,
+    "noSelfApproval": true,
+    "noDestructiveOpsWithoutHumanAuth": true,
+    "ciRedBlocks": true,
+    "prAuthDoesNotImplyMergeOrDeploy": true,
+    "shaChangeInvalidatesEverything": true,
+    "releaseIsSeparateGate": true
+  },
+  "created": "2026-11-26",
+  "mission": "EXPANSÃO DA GOVERNANÇA OPERACIONAL — dois novos squads (pacote B360_SQUADS_AUDITORIA_E_GIT_TXT)",
+  "status": "CONFIGURADO"
+}

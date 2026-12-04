@@ -40,14 +40,15 @@ async function startServer() {
 
   child.unref();
 
-  // Espera até 5 segundos para subir
-  for (let i = 0; i < 10; i++) {
-    await new Promise(r => setTimeout(r, 500));
+  // Espera até ~15s para subir (polling de readiness, sem sleep fixo)
+  const maxAttempts = 30;
+  for (let i = 0; i < maxAttempts; i++) {
     if (await isServerRunning()) {
       console.log(`[AGENT BUS] Servidor iniciado com sucesso! PID: ${child.pid}`);
       console.log(`[AGENT BUS] Dashboard Web: ${BASE_URL}`);
       return;
     }
+    await new Promise(r => setTimeout(r, 500));
   }
   console.error('[AGENT BUS] Falha ao iniciar servidor. Verifique .agents/bus/server.log');
 }

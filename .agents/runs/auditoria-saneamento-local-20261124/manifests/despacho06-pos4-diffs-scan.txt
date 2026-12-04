@@ -1,5 +1,5 @@
 commit 687ed8d7f06670088e6f955494220d608dbfaf7f
-Author: MaarkssDN <marcelinhomarkss@gmail.com>
+Author: MaarkssDN <marcelo@birthub360.online>
 Date:   Tue Nov 24 17:43:56 2026 -0300
 
     docs(handoff): POS4-06 — IDOR daily-plan + WhatsApp opt-out/throttler concluído
@@ -107,7 +107,7 @@ index 000000000..2df98494b
 +
 +Sem push, sem PR, sem main — commits locais apenas, um por frente.
 commit 8bc86d507d84e796da9a58d92d09e986ca154233
-Author: MaarkssDN <marcelinhomarkss@gmail.com>
+Author: MaarkssDN <marcelo@birthub360.online>
 Date:   Tue Nov 24 17:43:11 2026 -0300
 
     fix(whatsapp): opt-out STOP sem lead registra sujeito identificável + purga de jobs; anti-ban throttler/composing no envio real (POS4)
@@ -681,7 +681,7 @@ index 93e7356b8..f0da612bd 100644
        .create({
          data: {
 commit 9cca3b0c7ea7bfb7e56b502111606d0cd5a4205c
-Author: MaarkssDN <marcelinhomarkss@gmail.com>
+Author: MaarkssDN <marcelo@birthub360.online>
 Date:   Tue Nov 24 17:41:55 2026 -0300
 
     fix(bitrix): IDOR em POST /daily-plan/complete — valida posse do item antes de mutar no Bitrix (POS4)
@@ -1106,7 +1106,7 @@ index ed59bad91..454270cae 100644
    if (itemType === 'BITRIX_TASK') {
      await callBitrix(webhookUrl, 'tasks.task.complete', { taskId: rawId });
 commit 506f8cdcd7dbf80bab70d81851c40512a96f1884
-Author: MaarkssDN <marcelinhomarkss@gmail.com>
+Author: MaarkssDN <marcelo@birthub360.online>
 Date:   Tue Nov 24 17:43:31 2026 -0300
 
     feat(opt-out): sujeito identificavel sem leadId + purga multi-fila (POS4-69-OPTOUT2)
@@ -1706,13 +1706,13 @@ index 6ebe61d5e..f26b911ef 100644
  }
 commit 7f70bab6927c7f814b6a9e0206db5f54ad842bfa
 Merge: 73945c8d2 9e152f461
-Author: MaarkssDN <marcelinhomarkss@gmail.com>
+Author: MaarkssDN <marcelo@birthub360.online>
 Date:   Tue Nov 24 17:41:14 2026 -0300
 
     merge(pos4): Agente 64 — adapter STT→voice-command-router (9e152f461)
 
 commit 9e152f4616a1ee1064c0336caaabe2d9bbb64c89
-Author: MaarkssDN <marcelinhomarkss@gmail.com>
+Author: MaarkssDN <marcelo@birthub360.online>
 Date:   Tue Nov 24 17:39:04 2026 -0300
 
     feat(voice-hub/commands): adapter STT→voice-command-router POS4-64-STT-WIRE (B-07)

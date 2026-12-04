@@ -21,6 +21,10 @@ name: Security - Dependency Review
 # picomatch) foram verificados como resolvidos nos lockfiles (pacotes em versão corrigida;
 # advisory de picomatch retirado upstream). `allow-ghsas` fica vazio: qualquer HIGH/CRITICAL
 # novo no diff de dependências volta a bloquear este gate normalmente.
+#
+# 2026-12-01 (ONDA-045/PEND-178, Agente 99): a lista havia sido ressuscitada pela consolidação
+# de branches com os mesmos 9 GHSAs já encerrados na POS4. Revalidação individual confirmou
+# que nenhum pacote voltou a versão vulnerável — `allow-ghsas` permanece vazio.
 
 on:
   pull_request:
@@ -50,8 +54,8 @@ jobs:
           comment-summary-in-pr: on-failure
           # Ver comentário no topo do arquivo — mantido em sincronia manual com
           # docs/security/AUDIT_WAIVERS.md ("## Waivers ativos").
-          # Atualizado em 2026-11-24 (triagem POS4, Agente 99): lista esvaziada — todos os
-          # waivers foram encerrados como obsoletos (pacotes corrigidos nos lockfiles /
-          # advisory retirado upstream). Ao registrar um waiver novo em AUDIT_WAIVERS.md,
-          # adicione o GHSA ID aqui na mesma alteração.
+          # Atualizado em 2026-12-01 (ONDA-045/PEND-178, Agente 99): lista reesvaziada — os 9
+          # GHSAs haviam voltado pela consolidação de branches, mas a revalidação individual
+          # confirmou todos resolvidos/retirados upstream. Ao registrar um waiver novo em
+          # AUDIT_WAIVERS.md, adicione o GHSA ID aqui na mesma alteração.
           allow-ghsas: ''

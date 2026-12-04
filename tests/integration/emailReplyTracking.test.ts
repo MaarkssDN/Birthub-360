@@ -287,7 +287,8 @@ describe('CYC-003 — webhook de e-mail de entrada (stub de transporte) contra P
     // EmailMessage não está no allowlist de bypass (ITEM-02) — lê no contexto do próprio tenant.
     const persisted = await asOrg(ORG, () =>
       prisma.emailMessage.findFirst({
-        where: { organizationId: ORG, fromEmail: 'ninguem-cadastrado@empresa.com' },
+        // fromEmail é cifrado em repouso (ONDA-022): busca pela chave estável enviada acima.
+        where: { organizationId: ORG, providerMessageId: `<msg-${RUN_ID}-5@lead.com>` },
       }),
     );
     expect(persisted).not.toBeNull();

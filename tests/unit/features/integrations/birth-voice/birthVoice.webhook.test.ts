@@ -369,6 +369,8 @@ describe('POST /api/integrations/birth-voice/webhook', () => {
         'org-1',
         '+5511988776655',
         expect.stringContaining('não conseguimos falar'),
+        undefined,
+        { leadId: 'lead-1', requireOptInConsent: true },
       );
     });
 
