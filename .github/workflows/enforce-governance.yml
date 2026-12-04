@@ -23,8 +23,8 @@ jobs:
       - name: Validar Nome da Branch (agente/NN-slug)
         run: |
           BRANCH_NAME="${{ github.head_ref }}"
-          if [[ ! "$BRANCH_NAME" =~ ^agente/[0-9]{2}-.+$ ]] && [[ ! "$BRANCH_NAME" =~ ^integracao/onda-[0-9]+$ ]]; then
-            echo "Erro: A branch '$BRANCH_NAME' não segue o padrão 'agente/NN-slug' ou 'integracao/onda-N'."
+          if [[ ! "$BRANCH_NAME" =~ ^agente/[0-9]{2}-.+$ ]] && [[ ! "$BRANCH_NAME" =~ ^integracao/onda-[0-9]+$ ]] && [[ ! "$BRANCH_NAME" =~ ^integracao/consolidacao-[a-z0-9-]+$ ]]; then
+            echo "Erro: A branch '$BRANCH_NAME' não segue o padrão 'agente/NN-slug', 'integracao/onda-N' ou 'integracao/consolidacao-<slug>'."
             exit 1
           fi
 
