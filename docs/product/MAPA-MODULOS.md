@@ -5,6 +5,7 @@
 > - Remoto canônico: **MaarkssN/Birthub-360** (`main`), snapshot `33edc320f0e6` (merge de 2026-10-10 00:13 BRT). `Marks-Mah/Birthub-360` responde **301 → MaarkssN/Birthub-360** (repo renomeado/transferido; mesmos refs).
 > - Fontes: `src/App.tsx`, `src/components/layout/tabMeta.ts`, `src/components/layout/sidebarSections.ts`, `src/lib/navigationBus.ts`, `src/bootstrap/routes.ts`, `src/bootstrap/legacyModuleGate.ts`, `.agents/PLAN-V4/03-PRODUCT/03-PRODUCT-SURFACE-MAP.md`, `.agents/PLAN-V4/03-PRODUCT/04-THREE-PILLARS-NAVIGATION-CONVERGENCE.md`, `.agents/VISUAL_ARCHITECTURE_INVENTORY.md`, `documentacao-aplicacao/inventario/mapa-de-navegacao.md`, listagem `src/features/*`.
 > - Coluna "Pilar (proposto)" segue a matriz de `04-THREE-PILLARS-NAVIGATION-CONVERGENCE.md`; tabs que o doc não cobre (forecast, metas, pipeline_ponderado, playbooks, jornadas, processos, roteiros, settings_*) receberam o pilar do comentário em `App.tsx` (PILAR 03/05, SETTINGS PER PILLAR).
+> - **Catálogo comercial (SKUs):** este mapa descreve a taxonomia de UX (11 pilares). O catálogo comercial oficial de 21 módulos vendáveis está em [`PRODUCT_CATALOG_V1.md`](./PRODUCT_CATALOG_V1.md) (fonte de código: `src/config/product-modules.ts`) — camada distinta, não confundir.
 
 ## Contagens
 
