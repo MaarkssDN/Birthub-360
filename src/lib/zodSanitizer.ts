@@ -12,11 +12,11 @@ export function stripHtmlTags(input: string): string {
   if (!input || typeof input !== 'string') return '';
   // ONDA-029-T02 (ReDoS / CodeQL js/polynomial-redos): as versões anteriores usavam
   // quantificador aninhado com lookahead negativo (`[^<]*(?:(?!<\/script>)<[^<]*)*`),
-  // padrão de backtracking polinomial. `[^>]*>[\s\S]*?<\/tag\s*>` é linear: o conteúdo
-  // casa preguiçosamente até a primeira tag de fechamento, sem ambiguidade de partição.
+  // padrão de backtracking polinomial. `[^>]*>[\s\S]*?<\/tag\b[^>]*>` é linear: o conteúdo
+  // casa preguiçosamente até a primeira tag de fechamento, incluindo end tags toleradas por navegadores.
   return input
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/gi, '')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\b[^>]*>/gi, '')
     .replace(/<[^>]+>/g, '')
     .trim();
 }
