@@ -169,6 +169,16 @@ afterEach(async () => {
   socketHandlers.clear();
 });
 
+// A janela comercial W1 (enforceBusinessWindow) usa o relógio real; fixa o Date em horário comercial
+// (NOW = segunda 09:00 BRT) para o teste não depender da hora em que roda. Timers reais p/ DB/Redis.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
+
 describe('scanAndAdvanceCadenceRuns — runtime real de cadência (CYC-008/onda-19, Postgres + Redis reais)', () => {
   it('sem nenhum CadenceRun ativo, não faz nada e não lança', async () => {
     const result = await scanAndAdvanceCadenceRuns(NOW);

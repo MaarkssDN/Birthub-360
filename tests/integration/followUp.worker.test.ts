@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
  * Prova, contra Postgres e Redis reais, que `runDailyFollowUpScan` (job diário de follow-up de
@@ -137,6 +137,16 @@ afterEach(async () => {
   createdOrgIds.length = 0;
   vi.clearAllMocks();
   socketHandlers.clear();
+});
+
+// A janela comercial W1 (enforceBusinessWindow) usa o relógio real; fixa o Date em horário comercial
+// (segunda 12:00 BRT) para o teste não depender da hora em que roda. Timers reais p/ DB/Redis.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-08-03T15:00:00Z'));
+});
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 describe('runDailyFollowUpScan — job real de follow-up de WhatsApp (Postgres + Redis reais)', () => {
