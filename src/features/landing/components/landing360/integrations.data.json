@@ -1,0 +1,65 @@
+[
+  {
+    "name": "Bitrix24",
+    "desc": "Sincronização bidirecional de leads, contatos, negócios e etapas de funil.",
+    "icon": "/landing/assets/bitrix24.svg",
+    "status": "active",
+    "statusLabel": "Em Produção"
+  },
+  {
+    "name": "WhatsApp Oficial API",
+    "desc": "Conversas oficiais registradas na linha do tempo com opt-in auditável.",
+    "icon": "/landing/assets/whatsapp.svg",
+    "status": "active",
+    "statusLabel": "Em Produção"
+  },
+  {
+    "name": "VoiceHub Telefonia",
+    "desc": "Telefonia em nuvem com discador inteligente, gravação, transcrição e análise por IA.",
+    "icon": "/landing/assets/voice.svg",
+    "status": "active",
+    "statusLabel": "Em Produção"
+  },
+  {
+    "name": "Webhooks & REST APIs",
+    "desc": "Disparo e recepção de eventos customizados com autenticação segura.",
+    "icon": "/landing/assets/webhooks.svg",
+    "status": "active",
+    "statusLabel": "Em Produção"
+  },
+  {
+    "name": "HubSpot",
+    "desc": "Conector em homologação para alinhar inbound marketing e pipeline de vendas.",
+    "icon": "/landing/assets/hubspot.svg",
+    "status": "in_dev",
+    "statusLabel": "Em Homologação"
+  },
+  {
+    "name": "Salesforce",
+    "desc": "Conector em homologação para mapear contas estratégicas e histórico de negociações.",
+    "icon": "/landing/assets/salesforce.svg",
+    "status": "in_dev",
+    "statusLabel": "Em Homologação"
+  },
+  {
+    "name": "Pipedrive",
+    "desc": "Conector em homologação para gestão visual de etapas e atividades comerciais.",
+    "icon": "/landing/assets/pipedrive.svg",
+    "status": "in_dev",
+    "statusLabel": "Em Homologação"
+  },
+  {
+    "name": "Google Workspace",
+    "desc": "Integração planejada com Google Agenda, e-mails corporativos e documentos.",
+    "icon": "/landing/assets/google.svg",
+    "status": "planned",
+    "statusLabel": "Planejado"
+  },
+  {
+    "name": "Microsoft 365",
+    "desc": "Integração planejada com Outlook, Teams e ecossistema de produtividade.",
+    "icon": "/landing/assets/microsoft.svg",
+    "status": "planned",
+    "statusLabel": "Planejado"
+  }
+]

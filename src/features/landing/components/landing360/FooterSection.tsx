@@ -11,6 +11,40 @@ interface Landing360FooterProps {
   onOpenModal: (title: string, desc: string, pillarNum?: string) => void;
 }
 
+/** Dock de Controle e Auditoria de Teste A/B (renderizado duas vezes, como no original). */
+function AbExperimentDock({
+  abVariant,
+  onSwitchAbVariant,
+}: Pick<Landing360FooterProps, 'abVariant' | 'onSwitchAbVariant'>) {
+  return (
+    <div className="flex items-center justify-center py-3 border-t border-slate-800/60 mb-4">
+      <div
+        className="b360-ab-pill-dock"
+        role="group"
+        aria-label="Controle de Experimento A/B"
+      >
+        <span className="font-mono text-[10px]">🧪 Experimento A/B:</span>
+        <button
+          type="button"
+          className={`b360-ab-toggle-btn ${abVariant === 'A' ? 'active' : ''}`}
+          onClick={() => onSwitchAbVariant('A')}
+          title="Variante A: Foco em Aceleração de Pipeline e Produtividade"
+        >
+          Variante A (Aceleração)
+        </button>
+        <button
+          type="button"
+          className={`b360-ab-toggle-btn ${abVariant === 'B' ? 'active' : ''}`}
+          onClick={() => onSwitchAbVariant('B')}
+          title="Variante B: Foco em Multiplicação de Receita e Conversão"
+        >
+          Variante B (Multiplicação)
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Sticky Action Bar + Footer Institucional + Dock de Auditoria A/B. */
 export function Landing360Footer({
   abVariant,
@@ -155,59 +189,9 @@ export function Landing360Footer({
             </div>
           </div>
 
-          {/* Dock de Controle e Auditoria de Teste A/B (bloco duplicado preservado do original) */}
-          <div className="flex items-center justify-center py-3 border-t border-slate-800/60 mb-4">
-            <div
-              className="b360-ab-pill-dock"
-              role="group"
-              aria-label="Controle de Experimento A/B"
-            >
-              <span className="font-mono text-[10px]">🧪 Experimento A/B:</span>
-              <button
-                type="button"
-                className={`b360-ab-toggle-btn ${abVariant === 'A' ? 'active' : ''}`}
-                onClick={() => onSwitchAbVariant('A')}
-                title="Variante A: Foco em Aceleração de Pipeline e Produtividade"
-              >
-                Variante A (Aceleração)
-              </button>
-              <button
-                type="button"
-                className={`b360-ab-toggle-btn ${abVariant === 'B' ? 'active' : ''}`}
-                onClick={() => onSwitchAbVariant('B')}
-                title="Variante B: Foco em Multiplicação de Receita e Conversão"
-              >
-                Variante B (Multiplicação)
-              </button>
-            </div>
-          </div>
+          <AbExperimentDock abVariant={abVariant} onSwitchAbVariant={onSwitchAbVariant} />
 
-          {/* Dock de Controle e Auditoria de Teste A/B */}
-          <div className="flex items-center justify-center py-3 border-t border-slate-800/60 mb-4">
-            <div
-              className="b360-ab-pill-dock"
-              role="group"
-              aria-label="Controle de Experimento A/B"
-            >
-              <span className="font-mono text-[10px]">🧪 Experimento A/B:</span>
-              <button
-                type="button"
-                className={`b360-ab-toggle-btn ${abVariant === 'A' ? 'active' : ''}`}
-                onClick={() => onSwitchAbVariant('A')}
-                title="Variante A: Foco em Aceleração de Pipeline e Produtividade"
-              >
-                Variante A (Aceleração)
-              </button>
-              <button
-                type="button"
-                className={`b360-ab-toggle-btn ${abVariant === 'B' ? 'active' : ''}`}
-                onClick={() => onSwitchAbVariant('B')}
-                title="Variante B: Foco em Multiplicação de Receita e Conversão"
-              >
-                Variante B (Multiplicação)
-              </button>
-            </div>
-          </div>
+          <AbExperimentDock abVariant={abVariant} onSwitchAbVariant={onSwitchAbVariant} />
 
           <div className="b360-footer-bottom">
             <span>© 2026 Birth Hub 360° · Todos os direitos reservados.</span>

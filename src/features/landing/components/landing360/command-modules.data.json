@@ -1,0 +1,68 @@
+[
+  {
+    "name": "Hub Comercial",
+    "ico": "▦",
+    "desc": "Pipeline e contas 360°",
+    "modalDesc": "Núcleo operacional: pipeline kanban, gestão de negócios, propostas e cadastro unificado de contas e decisores — a base de dados sobre a qual todos os outros módulos operam."
+  },
+  {
+    "name": "Inteligência de Mercado",
+    "ico": "◎",
+    "desc": "Prospecção multi-fonte",
+    "modalDesc": "Motor de prospecção multi-fonte: consulta CNPJ, Apollo, Hunter, Google Places, LinkedIn e mais; enriquece contas com dados societários e monta um dossiê 360° antes da abordagem."
+  },
+  {
+    "name": "Orquestração de Vendas",
+    "ico": "⌘",
+    "desc": "Cadências, execução & roleplay",
+    "modalDesc": "Motor próprio de cadências com opt-out e rate limit, plano diário priorizado, mesa de tratamento e ferramental de execução — playbooks, roteiros, matrizes, roleplay e academy."
+  },
+  {
+    "name": "Performance Comercial",
+    "ico": "✦",
+    "desc": "Analytics & gamificação",
+    "modalDesc": "Analytics com coortes, win/loss estruturado, gamificação com coaching e ~18 tipos de relatórios executivos — de gargalo de funil a benchmark de vendedores."
+  },
+  {
+    "name": "Previsibilidade Comercial",
+    "ico": "◔",
+    "desc": "Forecast preditivo",
+    "modalDesc": "Forecast com calibração contínua contra o realizado, pipeline ponderado, health score, detecção de risco por deal e simulador de cenários de contratação."
+  },
+  {
+    "name": "Inteligência Artificial",
+    "ico": "✧",
+    "desc": "Enxame de agentes",
+    "modalDesc": "Enxame de 20+ agentes especializados (BDR, Closer, SDR, Forecast, Pricing, Contract, Churn, Guardian do Bitrix), copiloto contextual com voz, RAG corporativo e aprovação humana para ações de alto impacto."
+  },
+  {
+    "name": "Automação & Conectividade",
+    "ico": "⇄",
+    "desc": "Regras & 9 conectores",
+    "modalDesc": "Motor de regras com dry-run, versionamento e idempotência; scanners de leads frios e deals estagnados; smart lead router; e malha de 9 conectores — incluindo o extrator completo do Bitrix24."
+  },
+  {
+    "name": "Engajamento Comercial",
+    "ico": "◈",
+    "desc": "Voz, WhatsApp & agenda",
+    "modalDesc": "Voice Hub com studio visual e supervisão ao vivo, cold call governado por política e scoring, WhatsApp via Chatwoot, mesa de tratamento e página pública de agendamento — com app Android dedicado."
+  },
+  {
+    "name": "Admin & Operations",
+    "ico": "⚙",
+    "desc": "Fundação da plataforma",
+    "modalDesc": "Camada de administração: settings globais, gestão de equipe e papéis, controle de acesso a módulos, feature flags, catálogo por organização, relatórios de bug, consumo de IA e notificações."
+  },
+  {
+    "name": "Mobile & Field Sales",
+    "ico": "▣",
+    "desc": "Vendas em campo",
+    "modalDesc": "FieldMeetingRecorder para reuniões externas, sincronização offline, gravação de áudio e IA edge — o app Android via Capacitor mantém o vendedor produtivo fora do escritório."
+  },
+  {
+    "name": "Social Selling",
+    "ico": "✺",
+    "desc": "Venda via redes sociais",
+    "modalDesc": "Abordagens personalizadas por canal, copywriting assistido por IA, abordagem estruturada e persistência de interações — concedido por módulo à organização."
+  }
+]
