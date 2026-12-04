@@ -348,7 +348,7 @@ prospectRouter.post(
         if (hasEnrichmentBudget(budgetTracker)) {
           const apolloTitlesKeyPart =
             decisionMakerTitles && decisionMakerTitles.length > 0
-              ? [...decisionMakerTitles].sort().join(',')
+              ? [...decisionMakerTitles].sort((a, b) => a.localeCompare(b)).join(',')
               : '';
           const apolloCacheKey = `apollo:${cleanDomainForCache(leadItem.domain) || leadItem.name.toLowerCase()}:${decisionMakerRole || ''}:${apolloTitlesKeyPart}`;
           const apolloWasCached = hasFreshCacheEntry(apolloCacheKey);
