@@ -249,7 +249,7 @@ prospectRouter.post(
         });
       } else {
         console.warn(
-          `Nenhum vendedor ativo cadastrado para a marca "${effectiveCompany}" — leads serão salvos sem atribuição automática.`,
+          `Nenhum vendedor ativo cadastrado para a marca "${String(effectiveCompany).replace(/[\r\n]+/g, ' ')}" — leads serão salvos sem atribuição automática.`,
         );
       }
 

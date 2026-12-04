@@ -168,7 +168,7 @@
     "cors": "^2.8.6",
     "date-fns": "^4.4.0",
     "disposable-email-domains": "^1.0.62",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "dotenv": "^17.4.2",
     "echarts": "^6.1.0",
     "elevenlabs": "^1.59.0",
@@ -246,7 +246,8 @@
       ".": "^11.0.10",
       "brace-expansion": "^5.0.12"
     },
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
+    "tar": "^8.0.2",
     "uuid": "^14.0.2",
     "fast-uri": "^3.1.9",
     "@xenova/transformers": {

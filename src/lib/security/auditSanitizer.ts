@@ -59,11 +59,14 @@ function sanitizeValue(value: unknown, depth: number): unknown {
     }
     // Reconstrói o objeto: ciclos são cortados pelo limite de profundidade,
     // então a saída nunca contém referência circular.
-    const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-      out[key] = AUDIT_SENSITIVE_KEY.test(key) ? REDACTED : sanitizeValue(entry, depth + 1);
-    }
-    return out;
+    // Object.fromEntries define as chaves como propriedades próprias (sem acionar o
+    // setter de __proto__), evitando remote property injection (CodeQL).
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
+        key,
+        AUDIT_SENSITIVE_KEY.test(key) ? REDACTED : sanitizeValue(entry, depth + 1),
+      ]),
+    );
   }
   return String(value);
 }

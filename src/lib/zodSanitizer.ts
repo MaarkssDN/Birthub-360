@@ -14,11 +14,19 @@ export function stripHtmlTags(input: string): string {
   // quantificador aninhado com lookahead negativo (`[^<]*(?:(?!<\/script>)<[^<]*)*`),
   // padrão de backtracking polinomial. `[^>]*>[\s\S]*?<\/tag\s*>` é linear: o conteúdo
   // casa preguiçosamente até a primeira tag de fechamento, sem ambiguidade de partição.
-  return input
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, '')
-    .replace(/<[^>]+>/g, '')
-    .trim();
+  // CodeQL js/bad-tag-filter + js/incomplete-multi-character-sanitization: a tag de
+  // fechamento aceita atributos/espaços (</script foo>) e a remoção repete até
+  // estabilizar, para que <scr<script></script>ipt> não reconstitua uma tag.
+  let output = input;
+  let previous: string;
+  do {
+    previous = output;
+    output = output
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script[^>]*>/gi, '')
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style[^>]*>/gi, '')
+      .replace(/<[^>]+>/g, '');
+  } while (output !== previous);
+  return output.trim();
 }
 
 /**
