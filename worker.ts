@@ -83,6 +83,10 @@ import {
   scheduleBitrixExtractionPurgeJob,
 } from './src/features/integrations/bitrix/jobs/bitrixExtractionPurge.worker.js';
 import {
+  createBitrixDriftScanWorker,
+  scheduleBitrixDriftScanJob,
+} from './src/features/integrations/bitrix/jobs/bitrixDriftScan.worker.js';
+import {
   createNewsMonitorWorker,
   scheduleGlobalNewsScan,
 } from './src/lib/queue/newsMonitor.worker.js';
@@ -147,6 +151,7 @@ async function start() {
   const cadenceRunWorker = createCadenceRunWorker();
   const agentMemoryCleanupWorker = createAgentMemoryCleanupWorker();
   const bitrixExtractionPurgeWorker = createBitrixExtractionPurgeWorker();
+  const bitrixDriftScanWorker = createBitrixDriftScanWorker();
   const newsMonitorWorker = createNewsMonitorWorker();
   const accountIntelligenceInsightsWorker = createAccountIntelligenceInsightsWorker();
   const accountIntelligenceSchedulerWorker = createAccountIntelligenceSchedulerWorker();
@@ -200,6 +205,7 @@ async function start() {
     { name: 'cadence-run-scanner', worker: cadenceRunWorker },
     { name: 'agent-memory-cleanup', worker: agentMemoryCleanupWorker },
     { name: 'bitrix-extraction-purge', worker: bitrixExtractionPurgeWorker },
+    { name: 'bitrix-drift-scan', worker: bitrixDriftScanWorker },
     { name: 'news-monitor', worker: newsMonitorWorker },
     { name: 'account-intelligence-insights', worker: accountIntelligenceInsightsWorker },
     { name: 'account-intelligence-scheduler', worker: accountIntelligenceSchedulerWorker },
@@ -224,6 +230,7 @@ async function start() {
       await scheduleCadenceRunJob();
       await scheduleAgentMemoryCleanupJob();
       await scheduleBitrixExtractionPurgeJob();
+      await scheduleBitrixDriftScanJob();
       await scheduleGlobalNewsScan();
       await scheduleCheckpointerPrune();
       await scheduleAccountIntelligenceInsightsJob();

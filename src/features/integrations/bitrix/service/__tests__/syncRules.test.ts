@@ -16,6 +16,8 @@ const prismaMock = {
   },
   bitrixConnection: { findFirst: vi.fn() },
   bitrixSyncLog: { create: vi.fn() },
+  // NX-E08: runBitrixSyncTick agora reconcilia claims 'syncing' expirados por TTL antes das regras.
+  lead: { updateMany: vi.fn() },
 };
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
 
@@ -35,6 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   bitrixSyncFailuresTotal.reset();
   prismaMock.bitrixSyncLog.create.mockResolvedValue({});
+  prismaMock.lead.updateMany.mockResolvedValue({ count: 0 });
 });
 
 describe('runBitrixSyncTick — bloqueador #11 (sincronização não pode falhar silenciosamente)', () => {
@@ -141,6 +144,26 @@ describe('runBitrixSyncTick — bloqueador #11 (sincronização não pode falhar
 
     expect(result.organizationsProcessed).toBe(0);
     expect(result.rulesFailed).toBe(0);
+  });
+
+  it('NX-E08: reconcilia claims "syncing" expirados por TTL em toda organização, mesmo sem regra ativa', async () => {
+    prismaMock.organization.findMany.mockResolvedValue([{ id: 'org-1' }]);
+    prismaMock.bitrixSyncRule.findMany.mockResolvedValue([]);
+    prismaMock.lead.updateMany.mockResolvedValue({ count: 2 });
+
+    const { runBitrixSyncTick } = await import('../syncRules.js');
+    await runBitrixSyncTick();
+
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          organizationId: 'org-1',
+          bitrixSyncStatus: 'syncing',
+          bitrixLeadId: null,
+        }),
+        data: expect.objectContaining({ bitrixSyncStatus: 'failed' }),
+      }),
+    );
   });
 
   it('P0-2 CORRIGIDO: uma regra bem-sucedida cuja varredura precisou de mais de uma página ainda assim conta como sucesso e limpa lastError de uma falha anterior', async () => {

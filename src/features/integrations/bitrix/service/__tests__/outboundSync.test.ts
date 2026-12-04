@@ -175,6 +175,39 @@ describe('syncLeadToBitrix — criação (P1-3, P2-2, P2-3 da auditoria)', () =>
     );
   });
 
+  it('NX-E08: o claim aceita reivindicar um syncing zumbi expirado pelo TTL (updatedAt <= cutoff) — lead não fica mais bloqueado com 409 eterno', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({ ...baseLead });
+    clientMock.getConnectionWebhookUrl.mockResolvedValue(WEBHOOK_URL);
+    clientMock.callBitrix.mockImplementation(async (_url: string, method: string) => {
+      if (method === 'crm.duplicate.findbycomm') return { result: {} };
+      if (method === 'crm.lead.add') return { result: '888' };
+      return { result: {} };
+    });
+
+    const { exportLeadToBitrixNow } = await import('../outboundSync.js');
+    const result = await exportLeadToBitrixNow('org-1', 'lead-1', 'conn-1');
+
+    expect(result.bitrixLeadId).toBe('888');
+    const claimCall = prismaMock.lead.updateMany.mock.calls[0][0];
+    expect(claimCall.where).toMatchObject({
+      id: 'lead-1',
+      organizationId: 'org-1',
+      bitrixLeadId: null,
+    });
+    // O where precisa continuar excluindo 'syncing' recente (sync legítimo em andamento)
+    // e, ao mesmo tempo, admitir o 'syncing' expirado pelo TTL.
+    expect(claimCall.where.OR).toEqual(
+      expect.arrayContaining([
+        { bitrixSyncStatus: 'syncing', updatedAt: { lte: expect.any(Date) } },
+        { bitrixSyncStatus: { not: 'syncing' } },
+      ]),
+    );
+    const staleBranch = claimCall.where.OR.find((c: any) => c.bitrixSyncStatus === 'syncing');
+    expect(Date.now() - staleBranch.updatedAt.lte.getTime()).toBeGreaterThanOrEqual(
+      15 * 60 * 1000 - 1000,
+    );
+  });
+
   it('P1-3 CORRIGIDO: em falha do Bitrix, grava bitrixSyncStatus=failed com o motivo em vez de deixar a falha só no log', async () => {
     prismaMock.lead.findFirst.mockResolvedValue({ ...baseLead });
     clientMock.getConnectionWebhookUrl.mockResolvedValue(WEBHOOK_URL);

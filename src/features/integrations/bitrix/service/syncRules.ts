@@ -7,6 +7,7 @@ import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import { findUnimportedBitrixDealIds, importSelectedBitrixDeals } from './deals.js';
 import { findUnimportedBitrixLeadIds, importSelectedBitrixLeads } from './leads.js';
 import { bitrixSyncFailuresTotal } from './metrics.js';
+import { reconcileStuckBitrixSyncs } from './syncingTtl.js';
 
 // ── Sincronização automática (regras) — ver bitrixSync.worker.ts ───────────────────────────────
 //
@@ -190,6 +191,25 @@ export async function runBitrixSyncTick(): Promise<{
 
   for (const { id: organizationId } of organizations) {
     await requestContext.run({ tenantId: organizationId }, async () => {
+      // NX-E08: expira claims outbound 'syncing' zumbis (processo morto entre o claim e a
+      // gravação do resultado) — roda para TODA organização a cada tick, mesmo sem regra de
+      // sync ativa, porque um export manual/push automático pode travar sem nenhuma regra.
+      // Idempotente (updateMany condicional) e barato; falha aqui não pode impedir as regras.
+      try {
+        const { reconciledCount } = await reconcileStuckBitrixSyncs(organizationId);
+        if (reconciledCount > 0) {
+          logger.warn(
+            { correlationId: tickCorrelationId, organizationId, reconciledCount },
+            '[bitrix] Tick recuperou claims "syncing" expirados por TTL',
+          );
+        }
+      } catch (err: any) {
+        logger.error(
+          { err, correlationId: tickCorrelationId, organizationId },
+          '[bitrix] Falha ao reconciliar claims "syncing" expirados — seguindo com as regras',
+        );
+      }
+
       const rules = await prisma.bitrixSyncRule.findMany({ where: { active: true } });
       if (rules.length === 0) return;
       organizationsProcessed++;

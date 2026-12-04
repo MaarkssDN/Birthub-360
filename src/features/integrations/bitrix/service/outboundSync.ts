@@ -8,6 +8,7 @@ import { callBitrix, getConnectionWebhookUrl } from './client.js';
 import { buildOutboundCustomFields, resolveEnumMaps } from './customFields.js';
 import { acquireBitrixSyncLock, releaseBitrixSyncLock } from './idempotentSync.js';
 import { bitrixSyncFailuresTotal } from './metrics.js';
+import { BITRIX_SYNCING_TTL_MS } from './syncingTtl.js';
 
 export interface SyncLeadOverrides {
   /** STATUS_ID de destino no Bitrix — sem isto, o Bitrix aplica o status padrão do funil ao criar. */
@@ -59,8 +60,22 @@ async function logSync(params: {
  * do Postgres — só uma das chamadas concorrentes consegue `count === 1`.
  */
 async function claimOutboundSync(leadId: string, organizationId: string): Promise<boolean> {
+  // NX-E08: um 'syncing' cujo updatedAt já passou do TTL é um claim zumbi (o processo que o
+  // fez morreu antes de gravar 'synced'/'failed') — sem esta cláusula o lead ficava bloqueado
+  // para sempre com 409. `updatedAt` é bumpado pelo próprio claim (@updatedAt), então um sync
+  // legítimo em andamento sempre tem updatedAt recente e continua excluído aqui.
+  const staleBefore = new Date(Date.now() - BITRIX_SYNCING_TTL_MS);
   const { count } = await prisma.lead.updateMany({
-    where: { id: leadId, organizationId, bitrixLeadId: null, bitrixSyncStatus: { not: 'syncing' } },
+    where: {
+      id: leadId,
+      organizationId,
+      bitrixLeadId: null,
+      OR: [
+        { bitrixSyncStatus: null },
+        { bitrixSyncStatus: { not: 'syncing' } },
+        { bitrixSyncStatus: 'syncing', updatedAt: { lte: staleBefore } },
+      ],
+    },
     data: { bitrixSyncStatus: 'syncing' },
   });
   return count === 1;
