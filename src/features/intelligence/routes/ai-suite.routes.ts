@@ -10,6 +10,7 @@ import {
   assertPiiExternalConsent,
   PiiConsentRequiredError,
 } from '../services/guardrails.service.js';
+import { geminiFeaturesRoutes } from './gemini-features.routes.js';
 
 export const aiSuiteRouter = Router();
 
@@ -518,3 +519,5 @@ aiSuiteRouter.post(
     }
   },
 );
+
+aiSuiteRouter.use('/gemini', geminiFeaturesRoutes);

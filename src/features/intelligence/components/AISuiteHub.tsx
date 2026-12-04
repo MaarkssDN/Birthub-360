@@ -1,7 +1,5 @@
 import canvasConfetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'framer-motion';
-import type React from 'react';
-import { useCallback, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -25,11 +23,13 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
-import { SoundFX } from '../../../lib/soundEffects.js';
+import type React from 'react';
+import { useCallback, useState } from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import { Card, CardDescription, CardTitle } from '../../../components/ui/Card.js';
 import { useBrandAccent } from '../../../hooks/useBrandAccent.js';
 import { api } from '../../../lib/api.js';
+import { SoundFX } from '../../../lib/soundEffects.js';
 
 interface AICapability {
   id: number;
@@ -410,6 +410,79 @@ const CAPABILITIES: AICapability[] = [
         'O motorista Carlos Alberto Silva (CPF 123.456.789-10, CNH 987654321) informou que o frete da placa BRA2E19 foi pago na conta corrente 1234-5 do Banco do Brasil.',
       preserveCompanyNames: true,
       maskLevel: 'estrito',
+    },
+  },
+  {
+    id: 21,
+    title: 'Copiloto Stateful Gemini 4',
+    category: 'sales',
+    icon: Sparkles,
+    endpoint: '/api/intelligence/suite/gemini/copilot/interact',
+    description:
+      'Copiloto comercial multi-turn com estado no servidor via Gemini Interactions API e proteção LGPD.',
+    modelDefault: 'gemini-4-hydrogen',
+    samplePayload: {
+      message:
+        'Como contornar a objeção de prazo de implantação em uma transportadora de 200 veículos?',
+      systemInstruction: 'Você é um coach sênior de vendas B2B do Birth Hub 360.',
+    },
+  },
+  {
+    id: 22,
+    title: 'Qualificação Calibrada (Decisions API)',
+    category: 'intelligence',
+    icon: Target,
+    endpoint: '/api/intelligence/suite/gemini/decisions/evaluate',
+    description:
+      'Avalia dor, autoridade e prontidão do deal com probabilidades calibradas em uma única passada.',
+    modelDefault: 'gemini-decision-1',
+    samplePayload: {
+      context:
+        'Diretor de Operações confirmou perda de R$ 45 mil/mês com sinistros e pediu proposta para Q1.',
+    },
+  },
+  {
+    id: 23,
+    title: 'Áudio Multi-Speaker (Gemini 3.8 TTS)',
+    category: 'sales',
+    icon: PhoneCall,
+    endpoint: '/api/intelligence/suite/gemini/tts/synthesize',
+    description:
+      'Gera diálogos de roleplay ou recados de voz expressivos com controle de estilo via speech_metadata.',
+    modelDefault: 'gemini-3.8-flash-tts',
+    samplePayload: {
+      segments: [
+        {
+          text: 'Olá Marcos, tudo bem? Vi que a frota de vocês cresceu este trimestre.',
+          speaker: 'SDR',
+          style: 'cordial e confiante',
+        },
+        {
+          text: 'Oi! Sim, estamos avaliando novas ferramentas de telemetria.',
+          speaker: 'Cliente',
+          style: 'receptivo',
+        },
+      ],
+      speakers: [
+        { speaker: 'SDR', voice: 'Kore' },
+        { speaker: 'Cliente', voice: 'Puck' },
+      ],
+      language: 'pt-BR',
+    },
+  },
+  {
+    id: 24,
+    title: 'Deep Account Research (Gemini Agent)',
+    category: 'prospecting',
+    icon: Compass,
+    endpoint: '/api/intelligence/suite/gemini/research/start',
+    description:
+      'Dispara pesquisa profunda em background sobre contas e concorrentes via Deep Research Agent.',
+    modelDefault: 'deep-research-preview-04-2026',
+    samplePayload: {
+      topic:
+        'Mapear iniciativas de logística verde e expansão de frota da Transportadora Alfa em 2026.',
+      exhaustive: false,
     },
   },
 ];
