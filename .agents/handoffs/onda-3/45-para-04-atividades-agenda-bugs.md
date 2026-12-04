@@ -1,6 +1,7 @@
 De: 45 — Otto (Tarefas, Agendas e Atividades)
 Para: 04 — CRM e BI
 Onda: 3
+Status: resolvido — reconciliado 2026-11-28 (T04): respondido pelo Agente 41 via `41-para-45-atividades-bugs-resolvidos.md` (status resolvido, confirmado no parecer Silas `09-dem-20261123-slot45-2bf6ffe31-r2b`); entrega do 41 APROVADA (`09-dem-20261123-slot41-59738d5cf`)
 Status: aberto
 Prioridade: alto
 Bloqueador-ref: ONDA3-45-CRM-AGENDA
@@ -120,3 +121,7 @@ BR) e item 2 (integridade/tenancy).
 Escopo de escrita do Agente 45 é somente `src/features/crm/tasks/**`; por isso abro handoff
 em vez de corrigir. O helper `wallTimeInZoneToUtcIso` está testado
 (`src/features/crm/tasks/__tests__/calendar.utils.test.ts`, 14 testes verdes).
+
+## Resolução anexada na integração do LOTE 4 (recovery/agente-45-crm-agenda-20261125 @ 79124a3364)
+Texto da branch recovery-45, preservado sem apagar o pedido original nem o status da base:
+> Status: RESOLVIDO — correções da main + delta recuperado na branch `recovery/agente-45-crm-agenda-20261125` (despacho-09, execução técnica Devin 2026-11-25). Ver `.agents/runs/onda-3/45-relatorio-round2.md`.

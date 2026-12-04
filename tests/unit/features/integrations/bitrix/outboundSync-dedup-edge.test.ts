@@ -8,12 +8,18 @@ vi.mock('../../../../../src/lib/prisma.js', () => ({
   prisma: {
     bitrixConnection: {
       findFirst: (...args: unknown[]) => bitrixConnectionFindFirst(...args),
+      findMany: async (...args: unknown[]) => {
+        const single = await bitrixConnectionFindFirst(...args);
+        return single ? [single] : [];
+      },
     },
     lead: {
       findFirst: (...args: unknown[]) => leadFindFirst(...args),
     },
     bitrixSyncLog: {
       create: (...args: unknown[]) => bitrixSyncLogCreate(...args),
+      // connectionResolver (PEND-170, LOTE 1) consulta o histórico de sync para resolver o portal.
+      findMany: vi.fn().mockResolvedValue([]),
     },
   },
 }));
@@ -271,7 +277,7 @@ describe('outboundSync — bordas de dedup e propagação de erro (handoff 16→
 
   it('syncActivityToBitrix: propagateErrors=true repropaga falha na resolução do webhookUrl', async () => {
     mockLinkedLead();
-    getConnectionWebhookUrlMock.mockRejectedValue(new Error('webhook criptografado ilegível'));
+    bitrixConnectionFindFirst.mockRejectedValue(new Error('webhook criptografado ilegível'));
 
     await expect(
       syncActivityToBitrix(

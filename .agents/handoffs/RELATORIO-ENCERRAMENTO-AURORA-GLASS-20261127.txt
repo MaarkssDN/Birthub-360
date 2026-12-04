@@ -1,0 +1,193 @@
+================================================================================
+RELATÓRIO DEFINITIVO DE ENCERRAMENTO — AURORA GLASS v3 / PLANO v3.2
+Data: 2026-11-27 · Autor: Devin (Squad 30 — Produto/UX/Design)
+Status: NO-GO GLOBAL — redesign NÃO homologado
+================================================================================
+
+1. CONTEXTO DA MISSÃO
+---------------------
+Pedido do usuário (Marcelo): redesign máximo da plataforma BirthHub 360° —
+"muitos elementos translúcidos, minimalistas, transições e ícones em 3D",
+com direção estética premium/tecnológica/sufisticada. Depois: aprofundar
+para v3.2 (tipografia semântica, escala de neon, taxonomia de superfícies,
+Icon3D aprimorado, fallback de performance, reconciliação V2) — e, por fim,
+SOMENTE preservação + planejamento, com suspensão de alterações em src/
+na worktree principal por envolver operação global de preservação.
+
+Skills/invocadores usados: impeccable, birthhub-impeccable,
+birthhub-design-director, birthhub-taste, birthhub-frontend-design,
+birthhub-motion-design-engineering, magnetic-microinteractions,
+design-system, tailwind-token-auditor, task-observer.
+
+2. DECISÕES ESTÉTICAS (e por quê)
+---------------------------------
+- Camada nova `src/styles/aurora-glass.css` em vez de reescrever tokens
+  canônicos: preserva a paleta Neon oficial (imutável) e permite reversão.
+- Vidro = vidro fosco real: color-mix sobre --surface (72–82% opaco) +
+  backdrop-blur + hairline de luz (inset 0 1px 0) + sombras frias em
+  camadas (--depth-1…4). Luz vem de cima; sem glow decorativo infinito.
+- Profundidade por luz, não por borda/neon — evita "gamer".
+- Ícones 3D em CSS puro (sem Three.js/WebGL): viável no Android/Capacitor,
+  sem custo de GPU contínuo. Volume via gradiente de poço + drop-shadow
+  empilhado + tilt 3D no hover (desligado em reduced-motion/touch).
+- Neon "aveludado" para texto (--neon-text-* = cor canônica 76–80% +
+  texto primário): mantém identidade neon com contraste AA, evitando
+  o branco quase-puro #F8F9FF como texto corrido.
+- Escopo do remap de branco restrito a [data-page-accent] (shell
+  autenticado) — landing e superfícies de marca fora do app intactas.
+- Violeta #8B7DFF confirmado como canônico (--color-heading-iris/--iris);
+  nenhuma cor paralela criada.
+- Tipografia preservada: Sora (display), Inter (interface), IBM Plex Mono
+  (dados) — self-hosted, sem fontes remotas.
+
+3. IMPLEMENTAÇÕES — Aurora Glass v3.0 + v3.1
+-------------------------------------------
+NOVOS ARQUIVOS:
+- src/styles/aurora-glass.css (~480 linhas): tokens de vidro, profundidade,
+  halos, motion v3, classes .aurora-glass{,-strong,-subtle,-pop},
+  .aurora-scrim, .aurora-icon-well, .aurora-kpi, .aurora-skeleton,
+  .aurora-row-hover, .icon-3d (sistema 3D), .bh-app-canvas, .bh-topbar,
+  .bh-module-panel, propagação .bh-platform-card, texto neon suave,
+  fallbacks prefers-reduced-motion.
+- src/components/icons/Icon3D.tsx: componente <Icon3D> (tones
+  cyan/pink/gold/iris/ok/warn; sizes sm/md/lg/xl; active; acessível).
+- docs/design/AURORA-GLASS-V3.md — proposta, inventário, WCAG, ondas.
+- docs/design/AURORA-GLASS-V3.2-PLANO.md — plano v3.2 completo.
+
+ARQUIVOS MODIFICADOS (src/):
+- src/main.tsx — import aurora-glass.css (após official-identity.css).
+- src/components/icons/index.ts — export Icon3D.
+- src/components/layout/AppTopbar.tsx — .bh-topbar, Icon3D no chip do módulo.
+- src/components/layout/MainLayout.tsx — .bh-app-canvas no <main>.
+- src/components/layout/ModuleRail.tsx — ícones de módulo em Icon3D.
+- src/components/layout/ModuleNavPanel.tsx — .bh-module-panel,
+  .aurora-icon-well nos wells, --icon-3d-accent por tema de módulo.
+- src/components/ui/Button.tsx — variants secondary/tertiary/outline/
+  vancouver → .aurora-glass-subtle.
+- src/components/ui/Input.tsx — base → .aurora-glass-subtle.
+- src/components/ui/Badge.tsx — default/secondary → .aurora-glass-subtle.
+- src/components/ui/Card.tsx — herdou vidro via .bh-platform-card (CSS).
+- src/components/ui/Table.tsx — wrapper → .aurora-glass.
+- src/components/ui/PageTitleCard.tsx — chip de ícone .aurora-icon-well.
+- src/components/ui/EmptyState.tsx — poço .icon-3d.
+- src/components/ui/Dialog.tsx — .aurora-glass-pop + .aurora-scrim.
+- src/components/ui/Drawer.tsx — idem.
+- src/components/ui/BottomSheet.tsx — idem.
+- src/components/ui/DropdownMenu.tsx — pop glass + row-hover (removeu
+  bg-white/slate-900 crus — era não-tokenizado).
+- src/components/ui/Skeleton.tsx — .aurora-skeleton.
+
+COBERTURA RESULTANTE: shell (topbar/rail/painel), cards de plataforma
+(todos via .bh-platform-card), botões, inputs, badges, tabelas, headers
+de página, empty states, dialogs, drawers, bottom sheets, dropdowns,
+skeletons, fundo ambiente do app.
+
+4. TOKENS-CHAVE (resumo)
+-----------------------
+- Vidro: --glass-tint{,-strong,-subtle}, --glass-blur{,‑strong},
+  --glass-border{,-strong}, --glass-highlight.
+- Profundidade: --depth-1…4; halos --halo-{cyan,pink,gold,iris}.
+- Motion: --motion-{fast 160ms, base 240ms, slow 360ms},
+  --ease-out-expo, --ease-spring-soft.
+- v3.1: --aurora-grad-{soft,title,iris}; --neon-text-{cyan,pink,gold,iris};
+  .text-neon-*, .aurora-title, .aurora-kicker.
+- v3.2 (planejado, NÃO implementado): --type-{display,heading,subtitle,
+  body,kpi,meta,link,active}; escala neon-100…400; fallback @supports
+  backdrop-filter + flag data-perf="low".
+
+5. EVIDÊNCIAS COLETADAS (e limites honestos)
+--------------------------------------------
+- npm run typecheck → PASS (exit 0) — executado após v3.0+shell,
+  ANTES das edições v3.1 de Dialog/Drawer/BottomSheet/DropdownMenu/
+  Skeleton e do bloco CSS v3.1. Como essas edições foram apenas
+  strings de classe + CSS + doc, o risco de tipo é nulo, mas o gate
+  NÃO cobre formalmente a v3.1 completa.
+- biome lint → limpo em todos os arquivos tocados (v3.0 e v3.1).
+- npm run build + verify:pwa-precache → PASS (295 entradas, 15.9 MB)
+  — executado ~03:09, ANTES das edições v3.1. NÃO homologa v3.1.
+- PENDENTES (matriz E1–E11 no plano v3.2 §9): screenshots light/dark/
+  desktop/tablet/mobile, axe-core, teclado, focus-visible,
+  prefers-reduced-motion, performance Android/Capacitor, regressão
+  visual, rebuild na worktree isolada.
+
+RESSALVA FORMAL: nenhum build/gate anterior homologa a v3.1 completa
+nem a futura v3.2. Todo gate deve rodar na worktree exclusiva.
+
+6. RISCOS REGISTRADOS
+---------------------
+- backdrop-filter tem custo de GPU: proibido em itens de lista
+  repetidos; validar FPS no Android antes de propagar a tabelas densas.
+- .bh-platform-card global torna TODO card translúcido — validar
+  contraste em features com fundo colorido/texto denso (Onda 2).
+- Remap [data-page-accent] .text-white/.text-slate-* é v3.1 provisório;
+  v3.2 substitui por tokens --type-* semânticos.
+- Trabalho V2 (ui/v2, design-v2.css, motion-v2.css, states/v2,
+  charts/v2, onboarding/v2, landing/v2, layout/v2, motion-v2.ts,
+  documentacao-aplicacao/v2, teste a11y) é de OUTRA frente — risco de
+  duplicidade se reconciliado sem critério.
+- classList null, bloqueadores de auth e cobertura CI de identidade
+  visual: investigações pendentes (itens do plano v3.2 §8).
+
+7. PRESERVAÇÃO (concluída)
+--------------------------
+- D:\PRESERVACAO\AURORA-GLASS-V3\
+    v3-worktree.patch      — 21 arquivos (17 tracked + 4 novos)
+    arquivos/              — cópia integral, caminhos relativos
+    handoff-preservacao.md — inventário + hashes + consolidação
+    RESTORE.md             — commit-base, deps, recuperação
+    MANIFESTO-SHA256.txt   — 24 artefatos, verificado 100% OK
+- D:\PRESERVACAO\V2-OUTRA-FRENTE\
+    arquivos/ + MANIFESTO-SHA256.txt — 23 arquivos da outra frente,
+    SEPARADO até reconciliação formal.
+- Commit-base exato: 8b4d92729eee4c063b37953681cf55c4d8fffa7c
+  (branch feat/squad-100-criacao-20261125; snapshot d3ccc717fc é
+  ANTERIOR a todo o trabalho Aurora).
+- Hashes git hash-object dos 20 arquivos: no handoff-preservacao.md §4.
+
+8. PLANO v3.2 (aprovado, NÃO iniciado)
+-------------------------------------
+Ondas: O0 preservação (feito) → O1 worktree exclusiva + git apply do
+patch → O2 tokens --type-*/neon-*/fallback @supports → O3 primitivos +
+Icon3D v3.2 → O4 cobertura (KPI, gráficos, filtros, toasts, notificações,
+menus, busca, auth, mobile) → O5 evidências E1–E11 → O6 docs.
+Regras: paleta Neon imutável; uma única identidade/DS; sem neon em texto
+corrido; vidro nunca sobre vidro sem separação de nível; reduced-motion
+sempre; WCAG 2.2 AA por superfície.
+
+9. ESCOPO DA FUTURA CONSOLIDAÇÃO VISUAL (registro formal)
+--------------------------------------------------------
+Uma única identidade visual e um único Design System — sem componentes
+ou implementações concorrentes. Incluir:
+- Paleta Neon oficial · Neon Editorial Cinematic · Neon Translucent
+- Aurora Glass v3.1 + planejamento v3.2
+- Icon3D
+- Componentes V2 (reconciliados, não paralelos)
+- Lotes 01 e 02 do Design System
+- Tela piloto CentralModulesHome
+- Correções de acessibilidade do candidato c05b219bee
+- Feature flags opt-in da integracao/onda-8
+
+10. RESPONSABILIDADE TRANSFERIDA
+---------------------------------
+À coordenação global (Agente 00 — Astra): autorização da recuperação
+isolada, validação dos hashes, reconciliação técnica dos dois conjuntos
+preservados e posterior implementação. Agente 09 (Silas) mantém o papel
+de auditor independente — NO-GO até parecer.
+
+11. INSTRUÇÕES DE RECUPERAÇÃO (resumo — detalhe em RESTORE.md)
+-------------------------------------------------------------
+git worktree add <path> -b agente/30-aurora-glass-v32 8b4d92729e...
+cd <worktree> && git apply --check D:\PRESERVACAO\AURORA-GLASS-V3\v3-worktree.patch
+git apply D:\PRESERVACAO\AURORA-GLASS-V3\v3-worktree.patch
+# fallback: copiar arquivos/ por cima (caminhos relativos prontos)
+# verificar: git hash-object vs tabela do handoff
+# gates: typecheck, lint, build, verify:pwa-precache (só na worktree)
+
+12. ENCERRAMENTO
+----------------
+Nenhuma branch/worktree nova criada. Nenhum build, implementação,
+merge, push, deploy ou exclusão executado nesta etapa. Nenhuma varredura
+pesada nova. Worktree principal D:\Github\Birthub-360 intocada em src/
+(apenas docs/handoffs/patch de preservação). Sessão encerrada com
+transferência integral do conhecimento. NO-GO GLOBAL MANTIDO.
+================================================================================

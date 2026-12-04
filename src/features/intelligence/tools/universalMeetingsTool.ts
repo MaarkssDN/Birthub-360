@@ -2,6 +2,7 @@ import { DynamicStructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { generateStructuredOutput } from '../../../lib/ai/gateway.js';
 import { getTenantId } from '../../../lib/context.js';
+import { createCalendarEvent } from '../../integrations/google/google.service.js';
 import { integrationSettingsRepository } from '../../../lib/integrations/integrationSettings.repository.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
@@ -215,44 +216,27 @@ export const universalMeetingsTool = new DynamicStructuredTool({
       let integrationWarning: Record<string, unknown> | null = null;
 
       if (provider === 'google_meet') {
+        // C-10/ONDA-034: delega ao serviço canônico de Google Calendar — trata refresh de
+        // token, polling do link do Meet e sanitização de URL (antes: POST direto com
+        // accessToken cru e sem refresh).
         const googleConn = await prisma.googleWorkspaceConnection.findFirst({
           where: { organizationId },
-          select: { accessToken: true },
+          select: { id: true },
         });
-        if (googleConn?.accessToken) {
+        if (googleConn) {
           try {
-            const res = await fetch(
-              'https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1',
-              {
-                method: 'POST',
-                headers: {
-                  Authorization: `Bearer ${googleConn.accessToken}`,
-                  'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                  summary: meetingTitle,
-                  start: { dateTime: safeStart.toISOString() },
-                  end: { dateTime: end.toISOString() },
-                  attendees: (attendeeEmails ?? []).map((email) => ({ email })),
-                  conferenceData: {
-                    createRequest: {
-                      requestId: `bh360-${Date.now()}`,
-                      conferenceSolutionKey: { type: 'hangoutsMeet' },
-                    },
-                  },
-                }),
-                signal: AbortSignal.timeout(10000),
-              },
-            );
-            if (res.ok) {
-              const eventData = (await res.json()) as { id?: string; hangoutLink?: string };
-              externalEventId = eventData.id ?? null;
-              meetingLink = eventData.hangoutLink ?? null;
-            }
+            const event = await createCalendarEvent(organizationId, {
+              summary: meetingTitle,
+              start: safeStart,
+              end,
+              attendees: attendeeEmails ?? [],
+            });
+            externalEventId = event.googleEventId;
+            meetingLink = event.meetUrl;
           } catch (err) {
             logger.warn(
               { err },
-              'Falha ao criar evento direto no Google Calendar; registrando no CRM.',
+              'Falha ao criar evento no Google Calendar via serviço canônico; registrando no CRM.',
             );
           }
         }

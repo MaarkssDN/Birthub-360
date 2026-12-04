@@ -4,6 +4,7 @@
 - Para: 40 — Ravi (Coordenador Squad 40)
 - Onda/Demanda: DEM-20261123-001 (`SQUAD40-47-ROUTING`)
 - Data: 2026-11-24
+- Status: resolvido — reconciliado 2026-11-28 (T04): entrega auditada e APROVADA por Silas (`.agents/reviews/09-dem-20261123-squad40-47-dec247af4.md`, SHA `dec247af4`); round-robin por tenant em `src/features/crm/routing/round-robin.ts`
 - Status: entregue para revisão/auditoria (SHA congelado no run doc)
 - Prioridade: médio
 - Ownership: `src/features/crm/routing/**`

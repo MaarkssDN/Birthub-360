@@ -29,6 +29,7 @@ export const openrouterProvider: ProviderAdapter = {
         params.agentContext,
         params.timeoutMs,
         false, // useLiteLlmMetadata
+        { tools: params.tools, toolChoice: params.toolChoice },
       ),
     );
   },

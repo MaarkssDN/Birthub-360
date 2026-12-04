@@ -8,7 +8,10 @@
 ##
 ## IMPORTANTE: este arquivo NÃO substitui o docker-compose.yml nem o docker-compose.opensource.yml.
 ## É um arquivo de extensão (overlay) que adiciona apenas os novos serviços open-source.
-## Variáveis de ambiente com valores default de dev — definir em .env para sobrescrever.
+## Segredos (senhas de serviços, encryption keys, API keys) são fail-closed (`${VAR:?msg}`):
+## obrigatório definir em .env — não há mais default `change-this-*` embutido (PEND-185).
+## Credenciais de banco dev-local (`prospector_*`) mantêm default `:-` por serem o padrão
+## aceito do projeto para a stack descartável local.
 
 services:
   # ───────────────────────────────────────────────────────
@@ -16,7 +19,7 @@ services:
   # http://localhost:3008
   # ───────────────────────────────────────────────────────
   flowise:
-    image: flowiseai/flowise:latest
+    image: flowiseai/flowise:3.1.4
     container_name: birthhub_flowise
     environment:
       PORT: 3008
@@ -27,8 +30,8 @@ services:
       DATABASE_USER: ${POSTGRES_USER:-prospector}
       DATABASE_PASSWORD: ${APP_DB_PASSWORD:-prospector_app_pass}
       FLOWISE_USERNAME: ${FLOWISE_USERNAME:-admin}
-      FLOWISE_PASSWORD: ${FLOWISE_PASSWORD:-change-this-flowise-password}
-      FLOWISE_SECRETKEY_OVERWRITE: ${FLOWISE_SECRET_KEY:-change-this-flowise-secret}
+      FLOWISE_PASSWORD: ${FLOWISE_PASSWORD:?defina FLOWISE_PASSWORD no .env}
+      FLOWISE_SECRETKEY_OVERWRITE: ${FLOWISE_SECRET_KEY:?defina FLOWISE_SECRET_KEY no .env}
       LOG_LEVEL: info
       TOOL_FUNCTION_BUILTIN_DEP: crypto,fs
     ports:
@@ -65,9 +68,9 @@ services:
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
       OPENAI_API_BASE_URL: http://litellm:4000/v1
-      OPENAI_API_KEY: ${LITELLM_MASTER_KEY:-sk-birthhub-master}
+      OPENAI_API_KEY: ${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
       WEBUI_AUTH: 'true'
-      WEBUI_SECRET_KEY: ${OPENWEBUI_SECRET:-change-this-openwebui-secret}
+      WEBUI_SECRET_KEY: ${OPENWEBUI_SECRET:?defina OPENWEBUI_SECRET no .env}
       DEFAULT_MODELS: llama3
     ports:
       - '3009:8080'
@@ -87,7 +90,7 @@ services:
   # http://localhost:5678
   # ───────────────────────────────────────────────────────
   n8n:
-    image: n8nio/n8n:latest
+    image: n8nio/n8n:2.49.8
     container_name: birthhub_n8n
     environment:
       DB_TYPE: postgresdb
@@ -96,11 +99,11 @@ services:
       DB_POSTGRESDB_DATABASE: n8n
       DB_POSTGRESDB_USER: ${POSTGRES_USER:-prospector}
       DB_POSTGRESDB_PASSWORD: ${APP_DB_PASSWORD:-prospector_app_pass}
-      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-change-this-n8n-key-32chars-min}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?defina N8N_ENCRYPTION_KEY no .env}
       WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://localhost:5678}
       N8N_BASIC_AUTH_ACTIVE: 'true'
       N8N_BASIC_AUTH_USER: ${N8N_USER:-admin}
-      N8N_BASIC_AUTH_PASSWORD: ${N8N_PASSWORD:-change-this-n8n-password}
+      N8N_BASIC_AUTH_PASSWORD: ${N8N_PASSWORD:?defina N8N_PASSWORD no .env}
       GENERIC_TIMEZONE: America/Sao_Paulo
       TZ: America/Sao_Paulo
     ports:
@@ -125,7 +128,7 @@ services:
   # API: localhost:7233 | UI: http://localhost:8088
   # ───────────────────────────────────────────────────────
   temporal:
-    image: temporalio/auto-setup:latest
+    image: temporalio/auto-setup:1.24.2
     container_name: birthhub_temporal
     environment:
       DB: postgresql
@@ -144,7 +147,7 @@ services:
     restart: unless-stopped
 
   temporal-ui:
-    image: temporalio/ui:latest
+    image: temporalio/ui:2.30.0
     container_name: birthhub_temporal_ui
     environment:
       TEMPORAL_ADDRESS: temporal:7233
@@ -163,10 +166,10 @@ services:
   # SUPERSET_ADMIN_USERNAME/SUPERSET_ADMIN_PASSWORD (.env), nunca hardcoded aqui.
   # ───────────────────────────────────────────────────────
   superset:
-    image: apache/superset:latest
+    image: apache/superset:6.1.0
     container_name: birthhub_superset
     environment:
-      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-change-this-superset-key-256bits}
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?defina SUPERSET_SECRET_KEY no .env}
       DATABASE_DB: superset
       DATABASE_HOST: postgres
       DATABASE_PASSWORD: ${APP_DB_PASSWORD:-prospector_app_pass}
@@ -198,7 +201,7 @@ services:
   # sobe mas não tem nenhum usuário para logar. Sai (`restart: "no"`) após terminar, não fica
   # residente.
   superset-init:
-    image: apache/superset:latest
+    image: apache/superset:6.1.0
     container_name: birthhub_superset_init
     entrypoint:
       - /bin/sh
@@ -209,10 +212,10 @@ services:
         --username "${SUPERSET_ADMIN_USERNAME:-admin}"
         --firstname Admin --lastname Birth Hub 360
         --email "${SUPERSET_ADMIN_EMAIL:-admin@birthhub.local}"
-        --password "${SUPERSET_ADMIN_PASSWORD:-change-this-superset-admin-password}" || true &&
+        --password "${SUPERSET_ADMIN_PASSWORD:?defina SUPERSET_ADMIN_PASSWORD no .env}" || true &&
         superset init
     environment:
-      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-change-this-superset-key-256bits}
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?defina SUPERSET_SECRET_KEY no .env}
       DATABASE_DB: superset
       DATABASE_HOST: postgres
       DATABASE_PASSWORD: ${APP_DB_PASSWORD:-prospector_app_pass}
@@ -238,7 +241,7 @@ services:
   # http://localhost:8000 (admin / 123456 — TROCAR em produção)
   # ───────────────────────────────────────────────────────
   casdoor:
-    image: casbin/casdoor:latest
+    image: casbin/casdoor:v4.30.0
     container_name: birthhub_casdoor
     environment:
       driverName: postgres
@@ -259,11 +262,11 @@ services:
   # http://localhost:8200
   # ───────────────────────────────────────────────────────
   infisical:
-    image: infisical/infisical:latest-postgres
+    image: infisical/infisical:v0.146.0-postgres
     container_name: birthhub_infisical
     environment:
-      ENCRYPTION_KEY: ${INFISICAL_ENCRYPTION_KEY:-00000000000000000000000000000000}
-      AUTH_SECRET: ${INFISICAL_AUTH_SECRET:-change-this-infisical-auth-secret}
+      ENCRYPTION_KEY: ${INFISICAL_ENCRYPTION_KEY:?defina INFISICAL_ENCRYPTION_KEY no .env}
+      AUTH_SECRET: ${INFISICAL_AUTH_SECRET:?defina INFISICAL_AUTH_SECRET no .env}
       DB_CONNECTION_URI: postgresql://${POSTGRES_USER:-prospector}:${APP_DB_PASSWORD:-prospector_app_pass}@postgres:5432/infisical
       REDIS_URL: redis://:${REDIS_PASSWORD:-prospector_redis_pass}@redis:6379
       SITE_URL: http://localhost:8200
@@ -284,7 +287,7 @@ services:
   # http://localhost:6333
   # ───────────────────────────────────────────────────────
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.20.2
     container_name: birthhub_qdrant
     ports:
       - '6333:6333'
@@ -306,11 +309,13 @@ services:
   # http://localhost:7880 | API: localhost:7881
   # ───────────────────────────────────────────────────────
   livekit:
-    image: livekit/livekit-server:latest
+    image: livekit/livekit-server:v1.13.11
     container_name: birthhub_livekit
-    command: --dev --bind 0.0.0.0
+    # Sem --dev: as credenciais vêm de LIVEKIT_KEYS (obrigatórias via :?), modo dev só
+    # existe para testes locais sem configuração de chaves.
+    command: --bind 0.0.0.0
     environment:
-      LIVEKIT_KEYS: '${LIVEKIT_API_KEY:-devkey}:${LIVEKIT_API_SECRET:-change-this-livekit-secret-min32}'
+      LIVEKIT_KEYS: '${LIVEKIT_API_KEY:?defina LIVEKIT_API_KEY no .env}:${LIVEKIT_API_SECRET:?defina LIVEKIT_API_SECRET no .env}'
     ports:
       - '7880:7880'
       - '7881:7881'
@@ -324,11 +329,11 @@ services:
   # http://localhost:3005
   # ───────────────────────────────────────────────────────
   chatwoot:
-    image: chatwoot/chatwoot:latest
+    image: chatwoot/chatwoot:v4.20.1
     container_name: birthhub_chatwoot
     command: bundle exec rails s -p 3000 -b 0.0.0.0
     environment:
-      SECRET_KEY_BASE: ${CHATWOOT_SECRET_KEY:-change-this-chatwoot-secret-key-very-long}
+      SECRET_KEY_BASE: ${CHATWOOT_SECRET_KEY:?defina CHATWOOT_SECRET_KEY no .env}
       FRONTEND_URL: http://localhost:3005
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
@@ -356,7 +361,7 @@ services:
   # http://localhost:3003
   # ───────────────────────────────────────────────────────
   uptime-kuma:
-    image: louislam/uptime-kuma:latest
+    image: louislam/uptime-kuma:2.5.12
     container_name: birthhub_uptime_kuma
     ports:
       - '3003:3001'
@@ -376,7 +381,7 @@ services:
   # http://localhost:8090 (perfil: tools, test)
   # ───────────────────────────────────────────────────────
   pocketbase:
-    image: ghcr.io/muchobien/pocketbase:latest
+    image: ghcr.io/muchobien/pocketbase:0.42.3
     container_name: birthhub_pocketbase_test
     profiles: [tools, test]
     ports:
@@ -402,13 +407,13 @@ services:
   # depends_on: condition: service_healthy que viesse a depender dele.
   # ───────────────────────────────────────────────────────
   plane-api:
-    image: makeplane/plane-backend:latest
+    image: makeplane/plane-backend:v1.5.0
     container_name: birthhub_plane_api
     environment:
       DJANGO_SETTINGS_MODULE: plane.settings.production
       DATABASE_URL: postgresql://${POSTGRES_USER:-prospector}:${APP_DB_PASSWORD:-prospector_app_pass}@postgres:5432/plane
       REDIS_URL: redis://:${REDIS_PASSWORD:-prospector_redis_pass}@redis:6379
-      SECRET_KEY: ${PLANE_SECRET_KEY:-change-this-plane-secret-key}
+      SECRET_KEY: ${PLANE_SECRET_KEY:?defina PLANE_SECRET_KEY no .env}
       WEB_URL: http://localhost:3004
     ports:
       - '8091:8000'
@@ -422,7 +427,7 @@ services:
     restart: unless-stopped
 
   plane-frontend:
-    image: makeplane/plane-frontend:latest
+    image: makeplane/plane-frontend:v1.5.0
     container_name: birthhub_plane_frontend
     environment:
       NEXT_PUBLIC_API_BASE_URL: http://localhost:8091
@@ -439,7 +444,7 @@ services:
   # API OpenAI-compativel: http://localhost:8001/v1/audio/transcriptions
   # -------------------------------------------------------
   faster-whisper:
-    image: fedirz/faster-whisper-server:latest-cpu
+    image: fedirz/faster-whisper-server:0.6.0-rc.3-cpu
     container_name: birthhub_faster_whisper
     environment:
       WHISPER_MODEL: Systran/faster-whisper-small

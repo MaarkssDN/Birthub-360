@@ -120,6 +120,20 @@ describe('GET /api/agent/characters/activity', () => {
     const res = await request(app).get('/api/agent/characters/activity');
     expect(res.status).toBe(500);
   });
+
+  it('retorna 503 AUDIT_UNAVAILABLE quando SwarmAuditLog não está provisionado', async () => {
+    const err = Object.assign(new Error('Auditoria do enxame indisponível'), {
+      code: 'AUDIT_UNAVAILABLE',
+    });
+    getSwarmAuditLogsMock.mockRejectedValue(err);
+    const res = await request(app).get('/api/agent/characters/activity');
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({
+      success: false,
+      code: 'AUDIT_UNAVAILABLE',
+      error: 'Auditoria do enxame indisponível',
+    });
+  });
 });
 
 describe('GET /api/agent/characters/concurrency', () => {

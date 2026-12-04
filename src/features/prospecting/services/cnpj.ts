@@ -4,6 +4,16 @@
 // os campos ficam ausentes (undefined). Nenhum valor plausível é inventado para
 // preencher razão social, situação cadastral, CNAE, capital social, endereço,
 // telefone, e-mail ou quadro societário.
+//
+// SSRF (CodeQL js/request-forgery, alertas #173/#174 — ONDA-029-T02): as chamadas
+// externas usam `fetchWithTimeout` com `allowedHosts` fixo por provedor — o padrão
+// do repositório para host hardcoded com path influenciado por input (o CNPJ vem
+// de lead/input do usuário). O host nunca é derivado de entrada; só o path.
+
+import { fetchWithTimeout } from '../../../lib/http.js';
+
+const BRASILAPI_CNPJ_HOST = 'brasilapi.com.br';
+const MINHA_RECEITA_CNPJ_HOST = 'minhareceita.org';
 
 export interface CnpjData {
   cnpj?: string;
@@ -76,20 +86,20 @@ const KNOWN_CARRIERS_CNPJ: Record<string, string> = {
  */
 export async function fetchCnpjPublicData(cnpjInput: string): Promise<CnpjData | null> {
   const cleanCnpj = cnpjInput.replace(/\D/g, '');
-  if (!cleanCnpj || cleanCnpj.length < 14) {
+  // CNPJ tem exatamente 14 dígitos — rejeita qualquer outro tamanho antes de
+  // montar a URL (o path da chamada é o único trecho influenciado por input).
+  if (!/^\d{14}$/.test(cleanCnpj)) {
     return null;
   }
 
   // 1. Tenta BrasilAPI
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
-
-    const response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cleanCnpj}`, {
-      signal: controller.signal,
-      headers: { Accept: 'application/json' },
-    });
-    clearTimeout(timeoutId);
+    const response = await fetchWithTimeout(
+      `https://${BRASILAPI_CNPJ_HOST}/api/cnpj/v1/${cleanCnpj}`,
+      { headers: { Accept: 'application/json' } },
+      4000,
+      [BRASILAPI_CNPJ_HOST],
+    );
 
     if (response.ok) {
       const data = (await response.json()) as any;
@@ -159,14 +169,12 @@ export async function fetchCnpjPublicData(cnpjInput: string): Promise<CnpjData |
 
   // 2. Fallback: Minha Receita API (Open-Source)
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
-
-    const response = await fetch(`https://minhareceita.org/${cleanCnpj}`, {
-      signal: controller.signal,
-      headers: { Accept: 'application/json' },
-    });
-    clearTimeout(timeoutId);
+    const response = await fetchWithTimeout(
+      `https://${MINHA_RECEITA_CNPJ_HOST}/${cleanCnpj}`,
+      { headers: { Accept: 'application/json' } },
+      4000,
+      [MINHA_RECEITA_CNPJ_HOST],
+    );
 
     if (response.ok) {
       const data = (await response.json()) as any;

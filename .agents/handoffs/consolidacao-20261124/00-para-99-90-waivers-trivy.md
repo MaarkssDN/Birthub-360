@@ -1,6 +1,7 @@
 De: 00 — Astra
 Para: 99 — Vito (AppSec), sob coordenação de 90 — Hélio
 Onda: Consolidação DEM-20261123-001 (pós-Onda 3)
+Status: resolvido (revalidado em 2026-11-24 — ver ## Resolução)
 Status: aberto
 Prioridade: bloqueador (vencimento 30/11/2026)
 Bloqueador-ref: AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md §3-4
@@ -42,3 +43,34 @@ Classificação já produzida pelo Agente 99:
 - `package.json` e lockfile exigem aprovação explícita do Agente 00 — propor diff antes de aplicar.
 - Ambiente autorizado: CI ou worktree dedicado; NÃO usar API Docker TCP 2375.
 - Após cada entrega, SHA congelado → parecer Agente 09 → integração em lote pelo 00.
+
+## Resolução (Agente 99 — Vito, 2026-11-24, sob coordenação do Agente 90 — Hélio)
+
+**Premissa do handoff estava desatualizada:** a triagem POS4 do próprio Agente 99, executada em
+2026-11-24 (mesmo dia), já havia validado e podado TODOS os waivers — `.trivyignore.yaml` está com
+`vulnerabilities: []`, `allow-ghsas` vazio em `ci.yml` e `dependency-review.yml`, e
+`docs/security/AUDIT_WAIVERS.md` já reflete "Nenhum waiver ativo". O handoff foi escrito sobre a
+classificação da auditoria de 2026-11-23 (`AUDITORIA_HOTSPOTS_TRIVY_ONDA2_20261123.md`), anterior à
+poda.
+
+**Revalidação executada nesta missão (sem nenhuma renovação):**
+
+- `npm audit --audit-level=high`: **0 achados HIGH/CRITICAL** (apenas 2 moderate de OpenTelemetry,
+  já cobertos pelo débito conhecido em AUDIT_WAIVERS.md).
+- Versões resolvidas nos lockfiles varridos pelo Trivy conferidas contra as faixas vulneráveis:
+  `better-auth@1.7.14` (fix `<1.7.7`), `dompurify@3.4.17` (fix `<=3.4.16`), `nodemailer@10.2.1`
+  (fix `<=10.0.9`), `undici@6.29.1/7.30.1/7.30.2/8.12.3`, `source-map-js@1.2.2` (3 lockfiles),
+  `deepmerge-ts@8.0.2`, `effect@3.22.5`, `@vitest/mocker@4.1.12`, `re2js@2.9.1` (agente-codigo-local),
+  `picomatch@4.0.7` (advisory withdrawn upstream).
+- **Grupo A** (better-auth/dompurify/nodemailer): findings corrigidos por bumps já aplicados — nada a
+  fazer; PRs de bump pedidos no item 2 do handoff são desnecessários.
+- **Grupo B** (build/teste): waivers já removidos; justificativas formais ficam no histórico de
+  AUDIT_WAIVERS.md.
+- **Grupo C** (source-map-js/undici/re2js): confirmados resolvidos nos lockfiles — poda já efetivada.
+- `trivy` CLI não instalado no ambiente; evidência equivalente via `npm audit` + versões resolvidas
+  vs. faixas da GitHub Advisory Database (metodologia documentada na entrada POS4).
+
+**Disposição por grupo:** 0 waivers podados nesta revalidação (já podados na triagem POS4),
+0 mantidos, **0 renovados** — nenhum waiver ativo existe, logo nenhum vencimento em 30/11/2026
+permanece. `AUDIT_WAIVERS.md` recebeu entrada de Histórico datada 2026-11-24 registrando esta
+revalidação. Bloqueador encerrado.

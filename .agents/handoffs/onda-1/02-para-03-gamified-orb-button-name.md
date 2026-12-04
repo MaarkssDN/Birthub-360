@@ -1,7 +1,7 @@
 De: 02 — Produto e UX
 Para: 33 (Célia) — Design System e Componentes Base (numeração do roster atual; antes citado como 03)
 Onda: 1
-Status: aberto
+Status: resolvido — reconciliado 2026-11-28 (T04): `Gamified3DOrb.tsx` em origin/main emite `aria-label` em ambos os modos (`interactive` e não-interativo, ~linhas 192-193) — violação axe `button-name` sanada
 Prioridade: alto
 Bloqueador-ref: A2 do plano `.agents/runs/onda-1-birthub-experience-360-plano.md` (OBRIGATÓRIO: `/app/gamification` com 0 `button-name`)
 Sprint destino: Onda 1

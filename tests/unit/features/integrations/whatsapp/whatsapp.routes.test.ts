@@ -62,6 +62,8 @@ describe('POST /api/whatsapp/send — opt-out gating (CYC-001/onda-18)', () => {
     expect(command).toMatchObject({ type: 'send', number: '11999998888', text: 'Olá' });
     expect(command.context?.skipOptOutCheck).not.toBe(true);
     expect(command).not.toHaveProperty('context.skipOptOutCheck', true);
+    expect(command.context?.enforceBusinessWindow).not.toBe(true);
+    expect(command).not.toHaveProperty('context.enforceBusinessWindow', true);
   });
 
   it('400 quando number/text estão ausentes, sem enfileirar nada', async () => {

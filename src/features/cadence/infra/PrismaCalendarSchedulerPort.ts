@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { env } from '../../../config/env.js';
 import { MailerNotConfiguredError, sendEmail } from '../../../lib/email/mailer.js';
 import { buildMeetingInviteEmail } from '../../../lib/email/meetingInvite.js';
@@ -74,7 +73,12 @@ async function sendInviteBestEffort(
 
 export const prismaCalendarSchedulerPort: CalendarSchedulerPort = {
   async createEvent(draft: CalendarEventDraft) {
-    let googleEventId = `fallback-event-${randomUUID()}`;
+    // ONDA-021 P0-03: antes desta correção, uma falha na chamada ao Google era mascarada por um
+    // `fallback-event-${uuid}` fabricado localmente — o CadenceCalendarEvent ficava com um
+    // "googleEventId" que não existia em provedor nenhum, indistinguível de um evento real para
+    // quem lesse o banco. Agora `null` significa exatamente isso: nenhum evento foi criado no
+    // Google (a coluna já era nullable no schema exatamente para este caso).
+    let googleEventId: string | null = null;
     let meetUrl: string | null = null;
     let iCalUID: string | null = null;
 
@@ -93,9 +97,10 @@ export const prismaCalendarSchedulerPort: CalendarSchedulerPort = {
         '[CYC-004] Evento criado no Google Calendar com sucesso.',
       );
     } catch (error: any) {
+      // googleEventId/meetUrl/iCalUID permanecem null — nenhum ID/link externo é fabricado.
       logger.error(
         { err: error, organizationId: draft.organizationId, leadId: draft.leadId },
-        '[CYC-004] Falha ao criar evento no Google Calendar, usando fallback ID para o banco.',
+        '[CYC-004] Falha ao criar evento no Google Calendar — registro local gravado sem IDs de provedor (googleEventId=null).',
       );
     }
 
@@ -121,14 +126,21 @@ export const prismaCalendarSchedulerPort: CalendarSchedulerPort = {
     });
 
     const organizerEmail = env.SMTP_FROM || env.SMTP_USER;
-    if (organizerEmail) {
+    // ONDA-021 P0-03: o convite ICS/e-mail só sai quando existe um evento REAL no Google
+    // (`googleEventId` devolvido pelo provedor). Sem ele, `iCalUID`/`googleEventId` seriam
+    // fabricados localmente — um .ics com UID inventado faz o calendário do lead criar um
+    // evento "fantasma" que nenhum update/cancelamento futuro conseguirá reconciliar.
+    if (organizerEmail && googleEventId) {
+      // UID estável do convite = iCalUID real do Google (fallback: o próprio googleEventId,
+      // também devolvido pelo provedor) — nunca um valor gerado localmente.
+      const inviteUid = iCalUID ?? googleEventId;
       const inviteContext = { organizationId: draft.organizationId, leadId: draft.leadId };
       await Promise.all(
         draft.attendeeEmails.map((to) =>
           sendInviteBestEffort(
             to,
             {
-              uid: iCalUID || googleEventId,
+              uid: inviteUid,
               title: draft.title,
               notes: '',
               start: draft.start,

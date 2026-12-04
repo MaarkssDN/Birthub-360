@@ -127,6 +127,7 @@ function CharacterCard({
 export function CharacterGalleryView() {
   const [data, setData] = useState<CharactersApiResponse | null>(null);
   const [activity, setActivity] = useState<SwarmAuditLogEntry[]>([]);
+  const [activityError, setActivityError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [layerFilter, setLayerFilter] = useState<CharacterLayer | 'all'>('all');
@@ -153,6 +154,13 @@ export function CharacterGalleryView() {
           data: { logs: SwarmAuditLogEntry[] };
         };
         setActivity(actJson.data?.logs ?? []);
+        setActivityError(null);
+      } else {
+        const errBody = (await actRes.json().catch(() => null)) as { error?: string } | null;
+        setActivity([]);
+        setActivityError(
+          errBody?.error || `Auditoria do enxame indisponível (HTTP ${actRes.status}).`,
+        );
       }
       setLoadError(null);
     } catch (err: any) {
@@ -346,6 +354,23 @@ export function CharacterGalleryView() {
       )}
 
       {/* Atividade recente do enxame */}
+      {activityError && (
+        <section aria-labelledby="recent-activity-error" className="space-y-2">
+          <h2
+            id="recent-activity-error"
+            className="text-lg font-semibold"
+            style={{ color: 'var(--brand)', fontFamily: 'Sora, sans-serif' }}
+          >
+            Atividade recente do enxame
+          </h2>
+          <div
+            role="alert"
+            className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+          >
+            {activityError}
+          </div>
+        </section>
+      )}
       {activity.length > 0 && (
         <section aria-labelledby="recent-activity" className="space-y-3">
           <h2

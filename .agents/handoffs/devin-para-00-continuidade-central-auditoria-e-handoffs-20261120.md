@@ -3,7 +3,7 @@
 - **Origem:** sessão Devin Desktop (continuidade da thread "release-readiness-audit" + evolução da Central)
 - **Responsável:** Devin (sessão interativa)
 - **Data:** 2026-11-20
-- **Status:** Parcial
+- **Status:** Obsoleto (snapshot de sessão encerrada em 2026-11-20) — reconciliado 2026-11-28 (T04): pendências (decisões D-01..D-07, Etapa 0) foram objeto de consolidações posteriores (Genesis 11-22, consolidacao-20261124, ESTADO_ATUAL C-07/C-09)
 
 ## 1. Missão
 

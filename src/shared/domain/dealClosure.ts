@@ -29,14 +29,6 @@ const VALID_TYPES = new Set<DealClosureEventType>([
   'manual_crm_confirmation',
 ]);
 
-/** Marcadores que só existem para o teste provar que texto gerado por modelo nunca passa por aqui — nunca devem aparecer num evento real. */
-const FORBIDDEN_TYPE_MARKERS = new Set([
-  'ai_inferred',
-  'ai_judgment',
-  'model_decision',
-  'assumed_won',
-]);
-
 export interface DealClosureEventInput {
   organizationId: string;
   leadId: string;
@@ -51,9 +43,15 @@ export interface DealClosureEventInput {
  * Único portão que decide se um evento é aceito como fechamento determinístico. `false` significa
  * "não mova o Lead" — o chamador deve tratar isso como rejeição silenciosa segura, nunca como
  * "deu erro, mas prossiga mesmo assim".
+ *
+ * A rejeição de tipos fora da lista fechada — incluindo os marcadores de inferência de modelo
+ * ('ai_inferred', 'ai_judgment', 'model_decision', 'assumed_won'), que nunca devem aparecer num
+ * evento real — é feita por `VALID_TYPES` (whitelist fechada de 3 tipos). Um guard separado para
+ * esses marcadores era redundante: todo tipo proibido já falha em `VALID_TYPES` com o mesmo
+ * resultado observável (`false` / `rejectedReason: 'invalid-type'`). Removido na PEND-131 porque
+ * gerava 6 mutantes Stryker equivalentes (inalcançáveis por teste, por construção).
  */
 export function isDeterministicCloseEvent(event: DealClosureEventInput): boolean {
-  if (FORBIDDEN_TYPE_MARKERS.has(event.type)) return false;
   if (!VALID_TYPES.has(event.type as DealClosureEventType)) return false;
   if (!event.evidenceRef?.trim()) return false;
   if (!event.triggeredBy?.trim()) return false;

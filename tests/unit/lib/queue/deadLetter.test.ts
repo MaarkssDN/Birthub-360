@@ -106,6 +106,33 @@ describe('recordDeadLetter', () => {
     ).resolves.toBeUndefined();
   });
 
+  it('mascara PII (e-mail, telefone, CPF) em strings do payload e no erro', async () => {
+    await recordDeadLetter({
+      queue: 'whatsapp-outbound',
+      jobId: 'job-pii',
+      jobName: 'send',
+      attemptsMade: 3,
+      error: new Error('falha ao enviar para cliente.teste@example.com tel (11) 98765-4321'),
+      data: {
+        phoneE164: '+5511987654321',
+        body: 'Olá, seu CPF é 123.456.789-09',
+        nested: { email: 'contato@empresa.com.br' },
+      },
+    });
+
+    const details = JSON.parse(auditLogCreateMock.mock.calls[0][0].data.details);
+    const serialized = JSON.stringify(details);
+    expect(serialized).not.toContain('cliente.teste@example.com');
+    expect(serialized).not.toContain('11987654321');
+    expect(serialized).not.toContain('123.456.789-09');
+    expect(serialized).not.toContain('contato@empresa.com.br');
+    expect(details.data.phoneE164).toContain('[TELEFONE_OCULTO]');
+    expect(details.data.body).toContain('[CPF_OCULTO]');
+    expect(details.data.nested.email).toContain('[EMAIL_OCULTO]');
+    expect(details.lastError).toContain('[EMAIL_OCULTO]');
+    expect(details.lastError).toContain('[TELEFONE_OCULTO]');
+  });
+
   it('redige chaves sensíveis dentro do payload do job', async () => {
     await recordDeadLetter({
       queue: 'enrichment-queue',
