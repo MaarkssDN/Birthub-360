@@ -17,6 +17,12 @@ import {
   crmEntityTypeFromOwnerTypeId,
   resolveCrmEnrichment,
 } from './dailyPlanEnrichment.service.js';
+import {
+  assertDailyPlanItemAccess,
+  assertTimelineEntityType,
+  type DailyPlanUserContext,
+} from './dailyPlanAuthz.js';
+import { channelFromActivityTypeId, deriveTacticalGuidance } from './dailyPlanGuidance.js';
 import { getBitrixUsers } from './deals.js';
 import { resolveOwnBitrixUserId } from './userMapping.js';
 
@@ -25,74 +31,6 @@ export type {
   DailyPlanItemOrigin,
   UserDailyPlanSummary,
 } from '../../../../shared/contracts/dailyPlan.contract.js';
-
-function deriveTacticalGuidance(
-  channel: DailyPlanItemChannel,
-  title: string,
-  contactName?: string,
-  companyName?: string,
-): { recommendedAction: string; scriptOrPrompt?: string; suggestedHook?: string } {
-  const target = contactName
-    ? `${contactName}${companyName ? ` (${companyName})` : ''}`
-    : companyName || 'decisor';
-
-  switch (channel) {
-    case 'CALL':
-      return {
-        recommendedAction: `Realizar ligação de qualificação/avanço com ${target}. Confirmar cenário de frota e dor principal.`,
-        scriptOrPrompt: `Olá ${contactName || 'tudo bem'}! Aqui é da Birth Hub 360. Estou retornando nosso contato sobre a visibilidade e controle de frota da sua operação. Como estão as operações hoje?`,
-        suggestedHook: 'Enfatizar redução de custos, rastreamento inteligente e suporte ágil 24/7.',
-      };
-    case 'WHATSAPP':
-      return {
-        recommendedAction: `Enviar mensagem personalizada de acompanhamento para ${target} pelo WhatsApp.`,
-        scriptOrPrompt: `Olá ${contactName || 'tudo bem'}! Passando para checar se você conseguiu ver a apresentação que conversamos. Tem 5 minutos hoje para alinharmos?`,
-        suggestedHook: 'Mensagem curta e com CTA direto para confirmação de horário.',
-      };
-    case 'MEETING':
-      return {
-        recommendedAction: `Reunião agendada com ${target}. Entrar no Meet 5 minutos antes e revisar histórico.`,
-        scriptOrPrompt: `Apresentar caso prático do setor de transporte/logística, reforçando ROI e implementação rápida.`,
-        suggestedHook: 'Travar próximos passos com data e responsável antes do fim da reunião.',
-      };
-    case 'EMAIL':
-      return {
-        recommendedAction: `Envio de proposta ou formalização de próximos passos para ${target}.`,
-        scriptOrPrompt: `Prezado(a) ${contactName || ''}, conforme combinamos, segue o resumo dos pontos alinhados e nossa proposta customizada.`,
-        suggestedHook: 'Anexar valores claros e link direto para agendamento de dúvidas.',
-      };
-    default:
-      return {
-        recommendedAction:
-          contactName || companyName
-            ? `Executar a tarefa "${title}" para ${target} e documentar o resultado nas observações para manter o histórico no Bitrix.`
-            : `Executar a tarefa "${title}" e documentar o resultado nas observações para manter o histórico no Bitrix.`,
-        scriptOrPrompt: 'Registrar evidência clara e atualizar status do lead.',
-        suggestedHook: 'Concluir dentro do prazo para manter SLA operacional verde.',
-      };
-  }
-}
-
-/**
- * `TYPE_ID` de `crm.activity.list` (`crm.enum.activitytype`, método legado mas ainda documentado
- * e funcional — os valores do enum padrão do Bitrix24 não são customizáveis por portal, só é
- * possível registrar tipos adicionais acima de 6 via `crm.activity.type.add`):
- * 1 = Reunião, 2 = Ligação, 3 = Tarefa, 4 = E-mail, 5 = Ação, 6 = Ação do usuário. Sem heurística
- * de texto no assunto (não existe tipo "WhatsApp" nativo no Bitrix24) — tipo 5/6/desconhecido cai
- * no default Ligação, o mesmo que o Bitrix mostra como ícone genérico para esses casos raros.
- */
-function channelFromActivityTypeId(typeId?: string | number): DailyPlanItemChannel {
-  switch (String(typeId ?? '')) {
-    case '1':
-      return 'MEETING';
-    case '3':
-      return 'TASK';
-    case '4':
-      return 'EMAIL';
-    default:
-      return 'CALL';
-  }
-}
 
 interface BitrixTaskRaw {
   ID: string | number;
@@ -185,6 +123,16 @@ export async function resolvePlanConnection(
   organizationId: string,
 ): Promise<{ id: string } | null> {
   const connections = await listBitrixConnections(organizationId);
+  // PEND-170 (fail-closed): antes pegava `connections[0]` — o portal mais antigo — e o Plano
+  // Diário lia/escrevia tasks nesse portal mesmo quando a organização tinha vários. Sem
+  // `connectionId` no contexto do plano, múltiplas conexões tornam o destino ambíguo: recusa
+  // explícita em vez de sincronizar com o portal errado.
+  if (connections.length > 1) {
+    throw new AppError(
+      'Esta organização tem mais de uma conexão Bitrix24 — o Plano Diário não consegue escolher o portal automaticamente. Desconecte as conexões excedentes ou aguarde a seleção de conexão por funcionalidade.',
+      409,
+    );
+  }
   return connections[0] ?? null;
 }
 
@@ -650,7 +598,7 @@ const DAILY_PLAN_ITEM_PREFIX: Record<DailyPlanItemOrigin, string> = {
  * `bitrix_lead_9` enviado como `BITRIX_TASK` não pode virar "task 9" (o strip antigo removia
  * qualquer prefixo conhecido, o que era uma porta de IDOR entre tipos de entidade).
  */
-function normalizeDailyPlanItemId(itemType: DailyPlanItemOrigin, itemId: string): string {
+export function normalizeDailyPlanItemId(itemType: DailyPlanItemOrigin, itemId: string): string {
   const trimmed = itemId.trim();
   const expected = DAILY_PLAN_ITEM_PREFIX[itemType];
   if (expected && trimmed.startsWith(expected)) return trimmed.slice(expected.length);
@@ -839,7 +787,7 @@ export async function completeDailyPlanItem(
  */
 export async function addDailyPlanItemNote(
   organizationId: string,
-  _userId: string,
+  user: DailyPlanUserContext,
   itemType: DailyPlanItemOrigin,
   itemId: string,
   noteText: string,
@@ -850,12 +798,21 @@ export async function addDailyPlanItemNote(
   entityId?: string,
 ): Promise<{ success: boolean; message: string }> {
   if (!noteText.trim()) throw new AppError('A observação não pode ser vazia.', 400);
+  // entityType/entityId vêm do cliente e vão direto para crm.timeline.comment.* — allowlist
+  // impede postar comentário em entidade arbitrária do portal (ver dailyPlanAuthz.ts).
+  assertTimelineEntityType(entityType);
+  const rawId = normalizeDailyPlanItemId(itemType, itemId);
 
   const connection = await resolvePlanConnection(organizationId);
 
   if (itemType === 'LOCAL_ACTIVITY') {
-    const rawId = itemId.replace(/^local_/, '');
-    const act = await prisma.activity.findUnique({ where: { id: rawId, organizationId } });
+    // Mesmo critério estrito do POS4 em completeDailyPlanItem: a atividade só existe no plano
+    // de quem é `owner` — anotar atividade de colega do mesmo tenant é negado aqui (404, sem
+    // vazar existência), não só no update.
+    const act = await prisma.activity.findFirst({
+      where: { id: rawId, organizationId, owner: user.id },
+      select: { id: true, observations: true },
+    });
     if (!act) throw new AppError('Atividade local não encontrada.', 404);
 
     const updatedObs = act.observations
@@ -874,7 +831,11 @@ export async function addDailyPlanItemNote(
   }
 
   const webhookUrl = await getConnectionWebhookUrl(organizationId, connection.id);
-  const rawId = itemId.replace(/^(bitrix_task_|bitrix_act_|bitrix_lead_)/, '');
+
+  // Mesma autorização do complete (IDOR intra-portal — ver dailyPlanAuthz.ts): nota/comentário
+  // também é mutação, e itemId é enumerável. ADMIN/GESTOR passa direto; demais papéis precisam
+  // ser responsável/criador do item no Bitrix.
+  await assertDailyPlanItemAccess(organizationId, connection.id, webhookUrl, user, itemType, rawId);
 
   if (itemType === 'BITRIX_TASK') {
     await callBitrix(webhookUrl, 'task.commentitem.add', {
@@ -888,10 +849,15 @@ export async function addDailyPlanItemNote(
   }
 
   if (itemType === 'BITRIX_ACTIVITY' || itemType === 'BITRIX_LEAD') {
+    // BITRIX_LEAD: o item É o próprio lead — o comentário vai sempre para a timeline dele
+    // (entityType/entityId do cliente são ignorados nesse caso; sem isso, um item autorizado
+    // ainda poderia desviar o comentário para outra entidade do portal).
+    const finalEntityType = itemType === 'BITRIX_LEAD' ? 'lead' : entityType || 'lead';
+    const finalEntityId = itemType === 'BITRIX_LEAD' ? rawId : entityId || rawId;
     await callBitrix(webhookUrl, 'crm.timeline.comment.add', {
       fields: {
-        ENTITY_ID: entityId || rawId,
-        ENTITY_TYPE: entityType || 'lead',
+        ENTITY_ID: finalEntityId,
+        ENTITY_TYPE: finalEntityType,
         COMMENT: noteText,
       },
     });
@@ -923,6 +889,15 @@ export async function createDailyPlanActivity(
   const connection = await resolvePlanConnection(organizationId);
 
   if (input.leadId) {
+    // Tenancy: o leadId vem do body do cliente — sem este filtro, uma Activity podia ser criada
+    // apontando para Lead de OUTRA organização e o plano (`fetchUserDailyPlan` inclui
+    // act.lead.contact/company) vazaria nome/telefone/e-mail do lead alheio na UI.
+    const lead = await prisma.lead.findFirst({
+      where: { id: input.leadId, organizationId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!lead) throw new AppError('Lead não encontrado nesta organização.', 404);
+
     const actType =
       input.channel === 'MEETING'
         ? 'Reuniao'

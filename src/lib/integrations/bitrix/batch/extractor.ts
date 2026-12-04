@@ -5,6 +5,10 @@
  *
  * Cargas em lote que terminam com contagem inferior à esperada são marcadas com status INCOMPLETE
  * e disparam alerta crítico para impedir que o pipeline processe uma base incompleta/truncada.
+ *
+ * @deprecated ONDA-034 (T04): implementação paralela órfã — zero callers de produção.
+ * O caminho canônico de extração batch Bitrix24 vive em
+ * `src/features/integrations/bitrix/service/extraction*.ts`. Não adicionar novos usos.
  */
 
 import { logger } from '../../../logger.js';

@@ -50,9 +50,6 @@ function extractSignificantDigits(phone: string | null | undefined): string | nu
 }
 
 /**
- * Cancela jobs pendentes/agendados em uma fila BullMQ que casem com o sujeito que solicitou opt-out.
- */
-/**
  * Estados BullMQ em que um job ainda NÃO foi executado e pode ser suprimido. Cobre todos os
  * estados pendentes do BullMQ v6: 'waiting', 'delayed' (backoff/retry agendado), 'prioritized'
  * (jobs com priority) e 'waiting-children' (jobs bloqueados por filho). Omitir 'prioritized' ou
@@ -68,12 +65,17 @@ function asNonEmptyString(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+/**
+ * Cancela jobs pendentes/agendados em uma ou mais filas BullMQ que casem com o sujeito que
+ * solicitou opt-out. `queueInstance` aceita uma fila, um array de filas (purga agregada —
+ * ONDA-022/P1-01b, PEND-116) ou `null`/`undefined` (filas desabilitadas — WARN + vazio).
+ */
 export async function cancelPendingJobsForOptOut(
   params: CancelPendingJobsParams,
   // `null` explícito é aceito (e tratado com WARN + purga vazia abaixo): callers como
   // `recordOptOutAndPurgePendingJobs` repassam filas que podem estar desabilitadas
   // (`whatsappCommandQueue` é `null` quando ENABLE_QUEUES=false).
-  queueInstance: Queue<any> | null = whatsappCommandQueue as Queue<any>,
+  queueInstance: Queue<any> | Queue<any>[] | null | undefined = whatsappCommandQueue as Queue<any>,
 ): Promise<CancelJobsResult> {
   const { organizationId, leadId, phoneE164, email } = params;
   const targetPhoneSuffix = extractSignificantDigits(phoneE164);
@@ -94,96 +96,100 @@ export async function cancelPendingJobsForOptOut(
   }
 
   const cancelledJobIds: string[] = [];
+  const queues = Array.isArray(queueInstance) ? queueInstance : [queueInstance];
 
-  // A fila pode estar nula quando queues estão desabilitadas (ENABLE_QUEUES=false) ou em
-  // contextos de teste — nesse caso não há nada a purgar, mas o registro do opt-out (feito por
-  // recordOptOutAndPurgePendingJobs) continua válido e os gates de envio por canal seguem
-  // bloqueando. Retornar vazio aqui é correto; logar como erro seria falso alarme.
-  if (!queueInstance || typeof queueInstance.getJobs !== 'function') {
-    logger.warn(
-      { organizationId, queueName: queueInstance?.name ?? null },
-      'Opt-Out Real: fila BullMQ indisponível/nula — purga de jobs pendentes ignorada (opt-out permanece registrado).',
-    );
-    return { cancelledJobsCount: 0, jobIds: [] };
-  }
+  for (const queue of queues) {
+    // A fila pode estar nula quando queues estão desabilitadas (ENABLE_QUEUES=false) ou em
+    // contextos de teste — nesse caso não há nada a purgar, mas o registro do opt-out (feito por
+    // recordOptOutAndPurgePendingJobs) continua válido e os gates de envio por canal seguem
+    // bloqueando. Retornar vazio aqui é correto; logar como erro seria falso alarme.
+    if (!queue || typeof queue.getJobs !== 'function') {
+      logger.warn(
+        { organizationId, queueName: queue?.name ?? null },
+        'Opt-Out Real: fila BullMQ indisponível/nula — purga de jobs pendentes ignorada (opt-out permanece registrado).',
+      );
+      continue;
+    }
 
-  try {
-    // Buscar jobs em TODOS os estados ainda não executados (ver PENDING_JOB_STATES).
-    const pendingJobs = await queueInstance.getJobs(PENDING_JOB_STATES);
+    try {
+      // Buscar jobs em TODOS os estados ainda não executados (ver PENDING_JOB_STATES).
+      const pendingJobs = await queue.getJobs(PENDING_JOB_STATES);
 
-    for (const job of pendingJobs) {
-      // Isolamento por job: um remove() que falha (ex.: job transitou para 'active' entre o
-      // getJobs e o remove — race real de revogação) ou um payload malformado NÃO pode abortar
-      // a purga dos jobs restantes que também casam com o opt-out.
-      try {
-        const data = job.data as Partial<WhatsAppCommand> & {
-          organizationId?: string;
-          leadId?: string;
-          email?: string;
-          number?: string;
-          context?: { leadId?: string | null; email?: string | null };
-        };
+      for (const job of pendingJobs) {
+        // Isolamento por job: um remove() que falha (ex.: job transitou para 'active' entre o
+        // getJobs e o remove — race real de revogação) ou um payload malformado NÃO pode abortar
+        // a purga dos jobs restantes que também casam com o opt-out.
+        try {
+          const data = job.data as Partial<WhatsAppCommand> & {
+            organizationId?: string;
+            leadId?: string;
+            email?: string;
+            number?: string;
+            context?: { leadId?: string | null; email?: string | null };
+          };
 
-        if (data.organizationId !== organizationId) {
-          continue;
-        }
+          if (data.organizationId !== organizationId) {
+            continue;
+          }
 
-        let matches = false;
+          let matches = false;
 
-        // 1. Casamento por Lead ID
-        const jobLeadId = asNonEmptyString(data.leadId) ?? asNonEmptyString(data.context?.leadId);
-        if (leadId && jobLeadId && jobLeadId === leadId) {
-          matches = true;
-        }
+          // 1. Casamento por Lead ID
+          const jobLeadId = asNonEmptyString(data.leadId) ?? asNonEmptyString(data.context?.leadId);
+          if (leadId && jobLeadId && jobLeadId === leadId) {
+            matches = true;
+          }
 
-        // 2. Casamento por Telefone
-        if (!matches) {
-          const jobNumber = asNonEmptyString(data.number);
-          if (targetPhoneSuffix && jobNumber) {
-            const jobPhoneSuffix = extractSignificantDigits(jobNumber);
-            if (jobPhoneSuffix && jobPhoneSuffix === targetPhoneSuffix) {
+          // 2. Casamento por Telefone
+          if (!matches) {
+            const jobNumber = asNonEmptyString(data.number);
+            if (targetPhoneSuffix && jobNumber) {
+              const jobPhoneSuffix = extractSignificantDigits(jobNumber);
+              if (jobPhoneSuffix && jobPhoneSuffix === targetPhoneSuffix) {
+                matches = true;
+              }
+            }
+          }
+
+          // 3. Casamento por E-mail
+          if (!matches && targetEmail) {
+            const rawJobEmail =
+              asNonEmptyString(data.email) ?? asNonEmptyString(data.context?.email);
+            const jobEmail = rawJobEmail ? rawJobEmail.toLowerCase() : null;
+            if (jobEmail && jobEmail === targetEmail) {
               matches = true;
             }
           }
-        }
 
-        // 3. Casamento por E-mail
-        if (!matches && targetEmail) {
-          const rawJobEmail = asNonEmptyString(data.email) ?? asNonEmptyString(data.context?.email);
-          const jobEmail = rawJobEmail ? rawJobEmail.toLowerCase() : null;
-          if (jobEmail && jobEmail === targetEmail) {
-            matches = true;
+          if (matches) {
+            await job.remove();
+            cancelledJobIds.push(job.id ?? 'unknown');
+            logger.info(
+              {
+                organizationId,
+                jobId: job.id,
+                queueName: queue.name,
+                matchedBy: leadId ? 'leadId' : targetPhoneSuffix ? 'phone' : 'email',
+              },
+              'Opt-Out Real: job agendado/pendente cancelado e removido imediatamente da fila BullMQ.',
+            );
           }
-        }
-
-        if (matches) {
-          await job.remove();
-          cancelledJobIds.push(job.id ?? 'unknown');
-          logger.info(
-            {
-              organizationId,
-              jobId: job.id,
-              queueName: queueInstance.name,
-              matchedBy: leadId ? 'leadId' : targetPhoneSuffix ? 'phone' : 'email',
-            },
-            'Opt-Out Real: job agendado/pendente cancelado e removido imediatamente da fila BullMQ.',
+        } catch (jobErr) {
+          // Job que falhou no remove (provavelmente já ativo) ou payload ilegível: registra e
+          // segue para o próximo — a supressão residual fica a cargo do gate de envio por canal
+          // (isOptedOut/checkOptOutStatus), que consulta o registro de opt-out no momento do envio.
+          logger.error(
+            { err: jobErr, organizationId, jobId: job.id, queueName: queue.name },
+            'Opt-Out Real: falha ao remover um job pendente — continuando varredura dos demais.',
           );
         }
-      } catch (jobErr) {
-        // Job que falhou no remove (provavelmente já ativo) ou payload ilegível: registra e
-        // segue para o próximo — a supressão residual fica a cargo do gate de envio por canal
-        // (isOptedOut/checkOptOutStatus), que consulta o registro de opt-out no momento do envio.
-        logger.error(
-          { err: jobErr, organizationId, jobId: job.id, queueName: queueInstance.name },
-          'Opt-Out Real: falha ao remover um job pendente — continuando varredura dos demais.',
-        );
       }
+    } catch (err) {
+      logger.error(
+        { err, organizationId, queueName: queue?.name },
+        'Opt-Out Real: erro ao cancelar jobs pendentes na fila BullMQ.',
+      );
     }
-  } catch (err) {
-    logger.error(
-      { err, organizationId, queueName: queueInstance?.name },
-      'Opt-Out Real: erro ao cancelar jobs pendentes na fila BullMQ.',
-    );
   }
 
   return {

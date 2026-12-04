@@ -32,11 +32,15 @@ vi.mock('../../../../lib/logger.js', () => ({
 
 // Handoff 16→00 (onda-3): produtores do outbox devem passar idempotencyKey estável — estes
 // testes fixam as chaves wa-message:{waMessageId} / wa-engagement:{waMessageId}.
-const { publishMock } = vi.hoisted(() => ({
+const { publishMock, recordOptOutMock } = vi.hoisted(() => ({
   publishMock: vi.fn().mockResolvedValue(undefined),
+  recordOptOutMock: vi.fn().mockResolvedValue({ id: 'opt-1' }),
 }));
 vi.mock('../../../../lib/queue/domainEventMesh.service.js', () => ({
   domainEventMesh: { publish: publishMock },
+}));
+vi.mock('../../../cadence/application/optOutService.js', () => ({
+  recordOptOut: recordOptOutMock,
 }));
 
 // Fila real do opt-out (`cancelPendingJobsForOptOut`, Agente 69) varre `whatsappCommandQueue`.

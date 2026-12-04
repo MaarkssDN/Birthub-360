@@ -102,7 +102,10 @@ export async function signUp(
   );
   await page.getByRole('button', { name: /^Entrar na Plataforma$/ }).click();
   const signinResponse = await signinResponsePromise;
-  expect(signinResponse.ok(), 'Login com senha real deve ser confirmado pelo servidor').toBe(true);
+  expect(
+    signinResponse.ok(),
+    `Login com senha real deve ser confirmado pelo servidor (HTTP ${signinResponse.status()})`,
+  ).toBe(true);
   const signinData = await signinResponse.json().catch(() => null);
   if (signinData) {
     expect(signinData.user?.email).toBe(email);

@@ -7,11 +7,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const findFirst = vi.fn();
+const findMany = vi.fn();
 const update = vi.fn();
 vi.mock('../../../../../src/lib/prisma.js', () => ({
   prisma: {
     aIPendingAction: {
       findFirst: (...args: unknown[]) => findFirst(...args),
+      findMany: (...args: unknown[]) => findMany(...args),
       update: (...args: unknown[]) => update(...args),
     },
   },
@@ -22,8 +24,12 @@ vi.mock('../../../../../src/features/intelligence/services/aiPendingAction.servi
   executeAndRecord: (...args: unknown[]) => executeAndRecord(...args),
 }));
 
-const { approvePendingAction, discardPendingAction } =
-  await import('../../../../../src/features/intelligence/services/pending-actions.service.js');
+const {
+  approvePendingAction,
+  discardPendingAction,
+  listFailedApprovedActions,
+  retryPendingAction,
+} = await import('../../../../../src/features/intelligence/services/pending-actions.service.js');
 const { prisma } = await import('../../../../../src/lib/prisma.js');
 
 afterEach(() => {
@@ -77,5 +83,40 @@ describe('discardPendingAction', () => {
 
     expect(result).toBe(false);
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe('listFailedApprovedActions & retryPendingAction (IA-07)', () => {
+  it('lista apenas ações aprovadas e não executadas do tenant', async () => {
+    findMany.mockResolvedValue([{ id: 'failed-1', approved: true, executed: false }]);
+
+    const rows = await listFailedApprovedActions(prisma, 'org-1');
+
+    expect(rows).toHaveLength(1);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-1', approved: true, executed: false, discardedAt: null },
+      }),
+    );
+  });
+
+  it('reexecuta ação aprovada com falha prévia via executeAndRecord', async () => {
+    const failedAction = { id: 'failed-1', organizationId: 'org-1', approved: true, executed: false };
+    findFirst.mockResolvedValue(failedAction);
+    executeAndRecord.mockResolvedValue({ sent: true });
+
+    const result = await retryPendingAction(prisma, 'org-1', 'failed-1');
+
+    expect(executeAndRecord).toHaveBeenCalledWith(failedAction);
+    expect(result?.execution).toEqual({ sent: true });
+  });
+
+  it('retorna null no retry quando a ação não é elegível ou não pertence ao tenant', async () => {
+    findFirst.mockResolvedValue(null);
+
+    const result = await retryPendingAction(prisma, 'org-1', 'not-found');
+
+    expect(result).toBeNull();
+    expect(executeAndRecord).not.toHaveBeenCalled();
   });
 });

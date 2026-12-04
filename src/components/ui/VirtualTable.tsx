@@ -87,7 +87,14 @@ export function VirtualTable<T>({
   }
 
   return (
-    <div className={`flex flex-col ${className}`} style={{ height }}>
+    // biome-ignore lint/a11y/useSemanticElements: tabela virtualizada com divs posicionadas
+    <div
+      className={`flex flex-col ${className}`}
+      style={{ height }}
+      role="table"
+      aria-label="Tabela de dados"
+      aria-rowcount={rowCount + 1}
+    >
       {/* Cabeçalho fixo (não virtualizado) — cabeçalho não é navegável por teclado (esta tabela
           não implementa grid ARIA completa com roving tabindex) — débito rastreado, não
           corrigido aqui para não expandir o escopo desta correção de CI. Também não pode usar
@@ -98,7 +105,7 @@ export function VirtualTable<T>({
       <div
         className="sticky top-0 z-10 flex shrink-0 border-b border-line bg-surface/90 backdrop-blur-sm table-sticky-header immobile-element"
         role="row"
-        aria-rowindex={0}
+        aria-rowindex={1}
       >
         {columns.map((col) => (
           // Mesmo débito do cabeçalho acima (não focável por teclado e não pode usar <th> real).
@@ -130,7 +137,10 @@ export function VirtualTable<T>({
         aria-label="Tabela de dados"
       >
         {/* Spacer total — mantém o scroll bar proporcional */}
-        <div style={{ height: totalHeight, width: '100%', position: 'relative' }}>
+        <div
+          role="presentation"
+          style={{ height: totalHeight, width: '100%', position: 'relative' }}
+        >
           {items.map((virtualRow) => {
             const isLoading = loading;
             const row = isLoading ? null : data[virtualRow.index];
@@ -142,7 +152,7 @@ export function VirtualTable<T>({
               <div
                 key={row !== null ? getRowKey(row, virtualRow.index) : virtualRow.key}
                 role="row"
-                aria-rowindex={virtualRow.index + 1}
+                aria-rowindex={virtualRow.index + 2}
                 style={{
                   position: 'absolute',
                   top: 0,

@@ -1,7 +1,7 @@
 Auditor (Agente 09): Silas (Agente 09 — Auditor Independente e Gate Final)
 Runtime da Auditoria (Devin/Claude/etc): Devin (Cognition) — subagente independente do autor
 Agente Avaliado (ID): 67 — Teca (Templates e Sanitização de Mensagens, Squad 60)
-Runtime do Avaliado: não informado no run doc; commit author `MaarkssDN <marcelinhomarkss@gmail.com>`
+Runtime do Avaliado: não informado no run doc; commit author `MaarkssDN <marcelo@birthub360.online>`
 Onda/Branch: DEM-20261123-001 / estrutura de Squads — `agente/67-templates-pii-s60` (worktree `squads/squad-60/wt-67`, base `integracao/onda-3-dem20261123` = `5422d99c3e`)
 Hash/Commit Auditado: `047de6f4cae431c2f0f992be6d6184f19b080bf6` (código) — HEAD da branch `0fd493d93fbfbabe21095aba217e8c6e1a460f5c` (run doc r2). **Qualquer alteração pós estes hashes invalida o review.**
 Revisão anterior: `.agents/reviews/squad-60-67-teca-templates-pii-20261124.md` — REPROVADO em `adae9741f1` (ACH-01, ACH-02).

@@ -25,6 +25,7 @@
 De: 08 — QA e Release
 Para: 08A — Operações Git e Deploy AWS / 00 — Coordenador
 Onda: saneamento-handoffs-20261117
+Status: resolvido — reconciliado 2026-11-28 (T04): objeto de aprovação (`api-schema-fuzz.yml` consolidado) executou pipeline completo em 2026-11-22 (workflow_dispatch, `operations.tested=571`); findings reais derivados foram encaminhados via `00-para-21-22-triagem-schemathesis-571-findings.md`
 Status: aberto
 Prioridade: normal
 Bloqueador-ref: MEL-39

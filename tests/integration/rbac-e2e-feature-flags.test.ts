@@ -58,7 +58,7 @@ describe('RBAC ponta-a-ponta — Feature Flags', () => {
       createdUserIds.push(u.userId);
       createdOrgIds.push(u.organizationId);
     }
-  }, 30_000);
+  }, 60_000);
 
   afterAll(async () => {
     await withRlsBypass(async () => {

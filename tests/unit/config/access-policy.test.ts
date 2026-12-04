@@ -6,7 +6,7 @@ import {
 
 describe('access policy', () => {
   it('autoriza qualquer e-mail com formato válido, de qualquer empresa (sem allowlist de domínio)', () => {
-    expect(isAuthorizedLoginEmail(' MARCELO.NASCIMENTO@BIRTHHUB360.COM.BR ')).toBe(true);
+    expect(isAuthorizedLoginEmail(' ADMIN@DEMO.BIRTHUB360.ONLINE ')).toBe(true);
     expect(isAuthorizedLoginEmail('novo.usuario@birthhub360.com.br')).toBe(true);
     expect(isAuthorizedLoginEmail('operador@birthhub360.com.br')).toBe(true);
     // O ICP da plataforma é "qualquer empresa com área comercial" (ver
@@ -25,6 +25,6 @@ describe('access policy', () => {
   });
 
   it('normalizes whitespace and letter casing', () => {
-    expect(normalizeLoginEmail(' Joao.Reis@Birthhub360.com.br ')).toBe('joao.reis@birthhub360.com.br');
+    expect(normalizeLoginEmail(' Sdr@Demo.Birthub360.online ')).toBe('sdr@demo.birthub360.online');
   });
 });

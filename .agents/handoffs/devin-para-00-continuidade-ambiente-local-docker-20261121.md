@@ -6,7 +6,7 @@
 
 **Data:** 2026-11-21
 
-**Status:** Bloqueado (ambiente Docker parado; correções de compose regrediram na working tree)
+**Status:** Obsoleto (snapshot de sessão encerrada em 2026-11-21) — reconciliado 2026-11-28 (T04): bloqueio de Docker/ambiente tratado em rodadas posteriores (auditoria-saneamento-local-20261124); estado vigente em `.agents/ESTADO_ATUAL.md`
 
 ### 1. Missão
 

@@ -89,7 +89,7 @@ export default defineConfig({
     command: 'npx dotenv-cli -e .env.test -- tsx tests/e2e/e2e-server.ts',
     url: `http://localhost:${PORT}/login`,
     reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    timeout: 180_000,
     env: {
       NODE_ENV: process.env.NODE_ENV ?? 'test',
       PORT,

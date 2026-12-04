@@ -4,6 +4,7 @@
 - Para: 00 — Coordenador
 - Cc: 34 — Ari (Acessibilidade), 30 — Produto/UX (dono formal de `src/components/layout/**`)
 - Onda: 3
+- Status: resolvido — reconciliado 2026-11-28 (T04): SkipLink renderizado no MainLayout e mergeado em origin/main (`src/components/layout/MainLayout.tsx` importa `../a11y`, `id="main-content"` presente; pareceres Silas APROVADO slot31 `8865247c7` e slot34 `27924c7cf`)
 - Status: aberto
 - Prioridade: alto
 - Bloqueador-ref: handoff `34-para-30-skiplink-adocao-layout.md` (branch `agente/34-accessibility-onda3`)

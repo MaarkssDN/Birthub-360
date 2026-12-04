@@ -4,8 +4,8 @@ import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
-import { connection } from '../../../lib/queue/redis.js';
 import { SCHEDULER_SCAN_DEFAULTS } from '../../../lib/queue/queueDefaults.js';
+import { connection } from '../../../lib/queue/redis.js';
 import { sendWhatsAppMessage } from '../../integrations/whatsapp/whatsapp.service.js';
 
 export const FOLLOWUP_QUEUE_NAME = 'whatsapp-followup-queue';
@@ -67,6 +67,16 @@ export async function runDailyFollowUpScan(): Promise<{ eligible: number; sentCo
           phone,
           `Olá! Tudo bem? Estou passando para dar continuidade ao nosso contato de alguns dias atrás. Faz sentido falarmos sobre a proposta essa semana?`,
           ['Sim, tenho interesse', 'Agora não'],
+          {
+            leadId: lead.id,
+            // PEND-135: follow-up diário é envio proativo/automatizado — exige consentimento
+            // opt-in do titular (Contact.customFields.whatsappOptIn), fail-closed sem ele.
+            requireOptInConsent: true,
+            // ONDA-022/P1-01b: follow-up automático respeita a janela comercial do destinatário
+            // (o cron das 09h é horário do SERVIDOR — sem esta trava um lead no Acre (UTC-5)
+            // receberia a mensagem às ~6h locais).
+            enforceBusinessWindow: true,
+          },
         );
 
         await prisma.lead.update({
@@ -128,12 +138,12 @@ export async function scheduleFollowUpJobs() {
   });
   registerQueueForMetrics(FOLLOWUP_QUEUE_NAME, queue);
 
-  // Roda todo dia as 09:00.
-  // BullMQ v6 removeu `repeat` de `Queue.add` (viraria um job avulso, nunca mais se repete) —
-  // agendamento recorrente agora exige `upsertJobScheduler`, idempotente pelo id abaixo.
+  // Roda todo dia às 09:00 no fuso de Brasília — sem `tz` o pattern usa o fuso do processo
+  // (geralmente UTC em container), o que dispararia às ~6h em SP e bloquearia TODOS os envios
+  // na trava de janela do destinatário (ONDA-022/P1-01b).
   await queue.upsertJobScheduler(
     'daily-followups',
-    { pattern: '0 9 * * *' },
+    { pattern: '0 9 * * *', tz: 'America/Sao_Paulo' },
     {
       name: 'daily-followups',
       data: {},

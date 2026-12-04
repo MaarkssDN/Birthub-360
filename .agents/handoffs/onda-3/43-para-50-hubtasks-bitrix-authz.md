@@ -1,6 +1,7 @@
 De: 43 — Amon (Prospecção Outbound e Lead Scoring)
 Para: 50 — Integrações e Bitrix ( Squad 50; handler provável: 51–54 )
 Onda: 3
+Status: resolvido — reconciliado 2026-11-28 (T04): executado pelo Agente 50 em `hubTasks.service.ts`/`hubTasks.routes.ts` (commit `5a1e85605`); parecer Silas APROVADO `.agents/reviews/onda-3/parecer-50-hubtasks-authz-5a1e85605.md`
 Status: aberto
 Prioridade: alto
 Bloqueador-ref: ONDA3-43-PROSPECTING-AUTHZ

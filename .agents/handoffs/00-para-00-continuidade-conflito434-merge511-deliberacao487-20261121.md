@@ -6,7 +6,7 @@
 
 **Data:** 2026-11-21
 
-**Status:** Parcial
+**Status:** Obsoleto (snapshot de coordenação de 2026-11-21) — reconciliado 2026-11-28 (T04): deliberação 487 e merges citados foram superados pelas integrações Onda 3 promovidas a origin/main; estado vigente em `.agents/ESTADO_ATUAL.md`
 
 ---
 

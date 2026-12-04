@@ -16,19 +16,33 @@ const DUCKDUCKGO_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0';
 
 /**
- * Busca um CNPJ na web pelo nome da empresa (útil quando o usuário só digitou o nome) — via
- * scraping do HTML de busca do DuckDuckGo (sem chave/API oficial). Chamada para praticamente todo
- * candidato de Google Places/Nominatim em toda busca de descoberta (ver
- * `prospecting/qualityEnrichment.ts`), então uma falha sistemática aqui (DuckDuckGo bloqueando o
- * scraper, mudança de markup) afeta volume alto — por isso agora loga a falha real em vez de só
- * devolver `null` (mesmo tratamento silencioso de "não encontrado" que uma falha de rede/parse
- * real). O contrato de retorno (nunca lança, `null` em qualquer cenário de falha) não muda — os
- * dois chamadores (`qualityEnrichment.ts`, `enrichment.service.ts`) só checam `if (discovered)`.
+ * Busca CNPJs candidatos na web pelo nome da empresa — via scraping do HTML de busca do
+ * DuckDuckGo (sem chave/API oficial). Chamada para praticamente todo candidato de
+ * Google Places/Nominatim em toda busca de descoberta, então uma falha sistemática aqui
+ * (DuckDuckGo bloqueando o scraper, mudança de markup) afeta volume alto — por isso falhas
+ * são logadas com o erro real em vez de só devolver vazio. O contrato de retorno (nunca
+ * lança, `[]` em qualquer cenário de falha) não muda.
  * `fetchWithTimeout` (em vez do `fetch` cru anterior) mantém o mesmo timeout de 6s e passa a
  * validar o host de destino, mesmo padrão já usado pelos demais providers deste domínio.
+ *
+ * ONDA-021 P0-02: esta função NÃO decide mais qual CNPJ pertence à empresa — só extrai
+ * candidatos validados. A decisão (com verificação de identidade na BrasilAPI) está em
+ * `enrichment/cnpjDiscovery.ts#discoverCnpjByName`, que retorna um estado explícito.
  */
-export async function discoverCnpjByName(companyName: string): Promise<string | null> {
-  if (!companyName) return null;
+const CNPJ_FORMATTED_RE = /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g;
+
+/**
+ * Extrai TODOS os CNPJs plausíveis do HTML de resultados de busca — não só o primeiro.
+ * ONDA-021 P0-02: a versão anterior (`discoverCnpjByName`) devolvia o primeiro match do
+ * regex, sem verificar se o CNPJ pertencia à empresa buscada — uma empresa errada podia ser
+ * gravada como "confirmada". A orquestração com verificação de identidade vive em
+ * `enrichment/cnpjDiscovery.ts` (que também chama a BrasilAPI para conferir razão social).
+ *
+ * Retorna lista deduplicada e validada por `isValidCnpj` (dígito verificador oficial) —
+ * formatação pontuada preservada, mesmo formato que `fetchCnpjData`/`formatCnpj` esperam.
+ */
+export async function extractCnpjCandidatesByName(companyName: string): Promise<string[]> {
+  if (!companyName) return [];
   try {
     const q = encodeURIComponent(`${companyName} cnpj`);
     const url = `https://${DUCKDUCKGO_HTML_HOST}/html/?q=${q}`;
@@ -41,19 +55,29 @@ export async function discoverCnpjByName(companyName: string): Promise<string | 
     if (!res.ok) {
       logger.warn(
         { status: res.status, companyName },
-        'discoverCnpjByName: DuckDuckGo respondeu erro ao buscar CNPJ por nome',
+        'extractCnpjCandidatesByName: DuckDuckGo respondeu erro ao buscar CNPJ por nome',
       );
-      return null;
+      return [];
     }
     const html = await res.text();
-    const match = html.match(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/);
-    if (match && isValidCnpj(match[0])) return match[0];
-    return null;
+    const seen = new Set<string>();
+    const candidates: string[] = [];
+    for (const match of html.matchAll(CNPJ_FORMATTED_RE)) {
+      const formatted = match[0];
+      // Dedup por forma normalizada — o mesmo CNPJ pode aparecer pontuado e sem pontuação
+      // (ou em variantes de separador) em resultados diferentes da mesma página.
+      const digits = formatted.replace(/\D/g, '');
+      if (seen.has(digits)) continue;
+      if (!isValidCnpj(formatted)) continue;
+      seen.add(digits);
+      candidates.push(formatted);
+    }
+    return candidates;
   } catch (error: any) {
     logger.warn(
       { err: error, companyName },
-      'discoverCnpjByName: falha ao buscar CNPJ por nome via DuckDuckGo — tratando como não encontrado',
+      'extractCnpjCandidatesByName: falha ao buscar CNPJ por nome via DuckDuckGo',
     );
-    return null;
+    return [];
   }
 }

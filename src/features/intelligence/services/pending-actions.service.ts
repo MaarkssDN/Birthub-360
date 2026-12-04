@@ -25,6 +25,15 @@ export async function listPendingActions(db: Db, organizationId: string) {
   });
 }
 
+/** IA-07: ações já aprovadas cuja execução falhou (approved=true, executed=false) para retry visível. */
+export async function listFailedApprovedActions(db: Db, organizationId: string) {
+  return asClient(db).aIPendingAction.findMany({
+    where: { organizationId, approved: true, executed: false, discardedAt: null },
+    orderBy: { lastAttemptAt: 'desc' },
+    take: EXECUTED_ACTIONS_LIST_LIMIT,
+  });
+}
+
 const EXECUTED_ACTIONS_LIST_LIMIT = 30;
 
 /** Ações já executadas (IA-005) com resultado de negócio ainda não registrado — a fila de
@@ -103,6 +112,25 @@ export async function approvePendingAction(
     where: { id },
     data: { approved: true, approvedAt: new Date(), approvedBy: actorId },
   });
+  const execution = await executeAndRecord(action);
+  return { action, execution };
+}
+
+export async function retryPendingAction(
+  db: Db,
+  organizationId: string,
+  id: string,
+): Promise<{
+  action: Awaited<ReturnType<typeof prisma.aIPendingAction.findFirstOrThrow>>;
+  execution: ExecutionResult;
+} | null> {
+  const client = asClient(db);
+  const action = await client.aIPendingAction.findFirst({
+    where: { id, organizationId, approved: true, executed: false, discardedAt: null },
+  });
+  if (!action) {
+    return null;
+  }
   const execution = await executeAndRecord(action);
   return { action, execution };
 }

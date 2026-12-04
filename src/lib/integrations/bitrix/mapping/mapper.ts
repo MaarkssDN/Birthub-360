@@ -1,3 +1,9 @@
+/**
+ * @deprecated ONDA-034 (T04): implementação paralela órfã — zero callers de produção.
+ * O caminho canônico de mapeamento de campos Bitrix24 vive em
+ * `src/features/integrations/bitrix/bitrixFieldMap.ts` e
+ * `src/features/integrations/bitrix/service/customFields.ts`. Não adicionar novos usos.
+ */
 export interface BitrixCustomFieldSchema {
   bitrixFieldKey: string; // ex: UF_CRM_170001
   internalFieldKey: string;
