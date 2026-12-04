@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/lib/prisma';
 import { requestContext } from '../../src/lib/async-context';
 import { domainEventMesh } from '../../src/lib/queue/domainEventMesh.service';
@@ -26,7 +26,10 @@ import { processQueuedWebhookEvent } from '../../src/features/integrations/bitri
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const ORG = `test-bitrix-webhook-${RUN_ID}`;
-const BITRIX_LEAD_ID = '424242';
+// Lead é auditável: deleteMany vira soft delete (deletedAt) e o índice único
+// Lead_organizationId_bitrixLeadId_key continua enxergando a linha. Por isso o id Bitrix é único por teste.
+let BITRIX_LEAD_ID = '424242';
+let leadSeq = 0;
 
 const withRlsBypass = <T>(fn: () => Promise<T>): Promise<T> =>
   requestContext.run({ bypassRls: true }, fn);
@@ -148,6 +151,12 @@ afterAll(async () => {
   });
   await withRlsBypass(() => prisma.organization.delete({ where: { id: ORG } }));
   await new Promise<void>((resolve) => bitrixServer.close(() => resolve()));
+});
+
+beforeEach(() => {
+  leadSeq += 1;
+  BITRIX_LEAD_ID = String(424242 + leadSeq);
+  LEAD_GET_RESULT.ID = BITRIX_LEAD_ID;
 });
 
 afterEach(async () => {
