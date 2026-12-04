@@ -72,6 +72,50 @@ describe('FeatureFlagsUseCases', () => {
 
       await expect(useCases.isEnabled('bug_report_module', 'org-1')).resolves.toBe(false);
     });
+
+    it('resolve fail-closed (false) quando o banco lança P2021 — tabela FeatureFlag ausente (migration pendente)', async () => {
+      // Reproduz o cenário do smoke :3024: DB alvo sem a migration
+      // 20260815030000_feature_flags_and_bug_reports aplicada. O Prisma lança
+      // { code: 'P2021', message: '... does not exist' } — isEnabled NÃO pode propagar
+      // esse erro nem liberar o flag: fail-closed, igual a chave desconhecida.
+      repo = buildFakeRepository({
+        findByKeyWithOrganizationOverride: vi.fn().mockRejectedValue(
+          Object.assign(new Error('The table `public.FeatureFlag` does not exist'), {
+            code: 'P2021',
+          }),
+        ),
+      });
+      useCases = new FeatureFlagsUseCases(repo);
+
+      await expect(useCases.isEnabled('bug_report_module', 'org-1')).resolves.toBe(false);
+    });
+
+    it('resolve fail-closed (false) em qualquer erro de infraestrutura do repositório', async () => {
+      repo = buildFakeRepository({
+        findByKeyWithOrganizationOverride: vi
+          .fn()
+          .mockRejectedValue(new Error('connection terminated')),
+      });
+      useCases = new FeatureFlagsUseCases(repo);
+
+      await expect(useCases.isEnabled('bug_report_module', 'org-1')).resolves.toBe(false);
+    });
+
+    it('syncRegistry propaga P2021 — o fail-safe é do caller (bootstrap/appServices.ts)', async () => {
+      // Documenta o contrato: syncRegistry NÃO engole erro de schema; quem decide o
+      // comportamento de boot é bootstrapApplicationServices (loga e segue). Se este teste
+      // mudar, o catch de appServices precisa ser revisto junto.
+      repo = buildFakeRepository({
+        upsertCatalogEntry: vi.fn().mockRejectedValue(
+          Object.assign(new Error('The table `public.FeatureFlag` does not exist'), {
+            code: 'P2021',
+          }),
+        ),
+      });
+      useCases = new FeatureFlagsUseCases(repo);
+
+      await expect(useCases.syncRegistry()).rejects.toMatchObject({ code: 'P2021' });
+    });
   });
 
   describe('listResolvedForOrganization', () => {
