@@ -1,0 +1,1 @@
+{ "id": "backend", "version": 1, "extends": "lean@1", "mode": "advisory", "loadGroups": ["backend-api", "data-tenancy", "performance-load", "ai-llm-eval", "unit-quality", "ci-delivery"], "note": "Carregue sob demanda apenas os SKILL.md dos grupos casados com a tarefa." }

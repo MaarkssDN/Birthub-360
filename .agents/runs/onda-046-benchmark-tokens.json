@@ -1,0 +1,57 @@
+{
+  "measuredAt": "2026-12-03T13:23:41.782Z",
+  "profile": "lean@1",
+  "mode": "advisory",
+  "skillCount": 442,
+  "perRoot": {
+    ".agents/skills": 436,
+    ".claude/skills": 27
+  },
+  "baseline": {
+    "chars": 134992,
+    "tokensEst": 33748,
+    "tokensBpe": 29763
+  },
+  "lean": {
+    "chars": 2041,
+    "tokensEst": 511,
+    "tokensBpe": 556
+  },
+  "floor": {
+    "chars": 9434,
+    "tokensEst": 2359,
+    "tokensBpe": 2969
+  },
+  "triggersCounted": true,
+  "eagerBudgetTokens": 3000,
+  "reductionPctEst": 98.49,
+  "reductionPctBpe": 98.13,
+  "reductionPctFloorEst": 93.01,
+  "reductionPctFloorBpe": 90.02,
+  "withinBudget": true,
+  "missingEagerSkills": [],
+  "deletedSkills": 0,
+  "referenceCheckout": {
+    "note": "Medição somente leitura do checkout D:/Github/Birthub-360 (base citada no relatório V3; contém skills ausentes de origin/main). Não é a base da onda.",
+    "skillCount": 462,
+    "perRoot": {
+      ".agents/skills": 456,
+      ".claude/skills": 27
+    },
+    "baseline": {
+      "chars": 141348,
+      "tokensEst": 35337,
+      "tokensBpe": 31353
+    },
+    "reportV3Baseline": {
+      "skillMdCount": 456,
+      "chars": 144423,
+      "tokensEst": 36106
+    }
+  },
+  "method": "baseline = linhas \"- id: description\" de todas as skills (união .agents/skills + .claude/skills); lean = texto eager renderizado de lean@1.json; tokensEst = ceil(chars/4); tokensBpe = js-tiktoken cl100k_base (dependência transitiva, não adicionada ao package.json); floor = lean + conteúdo de skill-triggers.json (orçamento aplicado ao piso)",
+  "base": {
+    "ref": "origin/main",
+    "sha": "057b25f44af78b1f49cee94b430211b9491416a5"
+  }
+}

@@ -1,0 +1,676 @@
+{
+  "wave": "ONDA-046",
+  "deliberation": "DEL-V3-03",
+  "status": "PLANO — nenhuma cópia, movimentação ou remoção executada",
+  "total": 23,
+  "skills": [
+    {
+      "id": "agente-analisador-de-curriculo-vaga-e-preparador-de-entrevista",
+      "sources": {
+        "checkout_D": {
+          "dir": "agente-analisador-de-currículo-vaga-e-preparador-de-entrevista",
+          "fileCount": 2,
+          "files": {
+            "curriculo-pessoal-01.pdf": "[hash omitido: arquivo com dado pessoal; manifesto completo fora do Git]",
+            "SKILL.md": "e204c8e981d7252b27bec0e6a14ece3dc1d4c1cdc5c94884e82a4a689af35b02"
+          }
+        },
+        "devin_global": {
+          "dir": "agente-analisador-de-currículo-vaga-e-preparador-de-entrevista",
+          "fileCount": 2,
+          "files": {
+            "curriculo-pessoal-01.pdf": "[hash omitido: arquivo com dado pessoal; manifesto completo fora do Git]",
+            "SKILL.md": "e204c8e981d7252b27bec0e6a14ece3dc1d4c1cdc5c94884e82a4a689af35b02"
+          }
+        }
+      },
+      "presentIn": [
+        "checkout_D",
+        "devin_global"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "analista-de-codigos",
+      "sources": {
+        "checkout_D": {
+          "dir": "analista-de-códigos",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "5f9515e68d900ee7cae3b9fe4d0cf91c4c19ac4063102c4e1f8f4e686bbea3fb"
+          }
+        },
+        "devin_global": {
+          "dir": "analista-de-códigos",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "5f9515e68d900ee7cae3b9fe4d0cf91c4c19ac4063102c4e1f8f4e686bbea3fb"
+          }
+        }
+      },
+      "presentIn": [
+        "checkout_D",
+        "devin_global"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "ask-matt",
+      "sources": {
+        "base_onda046": {
+          "dir": "ask-matt",
+          "fileCount": 3,
+          "files": {
+            "PHASE-BOUNDARIES.md": "4e2a891beb182df8c2eb2a7dfbff20ba43ae008d29c77ac41b005181018f7ccd",
+            "SKILL.md": "9153a87908838ed24838c16da0eaeec46877f3ab701efdeefea7a5579a4a474d",
+            "agents/openai.yaml": "d30cfa5b0e84e2ca10b8d263b9dfcc13c3aa089ae6bc26096bc549fc037d274e"
+          }
+        },
+        "checkout_D": {
+          "dir": "ask-matt",
+          "fileCount": 3,
+          "files": {
+            "PHASE-BOUNDARIES.md": "4e2a891beb182df8c2eb2a7dfbff20ba43ae008d29c77ac41b005181018f7ccd",
+            "SKILL.md": "9153a87908838ed24838c16da0eaeec46877f3ab701efdeefea7a5579a4a474d",
+            "agents/openai.yaml": "d30cfa5b0e84e2ca10b8d263b9dfcc13c3aa089ae6bc26096bc549fc037d274e"
+          }
+        }
+      },
+      "presentIn": [
+        "base_onda046",
+        "checkout_D"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "buscador-ram-ssd-br",
+      "sources": {
+        "checkout_D": {
+          "dir": "buscador-ram-ssd-br",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "fa2c3d258eac2a58d78ec00fa7b24bbfc64e86d982d6bb75a17f59e183d35271"
+          }
+        },
+        "devin_global": {
+          "dir": "buscador-ram-ssd-br",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "fa2c3d258eac2a58d78ec00fa7b24bbfc64e86d982d6bb75a17f59e183d35271"
+          }
+        }
+      },
+      "presentIn": [
+        "checkout_D",
+        "devin_global"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "buscador-robo-aspirador-br",
+      "sources": {
+        "checkout_D": {
+          "dir": "buscador-robo-aspirador-br",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "fb28de343feb61ef023006a9c6ddf0680c91a16a54d768bf938a9278adef5adb"
+          }
+        },
+        "devin_global": {
+          "dir": "buscador-robo-aspirador-br",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "fb28de343feb61ef023006a9c6ddf0680c91a16a54d768bf938a9278adef5adb"
+          }
+        }
+      },
+      "presentIn": [
+        "checkout_D",
+        "devin_global"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "chief-of-staff",
+      "sources": {
+        "base_onda046": {
+          "dir": "chief-of-staff",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "138cd7bea0e2e4f3618bb4693f6a5fe9e440325de0360a0fb73da1d84e5a6f1b",
+            "agents/openai.yaml": "93759642f8834b9b28e8204eb4949eab4873cc6b1709f40daa5b14806b514d01"
+          }
+        },
+        "checkout_D": {
+          "dir": "chief-of-staff",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "138cd7bea0e2e4f3618bb4693f6a5fe9e440325de0360a0fb73da1d84e5a6f1b",
+            "agents/openai.yaml": "93759642f8834b9b28e8204eb4949eab4873cc6b1709f40daa5b14806b514d01"
+          }
+        }
+      },
+      "presentIn": [
+        "base_onda046",
+        "checkout_D"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "criador-de-prompts",
+      "sources": {
+        "checkout_D": {
+          "dir": "criador-de-prompts",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "46265a37ae1005563a7f41a4a36d41d47f23923f0b44845c8dd0d7bff805bc16"
+          }
+        },
+        "devin_global": {
+          "dir": "criador-de-prompts",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "46265a37ae1005563a7f41a4a36d41d47f23923f0b44845c8dd0d7bff805bc16"
+          }
+        }
+      },
+      "presentIn": [
+        "checkout_D",
+        "devin_global"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "definindo-o-comercial-de-uma-empresa",
+      "sources": {
+        "checkout_D": {
+          "dir": "definindo-o-comercial-de-uma-empresa",
+          "fileCount": 2,
+          "files": {
+            "Manual de Operações GTM (Base de Conhecimento).pdf": "[hash omitido: arquivo com dado pessoal; manifesto completo fora do Git]",
+            "SKILL.md": "35752d5679237efd63136092811e08eccc2cb9f01b2bd63661d5f8491615dd54"
+          }
+        },
+        "devin_global": {
+          "dir": "definindo-o-comercial-de-uma-empresa",
+          "fileCount": 2,
+          "files": {
+            "Manual de Operações GTM (Base de Conhecimento).pdf": "[hash omitido: arquivo com dado pessoal; manifesto completo fora do Git]",
+            "SKILL.md": "35752d5679237efd63136092811e08eccc2cb9f01b2bd63661d5f8491615dd54"
+          }
+        }
+      },
+      "presentIn": [
+        "checkout_D",
+        "devin_global"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "focus-my-energy",
+      "sources": {
+        "checkout_D": {
+          "dir": "focus-my-energy",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "d42d49edab5caa00cb7399ebbb690095a33148849aa814b044d5388053306684"
+          }
+        },
+        "devin_global": {
+          "dir": "focus-my-energy",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "d42d49edab5caa00cb7399ebbb690095a33148849aa814b044d5388053306684"
+          }
+        }
+      },
+      "presentIn": [
+        "checkout_D",
+        "devin_global"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "gemini-spark-instructions",
+      "sources": {
+        "checkout_D": {
+          "dir": "gemini-spark-instructions",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "3250fdf2b1328bce6bb44b4d9b8ebe7e839d6d935529e223300d8473aeefb511"
+          }
+        },
+        "devin_global": {
+          "dir": "gemini-spark-instructions",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "3250fdf2b1328bce6bb44b4d9b8ebe7e839d6d935529e223300d8473aeefb511"
+          }
+        }
+      },
+      "presentIn": [
+        "checkout_D",
+        "devin_global"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "generate-fresh-ideas",
+      "sources": {
+        "checkout_D": {
+          "dir": "generate-fresh-ideas",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "f6b3e99f6854d67857cec0aa5a91e33c955dc2063870dc67d47b6d44fea84528"
+          }
+        },
+        "devin_global": {
+          "dir": "generate-fresh-ideas",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "f6b3e99f6854d67857cec0aa5a91e33c955dc2063870dc67d47b6d44fea84528"
+          }
+        }
+      },
+      "presentIn": [
+        "checkout_D",
+        "devin_global"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "get-more-perspectives",
+      "sources": {
+        "checkout_D": {
+          "dir": "get-more-perspectives",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "ec251b7556a8caa91f7ece1570fe68301b24d1027ea31089e1f238527317890d"
+          }
+        },
+        "devin_global": {
+          "dir": "get-more-perspectives",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "ec251b7556a8caa91f7ece1570fe68301b24d1027ea31089e1f238527317890d"
+          }
+        }
+      },
+      "presentIn": [
+        "checkout_D",
+        "devin_global"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "loop-me",
+      "sources": {
+        "base_onda046": {
+          "dir": "loop-me",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "38ac316635d244abfdc1526edec49596f9284b36595f5a212fc5983894b6094a",
+            "agents/openai.yaml": "ec257a7995d8eba46b6a95471f5fb569798aa975a1b1c438542b1a9c82bc33d3"
+          }
+        },
+        "checkout_D": {
+          "dir": "loop-me",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "38ac316635d244abfdc1526edec49596f9284b36595f5a212fc5983894b6094a",
+            "agents/openai.yaml": "ec257a7995d8eba46b6a95471f5fb569798aa975a1b1c438542b1a9c82bc33d3"
+          }
+        }
+      },
+      "presentIn": [
+        "base_onda046",
+        "checkout_D"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "match-my-writing-style",
+      "sources": {
+        "checkout_D": {
+          "dir": "match-my-writing-style",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "b029fdb5e4a54d81a4167b3e931c0332fd1aeca8dd19608832f8df7d322caddf"
+          }
+        },
+        "devin_global": {
+          "dir": "match-my-writing-style",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "b029fdb5e4a54d81a4167b3e931c0332fd1aeca8dd19608832f8df7d322caddf"
+          }
+        }
+      },
+      "presentIn": [
+        "checkout_D",
+        "devin_global"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "prep-for-meetings",
+      "sources": {
+        "checkout_D": {
+          "dir": "prep-for-meetings",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "d7fc4d3e7d67ba2884b04d446a51890d1ac12e6894e3abb7d386df9c00cbd216"
+          }
+        },
+        "devin_global": {
+          "dir": "prep-for-meetings",
+          "fileCount": 1,
+          "files": {
+            "SKILL.md": "d7fc4d3e7d67ba2884b04d446a51890d1ac12e6894e3abb7d386df9c00cbd216"
+          }
+        }
+      },
+      "presentIn": [
+        "checkout_D",
+        "devin_global"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "scaffold-exercises",
+      "sources": {
+        "base_onda046": {
+          "dir": "scaffold-exercises",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "de28db7a0954db55c11ba1e3cc0fd4c037bf0f5cb8313cb292e319bcce47f424",
+            "agents/openai.yaml": "f3ab550f1077150f0fe728fe3ff187e8672f4df7eedc7f233cdd1a61f347f1db"
+          }
+        },
+        "checkout_D": {
+          "dir": "scaffold-exercises",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "de28db7a0954db55c11ba1e3cc0fd4c037bf0f5cb8313cb292e319bcce47f424",
+            "agents/openai.yaml": "f3ab550f1077150f0fe728fe3ff187e8672f4df7eedc7f233cdd1a61f347f1db"
+          }
+        }
+      },
+      "presentIn": [
+        "base_onda046",
+        "checkout_D"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "setup-matt-pocock-skills",
+      "sources": {
+        "base_onda046": {
+          "dir": "setup-matt-pocock-skills",
+          "fileCount": 7,
+          "files": {
+            "SKILL.md": "a5dd3406178c0e4cde95e3926ae07c6c6abd121587a674a12dc3b06cb5ed49dc",
+            "agents/openai.yaml": "53d0bf3786862a1cb5013ca78f12013b166d0819823dae0d3f9eb13eee2acdf2",
+            "domain.md": "20ee347cfcb4bd2266a8b747c11ca6c3dec85ff4cc38319de88cc3cadc12c80b",
+            "issue-tracker-github.md": "f5d521ed1b95921613f5d2c10a98e64e91a752060a963964f0d943834e48fbb0",
+            "issue-tracker-gitlab.md": "7dbf98d4fa091dd56b00fdb2f453f241f9f077934bf96486a2951b0a2e04c463",
+            "issue-tracker-local.md": "a604b658f0730eae3107671b09323ed8382bd546e82dc3bedc265bccbeb35021",
+            "triage-labels.md": "713abcdd778059289bc4ed8278d14787f719707d429da716ae814e69a727843c"
+          }
+        },
+        "checkout_D": {
+          "dir": "setup-matt-pocock-skills",
+          "fileCount": 7,
+          "files": {
+            "SKILL.md": "a5dd3406178c0e4cde95e3926ae07c6c6abd121587a674a12dc3b06cb5ed49dc",
+            "agents/openai.yaml": "53d0bf3786862a1cb5013ca78f12013b166d0819823dae0d3f9eb13eee2acdf2",
+            "domain.md": "20ee347cfcb4bd2266a8b747c11ca6c3dec85ff4cc38319de88cc3cadc12c80b",
+            "issue-tracker-github.md": "f5d521ed1b95921613f5d2c10a98e64e91a752060a963964f0d943834e48fbb0",
+            "issue-tracker-gitlab.md": "7dbf98d4fa091dd56b00fdb2f453f241f9f077934bf96486a2951b0a2e04c463",
+            "issue-tracker-local.md": "a604b658f0730eae3107671b09323ed8382bd546e82dc3bedc265bccbeb35021",
+            "triage-labels.md": "713abcdd778059289bc4ed8278d14787f719707d429da716ae814e69a727843c"
+          }
+        }
+      },
+      "presentIn": [
+        "base_onda046",
+        "checkout_D"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "teach",
+      "sources": {
+        "base_onda046": {
+          "dir": "teach",
+          "fileCount": 6,
+          "files": {
+            "GLOSSARY-FORMAT.md": "22f851b265a3bec5a333937cc7ff1250136c9b6512787ae2eb51a2a14e35c341",
+            "LEARNING-RECORD-FORMAT.md": "d49c754ea416a075534d0ba1428a0beba1327ae527c2d1af0333908d08e25d05",
+            "MISSION-FORMAT.md": "44ea82d5f57a626086bde99c70cd229cdef67998e8502c1cbcd50504f57f989a",
+            "RESOURCES-FORMAT.md": "377e70f83d41fdc2623037410600194655a2f7df41000925c24cc437da074ab5",
+            "SKILL.md": "d9480a846c88bb1151947eb484bab1a8c9a84af4d9ddf1ea0f6fb7fe639cf9b3",
+            "agents/openai.yaml": "80e96a4d492ad8538e609672361e8543b69e7b22ce83be0efc2e5532472ede69"
+          }
+        },
+        "checkout_D": {
+          "dir": "teach",
+          "fileCount": 6,
+          "files": {
+            "GLOSSARY-FORMAT.md": "22f851b265a3bec5a333937cc7ff1250136c9b6512787ae2eb51a2a14e35c341",
+            "LEARNING-RECORD-FORMAT.md": "d49c754ea416a075534d0ba1428a0beba1327ae527c2d1af0333908d08e25d05",
+            "MISSION-FORMAT.md": "44ea82d5f57a626086bde99c70cd229cdef67998e8502c1cbcd50504f57f989a",
+            "RESOURCES-FORMAT.md": "377e70f83d41fdc2623037410600194655a2f7df41000925c24cc437da074ab5",
+            "SKILL.md": "d9480a846c88bb1151947eb484bab1a8c9a84af4d9ddf1ea0f6fb7fe639cf9b3",
+            "agents/openai.yaml": "80e96a4d492ad8538e609672361e8543b69e7b22ce83be0efc2e5532472ede69"
+          }
+        }
+      },
+      "presentIn": [
+        "base_onda046",
+        "checkout_D"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "wait-what",
+      "sources": {
+        "base_onda046": {
+          "dir": "wait-what",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "95393f96e730b20dabc6b425515cb6292d34bd9a91859a03c2c821e24d321112",
+            "agents/openai.yaml": "e0d9beddf0093b3cf05de2722699affab5d240e5950469e208d59c1f0ed91bef"
+          }
+        },
+        "checkout_D": {
+          "dir": "wait-what",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "95393f96e730b20dabc6b425515cb6292d34bd9a91859a03c2c821e24d321112",
+            "agents/openai.yaml": "e0d9beddf0093b3cf05de2722699affab5d240e5950469e208d59c1f0ed91bef"
+          }
+        }
+      },
+      "presentIn": [
+        "base_onda046",
+        "checkout_D"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "wayfinder",
+      "sources": {
+        "base_onda046": {
+          "dir": "wayfinder",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "da3b9ce26c5128c8bd5b0099f262132320e72341544146196d81987edc62b58a",
+            "agents/openai.yaml": "3e698cdff8e84d0e900d8dec535060e9e6d16d923b313eefd881e958d164e37a"
+          }
+        },
+        "checkout_D": {
+          "dir": "wayfinder",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "da3b9ce26c5128c8bd5b0099f262132320e72341544146196d81987edc62b58a",
+            "agents/openai.yaml": "3e698cdff8e84d0e900d8dec535060e9e6d16d923b313eefd881e958d164e37a"
+          }
+        }
+      },
+      "presentIn": [
+        "base_onda046",
+        "checkout_D"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "writing-beats",
+      "sources": {
+        "base_onda046": {
+          "dir": "writing-beats",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "b23f7851987dab7828c83d42df98090ccebff586b64908ce6a5e772440214621",
+            "agents/openai.yaml": "30ad45c6d16b7e3e58d656c8d2619c68916d14b96e218de3c042cac89ef85a84"
+          }
+        },
+        "checkout_D": {
+          "dir": "writing-beats",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "b23f7851987dab7828c83d42df98090ccebff586b64908ce6a5e772440214621",
+            "agents/openai.yaml": "30ad45c6d16b7e3e58d656c8d2619c68916d14b96e218de3c042cac89ef85a84"
+          }
+        }
+      },
+      "presentIn": [
+        "base_onda046",
+        "checkout_D"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "writing-fragments",
+      "sources": {
+        "base_onda046": {
+          "dir": "writing-fragments",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "3be6ffe9386ddd6de8b320c331295953995792fd65d0972aa2a28524ead73e90",
+            "agents/openai.yaml": "d082f54a16e95d0eb5c3bcf3e2ff7b78b8c5b2e142c5d1b8897d7f3282adbedb"
+          }
+        },
+        "checkout_D": {
+          "dir": "writing-fragments",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "3be6ffe9386ddd6de8b320c331295953995792fd65d0972aa2a28524ead73e90",
+            "agents/openai.yaml": "d082f54a16e95d0eb5c3bcf3e2ff7b78b8c5b2e142c5d1b8897d7f3282adbedb"
+          }
+        }
+      },
+      "presentIn": [
+        "base_onda046",
+        "checkout_D"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    },
+    {
+      "id": "writing-shape",
+      "sources": {
+        "base_onda046": {
+          "dir": "writing-shape",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "c13cbc364fbceefce654d9a4b0331113ff47efe90ce2523c2de23ecef63fefbd",
+            "agents/openai.yaml": "7f82f71f0849ada3acb686dfe9977a7b5b1af3c1fc049ac5275b8fdf3a18c299"
+          }
+        },
+        "checkout_D": {
+          "dir": "writing-shape",
+          "fileCount": 2,
+          "files": {
+            "SKILL.md": "c13cbc364fbceefce654d9a4b0331113ff47efe90ce2523c2de23ecef63fefbd",
+            "agents/openai.yaml": "7f82f71f0849ada3acb686dfe9977a7b5b1af3c1fc049ac5275b8fdf3a18c299"
+          }
+        }
+      },
+      "presentIn": [
+        "base_onda046",
+        "checkout_D"
+      ],
+      "referenceSource": "checkout_D",
+      "sourcesIdentical": true,
+      "plannedDestination": "D:Catalogo-Pessoal-Skills${ref?.dir ?? want}",
+      "action": "PRESERVAR (copiar com verificação SHA-256; nenhuma remoção do catálogo corporativo nesta onda)"
+    }
+  ],
+  "notaPrivacidade": "Hashes de arquivos .pdf (podem conter dado pessoal, ex.: currículo) foram omitidos deste arquivo versionado (revisão 07 Íris, O2); o manifesto completo fica fora do Git, no catálogo local do titular."
+}
