@@ -136,6 +136,45 @@ function safeSheetName(label: string): string {
   return label.replace(/[[\]*/\\?:]/g, ' ').slice(0, 31) || 'Dados';
 }
 
+/** Colunas da aba a partir dos cabeçalhos (largura limitada). Compartilhado com extractionSpool.ts. */
+export function defineSheetColumns(sheet: ExcelJS.Worksheet, headers: string[]): void {
+  sheet.columns = headers.map((h) => ({
+    header: h,
+    key: h,
+    width: Math.min(40, Math.max(12, h.length + 2)),
+  }));
+}
+
+/** Acrescenta uma linha serializando cada célula com o sanitizador informado. */
+export function addSerializedRow(
+  sheet: ExcelJS.Worksheet,
+  headers: string[],
+  row: Record<string, unknown>,
+  serialize: (value: unknown) => string | number | boolean | null,
+): void {
+  sheet.addRow(
+    headers.reduce<Record<string, unknown>>((acc, h) => {
+      acc[h] = serialize(row[h]);
+      return acc;
+    }, {}),
+  );
+}
+
+/** Cabeçalho em negrito e autofiltro na primeira linha. */
+export function styleSheetHeader(sheet: ExcelJS.Worksheet, columnCount: number): void {
+  sheet.getRow(1).font = { bold: true };
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columnCount } };
+}
+
+/** Garante ao menos uma aba e serializa o workbook em Buffer. */
+export async function finalizeWorkbook(workbook: ExcelJS.Workbook): Promise<Buffer> {
+  if (workbook.worksheets.length === 0) {
+    workbook.addWorksheet('Sem dados');
+  }
+  const buffer = await workbook.xlsx.writeBuffer();
+  return Buffer.from(buffer);
+}
+
 export async function buildXlsxWorkbook(datasets: ExtractionEntityDataset[]): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Birth Hub 360 Prospector — Extrações Bitrix24';
@@ -152,29 +191,12 @@ export async function buildXlsxWorkbook(datasets: ExtractionEntityDataset[]): Pr
       continue;
     }
 
-    sheet.columns = headers.map((h) => ({
-      header: h,
-      key: h,
-      width: Math.min(40, Math.max(12, h.length + 2)),
-    }));
-    for (const row of dataset.rows) {
-      sheet.addRow(
-        headers.reduce<Record<string, unknown>>((acc, h) => {
-          acc[h] = serializeCell(row[h]);
-          return acc;
-        }, {}),
-      );
-    }
-    sheet.getRow(1).font = { bold: true };
-    sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
+    defineSheetColumns(sheet, headers);
+    for (const row of dataset.rows) addSerializedRow(sheet, headers, row, serializeCell);
+    styleSheetHeader(sheet, headers.length);
   }
 
-  if (workbook.worksheets.length === 0) {
-    workbook.addWorksheet('Sem dados');
-  }
-
-  const buffer = await workbook.xlsx.writeBuffer();
-  return Buffer.from(buffer);
+  return finalizeWorkbook(workbook);
 }
 
 export function toJson(payload: unknown): string {

@@ -3,7 +3,13 @@ import path from 'node:path';
 // Named exports apenas (sem `export default`/`export =` no .d.ts do pacote) — mesmo padrão de
 // extractionFiles.ts.
 import * as ExcelJS from 'exceljs';
-import { sanitizeCsvCell } from './extractionFiles.js';
+import {
+  addSerializedRow,
+  defineSheetColumns,
+  finalizeWorkbook,
+  sanitizeCsvCell,
+  styleSheetHeader,
+} from './extractionFiles.js';
 
 /**
  * Spool incremental em disco para as extrações Bitrix (ONDA-022 / P1-03 item 5 — OOM).
@@ -271,29 +277,14 @@ export async function buildXlsxWorkbookFromSpools(datasets: SpooledDatasetMeta[]
       continue;
     }
 
-    sheet.columns = headers.map((h) => ({
-      header: h,
-      key: h,
-      width: Math.min(40, Math.max(12, h.length + 2)),
-    }));
+    defineSheetColumns(sheet, headers);
     for await (const row of iterateSpoolRows(dataset.spoolPath)) {
-      sheet.addRow(
-        headers.reduce<Record<string, unknown>>((acc, h) => {
-          acc[h] = serializeXlsxCell(row[h]);
-          return acc;
-        }, {}),
-      );
+      addSerializedRow(sheet, headers, row, serializeXlsxCell);
     }
-    sheet.getRow(1).font = { bold: true };
-    sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
+    styleSheetHeader(sheet, headers.length);
   }
 
-  if (workbook.worksheets.length === 0) {
-    workbook.addWorksheet('Sem dados');
-  }
-
-  const buffer = await workbook.xlsx.writeBuffer();
-  return Buffer.from(buffer);
+  return finalizeWorkbook(workbook);
 }
 
 /** Remove o diretório de spools de uma execução após a geração bem-sucedida dos arquivos finais. */

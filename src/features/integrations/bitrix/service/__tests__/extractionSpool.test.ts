@@ -160,3 +160,102 @@ describe('extractionSpool — geração de arquivos finais em streaming', () => 
     await expect(fs.stat(spoolDir)).rejects.toThrow();
   });
 });
+
+describe('extractionSpool — caminhos de falha e bordas (Onda S1)', () => {
+  const ORG2 = 'org-spool-edge';
+  const RUN2 = 'run-spool-edge';
+
+  it('append após close lança erro e close é idempotente (sem perder rowCount)', async () => {
+    const { openEntitySpoolWriter } = await import('../extractionSpool.js');
+    const spool = await openEntitySpoolWriter(ORG2, RUN2, 'lead');
+    await spool.append([]);
+    await spool.append([{ ID: '1' }]);
+    const first = await spool.close();
+    const second = await spool.close();
+    expect(second).toEqual(first);
+    expect(first.rowCount).toBe(1);
+    await expect(spool.append([{ ID: '2' }])).rejects.toThrow(/já foi fechado/);
+  });
+
+  it('iterateSpoolRows pula linha corrompida e lê cauda sem newline final', async () => {
+    const { iterateSpoolRows } = await import('../extractionSpool.js');
+    const dir = path.join(TMP_ROOT, 'raw');
+    await fs.mkdir(dir, { recursive: true });
+    const file = path.join(dir, 'corrompido.jsonl');
+    await fs.writeFile(file, '{"ID":"1"}\n{quebrado\n\n{"ID":"3"}');
+    const rows: Record<string, unknown>[] = [];
+    for await (const row of iterateSpoolRows(file)) rows.push(row);
+    expect(rows).toEqual([{ ID: '1' }, { ID: '3' }]);
+
+    await fs.writeFile(file, '{"ID":"1"}\n{cauda quebrada');
+    const tail: Record<string, unknown>[] = [];
+    for await (const row of iterateSpoolRows(file)) tail.push(row);
+    expect(tail).toEqual([{ ID: '1' }]);
+  });
+
+  it('discard após close também remove o arquivo; entidade vazia gera CSV só com BOM', async () => {
+    const { openEntitySpoolWriter, writeCsvFromSpool } = await import('../extractionSpool.js');
+    const empty = await openEntitySpoolWriter(ORG2, RUN2, 'vazia');
+    const meta = await empty.close();
+    const { sizeBytes } = await writeCsvFromSpool(ORG2, RUN2, 'vazia', meta.spoolPath);
+    expect(sizeBytes).toBe(3);
+
+    const spool = await openEntitySpoolWriter(ORG2, RUN2, 'descartada');
+    const closed = await spool.close();
+    await spool.discard();
+    await expect(fs.stat(closed.spoolPath)).rejects.toThrow();
+  });
+
+  it('CSV e JSON com mais linhas que o lote fazem flush parcial sem perder registros', async () => {
+    const { openEntitySpoolWriter, writeCsvFromSpool, writeJsonFromSpools } = await import(
+      '../extractionSpool.js'
+    );
+    const spool = await openEntitySpoolWriter(ORG2, RUN2, 'grande');
+    const rows = Array.from({ length: 5_001 }, (_, i) => ({ ID: String(i) }));
+    await spool.append(rows);
+    const meta = await spool.close();
+
+    await writeCsvFromSpool(ORG2, RUN2, 'grande', meta.spoolPath);
+    const csv = await fs.readFile(path.join(TMP_ROOT, ORG2, RUN2, 'grande.csv'), 'utf8');
+    expect(csv.split('\r\n')).toHaveLength(5_002);
+
+    await writeJsonFromSpools(ORG2, RUN2, '2026-12-04T00:00:00.000Z', [
+      { entity: 'grande', label: 'Grande', rowCount: meta.rowCount, spoolPath: meta.spoolPath },
+    ]);
+    const json = JSON.parse(
+      await fs.readFile(path.join(TMP_ROOT, ORG2, RUN2, 'extraction.json'), 'utf8'),
+    );
+    expect(json.data.grande).toHaveLength(5_001);
+  });
+
+  it('XLSX: entidade vazia vira aba de aviso, fórmulas/objetos são neutralizados, sem datasets vira "Sem dados"', async () => {
+    const ExcelJS = await import('exceljs');
+    const { openEntitySpoolWriter, buildXlsxWorkbookFromSpools } = await import(
+      '../extractionSpool.js'
+    );
+    const empty = await (await openEntitySpoolWriter(ORG2, RUN2, 'x1')).close();
+    const full = await openEntitySpoolWriter(ORG2, RUN2, 'x2');
+    await full.append([
+      { A: '=1+1', B: 7, C: true, D: null, E: { k: 'v' }, F: ['=x'], G: 'texto' },
+    ]);
+    const fullMeta = await full.close();
+
+    const buffer = await buildXlsxWorkbookFromSpools([
+      { entity: 'x1', label: 'Vazia', rowCount: 0, spoolPath: empty.spoolPath },
+      { entity: 'x2', label: 'Cheia', rowCount: 1, spoolPath: fullMeta.spoolPath },
+    ]);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buffer);
+    expect(String(wb.getWorksheet('Vazia')?.getRow(1).getCell(1).value)).toMatch(/Nenhum registro/);
+    const row = wb.getWorksheet('Cheia')?.getRow(2);
+    expect(row?.getCell(1).value).toBe("'=1+1");
+    expect(row?.getCell(2).value).toBe(7);
+    expect(row?.getCell(3).value).toBe(true);
+    expect(row?.getCell(5).value).toBe('{"k":"v"}');
+    expect(row?.getCell(6).value).toBe('["=x"]');
+
+    const none = new ExcelJS.Workbook();
+    await none.xlsx.load(await buildXlsxWorkbookFromSpools([]));
+    expect(none.worksheets.map((w) => w.name)).toEqual(['Sem dados']);
+  });
+});
