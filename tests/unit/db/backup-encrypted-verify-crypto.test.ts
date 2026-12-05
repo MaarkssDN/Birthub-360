@@ -32,26 +32,21 @@ function toBashPath(p: string): string {
 
 function runVerify(extraPath?: string) {
   const backupDir = makeTempDir();
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  const inheritedPath = env.PATH ?? env.Path ?? '';
-  delete env.Path;
-  const pathEntries = [
-    ...(extraPath ? [extraPath] : []),
-    ...(process.platform === 'win32'
-      ? ['C:\\Program Files\\Git\\usr\\bin', 'C:\\Program Files\\Git\\bin']
-      : []),
-    inheritedPath,
-  ].filter(Boolean);
-  env.BACKUP_DIR = toBashPath(backupDir);
-  env.BACKUP_VERIFY_KEY = 'unit-test-only-key';
-  env.PATH = pathEntries.join(delimiter);
+  // Provide only the fixture inputs and trusted tool locations. Invoke the
+  // script directly with argv so the shell never interprets an assembled command.
+  const env: NodeJS.ProcessEnv = {
+    BACKUP_DIR: toBashPath(backupDir),
+    BACKUP_VERIFY_KEY: 'unit-test-only-key',
+    ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot } : {}),
+    PATH: [
+      ...(extraPath ? [extraPath] : []),
+      ...(process.platform === 'win32'
+        ? [join(GIT_BASH_WIN, '..', '..', 'usr', 'bin'), join(GIT_BASH_WIN, '..')]
+        : ['/usr/local/bin', '/usr/bin', '/bin']),
+    ].join(delimiter),
+  };
 
-  const scriptPosix = toBashPath(script);
-  const args = extraPath
-    ? ['-c', 'export PATH="$1:$PATH"; exec "$2" --verify-crypto', 'bash', toBashPath(extraPath), scriptPosix]
-    : [scriptPosix, '--verify-crypto'];
-
-  const result = spawnSync(bashBin, args, {
+  const result = spawnSync(bashBin, [toBashPath(script), '--verify-crypto'], {
     encoding: 'utf8',
     env,
   });

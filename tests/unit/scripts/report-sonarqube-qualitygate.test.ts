@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   formatAcceptance,
@@ -10,6 +13,7 @@ import {
 describe('relatório do Quality Gate Sonar', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
@@ -109,4 +113,98 @@ ceTaskId=AYx
     expect(joined).not.toContain('exige > 1');
     expect(joined).not.toContain('exige < 80');
   });
+  it('keeps queries on the configured origin and retains the selected PR', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sonar-report-fixture-'));
+    try {
+      const reportTaskPath = join(dir, 'report-task.txt');
+      writeFileSync(reportTaskPath, [
+        'serverUrl=https://other.example.invalid',
+        'projectKey=another-project',
+        'ceTaskId=synthetic',
+      ].join('\n'));
+      const fetch = vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ projectStatus: { status: 'OK', conditions: [] } }),
+      }));
+      vi.stubGlobal('fetch', fetch);
+      const result = await reportQualityGate({
+        token: 'synthetic',
+        hostUrl: 'https://sonar.example.invalid/sonar',
+        projectKey: 'sample',
+        prNumber: '42',
+        reportTaskPath,
+      });
+      expect(result.ok).toBe(true);
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(
+        new URL('https://sonar.example.invalid/sonar/api/qualitygates/project_status?projectKey=sample&pullRequest=42'),
+        expect.objectContaining({ redirect: 'error' }),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each(['42', '43', undefined])('binds a scanner task to the requested PR (task PR: %s)', async (taskPr) => {
+    const dir = mkdtempSync(join(tmpdir(), 'sonar-task-fixture-'));
+    try {
+      const reportTaskPath = join(dir, 'report-task.txt');
+      writeFileSync(reportTaskPath, [
+        'serverUrl=https://sonar.example.invalid/',
+        'projectKey=sample',
+        'dashboardUrl=https://sonar.example.invalid/dashboard?id=sample&pullRequest=42',
+        'ceTaskId=task_fixture',
+      ].join('\n'));
+      const fetch = vi.fn()
+        .mockResolvedValueOnce({
+          ok: true, json: async () => ({
+            task: { componentKey: 'sample', pullRequest: taskPr, analysisId: 'analysis_fixture' },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true, json: async () => ({ projectStatus: { status: 'OK', conditions: [] } }),
+        });
+      vi.stubGlobal('fetch', fetch);
+      expect((await reportQualityGate({
+        token: 'synthetic', hostUrl: 'https://sonar.example.invalid', projectKey: 'sample',
+        prNumber: '42', reportTaskPath,
+      })).ok).toBe(true);
+      expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
+        'https://sonar.example.invalid/api/ce/task?id=task_fixture',
+        taskPr === '42'
+          ? 'https://sonar.example.invalid/api/qualitygates/project_status?analysisId=analysis_fixture'
+          : 'https://sonar.example.invalid/api/qualitygates/project_status?projectKey=sample&pullRequest=42',
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not render unrecognized API fields and keeps the gate failure', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sonar-summary-fixture-'));
+    try {
+      const summary = join(dir, 'summary');
+      vi.stubEnv('GITHUB_STEP_SUMMARY', summary);
+      vi.stubGlobal('fetch', vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ projectStatus: {
+          status: 'ERROR',
+          conditions: [{
+            status: 'ERROR', metricKey: 'external-metric-label-fixture', comparator: 'unexpected-operator',
+            actualValue: 'not-a-number-fixture', errorThreshold: '5',
+          }],
+        } }),
+      })));
+      const result = await reportQualityGate({
+        token: 'synthetic', reportTaskPath: join(dir, 'absent.txt'),
+      });
+      expect(result).toMatchObject({ ok: false, status: 'ERROR' });
+      const md = readFileSync(summary, 'utf8');
+      expect(md).toContain('Métrica não reconhecida');
+      expect(md).toContain('N/A');
+      expect(md).not.toMatch(/external-metric-label-fixture|unexpected-operator|not-a-number-fixture/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
 });

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import express, { type Express } from 'express';
+import rateLimit from 'express-rate-limit';
 
 import { prisma } from '../../src/lib/prisma';
 import { authenticateToken } from '../../src/shared/middlewares/authenticateToken';
@@ -21,8 +22,15 @@ import { withRlsBypass, signUpRealUser, type RealSessionUser } from '../helpers/
 
 function buildApp(): Express {
   const app = express();
+  // Apply the production API budget before authentication, with a fixture-local store.
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 600,
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
   app.use(express.json());
-  app.use('/api/feature-flags', authenticateToken, requireTenant, featureFlagsRouter);
+  app.use('/api/feature-flags', apiLimiter, authenticateToken, requireTenant, featureFlagsRouter);
   app.use(errorHandler);
   return app;
 }

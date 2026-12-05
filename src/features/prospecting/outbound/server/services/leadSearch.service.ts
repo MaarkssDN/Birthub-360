@@ -113,6 +113,33 @@ export async function resolveCnpjWithResilience(
   );
 }
 
+/**
+ * Remove complete delimited spans within a JS dot line. Progress of both
+ * marker scans and the line-break scan is monotonic, including when a span
+ * has no closing marker. The fixed-size marker patterns are supplied below.
+ */
+function stripDelimitedQuerySpans(query: string, opening: RegExp, closing: RegExp): string {
+  const lineBreak = /[\n\r\u2028\u2029]/g;
+  const parts: string[] = [];
+  let end = closing.exec(query);
+  let newline = lineBreak.exec(query);
+  let keptFrom = 0;
+
+  for (let start = opening.exec(query); start; start = opening.exec(query)) {
+    const contentStart = opening.lastIndex;
+    while (end && end.index < contentStart) end = closing.exec(query);
+    if (!end) break;
+    while (newline && newline.index < contentStart) newline = lineBreak.exec(query);
+    if (newline && newline.index < end.index) continue;
+
+    parts.push(query.slice(keptFrom, start.index));
+    keptFrom = closing.lastIndex;
+    opening.lastIndex = keptFrom;
+  }
+  parts.push(query.slice(keptFrom));
+  return parts.join('');
+}
+
 export async function findLeads(opts: {
   query: string;
   limit: number;
@@ -139,9 +166,8 @@ export async function findLeads(opts: {
   const excludeDomains = opts.excludeDomains || new Set<string>();
   const excludeNames = opts.excludeNames || new Set<string>();
 
-  const placesQuery = query
-    .replace(/\(.*?\)/g, '')
-    .replace(/com\s.*?colaboradores/gi, '')
+  const withoutParentheses = stripDelimitedQuerySpans(query, /\(/g, /\)/g);
+  const placesQuery = stripDelimitedQuerySpans(withoutParentheses, /com\s/gi, /colaboradores/gi)
     .replace(/\s+/g, ' ')
     .trim();
 

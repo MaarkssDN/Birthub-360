@@ -26,7 +26,14 @@ export function isValidCnpjFormat(cnpj: string): boolean {
 }
 
 export function isValidEmailFormat(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  if (typeof email !== 'string' || /\s/.test(email)) return false;
+  const at = email.indexOf('@');
+  if (at <= 0 || email.includes('@', at + 1)) return false;
+
+  // Preserve the legacy format check (not RFC verification): find a dot with
+  // at least one domain character before and after it, without backtracking.
+  const dot = email.indexOf('.', at + 2);
+  return dot !== -1 && dot < email.length - 1;
 }
 
 export function isValidPhoneFormat(phone: string): boolean {
