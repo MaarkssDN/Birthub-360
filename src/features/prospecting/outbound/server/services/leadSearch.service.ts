@@ -75,6 +75,12 @@ export function isCnpjLookupIncomplete(result: CnpjData): boolean {
   return Boolean(result.cnpj_raw) && !result.razao_social;
 }
 
+export function buildApolloTitlesCacheKeyPart(titles: readonly string[] = []): string {
+  // Preserve the legacy UTF-16 ordering. Locale collation can compare distinct titles as equal,
+  // making a stable sort retain input order and produce different keys for permutations.
+  return [...titles].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)).join(',');
+}
+
 export function buildCnpjCacheKey(lead: { name: string; domain?: string; cnpj?: string }): string {
   const cnpjDigits = (lead.cnpj || '').replace(/\D/g, '');
   if (cnpjDigits.length >= 14) return `cnpj:${cnpjDigits}`;

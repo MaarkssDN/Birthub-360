@@ -39,6 +39,7 @@ import {
   resolveCnpjWithResilience,
   cleanDomainForCache,
   buildCnpjCacheKey,
+  buildApolloTitlesCacheKeyPart,
 } from '../services/leadSearch.service.js';
 import { heavyAiLimiter, LEAD_COMPANY_CLAUSE } from './leads.shared.js';
 
@@ -346,10 +347,7 @@ prospectRouter.post(
 
         let apolloResult: { decisionMakers: DecisionMaker[]; companyLinkedin?: string };
         if (hasEnrichmentBudget(budgetTracker)) {
-          const apolloTitlesKeyPart =
-            decisionMakerTitles && decisionMakerTitles.length > 0
-              ? [...decisionMakerTitles].sort().join(',')
-              : '';
+          const apolloTitlesKeyPart = buildApolloTitlesCacheKeyPart(decisionMakerTitles);
           const apolloCacheKey = `apollo:${cleanDomainForCache(leadItem.domain) || leadItem.name.toLowerCase()}:${decisionMakerRole || ''}:${apolloTitlesKeyPart}`;
           const apolloWasCached = hasFreshCacheEntry(apolloCacheKey);
           apolloResult = await withCache(

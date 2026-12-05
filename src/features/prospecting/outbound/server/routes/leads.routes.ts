@@ -3,6 +3,7 @@ import { getDatabase, saveDatabase, logActivity } from '../db.js';
 import { generateCopiesWithEngine, enrichLeadWithPublicNewsAndScripts } from '../ai.js';
 import { resolveAndEnrichCnpjForLead } from '../cnpj.js';
 import { getFieldEvidence } from '../evidence.js';
+import { buildOllamaEndpoint } from '../ollamaEndpoint.js';
 import { requireAuth, requireTenantScope, tenantCompany } from '../auth.js';
 import type { Lead, DecisionMaker } from '../../types.js';
 import { validateChangedLeadFields, upsertMessageWithVersioning } from '../utils/formatLead.js';
@@ -497,7 +498,6 @@ leadsRouter.post(
         defaultPitch,
         aiConfig || {
           provider: 'ollama',
-          ollamaUrl: 'http://localhost:11434',
           ollamaModel: 'llama3',
         },
         tone,
@@ -566,6 +566,7 @@ leadsRouter.post(
     try {
       const { id } = req.params;
       const { pitch, aiConfig, force } = req.body;
+      const config = aiConfig || { provider: 'ollama', ollamaModel: 'llama3' };
       const db = await getDatabase();
       const company = tenantCompany(req);
 
@@ -619,15 +620,12 @@ leadsRouter.post(
       const defaultPitch =
         pitch ||
         'A Atlas conecta pessoas e tecnologia gerando valores com segurança e inteligência logística.';
+      if (config.provider === 'ollama') buildOllamaEndpoint('api/chat');
       const storedEvidence = await getFieldEvidence(db, 'lead', id);
       const { copies, engineUsed, personalization_level } = await generateCopiesWithEngine(
         lead,
         defaultPitch,
-        aiConfig || {
-          provider: 'ollama',
-          ollamaUrl: 'http://localhost:11434',
-          ollamaModel: 'llama3',
-        },
+        config,
         mainDm,
         storedEvidence,
       );

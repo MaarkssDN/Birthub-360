@@ -3,6 +3,7 @@ import { getDatabase, saveDatabase } from '../db.js';
 import { checkOllamaConnection, chatWithLLaMA3 } from '../ai.js';
 import { requireAuth, requireTenantScope, tenantCompany, normalizeTenantCompany } from '../auth.js';
 import { rateLimit } from '../middleware/rateLimit.js';
+import { buildOllamaEndpoint } from '../ollamaEndpoint.js';
 
 const heavyAiLimiter = rateLimit({
   windowMs: 60_000,
@@ -23,8 +24,8 @@ chatRouter.use(requireTenantScope);
 
 // 6. Ollama Status Check
 chatRouter.post('/ollama/status', async (req: Request, res: Response) => {
-  const { url = 'http://localhost:11434', model = 'llama3' } = req.body;
-  const status = await checkOllamaConnection(url, model);
+  const { model = 'llama3' } = req.body;
+  const status = await checkOllamaConnection(model);
   res.json(status);
 });
 
@@ -35,6 +36,10 @@ chatRouter.post('/chat', heavyAiLimiter, requireAuth, async (req: Request, res: 
     if (!message) {
       return res.status(400).json({ error: 'Mensagem não informada.' });
     }
+
+    const config = aiConfig || { provider: 'ollama', ollamaModel: 'llama3' };
+    // Invalid operator configuration must fail before creating a session or message.
+    if (config.provider === 'ollama') buildOllamaEndpoint('api/chat');
 
     const db = await getDatabase();
     const effectiveSessionId = sessionId || `session-${Date.now()}`;
@@ -96,15 +101,7 @@ chatRouter.post('/chat', heavyAiLimiter, requireAuth, async (req: Request, res: 
     }
 
     // Call AI Engine (LLaMA3 Ollama / Groq / Gemini)
-    const result = await chatWithLLaMA3(
-      history.slice(-8, -1),
-      message,
-      aiConfig || {
-        provider: 'ollama',
-        ollamaUrl: 'http://localhost:11434',
-        ollamaModel: 'llama3',
-      },
-    );
+    const result = await chatWithLLaMA3(history.slice(-8, -1), message, config);
 
     // Save assistant response to SQLite
     const botMsgId = `cmsg-a-${Date.now()}`;

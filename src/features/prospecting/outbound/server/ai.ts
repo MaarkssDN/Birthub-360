@@ -1,4 +1,5 @@
 import { env } from '../../../../config/env.js';
+import { buildOllamaEndpoint } from './ollamaEndpoint.js';
 import { GoogleGenAI } from '@google/genai';
 import type { AIConfig, Lead, DecisionMaker, OutreachCopies } from '../src/types.js';
 import type { EvidenceRecord } from './evidence.js';
@@ -54,17 +55,14 @@ function getGeminiClient(): GoogleGenAI {
   return geminiClient;
 }
 
-export async function checkOllamaConnection(url: string, model: string = 'llama3') {
+export async function checkOllamaConnection(model: string = 'llama3') {
   const startTime = Date.now();
   try {
-    const cleanUrl = url.replace(/\/$/, '');
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3500);
-
-    const response = await fetch(`${cleanUrl}/api/tags`, {
-      signal: controller.signal,
+    const endpoint = buildOllamaEndpoint('api/tags');
+    const response = await fetch(endpoint, {
+      signal: AbortSignal.timeout(3500),
+      redirect: 'error',
     });
-    clearTimeout(timeoutId);
 
     if (response.ok) {
       const data = (await response.json()) as any;
@@ -77,7 +75,7 @@ export async function checkOllamaConnection(url: string, model: string = 'llama3
         latencyMs: latency,
         availableModels: models,
         hasRequestedModel: modelFound,
-        message: `Ollama conectado em ${cleanUrl}. Modelos disponíveis: ${models.join(', ') || 'Nenhum'}`,
+        message: 'Ollama conectado.',
       };
     } else {
       return {
@@ -88,13 +86,13 @@ export async function checkOllamaConnection(url: string, model: string = 'llama3
         message: `Ollama respondeu com código ${response.status}`,
       };
     }
-  } catch (err: any) {
+  } catch {
     return {
       online: false,
       latencyMs: Date.now() - startTime,
       availableModels: [],
       hasRequestedModel: false,
-      message: `Não foi possível conectar ao Ollama em ${url}. (${err.message || 'Servidor offline'})`,
+      message: 'Não foi possível conectar ao endpoint Ollama autorizado pelo servidor.',
     };
   }
 }
@@ -149,10 +147,11 @@ Gere as abordagens comerciais:
   if (config.provider === 'ollama') {
     const model = config.ollamaModel || 'llama3';
     const temperature = config.temperature || 0.7;
+    const endpoint = buildOllamaEndpoint('api/chat');
     try {
-      const cleanUrl = (config.ollamaUrl || 'http://localhost:11434').replace(/\/$/, '');
-      const response = await fetch(`${cleanUrl}/api/chat`, {
+      const response = await fetch(endpoint, {
         method: 'POST',
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model,
@@ -673,8 +672,8 @@ Este chat é um assistente de apoio de uso geral (não gera copy final vinculado
   if (config.provider === 'ollama') {
     const model = config.ollamaModel || 'llama3';
     const temperature = config.temperature || 0.7;
+    const endpoint = buildOllamaEndpoint('api/chat');
     try {
-      const cleanUrl = (config.ollamaUrl || 'http://localhost:11434').replace(/\/$/, '');
       const messages = [
         { role: 'system', content: systemInstruction },
         ...history.map((h) => ({
@@ -684,8 +683,9 @@ Este chat é um assistente de apoio de uso geral (não gera copy final vinculado
         { role: 'user', content: userMessage },
       ];
 
-      const res = await fetch(`${cleanUrl}/api/chat`, {
+      const res = await fetch(endpoint, {
         method: 'POST',
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model,

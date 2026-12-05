@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  buildApolloTitlesCacheKeyPart,
   buildCnpjCacheKey,
   cleanDomain,
   cleanDomainForCache,
@@ -9,6 +10,26 @@ import {
 } from '../../../../../src/features/prospecting/outbound/server/services/leadSearch.service.js';
 
 describe('leadSearch.service utils & cache keys', () => {
+  describe('buildApolloTitlesCacheKeyPart', () => {
+    it('preserves the empty legacy key for omitted and empty title lists', () => {
+      expect(buildApolloTitlesCacheKeyPart()).toBe('');
+      expect(buildApolloTitlesCacheKeyPart([])).toBe('');
+    });
+
+    it('uses a total, locale-independent order without changing the provider input', () => {
+      const composed = 'Pr\u00e9sident';
+      const decomposed = 'Pre\u0301sident';
+      expect(composed).not.toBe(decomposed);
+      expect(composed.localeCompare(decomposed, 'pt-BR')).toBe(0);
+
+      const titles = Object.freeze([composed, 'Founder', decomposed, 'CEO']);
+      const expected = `CEO,Founder,${decomposed},${composed}`;
+      expect(buildApolloTitlesCacheKeyPart(titles)).toBe(expected);
+      expect(buildApolloTitlesCacheKeyPart([...titles].reverse())).toBe(expected);
+      expect(titles).toEqual([composed, 'Founder', decomposed, 'CEO']);
+    });
+  });
+
   describe('buildCnpjCacheKey', () => {
     it('returns cnpj key when valid 14+ digit CNPJ is provided', () => {
       expect(buildCnpjCacheKey({ name: 'Empresa X', cnpj: '11.222.333/0001-81' })).toBe(
