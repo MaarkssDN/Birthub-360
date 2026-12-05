@@ -111,7 +111,7 @@ jobs:
         run: npm ci
 
       - name: Install Schemathesis
-        run: pip install schemathesis
+        run: pip install "schemathesis==4.33.4" # mesma versão de api-schema-fuzz.yml; a v4 removeu --junit-xml
 
       - name: Bootstrap papel NOSUPERUSER do banco
         env:
@@ -162,7 +162,8 @@ jobs:
             --max-examples $EXAMPLES \
             --workers 2 \
             --header "Authorization: Bearer ci-test-token" \
-            --junit-xml schemathesis-results.xml
+            --report junit \
+            --report-junit-path schemathesis-results.xml
 
       - name: Stop Express API Server
         if: always()

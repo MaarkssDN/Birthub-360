@@ -345,6 +345,10 @@ jobs:
 
       - name: Run Build
         if: ${{ !cancelled() }}
+        # Vite derives import.meta.env.DEV from NODE_ENV, even for vite build.
+        # Compile the deployed variant; the smoke/E2E runtime keeps NODE_ENV=test.
+        env:
+          NODE_ENV: production
         run: npm run build
 
       - name: Smoke test do build de produção (/health/live, /health/ready, /health/version)
