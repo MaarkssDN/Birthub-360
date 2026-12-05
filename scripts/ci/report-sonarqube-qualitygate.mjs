@@ -204,6 +204,23 @@ export async function reportQualityGate(options = {}) {
   const target = prNumber ? { pullRequest: prNumber } : branch ? { branch } : {};
   const dashboardUrl = sonarUrl(serverUrl, 'dashboard', { id: projectKey, ...target }).href;
 
+  // Persist only locally constructed navigation. The API metrics remain in the
+  // job log and workflow annotations, not in the Markdown file.
+  const stepSummaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (stepSummaryPath) {
+    try {
+      fs.appendFileSync(
+        stepSummaryPath,
+        '## Diagnóstico do SonarQube Quality Gate\n\n' +
+          'O resultado e as métricas estão no log desta etapa e nas anotações da execução.\n\n' +
+          `[Ver painel do Sonar](<${dashboardUrl}>)\n\n`,
+        'utf8',
+      );
+    } catch {
+      console.warn('[AVISO] Falha ao escrever GITHUB_STEP_SUMMARY.');
+    }
+  }
+
   const reportTaskPath =
     options.reportTaskPath ?? path.resolve(process.cwd(), '.scannerwork/report-task.txt');
 
@@ -333,29 +350,6 @@ export async function reportQualityGate(options = {}) {
     console.log('\n✅ CONDIÇÕES APROVADAS:');
     for (const c of passedConditions) {
       console.log(`  ✔ [OK] ${c.label}: ${c.actual} (aceitável ${c.acceptance})`);
-    }
-  }
-
-  // Gera GitHub Actions Step Summary se GITHUB_STEP_SUMMARY estiver disponível
-  const stepSummaryPath = process.env.GITHUB_STEP_SUMMARY;
-  if (stepSummaryPath) {
-    try {
-      let md = `## 📊 Diagnóstico do SonarQube Quality Gate\n\n`;
-      md += `**Status Global:** ${overallStatus === 'OK' ? '✅ **APROVADO**' : '❌ **REPROVADO**'}\n\n`;
-      if (dashboardUrl) {
-        md += `🔗 [Ver painel completo no SonarCloud](<${dashboardUrl}>)\n\n`;
-      }
-      md += `| Métrica | Status | Valor Atual | Aceitável | Falha quando |\n`;
-      md += `| :--- | :---: | :---: | :---: | :---: |\n`;
-
-      for (const c of [...failedConditions, ...passedConditions]) {
-        const icon = c.isError ? '❌ ERROR' : c.isWarn ? '⚠️ WARN' : '✅ OK';
-        md += `| **${c.label}**<br>(\`${c.metricKey}\`) | ${icon} | **${c.actual}** | ${c.acceptance} | ${c.failureRule} |\n`;
-      }
-      md += `\n`;
-      fs.appendFileSync(stepSummaryPath, md, 'utf8');
-    } catch {
-      console.warn('[AVISO] Falha ao escrever GITHUB_STEP_SUMMARY.');
     }
   }
 

@@ -179,11 +179,12 @@ ceTaskId=AYx
     }
   });
 
-  it('does not render unrecognized API fields and keeps the gate failure', async () => {
+  it('keeps validated details in logs and does not persist API data in the summary', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sonar-summary-fixture-'));
     try {
       const summary = join(dir, 'summary');
       vi.stubEnv('GITHUB_STEP_SUMMARY', summary);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
       vi.stubGlobal('fetch', vi.fn(async () => ({
         ok: true,
         json: async () => ({ projectStatus: {
@@ -195,13 +196,18 @@ ceTaskId=AYx
         } }),
       })));
       const result = await reportQualityGate({
-        token: 'synthetic', reportTaskPath: join(dir, 'absent.txt'),
+        token: 'synthetic', hostUrl: 'https://sonar.example.invalid', projectKey: 'sample',
+        prNumber: '42', reportTaskPath: join(dir, 'absent.txt'),
       });
       expect(result).toMatchObject({ ok: false, status: 'ERROR' });
       const md = readFileSync(summary, 'utf8');
-      expect(md).toContain('Métrica não reconhecida');
-      expect(md).toContain('N/A');
-      expect(md).not.toMatch(/external-metric-label-fixture|unexpected-operator|not-a-number-fixture/);
+      expect(md).toContain('https://sonar.example.invalid/dashboard?id=sample&pullRequest=42');
+      expect(md).toContain('no log desta etapa');
+      expect(md).not.toMatch(/ERROR|Métrica não reconhecida|N\/A|unknown_metric/);
+      const logs = log.mock.calls.map(([text]) => String(text)).join('\n');
+      expect(logs).toContain('Métrica não reconhecida');
+      expect(logs).toContain('N/A');
+      expect(logs).not.toMatch(/external-metric-label-fixture|unexpected-operator|not-a-number-fixture/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
