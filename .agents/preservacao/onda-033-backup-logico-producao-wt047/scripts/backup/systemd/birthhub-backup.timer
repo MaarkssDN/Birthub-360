@@ -1,0 +1,16 @@
+# Agente 19 (Bruno) — PEND-184: agenda diária do backup lógico.
+# 03:30 UTC = 00:30 America/Sao_Paulo — fora do horário de maior uso e
+# escalonado em relação ao AWS Backup EBS (05:00 UTC no rascunho Terraform).
+[Unit]
+Description=Agenda diária do backup lógico Birth Hub 360
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+# Se o host estiver desligado no horário, roda na próxima oportunidade.
+Persistent=true
+# Janela de disparo se o timer atrasar.
+AccuracySec=5min
+Unit=birthhub-backup.service
+
+[Install]
+WantedBy=timers.target
