@@ -1,0 +1,77 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "@opentelemetry/auto-instrumentations-node": {
+      "name": "@opentelemetry/auto-instrumentations-node",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@opentelemetry/instrumentation-http"
+      ],
+      "effects": [],
+      "range": "0.63.0 - 0.79.0",
+      "nodes": [
+        "node_modules/@opentelemetry/auto-instrumentations-node"
+      ],
+      "fixAvailable": {
+        "name": "@opentelemetry/auto-instrumentations-node",
+        "version": "0.83.1",
+        "isSemVerMajor": true
+      }
+    },
+    "@opentelemetry/instrumentation-http": {
+      "name": "@opentelemetry/instrumentation-http",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1246705,
+          "name": "@opentelemetry/instrumentation-http",
+          "dependency": "@opentelemetry/instrumentation-http",
+          "title": "OpenTelemetry JavaScript: Insertion of Sensitive Information into Log File and Exposure of Sensitive Information to an Unauthorized Actor in @opentelemetry/instrumentation-http",
+          "url": "https://github.com/advisories/GHSA-3v2p-hm54-8qcq",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-200",
+            "CWE-532"
+          ],
+          "cvss": {
+            "score": 5.8,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:N/A:N"
+          },
+          "range": ">=0.204.0 <0.222.0"
+        }
+      ],
+      "effects": [
+        "@opentelemetry/auto-instrumentations-node"
+      ],
+      "range": ">=0.204.0 <0.222.0",
+      "nodes": [
+        "node_modules/@opentelemetry/instrumentation-http"
+      ],
+      "fixAvailable": {
+        "name": "@opentelemetry/auto-instrumentations-node",
+        "version": "0.83.1",
+        "isSemVerMajor": true
+      }
+    }
+  },
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 2,
+      "high": 0,
+      "critical": 0,
+      "total": 2
+    },
+    "dependencies": {
+      "prod": 1204,
+      "dev": 1277,
+      "optional": 342,
+      "peer": 0,
+      "peerOptional": 0,
+      "total": 2549
+    }
+  }
+}
