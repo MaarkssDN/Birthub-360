@@ -1,0 +1,26 @@
+# MISSAO_ATIVA — BIRTH ZERO (B360-MISSAO-BIRTH-ZERO-001)
+
+- MISSÃO_ID: **B360-MISSAO-BIRTH-ZERO-001** (BIRTH ZERO — nome definitivo, substitui ATLAS ZERO)
+- DATA: 2026-12-04 · Sessão: Devin Desktop (esta sessão, Agente 00 / coordenador)
+- Runtime: Devin CLI/Desktop, workspace `C:\Users\Marcelo\birthub-wt`, repo `D:\Github\Birthub-360`
+- PACOTE: `C:\Users\Marcelo\Desktop\MISSÕES BIRTHUB 360\BIRTHUB360_BIRTH_ZERO_PROMPTS\` — 76 TXT, manifesto SHA-256 validado 75/75 OK (cabeçalho do manifesto não é linha de hash)
+- OBJETIVO: zero trabalho relevante perdido, zero item sem classificação, zero resíduo Git injustificado (não zero branches)
+- ESCOPO DESTA SESSÃO (autorização inicial do humano): **somente inventário, análise, classificação e planejamento** — BZ-O01 (leitura) e preparação de BZ-O02. Sem exclusões, reset, clean, gc, prune, force-push, merge na main, push, encerramento de processos/sessões.
+- BASE DE REFERÊNCIA (sem fetch, estado local):
+  - `origin/main` = `1aaebb82bc86bbafe7c1104cb9ddc3c7b14da2b3` (ref local, 2026-12-04)
+  - `main` local = `14656580bf9817fb426245aef560f1f43429312e` (defasada)
+  - checkout principal `D:\Github\Birthub-360` em `onda-037-catalogo-21-c1` @ `4a0c45071a92` — **NÃO tocar**
+- INVENTÁRIO INICIAL (fresco, 2026-12-04): 227 worktrees registradas (224 existem em disco: 117 em C:, 110 em D:; 3 registradas sem diretório), 366 branches locais, 477 refs remotas locais, 1 stash (`stash@{0}` on main, 2026-11-25)
+- MISSÕES ATIVAS PROTEGIDAS (não classificar como passivo):
+  - **NEXUS PRIME** `B360-MISSAO-NEXUS-PRIME-001` — EM EXECUÇÃO hoje; worktrees `C:\Users\Marcelo\birthub-wt\devin-*`, branches `devin/20261204-*` (lock `MISSAO_ATIVA-DEVIN-20261204-IMPLEMENTACAO-P0P1.md`)
+  - **AURORA UNITY** `B360-MISSAO-AURORA-001` — pacote próprio em `MISSÕES BIRTHUB 360\BIRTHUB360_AURORA_UNITY_PROMPTS`
+  - **BIRTH FORGE** — pacote próprio em `MISSÕES BIRTHUB 360\BIRTHUB360_BIRTH_FORGE_PROMPTS`
+  - Locks legados EM EXECUÇÃO/EM ANDAMENTO listados na varredura S06 (ONDA-001/002/006/029/034/037/044/045, SWARM-60/70, LOTE-*, AGENTE-08/19, DEVIN-20261204)
+- OWNERSHIP: Agente 00 (esta sessão) = coordenação/inventário/classificação. Agente 94 — Tess = única executora de operações Git/CI dentro de gate. Agente 09 — Silas = auditoria independente. Subagentes = somente leitura nesta fase.
+- GATES: NO-GO global vigente. GATE Z1 (recuperação/commits lista A), Z2 (merge SHA auditado), Z3 (limpeza por item) — todos exigem autorização humana expressa. Este lock NÃO autoriza mutação.
+- RESTRIÇÕES: sem fetch (estado local apenas), sem tocar checkout principal, sem matar processos, sem dupla contagem de junctions/symlinks/objetos Git compartilhados, sem segredos/PII em evidências.
+- DEPENDÊNCIAS/BLOQUEIOS CONHECIDOS: remoto não verificado (sem fetch); `git status` do checkout principal é lento (repo grande + Defender); C-01 a C-09 de ESTADO_ATUAL seguem abertos.
+- ENTREGÁVEL DESTA FASE: inventário consolidado + matriz de destinação (A concluir/integrar · B preservar/ativo · C candidato a descarte) + relatório mestre HTML + plano de ondas futuras. Classificações provisórias até BZ-O02.
+- DESTINAÇÃO DESTE ARQUIVO: `.agents/MISSAO_ATIVA-BIRTH-ZERO.md` (untracked, artefato de governança). Lock permanece enquanto houver itens sem destinação.
+- STATUS: **EM EXECUÇÃO — FASE 1A (INVENTÁRIO SOMENTE-LEITURA)**
+- ENCERRAMENTO: somente após auditoria final e comprovação de destinação de todos os artefatos (BZ-O09), conforme governança.

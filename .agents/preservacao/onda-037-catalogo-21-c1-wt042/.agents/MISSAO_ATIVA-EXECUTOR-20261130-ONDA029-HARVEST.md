@@ -1,0 +1,6 @@
+# MISSÃO ATIVA — EXECUTOR (HARVEST ONDA-029)
+- MISSÃO_ID: B360-ONDA029-HARVEST-20261130
+- MISSÃO: continuação da ONDA-029 — commitar com segurança o trabalho não commitado (risco de perda) na worktree `D:\Github\Birthub-360-worktrees\onda-029-security-alerts` (branch `onda-029/security-alerts`, HEAD `8b9d3050a6`): fixes ReDoS/hash (sanitizer.ts, zodSanitizer.ts, apiKey.service.ts) + locks/dep bumps (package.json, package-lock.json, pnpm-lock.yaml, pnpm-workspace.yaml). Origem: handoff `.agents/handoffs/99-para-00-pend179-triagem-e-waivers.md` (item "Remediação refém de working tree") e triagem PEND-179.
+- REGIME: commit apenas, por lista explícita de arquivos (sem `git add -A`). PROIBIDO push/merge/deploy/force-push/reset/clean/prune/gc; não tocar checkout principal nem outras worktrees; não reverter diffs sem entender — documentar em vez de commitar o que parecer errado.
+- INÍCIO: 2026-11-30 (sessão executor)
+- STATUS: CONCLUIDO em 2026-11-30 — commits `a5cd8b9bba` (fix security: ReDoS sanitizers + doc hash apiKey) e `0b31100bb4` (chore deps: otel bump + effect override + locks regen) na branch `onda-029/security-alerts`; working tree limpa. Relatório em `.agents/runs/20261130-executor-onda029-harvest.md`.

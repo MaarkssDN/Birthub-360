@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Birth Forge — Relatório Executivo dos 100 Candidatos</title>
+<style>
+:root{
+  --bg:#070b14; --panel:#0d1424; --panel2:#111a2e; --line:#22314f; --text:#e8eefc; --muted:#9fb0cf; --accent:#6ee7ff; --gold:#f5c86b; --green:#6ee7a0; --red:#ff7d90; --orange:#ffb86b; --purple:#b79cff; --blue:#7ea7ff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 15% 0%,#12203d 0,#070b14 38%,#05070d 100%);color:var(--text);font:15px/1.55 Inter,Segoe UI,system-ui,sans-serif}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+.wrap{max-width:1500px;margin:0 auto;padding:28px 22px 80px}
+.hero{border:1px solid var(--line);background:linear-gradient(135deg,#0c1830,#0a1020);border-radius:24px;padding:28px;box-shadow:0 20px 80px #0008;position:relative;overflow:hidden}
+.hero:before{content:"";position:absolute;inset:auto -10% -55% auto;width:520px;height:520px;background:radial-gradient(circle,#1d4f8f55,transparent 65%);pointer-events:none}
+h1{font-size:clamp(28px,4vw,52px);line-height:1.02;margin:0 0 12px;letter-spacing:-.04em}
+h2{font-size:24px;margin:0 0 14px;letter-spacing:-.02em}
+h3{font-size:17px;margin:0 0 10px}
+p{margin:8px 0;color:var(--muted)}
+.sub{font-size:17px;color:#cbd7ef;max-width:980px}
+.badge{display:inline-flex;align-items:center;gap:8px;border:1px solid #7a4b2a;background:#2a1a10;color:#ffd09a;border-radius:999px;padding:7px 13px;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:22px}
+.card{background:linear-gradient(180deg,var(--panel),#0a111f);border:1px solid var(--line);border-radius:18px;padding:18px}
+.kpi .num{font-size:30px;font-weight:850;letter-spacing:-.04em}
+.kpi .lbl{color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.08em}
+.section{margin-top:34px}
+.notice{border:1px solid #8a5a1d;background:#241708;color:#ffe1ad;border-radius:16px;padding:14px 16px;margin-top:18px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+input,select,button{font:inherit;color:var(--text);background:#0b1324;border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}
+input{min-width:280px;flex:1}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #6ee7ff22}
+button{cursor:pointer;background:#142544}
+button:hover{border-color:var(--accent)}
+table{width:100%;border-collapse:separate;border-spacing:0;overflow:hidden;border:1px solid var(--line);border-radius:18px;background:#0a1120}
+th,td{padding:11px 12px;border-bottom:1px solid #1b2942;text-align:left;vertical-align:top;font-size:13px}
+th{position:sticky;top:0;background:#101a30;color:#cfe0ff;text-transform:uppercase;font-size:11px;letter-spacing:.07em;z-index:2}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#101a30}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;letter-spacing:.03em;white-space:nowrap}
+.p0{background:#3d1530;color:#ffb0d5;border:1px solid #8a2f63}.p1{background:#123a55;color:#9be8ff;border:1px solid #28779f}.p2{background:#20355b;color:#a9c7ff;border:1px solid #395d96}.p3{background:#332a16;color:#ffd58f;border:1px solid #7d6425}.p4{background:#3a1420;color:#ff9aaa;border:1px solid #8a2d3d}
+.tag{display:inline-block;margin:1px 3px 1px 0;padding:2px 7px;border-radius:7px;background:#17243d;color:#b9c9ea;font-size:11px}
+.small{font-size:12px;color:var(--muted)}
+.evidence{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chart{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.chartBox{min-height:210px}
+.bar-row{display:grid;grid-template-columns:92px 1fr 44px;gap:10px;align-items:center;margin:7px 0;font-size:12px}
+.bar{height:14px;border-radius:99px;background:#1a2945;overflow:hidden}
+.bar>span{display:block;height:100%;background:linear-gradient(90deg,#59d7ff,#8f7bff)}
+.domain{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.cluster{border-left:3px solid var(--accent)}
+.cluster b{color:#dff3ff}
+pre{white-space:pre-wrap;background:#080d19;border:1px solid var(--line);border-radius:14px;padding:16px;color:#b9cff5;overflow:auto;font-size:12px;line-height:1.45}
+.roadmap{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.phase{position:relative}
+.phase:before{content:attr(data-phase);position:absolute;top:-11px;left:14px;background:var(--gold);color:#1b1206;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:900}
+.risk{border-left:3px solid var(--red)}
+.ok{border-left:3px solid var(--green)}
+.warn{border-left:3px solid var(--orange)}
+.footer{margin-top:50px;color:var(--muted);font-size:12px;text-align:center}
+@media(max-width:800px){.wrap{padding:16px 10px 60px}th,td{padding:8px;font-size:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <span class="badge">PROVISÓRIO · NO-GO · F1–F5 FECHADOS</span>
+    <h1>Birth Forge<br>Relatório executivo dos 100 candidatos open source</h1>
+    <p class="sub">Síntese transversal BF-O07-S08: ranking recalibrado, arquitetura atual × proposta, interoperabilidade, custos, riscos, POCs F2 e roadmap F1–F5. Base <code>D:\Github\Birthub-360</code> @ <code>4a0c45071a92</code>.</p>
+    <div class="notice"><b>Leitura executiva:</b> nada aqui é aprovação. Scores com critérios não verificados permanecem provisórios; licenças AGPL/FSL/ELv2/DSAL exigem decisão jurídica; F1 é gate humano; POCs só em ambiente isolado autorizado.</div>
+    <nav class="toolbar" style="margin-top:18px">
+      <a href="#resumo">Resumo</a><a href="#arquitetura">Arquitetura</a><a href="#candidatos">100 IDs</a><a href="#vlic">V-LIC</a><a href="#pocs">POCs F2</a><a href="#roadmap">Roadmap</a><a href="#handoffs">Handoffs</a>
+    </nav>
+  </header>
+
+  <section id="resumo" class="section">
+    <h2>Resumo executivo</h2>
+    <div class="grid kpis" id="kpis"></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));margin-top:14px">
+      <div class="card ok"><h3>O que o repo já cobre</h3><p>pgvector, Qdrant parcial, Meilisearch, BullMQ/outbox/DLQ, opt-out/LGPD/DSR, gates CI, OTel/Grafana, flags próprias fail-closed, Superset e Uptime Kuma provisionados, Infisical opt-in.</p></div>
+      <div class="card warn"><h3>Maiores lacunas reais</h3><p>STT/TTS neural sem cliente local completo; PDF mockado; webhooks de saída fragmentados; push mobile ausente; opt-in WhatsApp ausente; Meta Cloud API stub; E2E de e-mail, breaking OpenAPI, mutation testing e injeção de falha ausentes.</p></div>
+      <div class="card risk"><h3>Riscos transversais</h3><p>Sem backup automático documentado; Redis 7.4 RSALv2/SSPL passivo; EC2 sem specs/TCO verificado; K8s arquivado invalida 4 candidatos; proxy de borda ausente bloqueia WAF/IPS; código dormente <code>crawlee</code>/<code>@temporalio</code>.</p></div>
+      <div class="card"><h3>Decisão estratégica</h3><p>Adotar poucas peças de alto valor: qualidade/CI, dados/cache, docs/PDF, voz local, proxy único, observabilidade externa e evals. Evitar segundo orquestrador, segundo BI, segundo inbox, stacks AGPL e dependências GPU/K8s.</p></div>
+    </div>
+    <div class="chart" style="margin-top:14px">
+      <div class="card chartBox"><h3>Distribuição de score</h3><div id="scoreChart"></div></div>
+      <div class="card chartBox"><h3>Prioridade recalibrada P0–P4</h3><div id="priChart"></div></div>
+      <div class="card chartBox"><h3>Média por domínio</h3><div id="domChart"></div></div>
+    </div>
+  </section>
+
+  <section id="arquitetura" class="section">
+    <h2>Arquitetura atual × proposta</h2>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr))">
+      <div class="card"><h3>Atual</h3><pre>Browsers / Capacitor
+  → React 19 + Vite + Tailwind
+  → Express 5 API → Prisma 7 → PostgreSQL
+       ├─ pgvector / RLS
+       ├─ Redis 7-alpine
+       ├─ Meilisearch / Qdrant / MinIO
+       ├─ LiteLLM / Ollama / Langfuse
+       └─ Stripe, Bitrix, WhatsApp Baileys, 3CX/Twilio
+Deploy: EC2 manual + Docker; K8s/ArgoCD arquivados</pre></div>
+      <div class="card"><h3>Proposta condicional</h3><pre>Borda: Caddy OU Traefik → UM WAF/IPS
+App atual + pgvector canônico
+  ├─ Valkey drop-in; PgBouncer se medido
+  ├─ ElectricSQL só se wal_level=logical
+  ├─ Voz: Faster-Whisper/Kokoro → LiveKit×Pipecat×TS
+  ├─ WhatsApp: Baileys; WAHA POC; Meta API após opt-in
+  ├─ Inbox: Chatwoot CE × inbox nativo
+  ├─ IA: Docling sidecar; Ragas/Promptfoo p/ AI-005
+  ├─ Docs: Gotenberg; assinatura após parecer jurídico
+  ├─ Automação: BullMQ/outbox default; um orquestrador só
+  └─ Qualidade: Mailpit, oasdiff, StrykerJS, Toxiproxy</pre></div>
+    </div>
+    <h3 style="margin-top:18px">Mapa de interoperabilidade</h3>
+    <div class="domain" id="clusters"></div>
+  </section>
+
+  <section id="candidatos" class="section">
+    <h2>100 candidatos — classificações, evidências, scores e licenças</h2>
+    <div class="toolbar">
+      <input id="q" placeholder="Buscar nome, domínio, licença, veto ou dependência…" />
+      <select id="fDomain"><option value="">Todos os domínios</option></select>
+      <select id="fClass"><option value="">Todas as classes</option></select>
+      <select id="fPri"><option value="">Todas as prioridades</option></select>
+      <select id="fLic"><option value="">Todas as licenças</option></select>
+      <select id="fRisk"><option value="">Todos os riscos</option><option value="V-LIC">V-LIC / licença restritiva</option><option value="V-TEC">V-TEC / incompatível</option><option value="V-DEP">V-DEP / dependência</option><option value="clean">Sem veto marcado</option></select>
+      <button id="reset">Limpar</button>
+      <span class="small" id="count"></span>
+    </div>
+    <div style="overflow:auto;max-height:78vh">
+      <table>
+        <thead><tr>
+          <th>#</th><th>Candidato</th><th>Domínio</th><th>Score</th><th>Classe</th><th>Pri.</th><th>Licença</th><th>Estado repo</th><th>Custo</th><th>Veto / dependências</th><th>Evidência</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="top" class="section">
+    <h2>Top candidatos e pacote F1 sugerido</h2>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))" id="topCards"></div>
+  </section>
+
+  <section id="vlic" class="section">
+    <h2>V-LIC — decisão jurídica necessária</h2>
+    <div class="card"><p>AGPL servido como rede multi-tenant, Sustainable Use, FSL Competing Use, ELv2/DSAL e GPL em boundary são presumidos problemáticos para SaaS/embarcado. Esta lista não é parecer jurídico.</p><div id="vlicTable"></div></div>
+  </section>
+
+  <section id="incompativeis" class="section">
+    <h2>Incompatíveis, bloqueados e descartes</h2>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))" id="badCards"></div>
+  </section>
+
+  <section id="pocs" class="section">
+    <h2>POCs F2 — aceite objetivo e rollback</h2>
+    <div class="card"><p>Cada POC exige seleção F1, ambiente isolado, dados sintéticos, owner e autorização específica. Rollback deve ser ensaiado antes de qualquer F3.</p>
+      <table><thead><tr><th>POC</th><th>Candidato(s)</th><th>Pré-condição</th><th>Aceite objetivo</th><th>Rollback</th></tr></thead><tbody id="pocBody"></tbody></table>
+    </div>
+  </section>
+
+  <section id="riscos" class="section">
+    <h2>Riscos transversais</h2>
+    <div class="domain" id="risks"></div>
+  </section>
+
+  <section id="roadmap" class="section">
+    <h2>Roadmap faseado F1–F5</h2>
+    <div class="roadmap">
+      <div class="card phase" data-phase="F1"><h3>Seleção humana</h3><p>Revisar ranking, V-LIC, pré-requisitos e pacote recomendado. Nenhuma adoção automática.</p></div>
+      <div class="card phase" data-phase="F2"><h3>POCs isoladas</h3><p>Um ID/versão/escopo por vez; dados sintéticos; critérios objetivos e rollback ensaiado.</p></div>
+      <div class="card phase" data-phase="F3"><h3>Implementação</h3><p>Somente IDs homologados, com handoff do proprietário, versão pinada e escopo explícito.</p></div>
+      <div class="card phase" data-phase="F4"><h3>Auditoria</h3><p>Silas/QA independente, segurança, LGPD/tenancy, licença, gates e evidências.</p></div>
+      <div class="card phase" data-phase="F5"><h3>Integração/deploy</h3><p>Autorização específica para merge/push/deploy; rollback operacional e monitoramento.</p></div>
+    </div>
+  </section>
+
+  <section id="handoffs" class="section">
+    <h2>Handoffs pendentes por squad</h2>
+    <div class="card"><div id="handoffBody"></div></div>
+  </section>
+
+  <footer class="footer">Birth Forge · BF-O07-S08 · Artefato documental provisório · NÃO É APROVAÇÃO · Submeter ao Agente 00 → Tess/Silas.</footer>
+</div>
+
+<script>
+const D=[
+[1,"LiveKit (+ Agents)","Voz & Telefonia",73,"EXPERIMENTAR","P2","Componentes (verificar plugin)","STUB/ÓRFÃO","medium","V-LIC condicional por plugin; V-DEP decisão orquestrador","01×03; STT/TTS/ProviderManager","https://github.com/livekit/livekit","reports/BF-O02-S01.md",""],
+[2,"WhisperX","Voz & Telefonia",74,"EXPERIMENTAR","P2","BSD-2-Clause","PARCIAL diarização estéreo","medium","Gate HF; pesos NV; CPU lento","02; 10 PyAnnote","https://github.com/m-bain/whisperX","reports/BF-O02-S01.md",""],
+[3,"Pipecat","Voz & Telefonia",66,"EXPERIMENTAR","P2","BSD-2-Clause","AUSENTE","medium","V-DEP: arbitrar vs LiveKit Agents; Python","01; STT/LLM/TTS","https://github.com/pipecat-ai/pipecat","reports/BF-O02-S01.md",""],
+[4,"Faster-Whisper","Voz & Telefonia",88,"INTEGRAR/HOMOLOGAR","P1","MIT","ÓRFÃO container","low","Cliente HTTP ausente; pin imagem","STT batch; Kokoro","https://github.com/SYSTRAN/faster-whisper","reports/BF-O02-S02.md",""],
+[5,"Piper TTS","Voz & Telefonia",72,"EXPERIMENTAR","P2","GPL-3.0 engine; MIT legado","AUSENTE","low","V-LIC condicional; decisão jurídica","TTS fallback","https://github.com/rhasspy/piper","reports/BF-O02-S02.md",""],
+[6,"Kokoro TTS","Voz & Telefonia",80,"INTEGRAR/HOMOLOGAR","P1","Apache-2.0","ÓRFÃO container","low","Wrapper pin defasado; SBOM deps","TTS local pt-BR","https://github.com/hexgrad/kokoro","reports/BF-O02-S02.md",""],
+[7,"Silero VAD","Voz & Telefonia",72,"EXPERIMENTAR","P2","MIT código / pesos NV","PARCIAL VAD energia","low","Spike ONNX/Node antes de integrar","VAD/turn-taking","https://github.com/snakers4/silero-vad","reports/BF-O02-S03.md",""],
+[8,"Jambonz","Voz & Telefonia",65,"EXPERIMENTAR condicional","P2","Open core + módulos comerciais","PARCIAL telefonia","high","Decisão plataforma SIP; licença módulos","SIP BYO trunk","https://github.com/jambonz/jambonz-feature-server","reports/BF-O02-S03.md",""],
+[9,"Asterisk","Voz & Telefonia",67,"EXPERIMENTAR","P3","GPL-2.0 + módulos","AUSENTE/3CX","high","Redundante Twilio+3CX; GPL/módulos","PBX/call-center","https://github.com/asterisk/asterisk","reports/BF-O02-S03.md",""],
+[10,"PyAnnote Audio","Voz & Telefonia",64,"EXPERIMENTAR","P2","MIT? / pesos HF NV","PARCIAL diarização estéreo","medium","CPU lento; gate HF; escolher vs WhisperX","Diarização >2 locutores","https://github.com/pyannote/pyannote-audio","reports/BF-O02-S04.md",""],
+[11,"Docling (IBM)","IA, RAG & Guardrails",76,"HOMOLOGAR","P1","MIT","AUSENTE","medium","Advisories out/2026 → pin ≥2.132.0; remote_fetch off","Ingestão RAG; tabelas","https://github.com/docling-project/docling","reports/BF-O02-S04.md",""],
+[12,"Microsoft Presidio","IA, RAG & Guardrails",65,"REFERÊNCIA/EXPERIMENTAR","P3","MIT","PARCIAL in-house","low","~80% redundante; NER pt-BR fraco","PII in-house","https://github.com/microsoft/presidio","reports/BF-O02-S04.md",""],
+[13,"Promptfoo","IA, RAG & Guardrails",74,"EXPERIMENTAR","P2","MIT","PARCIAL config sem binário","low","Escopo asserts/red-team; não quebrar eval:golden","Ragas; AI-005","https://github.com/promptfoo/promptfoo","reports/BF-O02-S05.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[14,"Crawl4AI","IA, RAG & Guardrails",52,"REDUNDANTE","P4","Apache-2.0","AUSENTE","medium","Crawlee+WebScraper já escolhidos; CVEs 2026","Crawlee dep quebrada","https://github.com/unclecode/crawl4ai","reports/BF-O02-S05.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[15,"Firecrawl","IA, RAG & Guardrails",56,"MONITORAR/REFERÊNCIA","P4","AGPL-3.0","AUSENTE","medium","V-LIC + CVE Critical no vetor /scrape","Crawl4AI/Crawlee","https://github.com/mendableai/firecrawl","reports/BF-O02-S06.md",""],
+[16,"Mem0","IA, RAG & Guardrails",65,"EXPERIMENTAR","P2","Apache-2.0","AUSENTE","medium","POC A/B vs memória nativa; consent/RLS","pgvector/Qdrant","https://github.com/mem0ai/mem0","reports/BF-O02-S06.md",""],
+[17,"NVIDIA NeMo Guardrails","IA, RAG & Guardrails",59,"MONITORAR","P3","Apache-2.0 + modelos NV","AUSENTE","medium","API em deprecação; reavaliar pós-Ragas","LLM judge/LiteLLM","https://github.com/NVIDIA/NeMo-Guardrails","reports/BF-O02-S07.md",""],
+[18,"Ragas","IA, RAG & Guardrails",66,"EXPERIMENTAR","P2","Apache-2.0","AUSENTE","low","Pin ≥0.4.4; dataset sanitizado; destrava AI-005","LiteLLM/Ollama; Langfuse","https://github.com/explodinggradients/ragas","reports/BF-O02-S07.md",""],
+[19,"vLLM","IA, RAG & Guardrails",46,"INCOMPATÍVEL","P4","Apache-2.0","INCOMPATÍVEL","high","V-TEC: sem GPU evidenciada","Ollama/LiteLLM","https://github.com/vllm-project/vllm","reports/BF-O02-S08.md",""],
+[20,"LlamaIndex","IA, RAG & Guardrails",55,"EXPERIMENTAR condicional/REFERÊNCIA","P3","MIT","AUSENTE","medium","~70% do valor já existe em TS; stack Python paralela","RRF/reranker atuais","https://github.com/run-llama/llama_index","reports/BF-O02-S08.md",""],
+[21,"Evolution API","Omnichannel & Mensageria",57,"MONITORAR","P3","Apache-2.0 com condições","AUSENTE","medium","V-LIC condicional; mesmo protocolo Baileys; licensing server","Baileys/WAHA","https://github.com/EvolutionAPI/evolution-api","reports/BF-O03-S01.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[22,"Chatwoot","Omnichannel & Mensageria",75,"PARCIALMENTE IMPLEMENTADA","P1","MIT CE + ee proprietário","PARCIAL container+webhook","high","POC CE×inbox nativo; PII/tenancy; sync CRM","webhook HMAC; inbox nativo","https://github.com/chatwoot/chatwoot","reports/BF-O03-S01.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[23,"Novu","Omnichannel & Mensageria",64,"EXPERIMENTAR","P3","MIT core + ee","AUSENTE","high","Stack Mongo+2Redis+S3; só se multi-provider real","notificações nativas+push","https://github.com/novuhq/novu","reports/BF-O03-S01.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[24,"Listmonk","Omnichannel & Mensageria",59,"MONITORAR","P3","AGPL-3.0","AUSENTE","medium","V-LIC se feature tenant; ok marketing interno","cadence/automations","https://github.com/knadh/listmonk","reports/BF-O03-S02.md",""],
+[25,"React Email","Omnichannel & Mensageria",79.5,"INTEGRAR","P1","MIT","PARCIAL mailer","zero","Templates HTML existentes; verificar Tailwind 4","nodemailer/SMTP","https://github.com/resend/react-email","reports/BF-O03-S02.md",""],
+[26,"Stalwart Mail Server","Omnichannel & Mensageria",46,"MONITORAR/REFERÊNCIA","P3","AGPL-3.0 + EE","AUSENTE","high","V-LIC multi-tenancy; sem consumidor JMAP","conectores e-mail","https://github.com/stalwartlabs/mail-server","reports/BF-O03-S02.md",""],
+[27,"WAHA","Omnichannel & Mensageria",78,"EXPERIMENTAR→HOMOLOGAR-cond","P1","Apache-2.0","AUSENTE","medium","POC sessão sintética; SSRF; engine GOWS; não resolve Cloud API","Baileys/opt-out","https://github.com/devlikeapro/waha","reports/BF-O03-S03.md",""],
+[28,"Postal","Omnichannel & Mensageria",62,"EXPERIMENTAR/MONITORAR","P3","MIT presumido","AUSENTE","high","Volume/IP dedicado/warm-up; confirmar SPDX","nodemailer transacional","https://github.com/postalserver/postal","reports/BF-O03-S03.md",""],
+[29,"Plunk","Omnichannel & Mensageria",38,"DESCARTAR","P4","AGPL-3.0","AUSENTE","low","V-LIC + redundância cadence/automations","Listmonk/React Email","https://github.com/useplunk/plunk","reports/BF-O03-S03.md",""],
+[30,"Gotify","Omnichannel & Mensageria",77.5,"EXPERIMENTAR","P2","MIT","AUSENTE","low","Opcional: alertas ops, não produto","Alertmanager/SRE","https://github.com/gotify/server","reports/BF-O03-S04.md",""],
+[31,"Cal.com (cal.diy)","CRM, Vendas & Fechamento",58,"REFERÊNCIA","P3","MIT fork / upstream AGPL","PARCIAL booking","medium","Usar somente fork MIT; evoluir booking nativo","calendar sync","https://github.com/calcom/cal.com","reports/BF-O03-S04.md",""],
+[32,"Documenso","CRM, Vendas & Fechamento",70,"EXPERIMENTAR","P2","AGPL-3.0","PARCIAL seam assinatura","medium","V-LIC decisão jurídica; SaaS-via-API","SignatureProviderPort","https://github.com/documenso/documenso","reports/BF-O03-S04.md",""],
+[33,"DocuSeal","CRM, Vendas & Fechamento",55,"MONITORAR/BLOQUEADA-cond","P3","AGPL-3.0","AUSENTE","medium","V-LIC; comparar Documenso/gov.br/comercial","assinatura eletrônica","https://github.com/docusealco/docuseal","reports/BF-O03-S05.md",""],
+[34,"Gotenberg","CRM, Vendas & Fechamento",85,"INTEGRAR/HOMOLOGAR","P1","MIT (imagem PARCIAL)","PARCIAL PDF mock","medium","Substituir mock; pin; allowlist/rede; benchmark F2","proposalDocument.service","https://github.com/gotenberg/gotenberg","reports/BF-O03-S05.md",""],
+[35,"Formbricks","CRM, Vendas & Fechamento",51,"REFERÊNCIA","P4","AGPL-3.0 + ee","AUSENTE","high","V-LIC SaaS; rota MIT-only = backend próprio","surveys/NPS","https://github.com/formbricks/formbricks","reports/BF-O03-S06.md",""],
+[36,"Typebot","CRM, Vendas & Fechamento",62,"EXPERIMENTAR/HOMOLOGAR-cond","P2","FSL-1.1-Apache-2.0","AUSENTE","medium","V-LIC condicional Competing Use; pin ≥v3.19.1; consent embed","forms/chatbot; AURORA","https://github.com/baptisteArno/typebot.io","reports/BF-O03-S06.md",""],
+[37,"Twenty CRM","CRM, Vendas & Fechamento",62.8,"REFERÊNCIA","P3","AGPL-3.0 + exceção + Enterprise","AUSENTE","high","Extrair padrões metadata; nunca código AGPL","custom objects","https://github.com/twentyhq/twenty","reports/BF-O03-S07.md",""],
+[38,"Papermark","CRM, Vendas & Fechamento",50,"REFERÊNCIA","P3","AGPL-3.0 + self-host comercial","PARCIAL tracking","medium","V-LIC; resolver nativamente dwell-time/notificação","CrmCommercialDocument","https://github.com/mfts/papermark","reports/BF-O03-S07.md",""],
+[39,"Dub.co","CRM, Vendas & Fechamento",45,"REFERÊNCIA","P3","AGPLv3 + comercial","AUSENTE","medium","Endpoint nativo UTM/short links; repo dub.link","cadence/cold-email","https://github.com/dubinc/dub","reports/BF-O03-S08.md",""],
+[40,"Umami","CRM, Vendas & Fechamento",76,"COMPLEMENTAR","P1","MIT","AUSENTE","low","Somente landing/público; não substitui PostHog","landing/ analytics","https://github.com/umami-software/umami","reports/BF-O03-S08.md",""],
+[41,"n8n","Automação & Integrações",61,"PARCIAL + EXPERIMENTAR uso interno","P2","Sustainable Use","PARCIAL container+dispatcher","medium","V-LIC se SaaS embutido; dispatcher sem callers","automations nativas","https://github.com/n8n-io/n8n","reports/BF-O04-S01.md",""],
+[42,"Activepieces","Automação & Integrações",68,"EXPERIMENTAR","P2","MIT + ee","AUSENTE","high","Única via licenciável se construtor SaaS; mapear MIT/ee","automation.engine","https://github.com/activepieces/activepieces","reports/BF-O04-S01.md",""],
+[43,"Airbyte","Automação & Integrações",62,"EXPERIMENTAR escopo-cirúrgico","P2","ELv2","PARCIAL integrações","medium","Uso interno ok; proíbe white-label; stack Java","dlt/Airbyte escopo","https://github.com/airbytehq/airbyte","reports/BF-O04-S01.md",""],
+[44,"Windmill","Automação & Integrações",56,"BLOQUEADA","P4","AGPLv3 + ee","AUSENTE","high","V-LIC SaaS + redundante BullMQ/Temporal","workflows internos","https://github.com/windmill-labs/windmill","BF-O04-S02-44-45-46.md","Relatório longo próprio em .agents/birth-forge."],
+[45,"Trigger.dev","Automação & Integrações",65,"EXPERIMENTAR","P2","Apache-2.0","AUSENTE","medium","Após decisão Temporal×BullMQ; self-host sem RBAC","durable tasks TS","https://github.com/triggerdotdev/trigger.dev","BF-O04-S02-44-45-46.md","Relatório longo próprio em .agents/birth-forge."],
+[46,"Svix","Automação & Integrações",72,"EXPERIMENTAR","P2","MIT","PARCIAL webhook worker","medium","Demanda real >voice-hub; portal OSS fora; mount canônico","webhook.worker HMAC/SSRF","https://github.com/svix/svix-webhooks","BF-O04-S02-44-45-46.md","Relatório longo próprio em .agents/birth-forge."],
+[47,"Convoy","Automação & Integrações",49,"MONITORAR","P3","ELv2","AUSENTE","medium","Decisão conjunta Svix; CVEs tenant-isolation; sobrepõe filas","webhooks entrada/saída","https://github.com/frain-dev/convoy","reports/BF-O04-S03.md",""],
+[48,"dlt","Automação & Integrações",56,"MONITORAR","P3","Apache-2.0","AUSENTE","medium","Python≠TS; SSRF advisory sem patch confirmado","Airbyte escopo","https://github.com/dlt-hub/dlt","reports/BF-O04-S03.md",""],
+[49,"TableFlow","Automação & Integrações",63,"EXPERIMENTAR","P2","MIT artefato / repo 404","PARCIAL csv.parser órfão","low","Provar client-side puro ou base legal; repo principal 404","import CSV/Excel","https://github.com/tableflowhq/tableflow","reports/BF-O04-S03.md",""],
+[50,"Debezium","Automação & Integrações",63,"EXPERIMENTAR","P2","Apache-2.0","AUSENTE/outbox","high","Replication slot PG Oracle NV; wal_level; PII no WAL","DomainEventOutbox","https://github.com/debezium/debezium","reports/BF-O04-S04.md",""],
+[51,"Lago","Billing, BI & Analytics",50,"MONITORAR/REFERÊNCIA","P3","AGPL-3.0","AUSENTE","high","V-LIC SaaS; stack Rails desproporcional","Stripe Billing baseline","https://github.com/getlago/lago","reports/BF-O04-S04.md",""],
+[52,"OpenMeter","Billing, BI & Analytics",64,"EXPERIMENTAR","P2","Apache-2.0 presumido core","AUSENTE","medium","Beta; Kafka novo; só se metering confirmado","Wallet/Plan/Stripe","https://github.com/openmeterio/openmeter","reports/BF-O04-S04.md",""],
+[53,"Metabase","Billing, BI & Analytics",52,"MONITORAR/REFERÊNCIA","P3","AGPL-3.0 + recursos pagos","AUSENTE","medium","V-LIC; tenants/RLS/embedding pagos","Superset opt-in","https://github.com/metabase/metabase","reports/BF-O04-S05.md",""],
+[54,"Apache Superset","Billing, BI & Analytics",73,"EXPERIMENTAR→padrão opt-in","P2","Apache-2.0","ÓRFÃO provisionado","medium","Role Postgres RO; pin tag; RAM EC2 NV","features/analytics","https://github.com/apache/superset","reports/BF-O04-S05.md",""],
+[55,"Cube.dev","Billing, BI & Analytics",63,"EXPERIMENTAR","P2","Apache-2.0/MIT","AUSENTE","medium","Só se divergência de métricas real; modelo YAML novo","dashboards/copiloto","https://github.com/cube-js/cube","reports/BF-O04-S06.md",""],
+[56,"Lightdash","Billing, BI & Analytics",52,"MONITORAR","P3","MIT core + ee","AUSENTE","medium","V-DEP dbt ausente; redundante Superset","dbt/Superset","https://github.com/lightdash/lightdash","reports/BF-O04-S06.md",""],
+[57,"dbt Core","Billing, BI & Analytics",61,"EXPERIMENTAR","P2","Apache-2.0 core","AUSENTE","medium","Analytics store+tenant; alternativa materialized views","Prisma OLTP","https://github.com/dbt-labs/dbt-core","reports/BF-O04-S07.md",""],
+[58,"Evidence","Billing, BI & Analytics",58,"REFERÊNCIA","P3","MIT","PARCIAL exports","medium","Exports PDF/CSV/HTML já cobrem ~80%","executiveExport","https://github.com/evidence-dev/evidence","reports/BF-O04-S07.md",""],
+[59,"Kill Bill","Billing, BI & Analytics",54,"MONITORAR/REFERÊNCIA","P3","Apache-2.0","AUSENTE","high","Java/OSGi/JVM; billing B2B prematuro","Stripe baseline","https://github.com/killbill/killbill","reports/BF-O04-S08.md",""],
+[60,"Hyperswitch","Billing, BI & Analytics",56,"MONITORAR/REFERÊNCIA","P3","Apache-2.0 core + tiers NV","PARCIAL Stripe","high","Multi-PSP prematuro; PCI se cartão direto","Stripe/Adyen/Pagar.me","https://github.com/juspay/hyperswitch","reports/BF-O04-S08.md",""],
+[61,"Infisical","Segurança & LGPD",82,"INTEGRAR","P1","MIT + ee","ÓRFÃO opt-in","medium","Runbook Render→EC2; confirmar escopo ee; opt-in","secretFields/vault","https://github.com/Infisical/infisical","reports/BF-O05-S01.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[62,"OpenFGA","Segurança & LGPD",71,"EXPERIMENTAR","P2","Apache-2.0","AUSENTE","medium","Só se authz por objeto; RBAC/RLS atual cobre papel","enforcer/RLS","https://github.com/openfga/openfga","reports/BF-O05-S01.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[63,"OPA","Segurança & LGPD",74,"EXPERIMENTAR","P2","Apache-2.0","ÓRFÃO policy","medium","Avaliar policies/authz.rego em CI antes de serviço","authz.rego; RBAC","https://github.com/open-policy-agent/opa","reports/BF-O05-S01.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[64,"Cerbos","Segurança & LGPD",73,"EXPERIMENTAR","P2","Apache-2.0 open-core","AUSENTE","medium","Decisão conjunta OpenFGA+OPA+Cerbos","RBAC/policies","https://github.com/cerbos/cerbos","reports/BF-O05-S02.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[65,"Keycloak","Segurança & LGPD",55,"MONITORAR","P3","Apache-2.0","ÓRFÃO Casdoor","high","SSO/SCIM só se contrato enterprise; better-auth plugin antes","better-auth/Casdoor","https://github.com/keycloak/keycloak","reports/BF-O05-S02.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[66,"Gitleaks","Segurança & LGPD",93,"JÁ IMPLEMENTADA","P0","MIT","IMPLEMENTADA CI","zero","Manter gate bloqueante; opcional pre-commit","ci.yml/.gitleaks.toml","https://github.com/gitleaks/gitleaks","reports/BF-O05-S02.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[67,"Semgrep","Segurança & LGPD",82,"JÁ IMPLEMENTADA→APRIMORAR","P1","LGPL-2.1-or-later + Semgrep Rules License","IMPLEMENTADA CI","low","Ruleset custom tenancy/PII; não relaxar gate","security-semgrep.yml","https://github.com/semgrep/semgrep","reports/BF-O05-S03.md",""],
+[68,"CrowdSec","Segurança & LGPD",73,"EXPERIMENTAR","P2","MIT","AUSENTE","medium","V-DEP: exige proxy de borda inexistente","Traefik/Caddy decisão","https://github.com/crowdsecurity/crowdsec","reports/BF-O05-S03.md",""],
+[69,"Coraza WAF","Segurança & LGPD",67,"EXPERIMENTAR","P2","Apache-2.0","AUSENTE","medium","V-DEP: mesma decisão de proxy; arbitrar vs CrowdSec","Traefik/Caddy decisão","https://github.com/corazawaf/coraza","reports/BF-O05-S03.md",""],
+[70,"Ethyca Fides","Segurança & LGPD",56,"REFERÊNCIA","P3","MIT presumido / repo arquivado","PARCIAL DSAR nativo","medium","Repo arquivado; gap real = purga Qdrant/Meili/pgvector","dsrRequest/dataSubjectErasure","https://github.com/ethyca/fides","reports/BF-O05-S04.md",""],
+[71,"PgBouncer","Banco, Cache & Infra",78,"EXPERIMENTAR→HOMOLOGAR","P1","PostgreSQL License","ÓRFÃO config","low","Pin ≥1.26.1; medir max_connections; POC reversível","Prisma pool; PG prod","https://github.com/pgbouncer/pgbouncer","reports/BF-O05-S04.md",""],
+[72,"CloudNativePG","Banco, Cache & Infra",57,"INCOMPATÍVEL","P4","Apache-2.0","INCOMPATÍVEL","high","V-TEC: exige K8s; ADR-011","PostgreSQL EC2","https://github.com/cloudnative-pg/cloudnative-pg","reports/BF-O05-S04.md",""],
+[73,"pgvector","Banco, Cache & Infra",87,"JÁ IMPLEMENTADA→consolidar","P1","PostgreSQL License","IMPLEMENTADA","zero","Verificar versão prod ≥0.8.7; dedup Qdrant em F3","DocumentChunk/embeddings","https://github.com/pgvector/pgvector","reports/BF-O05-S05.md",""],
+[74,"ParadeDB","Banco, Cache & Infra",50,"BLOQUEADA","P4","AGPL-3.0 + Enterprise","AUSENTE","medium","V-LIC + Community sem HA + redundância busca","Meilisearch/pg_trgm","https://github.com/paradedb/paradedb","reports/BF-O05-S05.md",""],
+[75,"Dragonfly","Banco, Cache & Infra",51,"MONITORAR/REFERÊNCIA","P3","DSAL não-OSI","AUSENTE","medium","DSAL cap 100 vCPU; compat BullMQ custosa; métricas ausentes","Redis/Valkey","https://github.com/dragonflydb/dragonfly","reports/BF-O05-S06.md",""],
+[76,"Valkey","Banco, Cache & Infra",86,"HOMOLOGAR","P1","BSD-3-Clause","STATUS QUO Redis","low","Drop-in pinado; smoke BullMQ/session/rate-limit","redis:7-alpine RSALv2","https://github.com/valkey-io/valkey","reports/BF-O05-S06.md",""],
+[77,"Traefik","Banco, Cache & Infra",84,"HOMOLOGAR","P1","MIT","AUSENTE/Nginx runbook","medium","Decisão proxy; testar XFF/rate-limit/headers","CrowdSec/Coraza depois","https://github.com/traefik/traefik","reports/BF-O05-S07.md",""],
+[78,"Caddy","Banco, Cache & Infra",81,"HOMOLOGAR","P1","Apache-2.0","AUSENTE/Nginx runbook","medium","Decisão proxy; on-demand TLS exige ask allowlist","white-label/domínio tenant","https://github.com/caddyserver/caddy","reports/BF-O05-S07.md",""],
+[79,"Kong Gateway","Banco, Cache & Infra",58,"MONITORAR/REFERÊNCIA","P3","Apache-2.0 OSS 3.9.x frozen","AUSENTE","high","Prematuro; dupla fonte quotas/auth com app","API pública parceiros","https://github.com/kong/kong","reports/BF-O05-S08.md",""],
+[80,"ElectricSQL","Banco, Cache & Infra",72,"EXPERIMENTAR","P2","Apache-2.0","AUSENTE/RxDB","medium","Exige wal_level=logical+REPLICATION no PG prod","RxDB offline mobile","https://github.com/electric-sql/electric","reports/BF-O05-S08.md",""],
+[81,"Unleash","Flags, Observabilidade & SRE",62,"MONITORAR/REFERÊNCIA","P3","AGPL-3.0 desde v8.0.0","IMPLEMENTADA flags próprios","medium","V-LIC SaaS; Edge OSS EOL; flags próprios maduros","FeatureFlag/UseCases","https://github.com/Unleash/unleash","reports/BF-O06-S01.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[82,"Flagsmith","Flags, Observabilidade & SRE",69,"EXPERIMENTAR","P2","BSD-3-Clause","AUSENTE","medium","Só se gap mobile/remote config provado","flags próprios fail-closed","https://github.com/Flagsmith/flagsmith","reports/BF-O06-S01.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[83,"Uptime Kuma","Flags, Observabilidade & SRE",79,"PARCIAL→HOMOLOGAR-cond","P1","MIT","ÓRFÃO provisionado","low","Pin ≥2.5.13; monitor externo; status page; host separado","Alertmanager/OTel","https://github.com/louislam/uptime-kuma","reports/BF-O06-S01.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[84,"SigNoz","Flags, Observabilidade & SRE",61,"REDUNDANTE","P4","MIT core + ee","REDUNDANTE stack Grafana","high","Segundo stack observabilidade; UX unificada insuficiente","OTel/Prometheus/Grafana","https://github.com/SigNoz/signoz","reports/BF-O06-S02.md",""],
+[85,"GlitchTip","Flags, Observabilidade & SRE",78,"INTEGRAR-condicional","P1","MIT","CONDICIONAL Sentry","low","Confirmar Sentry SaaS ativo/pago; DSN sintético","@sentry/node/react","https://github.com/glitchtip/glitchtip","reports/BF-O06-S02.md",""],
+[86,"OpenStatus","Flags, Observabilidade & SRE",60,"EXPERIMENTAR","P3","AGPL-3.0","AUSENTE","medium","V-LIC; probes; comparar Kuma/OpenStatus Cloud","Uptime Kuma","https://github.com/openstatusHQ/openstatus","reports/BF-O06-S02.md",""],
+[87,"Chaos Mesh","Flags, Observabilidade & SRE",43,"INCOMPATÍVEL","P4","Apache-2.0","INCOMPATÍVEL","high","V-TEC: exige K8s; ADR-011","Toxiproxy alternativo","https://github.com/chaos-mesh/chaos-mesh","reports/BF-O06-S03.md",""],
+[88,"Toxiproxy","Flags, Observabilidade & SRE",86,"EXPERIMENTAR","P1","MIT","AUSENTE","low","POC isolada injeção falha Redis/PG/LLM; não prod","circuit-breaker/DLQ/tests","https://github.com/Shopify/toxiproxy","reports/BF-O06-S03.md",""],
+[89,"Argo CD","Flags, Observabilidade & SRE",40,"INCOMPATÍVEL","P4","Apache-2.0","INCOMPATÍVEL","high","V-TEC: K8s arquivado ADR-011","deploy EC2 manual","https://github.com/argoproj/argo-cd","reports/BF-O06-S03.md",""],
+[90,"Coolify","Flags, Observabilidade & SRE",62,"MONITORAR","P2","Apache-2.0","AUSENTE","medium","Conflita LOCAL-FIRST/plataforma; CVEs históricos","deploy EC2/Tess","https://github.com/coollabsio/coolify","reports/BF-O06-S04.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[91,"Mailpit","Qualidade, DevEx & UI",91,"INTEGRAR","P0","MIT","AUSENTE","zero","Gap real E2E e-mail; dev/test only; owner Squad 02/05","nodemailer/SMTP_*","https://github.com/axllent/mailpit","reports/BF-O06-S04.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[92,"StrykerJS","Qualidade, DevEx & UI",80,"EXPERIMENTAR","P1","Apache-2.0","AUSENTE","medium","Mutation testing ausente; escopo tenancy/RBAC/billing","Vitest/unit tests","https://github.com/stryker-mutator/stryker-js","reports/BF-O06-S04.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[93,"Pact JS","Qualidade, DevEx & UI",61,"EXPERIMENTAR","P2","MIT","PARCIAL contratos","low","Só se consumidor versionado externo; Zod+Schemathesis cobrem ~80%","OpenAPI/Schemathesis","https://github.com/pact-foundation/pact-js","reports/BF-O06-S05.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[94,"oasdiff","Qualidade, DevEx & UI",84,"HOMOLOGAR","P1","Apache-2.0","PARCIAL drift","low","Breaking changes semânticos ausentes; pin ≥v1.41.0","docs/openapi.yaml","https://github.com/oasdiff/oasdiff","reports/BF-O06-S05.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[95,"TanStack Table","Qualidade, DevEx & UI",85,"COMPLEMENTAR","P1","MIT","PARCIAL VirtualTable","low","Headless sort/filter; ownership AURORA; POC comparativo","VirtualTable/CRM grids","https://github.com/TanStack/table","reports/BF-O06-S06.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[96,"Backstage","Qualidade, DevEx & UI",57,"REFERÊNCIA","P3","Apache-2.0","REFERÊNCIA","high","App separada pesada; /api/agents equivalente in-app","catalog/docs","https://github.com/backstage/backstage","reports/BF-O06-S06.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[97,"Scalar","Qualidade, DevEx & UI",81.5,"SUBSTITUIR","P1","MIT","PARCIAL swagger-ui","low","Node≥22 vs .nvmrc=20; telemetria NV; ownership apiDocs","swagger-ui-express","https://github.com/scalar/scalar","reports/BF-O06-S07.md",""],
+[98,"Tremor","Qualidade, DevEx & UI",67.8,"EXPERIMENTAR/REFERÊNCIA","P2","Apache-2.0","AUSENTE","low","Upstream inativo; redundante UI kit; extrair padrões","echarts/recharts","https://github.com/tremorlabs/tremor","reports/BF-O06-S07.md",""],
+[99,"cmdk","Qualidade, DevEx & UI",70,"EXPERIMENTAR","P2","MIT","PARCIAL CommandPalette","low","Recomendação: REUTILIZAR atual; gap axe/keyboard","CommandPalette","https://github.com/pacocoursey/cmdk","reports/BF-O06-S08.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."],
+[100,"Sonner","Qualidade, DevEx & UI",76,"EXPERIMENTAR","P2","MIT","PARCIAL Toaster","low","Toaster próprio 361 call sites; shim; undo/actions","Toaster/AURORA","https://github.com/emilkowalski/sonner","reports/BF-O06-S08.md","Extração de relatório afetada; fonte consolidada = CONTROLE-100 + O07."]
+];
+
+const CLUSTERS=[
+["Voz & telefonia","04 Faster-Whisper → 06 Kokoro → 07 Silero → ProviderManager TS ou 01 LiveKit Agents; 03 Pipecat é alternativa, nunca paralelo; 02/10 diarização condicional; 08/09 telefonia legada."],
+["WhatsApp & inbox","Baileys atual permanece; 27 WAHA é POC alternativo; Meta Cloud API exige opt-in PEND-135; 22 Chatwoot×inbox nativo; 23 Novu/Gotify opcionais."],
+["IA, RAG & evals","11 Docling enriquece ingestão; 73 pgvector canônico + Qdrant caso funnel; 18 Ragas+13 Promptfoo destravam AI-005; 16/17/20 condicionais; 19 incompatível."],
+["CRM, docs & marketing","34 Gotenberg resolve PDF; 25 React Email templates; 40 Umami só landing; 32/33 assinatura após jurídico; 31/35/37/38/39 referência ou nativo."],
+["Automação, filas & dados","BullMQ/outbox é default; 45 Trigger.dev/Temporal só após decisão; 46 Svix×nativo por demanda; 50 Debezium exige wal/replication; 49 TableFlow exige client-side."],
+["Billing & BI","Stripe Billing direto é baseline; 52 OpenMeter só se metering; 54 Superset é único BI opt-in; 53/51 V-LIC; 55/57 condicionais."],
+["Segurança & dados","66/67 já implementados; 61 Infisical EC2; 76 Valkey; 71 PgBouncer; 73 pgvector; 62/63/64 authz só com requisito; 68/69 após proxy."],
+["Edge, SRE & realtime","77×78 decisão única; 68/69 depois; 83 Kuma externo; 85 GlitchTip condicional; 88 Toxiproxy; 80 ElectricSQL após wal_level."],
+["Qualidade, DevEx & UI","91 Mailpit P0; 94 oasdiff; 92 StrykerJS; 95/97/99/100 UI condicionada a AURORA; 90 Coolify conflita plataforma."]
+];
+
+const VLIC=[
+[15,"Firecrawl","AGPL-3.0","V-LIC + CVE Critical","Parecer jurídico + alternativa Crawl4AI/Crawlee"],
+[24,"Listmonk","AGPL-3.0","V-LIC se multi-tenant","Somente marketing interno ou descartar"],
+[26,"Stalwart","AGPL-3.0 + EE","V-LIC forte","Sem consumidor JMAP hoje"],
+[29,"Plunk","AGPL-3.0","V-LIC + redundância","DESCARTAR"],
+[32,"Documenso","AGPL-3.0","V-LIC condicional","Decisão única assinatura eletrônica"],
+[33,"DocuSeal","AGPL-3.0","V-LIC","Comparar Documenso/gov.br/comercial"],
+[35,"Formbricks","AGPL-3.0 + ee","V-LIC SaaS","REFERÊNCIA; rota MIT própria"],
+[36,"Typebot","FSL-1.1-Apache-2.0","V-LIC condicional Competing Use","Parecer FSL + consent embed"],
+[37,"Twenty","AGPL-3.0 + exceção + Enterprise","V-LIC código","REFERÊNCIA apenas"],
+[38,"Papermark","AGPL-3.0 + self-host comercial","V-LIC provável","Resolver nativamente"],
+[39,"Dub.co","AGPLv3 + comercial","V-LIC provável","Endpoint nativo/UTM"],
+[41,"n8n","Sustainable Use","V-LIC se SaaS embutido","Uso interno apenas"],
+[43,"Airbyte","ELv2","V-LIC white-label/revenda","Uso interno escopo-cirúrgico"],
+[44,"Windmill","AGPLv3 + ee","V-LIC SaaS + redundante","BLOQUEADA"],
+[47,"Convoy","ELv2","V-LIC white-label","Decisão Svix; CVEs tenant"],
+[51,"Lago","AGPL-3.0","V-LIC SaaS","MONITORAR/REFERÊNCIA"],
+[53,"Metabase","AGPL-3.0 + pagos","V-LIC + recursos pagos","Superset Apache-2.0"],
+[74,"ParadeDB","AGPL-3.0 + Enterprise","V-LIC + Community sem HA","BLOQUEADA"],
+[75,"Dragonfly","DSAL não-OSI","V-LIC condicional","MONITORAR; Valkey preferido"],
+[81,"Unleash","AGPL-3.0 desde v8","V-LIC SaaS","Flags próprios/Flagsmith BSD"],
+[86,"OpenStatus","AGPL-3.0","V-LIC se multi-tenant","Uptime Kuma/OpenStatus Cloud"],
+[5,"Piper TTS","GPL-3.0 engine","V-LIC boundary","Decisão jurídica se TTS fallback"],
+[9,"Asterisk","GPL-2.0 + módulos","V-LIC boundary","Redundante; P3"]
+];
+
+const POCS=[
+["POC-01","091 Mailpit","F1 aprovar","E-mail cadastro/reset/convite capturado via SMTP_* em Vitest/Playwright; zero envio real","remover service/vars"],
+["POC-02","076 Valkey","imagem pinada","PING, BullMQ enqueue/dequeue, rate-limit e auth Baileys; latência ≤ baseline+10%","voltar redis:7-alpine ou pinar 7.2"],
+["POC-03","073 pgvector + Qdrant","versão prod auditada","pgvector ≥0.8.7; recall/latência funnelVectorStore ≥ baseline em dataset sintético","manter Qdrant opt-in"],
+["POC-04","071 PgBouncer","medir max_connections","pool estável; p95 ≤ baseline+10%; zero too many clients","voltar DATABASE_URL direto"],
+["POC-05","054 Superset","role Postgres RO","dashboards com dados sintéticos; teste RLS/tenant; RAM no limite","desabilitar serviço"],
+["POC-06","083 Uptime Kuma","host externo definido","detecta indisponibilidade induzida; imagem ≥2.5.13; status page sem PII","desligar monitores/container"],
+["POC-07","085 GlitchTip","decidir Sentry","eventos @sentry sintéticos chegam; scrub PII; custo/DSN comparado","restaurar SENTRY_DSN"],
+["POC-08","088 Toxiproxy","ambiente teste isolado","latência/timeout/reset em Redis/PG/LLM produzem falha/retry conforme contrato","remover proxy"],
+["POC-09","061 Infisical","runbook EC2","rotação sem downtime; auditoria; zero segredo em logs","fallback .env/cofre atual"],
+["POC-10","067 Semgrep","ruleset revisado","detecta seeds query sem tenant/PII; zero falso positivo em amostra","desabilitar rules"],
+["POC-11","094 oasdiff","baseline openapi.yaml","detecta breaking changes em spec mutada; modo report primeiro","remover step CI"],
+["POC-12","092 StrykerJS","escopo tenancy/RBAC/billing","mutation score baseline; runtime CI no orçamento; threshold informativo","remover config"],
+["POC-13","004 + 006","áudio sintético pt-BR","WER/qualidade comparável ao baseline; RTF CPU aceitável; zero PII externa","manter providers pagos"],
+["POC-14","011 + 018 + 013","dataset sanitizado","Docling ≥90% tabelas; Ragas gera métricas AI-005; Promptfoo cobre red-team","desabilitar sidecar/evals"],
+["POC-15","034 + 025","proposta/email sintético","PDF fiel/acessível; e-mail Gmail/Outlook; sem PII/segredo","voltar mock/templates"],
+["POC-16","022 Chatwoot × inbox nativo","dados sintéticos","omnichannel mínimo; sync CRM sem duplicar PII; opt-out propagado; TCO menor","manter inbox atual"],
+["POC-17","027 WAHA","sessão sintética","REST send/receive estável; lock/opt-out preservados; SSRF mitigado","manter Baileys"],
+["POC-18","077 × 078","decisão proxy formal","TLS, XFF/rate-limit, headers, health, hooks Coraza/CrowdSec; um vencedor","voltar Nginx/manual"],
+["POC-19","040 Umami","somente landing","eventos cookieless; Core Web Vitals sem regressão; zero tracker SPA","remover script"],
+["POC-20","095/097/099/100/098","handoff AURORA","comparativo visual/axe; TanStack ≥ VirtualTable ou REDUNDANTE; Scalar Node≥22/telemetria","reverter UI atual"],
+["POC-21","062/063/064","requisito formal authz","política positiva/negativa passa; RBAC/RLS intactos","manter RBAC próprio"],
+["POC-22","082 Flagsmith","gap mobile provado","remote config atinge Capacitor offline; fail-closed preservado","manter flags próprios"],
+["POC-23","080 ElectricSQL","wal_level=logical aprovado","Shapes tenant-safe sincronizam subset; conflito offline documentado","desligar sync/RxDB"],
+["POC-24","046 Svix × nativo","demanda real >voice-hub","entrega HMAC, retry/DLQ, debug portal ou endpoint canônico","manter worker atual"],
+["POC-25","042 Activepieces","decisão produto","fronteira MIT/ee mapeada; builder multi-tenant sem violar licença","manter automations"],
+["POC-26","045 × Temporal × BullMQ","dor durable tasks","checkpoint/replay/observabilidade supera BullMQ; um orquestrador","manter BullMQ/Temporal"],
+["POC-27","052 OpenMeter","requisito metering","eventos batem com Ledger; enforcement fail-closed; custo aceitável","manter Wallet/Plan/Stripe"],
+["POC-28","049 TableFlow","client-side ou base legal","import CSV sintético com correção inline; zero PII externa","csv.parser/wizard nativo"],
+["POC-29","032/033","parecer jurídico AGPL","fluxo proposta→contrato→assinatura→Deal ganho com trilha LGPD","manter gov.br/nativo"]
+];
+
+const RISKS=[
+["Bloqueio de plataforma","Proxy de borda ausente bloqueia CrowdSec/Coraza; K8s arquivado invalida CNPG/Chaos Mesh/Argo CD; Coolify conflita LOCAL-FIRST."],
+["Dados e privacidade","Expurgo DSR não cobre Qdrant/Meilisearch/pgvector; POCs com IA exigem dataset sanitizado; opt-in WhatsApp ausente bloqueia Cloud API."],
+["Licença e jurídico","AGPL/FSL/ELv2/DSAL/Sustainable Use/GPL exigem parecer antes de SaaS/embarcado; licenças de catálogo foram corrigidas em vários IDs."],
+["Infra não verificada","Specs/custo EC2, wal_level, versão pgvector prod, max_connections, Sentry DSN e backups automáticos NÃO VERIFICADOS."],
+["Código dormente","crawlee import sem dep; @temporalio sem dep; entitlements/checker sem consumidor; csv.parser órfão; socket.io provavelmente morto."],
+["Redundância","Risco de segundo orquestrador, BI, inbox, authz, cache ou observabilidade; regra: no máximo um por capacidade."]
+];
+
+const HANDOFFS=[
+["00 Astra / 09 Silas","Consolidar, auditar e submeter gate F1; recuperar/registrar relatórios corrompidos se exigido."],
+["90 Hélio / 93 Max / 94 Tess / 95 Íon","Decisão proxy Traefik×Caddy; Infisical EC2; Uptime Kuma externo; política deploy/rollback."],
+["10 Mara / 11 Pietro / 13 Nilo / 16 Cora / 19 Bruno","Versão pgvector prod; dedup Qdrant; wal_level/replication; PgBouncer; backup/restore."],
+["20 Ciro / 21 Zara / 22 Hugo / 23 Pina / 24 Ivo / 29 Lia","oasdiff OpenAPI; Svix×nativo; Temporal×BullMQ×Trigger.dev; @temporalio dormente; mount webhooks; entitlements."],
+["60 Aurora / 61–69","LiveKit×Pipecat; Faster-Whisper/Kokoro; opt-in/Meta Cloud; WAHA; Chatwoot×inbox; push mobile."],
+["70 Orion / 71–79","Docling/Ragas/Promptfoo sidecar; Mem0/NeMo condicionais; AI-005 LGPD; flags/FinOps/evals."],
+["30 Violeta / 31–39 AURORA","TanStack Table, Scalar, Sonner, cmdk, Tremor, tokens, landing Umami, ownership formal."],
+["40 Ravi / 41–49","Gotenberg PDF; assinatura após jurídico; booking/tracking nativo; surveys/forms; UTM/short links."],
+["50 Atlas / 51–59","WAHA/Meta API; React Email/Postal; TableFlow; Airbyte/dlt; webhooks entrada; Bitrix sync."],
+["80 Navi / 81–89","Flagsmith remote config; ElectricSQL wal_level; push/deep links; offline-first; telemetry."],
+["90/91–99","Authz OPA/OpenFGA/Cerbos só com requisito; SSO Keycloak/Casdoor/better-auth; Semgrep ruleset; Infisical; scanners/SBOM."],
+["00/02–09 QA-LGPD","Mailpit harness; purga DSR Qdrant/Meilisearch/pgvector; auditoria independente; evidências F2."],
+["05 Luma / 23 Pina","Bugs crawlee sem dep e @temporalio sem dep = handoff formal, não corrigidos nesta missão."]
+];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const priClass=p=>'p'+p.slice(1);
+const licRisk=d=>/AGPL|FSL|Sustainable|ELv2|DSAL|GPL|SSPL|RSAL/i.test(d[6])?'V-LIC / licença restritiva':'Sem V-LIC marcado';
+const vetoText=d=>/V-TEC|INCOMPAT/i.test(d[9]+d[4])?'V-TEC / incompatível':(/V-DEP|BLOQUEAD|V-LIC/i.test(d[9]+d[4])?'V-DEP / dependência':'Sem veto marcado');
+function uniq(arr){return [...new Set(arr)].sort()}
+function fillSelect(id,vals){const s=$(id);vals.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;s.appendChild(o)})}
+function renderKpis(){
+ const pri={};D.forEach(d=>pri[d[5]]=(pri[d[5]]||0)+1);
+ const lic=D.filter(d=>licRisk(d).startsWith('V-LIC')).length;
+ const f1=D.filter(d=>['P0','P1'].includes(d[5])).length;
+ $('kpis').innerHTML=[
+  ['100','Candidatos fichados'],['2','P0 recalibrado'],['22','P1 recalibrado'],[f1,'Pacote F1 potencial'],[lic,'Licenças p/ jurídico'],['4','Incompatíveis V-TEC'],['29','POCs F2 propostas'],['0','Mutações executadas']
+ ].map(x=>`<div class="card kpi"><div class="num">${x[0]}</div><div class="lbl">${x[1]}</div></div>`).join('');
+}
+function barList(el,items){$(el).innerHTML=items.map(x=>`<div class="bar-row"><span>${esc(x[0])}</span><div class="bar"><span style="width:${Math.max(4,x[1])}%"></span></div><b>${x[1]}</b></div>`).join('')}
+function renderCharts(){
+ const buckets=[['<40',0],['40–59',0],['60–74',0],['75–89',0],['90–100',0]];
+ D.forEach(d=>{const s=d[3];if(s<40)buckets[0][1]++;else if(s<60)buckets[1][1]++;else if(s<75)buckets[2][1]++;else if(s<90)buckets[3][1]++;else buckets[4][1]++});
+ barList('scoreChart',buckets.map(x=>[x[0],x[1]*7]));
+ const pri=['P0','P1','P2','P3','P4'].map(p=>[p,D.filter(d=>d[5]===p).length*4]);barList('priChart',pri);
+ const groups={};D.forEach(d=>{groups[d[2]]=groups[d[2]]||{s:0,n:0};groups[d[2]].s+=d[3];groups[d[2]].n++});
+ const dom=Object.entries(groups).map(([k,v])=>[k,Math.round(v.s/v.n)]).sort((a,b)=>b[1]-a[1]);barList('domChart',dom.map(x=>[x[0],x[1]]));
+}
+function renderClusters(){$('clusters').innerHTML=CLUSTERS.map(c=>`<div class="card cluster"><h3>${esc(c[0])}</h3><p>${esc(c[1])}</p></div>`).join('')}
+function filtered(){
+ const q=$('q').value.toLowerCase(),fd=$('fDomain').value,fc=$('fClass').value,fp=$('fPri').value,fl=$('fLic').value,fr=$('fRisk').value;
+ return D.filter(d=>{
+  const hay=[d[1],d[2],d[6],d[9],d[10]].join(' ').toLowerCase();
+  if(q&&!hay.includes(q))return false;if(fd&&d[2]!==fd)return false;if(fc&&!d[4].includes(fc)&&d[4]!==fc)return false;if(fp&&d[5]!==fp)return false;
+  if(fl==='restrictiva'&&licRisk(d).indexOf('V-LIC')!==0)return false;if(fl==='permissiva'&&licRisk(d).indexOf('V-LIC')===0)return false;
+  const vt=vetoText(d);if(fr==='V-LIC'&&vt!=='V-LIC / licença restritiva')return false;if(fr==='V-TEC'&&vt!=='V-TEC / incompatível')return false;if(fr==='V-DEP'&&vt!=='V-DEP / dependência')return false;if(fr==='clean'&&vt!=='Sem veto marcado')return false;
+  return true;
+ }).sort((a,b)=>b[3]-a[3]);
+}
+function renderTable(){
+ const rows=filtered();$('count').textContent=rows.length+' / '+D.length+' IDs';
+ $('tbody').innerHTML=rows.map(d=>`<tr>
+  <td><b>${String(d[0]).padStart(3,'0')}</b></td><td><b>${esc(d[1])}</b><div class="small">${esc(d[2])}</div></td><td>${esc(d[2])}</td><td><b>${d[3]}</b></td>
+  <td><span class="tag">${esc(d[4])}</span></td><td><span class="pill ${priClass(d[5])}">${d[5]}</span></td><td>${esc(d[6])}</td><td>${esc(d[7])}</td><td>${esc(d[8])}</td>
+  <td><span class="tag">${esc(d[9])}</span></td><td class="evidence"><a href="${esc(d[11])}" target="_blank" rel="noopener">fonte</a><a href="${esc(d[12])}">relatório</a>${d[13]?`<span class="small" title="${esc(d[13])}">⚠ evidência</span>`:''}</td>
+ </tr>`).join('');
+}
+function renderTop(){
+ const top=[...D].sort((a,b)=>b[3]-a[3]).slice(0,12);
+ $('topCards').innerHTML=top.map(d=>`<div class="card"><div class="small">#${String(d[0]).padStart(3,'0')} · score ${d[3]} · <span class="pill ${priClass(d[5])}">${d[5]}</span></div><h3>${esc(d[1])}</h3><p><b>Classe:</b> ${esc(d[4])}<br><b>Licença:</b> ${esc(d[6])}<br><b>Condição:</b> ${esc(d[9])}</p></div>`).join('');
+}
+function renderVlic(){
+ $('vlicTable').innerHTML='<table><thead><tr><th>ID</th><th>Candidato</th><th>Licença</th><th>Gatilho</th><th>Condição</th></tr></thead><tbody>'+VLIC.map(v=>`<tr><td>${String(v[0]).padStart(3,'0')}</td><td><b>${esc(v[1])}</b></td><td>${esc(v[2])}</td><td>${esc(v[3])}</td><td>${esc(v[4])}</td></tr>`).join('')+'</tbody></table>';
+}
+function renderBad(){
+ const bad=D.filter(d=>['P4'].includes(d[5])||/INCOMPAT|BLOQUEADA|DESCARTAR|REDUNDANTE/.test(d[4])).sort((a,b)=>b[3]-a[3]);
+ $('badCards').innerHTML=bad.map(d=>`<div class="card risk"><div class="small">#${String(d[0]).padStart(3,'0')} · ${d[3]} · <span class="pill ${priClass(d[5])}">${d[5]}</span></div><h3>${esc(d[1])}</h3><p><b>Classe:</b> ${esc(d[4])}<br><b>Motivo:</b> ${esc(d[9])}<br><b>Licença:</b> ${esc(d[6])}</p></div>`).join('');
+}
+function renderPocs(){$('pocBody').innerHTML=POCS.map(p=>`<tr><td><b>${esc(p[0])}</b></td><td>${esc(p[1])}</td><td>${esc(p[2])}</td><td>${esc(p[3])}</td><td>${esc(p[4])}</td></tr>`).join('')}
+function renderRisks(){$('risks').innerHTML=RISKS.map(r=>`<div class="card risk"><h3>${esc(r[0])}</h3><p>${esc(r[1])}</p></div>`).join('')}
+function renderHandoffs(){$('handoffBody').innerHTML='<table><thead><tr><th>Squad / agentes</th><th>Pendência</th></tr></thead><tbody>'+HANDOFFS.map(h=>`<tr><td><b>${esc(h[0])}</b></td><td>${esc(h[1])}</td></tr>`).join('')+'</tbody></table>'}
+function init(){
+ renderKpis();renderCharts();renderClusters();fillSelect('fDomain',uniq(D.map(d=>d[2])));fillSelect('fClass',uniq(D.map(d=>d[4])));fillSelect('fPri',['P0','P1','P2','P3','P4']);fillSelect('fLic',['restrictiva','permissiva']);
+ ['q','fDomain','fClass','fPri','fLic','fRisk'].forEach(id=>$(id).addEventListener('input',renderTable));$('reset').onclick=()=>{['q','fDomain','fClass','fPri','fLic','fRisk'].forEach(id=>$(id).value='');renderTable()};
+ renderTable();renderTop();renderVlic();renderBad();renderPocs();renderRisks();renderHandoffs();
+}
+init();
+</script>
+</body>
+</html>
