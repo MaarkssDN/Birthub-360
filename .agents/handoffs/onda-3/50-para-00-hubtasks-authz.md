@@ -2,6 +2,7 @@ De: 50 — Atlas (Coordenador de Integrações / Ecossistema Bitrix24)
 Para: 00 — Coordenador
 Cc: 43 — Amon, 45 — Otto (origem dos achados)
 Onda: 3
+Status: resolvido — reconciliado 2026-11-28 (T04): conteúdo já era de conclusão; status corrigido de "em-andamento". Entrega em `hubTasks.service.ts`/`routes` auditada e APROVADA por Silas (`.agents/reviews/onda-3/parecer-50-hubtasks-authz-5a1e85605.md`); o próprio parecer recomendava corrigir este campo
 Status: em-andamento
 Prioridade: alto
 Bloqueador-ref: ONDA3-50-HUBTASKS-AUTHZ

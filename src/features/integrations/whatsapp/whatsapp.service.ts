@@ -28,8 +28,13 @@ import {
 } from '../../../lib/queue/whatsappCommand.queue.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { isOptedOut } from '../../cadence/application/optOutService.js';
+import {
+  isWithinCadenceBusinessWindow,
+  resolveBusinessTimeZone,
+} from '../../../shared/domain/businessWindow.js';
 import { prismaOptOutRepository } from '../../cadence/infra/PrismaOptOutRepository.js';
 import { useRedisAuthState } from './useRedisAuthState.js';
+import { hasWhatsAppOptIn } from './whatsappConsent.service.js';
 import { extractMessageText, persistWhatsAppMessage } from './whatsappMessage.service.js';
 
 const BAILEYS_CALL_TIMEOUT_MS = 15_000;
@@ -454,6 +459,62 @@ export async function sendWhatsAppMessage(
         '[whatsapp] Envio bloqueado por opt-out do destinatário — mensagem NÃO enviada (skipped).',
       );
       throw new AppError('Destinatário optou por não receber mensagens (opt-out registrado).', 409);
+    }
+  }
+
+  // PEND-135: consentimento opt-in do titular — ver comentário em
+  // `SendWhatsAppMessageContext.requireOptInConsent`. Fail-closed: sem contato resolvível ou
+  // sem grant ativo, o envio é bloqueado antes de qualquer chamada ao Baileys.
+  if (context?.requireOptInConsent) {
+    const consented = await requestContext.run({ tenantId: organizationId }, () =>
+      hasWhatsAppOptIn(organizationId, {
+        leadId: context?.leadId ?? null,
+        phoneE164: toE164BR(number),
+      }),
+    );
+    if (!consented) {
+      logger.info(
+        { organizationId, leadId: context?.leadId ?? null },
+        '[whatsapp] Envio bloqueado: destinatário sem consentimento opt-in de WhatsApp registrado (PEND-135).',
+      );
+      throw new AppError(
+        'Envio de WhatsApp bloqueado: destinatário não possui consentimento opt-in registrado.',
+        409,
+      );
+    }
+  }
+
+  // ONDA-022/P1-01b: janela de silêncio por destinatário — ver comentário em
+  // `SendWhatsAppMessageContext.enforceBusinessWindow`. Import dinâmico do prisma de propósito:
+  // o client estendido (src/lib/prisma.ts) instancia Pool/valida env no module load e este
+  // arquivo é importado por testes de unidade que não exercitam este caminho.
+  if (context?.enforceBusinessWindow && context?.leadId) {
+    const { prisma } = await import('../../../lib/prisma.js');
+    const lead = await prisma.lead.findFirst({
+      where: { id: context.leadId, organizationId },
+      select: {
+        customFields: true,
+        company: { select: { state: true } },
+      },
+    });
+    const customTimeZone = (lead?.customFields as Record<string, unknown> | null)?.timezone;
+    const recipientTimeZone = resolveBusinessTimeZone({
+      explicitTimeZone: typeof customTimeZone === 'string' ? customTimeZone : null,
+      state: lead?.company?.state ?? null,
+    });
+    if (!isWithinCadenceBusinessWindow(new Date(), recipientTimeZone)) {
+      logger.info(
+        {
+          organizationId,
+          leadId: context.leadId,
+          recipientTimeZone,
+        },
+        '[whatsapp] Envio bloqueado: fora da janela comercial do destinatário (09h–18h seg–sex no fuso resolvido).',
+      );
+      throw new AppError(
+        'Envio de WhatsApp bloqueado: fora do horário comercial permitido para o destinatário.',
+        409,
+      );
     }
   }
 

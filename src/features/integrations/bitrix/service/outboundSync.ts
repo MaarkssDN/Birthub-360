@@ -5,6 +5,11 @@ import { logger } from '../../../../lib/logger.js';
 import { prisma } from '../../../../lib/prisma.js';
 import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import { callBitrix, getConnectionWebhookUrl } from './client.js';
+import {
+  type ResolvedBitrixConnection,
+  resolveBitrixConnectionForLead,
+  resolveUnambiguousBitrixConnection,
+} from './connectionResolver.js';
 import { buildOutboundCustomFields, resolveEnumMaps } from './customFields.js';
 import { acquireBitrixSyncLock, releaseBitrixSyncLock } from './idempotentSync.js';
 import { bitrixSyncFailuresTotal } from './metrics.js';
@@ -58,9 +63,47 @@ async function logSync(params: {
  * dois registros no Bitrix. `updateMany` com um `where` que inclui a condição é atômico no nível
  * do Postgres — só uma das chamadas concorrentes consegue `count === 1`.
  */
-async function claimOutboundSync(leadId: string, organizationId: string): Promise<boolean> {
+/**
+ * TTL do estado 'syncing' persistido (ONDA-021 P0-01 item 1 / PEND-119). Antes desta correção,
+ * um processo que morresse entre o claim (`bitrixSyncStatus: 'syncing'`) e a gravação do
+ * resultado deixava o lead preso para sempre: toda exportação seguinte batia em
+ * `bitrixSyncStatus: { not: 'syncing' }` → `count === 0` → AppError 409, sem nenhuma via de
+ * recuperação. Como não existe coluna "syncStartedAt" no schema (propriedade do Agente 01 —
+ * handoff registrado no relatório da onda), o TTL usa `updatedAt` como proxy: o próprio claim
+ * é o último update do registro na esmagadora maioria dos casos de crash. Um lead 'syncing'
+ * cujo `updatedAt` é mais velho que o TTL é considerado órfão e pode ser reivindicado de novo.
+ *
+ * Por que `updatedAt` é um proxy seguro (e não apenas conveniente): qualquer escrita posterior
+ * no lead (sync inbound do webhook, atualização manual etc.) INFLA `updatedAt` e adia o reclaim
+ * — ou seja, o erro possível é "demorar mais para recuperar um lead órfão", nunca "reivindicar
+ * cedo demais um sync ainda em andamento". Reivindicar cedo demais arriscaria um segundo
+ * `crm.lead.add` e um lead duplicado no Bitrix; errar para o lado conservador só atrasa a
+ * recuperação, que é o lado correto dado que a dedup `crm.duplicate.findbycomm` + o claim
+ * atômico seguem como segunda camada.
+ *
+ * TTL de 15 min: ordens de magnitude acima do timeout de qualquer chamada Bitrix (~segundos) e
+ * do retry interno do `callBitrix`, então um sync genuinamente em andamento nunca é reclaimado.
+ */
+export const BITRIX_SYNCING_STALE_TTL_MS = 15 * 60 * 1000;
+
+async function claimOutboundSync(
+  leadId: string,
+  organizationId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const staleBefore = new Date(now.getTime() - BITRIX_SYNCING_STALE_TTL_MS);
   const { count } = await prisma.lead.updateMany({
-    where: { id: leadId, organizationId, bitrixLeadId: null, bitrixSyncStatus: { not: 'syncing' } },
+    where: {
+      id: leadId,
+      organizationId,
+      bitrixLeadId: null,
+      OR: [
+        { bitrixSyncStatus: { not: 'syncing' } },
+        // Reclaim de 'syncing' órfão (ONDA-021): só quando o claim é mais velho que o TTL. O
+        // updateMany é atômico — se dois processos tentarem reclaimar o mesmo órfão, só um vence.
+        { bitrixSyncStatus: 'syncing', updatedAt: { lt: staleBefore } },
+      ],
+    },
     data: { bitrixSyncStatus: 'syncing' },
   });
   return count === 1;
@@ -322,11 +365,9 @@ export async function postCommentToBitrix(
     throw new AppError('Este negócio ainda não está vinculado a um registro do Bitrix24.', 400);
   }
 
-  const connection = await prisma.bitrixConnection.findFirst({
-    where: { organizationId },
-    orderBy: { createdAt: 'asc' },
-  });
-  if (!connection) throw new AppError('Bitrix24 não está conectado para esta organização.', 400);
+  // PEND-170: a conexão é resolvida de forma inequívoca (connectionId → evidência de sync →
+  // conexão única) — nunca "o portal mais antigo". Ambiguidade lança AppError 409.
+  const connection = await resolveBitrixConnectionForLead(organizationId, leadId);
 
   const dedupMarker = dedupMarkerOf(opts.dedupRef);
   if (dedupMarker) {
@@ -475,11 +516,34 @@ async function findDuplicateBitrixLeadId(
 export async function pushLeadToBitrix(organizationId: string, leadId: string): Promise<void> {
   const correlationId = randomUUID();
   try {
-    const connection = await prisma.bitrixConnection.findFirst({
-      where: { organizationId },
-      orderBy: { createdAt: 'asc' },
-    });
-    if (!connection) return;
+    // PEND-170: resolução fail-closed — nunca "o portal mais antigo". Ambiguidade (409) é
+    // permanente, então não pode propagar para o retry do BullMQ: marca o lead como failed
+    // (visível na tela) e encerra. "Não conectado" (400) mantém o retorno silencioso anterior.
+    let connection: ResolvedBitrixConnection;
+    try {
+      connection = await resolveBitrixConnectionForLead(organizationId, leadId);
+    } catch (resolveErr) {
+      if (resolveErr instanceof AppError && resolveErr.statusCode === 409) {
+        await prisma.lead
+          .updateMany({
+            where: { id: leadId, organizationId },
+            data: { bitrixSyncStatus: 'failed', bitrixSyncError: resolveErr.message },
+          })
+          .catch((updateErr) =>
+            logger.error(
+              { err: updateErr, organizationId, leadId },
+              '[bitrix] Falha ao registrar status de sync (failed) por ambiguidade de conexão',
+            ),
+          );
+        logger.warn(
+          { correlationId, organizationId, leadId, err: resolveErr },
+          '[bitrix] Push automático recusado — conexão Bitrix ambígua (fail-closed).',
+        );
+        return;
+      }
+      if (resolveErr instanceof AppError) return; // organização sem Bitrix — nada a fazer
+      throw resolveErr;
+    }
     await syncLeadToBitrix(organizationId, connection.id, connection.webhookUrl, leadId);
     logger.info(
       { correlationId, organizationId, connectionId: connection.id, leadId },
@@ -506,12 +570,15 @@ export async function exportLeadToBitrixNow(
   if (connectionId) {
     webhookUrl = await getConnectionWebhookUrl(organizationId, connectionId);
     resolvedConnectionId = connectionId;
+  } else if (leadId && leadId !== 'all') {
+    // PEND-170: lead único → conexão resolvida por evidência de sync/conexão única.
+    const connection = await resolveBitrixConnectionForLead(organizationId, leadId);
+    webhookUrl = connection.webhookUrl;
+    resolvedConnectionId = connection.id;
   } else {
-    const connection = await prisma.bitrixConnection.findFirst({
-      where: { organizationId },
-      orderBy: { createdAt: 'asc' },
-    });
-    if (!connection) throw new AppError('Bitrix24 não está conectado para esta organização.', 400);
+    // PEND-170: exportação em lote não é escopada a um registro — só prossegue com conexão
+    // única; com múltiplos portais o lote inteiro iria para o portal errado (fail-closed 409).
+    const connection = await resolveUnambiguousBitrixConnection(organizationId);
     webhookUrl = connection.webhookUrl;
     resolvedConnectionId = connection.id;
   }
@@ -600,12 +667,6 @@ export async function syncActivityToBitrix(
   opts: SyncActivityToBitrixOptions = {},
 ): Promise<{ bitrixActivityId?: number } | null> {
   try {
-    const connection = await prisma.bitrixConnection.findFirst({
-      where: { organizationId },
-      orderBy: { createdAt: 'asc' },
-    });
-    if (!connection) return null;
-
     const lead = await prisma.lead.findFirst({
       where: { id: leadId, organizationId },
       select: {
@@ -634,7 +695,11 @@ export async function syncActivityToBitrix(
       return null;
     }
 
-    const webhookUrl = await getConnectionWebhookUrl(organizationId, connection.id);
+    // PEND-170: a atividade pertence ao portal onde o registro do lead vive — resolvido de
+    // forma inequívoca (evidência de sync → conexão única). Ambiguidade lança AppError,
+    // tratado pelo catch abaixo conforme `propagateErrors`.
+    const connection = await resolveBitrixConnectionForLead(organizationId, leadId);
+    const webhookUrl = connection.webhookUrl;
 
     const dedupMarker = dedupMarkerOf(opts.dedupRef);
     if (dedupMarker) {

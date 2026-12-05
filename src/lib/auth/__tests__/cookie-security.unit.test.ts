@@ -70,6 +70,7 @@ describe('auth.options.advanced — fiação real do Better Auth', () => {
     'PUBLIC_BASE_URL',
     'PRODUCTION_DOMAIN',
     'DOMAIN',
+    'MEILI_MASTER_KEY',
   ] as const;
   const saved: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>> = {};
 
@@ -102,6 +103,8 @@ describe('auth.options.advanced — fiação real do Better Auth', () => {
     delete process.env.PRODUCTION_DOMAIN;
     delete process.env.DOMAIN;
     process.env.SECURE_COOKIES = 'false';
+    // src/lib/search/index.ts é fail-closed em produção (importado transitivamente por auth.ts).
+    process.env.MEILI_MASTER_KEY = 'test-only-meili-key-not-a-secret';
 
     vi.resetModules();
     const { auth } = await import('../../auth.js');

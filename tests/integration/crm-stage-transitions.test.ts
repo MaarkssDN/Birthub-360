@@ -282,22 +282,24 @@ describe('CRM360 — updateLeadStage (PUT /api/crm/records/:id/stage)', () => {
     expect(open[0].stageName).toBe('Etapa Custom Qualificada');
   });
 
-  it('cross-entity: mover para etapa do funil de Leads muda o funnel para Lead (contrato: entity da etapa manda)', async () => {
+  it('cross-entity: mover Negócio para etapa do funil de Leads é rejeitado sem alterar o registro (POS3-42)', async () => {
     const lead = await seedDealLead(ORG);
     const leadStage = await stageByCode(ORG, 'qualificacao-sdr', 'Lead');
 
-    await asOrg(ORG, () =>
-      crm360Repository.updateLeadStage(ORG, lead.id, leadStage.id, undefined, 'u'),
-    );
+    await expect(
+      asOrg(ORG, () =>
+        crm360Repository.updateLeadStage(ORG, lead.id, leadStage.id, undefined, 'u'),
+      ),
+    ).rejects.toThrow(/Transição de estágio inválida/i);
 
     const persisted = await asOrg(ORG, () =>
       prisma.lead.findUniqueOrThrow({ where: { id: lead.id } }),
     );
-    expect(persisted.funnel).toBe(LeadFunnel.Lead);
-    expect(persisted.pipelineId).toBe(leadStage.pipelineId);
-    expect(persisted.pipelineStageId).toBe(leadStage.id);
-    expect(persisted.status).toBe(LeadStatus.Qualificacao_SDR);
-    expect(persisted.closedAt).toBeNull();
+    expect(persisted.funnel).toBe(LeadFunnel.Negocio);
+    expect(persisted.pipelineId).toBe(lead.pipelineId);
+    expect(persisted.pipelineStageId).toBe(lead.pipelineStageId);
+    expect(persisted.status).toBe(lead.status);
+    expect(await historyOf(ORG, lead.id)).toHaveLength(0);
   });
 
   it('etapa de perda fecha o negócio (closedAt) e reabertura limpa closedAt', async () => {

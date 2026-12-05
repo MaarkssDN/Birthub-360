@@ -4,6 +4,7 @@
 De: 21 — Zara (Contratos de API, OpenAPI e Schemas Zod)
 Para: 00 — Astra (Coordenador Global)
 Onda: 3 (demanda DEM-20261123-001, missão ONDA3-21-API-CONTRACTS)
+Status: resolvido — reconciliado 2026-11-28 (T04): 15 paths fantasma removidos de `docs/openapi.yaml` e spec Postman ressincronizada (commit `af91a3e0d`, parecer Silas APROVADO `09-dem-20261123-slot21-af91a3e0d`); integração Onda 3 promovida a origin/main
 Status: aberto — ciência + contestação possível pelos donos de feature
 Prioridade: normal
 ```

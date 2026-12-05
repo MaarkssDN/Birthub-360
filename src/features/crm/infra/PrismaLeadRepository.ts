@@ -473,9 +473,9 @@ export class PrismaLeadRepository implements LeadRepository {
         data: { deletedAt: new Date() },
       })
       .catch((err) => {
-        // Prisma lança P2025 quando o registro não existe — propagamos como erro simples
-        // para o errorHandler mapear para 404.
-        if (err?.code === 'P2025') throw new Error('Lead not found');
+        // Prisma lança P2025 quando o registro não existe (ou está isolado por RLS/organizationId)
+        // — propagamos como AppError(404) para o errorHandler responder 404 explícito.
+        if (err?.code === 'P2025') throw new AppError('Lead not found', 404);
         throw err;
       });
     return lead as unknown as Lead;

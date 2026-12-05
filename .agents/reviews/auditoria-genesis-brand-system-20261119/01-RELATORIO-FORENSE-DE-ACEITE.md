@@ -36,7 +36,7 @@ A inspeção forense realizada em 19/11/2026 às 16:56 identificou uma arquitetu
   - Branch: `docs/brand-system-e-onda-review-20261119`
   - HEAD: `73b3b03fe`
   - Commit da consolidação documental: `9b08b7bbd54e63c48e5f5493070935120cadc059`
-  - Autor: `MaarkssDN <marcelinhomarkss@gmail.com>`
+  - Autor: `MaarkssDN <marcelo@birthub360.online>`
   - Data: `Thu Nov 19 16:51:19 2026 -0300`
   - Mensagem: `docs(brand-system+00): consolida brand-system e decisao/handoffs onda-review-20261119`
   - Conteúdo do commit: 74 arquivos adicionados (+7.038 linhas), sendo os 73 arquivos em `identidade-visual/brand-system/` mais o arquivo de governança `.agents/runs/00-decisao-achados-revisao-02-20261119.md`.

@@ -5,13 +5,41 @@
  * contrato, nunca da implementação de outro módulo irmão.
  */
 import type { BaseMessage } from '@langchain/core/messages';
+import type { ToolExecutionContext } from '../tools/registry.js';
 import type { PromptId } from './prompt-registry.js';
 
-export type ChatCompletionRole = 'system' | 'user' | 'assistant';
+export type ChatCompletionRole = 'system' | 'user' | 'assistant' | 'tool';
+
+export interface ChatCompletionToolCall {
+  id: string;
+  type: 'function';
+  function: {
+    name: string;
+    arguments: string;
+  };
+}
+
+export interface ChatCompletionToolDefinition {
+  type: 'function';
+  function: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
+}
 
 export interface ChatCompletionMessage {
   role: ChatCompletionRole;
-  content: string;
+  content: string | null;
+  tool_calls?: ChatCompletionToolCall[];
+  tool_call_id?: string;
+  name?: string;
+}
+
+export interface AiChatModelOptions {
+  toolContext?: ToolExecutionContext;
+  sessionId?: string;
+  maxToolRounds?: number;
 }
 
 export interface AiTokenUsage {
@@ -33,7 +61,12 @@ export interface AiChatModel {
  * Groq, OpenAI e LiteLLM/Ollama, os três adapters deste gateway. */
 export interface ChatCompletionResponse {
   model?: string;
-  choices?: Array<{ message?: { content?: string } }>;
+  choices?: Array<{
+    message?: {
+      content?: string | null;
+      tool_calls?: ChatCompletionToolCall[];
+    };
+  }>;
   usage?: {
     total_tokens?: number;
     prompt_tokens?: number;

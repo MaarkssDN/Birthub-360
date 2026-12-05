@@ -38,11 +38,11 @@ describe('relatório do Quality Gate Sonar', () => {
     const parsed = parseReportTask(`
 # comentario
 serverUrl=https://sonarcloud.io/
-projectKey=MarksNN_Birthub-360
+projectKey=MaarkssDN_Birthub-360
 ceTaskId=AYx
 `);
     expect(parsed.serverUrl).toBe('https://sonarcloud.io/');
-    expect(parsed.projectKey).toBe('MarksNN_Birthub-360');
+    expect(parsed.projectKey).toBe('MaarkssDN_Birthub-360');
     expect(parsed.ceTaskId).toBe('AYx');
   });
 
@@ -93,7 +93,7 @@ ceTaskId=AYx
 
     const result = await reportQualityGate({
       token: 'token-de-teste',
-      projectKey: 'MarksNN_Birthub-360',
+      projectKey: 'MaarkssDN_Birthub-360',
       reportTaskPath: 'ausente.txt',
     });
 

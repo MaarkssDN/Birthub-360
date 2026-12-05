@@ -33,6 +33,9 @@ import {
 import { enabledOrganizations as swarmSchedulerEnabledOrganizations } from './src/features/intelligence/services/swarmScheduler.service.js';
 import { createBitrixSyncWorker, scheduleBitrixSync } from './src/lib/queue/bitrixSync.worker.js';
 import { createBitrixOutboundWorker } from './src/lib/queue/bitrixOutbound.queue.js';
+// ONDA-021 P0-01: consumidor da fila 'bitrix-webhook-inbound' — sem este registro o webhook de
+// entrada respondia 200 {queued:true} e os eventos se perdiam em silêncio (worker nunca criado).
+import { createBitrixWebhookWorker } from './src/features/integrations/bitrix/bitrix.webhook.js';
 import { createExternalCrmOutboundWorker } from './src/lib/queue/externalCrmOutbound.queue.js';
 import {
   createFollowUpWorker,
@@ -83,6 +86,10 @@ import {
   scheduleBitrixExtractionPurgeJob,
 } from './src/features/integrations/bitrix/jobs/bitrixExtractionPurge.worker.js';
 import {
+  createBitrixDriftScanWorker,
+  scheduleBitrixDriftScanJob,
+} from './src/features/integrations/bitrix/jobs/bitrixDriftScan.worker.js';
+import {
   createNewsMonitorWorker,
   scheduleGlobalNewsScan,
 } from './src/lib/queue/newsMonitor.worker.js';
@@ -103,6 +110,13 @@ import { MeetingSynthesisService } from './src/features/chatbook/services/meetin
 // MEL-08 (Onda 2): consumidor da fila BullMQ 'webhooks' (webhook.service.ts enfileira, este
 // worker entrega com HMAC/retry/DLQ). Sem este registro as entregas nunca saíam do processo.
 import { startWebhookWorker } from './src/lib/voice-hub/services/webhook.worker.js';
+// ONDA-034/T02: schedulers voice-hub (ONDA-011 C-06) implementados mas sem nenhum caller — o purge
+// diário de retenção LGPD de CallLog e a amostragem de SLA da plataforma nunca executavam.
+// Mesmo padrão do webhookWorker: BullMQ repeatable idempotente, "never throws" no boot.
+// Gated por VOICE_HUB_SCHEDULERS_ENABLED (default off): o purge é cross-tenant e o SLA faz
+// fan-out de writes por tenant — só sobem com a flag explicitamente ligada.
+import { startRetentionScheduler } from './src/lib/voice-hub/services/retentionScheduler.js';
+import { startSlaScheduler } from './src/lib/voice-hub/services/slaScheduler.js';
 // MEL-21 (Onda 3): relay da DomainEventOutbox + registro dos consumidores de domínio.
 // Sem o relay, registros FAILED/PENDING da outbox transacional nunca eram reprocessados
 // (startDomainEventOutboxRelay existia mas nenhum entrypoint o chamava). Os consumidores
@@ -134,6 +148,7 @@ async function start() {
   const checkpointerPruneWorker = createCheckpointerPruneWorker();
   const bitrixSyncWorker = createBitrixSyncWorker();
   const bitrixOutboundWorker = createBitrixOutboundWorker();
+  const bitrixWebhookWorker = createBitrixWebhookWorker();
   const externalCrmOutboundWorker = createExternalCrmOutboundWorker();
   const followUpWorker = createFollowUpWorker();
   const execSummaryWorker = createExecutiveSummaryWorker();
@@ -147,6 +162,7 @@ async function start() {
   const cadenceRunWorker = createCadenceRunWorker();
   const agentMemoryCleanupWorker = createAgentMemoryCleanupWorker();
   const bitrixExtractionPurgeWorker = createBitrixExtractionPurgeWorker();
+  const bitrixDriftScanWorker = createBitrixDriftScanWorker();
   const newsMonitorWorker = createNewsMonitorWorker();
   const accountIntelligenceInsightsWorker = createAccountIntelligenceInsightsWorker();
   const accountIntelligenceSchedulerWorker = createAccountIntelligenceSchedulerWorker();
@@ -155,6 +171,10 @@ async function start() {
     meetingSynthesisPort: new MeetingSynthesisService(),
   });
   const webhookWorker = startWebhookWorker();
+  const callLogRetentionScheduler = env.VOICE_HUB_SCHEDULERS_ENABLED
+    ? startRetentionScheduler()
+    : null;
+  const platformSlaScheduler = env.VOICE_HUB_SCHEDULERS_ENABLED ? startSlaScheduler() : null;
 
   const searchWorker = env.ENABLE_SEARCH ? createSearchWorker() : null;
   if (env.ENABLE_SEARCH) {
@@ -185,6 +205,7 @@ async function start() {
     { name: 'checkpointer-prune', worker: checkpointerPruneWorker },
     { name: 'bitrix-sync', worker: bitrixSyncWorker },
     { name: 'bitrix-outbound-sync', worker: bitrixOutboundWorker },
+    { name: 'bitrix-webhook-inbound', worker: bitrixWebhookWorker },
     { name: 'external-crm-outbound-sync', worker: externalCrmOutboundWorker },
     { name: 'whatsapp-followup-queue', worker: followUpWorker },
     { name: 'daily-executive-summary-queue', worker: execSummaryWorker },
@@ -200,12 +221,15 @@ async function start() {
     { name: 'cadence-run-scanner', worker: cadenceRunWorker },
     { name: 'agent-memory-cleanup', worker: agentMemoryCleanupWorker },
     { name: 'bitrix-extraction-purge', worker: bitrixExtractionPurgeWorker },
+    { name: 'bitrix-drift-scan', worker: bitrixDriftScanWorker },
     { name: 'news-monitor', worker: newsMonitorWorker },
     { name: 'account-intelligence-insights', worker: accountIntelligenceInsightsWorker },
     { name: 'account-intelligence-scheduler', worker: accountIntelligenceSchedulerWorker },
     { name: 'forecast-snapshot-weekly-queue', worker: forecastSnapshotWorker },
     { name: 'copiloto-ia-transcription-queue', worker: copilotoTranscriptionWorker },
     { name: 'webhooks', worker: webhookWorker },
+    { name: 'call-log-retention', worker: callLogRetentionScheduler?.worker ?? null },
+    { name: 'platform-sla-check', worker: platformSlaScheduler?.worker ?? null },
   ];
 
   await startWorkerServer(
@@ -224,6 +248,7 @@ async function start() {
       await scheduleCadenceRunJob();
       await scheduleAgentMemoryCleanupJob();
       await scheduleBitrixExtractionPurgeJob();
+      await scheduleBitrixDriftScanJob();
       await scheduleGlobalNewsScan();
       await scheduleCheckpointerPrune();
       await scheduleAccountIntelligenceInsightsJob();

@@ -12,6 +12,7 @@ import { assertAiBudgetNotExceeded } from '../budget.js';
 import { tokenQuotaService } from '../finops/tokenQuota.service.js';
 import { detectPII, detectToxicity } from '../guardrails/index.js';
 import { recordAiUsageCost } from '../metrics.js';
+import { toolRegistry } from '../tools/registry.js';
 import {
   type DynamicRoutingOptions,
   recordLatency,
@@ -29,7 +30,14 @@ import type { ProviderAdapter } from './providers/types.js';
 import { vllmProvider } from './providers/vllm.provider.js';
 import { sanitizeProviderMessage } from './redaction.js';
 import { traceAiGeneration } from './telemetry.js';
-import type { AiChatModel, AiInvokeResult, ChatCompletionResponse } from './types.js';
+import type {
+  AiChatModel,
+  AiChatModelOptions,
+  AiInvokeResult,
+  ChatCompletionMessage,
+  ChatCompletionResponse,
+  ChatCompletionToolDefinition,
+} from './types.js';
 
 // Ordem de fallback: vLLM primeiro (se hospedado no cluster), Groq (rápido, open source),
 // OpenAI como terceira opção, LiteLLM/Ollama por último (ver comentário em
@@ -85,10 +93,11 @@ function describeError(error: unknown): unknown {
  */
 async function callWithFallback(
   resolvedModel: string,
-  requestMessages: ReturnType<typeof toChatCompletionMessages>,
+  requestMessages: ChatCompletionMessage[],
   temperature: number,
   agentContext: string,
   errorsByProvider = new Map<string, unknown>(),
+  tools?: ChatCompletionToolDefinition[],
 ): Promise<{ response: ChatCompletionResponse; providerUsed: string }> {
   const timeoutMs = resolveFallbackTimeoutMs();
   const _startTime = Date.now();
@@ -108,6 +117,8 @@ async function callWithFallback(
           agentContext,
           resolvedModel,
           timeoutMs,
+          tools,
+          toolChoice: tools && tools.length > 0 ? 'auto' : undefined,
         });
         return { response, providerUsed: provider.name };
       } catch (error: any) {
@@ -134,10 +145,11 @@ async function callWithFallback(
  */
 async function callWithDynamicRouting(
   resolvedModel: string,
-  requestMessages: ReturnType<typeof toChatCompletionMessages>,
+  requestMessages: ChatCompletionMessage[],
   temperature: number,
   agentContext: string,
   tenantTier?: string,
+  tools?: ChatCompletionToolDefinition[],
 ): Promise<{ response: ChatCompletionResponse; providerUsed: string }> {
   const timeoutMs = resolveFallbackTimeoutMs();
   const startTime = Date.now();
@@ -164,6 +176,8 @@ async function callWithDynamicRouting(
           agentContext,
           resolvedModel,
           timeoutMs,
+          tools,
+          toolChoice: tools && tools.length > 0 ? 'auto' : undefined,
         });
 
         // Registra latência para aprendizado do routing dinâmico
@@ -199,7 +213,16 @@ async function callWithDynamicRouting(
     temperature,
     agentContext,
     errorsByProvider,
+    tools,
   );
+}
+
+function parseToolArguments(rawArgs: string): Record<string, unknown> {
+  if (!rawArgs?.trim()) return {};
+  const parsed = JSON.parse(rawArgs);
+  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : {};
 }
 
 /**
@@ -210,6 +233,7 @@ export const getAiModel = (
   modelName: string = 'local-llama3',
   temperature: number = 0.7,
   agentContext: string = 'system',
+  options?: AiChatModelOptions,
 ): AiChatModel => {
   const resolvedModel = resolveModelName(modelName);
 
@@ -221,7 +245,7 @@ export const getAiModel = (
 
       // FINOPS-001: governança de quota de tokens por tenant (Onda 15)
       let effectiveModel = resolvedModel;
-      const tenantId = requestContext.getStore()?.tenantId;
+      const tenantId = requestContext.getStore()?.tenantId ?? options?.toolContext?.tenantId;
       if (tenantId) {
         const quotaDecision = await tokenQuotaService.enforceTokenQuota({
           organizationId: tenantId,
@@ -232,7 +256,7 @@ export const getAiModel = (
         }
       }
 
-      const requestMessages = toChatCompletionMessages(messages);
+      const conversationMessages: ChatCompletionMessage[] = [...toChatCompletionMessages(messages)];
       const invokeStartedAt = Date.now();
 
       // Resolve tenant tier para routing dinâmico
@@ -246,15 +270,82 @@ export const getAiModel = (
         }
       }
 
-      const { response, providerUsed } = await callWithDynamicRouting(
-        effectiveModel,
-        requestMessages,
-        temperature,
-        agentContext,
-        tenantTier,
-      );
+      const toolContext = options?.toolContext;
+      const tools: ChatCompletionToolDefinition[] | undefined = toolContext
+        ? toolRegistry.getAvailableTools(toolContext).map((tool) => ({
+            type: 'function',
+            function: {
+              name: tool.name,
+              description: tool.description,
+              parameters: tool.parameters,
+            },
+          }))
+        : undefined;
 
-      const usage = response.usage;
+      const maxToolRounds = Math.max(1, options?.maxToolRounds ?? 5);
+      const sessionId = options?.sessionId ?? `gateway-${agentContext}-${invokeStartedAt}`;
+
+      let response!: ChatCompletionResponse;
+      let providerUsed = '';
+      let totalPromptTokens = 0;
+      let totalCompletionTokens = 0;
+      let totalTokens = 0;
+
+      for (let round = 1; round <= maxToolRounds; round++) {
+        const step = await callWithDynamicRouting(
+          effectiveModel,
+          conversationMessages,
+          temperature,
+          agentContext,
+          tenantTier,
+          tools && tools.length > 0 ? tools : undefined,
+        );
+        response = step.response;
+        providerUsed = step.providerUsed;
+
+        totalPromptTokens += response.usage?.prompt_tokens ?? 0;
+        totalCompletionTokens += response.usage?.completion_tokens ?? 0;
+        totalTokens += response.usage?.total_tokens ?? 0;
+
+        const choiceMessage = response.choices?.[0]?.message;
+        const toolCalls = choiceMessage?.tool_calls;
+
+        if (!toolCalls || toolCalls.length === 0 || !toolContext) {
+          break;
+        }
+
+        if (round >= maxToolRounds) {
+          throw new Error(`Limite de rodadas de tool calling (${maxToolRounds}) excedido.`);
+        }
+
+        conversationMessages.push({
+          role: 'assistant',
+          content: choiceMessage?.content ?? null,
+          tool_calls: toolCalls,
+        });
+
+        for (const toolCall of toolCalls) {
+          const parsedArgs = parseToolArguments(toolCall.function.arguments);
+          const result = await toolRegistry.executeTool(
+            sessionId,
+            toolCall.function.name,
+            parsedArgs,
+            toolContext,
+          );
+          conversationMessages.push({
+            role: 'tool',
+            tool_call_id: toolCall.id,
+            name: toolCall.function.name,
+            content: typeof result === 'string' ? result : JSON.stringify(result),
+          });
+        }
+      }
+
+      const usage = {
+        prompt_tokens: totalPromptTokens,
+        completion_tokens: totalCompletionTokens,
+        total_tokens: totalTokens,
+      };
       const content = response.choices?.[0]?.message?.content?.trim() ?? '';
 
       // Guardrails: verificar PII e toxicidade antes de retornar
@@ -327,7 +418,7 @@ export const getAiModel = (
         model: response.model || resolvedModel,
         agentContext,
         temperature,
-        input: requestMessages,
+        input: conversationMessages,
         output: content,
         usage,
         startedAt: invokeStartedAt,

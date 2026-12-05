@@ -16,7 +16,7 @@ async function main() {
     await client.query('BEGIN');
     await client.query("SELECT set_config('app.bypass_rls', 'on', true)");
 
-    const email = 'marcelinmark@gmail.com';
+    const email = 'marcelo@birthub360.online';
     const name = 'Marcelin Mark';
     const rawPassword = process.env.ADMIN_INITIAL_PASSWORD || 'Admin@360';
     const passwordHash = await hashPassword(rawPassword);

@@ -4,6 +4,7 @@
 De: 18 — Contratos, API e Documentação Viva
 Para: 08 — QA e Release
 Onda: backlog-5 (DEM-20261116-001)
+Status: resolvido — reconciliado 2026-11-28 (T04): workflow `.github/workflows/api-schema-fuzz.yml` existe e executa Schemathesis 4.33.4 em CI (entregue via MEL-39/PR #400 e consolidado na Fase 4 Genesis); execuções reais registradas (571 ops cobertas)
 Status: resolvido
 Prioridade: normal
 Bloqueador-ref: MEL-39

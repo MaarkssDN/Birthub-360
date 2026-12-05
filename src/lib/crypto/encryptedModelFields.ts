@@ -56,4 +56,15 @@ export const ENCRYPTED_MODEL_FIELDS: Readonly<Record<string, readonly string[]>>
   // que a cifra em repouso mitiga.
   CopilotoTranscriptSegment: ['text'],
   DataSubjectRequest: ['emailEncrypted', 'detailsEncrypted'],
+  // ONDA-022/P1-02 (PEND-121): conteúdo e partes de e-mail são PII direta (quem escreveu, para
+  // quem, assunto e corpo). `providerMessageId`/`inReplyTo` ficam de fora de propósito — são
+  // identificadores técnicos de threading, não dados pessoais, e o primeiro é a chave de
+  // idempotência da unique `[organizationId, providerMessageId]`. Registros antigos em texto
+  // puro continuam legíveis (decryptField é passthrough sem prefixo `enc:v1:`) e são cifrados
+  // progressivamente: toda nova escrita já sai cifrada; o backfill histórico é
+  // scripts/security/backfill-emailmessage-pii.ts. BUSCA: nenhum código faz WHERE de
+  // igualdade/contains sobre estes campos — a única pesquisa por conteúdo
+  // (`universalEmailTool.ts`, contains em subject/body/fromEmail) foi convertida para filtro em
+  // memória sobre janela limitada, ver comentário lá.
+  EmailMessage: ['fromEmail', 'toEmail', 'subject', 'body'],
 };

@@ -37,7 +37,9 @@ import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { IcebreakerService } from '../../intelligence/services/IcebreakerService.js';
 import { filterNewContacts } from '../utils/contactDedupe.js';
 import { enrichOrganizationByDomain, enrichOrganizationWithContacts } from './apollo.service.js';
-import { discoverCnpjByName, isValidCnpj, sanitizeCnpj } from './cnpj.util.js';
+import { isValidCnpj, sanitizeCnpj } from './cnpj.util.js';
+import { discoverCnpjByName, scoreCompanyNameMatch } from './enrichment/cnpjDiscovery.js';
+import type { CnpjLookupResult } from './enrichment/cnpjLookup.js';
 import { checkEmailDeliverability } from './email-verification.service.js';
 import { fetchCnpjData } from './enrichment/cnpjLookup.js';
 import {
@@ -414,13 +416,81 @@ async function runEnrichment(
   let cnaeDescription: string | undefined;
 
   let finalCnpj = cnpj;
+  // Lookup reaproveitado da verificação de identidade da descoberta (evita 2ª chamada à
+  // BrasilAPI para o mesmo CNPJ) e o estado que autorizou o uso — 'confirmado' é o único que
+  // permite dataOrigin 'confirmado' no log da Receita (ver bloco ONDA-021 P0-02 abaixo).
+  let cnpjDiscoveryLookup: CnpjLookupResult | undefined;
+  let cnpjDiscoveryState: 'confirmado' | 'provavel' | null = null;
+  // ONDA-021 P0-02: descoberta por nome agora retorna um ESTADO de correspondência verificado
+  // na fonte oficial — só 'confirmado' (evidência plena de identidade) autoriza gravar os dados
+  // cadastrais da Receita como "confirmado". 'provavel'/'ambiguo'/'divergente'/
+  // 'aguardando-humano' viram apenas um EnrichmentLog de auditoria, sem tocar na Company —
+  // antes, o primeiro CNPJ com formato válido da página de busca era aplicado como se fosse
+  // da empresa, mesmo quando era de outra (contaminação silenciosa).
   if (!finalCnpj && company.tradeName) {
-    const discovered = await discoverCnpjByName(company.tradeName);
-    if (discovered) finalCnpj = discovered;
+    const discovery = await discoverCnpjByName(company.tradeName, company.legalName);
+    if ((discovery.state === 'confirmado' || discovery.state === 'provavel') && discovery.cnpj) {
+      finalCnpj = discovery.cnpj;
+      // Reaproveita o lookup já feito na verificação de identidade — evita uma segunda
+      // chamada à BrasilAPI para o mesmo CNPJ dentro do mesmo enriquecimento.
+      cnpjDiscoveryLookup = discovery.lookup;
+      cnpjDiscoveryState = discovery.state;
+    } else {
+      await repo.createEnrichmentLog({
+        companyId,
+        source: 'CNPJ-Discovery',
+        field: 'cnpj-por-nome',
+        status:
+          discovery.state === 'nao-encontrado'
+            ? 'not_found'
+            : discovery.state === 'aguardando-humano'
+              ? 'failed'
+              : 'not_found',
+        // Nenhum estado abaixo de 'confirmado' autoriza dataOrigin 'confirmado' — 'ambiguo' e
+        // 'divergente' são explicitamente NÃO-confirmados; 'provavel' fica 'inferido'.
+        dataOrigin:
+          discovery.state === 'ambiguo' || discovery.state === 'divergente' ? 'inferido' : null,
+        appliedToCompany: false,
+        rawData: JSON.parse(
+          JSON.stringify({
+            state: discovery.state,
+            reason: discovery.reason,
+            candidates: discovery.candidates,
+            bestScore: discovery.bestScore,
+          }),
+        ),
+      });
+    }
   }
 
   if (finalCnpj && isValidCnpj(finalCnpj)) {
-    const lookup = await fetchCnpjData(finalCnpj);
+    const lookup = cnpjDiscoveryLookup ?? (await fetchCnpjData(finalCnpj));
+
+    // ONDA-021 P0-02: 'confirmado' exige evidência de identidade. Para CNPJ descoberto por
+    // nome, o estado da descoberta decide ('provavel' nunca vira 'confirmado'). Para CNPJ
+    // informado explicitamente (options.cnpj / Company.cnpj — assertiva do operador ou de
+    // importação anterior), a evidência é o próprio CNPJ + a resposta oficial da Receita;
+    // ainda assim, se a razão social devolvida divergir claramente do nome da empresa,
+    // rebaixamos para 'inferido' — o dado continua sendo oficial DAQUELE CNPJ, mas a
+    // identidade CNPJ↔empresa não foi evidenciada.
+    const hasCompanyName = !!(company.tradeName || company.legalName);
+    const identityScore =
+      lookup.found && lookup.data && hasCompanyName
+        ? Math.max(
+            scoreCompanyNameMatch(company.tradeName || '', lookup.data.legalName),
+            scoreCompanyNameMatch(company.tradeName || '', lookup.data.tradeName),
+            scoreCompanyNameMatch(company.legalName || '', lookup.data.legalName),
+          )
+        : null;
+    const identityDivergent = identityScore != null && identityScore < 0.34;
+    if (identityDivergent) {
+      logger.warn(
+        { companyId, cnpj: sanitizeCnpj(finalCnpj), identityScore },
+        'enriquecimento: razão social da Receita diverge do nome da empresa — dados gravados como inferidos, não confirmados',
+      );
+    }
+    const cnpjDataOrigin =
+      cnpjDiscoveryState === 'provavel' || identityDivergent ? 'inferido' : 'confirmado';
 
     await repo.createEnrichmentLog({
       companyId,
@@ -429,7 +499,8 @@ async function runEnrichment(
       status: lookup.found ? 'success' : lookup.error === 'not_found' ? 'not_found' : 'failed',
       // Dado direto da Receita Federal (fonte oficial) — "confirmado", nunca uma estimativa
       // nossa. Ver handoff onda-7/05-para-01-enrichmentlog-provenance-fields.md.
-      dataOrigin: lookup.found ? 'confirmado' : null,
+      // ONDA-021 P0-02: 'confirmado' agora exige evidência de identidade (ver acima).
+      dataOrigin: lookup.found ? cnpjDataOrigin : null,
       appliedToCompany: lookup.found && !!lookup.data,
       rawData: lookup.raw ? JSON.parse(JSON.stringify(lookup.raw)) : undefined,
     });

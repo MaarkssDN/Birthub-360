@@ -137,6 +137,12 @@ class NativeSpeechRecognitionAdapter implements SpeechRecognitionLike {
  */
 export function createSpeechRecognition(): SpeechRecognitionLike | null {
   if (Capacitor.isNativePlatform()) {
+    // O pacote iOS do plugin não é compatível com SPM (sem Package.swift), então no iOS o
+    // bridge não registra SpeechRecognition. Sem este gate o adaptador seria devolvido mesmo
+    // assim e todo start() falharia em runtime; melhor reportar "não suportado" como na web.
+    if (!Capacitor.isPluginAvailable('SpeechRecognition')) {
+      return null;
+    }
     return new NativeSpeechRecognitionAdapter();
   }
   if (typeof window === 'undefined') return null;

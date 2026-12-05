@@ -15,10 +15,12 @@
 
 set -e
 
-# Configurações
-EC2_HOST="3.143.251.44"
-EC2_USER="ubuntu"
-KEY_PATH="${1:-C:/Users/marce/OneDrive/Desktop/Birthub360.pem}"
+# Configurações — PEND-184: host e chave NUNCA hardcoded no repositório.
+# Forneça via variáveis de ambiente (BIRTHHUB_EC2_HOST, BIRTHHUB_SSH_KEY,
+# BIRTHHUB_EC2_USER) ou passe o caminho da chave como 1º argumento.
+EC2_HOST="${BIRTHHUB_EC2_HOST:?Defina BIRTHHUB_EC2_HOST com o host da EC2 de producao}"
+EC2_USER="${BIRTHHUB_EC2_USER:-ubuntu}"
+KEY_PATH="${1:-${BIRTHHUB_SSH_KEY:?Defina BIRTHHUB_SSH_KEY com o caminho da chave PEM (ou passe como 1o argumento)}}"
 REMOTE_DIR="/home/ubuntu/birthhub-360"
 APP_PORT="${APP_PORT:-3024}"
 HEALTHCHECK_TIMEOUT="${HEALTHCHECK_TIMEOUT:-90}"   # segundos totais de espera pelo /health/ready
@@ -38,18 +40,21 @@ echo "📦 Build local..."
 npm run build
 
 # 2. Copiar arquivos para EC2
+# PEND-184 follow-up (R1): StrictHostKeyChecking=accept-new evita prompt
+# interativo 'ask' que trava deploy não interativo e registra a host key
+# no known_hosts na 1ª conexão (mesmo padrão de deploy-aws.ps1).
 echo ""
 echo "📤 Copiando arquivos para EC2..."
-scp -i "$KEY_PATH" -r dist/ "$EC2_USER@$EC2_HOST:$REMOTE_DIR/dist-new/"
-scp -i "$KEY_PATH" -r node_modules/ "$EC2_USER@$EC2_HOST:$REMOTE_DIR/node_modules-new/"
-scp -i "$KEY_PATH" -r prisma/ "$EC2_USER@$EC2_HOST:$REMOTE_DIR/prisma-new/"
-scp -i "$KEY_PATH" package.json "$EC2_USER@$EC2_HOST:$REMOTE_DIR/"
-scp -i "$KEY_PATH" server.ts "$EC2_USER@$EC2_HOST:$REMOTE_DIR/"
+scp -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new -r dist/ "$EC2_USER@$EC2_HOST:$REMOTE_DIR/dist-new/"
+scp -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new -r node_modules/ "$EC2_USER@$EC2_HOST:$REMOTE_DIR/node_modules-new/"
+scp -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new -r prisma/ "$EC2_USER@$EC2_HOST:$REMOTE_DIR/prisma-new/"
+scp -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new package.json "$EC2_USER@$EC2_HOST:$REMOTE_DIR/"
+scp -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new server.ts "$EC2_USER@$EC2_HOST:$REMOTE_DIR/"
 
 # 3. Atualizar aplicação no servidor (migrate -> restart -> healthcheck fail-closed)
 echo ""
 echo "🔄 Atualizando aplicação no servidor..."
-ssh -i "$KEY_PATH" "$EC2_USER@$EC2_HOST" \
+ssh -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new "$EC2_USER@$EC2_HOST" \
   "APP_PORT=$APP_PORT HEALTHCHECK_TIMEOUT=$HEALTHCHECK_TIMEOUT HEALTHCHECK_INTERVAL=$HEALTHCHECK_INTERVAL DEPLOY_VERSION='$DEPLOY_VERSION' bash -s" << 'ENDSSH'
 set -e
 cd /home/ubuntu/birthhub-360

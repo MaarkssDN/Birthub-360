@@ -78,17 +78,31 @@ describe('GET /api/commercial-agent/mission/:id/trace', () => {
     getCommercialMissionTraceMock.mockReset();
   });
 
-  it('retorna 404 quando não existe missão persistida — nunca trace sintético', async () => {
+  it('retorna 200 com data: null para `default` quando não existe missão persistida — nunca trace sintético', async () => {
     getCommercialMissionTraceMock.mockResolvedValue(null);
 
     const res = await request(buildApp()).get('/api/commercial-agent/mission/default/trace');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true, data: null });
+    expect(getCommercialMissionTraceMock).toHaveBeenCalledWith({
+      db: expect.anything(),
+      organizationId: 'org-a',
+      requestedMissionId: 'default',
+    });
+  });
+
+  it('retorna 404 quando um id explícito de missão não existe', async () => {
+    getCommercialMissionTraceMock.mockResolvedValue(null);
+
+    const res = await request(buildApp()).get('/api/commercial-agent/mission/id-inexistente/trace');
 
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
     expect(getCommercialMissionTraceMock).toHaveBeenCalledWith({
       db: expect.anything(),
       organizationId: 'org-a',
-      requestedMissionId: 'default',
+      requestedMissionId: 'id-inexistente',
     });
   });
 

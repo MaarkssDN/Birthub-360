@@ -29,7 +29,16 @@ export function useCrmBoardUrlParams({
       clearSelection();
       // remove `lead` junto — evita manter aberto o drawer de um lead que já não está no funil
       // visível (mesmo comportamento de antes, agora expresso na URL em vez de em state local).
-      setSearchParams(next === 'Lead' ? {} : { funnel: next }, { replace: true });
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev);
+          params.delete('lead');
+          if (next === 'Lead') params.delete('funnel');
+          else params.set('funnel', next);
+          return params;
+        },
+        { replace: true },
+      );
     },
     [funnelProp, setSearchParams, clearSelection],
   );

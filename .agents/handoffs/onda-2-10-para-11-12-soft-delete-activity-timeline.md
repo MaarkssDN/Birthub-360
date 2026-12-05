@@ -3,7 +3,7 @@
 - **Agente emissor:** 10 — Mara (Coordenador de Dados & Persistência)
 - **Destinatários:** 11 — Pietro (`prisma/schema.prisma`), 12 — Vera (`prisma/migrations/**`), Aprovação Humana (00 — Astra)
 - **Onda / Branch:** Onda 2 · `agente/10-onda2-dados-qa`
-- **Status:** PROPOSTA — **schema não alterado** (bloqueador exclusivo Pietro 11 + Vera 12 conforme `AGENTS.md` §14 e `prisma/migrations/MIGRATION_ZERO_DOWNTIME_CHECKLIST.md`)
+- **Status:** RESOLVIDO — reconciliado 2026-11-28 (T04): proposta aplicada — `Activity` e `TimelineEvent` possuem `deletedAt`/`deletedBy`/`deleteReason` e FKs `onDelete: Restrict` em `prisma/schema.prisma` (verificado em origin/main); pacote de soft-delete do Squad 10 APROVADO (`09-dem-20261123-squad10-11-12-deletedby`)
 
 ---
 
