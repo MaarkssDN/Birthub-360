@@ -1,0 +1,1 @@
+{ "id": "recovery", "version": 1, "extends": "lean@1", "mode": "advisory", "loadGroups": ["recovery-resilience", "performance-load"], "note": "Perfil de incidente/rollback/DR." }
