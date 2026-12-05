@@ -1,0 +1,28 @@
+# Agente 19 (Bruno) — PEND-184: backup lógico diário de produção (single-node EC2).
+# Instalação: ver scripts/backup/README-PROD.md. NÃO aplicar sem validação em homologação.
+[Unit]
+Description=Birth Hub 360 — backup lógico diário (Postgres + Qdrant + MinIO)
+Documentation=https://github.com/Birthub360/Birthub-360 (repo interno)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Ajuste REPO_DIR para o diretório real do deploy na EC2 (deploy-ec2.sh usa
+# /home/ubuntu/birthhub-360).
+Environment=REPO_DIR=/home/ubuntu/birthhub-360
+EnvironmentFile=-/etc/birthhub-360/backup.env
+# O serviço precisa de acesso ao socket do Docker (raiz ou grupo docker).
+ExecStart=/bin/bash -lc 'cd "$REPO_DIR" && exec scripts/backup/logical-backup-prod.sh'
+# Falha de qualquer perna => exit != 0 => unit failed (visível via systemctl/status e journald).
+TimeoutStartSec=3600
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+
+# Endurecimento razoável sem quebrar o acesso ao Docker socket:
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/var/backups/birthhub
+PrivateTmp=true
