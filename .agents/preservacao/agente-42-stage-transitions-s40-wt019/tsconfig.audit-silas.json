@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/features/crm360/**/*.ts",
+    "src/features/crm/application/dealClosureGate.ts",
+    "src/features/crm360/infra/PrismaDealClosureGate.ts",
+    "src/vite-env.d.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}
