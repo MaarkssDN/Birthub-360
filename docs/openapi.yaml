@@ -1340,21 +1340,31 @@ paths:
     get:
       tags: [Auth]
       summary: Retorna a sessão atual (via cookie), se houver
+      security:
+        - {}
+        - sessionCookie: []
       responses:
         '200':
           description: Sessão ativa ou `null`
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthSessionResponse'
+                anyOf:
+                  - $ref: '#/components/schemas/AuthSessionResponse'
+                  - type: object
+                    nullable: true
+                    enum: [null]
 
   /auth/sign-out:
     post:
       tags: [Auth]
-      summary: Encerra a sessão atual
+      summary: Encerra a sessão atual, se houver
+      security:
+        - {}
+        - sessionCookie: []
       responses:
         '200':
-          description: Sessão encerrada
+          description: Sessão encerrada ou nenhuma sessão ativa para encerrar
 
   /auth/sso-providers:
     get:
