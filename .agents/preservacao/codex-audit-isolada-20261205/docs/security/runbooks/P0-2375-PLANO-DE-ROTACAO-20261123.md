@@ -1,0 +1,40 @@
+# Plano de investigação e rotação após a exposição do Docker
+
+**Exposição pela LAN CONTIDA. Comprometimento anterior NÃO DESCARTADO. Rotação PENDENTE. Docker via SSH NÃO VALIDADO. Produto NO-GO.**
+
+Janela estimada pelo operador entre 02/11 e 23/11/2026. A verificação de 23/11 às 11:21 -03 comprovou bloqueio TCP a partir de MARKS e conectividade à porta SSH. O operador informou escuta Docker residual em loopback e 24 containers ativos. Esses dados não permitem concluir quais credenciais foram acessadas durante a janela.
+
+## Preservação e inventário
+
+1. Preservar o relato do operador, a evidência de MARKS e as cópias restritas dos logs do host, OpenSSH, firewall, Docker Desktop, identidade e provedores. Anotar origem, horário, coletor, período coberto, hash e lacunas. Correlacionar container, imagem, mounts, criação e reinício com versões autorizadas. Restringir acesso à coleta bruta.
+2. Inventariar **nomes**, identificadores de versão, ambientes, donos, consumidores, escopos e volumes. A mesma credencial pode estar em mais de um compose, arquivo montado, configuração de cliente ou secret manager. Coletar valores somente dentro do canal de segredos autorizado. Evitar saída de inspeção bruta, configurações resolvidas e comandos com segredos na linha de execução.
+3. Cruzar com o inventário existente em [ROTATE_DEVSTACK_EXPOSED_SECRETS.md](ROTATE_DEVSTACK_EXPOSED_SECRETS.md). A presença de cada item deve ser confirmada. Tratar credenciais reutilizadas em outros ambientes como escopo de investigação. Abrir janela humana por grupo dependente.
+
+## Lotes, impacto e recuperação
+
+| Credencial | Impacto e consumidores | Troca e prova | Recuperação |
+|---|---|---|---|
+| `POSTGRES_PASSWORD` / `POSTGRES_PWD` | Crítico. Superuser das instâncias prospector/social e clientes legados, incluindo Temporal/Langfuse quando aplicável | Identificar cada instância e bootstrap. Rotacionar separadamente. Validar acesso administrativo controlado, healthchecks e logs | Reemitir credencial administrativa e restaurar configuração de consumidores autorizados |
+| `APP_DB_PASSWORD` | Alto. API e workers ou Flowise, n8n, Superset, Casdoor, Infisical, Chatwoot e Plane conforme manifesto | Preferir novo papel com grants equivalentes e mínimos. Migrar pools e verificar isolamento antes de revogar | Acionar identidade de contingência e recuperar grants validados |
+| `MIGRATOR_DB_PASSWORD` | Crítico. Bootstrap PostgreSQL e CI de migrações | Atualizar CI/Vault e exercitar migração reversível no clone | Restaurar grants do migrator e emitir nova credencial operacional |
+| `REDIS_PASSWORD` / ACL | Alto. Cache, filas, continuidade de sessões e clientes como Superset, Infisical, Chatwoot, Plane e Langfuse | Migrar via ACL paralela quando suportado. Validar consumidores, jobs e healthchecks antes de revogar | Ativar usuário ACL de contingência e reconfigurar consumidores |
+| `MEILI_MASTER_KEY` | Alto. Motor de busca, cliente de indexação e API | Atualizar master e reemitir chaves derivadas por escopo. Validar indexação e pesquisa | Recuperar indexação e reemitir chaves de serviço |
+| `LITELLM_MASTER_KEY` e chaves de clientes | Alto. LiteLLM, Open WebUI e automações autorizadas | Preparar distribuição segura, canário com chave de escopo mínimo e revogação das anteriores | Emitir credencial de contingência e restaurar rotas/configuração |
+| `MINIO_ROOT_USER/PASSWORD`, `LANGFUSE_MINIO_USER/PASSWORD` | Crítico. Dois domínios S3, inicializadores e pipelines de objetos | Validar cada instância, separar identidade de aplicações por bucket e testar leitura/escrita de fixture | Restaurar políticas e reemitir identidades de bucket. Usar snapshot somente se integridade exigir |
+| `CLICKHOUSE_PASSWORD` | Alto. ClickHouse e Langfuse web/worker | Preparar identidade alternativa com grants mínimos e validar ingestão/consulta | Reemitir identidade e reaplicar grants |
+| `BETTER_AUTH_SECRET` | Crítico. Sessões e fluxos assinados da API Better Auth | Seguir runbook dedicado. Aprovar efeito de logout e validar login, cookie e renovação | Reimplantar versão anterior com segredo novo compatível ou invalidar sessões e exigir login |
+| `CREDENTIALS_ENCRYPTION_KEY` | Crítico. Segredos cifrados no banco e, conforme configuração, estado de integrações em Redis | Snapshots consistentes, ensaio de decrypt/re-encrypt com amostras e leitura verificada. Validar contagens, retomada e dependências por modelo | Restaurar snapshot consistente ou usar período de compatibilidade com a chave anterior segregada para recuperação. Manter nova chave para operação autorizada |
+| `PII_BLIND_INDEX_KEY` | Crítico. Índices de busca/deduplicação de PII, consultas e workers | Verificar backfill, dupla leitura/escrita e consistência por tenant. Validar duplicatas, buscas e ausência de perda antes de descartar o índice antigo | Retomar versão estável do índice e dos leitores em conjunto. Custodiar chave anterior para recuperação conforme política |
+| `LANGFUSE_ENCRYPTION_KEY`, `N8N_ENCRYPTION_KEY`, `INFISICAL_ENCRYPTION_KEY`, `FLOWISE_SECRET_KEY` | Crítico quando protege dados persistidos. Langfuse, n8n, Infisical e Flowise | Separar por produto e versão. Confirmar mecanismo oficial de migração, exportação e restauração. Ensaiar em cópia antes de trocar | Restaurar dados e versão de chave compatíveis sob custódia. Evitar substituição isolada de chave |
+| `LANGFUSE_NEXTAUTH_SECRET`, `LANGFUSE_SALT`, `OPENWEBUI_SECRET`, `INFISICAL_AUTH_SECRET` | Alto. Sessões e tokens, com possível efeito persistido do salt | Confirmar para cada versão se há tokens ou dados dependentes. Validar login, invalidação e renovação | Reemitir sessões com novo segredo. Restaurar conjunto dados/salt se migração exigir, sob custódia |
+| `SUPERSET_SECRET_KEY`, `CHATWOOT_SECRET_KEY`, `PLANE_SECRET_KEY` | Alto ou crítico conforme cifra persistente. Superset, Chatwoot e Plane | Verificar por produto se protege sessão ou dados armazenados. Ensaiar migração e recriptografia se necessárias. Validar login e conexões | Restaurar backup compatível ou reemitir sessões conforme o caso |
+| `FLOWISE_USERNAME/PASSWORD`, `N8N_USER/PASSWORD`, `SUPERSET_ADMIN_USERNAME/PASSWORD`, `GRAFANA_ADMIN_USER/PASSWORD`, admin Casdoor | Alto. Administração de cada serviço | Gerar identidades individuais no cofre e validar o caminho de recuperação posterior | Usar conta de contingência independente e auditada |
+| `LANGFUSE_PUBLIC_KEY/SECRET_KEY`, `OPENROUTER_API_KEY`, `LIVEKIT_API_KEY/API_SECRET`, `CASDOOR_CLIENT_SECRET`, `SLACK_WEBHOOK_URL` | Alto. Integrações LiteLLM, provedores, voz, OAuth e alertas | Criar credenciais paralelas quando permitido. Validar o consumidor e revogar as versões antigas no emissor | Reemitir novas credenciais no emissor e restaurar entregas/configuração |
+
+Ordem proposta. Primeiro investigar a janela e revogar tokens externos de alto alcance com dependência conhecida. Depois migrar credenciais de serviço coordenadas com seus consumidores. Programar migração criptográfica em janela própria. Retirar acessos de contingência após aceite. Uma credencial suspeita que já foi revogada deve continuar revogada. Material criptográfico anterior pode permanecer segregado, apenas durante o prazo necessário para recuperação e migração.
+
+## Docker via SSH
+
+A tentativa com chave, modo batch, host key já registrada e usuário Marks retornou exit 255 com recusa de autenticação. A CLI local existe. A tentativa não alcançou a CLI Docker no Samsung. O responsável pelo host deve confirmar fingerprint por canal independente, a conta aprovada, a chave pública provisionada, permissões OpenSSH e o contexto Docker que o usuário consegue abrir. Restringir a origem de SSH e tratar acesso ao daemon como privilégio administrativo. Em seguida, validar uma operação somente leitura via contexto SSH e registrar a identidade e o daemon, sem imprimir chaves. A porta 2375 permanece bloqueada.
+
+Execução de rotação e mudanças do host requerem autorização específica. Evidência de aceite de cada lote inclui canário, revogação, verificação de serviços, plano de contingência ensaiado e dono responsável.
