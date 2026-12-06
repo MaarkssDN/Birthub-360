@@ -6,6 +6,7 @@
 // a verificação por escopo é feita no middleware que consumir a chave.
 
 import { createHash, randomBytes } from 'node:crypto';
+import { requestContext } from '../../lib/async-context.js';
 import { prisma } from '../../lib/prisma.js';
 
 const KEY_PREFIX = 'bhk_';
@@ -21,6 +22,11 @@ export interface ApiKeyPublic {
   revokedAt: Date | null;
 }
 
+// ONDA-029-T02: CodeQL js/insufficient-password-hash é falso positivo aqui — a chave
+// é um token de 32 bytes aleatórios (KEY_BYTES), não uma senha de baixa entropia;
+// SHA-256 sem salt é a prática correta para lookup por hash de segredos de alta entropia
+// (mesmo padrão de API keys da indústria). Adicionar salt/bcrypt não aumentaria a
+// segurança e impediria o lookup determinístico por hash.
 function hashKey(raw: string): string {
   return createHash('sha256').update(raw).digest('hex');
 }
@@ -110,8 +116,10 @@ export async function verifyApiKey(rawKey: string): Promise<VerifiedApiKey | nul
   // fire-and-forget com throttle simples (só grava se >5min desde a última).
   const stale = !row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 5 * 60 * 1000;
   if (stale) {
-    prisma.aPIKey
-      .update({ where: { id: row.id }, data: { lastUsedAt: new Date() } })
+    requestContext
+      .run({ tenantId: row.organizationId }, () =>
+        prisma.aPIKey.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } }),
+      )
       .catch(() => undefined);
   }
 

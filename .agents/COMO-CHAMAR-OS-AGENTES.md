@@ -446,6 +446,40 @@ contrato; quem corrige implementação é o dono de cada domínio.
 
 ---
 
+## Squad 100 — Production Recovery & Quality Engineering (criado 2026-11-25)
+
+O Squad 100 é orquestrado por **100 — Catarina**. Para convocar qualquer
+especialista, abra uma sessão nova e cole o briefing padrão apontando para
+o prompt do agente em `.agents/prompts/100-production-recovery-quality/`:
+
+```
+Você é o Agente NN — <Nome>. Leia AGENTS.md e .agents/prompts/100-production-recovery-quality/NN-papel-especifico.md antes de planejar.
+
+Você integra o Squad 100 sob comando operacional da Agente 100 — Catarina.
+Execute a missão descrita no seu prompt, respeitando os limites de
+autoridade, a matriz de propriedade (.agents/MATRIZ_PROPRIEDADE.md) e os
+gates de AGENTS.md. Produza handoff em .agents/handoffs/ conforme o
+modelo do seu prompt.
+```
+
+Mapa rápido (NN = ID, nome = Nome):
+
+- `100` Catarina — Orquestradora Independente (ponto de entrada do squad)
+- Célula 01 Código/TS: `101` Rafael, `102` Helena, `103` Breno
+- Célula 02 Testes: `104` Marina, `105` Caio, `106` Bianca
+- Célula 03 E2E: `107` Lucas, `108` Ester, `109` Otávio
+- Célula 04 CI/CD: `110` Frederico, `111` Valentina, `112` Miguel
+- Célula 05 Segurança: `113` Yasmin, `114` Samuel, `115` Laura
+- Célula 06 Banco/Filas: `116` Noemi, `117` Isabela, `118` André
+- Célula 07 Frontend/A11y: `119` Renata, `120` Gustavo, `121` Celeste
+- Célula 08 Perf/Infra: `122` Daniel, `123` Priscila, `124` Felipe
+- Célula 09 Qualidade estática: `125` Teresa, `126` Vinícius, `127` Manuela
+- Célula 10 Release: `128` Beatriz, `129` Henrique, `130` Joana
+
+Regimento completo: `.agents/squads/100-production-recovery/`.
+
+---
+
 ## Dica prática
 
 ### Auditor obrigatório — Agente 24

@@ -4,6 +4,7 @@
 - **Para:** 12 — Vera (`prisma/migrations/**`), cc: 10 — Mara, 00 — Astra, 09 — Silas
 - **Origem:** `.agents/handoffs/squad-10/10-para-11-12-proposta-deletedby-deletereason.md` (Opção A, autorizada pelo Orquestrador Humano §4) — DEM-20261123-001
 - **Onda / Branch:** coordenação Squad 10 · `agente/11-deletedby-schema-s10` · base `coord/squad-10` @ `4f41ee3b5`
+- **Status:** RESOLVIDO — reconciliado 2026-11-28 (T04): schema editado e migration `20261124120000` entregue/validada pelo 12; ambos mergeados em origin/main (colunas `deletedBy`/`deleteReason` confirmadas em `prisma/schema.prisma`)
 - **Status:** RESOLVIDO (schema) — migration pendente do Agente 12
 
 ---

@@ -90,14 +90,32 @@ describe('[67 · Teca] Sanitização de templates e mensagens outbound (LGPD)', 
       expect(sanitizedBody).not.toContain('(11) 98765-4321');
       expect(sanitizedBody).not.toContain('a@b.com');
       expect(sanitizedBody).not.toContain('<b>');
-      expect(redactedPiiCategories).toEqual(
-        expect.arrayContaining(['cpf', 'phone', 'email']),
-      );
+      expect(redactedPiiCategories).toEqual(expect.arrayContaining(['cpf', 'phone', 'email']));
     });
 
     it('preserva HTML quando stripHtml=false (caminho e-mail HTML futuro)', () => {
       const { sanitizedBody } = sanitizeOutboundMessageBody('<p>Oi</p>', { stripHtml: false });
       expect(sanitizedBody).toBe('<p>Oi</p>');
+    });
+  });
+
+  describe('normalização de texto simples', () => {
+    it('preserva comparações, caracteres literais e texto Unicode', () => {
+      const text = 'Preço: 3 < 5 e 9 > 2; revisão <10, ação & café';
+      expect(sanitizeFreeTextVariable(text).cleanValue).toBe(text);
+      expect(sanitizeOutboundMessageBody(text).sanitizedBody).toBe(text);
+    });
+
+    it('remove marcação e chaves de template, mantendo chaves isoladas', () => {
+      const text = 'Olá {{nome}}: <b>amanhã</b> e {referência}';
+      const clean = 'Olá nome: amanhã e {referência}';
+      expect(sanitizeFreeTextVariable(text).cleanValue).toBe(clean);
+      expect(sanitizeOutboundMessageBody(clean).sanitizedBody).toBe(clean);
+    });
+
+    it('preserva um sinal de comparação sem fechamento após muitas repetições', () => {
+      const text = 'saldo < '.repeat(10_000) + 'limite';
+      expect(sanitizeOutboundMessageBody(text).sanitizedBody).toBe(text);
     });
   });
 
@@ -160,18 +178,15 @@ describe('[67 · Teca] Sanitização de templates e mensagens outbound (LGPD)', 
   });
 
   describe('ACH-02 — telefone +55 classificado como phone, não credit_card', () => {
-    it.each(['+55 11 99999-8888', '+5511999998888'])(
-      'formato %s → phone',
-      (value) => {
-        const r = sanitizeFreeTextVariable(`tel ${value}`);
-        expect(r.cleanValue).toContain('[PHONE_REDACTED]');
-        expect(r.cleanValue).not.toContain('[CARD_REDACTED]');
-        expect(r.redactedCategories).toContain('phone');
-        expect(r.redactedCategories).not.toContain('credit_card');
-        expect(detectPiiCategories(value)).toContain('phone');
-        expect(detectPiiCategories(value)).not.toContain('credit_card');
-      },
-    );
+    it.each(['+55 11 99999-8888', '+5511999998888'])('formato %s → phone', (value) => {
+      const r = sanitizeFreeTextVariable(`tel ${value}`);
+      expect(r.cleanValue).toContain('[PHONE_REDACTED]');
+      expect(r.cleanValue).not.toContain('[CARD_REDACTED]');
+      expect(r.redactedCategories).toContain('phone');
+      expect(r.redactedCategories).not.toContain('credit_card');
+      expect(detectPiiCategories(value)).toContain('phone');
+      expect(detectPiiCategories(value)).not.toContain('credit_card');
+    });
 
     it('cartão de crédito válido (Luhn) continua credit_card', () => {
       const r = sanitizeFreeTextVariable('cartão 4111 1111 1111 1111');

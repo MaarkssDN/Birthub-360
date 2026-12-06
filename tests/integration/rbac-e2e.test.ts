@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import express, { type Express } from 'express';
+import rateLimit from 'express-rate-limit';
 
 import { prisma } from '../../src/lib/prisma';
 import { authenticateToken } from '../../src/shared/middlewares/authenticateToken';
@@ -35,10 +36,17 @@ import {
 
 function buildLeadsApp(): Express {
   const app = express();
+  // Apply the production API budget before authentication, with a fixture-local store.
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 600,
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
   app.use(express.json());
   // Mesma cadeia de middlewares reais que server.ts monta em `/api/leads`
   // (authenticateToken, requireTenant, e requireRole dentro de lead.routes.ts no DELETE).
-  app.use('/api/leads', authenticateToken, requireTenant, leadRoutes);
+  app.use('/api/leads', apiLimiter, authenticateToken, requireTenant, leadRoutes);
   app.use(errorHandler);
   return app;
 }
@@ -141,13 +149,15 @@ describe('RBAC ponta-a-ponta em DELETE /api/leads/:id (TEST-006)', () => {
       .set('Cookie', adminB.cookie);
 
     // requireRole deixa passar (adminB tem role ADMIN) — quem barra aqui é o filtro explícito de
-    // organizationId em PrismaLeadRepository.delete (findFirst({ id, organizationId }) não acha
-    // nada de outro tenant e lança 'Lead not found', que o errorHandler genérico mapeia pra 500
-    // por não ser um AppError/Prisma P2025 — ver src/shared/middlewares/errorHandler.ts).
-    // O que importa pro RBAC/tenant-isolation é que a ação NÃO teve efeito nenhum, verificado
-    // abaixo direto no banco.
-    expect(res.status).not.toBe(204);
-    expect(res.body.success).toBe(false);
+    // organizationId e a política RLS em PrismaLeadRepository.delete: o Prisma lança P2025 e o
+    // repositório converte para AppError('Lead not found', 404) para o errorHandler responder 404.
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({
+      success: false,
+      error: 'Lead not found',
+      code: 'NOT_FOUND',
+      status: 404,
+    });
 
     const untouched = await withTenant(adminA.organizationId, () =>
       prisma.lead.findUnique({ where: { id: leadFromOrgA.id } }),
@@ -155,6 +165,20 @@ describe('RBAC ponta-a-ponta em DELETE /api/leads/:id (TEST-006)', () => {
     expect(untouched).not.toBeNull();
     expect(untouched?.deletedAt).toBeNull();
     expect(untouched?.organizationId).toBe(adminA.organizationId);
+  });
+
+  it('(e) lead inexistente no próprio tenant: DELETE retorna 404 explícito', async () => {
+    const res = await request(app)
+      .delete('/api/leads/lead-inexistente-0000')
+      .set('Cookie', adminA.cookie);
+
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({
+      success: false,
+      error: 'Lead not found',
+      code: 'NOT_FOUND',
+      status: 404,
+    });
   });
 
   it('(c-bis) GESTOR também tem role suficiente para deletar (hierarquia ADMIN > GESTOR > CLOSER > SDR > VISUALIZADOR)', async () => {

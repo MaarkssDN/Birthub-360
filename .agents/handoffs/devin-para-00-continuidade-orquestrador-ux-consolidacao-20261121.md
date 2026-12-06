@@ -3,6 +3,7 @@
 - **Origem:** conversa Devin Desktop em `C:\Github\Birthub-360`, 2026-11-18 → 2026-11-21 (continuação de thread com summary estruturado)
 - **Responsável:** Devin (função de Central de Inteligência Operacional / Orquestrador)
 - **Data:** 2026-11-21
+- **Status:** Obsoleto (sessão encerrada 2026-11-21; missões executadas e transferidas) — reconciliado 2026-11-28 (T04): decisões humanas remanescentes rastreadas em ESTADO_ATUAL C-07/D-A..D-I
 - **Status:** Concluído (missões executadas e transferidas) / Pendente (decisões humanas e remanescentes — do 00)
 
 ## 1. Missão

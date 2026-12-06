@@ -17,7 +17,12 @@ export type PiiCategory = 'cpf' | 'credit_card' | 'token' | 'clinical_data' | 'e
 const CPF_REGEX = /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g;
 // Candidato a cartão: 13–19 dígitos com separadores esparsos. A validação real é Luhn
 // (ver `isLuhnValidCard`) — sem isso, telefones BR com DDI (+55 ...) casavam como cartão.
-const CREDIT_CARD_CANDIDATE_REGEX = /\b(?:\d[ -]*?){13,19}\b/g;
+// ONDA-029-T02 (ReDoS / CodeQL js/polynomial-redos): `(?:\d[ -]*?){13,19}` tinha
+// quantificador preguiçoso dentro de repetição limitada — backtracking polinomial.
+// `\d(?:[ -]*\d){12,18}` é equivalente na linguagem aceita (13–19 dígitos com
+// separadores espaço/hífen entre eles) e determinístico: cada iteração termina em
+// dígito, sem ambiguidade de partição dos separadores.
+const CREDIT_CARD_CANDIDATE_REGEX = /\b\d(?:[ -]*\d){12,18}\b/g;
 const BEARER_OR_JWT_REGEX =
   /\b(?:Bearer\s+[A-Za-z0-9\-._~+/]+=*|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b/gi;
 const MEDICAL_RECORD_SECRET_REGEX = /\b(?:prontuario|cid|diagnostico)\s*[:=-]\s*[^\n,;]+/gi;
@@ -31,12 +36,46 @@ const EMAIL_REGEX = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const PHONE_REGEX =
   /(?:\+?55[\s().-]?)?(?:\(\d{2}\)\s?|\b\d{2}[\s.-])9?\d{4}[\s.-]\d{4}\b|\b9\d{4}[\s.-]\d{4}\b|\+?55[\s.-]?\d{2}[\s.-]?9\d{8}\b|\b\d{2}9\d{8}\b/g;
 
-const HTML_TAG_REGEX = /<[^>]*>/g;
-const TEMPLATE_BRACE_REGEX = /\{\{|\}\}/g;
+/** Remove pares de chaves com uma pilha, inclusive quando ficam adjacentes na saída. */
+function stripTemplateBraces(text: string): string {
+  const output: string[] = [];
+  for (const char of text) {
+    if ((char === '{' || char === '}') && output.at(-1) === char) {
+      output.pop();
+    } else {
+      output.push(char);
+    }
+  }
+  return output.join('');
+}
 
-/** Remove tags HTML e restos de interpolação `{{ }}` — normalização pré-varredura PII. */
+/**
+ * Normalização pré-varredura de PII para texto simples, não um sanitizador de HTML.
+ * Varre somente para frente. Mantém sinais de comparação quando o caractere após
+ * "<" é um espaço ASCII ou um algarismo, e mantém um "<" sem fechamento.
+ */
 function stripMarkup(text: string): string {
-  return text.replace(HTML_TAG_REGEX, '').replace(TEMPLATE_BRACE_REGEX, '');
+  const input = stripTemplateBraces(text);
+  const parts: string[] = [];
+  let from = 0;
+  let start = input.indexOf('<');
+  while (start !== -1) {
+    const next = input.charCodeAt(start + 1);
+    const isLiteral = next === 32 || (next >= 9 && next <= 13) || (next >= 48 && next <= 57);
+    if (isLiteral) {
+      start = input.indexOf('<', start + 1);
+      continue;
+    }
+
+    const end = input.indexOf('>', start + 1);
+    if (end === -1) break;
+    parts.push(input.slice(from, start));
+    from = end + 1;
+    start = input.indexOf('<', from);
+  }
+
+  parts.push(input.slice(from));
+  return stripTemplateBraces(parts.join(''));
 }
 
 /** Algoritmo de Luhn para validar candidatos a cartão de crédito. */
@@ -144,11 +183,8 @@ export function sanitizeFreeTextVariable(rawValue: string): {
   const normalized = stripMarkup(rawValue);
   const { text: cleanValue, categories } = applyPiiPatterns(normalized);
 
-  // Redação final de segurança caso algum placeholder tenha reintroduzido marcação.
-  const finalValue = cleanValue.replace(TEMPLATE_BRACE_REGEX, '');
-
   return {
-    cleanValue: finalValue.trim(),
+    cleanValue: cleanValue.trim(),
     wasRedacted: categories.size > 0,
     redactedCategories: [...categories],
   };
@@ -180,14 +216,14 @@ export function sanitizeOutboundMessageBody(
     const normalized = stripMarkup(renderedBody);
     const { text, categories } = applyPiiPatterns(normalized);
     return {
-      sanitizedBody: text.replace(HTML_TAG_REGEX, '').trim(),
+      sanitizedBody: text.trim(),
       redactedPiiCategories: [...categories],
     };
   }
 
   // stripHtml=false: HTML é preservado, mas a detecção roda também sobre a versão
   // sem marcação — PII fragmentada por tags não pode escapar.
-  const braceNormalized = renderedBody.replace(TEMPLATE_BRACE_REGEX, '');
+  const braceNormalized = stripTemplateBraces(renderedBody);
   const direct = applyPiiPatterns(braceNormalized);
   const shadow = applyPiiPatterns(stripMarkup(renderedBody));
 

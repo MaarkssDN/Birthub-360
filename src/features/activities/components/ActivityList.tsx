@@ -36,7 +36,7 @@ import type { PaletteIntent } from '../../../lib/paletteIntent.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import { toast } from '../../../lib/toast.js';
 import type { Activity, Lead } from '../../../types/index.js';
-import { localDateOnlyToIso, toLocalDateInputValue } from '../domain/activityDate.js';
+import { localDateOnlyToIso, toLocalDateInputValue } from '../domain/activityFormDate.js';
 
 const TYPE_ICONS: Record<string, React.JSX.Element> = {
   ligação: <Phone className="w-4 h-4" />,

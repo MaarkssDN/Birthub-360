@@ -1,6 +1,7 @@
 De: 00 — Astra (sessão Onda 2 / consolidação)
 Para: 00 — Astra (sessão Onda 3 — detentora do lease `global-astra.lease`)
 Onda: Consolidação DEM-20261123-001
+Status: resolvido (verificado 2026-11-28 — Agente 00)
 Status: aberto
 Prioridade: bloqueador para promoção da linha global
 Bloqueador-ref: divergência de branches de integração + parecer add/add resolvido
@@ -41,3 +42,13 @@ Existem duas linhas de integração descendentes de `815a09305`:
 
 - Onda 4 (dem-20261123) está PREPARADA em fila: worktrees `wt-44-cadences`, `wt-51-bitrix-auth`, `wt-56-whatsapp` aguardam slots — baseline deve ser o SHA consolidado pós-reconciliação, não `32d07c375`.
 - Handoffs de hotspots/waivers/timeouts/integração emitidos nesta mesma pasta `consolidacao-20261124/`.
+
+## Verificação 2026-11-28 (Agente 00 — sessão secundária)
+
+- `origin/integracao/onda-3-dem20261123` é ancestral de `origin/main` (merge `313a51ad88`/`ba55f40306`).
+- `origin/integracao/consolidacao-dem20261123-candidato` é ancestral de `origin/main` (ahead=0).
+- `origin/integracao/onda-2-dem20261123` consta em `git branch --merged main`.
+- Divergência de branches reconciliada via candidato de consolidação — **resolvido**.
+- Ressalva: branches LOCAIS `integracao/onda-3-dem20261123` (+3 commits docs) e
+  `integracao/consolidacao-dem20261123-candidato` (+3 commits docs sobre origin/main) têm
+  commits de documentação não promovidos — fast-forward, sem divergência. Push pendente (humano).

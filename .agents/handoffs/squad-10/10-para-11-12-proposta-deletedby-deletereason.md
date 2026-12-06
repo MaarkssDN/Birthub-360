@@ -4,6 +4,7 @@
 - **Para:** 11 — Pietro (`prisma/schema.prisma`), 12 — Vera (`prisma/migrations/**`), cc: 00 — Astra, 20 — Ciro
 - **Origem:** handoffs `.agents/handoffs/onda-3/20-para-11-12-modelos-auditaveis-sem-deletedby.md` e `.agents/handoffs/onda-3/10-para-11-12-modelos-auditaveis-sem-deletedby.md` (este último RESOLVIDO em código via `buildSoftDeleteData`)
 - **Onda / Branch:** coordenação Squad 10 · `coord/squad-10` · base `93e82c220` · DEM-20261123-001
+- **Status:** RESOLVIDO — reconciliado 2026-11-28 (T04): proposta endossada (Opção A, Mara) e aplicada — schema editado pelo 11 e migration `20261124120000_add_deletedby_deletereason_4_models` criada pelo 12; parecer Silas APROVADO `09-dem-20261123-squad10-11-12-deletedby`
 - **Status:** PROPOSTA — **NÃO APLICAR sem decisão humana** (schema = 11, migration = 12, decisão de migration é humana)
 
 ---

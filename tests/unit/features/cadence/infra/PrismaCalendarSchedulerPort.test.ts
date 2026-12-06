@@ -15,12 +15,15 @@ vi.mock('../../../../../src/lib/logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('../../../../../src/features/integrations/google/google.service.js', () => ({
-  createCalendarEvent: vi.fn().mockResolvedValue({
+const { createCalendarEventMock } = vi.hoisted(() => ({
+  createCalendarEventMock: vi.fn().mockResolvedValue({
     googleEventId: 'real-google-event-id',
     meetUrl: 'https://meet.google.com/abc-defg-hij',
     iCalUID: 'ical-uid-1',
   }),
+}));
+vi.mock('../../../../../src/features/integrations/google/google.service.js', () => ({
+  createCalendarEvent: createCalendarEventMock,
 }));
 
 vi.mock('../../../../../src/config/env.js', () => ({
@@ -133,5 +136,26 @@ describe('prismaCalendarSchedulerPort', () => {
 
     expect(result.googleEventId).toBe('real-google-event-id');
     expect(cadenceCalendarEventCreate).toHaveBeenCalledTimes(1);
+  });
+
+  // ONDA-021 P0-03: quando o Google Calendar falha, NENHUM ID/link externo pode ser fabricado —
+  // googleEventId/meetUrl/iCalUID ficam null no banco e no retorno, e nenhum convite ICS sai
+  // (um .ics com UID inventado criaria um evento fantasma no calendário do lead).
+  it('ONDA-021 P0-03: falha do Google Calendar grava nulls (sem fallback-event fabricado) e não envia convite', async () => {
+    createCalendarEventMock.mockRejectedValueOnce(new Error('Google Calendar 503'));
+
+    const result = await prismaCalendarSchedulerPort.createEvent(draft);
+
+    expect(result.googleEventId).toBeNull();
+    expect(result.meetUrl).toBeNull();
+    expect(result.iCalUID).toBeNull();
+    expect(cadenceCalendarEventCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        googleEventId: null,
+        meetUrl: null,
+        iCalUID: null,
+      }),
+    });
+    expect(sendEmailMock).not.toHaveBeenCalled();
   });
 });

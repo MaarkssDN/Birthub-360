@@ -1,5 +1,20 @@
-import type { RuntimeEvent } from './types.js';
 import { logger } from '../logger.js';
+import type { RuntimeEvent } from './types.js';
+
+const RUNTIME_SESSION_ID = /^sess_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function logSessionId(sessionId: string): string | undefined {
+  if (sessionId === 'SYSTEM' || RUNTIME_SESSION_ID.exec(sessionId)?.[0] === sessionId) {
+    return sessionId;
+  }
+  return undefined;
+}
+
+function logEventType(type: string): string {
+  return type.length > 0 && type.length <= 80 && !/[^A-Za-z0-9_.-]/.test(type)
+    ? type
+    : 'UNCLASSIFIED';
+}
 
 export class ObservabilityEngine {
   private events: Map<string, RuntimeEvent[]> = new Map();
@@ -23,8 +38,15 @@ export class ObservabilityEngine {
 
     this.events.get(sessionId)?.push(event);
 
-    // In production, this would stream to DataDog, OpenTelemetry, etc.
-    logger.debug(payload, `[Observability] [${sessionId}] ${type}`);
+    // Keep sensitive event payloads in the runtime, not in persisted debug logs.
+    logger.debug(
+      {
+        eventId: event.id,
+        voiceSessionId: logSessionId(sessionId),
+        eventType: logEventType(type),
+      },
+      'Voice runtime event',
+    );
     return event;
   }
 

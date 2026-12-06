@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   ACTIVITY_DEFAULT_TIME_ZONE,
   civilDayRangeUtc,
-  localDateOnlyToIso,
   parseActivityDate,
-  toLocalDateInputValue,
   wallTimeInZoneToUtcIso,
 } from '../domain/activityDate.js';
+import { localDateOnlyToIso, toLocalDateInputValue } from '../domain/activityFormDate.js';
 
 /**
  * Regressão do bug comprovado pelo Agente 45 (handoff 45-para-04-atividades-agenda-bugs.md,

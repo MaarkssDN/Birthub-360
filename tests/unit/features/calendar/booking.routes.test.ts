@@ -34,6 +34,9 @@ const activityFindFirst = vi.fn();
 const activityCreate = vi.fn();
 const activityUpdate = vi.fn();
 const sendEmailMock = vi.fn().mockResolvedValue({ messageId: null });
+const cadenceRunFindFirst = vi.fn();
+const cadenceRunUpdate = vi.fn();
+const cadenceCalendarEventCreate = vi.fn();
 
 vi.mock('../../../../src/lib/prisma.js', () => ({
   prisma: {
@@ -48,6 +51,11 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
       create: (...a: unknown[]) => activityCreate(...a),
       update: (...a: unknown[]) => activityUpdate(...a),
     },
+    cadenceRun: {
+      findFirst: (...a: unknown[]) => cadenceRunFindFirst(...a),
+      update: (...a: unknown[]) => cadenceRunUpdate(...a),
+    },
+    cadenceCalendarEvent: { create: (...a: unknown[]) => cadenceCalendarEventCreate(...a) },
   },
 }));
 
@@ -96,6 +104,9 @@ beforeEach(() => {
   activityCreate.mockResolvedValue({ id: 'activity-1' });
   // Sem conflito de horário por padrão — os testes de conflito específicos sobrescrevem isto.
   activityFindFirst.mockResolvedValue(null);
+  cadenceRunFindFirst.mockResolvedValue(null);
+  cadenceRunUpdate.mockResolvedValue({});
+  cadenceCalendarEventCreate.mockResolvedValue({});
 });
 
 describe('GET /public-book/:slug', () => {
@@ -279,5 +290,41 @@ describe('POST /public-book/:slug — Meet + confirmação por e-mail (Meeting H
 
     expect(res.status).toBe(201);
     expect(res.body.data.meetUrl).toBe('https://meet.google.com/xyz-wvut-srq');
+  });
+
+  describe('ACH-17-04: CadenceCalendarEvent do lead com cadência ativa (ONDA-021 P0-03)', () => {
+    beforeEach(() => {
+      cadenceRunFindFirst.mockResolvedValue({ id: 'run-1', leadId: 'lead-1' });
+    });
+
+    it('Google Calendar falha: grava googleEventId null — nunca um ID sintético booking-*', async () => {
+      createCalendarEventMock.mockRejectedValue(new Error('Google indisponível'));
+
+      const res = await request(app).post('/public-book/joao-vendas').send(validBody);
+
+      expect(res.status).toBe(201);
+      expect(cadenceCalendarEventCreate).toHaveBeenCalledTimes(1);
+      const data = cadenceCalendarEventCreate.mock.calls[0][0].data;
+      expect(data.googleEventId).toBeNull();
+      expect(String(data.googleEventId)).not.toMatch(/^booking-/);
+      expect(data.confirmationEvidenceType).toBe('LeadSchedulingLinkClick');
+      expect(cadenceRunUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'run-1' }, data: expect.objectContaining({ status: 'Completed' }) }),
+      );
+    });
+
+    it('Google Calendar ok: grava o googleEventId real devolvido pelo Google', async () => {
+      createCalendarEventMock.mockResolvedValue({
+        googleEventId: 'evt-real-3',
+        meetUrl: 'https://meet.google.com/aaa-bbbb-ccc',
+        iCalUID: 'ical-3',
+      });
+      activityUpdate.mockResolvedValue({});
+
+      const res = await request(app).post('/public-book/joao-vendas').send(validBody);
+
+      expect(res.status).toBe(201);
+      expect(cadenceCalendarEventCreate.mock.calls[0][0].data.googleEventId).toBe('evt-real-3');
+    });
   });
 });

@@ -29,6 +29,7 @@ export const vllmProvider: ProviderAdapter = {
         params.agentContext,
         params.timeoutMs,
         false,
+        { tools: params.tools, toolChoice: params.toolChoice },
       ),
     );
   },

@@ -1,6 +1,10 @@
 /**
  * paginatedExtractor.ts (Passo 055)
  * Extração paginada e durável de histórico do Bitrix24 com checkpoint persistido.
+ *
+ * @deprecated ONDA-034 (T04): implementação paralela órfã — zero callers de produção.
+ * O caminho canônico é `src/features/integrations/bitrix/service/extraction.ts`
+ * (e `extractionPeriod.ts`/`extractionEntities.ts`). Não adicionar novos usos.
  */
 
 export interface ExtractionCheckpoint {

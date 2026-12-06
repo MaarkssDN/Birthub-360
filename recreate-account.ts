@@ -11,7 +11,7 @@ async function main() {
   await client.query(`SELECT set_config('app.bypass_rls', 'on', FALSE);`);
 
   // Remove existing user
-  const existing = await client.query(`SELECT id FROM "user" WHERE email = 'marcelinmark@gmail.com'`);
+  const existing = await client.query(`SELECT id FROM "user" WHERE email = 'marcelo@birthub360.online'`);
   if (existing.rows.length > 0) {
     const userId = existing.rows[0].id;
     await client.query(`DELETE FROM "account" WHERE "userId" = $1`, [userId]);
@@ -30,14 +30,14 @@ async function main() {
 
   await client.query(
     `INSERT INTO "user" (id, email, name, "emailVerified", role, "organizationId", "createdAt", "updatedAt")
-     VALUES ($1, 'marcelinmark@gmail.com', 'Marcelin Mark', true, 'ADMIN', $2, NOW(), NOW())`,
+     VALUES ($1, 'marcelo@birthub360.online', 'Marcelin Mark', true, 'ADMIN', $2, NOW(), NOW())`,
     [userId, orgId]
   );
 
   const accId = randomUUID();
   await client.query(
     `INSERT INTO "account" (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt")
-     VALUES ($1, 'marcelinmark@gmail.com', 'credential', $2, $3, NOW(), NOW())`,
+     VALUES ($1, 'marcelo@birthub360.online', 'credential', $2, $3, NOW(), NOW())`,
     [accId, userId, hash]
   );
 

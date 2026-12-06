@@ -1,0 +1,37 @@
+{
+  "squad": "AUD",
+  "name": "Auditoria Independente",
+  "type": "functional-cells",
+  "officialAgentIds": "none — células funcionais AUD-01..10 não são IDs de agente; mobilizam agentes existentes 00–130",
+  "coordinator": {
+    "status": "PENDING_HUMAN_RATIFICATION",
+    "proposal": "01-Ória (QA/Governança e Aceite) ou designação direta do Orquestrador Humano",
+    "interimOperationalCoordination": "00-Astra (escopo da missão de institucionalização)",
+    "finalGateUnchanged": "09-Silas (AGENTS.md §40)"
+  },
+  "cells": [
+    { "id": "AUD-01", "name": "Arquitetura e contratos", "scope": "Interfaces, dependências, ADRs, boundaries, compatibilidade, migrations, acoplamento", "enabledAgents": ["20", "21", "22", "101"], "mobilizable": ["103"], "evidenceDir": ".agents/audits/squad-auditoria/AUD-01/" },
+    { "id": "AUD-02", "name": "Funcionalidades e jornadas", "scope": "Critérios de aceite, regras de negócio, jornadas reais, caminhos felizes/negativos/erro", "enabledAgents": ["01", "04", "05", "37", "45"], "mobilizable": ["104", "107"], "evidenceDir": ".agents/audits/squad-auditoria/AUD-02/" },
+    { "id": "AUD-03", "name": "Segurança, RBAC, RLS e privacidade", "scope": "Autorização, tenant isolation, segredos, PII, opt-out, AuditLog, consentimento", "enabledAgents": ["07", "08", "13", "96", "97", "98", "99"], "mobilizable": ["113", "114", "115"], "evidenceDir": ".agents/audits/squad-auditoria/AUD-03/" },
+    { "id": "AUD-04", "name": "Testes e regressões", "scope": "Scripts reais, baseline, testes alterados, flakes, gaps; gates de teste do escopo", "enabledAgents": ["02", "03", "04", "05", "06"], "mobilizable": ["104", "105", "106", "107", "108", "109"], "evidenceDir": ".agents/audits/squad-auditoria/AUD-04/" },
+    { "id": "AUD-05", "name": "UX, UI, design e acessibilidade", "scope": "Tokens, estados, contraste, teclado, foco, semântica, reduced motion, responsividade, regressão visual", "enabledAgents": ["30", "32", "33", "34", "35"], "mobilizable": ["119", "120", "121"], "evidenceDir": ".agents/audits/squad-auditoria/AUD-05/" },
+    { "id": "AUD-06", "name": "Dados, Prisma e migrations", "scope": "Schema, migrations, constraints, índices, transações, append-only; DB descartável", "enabledAgents": ["10", "11", "12", "16", "18", "19"], "mobilizable": ["116", "117", "118"], "evidenceDir": ".agents/audits/squad-auditoria/AUD-06/" },
+    { "id": "AUD-07", "name": "Performance e resiliência", "scope": "Latência, carga, filas, recursos, disponibilidade; baseline vs candidato", "enabledAgents": ["16", "17", "23", "24", "95"], "mobilizable": ["122", "123", "124"], "evidenceDir": ".agents/audits/squad-auditoria/AUD-07/" },
+    { "id": "AUD-08", "name": "Infraestrutura, dependências e isolamento", "scope": "Build, runtime, ambiente, preflight: paths, lockfiles, node_modules, env, portas, Docker, leases", "enabledAgents": ["02", "90", "93", "94", "95"], "mobilizable": ["122", "123", "124"], "evidenceDir": ".agents/audits/squad-auditoria/AUD-08/" },
+    { "id": "AUD-09", "name": "Governança, documentação e preservação", "scope": "Ownership, autorização, handoffs, evidências, diff vs escopo, manifests, rastreabilidade", "enabledAgents": ["00", "01", "39", "100"], "mobilizable": ["128", "129", "130"], "evidenceDir": ".agents/audits/squad-auditoria/AUD-09/" },
+    { "id": "AUD-10", "name": "Parecer final independente", "scope": "Consolidação de pareceres, validação de independência/SHA, veredito único", "enabledAgents": ["coordinator", "crossReviewer (distinct from all cell auditors)"], "mobilizable": ["130"], "evidenceDir": ".agents/audits/squad-auditoria/AUD-10/" }
+  ],
+  "verdicts": ["APROVADO NO ESCOPO", "REPROVADO", "BLOQUEADO"],
+  "rules": {
+    "auditorNeverExecutor": true,
+    "noInformalFixes": true,
+    "shaBoundValidity": true,
+    "noSelfApproval": true,
+    "noGlobalGo": true,
+    "approvalRoutesTo": "squad-git-integration-operations",
+    "rejectionRoutesTo": "00-Astra"
+  },
+  "created": "2026-11-26",
+  "mission": "EXPANSÃO DA GOVERNANÇA OPERACIONAL — dois novos squads (pacote B360_SQUADS_AUDITORIA_E_GIT_TXT)",
+  "status": "CONFIGURADO"
+}

@@ -1,6 +1,7 @@
 De: Agente 17 — Cadência Multicanal e Ciclo de Receita
 Para: Agente 07 (IA e Automações / market-intelligence)
 Onda: onda-saneamento-20261110
+Status: resolvido — reconciliado 2026-11-28 (T04): `actionExecutor.service.ts` (market-intelligence) agora aplica trava de opt-out antes de criar `CadenceRun` (~linhas 95-127, citando TAREFA-SANEAMENTO-035/handoff 17→05 — mesmo defeito); handoff irmão `17-para-05` já consta resolvido
 Status: aberto
 Prioridade: alto
 Bloqueador-ref: BT360-DT-0080 (TAREFA-SANEAMENTO-035)

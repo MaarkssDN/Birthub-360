@@ -13,7 +13,7 @@ async function main() {
     await client.query(`SELECT set_config('app.bypass_rls', 'on', FALSE);`);
     console.log('Removendo resquícios via pg...');
     
-    const existing = await client.query(`SELECT id FROM "user" WHERE email = 'marcelinmark@gmail.com'`);
+    const existing = await client.query(`SELECT id FROM "user" WHERE email = 'marcelo@birthub360.online'`);
     if (existing.rows.length > 0) {
       const userId = existing.rows[0].id;
       await client.query(`DELETE FROM "account" WHERE "userId" = $1`, [userId]);
@@ -26,7 +26,7 @@ async function main() {
     console.log('Criando via better-auth API...');
     const res = await auth.api.signUpEmail({
       body: {
-        email: 'marcelinmark@gmail.com',
+        email: 'marcelo@birthub360.online',
         password: '00000000',
         name: 'Marcelin Mark',
       }

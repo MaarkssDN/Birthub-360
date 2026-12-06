@@ -2,6 +2,11 @@
  * src/services/prospecting/enrichment.service.ts
  * Servico de enriquecimento com Circuit Breaker e respeito estrito a Rate Limiting (429 / Retry-After).
  * (Handoff 00-para-05 / DIV-AGENTE-05-002)
+ *
+ * @deprecated ONDA-034 (T04): implementação paralela órfã — zero callers de produção.
+ * O caminho canônico é `src/features/prospecting/services/enrichment.service.ts` +
+ * `enrichment/cnpjLookup.ts`; retry/rate-limit reais vivem em
+ * `src/lib/enrichment/providerFetch.ts` e `providerRateLimit.ts`. Não adicionar novos usos.
  */
 import { logger } from '../../lib/logger.js';
 
