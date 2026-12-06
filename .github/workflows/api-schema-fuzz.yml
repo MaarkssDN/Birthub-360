@@ -311,6 +311,7 @@ jobs:
           .venv-schemathesis/bin/schemathesis --version
 
       - name: Rodar Schemathesis contra docs/openapi.yaml
+        id: contract_run
         env:
           # Smoke em PR (poucos exemplos, orçamento curto); deep em schedule/dispatch.
           PR_MODE: ${{ github.event_name == 'pull_request' }}
@@ -344,6 +345,36 @@ jobs:
           echo "schemathesis exit=$SC_EXIT"
           # Exit != 0 = findings reais — deve reprovar o step (sinal, não required check).
           exit "$SC_EXIT"
+
+      - name: Observar sessão do tenant após o teste de contrato
+        if: ${{ always() && !cancelled() && (steps.contract_run.outcome == 'success' || steps.contract_run.outcome == 'failure') }}
+        continue-on-error: true
+        run: |
+          # Diagnóstico não bloqueante: nunca muda o veredito do teste de contrato.
+          if [[ "${API_BASE_URL:-}" != http://127.0.0.1:3000/api ||
+                -z "${SESSION_COOKIE:-}" ||
+                "$SESSION_COOKIE" == *$'\r'* || "$SESSION_COOKIE" == *$'\n'* ]]; then
+            echo 'Tenant postflight: status=indisponível media=indisponível'
+            exit 0
+          fi
+          if ! telemetry=$(printf 'Cookie: %s\n' "$SESSION_COOKIE" |
+            curl -q --noproxy '*' --silent --max-time 5 --output /dev/null \
+              --header @- --write-out '%{http_code}\n%{content_type}' \
+              "$API_BASE_URL/organization-modules" 2>/dev/null); then
+            echo 'Tenant postflight: status=transporte_indisponível media=indisponível'
+            exit 0
+          fi
+          status=${telemetry%%$'\n'*}
+          media=${telemetry#*$'\n'}
+          media=${media%%;*}
+          [[ "$status" =~ ^[1-5][0-9]{2}$ ]] || status=indisponível
+          case "${media,,}" in
+            application/json|application/*+json) media=json ;;
+            text/html) media=html ;;
+            ''|"$status") media=indisponível ;;
+            *) media=outro ;;
+          esac
+          printf 'Tenant postflight: status=%s media=%s\n' "$status" "$media"
 
       - name: Verificar cobertura efetiva (operations.tested > 0)
         if: always()
