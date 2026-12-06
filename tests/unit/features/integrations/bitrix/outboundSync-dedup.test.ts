@@ -88,25 +88,30 @@ describe('outboundSync — dedupRef e propagateErrors (handoff 16→06)', () => 
     );
   });
 
-  it('syncActivityToBitrix: dedupRef sem marcador existente adiciona marcador [ref:] na DESCRIPTION', async () => {
+  it('syncActivityToBitrix: dedupRef novo preserva descrição em texto simples e adiciona marcador explícito', async () => {
     mockLinkedLead();
     callBitrixMock.mockImplementation(async (_url: string, method: string) => {
       if (method === 'crm.activity.list') return { result: [] };
       return { result: 555 };
     });
 
+    const description = 'Resumo: 5 < 10 & Entrega\nPróximo contato: amanhã.';
     const result = await syncActivityToBitrix(
       'org-1',
       'lead-1',
-      { type: 'call', subject: 'Ligação', description: 'Resumo', completed: true },
+      { type: 'call', subject: 'Ligação', description, completed: true },
       { dedupRef: 'evt-y' },
     );
 
     expect(result).toEqual({ bitrixActivityId: 555 });
     const addCall = callBitrixMock.mock.calls.find((c) => c[1] === 'crm.activity.add');
-    expect(addCall).toBeTruthy();
-    expect((addCall![2] as { fields: { DESCRIPTION: string } }).fields.DESCRIPTION).toContain(
-      '[ref:evt-y]',
+    expect(addCall?.[2]).toEqual(
+      expect.objectContaining({
+        fields: expect.objectContaining({
+          DESCRIPTION_TYPE: 1,
+          DESCRIPTION: description + '\n[ref:evt-y]',
+        }),
+      }),
     );
   });
 

@@ -633,6 +633,7 @@ export async function exportLeadToBitrixNow(
 export interface SyncActivityToBitrixParams {
   type: 'call' | 'whatsapp' | 'email' | 'meeting';
   subject: string;
+  /** Texto simples; este adaptador não envia descrições em HTML ou BBCode. */
   description?: string;
   completed?: boolean;
   direction?: 'inbound' | 'outbound';
@@ -729,6 +730,7 @@ export async function syncActivityToBitrix(
       OWNER_ID: ownerId,
       TYPE_ID: typeId,
       SUBJECT: params.subject,
+      DESCRIPTION_TYPE: 1, // crm_enum_contenttype: texto simples.
       DESCRIPTION: dedupMarker
         ? `${params.description || ''}\n${dedupMarker}`
         : params.description || '',
