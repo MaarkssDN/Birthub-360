@@ -66,11 +66,11 @@ describe('bootstrap/auth — SSO helpers', () => {
     expect(res.status).toBe(400);
   });
 
-  it('POST /api/auth/sso-discover retorna 503 quando provedor não configurado', async () => {
+  it('POST /api/auth/sso-discover retorna 409 quando provedor não configurado', async () => {
     const res = await request(buildApp())
       .post('/api/auth/sso-discover')
       .send({ email: 'user@empresa.com.br' });
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(409);
     expect(res.body.code).toBe('SSO_NOT_CONFIGURED');
     expect(res.body.provider).toBe('google');
   });
@@ -127,6 +127,14 @@ describe('bootstrap/auth — SSO helpers', () => {
       expect(res.body.provider).toBe('microsoft');
     }
   });
+
+  it.each([['x'], ['a.b'], ['sem-ponto'], ['-a.com'], ['a.123']])(
+    'POST /api/auth/sso-discover rejeita hostname fora do formato (%s) com 4xx, nunca 5xx',
+    async (domain) => {
+      const res = await request(buildApp()).post('/api/auth/sso-discover').send({ domain });
+      expect(res.status).toBe(400);
+    },
+  );
 
   it('rotas /api/auth/* delegam ao handler do Better Auth', async () => {
     const res = await request(buildApp()).get('/api/auth/get-session');

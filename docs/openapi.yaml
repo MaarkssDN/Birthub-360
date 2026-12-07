@@ -1476,12 +1476,20 @@ paths:
           application/json:
             schema:
               type: object
+              description: >-
+                Informe `domain` ou `email`. O domínio deve ser um hostname puro (sem esquema,
+                path, query, porta ou fragmento); a mesma regra vale para a parte após o `@`.
+              anyOf:
+                - required: [domain]
+                - required: [email]
               properties:
                 domain:
                   type: string
+                  pattern: '^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$'
                   example: empresa.com.br
                 email:
                   type: string
+                  pattern: '^[^@\s]+@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$'
                   example: usuario@empresa.com.br
       responses:
         '200':
@@ -1504,8 +1512,10 @@ paths:
                     type: boolean
         '400':
           description: Domínio ou e-mail corporativo inválido
-        '503':
-          description: Provedor corporativo identificado, mas credenciais de SSO não configuradas no ambiente
+        '409':
+          description: >-
+            Provedor corporativo identificado, mas credenciais de SSO não configuradas no
+            ambiente (`code: SSO_NOT_CONFIGURED`). Não é falha do servidor.
 
   /auth-extra/welcome-email:
     post:
@@ -1602,7 +1612,7 @@ paths:
       summary: Revoga uma sessão específica do usuário
       description: >-
         Não é possível revogar a sessão atual por aqui (use sign-out);
-        tentar isso retorna 400. Sessão de outro usuário ou inexistente retorna 404.
+        tentar isso retorna 409. Sessão de outro usuário ou inexistente retorna 404.
       responses:
         '200':
           description: OK
@@ -1613,8 +1623,8 @@ paths:
                 properties:
                   success:
                     type: boolean
-        '400':
-          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '404':
           $ref: '#/components/responses/NotFound'
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -14172,16 +14182,20 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     AuthBadRequest:
       description: >-
-        Corpo inválido em rota do Better Auth (`/auth/*`) — envelope próprio da lib,
-        `{ message, code }`, sem `success`/`error`
+        Corpo inválido em rota do Better Auth (`/auth/*`). Dois envelopes reais: o da lib,
+        `{ message, code }` (validação de campos), e o envelope padrão da API
+        (`ErrorResponse`) quando o corpo nem chega a ser parseado (JSON malformado, rejeitado
+        pelo body parser do Express antes do Better Auth).
       content:
         application/json:
           schema:
-            type: object
-            required: [message]
-            properties:
-              message: { type: string }
-              code: { type: string }
+            oneOf:
+              - type: object
+                required: [message]
+                properties:
+                  message: { type: string }
+                  code: { type: string }
+              - $ref: '#/components/schemas/ErrorResponse'
     Conflict:
       description: Conflito com o estado atual do recurso (duplicidade ou transição inválida)
       content:
@@ -14509,7 +14523,7 @@ components:
       properties:
         name: { type: string, minLength: 1 }
         email: { type: string, format: email }
-        password: { type: string, minLength: 6 }
+        password: { type: string, minLength: 8 }
         organizationId:
           type: string
           nullable: true

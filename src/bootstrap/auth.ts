@@ -14,6 +14,9 @@ import { logger } from '../lib/logger.js';
  * identidade do Better Auth). O isolamento de dados de negócio (companies, leads, etc.) continua
  * real: essas rotas passam por authenticateToken, que só concede tenantId real da sessão.
  */
+/** Hostname DNS com ao menos um ponto e TLD alfabético — mesma regra de docs/openapi.yaml. */
+const HOSTNAME_RE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
 /** Domínios cujo login corporativo é Microsoft Entra ID (host exato ou subdomínio). */
 const MICROSOFT_SSO_DOMAINS = [
   'microsoft.com',
@@ -30,7 +33,7 @@ const MICROSOFT_SSO_DOMAINS = [
  */
 function parseCorporateDomain(input: string): string | null {
   const candidate = input.includes('@') ? input.slice(input.lastIndexOf('@') + 1) : input;
-  if (!candidate.includes('.') || candidate.length < 4) return null;
+  if (!HOSTNAME_RE.test(candidate)) return null;
   try {
     const { hostname } = new URL(`https://${candidate}`);
     return hostname === candidate ? hostname : null;
@@ -97,7 +100,7 @@ export function mountAuthHandler(app: Express): void {
     const providerName = provider === 'microsoft' ? 'Microsoft Entra ID' : 'Google Workspace';
 
     if (!isConfigured) {
-      res.status(503).json({
+      res.status(409).json({
         success: false,
         code: 'SSO_NOT_CONFIGURED',
         provider,
