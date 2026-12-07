@@ -58,7 +58,7 @@ export async function synthesizeSpeech(text: string, language = 'pt'): Promise<B
 
   if (!response.ok) {
     const detail = await response.text().catch(() => response.statusText);
-    throw new Error(`Voicebox retornou ${response.status}: ${detail}`);
+    throw new AppError(`Voicebox retornou ${response.status}: ${detail}`, 502);
   }
 
   const arrayBuffer = await response.arrayBuffer();

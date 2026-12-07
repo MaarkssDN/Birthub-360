@@ -109,5 +109,24 @@ describe('RoleplayUseCases — Simulador Comercial e Avaliação Real de IA (DT-
       }),
     );
   });
-});
 
+  it('sessão inexistente em sendTurn/evaluateSession lança AppError 404 (nunca 500)', async () => {
+    const useCases = new RoleplayUseCases(new InMemoryRoleplayRepository(), createMockAiService());
+
+    await expect(useCases.sendTurn('org-1', 'nao-existe', 'oi')).rejects.toMatchObject({
+      statusCode: 404,
+    });
+    await expect(useCases.evaluateSession('org-1', 'nao-existe')).rejects.toMatchObject({
+      statusCode: 404,
+    });
+  });
+
+  it('sessão de outra organização não é encontrada (404), preservando o isolamento de tenant', async () => {
+    const useCases = new RoleplayUseCases(new InMemoryRoleplayRepository(), createMockAiService());
+    const { session } = await useCases.startSession('org-1', 'user-1', 'cfo-cético');
+
+    await expect(useCases.sendTurn('org-2', session.id, 'oi')).rejects.toMatchObject({
+      statusCode: 404,
+    });
+  });
+});

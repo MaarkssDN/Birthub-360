@@ -3,6 +3,7 @@ import { generateEmbedding } from '../../lib/ai/gateway.js';
 import { logger } from '../../lib/logger.js';
 import { prisma, withRlsContext } from '../../lib/prisma.js';
 import type { IngestResult } from '../../shared/contracts/ingestion.contract.js';
+import { AppError } from '../../shared/middlewares/errorHandler.js';
 import { chunkText } from './chunking.js';
 import { hasVectorSupport } from './vector-support.js';
 
@@ -185,7 +186,7 @@ export class IngestionService {
     patch: { title?: string; content?: string },
   ): Promise<IngestResult> {
     const document = await this.get(organizationId, documentId);
-    if (!document) throw new Error('Documento não encontrado.');
+    if (!document) throw new AppError('Documento não encontrado.', 404);
 
     const title = patch.title?.trim() || document.title;
     const contentChanged = patch.content != null && patch.content !== document.content;
@@ -336,7 +337,7 @@ export class IngestionService {
     documentId: string,
   ): Promise<{ repaired: number; remaining: number }> {
     const document = await this.get(organizationId, documentId);
-    if (!document) throw new Error('Documento não encontrado.');
+    if (!document) throw new AppError('Documento não encontrado.', 404);
 
     if (!(await hasVectorSupport())) {
       throw new Error(
