@@ -24,6 +24,7 @@ import {
   classifyCallOutcome,
   detectOptOut,
   detectRecordingConsent,
+  isUnparsedEmptyBody,
   isValidSignature,
   pickCallablePhone,
 } from './birthVoice.helpers.js';
@@ -315,8 +316,20 @@ async function resolveTrustedOrganizationId(
 }
 
 async function handleWebhook(req: Request, res: Response): Promise<void> {
+  // Sem assinatura não há o que validar, com ou sem segredo configurado: 401 antes de qualquer
+  // verificação de configuração (evita 5xx e vazar estado de configuração a quem não assinou).
+  const signature = req.header('x-birthvoices-signature');
+  if (!signature) {
+    res.status(401).json({ success: false, error: 'Assinatura ausente.' });
+    return;
+  }
+
   const rawBody = req.body;
   if (!Buffer.isBuffer(rawBody)) {
+    if (isUnparsedEmptyBody(rawBody)) {
+      res.status(400).json({ success: false, error: 'Corpo ausente.' });
+      return;
+    }
     logger.error(
       'Webhook do SDR de voz sem corpo bruto — a rota precisa ser montada antes do express.json().',
     );
@@ -324,7 +337,6 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const signature = req.header('x-birthvoices-signature');
   const timestamp = req.header('x-birthvoices-timestamp') || req.header('x-timestamp');
 
   const tsValidation = validateWebhookTimestamp(timestamp);

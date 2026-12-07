@@ -118,6 +118,14 @@ function secretMatches(provided: string | undefined, expected: string): boolean 
 }
 
 async function handleVoiceResult(req: Request, res: Response): Promise<void> {
+  // Sem o header de segredo não há o que comparar, com ou sem segredo configurado: 401 antes de
+  // checar configuração (evita 5xx e vazar estado de configuração a quem não se autenticou).
+  const provided = req.headers['x-birthhub360-webhook-secret'];
+  if (typeof provided !== 'string' || provided.length === 0) {
+    res.status(401).json({ success: false, error: 'Unauthorized webhook secret' });
+    return;
+  }
+
   const expectedSecret = env.BIRTHHUB360_WEBHOOK_SECRET;
   if (!expectedSecret) {
     // Fail-closed: sem segredo configurado não há como distinguir a Bland de qualquer um que
@@ -129,7 +137,6 @@ async function handleVoiceResult(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const provided = req.headers['x-birthhub360-webhook-secret'];
   const timestamp = req.headers['x-birthhub360-timestamp'] || req.headers['x-timestamp'];
 
   const tsValidation = validateWebhookTimestamp(timestamp as string | undefined);
@@ -138,7 +145,7 @@ async function handleVoiceResult(req: Request, res: Response): Promise<void> {
     res.status(401).json({ success: false, error: 'Timestamp inválido ou expirado.' });
     return;
   }
-  if (!secretMatches(typeof provided === 'string' ? provided : undefined, expectedSecret)) {
+  if (!secretMatches(provided, expectedSecret)) {
     res.status(401).json({ success: false, error: 'Unauthorized webhook secret' });
     return;
   }

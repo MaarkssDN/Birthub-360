@@ -75,6 +75,34 @@ describe('POST /api/integrations/3cx/webhook', () => {
     expect(processWebhookMock).not.toHaveBeenCalled();
   });
 
+  it('responde 401 (e não 503) sem assinatura mesmo com o segredo não configurado', async () => {
+    mockEnv.THREECX_WEBHOOK_SECRET = undefined;
+
+    const res = await request(buildApp())
+      .post('/api/integrations/3cx/webhook')
+      .set('Content-Type', 'application/json')
+      .send(rawBody);
+
+    expect(res.status).toBe(401);
+    expect(processWebhookMock).not.toHaveBeenCalled();
+  });
+
+  it('responde 401 (e não 500) para POST sem corpo e sem Content-Type', async () => {
+    const res = await request(buildApp()).post('/api/integrations/3cx/webhook');
+
+    expect(res.status).toBe(401);
+    expect(processWebhookMock).not.toHaveBeenCalled();
+  });
+
+  it('responde 400 (e não 500) com assinatura presente mas sem corpo', async () => {
+    const res = await request(buildApp())
+      .post('/api/integrations/3cx/webhook')
+      .set('x-3cx-signature', sign(''));
+
+    expect(res.status).toBe(400);
+    expect(processWebhookMock).not.toHaveBeenCalled();
+  });
+
   it('responde 401 com assinatura ausente, sem processar o payload', async () => {
     const res = await request(buildApp())
       .post('/api/integrations/3cx/webhook')

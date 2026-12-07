@@ -119,6 +119,15 @@ describe('callLead', () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
+  it('lead inexistente no tenant vira AppError 404 (não 500), mesmo sem configuração do Hub', async () => {
+    leadMock.findFirst.mockResolvedValue(null);
+
+    await expect(callLead(ORG, 'lead-inexistente')).rejects.toMatchObject({
+      statusCode: 404,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   // ACH-06-02 (achado de auditoria): callLead usava fetch cru contra o Hub configurado — só
   // validado uma vez no cadastro da conexão (VoiceHubConnection/env), deixando aberta a janela
   // clássica de DNS rebinding entre aquela validação e cada ligação real. Este teste prova que a

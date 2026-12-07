@@ -153,6 +153,31 @@ afterEach(() => {
 });
 
 describe('POST /api/integrations/birth-voice/webhook', () => {
+  it('responde 401 (e não 503) sem assinatura mesmo com o segredo não configurado', async () => {
+    mockEnv.BIRTH_VOICES_WEBHOOK_SECRET = undefined;
+
+    const res = await request(buildApp())
+      .post('/api/integrations/birth-voice/webhook')
+      .set('Content-Type', 'application/json')
+      .send('{}');
+
+    expect(res.status).toBe(401);
+  });
+
+  it('responde 401 (e não 500) para POST sem corpo e sem Content-Type', async () => {
+    const res = await request(buildApp()).post('/api/integrations/birth-voice/webhook');
+
+    expect(res.status).toBe(401);
+  });
+
+  it('responde 400 (e não 500) com assinatura presente mas sem corpo', async () => {
+    const res = await request(buildApp())
+      .post('/api/integrations/birth-voice/webhook')
+      .set('x-birthvoices-signature', 'qualquer');
+
+    expect(res.status).toBe(400);
+  });
+
   it('responde 503 (fail-closed) quando BIRTH_VOICES_WEBHOOK_SECRET não está configurado', async () => {
     mockEnv.BIRTH_VOICES_WEBHOOK_SECRET = undefined;
     const body = JSON.stringify(endedEvent());
