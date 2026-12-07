@@ -1,5 +1,9 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { cleanAndParseJson, getAiModel, logAiUsage } from '../../../../lib/ai/gateway.js';
+import {
+  buildUntrustedContext,
+  UNTRUSTED_FIELD_SYSTEM_NOTICE,
+} from '../../../../lib/ai/guardrails/prompt-isolation.js';
 import { logger } from '../../../../lib/logger.js';
 
 export interface CadenceStepContext {
@@ -27,34 +31,33 @@ export class CadenceAiService {
     const startTime = Date.now();
 
     const systemPrompt = `Você é um estrategista sênior de Outbound e Cadências de Vendas B2B de Alta Conversão.
-Gere o conteúdo da próxima mensagem da cadência para o canal solicitado (${context.channel}).
+Gere o conteúdo da próxima mensagem da cadência para o canal solicitado (campo channel da mensagem do usuário).
 Diretrizes:
 - Canal WhatsApp: Mensagens curtas, diretas, no tom conversacional e profissional. Max 3-4 parágrafos pequenos.
 - Canal E-mail: Assunto chamativo e sem clichês ("quick question", "parceria", etc.). Corpo conciso focado na dor do cliente.
 - Canal Call: Roteiro bullet-point de 30 segundos para abertura de ligação telefônica.
-- Adapte a mensagem dependendo da reação anterior do lead (${context.leadReaction || 'sem_resposta'}).
+- Adapte a mensagem dependendo da reação anterior do lead (campo leadReaction; ausente = sem_resposta).
+
+${UNTRUSTED_FIELD_SYSTEM_NOTICE}
 
 Retorne SEMPRE e APENAS um JSON válido no formato:
 {
   "subject": "Assunto do e-mail (ou nulo se for WhatsApp/Call)",
   "content": "Texto completo da mensagem ou roteiro",
-  "channel": "${context.channel}",
+  "channel": "<o mesmo channel recebido>",
   "callToAction": "Pergunta final de fechamento (ex: faz sentido 10 min nesta quinta?)",
   "tone": "consultivo",
   "followUpDelayDays": 3
 }`;
 
     try {
-      // systemPrompt só interpola context.channel/leadReaction, ambos validados em runtime
-      // contra os mesmos enums do tipo (z.enum em cadenceStepSchema, ai-suite.routes.ts) pelo
-      // middleware validateRequest antes desta função ser chamada — nunca texto livre do
-      // usuário. O restante do contexto (texto livre: companyName, contactName,
-      // previousInteraction, valueProposition) vai só na HumanMessage abaixo, nunca no system
-      // prompt.
+      // System prompt estático; todo o contexto (inclusive channel/leadReaction) vai na HumanMessage
+      // em fence sanitizado.
       const response = await model.invoke([
-        // codeql[js/system-prompt-injection]
         new SystemMessage(systemPrompt),
-        new HumanMessage(`Dados da Cadência:\n${JSON.stringify(context, null, 2)}`),
+        new HumanMessage(
+          `Dados da Cadência:\n${buildUntrustedContext({ contexto_cadencia: JSON.stringify(context, null, 2) })}`,
+        ),
       ]);
 
       await logAiUsage({

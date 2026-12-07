@@ -4,6 +4,7 @@ import { otelCollector, SYSTEM_TENANT_ID } from '../otel.js';
 import { getAiConsent } from '../../voice-hub/services/settingService.js';
 import { createMetric } from '../../voice-hub/services/metricService.js';
 import { logger } from '../../logger.js';
+import { sanitizeSystemInstruction } from '../../ai/guardrails/prompt-isolation.js';
 
 export interface GatewayResponse {
   text: string;
@@ -134,15 +135,14 @@ class LLMProviderGateway {
     let successfulProvider: ProviderName | null = null;
     const errorLog: string[] = [];
     let text = '';
-    let tokensUsed = Math.ceil((prompt.length + systemInstruction.length) / 4);
+    const safeSystemInstruction = sanitizeSystemInstruction(systemInstruction);
+    let tokensUsed = Math.ceil((prompt.length + safeSystemInstruction.length) / 4);
     let isFallback = false;
 
-    // systemInstruction é instrução de sistema fornecida pelo chamador (definição do agente/
-    // orquestrador), não texto livre do usuário final — quem interpola dados não confiáveis no
-    // system prompt mitiga na origem (wrapUntrustedContent / UNTRUSTED_CONTENT_GUARD_INSTRUCTION,
-    // mesmo padrão de knowledge-copilot/reranker). Este gateway é transporte: o prompt do usuário
-    // final sempre vai no campo `user`/`contents`, nunca no systemInstruction. O CodeQL não modela
-    // essa separação de papéis, daí o falso positivo suprimido nos sinks abaixo.
+    // systemInstruction pode vir de configuração do agente/operador (inclusive do Playground).
+    // Passa por sanitizeSystemInstruction (controle/unicode invisível/forja de delimitador de papel,
+    // tamanho limitado) antes de chegar a qualquer provedor; o prompt do usuário final segue sempre
+    // no campo `user`/`contents`.
     // The preferred provider gets first attempt. Gemini is always the final fallback and the Set
     // removes the duplicate when Gemini itself is preferred.
     const providerChain: ProviderName[] = [preferredProvider, 'GoogleGemini'];
@@ -171,8 +171,7 @@ class LLMProviderGateway {
               model: process.env.GEMINI_MODEL || 'gemini-3.5-flash',
               contents: prompt,
               config: {
-                // codeql[js/system-prompt-injection]
-                systemInstruction,
+                systemInstruction: safeSystemInstruction,
                 temperature: 0.7,
               },
             });
@@ -198,9 +197,7 @@ class LLMProviderGateway {
               body: JSON.stringify({
                 model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
                 messages: [
-                  // codeql[js/system-prompt-injection]
-                  // ver justificativa no branch Gemini acima — transporte, não composição.
-                  { role: 'system', content: systemInstruction },
+                  { role: 'system', content: safeSystemInstruction },
                   { role: 'user', content: prompt },
                 ],
                 temperature: 0.7,
@@ -236,9 +233,7 @@ class LLMProviderGateway {
               },
               body: JSON.stringify({
                 model: process.env.ANTHROPIC_MODEL || 'claude-3-5-sonnet-20241022',
-                // codeql[js/system-prompt-injection]
-                // ver justificativa no branch Gemini acima — transporte, não composição.
-                system: systemInstruction,
+                system: safeSystemInstruction,
                 messages: [{ role: 'user', content: prompt }],
                 max_tokens: 1024,
               }),
