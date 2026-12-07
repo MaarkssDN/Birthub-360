@@ -233,6 +233,7 @@ paths:
                 properties:
                   success: { type: boolean, enum: [false] }
                   error: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
     put:
       tags: [Módulos da Organização]
       summary: Atualiza a lista completa de módulos ativos da organização (somente ADMIN)
@@ -257,7 +258,7 @@ paths:
                   success: { type: boolean }
                   data: { type: object }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /organization-modules/onboarding/complete:
@@ -274,7 +275,7 @@ paths:
                 properties:
                   success: { type: boolean }
                   data: { type: object }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /organization-modules/{moduleKey}:
@@ -282,7 +283,7 @@ paths:
       - in: path
         name: moduleKey
         required: true
-        schema: { type: string }
+        schema: { type: string, enum: [social-selling] }
     post:
       tags: [Módulos da Organização]
       summary: Habilita um módulo de produto específico para a organização (somente ADMIN)
@@ -297,7 +298,7 @@ paths:
                   success: { type: boolean }
                   data: { type: object }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     delete:
       tags: [Módulos da Organização]
@@ -313,7 +314,7 @@ paths:
                   success: { type: boolean }
                   data: { type: object }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /settings/pillars/{pillar}:
@@ -359,6 +360,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403': { $ref: '#/components/responses/Forbidden' }
     put:
       tags: [Settings por Pilar]
       summary: Atualiza parcialmente as configurações de um pilar (somente ADMIN)
@@ -423,6 +425,8 @@ paths:
       responses:
         '200':
           description: OK
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /commercial-agent/workspace:
     get:
@@ -431,6 +435,8 @@ paths:
       responses:
         '200':
           description: OK
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /commercial-agent/mission/{id}/trace:
     get:
@@ -451,6 +457,9 @@ paths:
                 properties:
                   success: { type: boolean }
                   data: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /commercial-agent/nba/{id}/execute:
     post:
@@ -480,6 +489,10 @@ paths:
                 properties:
                   success: { type: boolean }
                   message: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /commercial-agent/nba/{id}/feedback:
     post:
@@ -508,6 +521,10 @@ paths:
                 type: object
                 properties:
                   success: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-v3/agents:
     get:
@@ -530,6 +547,7 @@ paths:
                       additionalProperties: true
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/commercial-v3/agents/{agentId}:
     get:
@@ -576,6 +594,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/commercial-v3/playbooks/{agentId}/{playbookId}:
     get:
@@ -628,6 +647,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/commercial-v3/skills:
     get:
@@ -678,6 +698,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/commercial-v3/policy:
     get:
@@ -696,6 +717,7 @@ paths:
                   data: { type: object, additionalProperties: true }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/commercial-v3/context:
     post:
@@ -880,6 +902,8 @@ paths:
         numérico é fabricado quando o dado não existe.
       responses:
         '200': { description: Relatório de qualidade de dados agregado do tenant autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ─────────────── Account Intelligence (mount: /api/market-intelligence) ───────────────
   # Fonte: src/features/market-intelligence/server/accountIntelligence.routes.ts (+ .schemas.ts,
@@ -1124,6 +1148,8 @@ paths:
                     type: boolean
                   data:
                     type: object
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /mesa-tratamento/lead/{id}/register:
     parameters:
@@ -1175,6 +1201,7 @@ paths:
           description: Lead não pertence ao usuário (CLOSER/SDR)
         '404':
           description: Lead não encontrado
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /mesa-tratamento/lead/{id}/reassign:
     parameters:
@@ -1207,6 +1234,7 @@ paths:
           description: Papel insuficiente (só ADMIN/GESTOR)
         '404':
           description: Lead não encontrado
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /mesa-tratamento/lead/{id}/comment:
     parameters:
@@ -1238,6 +1266,7 @@ paths:
           description: Papel insuficiente (só ADMIN/GESTOR)
         '404':
           description: Lead não encontrado
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /mesa-tratamento/lead/{id}/decide:
     parameters:
@@ -1267,6 +1296,8 @@ paths:
           description: Papel insuficiente (só ADMIN/GESTOR)
         '404':
           description: Lead não encontrado
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /mesa-tratamento/pomodoro/session:
     post:
@@ -1294,6 +1325,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           description: Duração do bloco de foco inválida
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /mesa-tratamento/dashboard:
     get:
@@ -1318,6 +1351,8 @@ paths:
                     type: boolean
                   data:
                     type: object
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ───────────────────────────── Auth (better-auth) ─────────────────────────────
   /auth/sign-up/email:
@@ -1339,7 +1374,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthSessionResponse'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/AuthBadRequest'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -1365,6 +1400,7 @@ paths:
           description: Credenciais inválidas
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '400': { $ref: '#/components/responses/AuthBadRequest' }
 
   /auth/get-session:
     get:
@@ -1384,6 +1420,8 @@ paths:
                   - type: object
                     nullable: true
                     enum: [null]
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /auth/sign-out:
     post:
@@ -1395,6 +1433,8 @@ paths:
       responses:
         '200':
           description: Sessão encerrada ou nenhuma sessão ativa para encerrar
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /auth/sso-providers:
     get:
@@ -1487,6 +1527,8 @@ paths:
                 properties:
                   success:
                     type: boolean
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /auth-extra/sessions:
     get:
@@ -1526,6 +1568,8 @@ paths:
                           format: date-time
                         current:
                           type: boolean
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /auth-extra/sessions/revoke-others:
     post:
@@ -1543,6 +1587,8 @@ paths:
                     type: boolean
                   revoked:
                     type: integer
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /auth-extra/sessions/{id}:
     parameters:
@@ -1571,6 +1617,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api-keys:
     get:
@@ -1590,6 +1638,8 @@ paths:
                     type: array
                     items:
                       type: object
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [API Keys]
       summary: Cria uma API key para o tenant
@@ -1635,6 +1685,8 @@ paths:
                     type: string
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api-keys/{id}:
     parameters:
@@ -1658,6 +1710,8 @@ paths:
                     type: boolean
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ───────────────────────────── Companies ─────────────────────────────
   /companies:
@@ -1671,6 +1725,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CompanyListResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Companies]
       summary: Cria uma empresa
@@ -1689,6 +1745,8 @@ paths:
                 $ref: '#/components/schemas/CompanyResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /companies/{id}:
     parameters:
@@ -1705,6 +1763,8 @@ paths:
                 $ref: '#/components/schemas/CompanyResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     put:
       tags: [Companies]
       summary: Atualiza parcialmente uma empresa
@@ -1725,6 +1785,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     delete:
       tags: [Companies]
       summary: Remove uma empresa (somente ADMIN/GESTOR)
@@ -1735,6 +1797,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /companies/{id}/enrich:
     parameters:
@@ -1749,6 +1812,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CompanyResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # Catálogo global de inteligência de CNPJ (LDR) — path real usado por
   # LdrAccountIntelligence.tsx/CompanyBranchesView.tsx, montado em
@@ -1797,6 +1863,8 @@ paths:
           description: Página de empresas do catálogo, metadados de paginação e proveniência do snapshot
         '400':
           description: 'Filtro inválido (ex.: CNPJ com tamanho diferente de 14 ou 8 dígitos, UF inválida)'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /companies/market-intelligence/{cnpj}/intelligence:
     parameters:
       - name: cnpj
@@ -1818,6 +1886,8 @@ paths:
           description: CNPJ com formato inválido
         '404':
           description: CNPJ ausente do snapshot publicado
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /companies/market-intelligence/{cnpj}/approve-to-pipeline:
     parameters:
       - name: cnpj
@@ -1836,6 +1906,7 @@ paths:
           description: CNPJ ausente do catálogo de inteligência
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ───────────────────────────── Contacts ─────────────────────────────
   /contacts:
@@ -1860,6 +1931,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ContactListResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Contacts]
       summary: Cria um contato
@@ -1878,6 +1951,8 @@ paths:
                 $ref: '#/components/schemas/ContactResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /contacts/{id}:
     parameters:
@@ -1894,6 +1969,8 @@ paths:
                 $ref: '#/components/schemas/ContactResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     put:
       tags: [Contacts]
       summary: Atualiza parcialmente um contato
@@ -1910,6 +1987,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ContactResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
     delete:
       tags: [Contacts]
       summary: Remove um contato (somente ADMIN/GESTOR)
@@ -1918,6 +1998,7 @@ paths:
           description: Removido
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /contacts/{id}/enrich:
     parameters:
@@ -1932,6 +2013,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ───────────────────────────── Leads ─────────────────────────────
   /leads:
@@ -1945,6 +2029,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LeadListResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Leads]
       summary: Cria um lead
@@ -1961,6 +2047,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LeadResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /leads/export/csv:
     get:
@@ -1978,6 +2067,7 @@ paths:
                 format: binary
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /leads/export/bitrix24:
     post:
@@ -1997,6 +2087,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /leads/batch-update:
     post:
@@ -2030,6 +2122,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           description: leadIds ou updates ausente/inválido
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /leads/{id}:
     parameters:
@@ -2046,6 +2140,8 @@ paths:
                 $ref: '#/components/schemas/LeadResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     put:
       tags: [Leads]
       summary: Atualiza parcialmente um lead (status do funil, qualificação, PIC, etc.)
@@ -2062,6 +2158,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LeadResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Leads]
       summary: Remove um lead (somente ADMIN/GESTOR)
@@ -2070,6 +2170,8 @@ paths:
           description: Removido
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /leads/{id}/enrich:
     parameters:
@@ -2084,6 +2186,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LeadResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /leads/{leadId}/notes:
     parameters:
@@ -2101,6 +2206,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NoteListResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Notes]
       summary: Cria uma nota no lead
@@ -2117,6 +2224,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NoteResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /leads/{leadId}/notes/{noteId}:
     parameters:
@@ -2134,6 +2244,8 @@ paths:
       responses:
         '204':
           description: Removida
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /companies/dedup/preview:
     get:
@@ -2173,6 +2285,7 @@ paths:
                                   createdAt: { type: string, format: date-time }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /companies/dedup/merge:
     post:
@@ -2198,6 +2311,7 @@ paths:
                       groups: { type: integer }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /leads/dedup/preview:
     get:
@@ -2210,6 +2324,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LeadDedupPreviewResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /leads/dedup/merge:
     post:
@@ -2224,6 +2340,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LeadDedupMergeResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /leads/{leadId}/attachments:
     parameters:
@@ -2241,6 +2359,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AttachmentListResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Attachments]
       summary: Registra o anexo após o upload direto ao storage ter sido concluído
@@ -2257,6 +2377,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AttachmentResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /leads/{leadId}/attachments/upload-url:
     parameters:
@@ -2280,6 +2403,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AttachmentUploadUrlResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /leads/{leadId}/attachments/{attachmentId}/download-url:
     parameters:
@@ -2301,6 +2427,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AttachmentDownloadUrlResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /leads/{leadId}/attachments/{attachmentId}:
     parameters:
@@ -2318,6 +2447,8 @@ paths:
       responses:
         '204':
           description: Removido
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ───────────────────────────── Activities ─────────────────────────────
   /activities:
@@ -2357,6 +2488,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ActivityListResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Activities]
       summary: Cria uma atividade
@@ -2373,6 +2506,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ActivityResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /activities/{id}:
     parameters:
@@ -2393,12 +2529,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ActivityResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
     delete:
       tags: [Activities]
       summary: Remove uma atividade
       responses:
         '204':
           description: Removida
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /activities/templates:
     get:
@@ -2413,6 +2554,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /activities/feed.ics:
     get:
@@ -2432,6 +2575,8 @@ paths:
           content:
             text/calendar:
               schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /activities/{id}/snooze:
     parameters:
@@ -2455,6 +2600,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ───────────────────────────── Calendar & Booking ─────────────────────────────
   /calendar/booking-links:
@@ -2467,9 +2614,12 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  type: object
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { type: array, items: { type: object } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Activities]
       summary: Cria um novo link público de agendamento
@@ -2492,6 +2642,9 @@ paths:
       responses:
         '201':
           description: Link criado
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /calendar/booking-links/{id}:
     parameters:
@@ -2521,12 +2674,17 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           description: Link não encontrado ou sem permissão
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
     delete:
       tags: [Activities]
       summary: Desativa ou remove um link de agendamento
       responses:
-        '200':
-          description: Removido
+        '204':
+          description: Removido (sem corpo)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /calendar/book/{slug}:
     parameters:
@@ -2545,6 +2703,7 @@ paths:
       responses:
         '200':
           description: Detalhes do link de agendamento
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Activities]
       security: []
@@ -2576,6 +2735,8 @@ paths:
       responses:
         '201':
           description: Reunião agendada com sucesso
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /public/demo-leads:
     post:
@@ -2934,6 +3095,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/discover:
     post:
@@ -2955,6 +3118,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/providers:
     get:
@@ -2967,6 +3132,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/providers/test:
     post:
@@ -2981,6 +3148,7 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /prospecting/interpret:
     post:
@@ -3016,6 +3184,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/enrich-cnpj:
     post:
@@ -3039,6 +3209,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/enrich:
     post:
@@ -3067,6 +3239,8 @@ paths:
                 properties:
                   success: { type: boolean }
                   error: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/promote:
     post:
@@ -3097,6 +3271,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/reject:
     post:
@@ -3119,6 +3295,9 @@ paths:
                 type: object
                 properties:
                   success: { type: boolean, example: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /prospecting/companies/{id}/enrich-cascade:
     parameters:
@@ -3153,6 +3332,10 @@ paths:
                   success: { type: boolean, example: true }
                   message: { type: string }
                   jobId: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /prospecting/saved-searches:
     get:
@@ -3167,6 +3350,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Prospecting]
       summary: >-
@@ -3192,6 +3377,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           description: name ausente
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/saved-searches/{id}:
     parameters:
@@ -3211,6 +3398,8 @@ paths:
                 properties:
                   success: { type: boolean, example: true }
                   message: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/saved-searches/{id}/run:
     parameters:
@@ -3229,6 +3418,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           description: Busca salva não encontrada
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/searches/{searchId}:
     parameters:
@@ -3255,6 +3446,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           description: Execução de busca não encontrada (ou pertence a outro tenant)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/decision-makers:
     post:
@@ -3279,6 +3472,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/icebreaker:
     post:
@@ -3308,6 +3503,8 @@ paths:
                       icebreaker: { type: string }
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/tools/status:
     get:
@@ -3320,6 +3517,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/tools/google-places:
     post:
@@ -3341,6 +3540,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/tools/apollo:
     post:
@@ -3362,6 +3563,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/tools/hunter:
     post:
@@ -3386,6 +3589,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/tools/hunter/verify-email:
     post:
@@ -3410,6 +3615,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/tools/github:
     post:
@@ -3434,6 +3641,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/tools/github/profile:
     post:
@@ -3457,6 +3666,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/tools/news:
     post:
@@ -3480,6 +3691,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/tools/youtube:
     post:
@@ -3503,6 +3716,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ───────────────────────────── Intelligence ─────────────────────────────
   /intelligence/chatbook/history:
@@ -3525,6 +3740,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           description: brand ausente ou inválido
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/telemetry/groq:
     get:
@@ -3547,7 +3764,7 @@ paths:
                   success: { type: boolean }
                   data:
                     $ref: '#/components/schemas/GroqTelemetrySnapshot'
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
         '500':
@@ -3587,6 +3804,8 @@ paths:
                 type: string
         '400':
           description: brandKey ausente
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/studio:
     post:
@@ -3613,6 +3832,9 @@ paths:
                 type: object
                 properties:
                   result: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/roleplay/finish:
     post:
@@ -3679,6 +3901,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           description: corpo da requisição inválido (transcript vazio, enum fora do domínio, etc.)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/roleplay/history:
     get:
@@ -3700,6 +3924,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           description: brand ausente ou inválido
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence:
     post:
@@ -3731,6 +3957,8 @@ paths:
                   result: { type: string }
         '400':
           description: Ferramenta inválida ou concorrente ausente
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/qualify:
     post:
@@ -3760,6 +3988,8 @@ paths:
                   jobId: { type: string }
         '400':
           description: leadId ausente
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/agents/sdr/qualify:
     post:
@@ -3779,6 +4009,8 @@ paths:
           description: Agente iniciado em background
         '400':
           description: leadId ausente
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/search:
     get:
@@ -3788,7 +4020,7 @@ paths:
         - name: q
           in: query
           required: true
-          schema: { type: string }
+          schema: { type: string, minLength: 1 }
         - name: limit
           in: query
           schema: { type: integer, default: 5, minimum: 1, maximum: 20 }
@@ -3803,6 +4035,8 @@ paths:
                   results: { type: array, items: { type: object } }
         '400':
           description: Query ausente ou longa demais
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/pending:
     get:
@@ -3816,6 +4050,8 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/AIPendingAction' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/pending/{id}/approve:
     parameters:
@@ -3832,6 +4068,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/pending/{id}:
     parameters:
@@ -3844,6 +4082,8 @@ paths:
           description: Descartada
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/pending/failed:
     get:
@@ -3954,6 +4194,8 @@ paths:
                       actions:
                         type: array
                         items: { $ref: '#/components/schemas/AIPendingAction' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/pending/{id}/outcome:
     parameters:
@@ -3990,6 +4232,9 @@ paths:
           description: Ação executada não encontrada para este id
         '409':
           description: Esta ação já tem um resultado registrado
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/ai-settings:
     get:
@@ -4002,6 +4247,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     put:
       tags: [Intelligence]
       summary: >-
@@ -4037,6 +4284,7 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /intelligence/report:
     post:
@@ -4061,6 +4309,9 @@ paths:
                 type: object
                 properties:
                   result: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/report/stream:
     post:
@@ -4085,6 +4336,9 @@ paths:
             text/event-stream:
               schema:
                 type: string
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/toolkit/execute:
     post:
@@ -4132,6 +4386,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           description: Função desconhecida ou aridade de argumentos incorreta
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/tools/custom:
     get:
@@ -4156,6 +4412,8 @@ paths:
                         category: { type: string }
                         prompt: { type: string }
                         createdAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Intelligence]
       summary: Cadastra uma nova ferramenta personalizada de IA na organização
@@ -4182,6 +4440,8 @@ paths:
                   data: { type: object }
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/tools/custom/{id}:
     delete:
@@ -4201,6 +4461,8 @@ paths:
                 type: object
                 properties:
                   success: { type: boolean, example: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/observability/agents:
     get:
@@ -4219,6 +4481,8 @@ paths:
                     type: array
                     items:
                       type: object
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/observability/logs:
     get:
@@ -4237,6 +4501,8 @@ paths:
                     type: array
                     items:
                       type: object
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ─────────────────── Intelligence Suite (catálogo de 16 ações de IA) ───────────────────
   # Montado em intelligence.routes.ts (`router.use('/suite', aiSuiteRouter)`), restrito a
@@ -4254,6 +4520,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/suite/decision-committee:
     post:
@@ -4275,6 +4543,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/bitrix-hygiene:
     post:
@@ -4292,6 +4563,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/cadence-step:
     post:
@@ -4309,6 +4583,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/roleplay/turn:
     post:
@@ -4326,6 +4603,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/roleplay/evaluate:
     post:
@@ -4347,6 +4627,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/proposal/generate:
     post:
@@ -4364,6 +4647,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/next-best-action:
     post:
@@ -4381,6 +4667,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/churn/predict:
     post:
@@ -4398,6 +4687,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/lead-router/match:
     post:
@@ -4421,6 +4713,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/knowledge/copilot:
     post:
@@ -4447,6 +4742,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           description: 'question ausente ou fora do tamanho permitido (3–2000 caracteres)'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/suite/meeting/synthesize:
     post:
@@ -4464,6 +4761,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/mesa/triage:
     post:
@@ -4481,6 +4781,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/coaching/report:
     post:
@@ -4498,6 +4801,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/playbook/generate-chapter:
     post:
@@ -4515,6 +4821,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/lgpd/sanitize:
     post:
@@ -4535,6 +4844,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/predictive/lead-score:
     post:
@@ -4556,6 +4868,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/suite/predictive/next-best-action:
     post:
@@ -4582,6 +4897,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   # ───────────────────────────── Agent (copiloto/voz/swarm) ─────────────────────────────
   /agent/characters:
@@ -4607,6 +4925,7 @@ paths:
                 $ref: '#/components/schemas/CharactersListEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/characters/activity:
     get:
@@ -4635,6 +4954,7 @@ paths:
                 $ref: '#/components/schemas/CharactersActivityEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/characters/concurrency:
     get:
@@ -4656,6 +4976,7 @@ paths:
                 $ref: '#/components/schemas/CharactersConcurrencyEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/characters/{id}:
     get:
@@ -4692,6 +5013,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/tts:
     post:
@@ -4714,6 +5036,9 @@ paths:
               schema:
                 type: string
                 format: binary
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/swarm/mission:
     post:
@@ -4732,6 +5057,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/swarm/stream:
     post:
@@ -4750,6 +5078,9 @@ paths:
             text/event-stream:
               schema:
                 type: string
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/swarm/learn:
     post:
@@ -4775,6 +5106,8 @@ paths:
                 properties:
                   success: { type: boolean }
                   learnedGuidelines: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/swarm/learn/history:
     get:
@@ -4806,6 +5139,8 @@ paths:
                             guidelines: { type: string }
                             createdAt: { type: string, format: date-time }
                             metrics: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/swarm/learn/rollback:
     post:
@@ -4849,6 +5184,8 @@ paths:
                 properties:
                   success: { type: boolean }
                   error: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/swarm/learn/approve:
     post:
@@ -4891,6 +5228,8 @@ paths:
                 properties:
                   success: { type: boolean }
                   error: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/swarm/learn/reject:
     post:
@@ -4932,6 +5271,8 @@ paths:
                 properties:
                   success: { type: boolean }
                   error: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/swarm/slo:
     get:
@@ -4953,6 +5294,8 @@ paths:
               schema: { type: object }
         '400':
           description: 'Query inválida (`days` fora do intervalo 1-90)'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/evaluation-metrics:
     get:
@@ -4973,6 +5316,8 @@ paths:
               schema: { type: object }
         '400':
           description: 'Query inválida (`days` fora do intervalo 1-90)'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/circuit-breaker/state:
     get:
@@ -4988,6 +5333,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/learning-heatmap:
     get:
@@ -5003,6 +5350,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/model-benchmark:
     get:
@@ -5036,6 +5385,8 @@ paths:
                     required: [success]
                     properties:
                       success: { type: boolean, enum: [false] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/success-prediction:
     post:
@@ -5077,6 +5428,8 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/proactive-alerts:
     get:
@@ -5110,6 +5463,8 @@ paths:
                     required: [success]
                     properties:
                       success: { type: boolean, enum: [false] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/prompt-ab-testing/experiments:
     get:
@@ -5143,6 +5498,8 @@ paths:
                     required: [success]
                     properties:
                       success: { type: boolean, enum: [false] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/realtime-dashboard:
     get:
@@ -5166,6 +5523,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/audit-logs:
     get:
@@ -5218,6 +5577,8 @@ paths:
                     required: [success]
                     properties:
                       success: { type: boolean, enum: [false] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/usage-heatmap:
     get:
@@ -5241,6 +5602,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/cost-analysis:
     get:
@@ -5273,6 +5636,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/golden-dataset/summary:
     get:
@@ -5290,7 +5655,16 @@ paths:
                 type: object
                 properties:
                   summary: { type: object }
-                  toolUseValidation: { type: object }
+                  toolUseValidation:
+                    type: array
+                    description: Resultado da validação de cada caso de uso de ferramenta
+                    items:
+                      type: object
+                      properties:
+                        caseId: { type: string }
+                        valid: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/commercial-cell:
     get:
@@ -5305,6 +5679,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/commercial-cell/revenue-intelligence/run:
     post:
@@ -5333,6 +5709,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-cell/contract-signature/run:
     post:
@@ -5368,6 +5747,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-cell/churn-retention/run:
     post:
@@ -5405,6 +5787,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   # ─── Célula Comercial — agentes conectados na onda 6 (AIAGENT-004) ───
   # Montados via `router.use(commercialCellRoutes)` SEM path em agent.routes.ts — o Passe 2 do
@@ -5435,6 +5820,9 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '500':
           description: Contexto de organização (tenant) não inicializado na requisição
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-cell/coordinator-commercial/run:
     post:
@@ -5463,6 +5851,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-cell/manager-commercial/run:
     post:
@@ -5491,6 +5882,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-cell/executive-director/run:
     post:
@@ -5519,6 +5913,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-cell/bitrix-guardian/run:
     post:
@@ -5548,6 +5945,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   # ─── Ecossistema Universal de Agentes (universalEcosystem.routes.ts) ───
   # Mesmo mount sem path (`router.use(universalEcosystemRoutes)` em agent.routes.ts).
@@ -5564,6 +5964,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/ecosystem/connectors/{provider}:
     put:
@@ -5596,6 +5998,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/ecosystem/connectors/{provider}/test:
     post:
@@ -5613,6 +6017,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/ecosystem/catalog:
     get:
@@ -5627,6 +6033,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/ecosystem/standalone-run:
     post:
@@ -5668,6 +6076,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/ecosystem/office/generate:
     post:
@@ -5730,6 +6141,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/ecosystem/playbooks:
     get:
@@ -5742,6 +6156,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/ecosystem/playbooks/{playbookId}/run:
     post:
@@ -5770,6 +6186,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/ecosystem/events/ingest:
     post:
@@ -5822,6 +6240,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   # ───────────────────────────── Prompts ─────────────────────────────
   /prompts:
@@ -5835,6 +6256,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Prompts]
       summary: Cria um novo prompt override (somente ADMIN/GESTOR)
@@ -5858,6 +6281,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /prompts/{id}:
     parameters:
@@ -5885,6 +6310,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   # ───────────────────────────── Analytics ─────────────────────────────
   /analytics:
@@ -5921,7 +6348,7 @@ paths:
                           type: object
                           additionalProperties: true
                       total: { type: integer }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
 
@@ -5936,6 +6363,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /analytics/dashboard:
     get:
@@ -5952,6 +6381,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /analytics/sales-summary:
     get:
@@ -5967,6 +6398,8 @@ paths:
                 properties:
                   success: { type: boolean, example: true }
                   data: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /analytics/cohort:
     get:
@@ -5999,6 +6432,8 @@ paths:
                             total: { type: integer, example: 200 }
                             month1: { type: integer, example: 90 }
                             month2: { type: integer, example: 80 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /analytics/export/csv:
     get:
@@ -6016,6 +6451,8 @@ paths:
           content:
             text/csv:
               schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /analytics/productivity-heatmap:
     get:
@@ -6050,6 +6487,8 @@ paths:
                         messages: { type: integer, example: 2 }
                         tasks: { type: integer, example: 2 }
                         conversions: { type: integer, example: 1 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /analytics/realtime-cockpit:
     get:
@@ -6087,6 +6526,8 @@ paths:
                           benchmarkValue: { type: number, example: 30 }
                           currentValue: { type: number, example: 37.5 }
                       lastUpdated: { type: string, format: date-time, example: '2026-11-03T14:00:00.000Z' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /analytics/unified-timeline:
     get:
@@ -6149,6 +6590,8 @@ paths:
                       page: { type: integer }
                       limit: { type: integer }
                       totalPages: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /analytics/unified-timeline/export:
     get:
@@ -6173,6 +6616,8 @@ paths:
           content:
             text/csv:
               schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ───────────────────────────── Knowledge ─────────────────────────────
   /knowledge:
@@ -6186,6 +6631,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Knowledge]
       summary: Ingesta um documento a partir de texto colado
@@ -6206,6 +6653,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /knowledge/{id}:
     parameters:
@@ -6222,6 +6672,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     put:
       tags: [Knowledge]
       summary: Edita título e/ou conteúdo do documento (reindexa se o conteúdo mudou)
@@ -6243,6 +6695,9 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
     delete:
       tags: [Knowledge]
       summary: >-
@@ -6255,6 +6710,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /knowledge/upload:
     post:
@@ -6280,6 +6736,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /knowledge/search:
     post:
@@ -6302,6 +6760,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /knowledge/{id}/reembed:
     parameters:
@@ -6316,6 +6777,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /knowledge/editor-assist:
     post:
@@ -6344,6 +6807,9 @@ paths:
                 properties:
                   success: { type: boolean, example: true }
                   result: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /knowledge/generate-faq:
     post:
@@ -6369,6 +6835,9 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           description: Documento não encontrado
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   # ───────────────────────────── Notifications ─────────────────────────────
   /notifications:
@@ -6393,6 +6862,8 @@ paths:
                     properties:
                       items: { type: array, items: { type: object } }
                       unread: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /notifications/{id}/read:
     parameters:
@@ -6409,6 +6880,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /notifications/read-all:
     post:
@@ -6427,6 +6900,8 @@ paths:
                     type: object
                     properties:
                       count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /notifications/{id}:
     parameters:
@@ -6439,6 +6914,8 @@ paths:
           description: Removida
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ───────────────────────────── Feature Flags ─────────────────────────────
   /feature-flags:
@@ -6464,6 +6941,8 @@ paths:
                         description: { type: string }
                         enabled: { type: boolean }
                         isOverridden: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /feature-flags/{key}:
     parameters:
@@ -6497,6 +6976,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
     delete:
       tags: [Feature Flags]
       summary: Remove o override da organização, revertendo ao default global
@@ -6512,6 +6992,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ───────────────────────────── Bug Reports ─────────────────────────────
   /bug-reports:
@@ -6558,6 +7039,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     get:
       tags: [Bug Reports]
       summary: Lista os relatos da própria organização
@@ -6575,6 +7058,7 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /bug-reports/{id}/status:
     parameters:
@@ -6605,6 +7089,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ───────────────────────────── Automations ─────────────────────────────
   /automations/options:
@@ -6625,6 +7110,8 @@ paths:
                     properties:
                       triggers: { type: array, items: { type: string } }
                       actions: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /automations:
     get:
@@ -6637,6 +7124,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Automations]
       summary: Cria uma automação (gatilho → ação)
@@ -6653,6 +7142,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /automations/{id}:
     parameters:
@@ -6675,6 +7167,9 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
     delete:
       tags: [Automations]
       summary: Remove uma automação
@@ -6683,6 +7178,8 @@ paths:
           description: Removida
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /automations/{id}/versions:
     parameters:
@@ -6708,6 +7205,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /automations/{id}/dry-run:
     parameters:
@@ -6745,6 +7244,9 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   # ───────────────────────────── Usage / Billing ─────────────────────────────
   /usage:
@@ -6762,6 +7264,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /gamification/leaderboard:
     get:
@@ -6776,7 +7280,13 @@ paths:
                 type: object
                 properties:
                   success: { type: boolean }
-                  data: { type: array, items: { type: object } }
+                  data:
+                    type: object
+                    properties:
+                      period: { type: string, description: 'Período do ranking (ex.: month)' }
+                      rankings: { type: array, items: { type: object } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /gamification/profile:
     get:
@@ -6792,6 +7302,8 @@ paths:
                 properties:
                   success: { type: boolean }
                   data: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /gamification/coaching:
     get:
@@ -6807,6 +7319,8 @@ paths:
                 properties:
                   success: { type: boolean }
                   data: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /gamification/coaching/weekly:
     post:
@@ -6838,6 +7352,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ───────────────────────────── Social Selling ─────────────────────────────
   /social-selling/approach/generate:
@@ -6879,7 +7395,7 @@ paths:
                       tone: { type: string }
                       estimatedTokens: { type: integer }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /social-selling/interactions:
@@ -6914,7 +7430,7 @@ paths:
                   success: { type: boolean }
                   data: { type: object }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   # ───────────────────────────── Mobile ─────────────────────────────
@@ -6960,7 +7476,7 @@ paths:
                       audioObjectKey: { type: string }
                       hasNotes: { type: boolean }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   # ───────────────────────────── Cadence ─────────────────────────────
   /cadence/opt-outs:
@@ -6974,6 +7490,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Cadence]
       summary: Registra solicitação de descadastramento (opt-out) multicanal ou global (Onda 15 / B-13)
@@ -6995,6 +7513,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /cadence/templates:
     get:
@@ -7010,6 +7530,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /cadence/templates/seed-defaults:
     post:
@@ -7035,7 +7557,7 @@ paths:
                     items:
                       type: object
                       additionalProperties: true
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
         '500':
@@ -7065,7 +7587,7 @@ paths:
                     items:
                       type: object
                       additionalProperties: true
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
         '500':
@@ -7084,6 +7606,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Cadence]
       summary: >-
@@ -7121,6 +7645,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           description: Sequência inválida (ver regras de `validateSequence`)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /cadence/sequences/from-template/{templateId}:
     parameters:
@@ -7143,6 +7669,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           description: Modelo de jornada não encontrado
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /cadence/sequences/{id}/deactivate:
     parameters:
@@ -7164,6 +7692,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '404':
           description: Sequência não encontrada nesta organização
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /cadence/runs:
     get:
@@ -7181,6 +7711,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Cadence]
       summary: >-
@@ -7208,6 +7740,9 @@ paths:
           description: Lead ou sequência não encontrados nesta organização
         '409':
           description: Este lead já tem uma cadência ativa em andamento
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /cadence/runs/{id}/pause:
     parameters:
@@ -7225,6 +7760,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '404':
           description: Execução não encontrada nesta organização
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /cadence/runs/{id}/resume:
     parameters:
@@ -7243,6 +7780,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '404':
           description: Execução não encontrada nesta organização
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /cadence/runs/{id}/stop:
     parameters:
@@ -7260,6 +7799,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '404':
           description: Execução não encontrada nesta organização
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /cadence/leads/{leadId}/schedule-meeting:
     post:
@@ -7296,6 +7837,9 @@ paths:
           description: Lead não encontrado nesta organização
         '422':
           description: Confirmação não verificável (horário no passado, ou fim antes do início)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   # ───────────────────────────── WhatsApp ─────────────────────────────
   /whatsapp/messages:
@@ -7313,6 +7857,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /whatsapp/connect:
     post:
@@ -7328,6 +7874,8 @@ paths:
                 properties:
                   success: { type: boolean }
                   message: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /whatsapp/status:
     get:
@@ -7340,6 +7888,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /whatsapp/disconnect:
     post:
@@ -7355,6 +7905,8 @@ paths:
                 properties:
                   success: { type: boolean }
                   message: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /whatsapp/send:
     post:
@@ -7382,6 +7934,8 @@ paths:
                   message: { type: string }
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /whatsapp/consent:
     post:
@@ -7470,6 +8024,9 @@ paths:
                 properties:
                   success: { type: boolean }
                   url: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
   /google/callback:
     get:
@@ -7488,6 +8045,8 @@ paths:
           description: >-
             Redireciona para `/app?google=connected` (sucesso) ou `/app?google=error&message=...`
             (falha) — nunca um corpo JSON, mesmo em erro.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /google/status:
     get:
@@ -7500,6 +8059,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ───────────────────────────── Birth Voice (SDR de voz) ─────────────────────────────
   /integrations/birth-voice/cold-call/status:
@@ -7513,6 +8074,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /integrations/birth-voice/call/{leadId}:
     parameters:
@@ -7536,6 +8099,8 @@ paths:
           description: Número em lista de bloqueio (opt-out)
         '503':
           description: Integração Birth Voices Hub não configurada
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /integrations/birth-voice/suppressions:
     get:
@@ -7548,6 +8113,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Birth Voice]
       summary: Bloqueia manualmente um número (opt-out registrado por outro canal)
@@ -7573,6 +8140,9 @@ paths:
                   success: { type: boolean }
         '422':
           description: Telefone fora de um formato brasileiro discável
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /integrations/birth-voice/connections:
     get:
@@ -7585,6 +8155,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /integrations/birth-voice/connect:
     post:
       tags: [Birth Voice]
@@ -7602,6 +8174,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/birth-voice/connections/{connectionId}/test:
     parameters:
       - name: connectionId
@@ -7622,6 +8195,7 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Conexão não encontrada }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/birth-voice/disconnect/{connectionId}:
     parameters:
       - name: connectionId
@@ -7639,6 +8213,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/external-crm:
     get:
       tags: [CRM Externo]
@@ -7657,7 +8232,7 @@ paths:
               schema:
                 type: array
                 items: { type: object }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [CRM Externo]
@@ -7687,8 +8262,20 @@ paths:
                   id: { type: string }
                   provider: { type: string }
                   label: { type: string }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { description: Não autenticado }
+        '400':
+          description: >-
+            Corpo inválido. Envelope atual do handler: `{ error, details }` (issues do Zod), sem
+            `success`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  success: { type: boolean }
+                  error: { type: string }
+                  details: { type: array, items: { type: object } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /integrations/external-crm/{id}:
     parameters:
@@ -7708,7 +8295,7 @@ paths:
                 type: object
                 properties:
                   success: { type: boolean }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /integrations/external-crm/{id}/test:
     parameters:
@@ -7731,7 +8318,7 @@ paths:
                   valid: { type: boolean }
                   message: { type: string }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
   /integrations/external-crm/{id}/sync:
@@ -7756,9 +8343,10 @@ paths:
                   nextCursor: { type: string, nullable: true }
                   message: { type: string }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /integrations/{id}/ping:
     parameters:
@@ -7790,7 +8378,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IntegrationPingErrorResponse'
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           description: Tenant ausente ou papel sem permissão suficiente
           content:
@@ -7828,7 +8416,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IntegrationPingErrorResponse'
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           description: Tenant ausente ou papel sem permissão suficiente
           content:
@@ -7868,6 +8456,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /integrations/birth-voice/calls/{id}:
     parameters:
       - name: id
@@ -7885,6 +8475,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { description: Chamada não encontrada }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /integrations/email/messages:
     get:
@@ -7905,6 +8497,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '400': { description: leadId ausente }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ═══════════════════════════════════════════════════════════════════════════════════
   # Endpoints adicionados em 2026-08-15 (Onda 8, Agente 18) para fechar a deriva medida
@@ -7924,6 +8518,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /crm/pipelines:
     get:
@@ -7935,6 +8531,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /crm/board:
     get:
@@ -7946,6 +8544,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /crm/saved-views:
     get:
@@ -7957,6 +8557,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Saved Views]
       summary: Salva a combinação atual de funil + filtros do Kanban como uma view nomeada
@@ -7985,6 +8587,8 @@ paths:
           description: Nome ou funil ausente/inválido
         '409':
           description: Já existe uma view com esse nome para este usuário
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /crm/saved-views/{id}:
     parameters:
@@ -7997,6 +8601,8 @@ paths:
           description: Excluída
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /crm/records/{id}/stage:
     parameters:
@@ -8019,6 +8625,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /crm/leads/{id}/convert:
     parameters:
@@ -8034,6 +8642,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /crm/products:
     get:
@@ -8045,6 +8655,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [CRM 360]
       summary: Cria um produto/serviço (ADMIN/GESTOR/VENDEDOR)
@@ -8063,6 +8675,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /crm/deals:
     get:
@@ -8081,7 +8695,7 @@ paths:
                 items:
                   type: object
                   additionalProperties: true
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
 
@@ -8100,6 +8714,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [CRM 360]
       summary: Adiciona um item ao negócio (ADMIN/GESTOR/VENDEDOR)
@@ -8118,6 +8734,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /crm/deals/{leadId}/items/{id}:
     parameters:
@@ -8137,6 +8755,8 @@ paths:
           description: Removido
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /crm/documents:
     get:
@@ -8148,6 +8768,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [CRM 360]
       summary: Cria um documento vinculado a um negócio (ADMIN/GESTOR/VENDEDOR)
@@ -8166,6 +8788,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /crm/documents/{id}/status:
     parameters:
@@ -8186,6 +8810,7 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /crm/documents/{id}/reconcile-stripe-payment:
     parameters:
@@ -8215,6 +8840,9 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /crm/documents/{id}:
     parameters:
@@ -8239,6 +8867,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /crm/documents/{id}/versions:
     parameters:
@@ -8252,6 +8882,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /crm/documents/{id}/request-signature:
     parameters:
@@ -8281,6 +8913,9 @@ paths:
           description: Documento não encontrado nesta organização
         '422':
           description: Documento sem e-mail de assinante (nem contato vinculado, nem signerEmail no body)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /public/proposals/{token}/view:
     parameters:
@@ -8325,7 +8960,7 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/RoleplayPersona' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
 
@@ -8364,7 +8999,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
         '500':
@@ -8406,7 +9041,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
         '500':
@@ -8429,7 +9064,7 @@ paths:
                 properties:
                   success: { type: boolean, example: true }
                   data: { $ref: '#/components/schemas/RoleplayFeedback' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
         '500':
@@ -8452,7 +9087,7 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/RoleplaySession' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
         '500':
@@ -8475,6 +9110,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Playbook]
       summary: Cria uma pergunta de qualificação
@@ -8506,6 +9143,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /playbook/qualification-matrix/{id}:
     parameters:
@@ -8519,6 +9158,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
     delete:
       tags: [Playbook]
       summary: Remove uma pergunta de qualificação (somente ADMIN/GESTOR)
@@ -8527,6 +9169,7 @@ paths:
           description: Removido
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /playbook/objection-matrix:
     get:
@@ -8542,6 +9185,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Playbook]
       summary: Cria uma objeção
@@ -8577,6 +9222,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /playbook/objection-matrix/generate-suggestions:
     post:
@@ -8613,6 +9260,8 @@ paths:
                     type: object
                     properties:
                       emptyReason: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /playbook/living-playbook/generate-suggestions:
     post:
@@ -8654,6 +9303,7 @@ paths:
                       emptyReason: { type: string }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /playbook/living-playbook/broadcast:
     post:
@@ -8681,6 +9331,7 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /playbook/objection-matrix/{id}:
     parameters:
@@ -8694,6 +9345,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
     delete:
       tags: [Playbook]
       summary: Remove uma objeção (somente ADMIN/GESTOR)
@@ -8702,6 +9356,7 @@ paths:
           description: Removido
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ─────────────────────── Comercial Inteligente (BI executivo) ───────────────────────
   # Router inteiro restrito a ADMIN/GESTOR (COMMERCIAL_INTELLIGENCE_ROLES), reforçado tanto no
@@ -8718,6 +9373,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/pipeline-creation:
     get:
       tags: [Comercial Inteligente]
@@ -8730,6 +9386,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/performance:
     get:
       tags: [Comercial Inteligente]
@@ -8742,6 +9399,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/aging:
     get:
       tags: [Comercial Inteligente]
@@ -8754,6 +9412,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/losses:
     get:
       tags: [Comercial Inteligente]
@@ -8766,6 +9425,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/leading-indicators:
     get:
       tags: [Comercial Inteligente]
@@ -8778,6 +9438,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/alerts:
     get:
       tags: [Comercial Inteligente]
@@ -8790,6 +9451,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/crm-quality:
     get:
       tags: [Comercial Inteligente]
@@ -8802,6 +9464,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   # F4 (handoff 00→04): endpoint dedicado do relatório "Saúde da Sincronização Bitrix24" —
   # antes só existia composto em `crmQuality.bitrixSync`, sem rota própria. Sem filtro comercial
   # (saúde de sincronização é operacional): cobre todos os negócios abertos do funil Negócio.
@@ -8817,6 +9480,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   # Revenue Oracle / rebalanceamento (REMED-03/04) — predictive.routes.ts (createPredictiveRoutes),
   # montado em commercialIntelligence.routes.ts sob /predictive. Herda authenticateToken +
   # requireTenant + requireRole(ADMIN, GESTOR). Métricas sem histórico suficiente vêm null com
@@ -8832,7 +9496,7 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /commercial-intelligence/predictive/backtest:
     get:
@@ -8845,7 +9509,7 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /commercial-intelligence/predictive/rebalance/approvals:
     post:
@@ -8884,7 +9548,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RebalanceApprovalEnvelope' }
-        '401': { description: Não autenticado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
@@ -8909,6 +9573,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/deals/{leadId}/forecast:
     parameters:
       - name: leadId
@@ -8926,6 +9591,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /commercial-intelligence/metrics-dictionary:
     get:
       tags: [Comercial Inteligente]
@@ -8940,6 +9607,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/filter-options:
     get:
       tags: [Comercial Inteligente]
@@ -8954,6 +9622,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/trends:
     get:
       tags: [Comercial Inteligente]
@@ -8985,6 +9654,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/export:
     get:
       tags: [Comercial Inteligente]
@@ -9008,9 +9678,10 @@ paths:
           description: Arquivo de exportação
           content:
             text/csv: { schema: { type: string } }
-            application/json: { schema: { type: string } }
+            application/json: { schema: { type: object, additionalProperties: true } }
             text/html: { schema: { type: string } }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/health-score:
     get:
       tags: [Comercial Inteligente]
@@ -9023,6 +9694,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/forecast-accuracy:
     get:
       tags: [Comercial Inteligente]
@@ -9035,6 +9707,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/forecast-calibration:
     get:
       tags: [Comercial Inteligente]
@@ -9048,6 +9721,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/funnel-bottlenecks:
     get:
       tags: [Comercial Inteligente]
@@ -9061,6 +9735,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/seller-benchmark:
     get:
       tags: [Comercial Inteligente]
@@ -9074,6 +9749,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/hiring-scenario:
     get:
       tags: [Comercial Inteligente]
@@ -9093,6 +9769,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/channel-attribution:
     get:
       tags: [Comercial Inteligente]
@@ -9106,6 +9783,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/close-date-intelligence:
     get:
       tags: [Comercial Inteligente]
@@ -9118,6 +9796,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/journey:
     get:
       tags: [Comercial Inteligente]
@@ -9130,6 +9809,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/goals:
     get:
       tags: [Comercial Inteligente]
@@ -9142,6 +9822,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     put:
       tags: [Comercial Inteligente]
       summary: Define/atualiza a meta comercial do período (somente ADMIN/GESTOR)
@@ -9158,6 +9839,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /commercial-intelligence/ai/loss-reason-analysis:
     post:
       tags: [Comercial Inteligente]
@@ -9184,6 +9867,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/ai/mentor-playbook:
     post:
       tags: [Comercial Inteligente]
@@ -9200,6 +9884,7 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/ai/deal-risk-scan:
     post:
       tags: [Comercial Inteligente]
@@ -9226,6 +9911,7 @@ paths:
                       errors: { type: integer }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/ai/executive-summary:
     post:
       tags: [Comercial Inteligente]
@@ -9241,6 +9927,7 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/ai/bitrix-note:
     post:
       tags: [Comercial Inteligente]
@@ -9256,6 +9943,8 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   # ───────────────────────────── LGPD (direitos do titular) ─────────────────────────────
   /lgpd/titular/{contactId}/export:
@@ -9275,6 +9964,8 @@ paths:
           content:
             application/json:
               schema: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /lgpd/titular/{contactId}:
     parameters:
@@ -9300,6 +9991,7 @@ paths:
                   result: { type: object }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /lgpd/audit-logs:
     get:
@@ -9324,6 +10016,7 @@ paths:
                   logs: { type: array, items: { type: object } }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /lgpd/opt-out/{contactId}:
     parameters:
@@ -9348,6 +10041,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CadenceOptOutCheckResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /lgpd/opt-out:
     post:
@@ -9381,6 +10076,7 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ───────────────────────────── Equipe ─────────────────────────────
   /team/assignable:
@@ -9402,6 +10098,8 @@ paths:
                     type: object
                     properties:
                       owners: { type: array, items: { type: object } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /team:
     get:
@@ -9415,6 +10113,7 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [Equipe]
       summary: Cria um novo usuário na organização com senha temporária (somente ADMIN)
@@ -9449,6 +10148,7 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /team/invite:
     post:
@@ -9474,6 +10174,8 @@ paths:
                 properties:
                   success: { type: boolean }
                   data: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /team/{memberId}/role:
     put:
@@ -9503,6 +10205,8 @@ paths:
                 properties:
                   success: { type: boolean }
                   data: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /team/{id}/reset-password:
     parameters:
@@ -9527,6 +10231,8 @@ paths:
                       tempPassword: { type: string }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /team/{id}/unlock:
     parameters:
@@ -9549,6 +10255,8 @@ paths:
                       member: { type: object }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /team/{id}:
     parameters:
@@ -9568,6 +10276,8 @@ paths:
                   message: { type: string }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ───────────────────────── Acesso a Módulos (Hub Executivo) ─────────────────────────
   /module-access/me:
@@ -9589,6 +10299,8 @@ paths:
                     type: object
                     properties:
                       grantedModules: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /module-access:
     get:
@@ -9604,6 +10316,7 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /module-access/{userId}/{moduleKey}:
     parameters:
@@ -9614,7 +10327,8 @@ paths:
       - name: moduleKey
         in: path
         required: true
-        schema: { type: string }
+        description: Chave de `MODULE_KEYS` (`src/config/module-catalog.ts`)
+        schema: { type: string, enum: [social-selling] }
     put:
       tags: [Acesso a Módulos]
       summary: Concede um módulo do Hub Executivo a um usuário da organização (somente ADMIN)
@@ -9630,6 +10344,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           description: Usuário não encontrado nesta organização
+        '401': { $ref: '#/components/responses/Unauthorized' }
     delete:
       tags: [Acesso a Módulos]
       summary: Revoga um módulo do Hub Executivo de um usuário da organização (somente ADMIN)
@@ -9641,6 +10356,7 @@ paths:
               schema: { type: object, properties: { success: { type: boolean } } }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ─────────────────── Fundação Multi-Cargo (Cargos e Agentes) ───────────────────
   /job-roles:
@@ -9658,6 +10374,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /job-roles/{id}:
     parameters:
@@ -9676,6 +10394,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '404':
           description: Cargo não encontrado
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /job-roles/{id}/agents:
     parameters:
@@ -9694,6 +10414,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '404':
           description: Cargo não encontrado
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /job-roles/assignments/matrix:
     get:
@@ -9707,6 +10429,7 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /job-roles/assignments:
     post:
@@ -9737,6 +10460,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           description: Cargo ou usuário não encontrado nesta organização
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /job-roles/assignments/{userId}/{jobRoleId}:
     parameters:
@@ -9761,6 +10485,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           description: Vínculo de cargo não encontrado nesta organização
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /agents:
     get:
@@ -9781,6 +10506,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agents/{id}:
     parameters:
@@ -9799,6 +10526,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '404':
           description: Agente não encontrado
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agents/{id}/capabilities:
     parameters:
@@ -9817,6 +10546,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '404':
           description: Agente não encontrado
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /job-roles/{id}/capabilities:
     parameters:
@@ -9835,6 +10566,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '404':
           description: Cargo não encontrado
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ─────────────────── Capability & Permission Engine (PROMPT 3) ───────────────────
   /capabilities:
@@ -9852,6 +10585,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /capabilities/check:
     post:
@@ -9880,6 +10615,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ─────────────────── Agent Runtime Genérico (PROMPT 4) ───────────────────
   /agents/{agentCode}/run:
@@ -9921,6 +10658,7 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           description: Execução negada pelo Capability & Permission Engine
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /capabilities/{code}:
     parameters:
@@ -9939,6 +10677,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '404':
           description: Capability não encontrada
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /role-supervisor/run:
     post:
@@ -9976,6 +10716,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           description: Ator sem JobRole primário ativo, ou sem RoleSupervisorProfile para o cargo (`NO_JOB_ROLE`/`NO_SUPERVISOR_PROFILE`)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /workspace/me:
     get:
@@ -9994,6 +10736,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /access-requests:
     post:
@@ -10033,6 +10777,7 @@ paths:
           description: Cargo do ator não pode solicitar acesso cruzado (`agent.request_cross_role` não concedido/negado)
         '409':
           description: Ator sem JobRole primário ativo (`NO_JOB_ROLE`)
+        '401': { $ref: '#/components/responses/Unauthorized' }
     get:
       tags: [Cargos e Agentes]
       summary: Lista os AccessRequest abertos pelo próprio ator autenticado (qualquer status), mais recentes primeiro
@@ -10042,6 +10787,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /access-requests/pending-approvals:
     get:
@@ -10056,6 +10803,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /access-requests/{id}/approve:
     parameters:
@@ -10091,6 +10840,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Pedido já decidido (não está mais `PENDING`)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /access-requests/{id}/deny:
     parameters:
@@ -10118,6 +10869,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Pedido já decidido (não está mais `PENDING`)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /access-requests/{id}/cancel:
     parameters:
@@ -10140,6 +10893,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Pedido já decidido (não está mais `PENDING`)
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /access-requests/grants/{grantId}/revoke:
     parameters:
@@ -10171,6 +10925,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Grant já revogado ou já expirado
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent-bus:
     post:
@@ -10240,6 +10996,8 @@ paths:
           description: fromAgent/toAgent/fromRole/toRole/requestedCapability/parentHandoffId desconhecido ou inativo
         '409':
           description: Loop detectado, maxDepth/maxSteps excedido, ou parentHandoffId de outra missão
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     get:
       tags: [Cargos e Agentes]
       summary: Lista os handoffs de uma missão (`missionId` na query), em ordem de criação
@@ -10254,6 +11012,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent-bus/pending:
     get:
@@ -10267,6 +11028,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent-bus/{id}:
     parameters:
@@ -10285,6 +11048,8 @@ paths:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent-bus/{id}/accept:
     parameters:
@@ -10313,6 +11078,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Handoff expirado, ou em status que não pode ser aceito
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /agent-bus/{id}/complete:
     parameters:
@@ -10348,6 +11114,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Handoff em status que não pode ser concluído
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent-bus/{id}/fail:
     parameters:
@@ -10383,6 +11151,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Handoff já em outro status terminal
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent-bus/{id}/cancel:
     parameters:
@@ -10407,6 +11177,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Handoff já aceito (não pode mais ser cancelado)
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /memory/candidates:
     post:
@@ -10476,6 +11247,8 @@ paths:
           description: AgentExecution de origem não encontrada
         '409':
           description: Execução ainda não terminal, ou escopo ROLE sem jobRoleCode na execução
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     get:
       tags: [Cargos e Agentes]
       summary: Lista os LearningCandidate do tenant, mais recentes primeiro (filtro opcional por `status` na query)
@@ -10494,6 +11267,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /memory/candidates/{id}:
     parameters:
@@ -10513,6 +11288,8 @@ paths:
           }
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /memory/candidates/{id}/approve:
     parameters:
@@ -10549,6 +11326,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Candidato já decidido, ou conflito de memória não resolvido (MEMORY_CONFLICT)
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /memory/candidates/{id}/reject:
     parameters:
@@ -10576,6 +11355,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Candidato já decidido
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /memory/agent/{code}:
     parameters:
@@ -10593,6 +11374,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /memory/role/{code}:
     parameters:
@@ -10610,6 +11393,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /memory/organization:
     get:
@@ -10622,6 +11407,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /memory/{scope}/{id}/rollback:
     parameters:
@@ -10658,6 +11445,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Memória já não está APPROVED
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent-builder/proposals:
     post:
@@ -10697,6 +11486,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           description: targetJobRoleCode desconhecido no catálogo de cargos
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     get:
       tags: [Cargos e Agentes]
       summary: Lista as propostas do Agent Builder do tenant, mais recentes primeiro (filtro opcional por `status` na query)
@@ -10715,6 +11506,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent-builder/proposals/{id}:
     parameters:
@@ -10734,6 +11527,8 @@ paths:
           }
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent-builder/proposals/{id}/approve:
     parameters:
@@ -10765,6 +11560,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Proposta sem spec real (GAP_NOT_CONFIRMED) ou já decidida
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent-builder/proposals/{id}/reject:
     parameters:
@@ -10792,6 +11589,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: Proposta sem spec real (GAP_NOT_CONFIRMED) ou já decidida
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   # ───────────────────────────── Bitrix24 ─────────────────────────────
   /bitrix/connections:
@@ -10805,6 +11604,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bitrix/connect:
     post:
       tags: [Bitrix24]
@@ -10822,6 +11623,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /bitrix/connections/{connectionId}/test:
     parameters:
       - name: connectionId
@@ -10839,6 +11641,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /bitrix/disconnect/{connectionId}:
     parameters:
       - name: connectionId
@@ -10856,6 +11660,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /bitrix/connections/{connectionId}/webhook-secret:
     parameters:
       - name: connectionId
@@ -10873,6 +11678,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /bitrix/connections/{connectionId}/inbound-events:
     parameters:
       - name: connectionId
@@ -10895,6 +11702,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /bitrix/leads:
     get:
       tags: [Bitrix24]
@@ -10906,6 +11714,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/leads/import:
     post:
       tags: [Bitrix24]
@@ -10923,6 +11734,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /bitrix/deals:
     get:
       tags: [Bitrix24]
@@ -10934,6 +11746,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/deals/import:
     post:
       tags: [Bitrix24]
@@ -10951,6 +11766,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /bitrix/deal-pipelines:
     get:
       tags: [Bitrix24]
@@ -10962,6 +11778,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/deal-stages:
     get:
       tags: [Bitrix24]
@@ -10973,6 +11792,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/lead-statuses:
     get:
       tags: [Bitrix24]
@@ -10984,6 +11806,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/users:
     get:
       tags: [Bitrix24]
@@ -10995,6 +11820,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/fields:
     get:
       tags: [Bitrix24]
@@ -11006,6 +11834,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/daily-plan:
     get:
       tags: [Bitrix24]
@@ -11024,6 +11855,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bitrix/daily-plan/sync:
     post:
       tags: [Bitrix24]
@@ -11042,6 +11875,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bitrix/daily-plan/complete:
     post:
       tags: [Bitrix24]
@@ -11064,6 +11899,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bitrix/daily-plan/note:
     post:
       tags: [Bitrix24]
@@ -11093,6 +11930,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bitrix/daily-plan/notes:
     get:
       tags: [Bitrix24]
@@ -11104,11 +11943,11 @@ paths:
         - name: itemType
           in: query
           required: true
-          schema: { type: string }
+          schema: { type: string, minLength: 1 }
         - name: itemId
           in: query
           required: true
-          schema: { type: string }
+          schema: { type: string, minLength: 1 }
         - name: entityType
           in: query
           required: false
@@ -11125,6 +11964,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bitrix/daily-plan/activity:
     post:
       tags: [Bitrix24]
@@ -11152,6 +11993,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bitrix/daily-plan/closing/pending:
     get:
       tags: [Bitrix24]
@@ -11166,6 +12009,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bitrix/daily-plan/closing:
     post:
       tags: [Bitrix24]
@@ -11191,6 +12036,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bitrix/hub-tasks:
     get:
       tags: [Bitrix24]
@@ -11206,6 +12053,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Bitrix24]
       summary: Cria uma nova tarefa real no Bitrix24 (`tasks.task.add`) delegada a um colega.
@@ -11227,6 +12076,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bitrix/hub-tasks/{id}/toggle:
     parameters:
       - name: id
@@ -11255,6 +12106,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bitrix/leads/{leadId}/comment:
     parameters:
       - name: leadId
@@ -11277,6 +12130,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /bitrix/leads/{leadId}/export:
     parameters:
       - name: leadId
@@ -11305,6 +12159,9 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/leads/export-batch:
     post:
       tags: [Bitrix24]
@@ -11336,6 +12193,8 @@ paths:
                       skippedCount: { type: integer }
                       total: { type: integer }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/sync-rules:
     get:
       tags: [Bitrix24]
@@ -11347,6 +12206,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
     post:
       tags: [Bitrix24]
       summary: >-
@@ -11365,6 +12227,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /bitrix/sync-rules/{id}:
     parameters:
       - $ref: '#/components/parameters/IdParam'
@@ -11384,12 +12247,15 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     delete:
       tags: [Bitrix24]
       summary: Remove uma regra de sincronização (somente ADMIN/GESTOR)
       responses:
         '204': { description: Removida }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /bitrix/sync-logs:
     get:
       tags: [Bitrix24]
@@ -11409,6 +12275,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bitrix/extractions:
     get:
       tags: [Bitrix24]
@@ -11423,6 +12291,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [Bitrix24]
       summary: Inicia uma nova extração histórica do Bitrix24 (somente ADMIN/GESTOR)
@@ -11439,6 +12308,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /bitrix/extractions/{id}:
     parameters:
       - $ref: '#/components/parameters/IdParam'
@@ -11453,12 +12323,16 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Bitrix24]
       summary: Remove o registro de uma extração (somente ADMIN/GESTOR)
       responses:
         '204': { description: Removida }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /bitrix/extractions/{id}/cancel:
     parameters:
       - $ref: '#/components/parameters/IdParam'
@@ -11473,6 +12347,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /bitrix/extractions/{id}/retry:
     parameters:
       - $ref: '#/components/parameters/IdParam'
@@ -11487,6 +12363,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /bitrix/extractions/reconcile-stuck:
     post:
       tags: [Bitrix24]
@@ -11499,6 +12377,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /bitrix/extractions/{id}/download:
     parameters:
       - $ref: '#/components/parameters/IdParam'
@@ -11512,6 +12391,8 @@ paths:
             application/octet-stream:
               schema: { type: string, format: binary }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   # ───────────────────────────── 3CX ─────────────────────────────
   /integrations/3cx/connections:
@@ -11525,6 +12406,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /integrations/3cx/connect:
     post:
       tags: [3CX]
@@ -11542,6 +12425,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/3cx/connections/{connectionId}/test:
     parameters:
       - name: connectionId
@@ -11559,6 +12443,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /integrations/3cx/disconnect/{connectionId}:
     parameters:
       - name: connectionId
@@ -11576,6 +12462,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/3cx/call:
     post:
       tags: [3CX]
@@ -11593,6 +12480,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ───────────────────────────── Copiloto IA ─────────────────────────────
   # Assistente de reunião com captura de áudio, transcrição (Whisper), extração de insights/
@@ -11626,6 +12514,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     get:
       tags: [Copiloto IA]
       summary: Lista conversas do tenant, filtráveis por status/lead/empresa/contato
@@ -11646,6 +12536,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/conversations/{id}:
     parameters:
@@ -11661,6 +12553,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/conversations/{id}/start:
     parameters:
@@ -11676,6 +12570,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/conversations/{id}/stop:
     parameters:
@@ -11691,6 +12587,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/conversations/{id}/ready:
     parameters:
@@ -11706,6 +12604,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/conversations/{id}/fail:
     parameters:
@@ -11721,6 +12621,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/conversations/{id}/cancel:
     parameters:
@@ -11736,6 +12638,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/conversations/{id}/consent:
     parameters:
@@ -11767,6 +12671,8 @@ paths:
           }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/conversations/{id}/audio/upload-url:
     parameters:
@@ -11788,6 +12694,9 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /copiloto-ia/conversations/{id}/audio/complete:
     parameters:
@@ -11818,6 +12727,8 @@ paths:
           }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/conversations/{id}/transcript-segments:
     parameters:
@@ -11853,6 +12764,8 @@ paths:
           }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/conversations/{id}/insights:
     parameters:
@@ -11883,6 +12796,8 @@ paths:
           }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     get:
       tags: [Copiloto IA]
       summary: Lista os insights extraídos desta conversa
@@ -11894,6 +12809,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/conversations/{id}/crm-field-suggestions:
     parameters:
@@ -11924,6 +12841,8 @@ paths:
           }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/crm-field-suggestions/{id}/approve:
     parameters:
@@ -11939,6 +12858,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/crm-field-suggestions/{id}/reject:
     parameters:
@@ -11954,6 +12875,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/leads/lookup:
     get:
@@ -11968,6 +12891,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /copiloto-ia/leads/search:
     get:
@@ -11993,6 +12919,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/leads/{leadId}/deal-health:
     parameters:
@@ -12010,6 +12938,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Copiloto IA]
       summary: Registra um novo snapshot de Deal Health Score do lead
@@ -12031,6 +12961,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ─── Onda 6 — Coaching + Handoff ────────────────────────────────────
   /copiloto-ia/conversations/{id}/coaching:
@@ -12049,6 +12981,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/conversations/{id}/handoff:
     parameters:
@@ -12068,6 +13002,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ─── Onda 4 — mapeamento de campo Bitrix + writeback (ADMIN/GESTOR) ───
   /copiloto-ia/bitrix-field-mappings:
@@ -12082,6 +13018,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [Copiloto IA]
       summary: Cria/atualiza um mapeamento de campo (upsert) — auditado explicitamente
@@ -12105,6 +13042,7 @@ paths:
           }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /copiloto-ia/bitrix-field-mappings/{id}:
     parameters:
@@ -12116,6 +13054,7 @@ paths:
         '204': { description: Removido }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /copiloto-ia/crm-field-suggestions/{id}/writeback:
     parameters:
@@ -12134,6 +13073,7 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /copiloto-ia/leads/{leadId}/whatsapp-response-time:
     parameters:
@@ -12154,6 +13094,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /copiloto-ia/leads/{leadId}/next-best-action:
     parameters:
@@ -12174,6 +13116,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   # ───────────────────────────── Webhooks (corpo cru) ─────────────────────────────
   # Montados em server.ts ANTES do express.json() global — corpo não é JSON parseado pelo
@@ -12236,6 +13180,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /integrations/slack/connect:
     post:
       tags: [Slack]
@@ -12253,6 +13199,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/slack/disconnect/{connectionId}:
     parameters:
       - name: connectionId
@@ -12270,6 +13217,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/slack/connections/{connectionId}/test:
     parameters:
       - name: connectionId
@@ -12287,6 +13235,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/slack/connections/{connectionId}/message:
     parameters:
       - name: connectionId
@@ -12313,6 +13262,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /integrations/stripe/connections:
     get:
@@ -12325,6 +13275,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /integrations/stripe/connect:
     post:
       tags: [Stripe]
@@ -12342,6 +13294,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/stripe/disconnect/{connectionId}:
     parameters:
       - name: connectionId
@@ -12359,6 +13312,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/stripe/connections/{connectionId}/test:
     parameters:
       - name: connectionId
@@ -12376,6 +13330,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /integrations/stripe/connections/{connectionId}/webhook-secret:
     parameters:
       - name: connectionId
@@ -12406,6 +13362,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /integrations/stripe/connections/{connectionId}/charges:
     parameters:
       - name: connectionId
@@ -12428,6 +13386,9 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /integrations/stripe/connections/{connectionId}/charges/{paymentId}:
     parameters:
       - name: connectionId
@@ -12450,6 +13411,8 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Cobrança não encontrada }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /integrations/omie/connections:
     get:
@@ -12462,6 +13425,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /integrations/omie/connect:
     post:
       tags: [Omie]
@@ -12479,6 +13444,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/omie/disconnect/{connectionId}:
     parameters:
       - name: connectionId
@@ -12496,6 +13462,7 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/omie/connections/{connectionId}/test:
     parameters:
       - name: connectionId
@@ -12513,6 +13480,8 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /integrations/omie/connections/{connectionId}/customers:
     parameters:
       - name: connectionId
@@ -12535,6 +13504,9 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /webhooks/voice-result:
     post:
@@ -12674,6 +13646,7 @@ paths:
           description: Processado
         '401':
           description: Segredo da conexão inválido ou conexão não encontrada
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /integrations/chatwoot/webhook:
     post:
@@ -12742,6 +13715,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /leads/enrich-batch:
     post:
@@ -12763,6 +13739,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /prospecting/ocr:
     post:
@@ -12780,6 +13758,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /prospecting/cold-email:
     post:
@@ -12797,6 +13778,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /intelligence/agents/sdr/status/{sessionId}:
     parameters:
@@ -12837,6 +13821,8 @@ paths:
                 properties:
                   status: { type: string, enum: [pending] }
                   sessionId: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/report/latest:
     get:
@@ -12849,6 +13835,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/report/daily-summaries:
     get:
@@ -12864,6 +13852,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/win-loss-analysis:
     post:
@@ -12874,12 +13864,20 @@ paths:
           application/json:
             schema: { type: object }
       responses:
-        '202':
-          {
-            description: Análise enfileirada,
-            content:
-              { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
-          }
+        '200':
+          description: >-
+            Análise concluída de forma síncrona e persistida como `Report`. Sem o envelope
+            padrão; `leadsAnalyzed` ausente quando não há leads fechados nos últimos 7 dias.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [analysis]
+                properties:
+                  analysis: { type: string }
+                  leadsAnalyzed: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /intelligence/win-loss-analysis/latest:
     get:
@@ -12895,6 +13893,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /notifications/stream:
     get:
@@ -12909,6 +13909,8 @@ paths:
           content:
             text/event-stream:
               schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /events:
     get:
@@ -12923,6 +13925,8 @@ paths:
           content:
             text/event-stream:
               schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /automations/stagnation-scan:
     post:
@@ -12931,13 +13935,14 @@ paths:
         Dispara manualmente a varredura de leads estagnados/frios (mesma lógica do cron diário) —
         somente ADMIN, varredura cross-tenant administrativa
       responses:
-        '202':
+        '200':
           {
-            description: Varredura iniciada,
+            description: Varredura concluída (síncrona) — resultado em `data`,
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /whatsapp/conversations:
     get:
@@ -12950,6 +13955,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /whatsapp/signals:
     get:
@@ -12962,6 +13969,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /google/disconnect:
     post:
@@ -12976,6 +13986,8 @@ paths:
                 type: object
                 properties:
                   success: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /google/calendar/upcoming:
     get:
@@ -12988,6 +14000,9 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
 components:
   securitySchemes:
@@ -13076,13 +14091,41 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     Unauthorized:
-      description: Não autenticado ou sessão inválida
+      description: >-
+        Não autenticado ou sessão inválida — emitido por `authenticateToken` em toda rota
+        protegida (cookie de sessão ausente/expirado/inválido)
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     Forbidden:
-      description: Papel do usuário não tem permissão suficiente
+      description: >-
+        Acesso negado — papel sem permissão suficiente, conta temporariamente bloqueada ou
+        usuário sem organização vinculada (`authenticateToken`/`requireTenant`/`requireRole`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    AuthBadRequest:
+      description: >-
+        Corpo inválido em rota do Better Auth (`/auth/*`) — envelope próprio da lib,
+        `{ message, code }`, sem `success`/`error`
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              message: { type: string }
+              code: { type: string }
+    Conflict:
+      description: Conflito com o estado atual do recurso (duplicidade ou transição inválida)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailable:
+      description: Dependência indisponível ou funcionalidade não configurada no ambiente
       content:
         application/json:
           schema:
@@ -14394,7 +15437,7 @@ components:
         concreto depende do `{pillar}` do path. No GET é o conjunto completo
         (defaults + persistido, `mergePillarValues`, `pillarSettings.ts` linhas
         197–203). No PUT é um patch parcial.
-      oneOf:
+      anyOf:
         - $ref: '#/components/schemas/PillarHubValues'
         - $ref: '#/components/schemas/PillarMarketValues'
         - $ref: '#/components/schemas/PillarSalesValues'
@@ -14443,6 +15486,7 @@ components:
         Corpo do PUT. Origem: leitura de `(req.body as { values?: unknown })?.values`
         em `pillarSettings.routes.ts` (linhas 66–71) e validação em
         `validatePillarPatch` (`pillarSettings.ts`, linhas 136–195).
+      required: [values]
       properties:
         values:
           $ref: '#/components/schemas/PillarSettingsValues'
