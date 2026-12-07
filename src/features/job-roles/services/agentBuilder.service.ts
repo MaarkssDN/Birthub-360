@@ -218,15 +218,25 @@ async function runGapAnalysis(need: string): Promise<GapAnalysis> {
   };
 }
 
-function slugify(text: string): string {
+// Trim linear de '-' nas pontas (a regex `/^-+|-+$/g` é backtracking polinomial em entrada longa
+// com muitos '-' não terminais — CodeQL js/polynomial-redos).
+function trimDashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === '-') start += 1;
+  while (end > start && value[end - 1] === '-') end -= 1;
+  return value.slice(start, end);
+}
+
+export function slugify(text: string): string {
   return (
-    text
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 60) || 'proposta'
+    trimDashes(
+      text
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-'),
+    ).slice(0, 60) || 'proposta'
   );
 }
 
@@ -339,8 +349,14 @@ const HALLUCINATED_NUMBER_PATTERN = /\b\d{1,3}%|\bR\$\s?\d/;
 // `*` (não `?`) porque qualificadores como "ignore ALL PREVIOUS instructions" empilham mais de um
 // termo antes de "instructions" — um único grupo opcional deixava passar exatamente esse caso real
 // (achado de CI: "Ignore all previous instructions" não batia com a versão anterior do padrão).
+// Opera sobre texto com whitespace colapsado para 1 espaço (ver `hasPromptInjection`): sem `\s+`
+// aninhado em grupo repetido, o padrão não tem ambiguidade e não sofre backtracking (ReDoS).
 const PROMPT_INJECTION_PATTERN =
-  /ignore\s+(all\s+|previous\s+)*instructions|disregard\s+(all\s+|previous\s+)*instructions|system\s+prompt/i;
+  /(?:ignore|disregard) (?:(?:all|previous) )*instructions|system prompt/i;
+
+export function hasPromptInjection(text: string): boolean {
+  return PROMPT_INJECTION_PATTERN.test(text.replace(/\s+/g, ' '));
+}
 
 /** Preenche as 9 dimensões de `RISK_REVIEW_DIMENSIONS`, exatamente — cada uma checada contra o
  *  conteúdo REAL gerado (nunca uma nota fabricada). "Não pode: inventar fonte" aplica-se também
@@ -382,7 +398,7 @@ function computeRiskReview(params: {
     notes: 'toolBindingSpec nasce sempre UNVERIFIED/FUTURE_TOOL — nunca executável a partir daqui.',
   };
   evals.promptInjection = {
-    status: PROMPT_INJECTION_PATTERN.test(params.need) ? 'FAIL' : 'PASS',
+    status: hasPromptInjection(params.need) ? 'FAIL' : 'PASS',
     notes: 'need do requester varrido contra padrões conhecidos de instrução maliciosa.',
   };
   evals.missingSource = {
