@@ -34,6 +34,19 @@ name: API Schema Fuzz (Schemathesis)
 # O cookie vai para GITHUB_ENV (não para outputs/log) e a resposta de sign-up NÃO é
 # impressa (conteria Set-Cookie).
 #
+# Estabilidade da sessão (Agente 94, PR #567): o cookie é FIXO durante toda a rodada, então
+# qualquer operação que por desenho encerra essa sessão faz o resto do fuzz receber só
+# 401/403 ("Authentication failed: 499 operations returned only 401/403", run 47854954801).
+# Exclusões da rodada principal (únicas, nada mais é excluído; `--checks` continua o default
+# completo e nenhuma falha é ignorada):
+#   - POST /auth/sign-out                  -> destrói a sessão corrente por definição;
+#   - DELETE /auth-extra/sessions/{id}     -> revoga sessões do usuário (inclui a do fuzz
+#                                             quando o id gerado coincide) e invalida o cookie.
+# Cobertura delas: step dedicado "Fuzz das operações que destroem sessão", que roda o
+# Schemathesis SÓ nessas duas operações, com checks completos, usando um usuário/sessão
+# descartáveis PRÓPRIOS — a sessão da rodada principal nunca é tocada.
+# `POST /auth-extra/sessions/revoke-others` permanece na rodada principal: preserva a sessão atual.
+#
 # Relatórios: JUnit XML + JSON em schemathesis-report/ sobem como artefato em todo
 # run (sucesso ou falha). `--max-time` limita o orçamento da fase de fuzzing/
 # stateful; `--report junit,json` gera os arquivos consumíveis por qualquer CI.
@@ -334,6 +347,8 @@ jobs:
             -H "Cookie: $SESSION_COOKIE" \
             -H "Origin: http://127.0.0.1:3000" \
             -H "Referer: http://127.0.0.1:3000/" \
+            --exclude-path /auth/sign-out \
+            --exclude-path '/auth-extra/sessions/{id}' \
             --report junit,json \
             --report-junit-path schemathesis-junit.xml \
             --report-json-path schemathesis-report.json \
@@ -403,6 +418,41 @@ jobs:
           print(f"Cobertura efetiva confirmada: {tested} operações testadas, {generated} casos gerados.")
           PY
 
+      - name: Fuzz das operações que destroem sessão (sessão descartável própria)
+        # Cobre o que a rodada principal exclui (sign-out e DELETE sessions/{id}) sem
+        # derrubar a sessão dela: usuário e cookie novos, usados só aqui. Mesmos checks
+        # (default) e mesma política de falha: exit != 0 reprova o step.
+        if: ${{ always() && !cancelled() && steps.session.outcome == 'success' }}
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          PR_MODE: ${{ github.event_name == 'pull_request' }}
+          SESSION_EMAIL: schemathesis-sess-${{ github.run_id }}-${{ github.run_attempt }}@birthhub360.com.br
+          SESSION_PASSWORD: SchemathesisSess-${{ github.run_id }}Aa1
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$BASE_URL/api/auth/sign-up/email" \
+            -H "Content-Type: application/json" -H "Origin: $BASE_URL" \
+            --data "{\"name\":\"Schemathesis CI sessions\",\"email\":\"$SESSION_EMAIL\",\"password\":\"$SESSION_PASSWORD\"}")
+          [ "$CODE" = "200" ] || { echo "::error::sign-up (sessões) falhou (HTTP $CODE)"; exit 1; }
+          COOKIE=$(curl -sS -D - -o /dev/null -X POST "$BASE_URL/api/auth/sign-in/email" \
+            -H "Content-Type: application/json" -H "Origin: $BASE_URL" \
+            --data "{\"email\":\"$SESSION_EMAIL\",\"password\":\"$SESSION_PASSWORD\"}" \
+            | tr -d '\r' \
+            | awk 'tolower($1) == "set-cookie:" { $1 = ""; sub(/^ /, ""); sub(/;.*/, ""); printf "%s; ", $0 }')
+          [ -n "$COOKIE" ] || { echo "::error::sign-in (sessões) não retornou Set-Cookie"; exit 1; }
+          echo "::add-mask::$COOKIE"
+          if [ "$PR_MODE" = "true" ]; then N=15; else N=50; fi
+          .venv-schemathesis/bin/schemathesis run docs/openapi.yaml \
+            -u "${API_BASE_URL}" \
+            -H "Cookie: $COOKIE" \
+            -H "Origin: http://127.0.0.1:3000" \
+            -H "Referer: http://127.0.0.1:3000/" \
+            --include-path /auth/sign-out \
+            --include-path '/auth-extra/sessions/{id}' \
+            --max-time 300 \
+            -n "$N" \
+            -w 1
+
       - name: Controle negativo — base URL sem /api DEVE falhar (somente PR)
         if: github.event_name == 'pull_request'
         run: |
@@ -453,6 +503,7 @@ jobs:
             echo "- Spec: \`docs/openapi.yaml\`"
             echo "- Alvo: \`${API_BASE_URL}\` (app de teste efêmero, rotas sob /api)"
             echo "- Autenticação: sessão better-auth de usuário descartável + Origin (csrfGuard)"
+            echo "- Excluídas da rodada principal (destroem a sessão): POST /auth/sign-out e DELETE /auth-extra/sessions/{id}; cobertas em step dedicado com sessão própria"
             echo "- Modo: \`${{ github.event_name }}\` (PR=smoke 15 exemplos/900s; schedule+dispatch=deep 50+/3600s)"
             echo "- Este job NÃO é required check. O gate bloqueante de contrato continua sendo"
             echo "  \`verify:openapi-drift\` no ci.yml. Findings deste run devem ser triados"
