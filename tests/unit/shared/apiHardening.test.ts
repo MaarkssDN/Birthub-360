@@ -65,6 +65,18 @@ describe('API Hardening & Defensive Middlewares (Fase 2.3)', () => {
       expect((Object.prototype as any).polluted).toBeUndefined();
     });
 
+    it('materializa chaves normais como propriedades próprias e preserva arrays/aninhados', () => {
+      const clean = sanitizeValue({ a: 1, list: [{ b: 'x\0y' }], nested: { c: null } });
+      expect(clean).toEqual({ a: 1, list: [{ b: 'xy' }], nested: { c: null } });
+    });
+
+    it('drops forbidden keys at any depth (incl. arrays) without touching Object.prototype', () => {
+      const clean = sanitizeValue(JSON.parse('{"list":[{"__proto__":{"x":1},"prototype":2,"ok":true}]}')) as any;
+      expect(clean).toEqual({ list: [{ ok: true }] });
+      expect(Object.getPrototypeOf(clean.list[0])).toBe(Object.prototype);
+      expect(({} as any).x).toBeUndefined();
+    });
+
     it('strips null-byte characters from string inputs', () => {
       const malicious = 'filename\0.jpg';
       const clean = sanitizeValue(malicious);
@@ -85,6 +97,21 @@ describe('API Hardening & Defensive Middlewares (Fase 2.3)', () => {
       expect(req.body.title).toBe('ValidTitle');
       expect(req.query.search).toBe('queryattack');
       expect(req.params.id).toBe('clean-id');
+    });
+
+    it('defaults req.body to {} when undefined (Express 5)', () => {
+      const req: any = { body: undefined, query: {}, params: {} };
+      sanitizeRequest(req, {} as any, vi.fn());
+      expect(req.body).toEqual({});
+    });
+
+    it('sanitiza req.query in-place removendo chaves proibidas', () => {
+      const query = JSON.parse('{"q":"a\\u0000b","__proto__":{"p":1},"constructor":"x"}');
+      const req: any = { body: {}, query, params: {} };
+      sanitizeRequest(req, {} as any, vi.fn());
+      expect(req.query).toBe(query);
+      expect(Object.keys(req.query)).toEqual(['q']);
+      expect(req.query.q).toBe('ab');
     });
   });
 

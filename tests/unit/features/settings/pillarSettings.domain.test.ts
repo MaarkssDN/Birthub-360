@@ -60,4 +60,20 @@ describe('pillarSettings domain', () => {
     ).toEqual({ requireLossReason: false, dedupCnpj: true });
   });
 
+
+  describe('validatePillarPatch — injeção de propriedade', () => {
+    it.each(['__proto__', 'constructor', 'prototype', 'toString', 'hasOwnProperty'])(
+      'rejeita a chave herdada/proibida %s',
+      (key) => {
+        const patch = JSON.parse(`{"${key}": true}`);
+        expect(() => validatePillarPatch('hub', patch)).toThrow(PillarSettingsValidationError);
+      },
+    );
+
+    it('aceita campos conhecidos e devolve só own properties tipadas', () => {
+      const out = validatePillarPatch('hub', { stagnationDays: 30, dedupCnpj: false });
+      expect(out).toEqual({ stagnationDays: 30, dedupCnpj: false });
+      expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    });
+  });
 });

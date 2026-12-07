@@ -151,9 +151,12 @@ export function validatePillarPatch(slug: PillarSlug, patch: unknown): Record<st
     throw new PillarSettingsValidationError('Campo "values" deve ser um objeto.');
   }
   const fields = PILLAR_FIELDS[slug];
-  const sanitized: Record<string, unknown> = {};
+  // Chaves vêm do cliente: só entram no resultado se forem propriedades PRÓPRIAS do catálogo
+  // (bloqueia `__proto__`/`constructor`/`toString`) e o objeto final é montado por fromEntries,
+  // sem escrita dinâmica `obj[chave] = ...` (CodeQL js/remote-property-injection).
+  const sanitizedEntries: Array<[string, unknown]> = [];
   for (const [key, raw] of Object.entries(patch as Record<string, unknown>)) {
-    const spec = fields[key];
+    const spec = Object.hasOwn(fields, key) ? fields[key] : undefined;
     if (!spec) {
       throw new PillarSettingsValidationError(`Campo desconhecido para o pilar "${slug}": ${key}`);
     }
@@ -162,7 +165,7 @@ export function validatePillarPatch(slug: PillarSlug, patch: unknown): Record<st
         if (typeof raw !== 'boolean') {
           throw new PillarSettingsValidationError(`Campo "${key}" deve ser booleano.`);
         }
-        sanitized[key] = raw;
+        sanitizedEntries.push([key, raw]);
         break;
       case 'number': {
         if (typeof raw !== 'number' || !Number.isFinite(raw)) {
@@ -174,14 +177,14 @@ export function validatePillarPatch(slug: PillarSlug, patch: unknown): Record<st
         if (spec.max !== undefined && raw > spec.max) {
           throw new PillarSettingsValidationError(`Campo "${key}" deve ser <= ${spec.max}.`);
         }
-        sanitized[key] = raw;
+        sanitizedEntries.push([key, raw]);
         break;
       }
       case 'string': {
         if (typeof raw !== 'string' || raw.trim().length === 0) {
           throw new PillarSettingsValidationError(`Campo "${key}" deve ser texto não vazio.`);
         }
-        sanitized[key] = raw.trim();
+        sanitizedEntries.push([key, raw.trim()]);
         break;
       }
       case 'enum': {
@@ -190,12 +193,12 @@ export function validatePillarPatch(slug: PillarSlug, patch: unknown): Record<st
             `Campo "${key}" deve ser um de: ${spec.enumValues?.join(', ')}.`,
           );
         }
-        sanitized[key] = raw;
+        sanitizedEntries.push([key, raw]);
         break;
       }
     }
   }
-  return sanitized;
+  return Object.fromEntries(sanitizedEntries);
 }
 
 /** Mescla defaults + valores persistidos (persistidos vencem). */

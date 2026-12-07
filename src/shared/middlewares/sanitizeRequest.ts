@@ -18,14 +18,16 @@ export function sanitizeValue<T>(val: T): T {
   }
 
   if (typeof val === 'object') {
-    const sanitizedObj: Record<string, unknown> = {};
+    // Sem escrita dinâmica `obj[chave] = ...`: as entradas válidas são coletadas e materializadas
+    // por Object.fromEntries (CreateDataProperty — nunca aciona setters nem altera protótipo).
+    const safeEntries: Array<[string, unknown]> = [];
     for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
       if (FORBIDDEN_KEYS.has(k)) {
         continue; // drop malicious prototype pollution attempts
       }
-      sanitizedObj[k] = sanitizeValue(v);
+      safeEntries.push([k, sanitizeValue(v)]);
     }
-    return sanitizedObj as T;
+    return Object.fromEntries(safeEntries) as T;
   }
 
   return val;
@@ -51,9 +53,16 @@ export const sanitizeRequest = (req: Request, _res: Response, next: NextFunction
     const sanitizedQuery = sanitizeValue(req.query) as Record<string, unknown>;
     const queryObj = req.query as Record<string, unknown>;
     for (const key of Object.keys(queryObj)) {
-      delete queryObj[key];
+      Reflect.deleteProperty(queryObj, key);
     }
-    Object.assign(queryObj, sanitizedQuery);
+    for (const [key, value] of Object.entries(sanitizedQuery)) {
+      Reflect.defineProperty(queryObj, key, {
+        configurable: true,
+        enumerable: true,
+        value,
+        writable: true,
+      });
+    }
   }
   if (req.params && typeof req.params === 'object') {
     req.params = sanitizeValue(req.params) as any;
