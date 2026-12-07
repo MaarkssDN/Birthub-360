@@ -139,10 +139,11 @@ class LLMProviderGateway {
     let tokensUsed = Math.ceil((prompt.length + safeSystemInstruction.length) / 4);
     let isFallback = false;
 
-    // systemInstruction pode vir de configuração do agente/operador (inclusive do Playground).
-    // Passa por sanitizeSystemInstruction (controle/unicode invisível/forja de delimitador de papel,
-    // tamanho limitado) antes de chegar a qualquer provedor; o prompt do usuário final segue sempre
-    // no campo `user`/`contents`.
+    // RISCO RESIDUAL (decisão humana pendente): systemInstruction é configuração de operador
+    // (agente de voz/Playground) e fica no canal system. sanitizeSystemInstruction é só higiene —
+    // NÃO isola a instrução, e o CodeQL não a modela como sanitizador; os alertas
+    // js/system-prompt-injection destes sinks não devem ser dados como fechados sem dispensa
+    // justificada na UI do code scanning. O prompt do usuário final segue sempre em `user`/`contents`.
     // The preferred provider gets first attempt. Gemini is always the final fallback and the Set
     // removes the duplicate when Gemini itself is preferred.
     const providerChain: ProviderName[] = [preferredProvider, 'GoogleGemini'];
