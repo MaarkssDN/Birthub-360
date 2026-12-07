@@ -2,6 +2,7 @@
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
@@ -29,6 +30,7 @@ type ResponseSchema = {
 };
 
 const path = '/organization-modules';
+const apiRateLimit = 600;
 const { paths } = parse(readFileSync(new URL('../../../docs/openapi.yaml', import.meta.url), 'utf8'));
 const responses = paths[path].get.responses;
 
@@ -61,7 +63,18 @@ function expectResponseFields(value: unknown, schema: ResponseSchema) {
 
 async function getModules() {
   const app = express();
-  app.use(`/api${path}`, authenticateToken, requireTenant, organizationModulesRoutes);
+  // Match the API's default in-memory limit and run it before authentication, as in production.
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: apiRateLimit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      error: 'Too many requests from this IP, please try again after 15 minutes',
+    },
+  });
+  app.use(`/api${path}`, apiLimiter, authenticateToken, requireTenant, organizationModulesRoutes);
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
@@ -73,9 +86,13 @@ async function getModules() {
   }
 }
 
-function expectDocumentedResponse(response: { status: number; type: string; body: unknown }, status: 200 | 401) {
+function expectDocumentedResponse(
+  response: { status: number; type: string; body: unknown; headers: Record<string, unknown> },
+  status: 200 | 401,
+) {
   expect(response.status).toBe(status);
   expect(response.type).toBe('application/json');
+  expect(response.headers['ratelimit-limit']).toBe(String(apiRateLimit));
   const schema = responses[String(status)].content['application/json'].schema as ResponseSchema;
   expectResponseFields(response.body, schema);
 }
