@@ -1870,7 +1870,10 @@ paths:
       - name: cnpj
         in: path
         required: true
-        schema: { type: string }
+        description: >-
+          CNPJ (numérico ou alfanumérico) sem pontuação; o servidor normaliza e valida contra
+          `CNPJ_CATALOG_PATTERN` (`/^[A-Z0-9]{12}[0-9]{2}$/`)
+        schema: { type: string, pattern: '^[A-Za-z0-9]{12}[0-9]{2}$' }
     get:
       tags: [Market Intelligence]
       summary: Monta o Account 360 (LDR) para um CNPJ — identidade, ICP, account score e next best action
@@ -1893,7 +1896,10 @@ paths:
       - name: cnpj
         in: path
         required: true
-        schema: { type: string }
+        description: >-
+          CNPJ (numérico ou alfanumérico) sem pontuação; o servidor normaliza e valida contra
+          `CNPJ_CATALOG_PATTERN` (`/^[A-Z0-9]{12}[0-9]{2}$/`)
+        schema: { type: string, pattern: '^[A-Za-z0-9]{12}[0-9]{2}$' }
     post:
       tags: [Market Intelligence]
       summary: Aprova com 1 clique uma empresa do catálogo para o Pipeline CRM do tenant (cria Company + Lead)
@@ -5977,7 +5983,8 @@ paths:
         - name: provider
           in: path
           required: true
-          schema: { type: string }
+          description: Chave de `UNIVERSAL_CONNECTOR_DEFINITIONS` (`universalConnectors.catalog.ts`)
+          schema: { type: string, enum: [bitrix24, hubspot, pipedrive, rdstation, omie, microsoft365, google_workspace, unified_imap, whatsapp, telegram, teams, slack, sms, trello, monday, clickup, asana, notion, zoom, calendly, push_wearables] }
       requestBody:
         required: true
         content:
@@ -6000,6 +6007,11 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '422':
+          description: Configuração rejeitada na validação SSRF/credenciais do conector
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   /agent/ecosystem/connectors/{provider}/test:
     post:
@@ -6009,7 +6021,8 @@ paths:
         - name: provider
           in: path
           required: true
-          schema: { type: string }
+          description: Chave de `UNIVERSAL_CONNECTOR_DEFINITIONS` (`universalConnectors.catalog.ts`)
+          schema: { type: string, enum: [bitrix24, hubspot, pipedrive, rdstation, omie, microsoft365, google_workspace, unified_imap, whatsapp, telegram, teams, slack, sms, trello, monday, clickup, asana, notion, zoom, calendly, push_wearables] }
       responses:
         '200':
           description: OK
@@ -6683,9 +6696,10 @@ paths:
           application/json:
             schema:
               type: object
+              minProperties: 1
               properties:
-                title: { type: string, maxLength: 200 }
-                content: { type: string, maxLength: 400000 }
+                title: { type: string, minLength: 1, maxLength: 200 }
+                content: { type: string, minLength: 1, maxLength: 400000 }
       responses:
         '200':
           description: Atualizado
@@ -7727,8 +7741,8 @@ paths:
               type: object
               required: [leadId, sequenceId]
               properties:
-                leadId: { type: string }
-                sequenceId: { type: string }
+                leadId: { type: string, minLength: 1 }
+                sequenceId: { type: string, minLength: 1 }
       responses:
         '201':
           description: Criada
@@ -8126,7 +8140,7 @@ paths:
               type: object
               required: [phone]
               properties:
-                phone: { type: string }
+                phone: { type: string, minLength: 1 }
                 reason: { type: string, maxLength: 500 }
                 leadId: { type: string }
       responses:
@@ -8617,6 +8631,10 @@ paths:
             schema:
               type: object
               description: Formato de `moveCrmRecordSchema` (crm360.schema.ts)
+              required: [stageId]
+              properties:
+                stageId: { type: string, minLength: 1 }
+                expectedCloseDate: { oneOf: [{ type: string, minLength: 1 }, { type: number }] }
       responses:
         '200':
           description: Movido
@@ -8627,6 +8645,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /crm/leads/{id}/convert:
     parameters:
@@ -8831,7 +8850,7 @@ paths:
               required: [connectionId, paymentIntentId]
               properties:
                 connectionId: { type: string }
-                paymentIntentId: { type: string }
+                paymentIntentId: { type: string, minLength: 1 }
       responses:
         '200':
           description: OK
@@ -8902,7 +8921,7 @@ paths:
               type: object
               properties:
                 signerEmail: { type: string, format: email }
-                signerName: { type: string }
+                signerName: { type: string, minLength: 1, maxLength: 200 }
       responses:
         '201':
           description: Solicitação criada e enviada ao provedor (stub)
@@ -9124,17 +9143,17 @@ paths:
               required:
                 [brand, segment, persona, framework, questionCategory, questionText, idealAnswer]
               properties:
-                brand: { type: string, enum: [Birth Hub 360] }
-                segment: { type: string }
-                persona: { type: string }
+                brand: { type: string, enum: [geral] }
+                segment: { type: string, minLength: 1, maxLength: 120 }
+                persona: { type: string, minLength: 1, maxLength: 120 }
                 framework: { type: string, enum: [SPIN, BANT, MEDDPICC, SNAP, CHALLENGER] }
                 questionCategory:
                   {
                     type: string,
                     enum: ['Situação', 'Problema', 'Implicação/Custo', 'Necessidade/ROI'],
                   }
-                questionText: { type: string }
-                idealAnswer: { type: string }
+                questionText: { type: string, minLength: 1, maxLength: 2000 }
+                idealAnswer: { type: string, minLength: 1, maxLength: 2000 }
       responses:
         '201':
           description: Criado
@@ -9152,6 +9171,23 @@ paths:
     put:
       tags: [Playbook]
       summary: Atualiza parcialmente uma pergunta de qualificação
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Subconjunto dos campos de criação (`qualificationMatrixItemSchema.partial()`)
+              properties:
+                brand: { type: string, enum: [geral] }
+                segment: { type: string, minLength: 1, maxLength: 120 }
+                persona: { type: string, minLength: 1, maxLength: 120 }
+                framework: { type: string, enum: [SPIN, BANT, MEDDPICC, SNAP, CHALLENGER] }
+                questionCategory:
+                  type: string
+                  enum: ['Situação', 'Problema', 'Implicação/Custo', 'Necessidade/ROI']
+                questionText: { type: string, minLength: 1, maxLength: 2000 }
+                idealAnswer: { type: string, minLength: 1, maxLength: 2000 }
       responses:
         '200':
           description: Atualizado
@@ -9207,13 +9243,13 @@ paths:
                   keyDifferentiator,
                 ]
               properties:
-                brand: { type: string, enum: [Birth Hub 360] }
-                segment: { type: string }
-                persona: { type: string }
-                objectionTitle: { type: string }
-                objectionText: { type: string }
-                responseScript: { type: string }
-                keyDifferentiator: { type: string }
+                brand: { type: string, enum: [geral] }
+                segment: { type: string, minLength: 1, maxLength: 120 }
+                persona: { type: string, minLength: 1, maxLength: 120 }
+                objectionTitle: { type: string, minLength: 1, maxLength: 180 }
+                objectionText: { type: string, minLength: 1, maxLength: 2000 }
+                responseScript: { type: string, minLength: 1, maxLength: 2000 }
+                keyDifferentiator: { type: string, minLength: 1, maxLength: 2000 }
       responses:
         '201':
           description: Criado
@@ -9339,6 +9375,21 @@ paths:
     put:
       tags: [Playbook]
       summary: Atualiza parcialmente uma objeção
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Subconjunto dos campos de criação (`objectionMatrixItemSchema.partial()`)
+              properties:
+                brand: { type: string, enum: [geral] }
+                segment: { type: string, minLength: 1, maxLength: 120 }
+                persona: { type: string, minLength: 1, maxLength: 120 }
+                objectionTitle: { type: string, minLength: 1, maxLength: 180 }
+                objectionText: { type: string, minLength: 1, maxLength: 2000 }
+                responseScript: { type: string, minLength: 1, maxLength: 2000 }
+                keyDifferentiator: { type: string, minLength: 1, maxLength: 2000 }
       responses:
         '200':
           description: Atualizado
@@ -10826,7 +10877,7 @@ paths:
             schema:
               type: object
               properties:
-                notes: { type: string }
+                notes: { type: string, maxLength: 2000 }
                 expiresInHours: { type: integer, minimum: 1, maximum: 168 }
       responses:
         '200':
@@ -10856,7 +10907,7 @@ paths:
         required: false
         content:
           application/json:
-            schema: { type: object, properties: { notes: { type: string } } }
+            schema: { type: object, properties: { notes: { type: string, maxLength: 2000 } } }
       responses:
         '200':
           description: AccessRequest negado — ver `data.accessRequest`
@@ -10911,7 +10962,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+            schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 1, maxLength: 2000 } } }
       responses:
         '200':
           {
@@ -11005,7 +11056,7 @@ paths:
         - name: missionId
           in: query
           required: true
-          schema: { type: string }
+          schema: { type: string, minLength: 1 }
       responses:
         '200':
           description: Handoffs da missão — ver `data.handoffs`
@@ -11137,7 +11188,7 @@ paths:
               type: object
               required: [errorMessage]
               properties:
-                errorMessage: { type: string }
+                errorMessage: { type: string, minLength: 1, maxLength: 2000 }
                 outcome: { type: string, enum: [FAILED, DENIED] }
       responses:
         '200':
@@ -11312,8 +11363,8 @@ paths:
             schema:
               type: object
               properties:
-                notes: { type: string }
-                supersedesMemoryId: { type: string }
+                notes: { type: string, maxLength: 2000 }
+                supersedesMemoryId: { type: string, minLength: 1 }
       responses:
         '200':
           description: LearningCandidate aprovado — ver `data.candidate`
@@ -11342,7 +11393,7 @@ paths:
         required: false
         content:
           application/json:
-            schema: { type: object, properties: { notes: { type: string } } }
+            schema: { type: object, properties: { notes: { type: string, maxLength: 2000 } } }
       responses:
         '200':
           description: LearningCandidate rejeitado — ver `data.candidate`
@@ -11431,7 +11482,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+            schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 1, maxLength: 2000 } } }
       responses:
         '200':
           {
@@ -11547,7 +11598,7 @@ paths:
         required: false
         content:
           application/json:
-            schema: { type: object, properties: { notes: { type: string } } }
+            schema: { type: object, properties: { notes: { type: string, maxLength: 2000 } } }
       responses:
         '200':
           description: Proposta aprovada para desenvolvimento — ver `data.proposal`
@@ -11576,7 +11627,7 @@ paths:
         required: false
         content:
           application/json:
-            schema: { type: object, properties: { notes: { type: string } } }
+            schema: { type: object, properties: { notes: { type: string, maxLength: 2000 } } }
       responses:
         '200':
           description: Proposta rejeitada — ver `data.proposal`
@@ -11943,7 +11994,7 @@ paths:
         - name: itemType
           in: query
           required: true
-          schema: { type: string, minLength: 1 }
+          schema: { type: string, enum: [LOCAL_ACTIVITY, BITRIX_TASK, BITRIX_ACTIVITY, BITRIX_LEAD] }
         - name: itemId
           in: query
           required: true
@@ -12199,6 +12250,12 @@ paths:
     get:
       tags: [Bitrix24]
       summary: Lista as regras de sincronização automática configuradas
+      parameters:
+        - name: connectionId
+          in: query
+          required: true
+          description: Conexão Bitrix24 (portal) cujas regras serão listadas
+          schema: { type: string, minLength: 1 }
       responses:
         '200':
           {
@@ -12384,6 +12441,11 @@ paths:
     get:
       tags: [Bitrix24]
       summary: Baixa o arquivo de uma extração concluída (somente ADMIN/GESTOR)
+      parameters:
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, enum: [csv, xlsx, json] }
       responses:
         '200':
           description: Arquivo da extração
@@ -12393,6 +12455,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ───────────────────────────── 3CX ─────────────────────────────
   /integrations/3cx/connections:
@@ -13398,7 +13461,8 @@ paths:
       - name: paymentId
         in: path
         required: true
-        schema: { type: string }
+        description: PaymentIntent do Stripe (formato `pi_...`)
+        schema: { type: string, pattern: '^pi_.+' }
     get:
       tags: [Stripe]
       summary: Consulta uma cobrança (payment_intent) existente via a conexão Stripe
@@ -14025,7 +14089,7 @@ components:
     AccountIntelligencePage:
       name: page
       in: query
-      schema: { type: integer, minimum: 1, default: 1 }
+      schema: { type: integer, minimum: 1, maximum: 9007199254740991, default: 1 }
     AccountIntelligenceLimit:
       name: limit
       in: query
@@ -14535,7 +14599,7 @@ components:
       type: object
       required: [name, companyId]
       properties:
-        name: { type: string }
+        name: { type: string, minLength: 1 }
         role: { type: string, nullable: true }
         department: { type: string, nullable: true }
         phone: { type: string, nullable: true }
