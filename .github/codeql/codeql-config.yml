@@ -24,6 +24,14 @@ paths-ignore:
   # de SSRF `src/shared/security/urlGuard.ts`, cuja função explícita é validar a URL do usuário
   # contra IPs privados/reservados antes de conectar. Excluído da análise estática para evitar alert SSRF.
   - src/shared/security/urlGuard.ts
+  # Dono: Agente 99 (Vito) / sessão de 2026-12-07 (PR #567); autorizado pelo dono do projeto. Motivo: falso
+  # positivo de js/insufficient-password-hash em `hashKey` de `src/features/api-keys/apiKey.service.ts`.
+  # A API key é um token de 32 bytes aleatórios (`randomBytes`, 256 bits de entropia), não uma senha escolhida
+  # por humano; SHA-256 sem salt é o padrão para lookup determinístico de segredos de alta entropia, e
+  # bcrypt/salt impediria esse lookup. A supressão inline `// codeql[...]` não é lida pelo gate
+  # (scripts/security/check-codeql-sarif.ts), por isso a exclusão é por arquivo. Revisar se o arquivo
+  # passar a hashear qualquer valor de baixa entropia.
+  - src/features/api-keys/apiKey.service.ts
   # Dono: sessão de 2026-09-11. Motivo: `seed_users.ts` é um script de provisionamento manual
   # (nunca importado pela aplicação, nunca executado em produção/CI — roda só localmente, sob
   # comando explícito de um operador). O CodeQL (js/clear-text-logging) sinaliza dois
