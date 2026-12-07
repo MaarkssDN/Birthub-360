@@ -22,7 +22,9 @@ router.get('/auth-url', (req: Request, res: Response, next: NextFunction): void 
     res.json({ success: true, data: { url } });
   } catch (error: any) {
     if (error instanceof GoogleNotConfiguredError) {
-      res.status(503).json({ success: false, error: error.message });
+      // 409 (não 5xx): OAuth do Google não configurado neste ambiente é estado do servidor que
+      // conflita com a ação pedida; documentado em docs/openapi.yaml (Conflict).
+      res.status(409).json({ success: false, error: error.message });
       return;
     }
     next(error);

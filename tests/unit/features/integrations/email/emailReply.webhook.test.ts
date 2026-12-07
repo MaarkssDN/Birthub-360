@@ -127,12 +127,19 @@ afterEach(() => {
 });
 
 describe('POST /api/webhooks/email/webhook', () => {
-  it('responde 503 (fail-closed) quando EMAIL_INBOUND_WEBHOOK_SECRET não está configurado', async () => {
+  it('responde 401 (fail-closed, nunca 5xx) quando EMAIL_INBOUND_WEBHOOK_SECRET não está configurado', async () => {
     mockEnv.EMAIL_INBOUND_WEBHOOK_SECRET = undefined;
 
     const res = await post(inboundPayload());
 
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(401);
+    expect(emailMessageCreate).not.toHaveBeenCalled();
+  });
+
+  it('responde 401 (não 500) quando a requisição chega sem corpo nem Content-Type', async () => {
+    const res = await request(buildApp()).post('/api/webhooks/email/webhook');
+
+    expect(res.status).toBe(401);
     expect(emailMessageCreate).not.toHaveBeenCalled();
   });
 

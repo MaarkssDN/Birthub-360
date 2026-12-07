@@ -1,6 +1,7 @@
 import { getPaidProspectingKey } from '../../../config/prospecting-integrations.js';
 import { fetchWithProviderRetry } from '../../../lib/enrichment/providerFetch.js';
 import { logger } from '../../../lib/logger.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 
 export interface PlaceCandidate {
   tradeName: string;
@@ -40,7 +41,8 @@ export async function searchGooglePlacesCandidates(
 ): Promise<PlaceCandidate[]> {
   const apiKey = getPaidProspectingKey('GOOGLE_MAPS_API_KEY');
   if (!query.trim()) return [];
-  if (!apiKey) throw new Error('Google Places não configurado');
+  // 409 (não 500): chave do provedor ausente é configuração do ambiente, não falha do servidor.
+  if (!apiKey) throw new AppError('Google Places não configurado', 409);
 
   try {
     const res = await fetchWithProviderRetry(

@@ -11,6 +11,7 @@ import {
   type InboundEmailReply,
   isGenuineLeadReply,
 } from '../../../shared/domain/replyTracking.js';
+import { readRawWebhookBody } from '../../../shared/http/rawWebhookBody.js';
 import { prismaOptOutRepository } from '../../../shared/infra/PrismaOptOutRepository.js';
 import {
   claimWebhookDelivery,
@@ -269,12 +270,13 @@ async function handleInboundEmail(req: Request, res: Response): Promise<void> {
     logger.error(
       'Webhook de e-mail de entrada recebido, mas EMAIL_INBOUND_WEBHOOK_SECRET não está configurado.',
     );
-    res.status(503).json({ success: false, error: 'Webhook não configurado.' });
+    // 401 (não 5xx): sem segredo a entrega é não autenticável; a falha de configuração fica no log.
+    res.status(401).json({ success: false, error: 'Assinatura inválida.' });
     return;
   }
 
-  const rawBody = req.body;
-  if (!Buffer.isBuffer(rawBody)) {
+  const rawBody = readRawWebhookBody(req);
+  if (!rawBody) {
     logger.error(
       'Webhook de e-mail de entrada sem corpo bruto — a rota precisa ser montada antes do express.json().',
     );

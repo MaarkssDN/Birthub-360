@@ -90,7 +90,7 @@ describe('GET /api/google/auth-url', () => {
     expect(getGoogleAuthUrlMock).toHaveBeenCalledWith('org-1');
   });
 
-  it('devolve 503 quando o serviço não está configurado (GOOGLE_CLIENT_ID/SECRET ausentes)', async () => {
+  it('devolve 409 (não 5xx) quando o serviço não está configurado (GOOGLE_CLIENT_ID/SECRET ausentes)', async () => {
     getGoogleAuthUrlMock.mockImplementation(() => {
       throw new GoogleNotConfiguredError('GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET ausentes.');
     });
@@ -98,7 +98,7 @@ describe('GET /api/google/auth-url', () => {
 
     const res = await request(app).get('/api/google/auth-url');
 
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(409);
     expect(res.body).toEqual({
       success: false,
       error: 'GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET ausentes.',

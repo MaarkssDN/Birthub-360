@@ -3,6 +3,7 @@ import { toE164BR } from '../../../lib/phone.js';
 import { prisma } from '../../../lib/prisma.js';
 import { enqueueWhatsAppCommand } from '../../../lib/queue/whatsappCommand.queue.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { getWhatsAppStatus } from './whatsapp.service.js';
 import { recordWhatsAppOptIn, revokeWhatsAppOptIn } from './whatsappConsent.service.js';
@@ -10,6 +11,30 @@ import { listConversations } from './whatsappMessage.service.js';
 
 const router = Router();
 const managementRoles = requireRole(['ADMIN', 'GESTOR']);
+
+/**
+ * connect/disconnect dependem do broker (ENABLE_QUEUES + REDIS_URL). Sem ele, o enqueue lança um
+ * Error genérico (src/lib/queue/whatsappCommand.queue.ts, dono: Agente 23) que virava 500 com
+ * stack. Ambiente sem broker é estado de configuração do servidor → 409 explícito, documentado em
+ * docs/openapi.yaml; qualquer outro erro continua propagando para o errorHandler.
+ */
+async function enqueueSessionCommand(
+  type: 'connect' | 'disconnect',
+  organizationId: string,
+  key: string | undefined,
+) {
+  try {
+    return await enqueueWhatsAppCommand({ type, organizationId }, key);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('WhatsApp command broker unavailable')) {
+      throw new AppError(
+        'Fila de comandos do WhatsApp indisponível neste ambiente (ENABLE_QUEUES e REDIS_URL são obrigatórios).',
+        409,
+      );
+    }
+    throw error;
+  }
+}
 // Piso de leitura das conversas/mensagens/sinais/status: conteúdo de WhatsApp é PII de leads
 // (e /status expõe QR da sessão, vetor de sequestro se vazado). VISUALIZADOR não lê
 // (auditoria 2026-11-15, P2-03 — antes esses GETs não tinham requireRole algum).
@@ -87,10 +112,7 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const command = await enqueueWhatsAppCommand(
-        { type: 'connect', organizationId },
-        idempotencyKey(req),
-      );
+      const command = await enqueueSessionCommand('connect', organizationId, idempotencyKey(req));
       res
         .status(202)
         .json({ success: true, message: 'WhatsApp connect command queued.', data: command });
@@ -120,8 +142,9 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const command = await enqueueWhatsAppCommand(
-        { type: 'disconnect', organizationId },
+      const command = await enqueueSessionCommand(
+        'disconnect',
+        organizationId,
         idempotencyKey(req),
       );
       res
