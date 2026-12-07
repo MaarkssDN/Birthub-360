@@ -45,15 +45,15 @@ describe('Antessala — Revenue Command Center: Endpoints de Autenticação e SS
       expect(res.body.error).toContain('Domínio corporativo inválido');
     });
 
-    it('deve retornar 503 transparente quando credenciais do provedor não estiverem ativas no ambiente', async () => {
+    it('deve retornar 409 transparente quando credenciais do provedor não estiverem ativas no ambiente', async () => {
       // Quando GOOGLE_CLIENT_ID e MICROSOFT_CLIENT_ID não estiverem no ambiente local
       const res = await request(app)
         .post('/api/auth/sso-discover')
         .send({ domain: 'empresa.com.br' });
 
-      // Se não configurado, deve retornar 503 com código explícito SSO_NOT_CONFIGURED (sem farsa)
+      // Se não configurado, deve retornar 409 com código explícito SSO_NOT_CONFIGURED (sem farsa)
       // Se configurado, retorna 200
-      if (res.status === 503) {
+      if (res.status === 409) {
         expect(res.body.success).toBe(false);
         expect(res.body.code).toBe('SSO_NOT_CONFIGURED');
         expect(res.body.error).toContain('ainda não foi ativado com credenciais empresariais');
@@ -69,7 +69,7 @@ describe('Antessala — Revenue Command Center: Endpoints de Autenticação e SS
         .post('/api/auth/sso-discover')
         .send({ domain: 'corporativo.onmicrosoft.com' });
 
-      if (res.status === 503) {
+      if (res.status === 409) {
         expect(res.body.provider).toBe('microsoft');
         expect(res.body.providerName).toBe('Microsoft Entra ID');
       } else {

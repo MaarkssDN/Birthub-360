@@ -14,6 +14,38 @@ import { logger } from '../lib/logger.js';
  * identidade do Better Auth). O isolamento de dados de negócio (companies, leads, etc.) continua
  * real: essas rotas passam por authenticateToken, que só concede tenantId real da sessão.
  */
+/** Hostname DNS com ao menos um ponto e TLD alfabético — mesma regra de docs/openapi.yaml. */
+const HOSTNAME_RE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+/** Domínios cujo login corporativo é Microsoft Entra ID (host exato ou subdomínio). */
+const MICROSOFT_SSO_DOMAINS = [
+  'microsoft.com',
+  'onmicrosoft.com',
+  'outlook.com',
+  'live.com',
+  'hotmail.com',
+] as const;
+
+/**
+ * Extrai um hostname puro de "empresa.com.br" ou "user@empresa.com.br". Faz parse com `new URL`
+ * e exige que o host parseado seja idêntico à entrada: qualquer path, query, porta, userinfo ou
+ * barra (ex.: `evil.com/?x=outlook.com`) faz a entrada ser rejeitada (null).
+ */
+function parseCorporateDomain(input: string): string | null {
+  const candidate = input.includes('@') ? input.slice(input.lastIndexOf('@') + 1) : input;
+  if (!HOSTNAME_RE.test(candidate)) return null;
+  try {
+    const { hostname } = new URL(`https://${candidate}`);
+    return hostname === candidate ? hostname : null;
+  } catch {
+    return null;
+  }
+}
+
+function isMicrosoftDomain(host: string): boolean {
+  return MICROSOFT_SSO_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
 export function mountAuthHandler(app: Express): void {
   // Endpoints declarados de SSO Corporativo — audita provedores reais e evita simulação fictícia
   app.get('/api/auth/sso-providers', (_req, res) => {
@@ -47,8 +79,8 @@ export function mountAuthHandler(app: Express): void {
       return;
     }
 
-    const domain = trimmed.includes('@') ? trimmed.split('@')[1] : trimmed;
-    if (!domain?.includes('.') || domain.length < 4) {
+    const domain = parseCorporateDomain(trimmed);
+    if (!domain) {
       res.status(400).json({
         success: false,
         error: 'Domínio corporativo inválido. Formato esperado: suaempresa.com.br.',
@@ -63,19 +95,12 @@ export function mountAuthHandler(app: Express): void {
       process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET,
     );
 
-    const isMicrosoftDomain =
-      domain.endsWith('microsoft.com') ||
-      domain.endsWith('onmicrosoft.com') ||
-      domain.endsWith('outlook.com') ||
-      domain.endsWith('live.com') ||
-      domain.endsWith('hotmail.com');
-
-    const provider = isMicrosoftDomain ? 'microsoft' : 'google';
+    const provider = isMicrosoftDomain(domain) ? 'microsoft' : 'google';
     const isConfigured = provider === 'microsoft' ? microsoftConfigured : googleConfigured;
     const providerName = provider === 'microsoft' ? 'Microsoft Entra ID' : 'Google Workspace';
 
     if (!isConfigured) {
-      res.status(503).json({
+      res.status(409).json({
         success: false,
         code: 'SSO_NOT_CONFIGURED',
         provider,
