@@ -10,6 +10,7 @@ vi.mock('../../../../../shared/security/urlGuard.js', () => ({
   safeFetch: (...args: unknown[]) => safeFetchMock(...args),
 }));
 
+import { logger } from '../../../../../lib/logger.js';
 import { WebScraperService } from '../webScraper.service.js';
 
 const HTML_OK = `<!doctype html><html><head><title>Empresa X</title>
@@ -128,5 +129,21 @@ describe('WebScraperService', () => {
 
     expect(result.url).toBe('https://instavel.com.br');
     expect(result.sanitizedTextSnippet).toBe('');
+  });
+
+  it('loga apenas o host como campo estruturado (sem CRLF, credenciais ou query) ao falhar', async () => {
+    safeFetchMock.mockRejectedValue(new Error('boom'));
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+
+    await service.scrapeWebsite('https://user:segredo@alvo.com.br/p?token=abc%0d%0aFAKE');
+
+    expect(warn).toHaveBeenCalled();
+    for (const call of warn.mock.calls) {
+      const [fields, message] = call as unknown as [Record<string, unknown>, string];
+      expect(fields.host).toBe('alvo.com.br');
+      expect(JSON.stringify(call)).not.toMatch(/segredo|token=abc|FAKE/);
+      expect(message).not.toMatch(/[\r\n]|https?:/);
+    }
+    warn.mockRestore();
   });
 });

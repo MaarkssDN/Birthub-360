@@ -10,6 +10,18 @@
 import { logger } from '../../../../lib/logger.js';
 import { assertSafeExternalUrl, safeFetch } from '../../../../shared/security/urlGuard.js';
 
+/**
+ * Reduz uma URL ao host para uso em logs: sem credenciais, path/query (podem conter PII/tokens) e
+ * sem caracteres de controle (log injection, CWE-117). URL inválida vira marcador fixo.
+ */
+function hostForLog(rawUrl: string): string {
+  try {
+    return new URL(rawUrl).hostname.replace(/[^\w.-]/g, '_');
+  } catch {
+    return 'invalid-url';
+  }
+}
+
 /** Timeout do crawler HTTP leve (ms). */
 const SCRAPE_HTTP_TIMEOUT_MS = 8_000;
 /** Timeout de navegação do fallback Playwright (ms) — já existia inline em page.goto. */
@@ -224,7 +236,10 @@ export class WebScraperService {
           };
         }
       } catch (err) {
-        logger.warn({ err }, `[WebScraperService] Erro no crawler leve HTTP para ${targetUrl}`);
+        logger.warn(
+          { err, host: hostForLog(targetUrl) },
+          '[WebScraperService] Erro no crawler leve HTTP',
+        );
       }
     }
 
@@ -294,8 +309,8 @@ export class WebScraperService {
       }
     } catch (browserErr) {
       logger.warn(
-        { err: browserErr },
-        `[WebScraperService] Playwright fallback falhou ou indisponível para ${targetUrl}`,
+        { err: browserErr, host: hostForLog(targetUrl) },
+        '[WebScraperService] Playwright fallback falhou ou indisponível',
       );
     }
 
