@@ -98,6 +98,36 @@ describe('bootstrap/auth — SSO helpers', () => {
     expect(res.body.provider).toBe('google');
   });
 
+  it.each([
+    ['evil.com/?x=outlook.com'],
+    ['outlook.com.evil.com/'],
+    ['evil.com#outlook.com'],
+    ['outlook.com:443'],
+  ])('POST /api/auth/sso-discover rejeita entrada com URL/host malicioso (%s)', async (domain) => {
+    const res = await request(buildApp()).post('/api/auth/sso-discover').send({ domain });
+    expect(res.status).toBe(400);
+  });
+
+  it.each([['evilmicrosoft.com'], ['outlook.com.evil.com'], ['notlive.com'], ['fakehotmail.com']])(
+    'POST /api/auth/sso-discover não trata %s como domínio Microsoft',
+    async (domain) => {
+      process.env.GOOGLE_CLIENT_ID = 'gid';
+      process.env.GOOGLE_CLIENT_SECRET = 'gsecret';
+      const res = await request(buildApp()).post('/api/auth/sso-discover').send({ domain });
+      expect(res.status).toBe(200);
+      expect(res.body.provider).toBe('google');
+    },
+  );
+
+  it('POST /api/auth/sso-discover aceita o domínio Microsoft exato e subdomínios', async () => {
+    process.env.MICROSOFT_CLIENT_ID = 'mid';
+    process.env.MICROSOFT_CLIENT_SECRET = 'msecret';
+    for (const domain of ['outlook.com', 'tenant.live.com']) {
+      const res = await request(buildApp()).post('/api/auth/sso-discover').send({ domain });
+      expect(res.body.provider).toBe('microsoft');
+    }
+  });
+
   it('rotas /api/auth/* delegam ao handler do Better Auth', async () => {
     const res = await request(buildApp()).get('/api/auth/get-session');
     expect(res.status).toBe(200);
