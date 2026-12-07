@@ -383,7 +383,7 @@ export class PrismaLeadRepository implements LeadRepository {
     // Busca o status atual para compor a mensagem de timeline, e valida a existência + tenant
     // numa única query. Se não encontrar, lança Error que o errorHandler converte em 404.
     const currentLead = await prisma.lead.findFirst({ where: { id, organizationId } });
-    if (!currentLead) throw new Error('Lead not found');
+    if (!currentLead) throw new AppError('Lead not found', 404);
 
     const previousStatusLabel = fromPrismaLeadStatus(currentLead.status);
     // closedAt: setado só nesta transição (não é @updatedAt) — analytics.service.ts depende

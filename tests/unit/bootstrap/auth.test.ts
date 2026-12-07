@@ -48,6 +48,13 @@ describe('bootstrap/auth — SSO helpers', () => {
     expect(res.body.providers.microsoft.configured).toBe(false);
   });
 
+  it('TRACE em /api/auth/* responde 405 (não 500) sem acionar o handler de auth', async () => {
+    const res = await request(buildApp()).trace('/api/auth/get-session');
+    expect(res.status).toBe(405);
+    expect(res.headers.allow).toContain('POST');
+    expect(res.body.success).toBe(false);
+  });
+
   it('POST /api/auth/sso-discover rejeita entrada vazia', async () => {
     const res = await request(buildApp()).post('/api/auth/sso-discover').send({});
     expect(res.status).toBe(400);

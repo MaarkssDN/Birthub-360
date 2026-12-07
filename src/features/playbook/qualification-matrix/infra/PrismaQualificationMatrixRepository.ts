@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../../lib/prisma.js';
+import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import type {
   QualificationMatrixItem,
   QualificationMatrixItemRepository,
@@ -57,7 +58,7 @@ export class PrismaQualificationMatrixRepository implements QualificationMatrixI
     const existing = await prisma.qualificationMatrixItem.findFirst({
       where: { id, organizationId },
     });
-    if (!existing) throw new Error('Item de qualificação não encontrado');
+    if (!existing) throw new AppError('Item de qualificação não encontrado', 404);
     const updated = await prisma.qualificationMatrixItem.update({
       where: { id },
       data: data as Prisma.QualificationMatrixItemUncheckedUpdateInput,
@@ -69,7 +70,7 @@ export class PrismaQualificationMatrixRepository implements QualificationMatrixI
     const existing = await prisma.qualificationMatrixItem.findFirst({
       where: { id, organizationId },
     });
-    if (!existing) throw new Error('Item de qualificação não encontrado');
+    if (!existing) throw new AppError('Item de qualificação não encontrado', 404);
     const deleted = await prisma.qualificationMatrixItem.delete({ where: { id } });
     return deleted as unknown as QualificationMatrixItem;
   }

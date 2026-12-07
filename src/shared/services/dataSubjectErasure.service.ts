@@ -4,6 +4,7 @@ import { logger } from '../../lib/logger.js';
 import { prisma, runInTransaction } from '../../lib/prisma.js';
 import { getRedisClient, isRedisConfigured } from '../../lib/redis/client.js';
 import { deleteObject } from '../../lib/storage/index.js';
+import { AppError } from '../middlewares/errorHandler.js';
 
 export interface ErasureTarget {
   organizationId: string;
@@ -62,8 +63,9 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
           where: { id: target.contactId, organizationId: target.organizationId },
         });
         if (!contact) {
-          throw new Error(
+          throw new AppError(
             `Contato ${target.contactId} não encontrado na organização ${target.organizationId}.`,
+            404,
           );
         }
 

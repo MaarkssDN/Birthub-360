@@ -62,7 +62,7 @@ beforeEach(() => {
   prismaMock.whatsAppMessage.count.mockResolvedValue(0);
   prismaMock.publicBookingLink.count.mockResolvedValue(0);
   prismaMock.slackConnection.findFirst.mockResolvedValue({
-    channelName: '#vendas',
+    defaultChannel: '#vendas',
     webhookUrl: 'https://hooks.slack.com/services/T00/B00/secret',
     updatedAt: new Date(),
   } as never);

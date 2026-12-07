@@ -35,6 +35,14 @@ export function sanitizeValue<T>(val: T): T {
  * Defensive Middleware for Prototype Pollution and String Poisoning Prevention
  */
 export const sanitizeRequest = (req: Request, _res: Response, next: NextFunction): void => {
+  // Express 5 (body-parser 2.x) deixa `req.body` como `undefined` quando a requisição não tem
+  // corpo (ou o Content-Type não é JSON) — o Express 4 entregava `{}`. Sem este default, qualquer
+  // handler que faz `const { campo } = req.body` explode com TypeError e o errorHandler devolve
+  // 500 em vez de 400 de validação (achado do fuzz Schemathesis, PR #567). Com `{}` o fluxo
+  // normal de validação (Zod/guards) responde 400 com a lista de campos ausentes.
+  if (req.body === undefined) {
+    req.body = {};
+  }
   if (req.body && typeof req.body === 'object') {
     req.body = sanitizeValue(req.body);
   }

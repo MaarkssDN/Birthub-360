@@ -1,4 +1,5 @@
 import { prisma } from '../../../lib/prisma.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { Note, NoteEntityType, NoteRepository } from '../domain/Note.js';
 
 const ENTITY_FK: Record<NoteEntityType, 'leadId' | 'companyId' | 'contactId'> = {
@@ -28,7 +29,7 @@ export class PrismaNoteRepository implements NoteRepository {
     entityId: string,
   ): Promise<Note[]> {
     const isValid = await this.verifyEntity(organizationId, entityType, entityId);
-    if (!isValid) throw new Error(`${entityType} not found`);
+    if (!isValid) throw new AppError(`${entityType} not found`, 404);
 
     return prisma.note.findMany({
       where: { [ENTITY_FK[entityType]]: entityId },
@@ -44,7 +45,7 @@ export class PrismaNoteRepository implements NoteRepository {
     author: string,
   ): Promise<Note> {
     const isValid = await this.verifyEntity(organizationId, entityType, entityId);
-    if (!isValid) throw new Error(`${entityType} not found`);
+    if (!isValid) throw new AppError(`${entityType} not found`, 404);
 
     // Registra na Timeline só para Lead: TimelineEvent continua exclusivo de Lead (fora do
     // escopo de CRM-004/005, que pedem só Notes/Attachments cross-entity) — Company/Contact não
@@ -83,7 +84,7 @@ export class PrismaNoteRepository implements NoteRepository {
       note?.lead?.organizationId ?? note?.company?.organizationId ?? note?.contact?.organizationId;
 
     if (!note || parentOrgId !== organizationId) {
-      throw new Error('Note not found');
+      throw new AppError('Note not found', 404);
     }
 
     return prisma.note.delete({ where: { id: noteId } });

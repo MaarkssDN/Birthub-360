@@ -58,8 +58,9 @@ export async function listUniversalConnectorsStatus(
       select: { email: true, scope: true, updatedAt: true },
     }),
     prisma.slackConnection.findFirst({
-      where: { organizationId, enabled: true },
-      select: { channelName: true, webhookUrl: true, updatedAt: true },
+      where: { organizationId },
+      orderBy: { createdAt: 'desc' },
+      select: { defaultChannel: true, webhookUrl: true, updatedAt: true },
     }),
     prisma.emailMessage.count({ where: { organizationId } }),
     prisma.whatsAppMessage.count({ where: { organizationId } }),
@@ -97,11 +98,11 @@ export async function listUniversalConnectorsStatus(
         ...def,
         connected,
         statusDetail: connected
-          ? `Canal ${slackConn?.channelName || '#geral'}`
+          ? `Canal ${slackConn?.defaultChannel || '#geral'}`
           : 'Aguardando Webhook',
         maskedConfig: visible({
           webhookUrl: maskValue(slackConn?.webhookUrl),
-          channelName: slackConn?.channelName ?? '',
+          channelName: slackConn?.defaultChannel ?? '',
         }),
       };
     }
@@ -167,11 +168,11 @@ export async function saveUniversalConnectorConfig(
     if (existing) {
       await prisma.slackConnection.update({
         where: { id: existing.id },
-        data: { webhookUrl, channelName, enabled: true },
+        data: { webhookUrl, defaultChannel: channelName },
       });
     } else {
       await prisma.slackConnection.create({
-        data: { organizationId, webhookUrl, channelName, enabled: true },
+        data: { organizationId, webhookUrl, defaultChannel: channelName },
       });
     }
     return { provider, saved: true };
