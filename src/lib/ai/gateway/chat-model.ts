@@ -6,6 +6,7 @@
  * um provedor novo, ou trocar a política de orçamento nunca deve exigir tocar nos outros módulos.
  */
 import type { BaseMessage } from '@langchain/core/messages';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { requestContext } from '../../async-context.js';
 import { logger } from '../../logger.js';
 import { assertAiBudgetNotExceeded } from '../budget.js';
@@ -50,7 +51,7 @@ const PROVIDER_CHAIN: readonly ProviderAdapter[] = [
   litellmProvider,
 ];
 
-function buildExhaustedProvidersError(errorsByProvider: Map<string, unknown>): Error {
+function buildExhaustedProvidersError(errorsByProvider: Map<string, unknown>): AppError {
   const configuredNames: Record<string, string> = {
     vllm: 'vLLM',
     groq: 'Groq',
@@ -63,8 +64,9 @@ function buildExhaustedProvidersError(errorsByProvider: Map<string, unknown>): E
     .join(', ');
 
   if (!configured) {
-    return new Error(
+    return new AppError(
       'Nenhum motor de IA configurado. Defina GROQ_API_KEY (gratuito, console.groq.com) ou OPENAI_API_KEY no .env.',
+      503,
     );
   }
 
@@ -75,8 +77,9 @@ function buildExhaustedProvidersError(errorsByProvider: Map<string, unknown>): E
     describeError(errorsByProvider.get('openrouter')),
   );
   const litellmMessage = sanitizeProviderMessage(describeError(errorsByProvider.get('litellm')));
-  return new Error(
+  return new AppError(
     `Os motores de IA estão indisponíveis (${configured}). vLLM: ${vllmMessage}. Groq: ${groqMessage}. OpenAI: ${openaiMessage}. OpenRouter: ${openrouterMessage}. LiteLLM: ${litellmMessage}`,
+    503,
   );
 }
 

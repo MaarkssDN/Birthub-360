@@ -5035,6 +5035,8 @@ paths:
               properties:
                 text: { type: string, minLength: 1, maxLength: 2000 }
       responses:
+        '502': { description: 'Provedor upstream respondeu com erro (ex.: Voicebox)' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: Áudio WAV
           content:
@@ -5210,6 +5212,8 @@ paths:
               properties:
                 targetVersion: { type: integer, minimum: 1 }
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '200':
           description: Versão aprovada
           content:
@@ -5253,6 +5257,8 @@ paths:
               properties:
                 targetVersion: { type: integer, minimum: 1 }
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '200':
           description: Versão rejeitada
           content:
@@ -5702,7 +5708,7 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^\d{4}-\d{2}$', description: 'Formato YYYY-MM' }
+                month: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
@@ -5778,12 +5784,12 @@ paths:
                 - paymentDelaysLast90Days
                 - platformUsageDropPercentage
               properties:
-                clientName: { type: string }
-                contractAgeMonths: { type: number }
-                monthlyRecurringRevenue: { type: number }
-                openSupportTickets: { type: integer }
-                unresolvedComplaints: { type: integer }
-                paymentDelaysLast90Days: { type: integer }
+                clientName: { type: string, pattern: '\S', description: 'Não pode ser vazio nem só espaços' }
+                contractAgeMonths: { type: number, minimum: 0 }
+                monthlyRecurringRevenue: { type: number, minimum: 0 }
+                openSupportTickets: { type: integer, minimum: 0 }
+                unresolvedComplaints: { type: integer, minimum: 0 }
+                paymentDelaysLast90Days: { type: integer, minimum: 0 }
                 platformUsageDropPercentage: { type: number }
                 recentSentimentNotes: { type: string }
       responses:
@@ -5816,7 +5822,7 @@ paths:
               type: object
               required: [accountId]
               properties:
-                accountId: { type: string }
+                accountId: { type: string, pattern: '\S', description: 'Não pode ser vazio nem só espaços' }
       responses:
         '200':
           description: OK
@@ -5844,7 +5850,7 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^\d{4}-\d{2}$', description: 'Formato YYYY-MM' }
+                month: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
@@ -5875,7 +5881,7 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^\d{4}-\d{2}$', description: 'Formato YYYY-MM' }
+                month: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
@@ -5906,7 +5912,7 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^\d{4}-\d{2}$', description: 'Formato YYYY-MM' }
+                month: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
@@ -5938,7 +5944,7 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^\d{4}-\d{2}$', description: 'Formato YYYY-MM' }
+                month: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
@@ -6024,6 +6030,7 @@ paths:
           description: Chave de `UNIVERSAL_CONNECTOR_DEFINITIONS` (`universalConnectors.catalog.ts`)
           schema: { type: string, enum: [bitrix24, hubspot, pipedrive, rdstation, omie, microsoft365, google_workspace, unified_imap, whatsapp, telegram, teams, slack, sms, trello, monday, clickup, asana, notion, zoom, calendly, push_wearables] }
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
         '200':
           description: OK
           content:
@@ -6193,6 +6200,9 @@ paths:
                 leadId: { type: string, maxLength: 120 }
                 transcript: { type: string, maxLength: 12000 }
       responses:
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: OK
           content:
@@ -6785,6 +6795,8 @@ paths:
       tags: [Knowledge]
       summary: Regera vetores/embeddings que faltaram na ingestão original
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: OK
           content:
@@ -6812,6 +6824,7 @@ paths:
                 action: { type: string, enum: [expand, concise, pain] }
                 text: { type: string, minLength: 1 }
       responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: OK
           content:
@@ -7389,6 +7402,7 @@ paths:
                 channel: { type: string, enum: [linkedin, whatsapp, email] }
                 tone: { type: string, enum: [consultative, direct, provocative, friendly] }
       responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: Abordagem de prospecção gerada com sucesso
           content:
@@ -9040,6 +9054,9 @@ paths:
               properties:
                 message: { type: string, minLength: 1 }
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: Turno da simulação processado
           content:
@@ -9063,9 +9080,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
   /roleplay/sessions/{id}/evaluate:
     parameters:
       - $ref: '#/components/parameters/IdParam'
@@ -9073,6 +9087,8 @@ paths:
       tags: [Roleplay]
       summary: Avalia e conclui uma sessão de simulação
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: Avaliação da sessão
           content:
@@ -9086,9 +9102,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
   /roleplay/history:
     get:
       tags: [Roleplay]
@@ -10692,14 +10705,16 @@ paths:
               type: object
               required: [requestedCapability]
               properties:
-                requestedCapability: { type: string }
-                mission: { type: string }
+                requestedCapability: { type: string, pattern: '\S' }
+                mission: { type: string, maxLength: 4000 }
                 resource: { type: object }
                 context: { type: object }
                 correlationId:
                   type: string
+                  maxLength: 200
                   description: Chave de idempotência — reexecutar com o mesmo valor devolve o mesmo resultado já persistido.
       responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: Execução concluída (SUCCEEDED) ou negada (DENIED/FAILED) — ver `data.execution.status`
           content:
@@ -11009,14 +11024,14 @@ paths:
                   requestedCapability,
                 ]
               properties:
-                missionId: { type: string }
-                conversationId: { type: string }
-                fromAgent: { type: string, description: 'Código de AgentDefinition de origem.' }
-                fromRole: { type: string, description: 'Código de JobRole de origem.' }
-                toAgent: { type: string, description: 'Código de AgentDefinition de destino.' }
-                toRole: { type: string, description: 'Código de JobRole de destino.' }
-                requestType: { type: string }
-                requestedCapability: { type: string }
+                missionId: { type: string, pattern: '\S' }
+                conversationId: { type: string, pattern: '\S' }
+                fromAgent: { type: string, pattern: '\S', description: 'Código de AgentDefinition de origem.' }
+                fromRole: { type: string, pattern: '\S', description: 'Código de JobRole de origem.' }
+                toAgent: { type: string, pattern: '\S', description: 'Código de AgentDefinition de destino.' }
+                toRole: { type: string, pattern: '\S', description: 'Código de JobRole de destino.' }
+                requestType: { type: string, pattern: '\S' }
+                requestedCapability: { type: string, pattern: '\S' }
                 resourceScope: { type: object }
                 knownFacts: { type: array, items: { type: object } }
                 evidence:
@@ -11026,16 +11041,17 @@ paths:
                     type: object
                     required: [sourceAgent, summary, recordedAt]
                     properties:
-                      sourceAgent: { type: string }
+                      sourceAgent: { type: string, pattern: '\S' }
                       sourceExecutionId: { type: string }
                       capabilityCode: { type: string }
-                      summary: { type: string }
-                      recordedAt: { type: string }
+                      summary: { type: string, pattern: '\S' }
+                      recordedAt: { type: string, pattern: '\S' }
                 risks: { type: array, items: { type: object } }
                 priority: { type: string, enum: [LOW, NORMAL, HIGH, URGENT] }
-                idempotencyKey: { type: string }
-                parentHandoffId: { type: string }
+                idempotencyKey: { type: string, maxLength: 200, pattern: '\S' }
+                parentHandoffId: { type: string, pattern: '\S' }
       responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '201':
           description: Handoff criado (`QUEUED` se autorizado, `DENIED` se o Capability Engine negou) — ver `data.handoff`
           content:
@@ -11523,11 +11539,14 @@ paths:
                 need:
                   {
                     type: string,
-                    description: 'Necessidade em texto livre — nunca reformulada antes de buscar.',
+                    maxLength: 2000,
+                    pattern: '\S',
+                    description: 'Necessidade em texto livre — nunca reformulada antes de buscar. Não pode ser vazia nem só espaços.',
                   }
-                targetJobRoleCode: { type: string }
-                domain: { type: string }
+                targetJobRoleCode: { type: string, pattern: '\S' }
+                domain: { type: string, maxLength: 100, pattern: '\S' }
       responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '201':
           description: Proposta criada (`DRAFT` com spec completo, ou `GAP_NOT_CONFIRMED` sem spec) — ver `data.proposal`
           content:

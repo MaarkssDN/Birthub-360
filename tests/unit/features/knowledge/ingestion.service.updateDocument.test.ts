@@ -81,3 +81,17 @@ describe('IngestionService.updateDocument — versionamento (onda 40)', () => {
     expect(executeRaw).not.toHaveBeenCalled();
   });
 });
+
+describe('IngestionService.reembedDocument — documento inexistente (Schemathesis ST101)', () => {
+  it('lança AppError 404 (e não um Error genérico que viraria 500), filtrando por tenant', async () => {
+    documentFindFirst.mockResolvedValue(null);
+
+    await expect(ingestionService.reembedDocument('org-1', 'nao-existe')).rejects.toMatchObject({
+      statusCode: 404,
+      message: 'Documento não encontrado.',
+    });
+    expect(documentFindFirst).toHaveBeenCalledWith({
+      where: { id: 'nao-existe', organizationId: 'org-1' },
+    });
+  });
+});

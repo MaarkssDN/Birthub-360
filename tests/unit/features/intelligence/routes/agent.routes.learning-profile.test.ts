@@ -10,11 +10,16 @@ import request from 'supertest';
 
 const getLearningProfileHistoryMock = vi.fn();
 const rollbackLearningProfileMock = vi.fn();
+const approveLearningProfileVersionMock = vi.fn();
+const rejectLearningProfileVersionMock = vi.fn();
 
 vi.mock('../../../../../src/features/intelligence/agents/learning.agent.js', () => ({
   LearningAgent: vi.fn(),
   getLearningProfileHistory: (...args: unknown[]) => getLearningProfileHistoryMock(...args),
   rollbackLearningProfile: (...args: unknown[]) => rollbackLearningProfileMock(...args),
+  approveLearningProfileVersion: (...args: unknown[]) =>
+    approveLearningProfileVersionMock(...args),
+  rejectLearningProfileVersion: (...args: unknown[]) => rejectLearningProfileVersionMock(...args),
 }));
 
 vi.mock('../../../../../src/features/intelligence/services/evaluationMetrics.service.js', () => ({
@@ -127,5 +132,43 @@ describe('POST /api/agent/swarm/learn/rollback (GOV-13/onda-39)', () => {
 
     expect(res.status).toBe(400);
     expect(rollbackLearningProfileMock).not.toHaveBeenCalled();
+  });
+});
+
+describe.each([
+  ['approve', approveLearningProfileVersionMock],
+  ['reject', rejectLearningProfileVersionMock],
+])('POST /api/agent/swarm/learn/%s — mapeamento de falha (Schemathesis ST202)', (action, mock) => {
+  const url = `/api/agent/swarm/learn/${action}`;
+
+  it('sucesso devolve 200', async () => {
+    mock.mockResolvedValue({ success: true });
+    const res = await request(buildApp()).post(url).send({ targetVersion: 1 });
+    expect(res.status).toBe(200);
+  });
+
+  it('versão inexistente devolve 404 (não 400)', async () => {
+    mock.mockResolvedValue({ success: false, reason: 'Versão 1 não encontrada.' });
+    const res = await request(buildApp()).post(url).send({ targetVersion: 1 });
+    expect(res.status).toBe(404);
+    expect(res.body.error).toBe('Versão 1 não encontrada.');
+  });
+
+  it('estado incompatível (já decidida) devolve 409', async () => {
+    mock.mockResolvedValue({ success: false, reason: 'Versão 1 já foi decidida.' });
+    const res = await request(buildApp()).post(url).send({ targetVersion: 1 });
+    expect(res.status).toBe(409);
+  });
+
+  it('papel insuficiente devolve 403', async () => {
+    mock.mockResolvedValue({ success: false, reason: 'Só GESTOR ou superior pode decidir.' });
+    const res = await request(buildApp()).post(url).send({ targetVersion: 1 });
+    expect(res.status).toBe(403);
+  });
+
+  it('targetVersion acima do inteiro seguro devolve 400 sem chamar o serviço', async () => {
+    const res = await request(buildApp()).post(url).send({ targetVersion: 1e126 });
+    expect(res.status).toBe(400);
+    expect(mock).not.toHaveBeenCalled();
   });
 });
