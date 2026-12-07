@@ -9,13 +9,14 @@ import {
 } from '../../../lib/enumMap.js';
 import { prisma } from '../../../lib/prisma.js';
 import type { ActivityStatus, ActivityType } from '../../../lib/zod.js';
-import { civilDayRangeUtc, parseActivityDate } from '../domain/activityDate.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type {
   Activity,
   ActivityListFilters,
   ActivityPage,
   ActivityRepository,
 } from '../domain/Activity.js';
+import { civilDayRangeUtc, parseActivityDate } from '../domain/activityDate.js';
 import { assertActivityLeadInTenant } from './leadOwnership.js';
 
 function serializeActivity<
@@ -182,7 +183,7 @@ export class PrismaActivityRepository implements ActivityRepository {
     const currentActivity = await prisma.activity.findFirst({
       where: { id, organizationId, deletedAt: null },
     });
-    if (!currentActivity) throw new Error('Activity not found');
+    if (!currentActivity) throw new AppError('Activity not found', 404);
     // PUT aceita leadId via activitySchema.partial() — mesma validação de tenant do create.
     if (data.leadId) await assertActivityLeadInTenant(organizationId, data.leadId);
 
@@ -218,7 +219,7 @@ export class PrismaActivityRepository implements ActivityRepository {
     const existing = await prisma.activity.findFirst({
       where: { id, organizationId, deletedAt: null },
     });
-    if (!existing) throw new Error('Activity not found');
+    if (!existing) throw new AppError('Activity not found', 404);
 
     const deleted = await prisma.activity.update({
       where: { id },

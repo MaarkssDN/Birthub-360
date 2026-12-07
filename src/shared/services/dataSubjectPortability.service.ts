@@ -2,6 +2,7 @@ import { createCipheriv, createHash, randomBytes, scryptSync } from 'node:crypto
 import { requestContext } from '../../lib/async-context.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
+import { AppError } from '../middlewares/errorHandler.js';
 
 export interface PortabilityRequest {
   organizationId: string;
@@ -135,8 +136,9 @@ export async function exportDataSubjectDossier(
       });
 
       if (!contact) {
-        throw new Error(
+        throw new AppError(
           `Contato ${request.contactId} não encontrado na organização ${request.organizationId}.`,
+          404,
         );
       }
 

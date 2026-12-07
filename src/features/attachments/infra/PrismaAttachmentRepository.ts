@@ -1,4 +1,5 @@
 import { prisma } from '../../../lib/prisma.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type {
   Attachment,
   AttachmentEntityType,
@@ -33,7 +34,7 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
     entityId: string,
   ): Promise<Attachment[]> {
     const isValid = await this.verifyEntity(organizationId, entityType, entityId);
-    if (!isValid) throw new Error(`${entityType} not found`);
+    if (!isValid) throw new AppError(`${entityType} not found`, 404);
 
     return prisma.attachment.findMany({
       where: { [ENTITY_FK[entityType]]: entityId, organizationId },
@@ -48,7 +49,7 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
     input: CreateAttachmentInput,
   ): Promise<Attachment> {
     const isValid = await this.verifyEntity(organizationId, entityType, entityId);
-    if (!isValid) throw new Error(`${entityType} not found`);
+    if (!isValid) throw new AppError(`${entityType} not found`, 404);
 
     return prisma.attachment.create({
       data: {
@@ -69,7 +70,7 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
 
   async delete(organizationId: string, attachmentId: string): Promise<Attachment | undefined> {
     const existing = await this.findOwned(organizationId, attachmentId);
-    if (!existing) throw new Error('Attachment not found');
+    if (!existing) throw new AppError('Attachment not found', 404);
     return prisma.attachment.delete({ where: { id: attachmentId } });
   }
 }

@@ -11,9 +11,10 @@ import {
 import { logger } from '../../../lib/logger.js';
 import { prisma, runInTransaction } from '../../../lib/prisma.js';
 import { type ActivityStatus, type ActivityType, activitySchema } from '../../../lib/zod.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { automationEngine } from '../../automations/automation.engine.js';
-import { civilDayRangeUtc, parseActivityDate } from '../domain/activityDate.js';
 import type { ActivityListFilters } from '../domain/Activity.js';
+import { civilDayRangeUtc, parseActivityDate } from '../domain/activityDate.js';
 import { assertRealOwner } from '../domain/ownerGuard.js';
 import { assertActivityLeadInTenant } from '../infra/leadOwnership.js';
 
@@ -115,9 +116,9 @@ export class ActivityService {
     const from = new Date(fromStr);
     const to = new Date(toStr);
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
-      throw new Error('Intervalo de datas inválido.');
+      throw new AppError('Intervalo de datas inválido.', 400);
     }
-    if (from >= to) throw new Error('A data inicial deve ser anterior à final.');
+    if (from >= to) throw new AppError('A data inicial deve ser anterior à final.', 400);
 
     const activities = await prisma.activity.findMany({
       where: { organizationId, deletedAt: null, date: { gte: from, lt: to } },
@@ -170,7 +171,7 @@ export class ActivityService {
     const currentActivity = await prisma.activity.findFirst({
       where: { id, organizationId, deletedAt: null },
     });
-    if (!currentActivity) throw new Error('Activity not found');
+    if (!currentActivity) throw new AppError('Activity not found', 404);
     if (data.owner) assertRealOwner(data.owner);
     if (data.leadId) await assertActivityLeadInTenant(organizationId, data.leadId);
 
@@ -247,7 +248,7 @@ export class ActivityService {
     const existing = await prisma.activity.findFirst({
       where: { id, organizationId, deletedAt: null },
     });
-    if (!existing) throw new Error('Activity not found');
+    if (!existing) throw new AppError('Activity not found', 404);
     return prisma.activity.update({
       where: { id },
       data: { deletedAt: new Date() },

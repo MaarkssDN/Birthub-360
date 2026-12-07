@@ -93,7 +93,7 @@ const commercialCellFilterSchema = z.object({
   month: z
     .string()
     .trim()
-    .regex(/^\d{4}-\d{2}$/, 'Use o formato YYYY-MM'),
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use o formato YYYY-MM com mês de 01 a 12'),
   owner: z.string().trim().optional(),
   product: z.string().trim().optional(),
   source: z.string().trim().optional(),
