@@ -199,10 +199,40 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [success, data]
                 properties:
-                  success: { type: boolean }
-                  data: { type: object }
-        '401': { description: Não autenticado }
+                  success: { type: boolean, enum: [true] }
+                  data:
+                    type: object
+                    required: [version, configured, onboardingCompleted, onboardingCompletedAt, activeModules, modules]
+                    properties:
+                      version: { type: number }
+                      configured: { type: boolean }
+                      onboardingCompleted: { type: boolean }
+                      onboardingCompletedAt: { type: string, nullable: true }
+                      activeModules:
+                        type: array
+                        items: { type: string }
+                      modules:
+                        type: array
+                        items:
+                          type: object
+                          required: [key, label, alwaysActive, active]
+                          properties:
+                            key: { type: string }
+                            label: { type: string }
+                            alwaysActive: { type: boolean }
+                            active: { type: boolean }
+        '401':
+          description: Não autenticado ou sessão inválida
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  error: { type: string }
     put:
       tags: [Módulos da Organização]
       summary: Atualiza a lista completa de módulos ativos da organização (somente ADMIN)
