@@ -9,3 +9,9 @@ export {
   type IndirectPromptInjectionVerdict,
   inspectIndirectPromptInjection,
 } from './input.filter.js';
+export {
+  buildUntrustedContext,
+  sanitizeSystemInstruction,
+  UNTRUSTED_FIELD_SYSTEM_NOTICE,
+  type UntrustedPromptValue,
+} from './prompt-isolation.js';
