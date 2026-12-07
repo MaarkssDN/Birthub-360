@@ -18,7 +18,7 @@ de *tratamento* por categoria mas não a sequência por PR e cobre só 75 dos 12
 ## 2. Regras que governam a ordem
 1. **Tronco primeiro.** Mergear um rascunho em `consolidacao-final` muda o SHA do #567 e invalida a aprovação dele
    (AGENTS.md §40). Sequência proposta: decidir o #567 (gates + parecer 09) → só então tratar os rascunhos, retargetados
-   para `main` ou para a nova ponta. **DECISÃO HUMANA:** confirmar essa sequência ou escolher "rascunhos antes, #567 por último".
+   para `main` ou para a nova ponta. **DECISÃO HUMANA (2026-12-07, dono do projeto): #567 primeiro, depois os rascunhos.** Os rascunhos só são retargetados/atualizados depois que o #567 for decidido.
 2. **Ordem de domínio (AGENTS.md §19):** schema/contratos → segurança/LGPD → domínio → UX → infra → docs → QA.
    Exceção justificada: docs de orquestração e o gate de CI (#697, #659) entram antes, porque os gates seguintes dependem deles.
 3. **Levas de 2–3 merges com gate** (`npx tsc --noEmit`, `npm run lint`, testes da área; gate de integração a cada leva, §21/§28).
@@ -208,7 +208,7 @@ auditado** nesta etapa (NÃO EXECUTADO); o 09 e o dono do domínio confirmam a f
 | — | #696 | `preservacao/wt107-maarkssdn-auditoria-lotes-1-3-4-6-20261205` | `consolidacao-final` | 5 | 1 | checks pendentes/falhos | cofre de preservação; nunca mergear sem varredura de PII |
 | — | #698 | `preservacao/e-backup-residuos-20261205` | `consolidacao-final` | 33 | 1 | checks pendentes/falhos | cofre de preservação; nunca mergear sem varredura de PII |
 ## 5. Pendências e decisões humanas
-- **Sequência #567 × rascunhos** (§2.1): decisão humana.
+- ~~Sequência #567 × rascunhos~~: decidida (§2, regra 1): #567 primeiro, depois os rascunhos.
 - **Escolha de duplicatas/alternativas**: #629×#630, #622×#640×#623×#624, #616×#617, #614×#638, #627×#641, #602×#648,
   #605×#618×#620×#652, #621×#646. Recomendação: o PR de menor escopo que contém o conteúdo único; fechar os demais com nota.
 - **Sonar S1 (#577, #578, #579, #581, #582)**: reabrir rebaseados em `consolidacao-final` (hoje só #575, #576, #580, #583 estão
