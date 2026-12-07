@@ -1,6 +1,7 @@
 import { env } from '../../../config/env.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { assertSafeExternalUrl, safeFetch } from '../../../shared/security/urlGuard.js';
 import { assertPiiExternalConsent } from '../../intelligence/services/guardrails.service.js';
 import { pickCallablePhone } from './birthVoice.helpers.js';
@@ -118,19 +119,22 @@ export async function callLead(
   leadId: string,
   agentType: VoiceAgentType = 'sdr',
 ): Promise<OutboundCallResult> {
-  const config = await requireConfig(organizationId);
-
   // Mesmo gate fail-closed já em vigor para os agentes de texto (guardrails.service.ts,
   // AI_PII_EXTERNAL_CONSENT_ORGANIZATIONS) — até esta correção, a ligação de voz enviava
   // nome/telefone/empresa do contato ao provedor externo (Birth Voices Hub/Bland AI) sem passar
   // por essa checagem, mesmo classe de dado pessoal que os outros caminhos já protegem.
   assertPiiExternalConsent(organizationId);
 
+  // Lead (filtrado por organizationId) antes da configuração: id inexistente/de outro tenant é
+  // erro do chamador (404) e não pode ser mascarado por um 503 de configuração — o 503 só faz
+  // sentido para um lead real do tenant. Nada vai ao provedor antes de consentimento + config.
   const lead = await prisma.lead.findFirst({
     where: { id: leadId, organizationId },
     include: { contact: true, company: true },
   });
-  if (!lead) throw new Error('Lead não encontrado.');
+  if (!lead) throw new AppError('Lead não encontrado.', 404);
+
+  const config = await requireConfig(organizationId);
 
   const targetNumber = pickCallablePhone(
     lead.contact as LeadContactish | null,

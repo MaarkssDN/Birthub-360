@@ -8160,6 +8160,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '422':
           description: Lead sem telefone válido
+        '404':
+          description: Lead não encontrado nesta organização
         '409':
           description: Número em lista de bloqueio (opt-out)
         '503':
@@ -8191,7 +8193,12 @@ paths:
               type: object
               required: [phone]
               properties:
-                phone: { type: string, minLength: 1 }
+                phone:
+                  type: string
+                  description: >-
+                    Telefone brasileiro discável, só dígitos (com `+` opcional): DDD + 8/9 dígitos,
+                    com ou sem o prefixo 55.
+                  pattern: '^\+?(55)?[1-9][0-9]{9,10}$'
                 reason: { type: string, maxLength: 500 }
                 leadId: { type: string }
       responses:
@@ -8204,7 +8211,7 @@ paths:
                 properties:
                   success: { type: boolean }
         '422':
-          description: Telefone fora de um formato brasileiro discável
+          description: Telefone fora de um formato brasileiro discável (formatos mascarados também são aceitos pelo servidor)
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -8238,6 +8245,7 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/birth-voice/connections/{connectionId}/test:
@@ -12538,6 +12546,7 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/3cx/connections/{connectionId}/test:
@@ -12593,6 +12602,7 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
@@ -13258,10 +13268,12 @@ paths:
       responses:
         '200':
           description: Processado
+        '400':
+          description: Corpo ausente ou não é JSON válido (após assinatura verificada)
         '401':
-          description: Assinatura HMAC inválida
+          description: Assinatura HMAC ausente ou inválida
         '503':
-          description: BIRTH_VOICES_WEBHOOK_SECRET não configurado (fail-closed)
+          description: BIRTH_VOICES_WEBHOOK_SECRET não configurado (fail-closed; só para entrega assinada)
 
   /integrations/3cx/webhook:
     post:
@@ -13278,10 +13290,12 @@ paths:
       responses:
         '200':
           description: Processado
+        '400':
+          description: Corpo ausente ou não é JSON válido (após assinatura verificada)
         '401':
-          description: Assinatura HMAC inválida
+          description: Assinatura HMAC ausente ou inválida
         '503':
-          description: THREECX_WEBHOOK_SECRET não configurado (fail-closed)
+          description: THREECX_WEBHOOK_SECRET não configurado (fail-closed; só para entrega assinada)
 
   /integrations/slack/connections:
     get:
@@ -13644,9 +13658,9 @@ paths:
         '200':
           description: Processado
         '401':
-          description: Segredo inválido
+          description: Segredo ausente ou inválido
         '503':
-          description: BIRTHHUB360_WEBHOOK_SECRET não configurado (fail-closed)
+          description: BIRTHHUB360_WEBHOOK_SECRET não configurado (fail-closed; só quando o chamador envia o header de segredo)
 
   /webhooks/email/webhook:
     post:
