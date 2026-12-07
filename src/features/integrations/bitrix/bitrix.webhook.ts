@@ -272,7 +272,8 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
   }
 
   if (!applicationToken) {
-    res.status(400).json({ success: false, error: 'application_token ausente.' });
+    // 401: sem o segredo por conexão a entrega não é autenticável (não é "corpo inválido").
+    res.status(401).json({ success: false, error: 'Token inválido.' });
     return;
   }
 

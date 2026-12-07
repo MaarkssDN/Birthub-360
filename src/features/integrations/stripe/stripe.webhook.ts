@@ -1,6 +1,7 @@
 import express, { type Request, type Response, Router } from 'express';
 import { requestContext } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
+import { readRawWebhookBody } from '../../../shared/http/rawWebhookBody.js';
 import { prisma } from '../../../lib/prisma.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import {
@@ -33,8 +34,8 @@ const EVENTS_OF_INTEREST = new Set([
 
 async function handleWebhook(req: Request, res: Response): Promise<void> {
   const connectionId = routeParam(req.params.connectionId, 'connectionId');
-  const rawBody = req.body;
-  if (!Buffer.isBuffer(rawBody)) {
+  const rawBody = readRawWebhookBody(req);
+  if (!rawBody) {
     logger.error(
       'Webhook do Stripe sem corpo bruto — a rota precisa ser montada antes do express.json().',
     );

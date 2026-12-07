@@ -3558,6 +3558,12 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Chave do Google Places (GOOGLE_MAPS_API_KEY) não configurada neste ambiente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /prospecting/tools/apollo:
     post:
@@ -7889,6 +7895,21 @@ paths:
       tags: [WhatsApp]
       summary: Inicia a sessão do WhatsApp do tenant e gera QR Code
       responses:
+        '202':
+          description: Solicitação de conexão enfileirada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+        '409':
+          description: Fila de comandos do WhatsApp indisponível neste ambiente (ENABLE_QUEUES/REDIS_URL ausentes)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '200':
           description: Solicitação de conexão enviada
           content:
@@ -7920,6 +7941,21 @@ paths:
       tags: [WhatsApp]
       summary: Desconecta a sessão do WhatsApp do tenant
       responses:
+        '202':
+          description: Solicitação de desconexão enfileirada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+        '409':
+          description: Fila de comandos do WhatsApp indisponível neste ambiente (ENABLE_QUEUES/REDIS_URL ausentes)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '200':
           description: OK
           content:
@@ -8050,7 +8086,12 @@ paths:
                   url: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '409':
+          description: OAuth do Google não configurado neste ambiente (GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET ausentes)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /google/callback:
     get:
@@ -13426,7 +13467,10 @@ paths:
               type: object
               required: [webhookSecret]
               properties:
-                webhookSecret: { type: string }
+                webhookSecret:
+                  type: string
+                  pattern: '^\s*whsec_'
+                  description: Segredo `whsec_...` mostrado pela Stripe ao criar o endpoint do webhook
       responses:
         '200':
           {
@@ -13437,6 +13481,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /integrations/stripe/connections/{connectionId}/charges:
     parameters:
       - name: connectionId
@@ -13644,9 +13689,7 @@ paths:
         '400':
           description: Corpo inválido ou campos obrigatórios ausentes
         '401':
-          description: Assinatura HMAC inválida
-        '503':
-          description: EMAIL_INBOUND_WEBHOOK_SECRET não configurado (fail-closed)
+          description: Assinatura HMAC inválida ou ausente, ou EMAIL_INBOUND_WEBHOOK_SECRET não configurado (fail-closed — nunca aceita sem segredo)
 
   /webhooks/signature/webhook:
     post:
@@ -13688,9 +13731,7 @@ paths:
         '400':
           description: Corpo inválido, ou status ausente/fora do vocabulário aceito
         '401':
-          description: Assinatura HMAC inválida
-        '503':
-          description: SIGNATURE_INBOUND_WEBHOOK_SECRET não configurado (fail-closed)
+          description: Assinatura HMAC inválida ou ausente, ou SIGNATURE_INBOUND_WEBHOOK_SECRET não configurado (fail-closed — nunca aceita sem segredo)
 
   /integrations/bitrix/webhook/{connectionId}:
     parameters:
@@ -13719,7 +13760,7 @@ paths:
         '200':
           description: Processado
         '401':
-          description: Segredo da conexão inválido ou conexão não encontrada
+          description: Segredo da conexão (`auth.application_token`) ausente ou inválido, ou timestamp fora da janela
         '400': { $ref: '#/components/responses/BadRequest' }
 
   /integrations/chatwoot/webhook:
@@ -13730,10 +13771,10 @@ paths:
       responses:
         '200':
           description: Recebido com sucesso
+        '400':
+          description: Corpo não é JSON válido
         '401':
-          description: Assinatura HMAC inválida
-        '503':
-          description: CHATWOOT_WEBHOOK_SECRET não configurado
+          description: Assinatura HMAC inválida ou ausente, ou CHATWOOT_WEBHOOK_SECRET não configurado (fail-closed — nunca aceita sem segredo)
 
   /integrations/stripe/webhook/{connectionId}:
     parameters:
@@ -13767,7 +13808,9 @@ paths:
         '400':
           description: Corpo não é JSON válido
         '401':
-          description: Assinatura Stripe-Signature inválida ou timestamp fora da janela de tolerância
+          description: Assinatura Stripe-Signature inválida ou ausente, ou timestamp fora da janela de tolerância
+        '404':
+          description: Conexão inexistente ou sem webhookSecret definido (resposta genérica, não confirma o id)
         '404':
           description: Conexão não encontrada ou sem webhookSecret configurado
         '500':
