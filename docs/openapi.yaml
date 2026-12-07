@@ -13937,8 +13937,6 @@ paths:
           description: Assinatura Stripe-Signature inválida ou ausente, ou timestamp fora da janela de tolerância
         '404':
           description: Conexão inexistente ou sem webhookSecret definido (resposta genérica, não confirma o id)
-        '404':
-          description: Conexão não encontrada ou sem webhookSecret configurado
         '500':
           description: Rota montada incorretamente (corpo já consumido pelo express.json() global)
 
