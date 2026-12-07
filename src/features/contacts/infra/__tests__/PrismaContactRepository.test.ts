@@ -37,6 +37,20 @@ describe('PrismaContactRepository — validação de tenant de companyId (DEBT-0
     expect(prismaMock.contact.create).not.toHaveBeenCalled();
   });
 
+  it('create: companyId vazio ("") é consultado e rejeitado com 404 — antes violava a FK (500)', async () => {
+    prismaMock.company.findFirst.mockResolvedValue(null);
+    const repo = new PrismaContactRepository();
+
+    await expect(
+      repo.create('org-1', { name: 'Fulano', companyId: '' } as never),
+    ).rejects.toMatchObject({ statusCode: 404 });
+    expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
+      where: { id: '', organizationId: 'org-1' },
+      select: { id: true },
+    });
+    expect(prismaMock.contact.create).not.toHaveBeenCalled();
+  });
+
   it('create: grava quando a empresa pertence ao tenant', async () => {
     prismaMock.company.findFirst.mockResolvedValue({ id: 'company-1' });
     prismaMock.contact.create.mockResolvedValue({ id: 'ct1', companyId: 'company-1' });

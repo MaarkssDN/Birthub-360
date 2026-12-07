@@ -1959,6 +1959,7 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /contacts/{id}:
     parameters:
@@ -2005,6 +2006,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /contacts/{id}/enrich:
     parameters:
@@ -2233,6 +2235,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /leads/{leadId}/notes/{noteId}:
     parameters:
@@ -2252,6 +2255,7 @@ paths:
           description: Removida
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /companies/dedup/preview:
     get:
@@ -2367,6 +2371,7 @@ paths:
                 $ref: '#/components/schemas/AttachmentListResponse'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Attachments]
       summary: Registra o anexo após o upload direto ao storage ter sido concluído
@@ -2455,6 +2460,7 @@ paths:
           description: Removido
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ───────────────────────────── Activities ─────────────────────────────
   /activities:
@@ -2496,6 +2502,7 @@ paths:
                 $ref: '#/components/schemas/ActivityListResponse'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
     post:
       tags: [Activities]
       summary: Cria uma atividade
@@ -2546,6 +2553,7 @@ paths:
           description: Removida
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /activities/templates:
     get:
@@ -2608,6 +2616,8 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ───────────────────────────── Calendar & Booking ─────────────────────────────
   /calendar/booking-links:
@@ -7335,6 +7345,18 @@ paths:
                   data: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503':
+          description: >-
+            Coaching por IA indisponível: nenhum motor de IA configurado neste ambiente
+            (`GROQ_API_KEY`/`OPENAI_API_KEY` ausentes). Degradação explícita, sem relatório fabricado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '502':
+          description: O motor de IA configurado falhou ao gerar o coaching (upstream)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   /gamification/coaching/weekly:
     post:
@@ -7368,6 +7390,19 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '503':
+          description: >-
+            Coaching por IA indisponível: nenhum motor de IA configurado neste ambiente
+            (`GROQ_API_KEY`/`OPENAI_API_KEY` ausentes). Degradação explícita, sem relatório fabricado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '502':
+          description: O motor de IA configurado falhou ao gerar o coaching (upstream)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   # ───────────────────────────── Social Selling ─────────────────────────────
   /social-selling/approach/generate:
@@ -8745,6 +8780,16 @@ paths:
             schema:
               type: object
               description: Formato de `crmDealItemSchema` (crm360.schema.ts)
+              required: [name, unitPrice]
+              properties:
+                productId: { type: string, nullable: true }
+                name: { type: string, minLength: 1, maxLength: 180, pattern: '\S' }
+                sku: { type: string, maxLength: 80, nullable: true }
+                quantity: { type: number, exclusiveMinimum: true, minimum: 0, default: 1 }
+                unitPrice: { type: number, minimum: 0 }
+                discountPercent: { type: number, minimum: 0, maximum: 100, default: 0 }
+                taxPercent: { type: number, minimum: 0, maximum: 100, default: 0 }
+                sortOrder: { type: integer, minimum: 0, default: 0 }
       responses:
         '201':
           description: Adicionado
@@ -8755,6 +8800,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /crm/deals/{leadId}/items/{id}:
     parameters:
@@ -8878,6 +8924,31 @@ paths:
             schema:
               type: object
               description: Formato de `crmDocumentUpdateSchema` (crm360.schema.ts)
+              required: [title, lineItems]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 180, pattern: '\S' }
+                currency: { type: string, minLength: 3, maxLength: 3, default: BRL }
+                validUntil: { type: string, format: date-time, nullable: true }
+                dueDate: { type: string, format: date-time, nullable: true }
+                discount: { type: number, minimum: 0, default: 0 }
+                lineItems:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [name, quantity, unitPrice]
+                    properties:
+                      productId: { type: string, nullable: true }
+                      name: { type: string, minLength: 1, maxLength: 180, pattern: '\S' }
+                      sku: { type: string, maxLength: 80, nullable: true }
+                      quantity: { type: number, exclusiveMinimum: true, minimum: 0 }
+                      unitPrice: { type: number, minimum: 0 }
+                      discountPercent: { type: number, minimum: 0, maximum: 100, default: 0 }
+                      taxPercent: { type: number, minimum: 0, maximum: 100, default: 0 }
+                      total: { type: number, minimum: 0 }
+                notes: { type: string, maxLength: 5000, nullable: true }
+                terms: { type: string, maxLength: 5000, nullable: true }
+                changeReason: { type: string, maxLength: 500, nullable: true }
       responses:
         '200':
           description: Atualizado
@@ -8888,6 +8959,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /crm/documents/{id}/versions:
     parameters:
@@ -9206,6 +9278,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /playbook/objection-matrix:
     get:
@@ -9408,6 +9481,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ─────────────────────── Comercial Inteligente (BI executivo) ───────────────────────
   # Router inteiro restrito a ADMIN/GESTOR (COMMERCIAL_INTELLIGENCE_ROLES), reforçado tanto no
@@ -9612,6 +9686,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /commercial-intelligence/deals:
     get:
       tags: [Comercial Inteligente]
@@ -10017,6 +10092,7 @@ paths:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /lgpd/titular/{contactId}:
     parameters:
@@ -10043,6 +10119,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /lgpd/audit-logs:
     get:
@@ -10200,6 +10277,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /team/invite:
     post:
@@ -10227,6 +10305,8 @@ paths:
                   data: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /team/{memberId}/role:
     put:
@@ -10258,6 +10338,9 @@ paths:
                   data: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /team/{id}/reset-password:
     parameters:
@@ -11675,6 +11758,7 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/connections/{connectionId}/test:
     parameters:
       - name: connectionId
@@ -11754,6 +11838,7 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/leads:
     get:
       tags: [Bitrix24]
@@ -11786,6 +11871,7 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/deals:
     get:
       tags: [Bitrix24]
@@ -11818,6 +11904,7 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/deal-pipelines:
     get:
       tags: [Bitrix24]
@@ -11928,6 +12015,7 @@ paths:
           }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/daily-plan/complete:
     post:
       tags: [Bitrix24]
@@ -12182,6 +12270,7 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/leads/{leadId}/export:
     parameters:
       - name: leadId
@@ -12285,6 +12374,7 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/sync-rules/{id}:
     parameters:
       - $ref: '#/components/parameters/IdParam'
@@ -12305,6 +12395,7 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
     delete:
       tags: [Bitrix24]
       summary: Remove uma regra de sincronização (somente ADMIN/GESTOR)
@@ -12366,6 +12457,7 @@ paths:
           }
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bitrix/extractions/{id}:
     parameters:
       - $ref: '#/components/parameters/IdParam'
@@ -13026,6 +13118,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ─── Onda 6 — Coaching + Handoff ────────────────────────────────────
   /copiloto-ia/conversations/{id}/coaching:
@@ -13787,13 +13880,15 @@ paths:
     post:
       tags: [Leads]
       summary: Reenriquece um lote de leads de uma vez
+      description: >-
+        Corpo opcional: sem `leadIds` (ou sem corpo) o servidor enfileira o lote padrão do tenant
+        (`LeadController.enrichBatch` aceita `leadIds` ausente).
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
               type: object
-              required: [leadIds]
               properties:
                 leadIds: { type: array, items: { type: string } }
       responses:
@@ -13805,6 +13900,7 @@ paths:
           }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
 
   /prospecting/ocr:
     post:
@@ -14545,8 +14641,8 @@ components:
       type: object
       required: [legalName, tradeName]
       properties:
-        legalName: { type: string }
-        tradeName: { type: string }
+        legalName: { type: string, minLength: 1 }
+        tradeName: { type: string, minLength: 1 }
         cnpj: { type: string, nullable: true }
         stateRegistration: { type: string, nullable: true }
         segment: { type: string, nullable: true }
@@ -14606,7 +14702,7 @@ components:
         whatsapp: { type: string, nullable: true }
         email: { type: string, format: email, nullable: true }
         linkedin: { type: string, nullable: true }
-        birthDate: { type: string, nullable: true }
+        birthDate: { type: string, format: date-time, nullable: true }
         observations: { type: string, nullable: true }
         status:
           allOf: [{ $ref: '#/components/schemas/ContactStatus' }]
@@ -14659,7 +14755,7 @@ components:
         amount: { type: number, minimum: 0, nullable: true }
         currency: { type: string, minLength: 3, maxLength: 3 }
         probability: { type: integer, minimum: 0, maximum: 100, nullable: true }
-        expectedCloseAt: { type: string, nullable: true }
+        expectedCloseAt: { type: string, format: date-time, nullable: true }
         pipelineId: { type: string, nullable: true }
         pipelineStageId: { type: string, nullable: true }
         customFields: { type: object, nullable: true, additionalProperties: true }

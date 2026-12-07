@@ -102,10 +102,14 @@ export async function createTeamMember(input: {
   role: string;
   actor?: TeamAuditActor;
 }): Promise<{ member: TeamMember; tempPassword: string }> {
+  // Corpo JSON não é tipado em runtime: sem corpo/campo não-string o `.trim()` abaixo virava 500.
+  if (typeof input.name !== 'string' || !input.name.trim()) {
+    throw new TeamServiceError('Nome é obrigatório.');
+  }
+  if (typeof input.email !== 'string') throw new TeamServiceError('Informe um e-mail válido.');
   const email = input.email.trim().toLowerCase();
   const name = input.name.trim();
 
-  if (!name) throw new TeamServiceError('Nome é obrigatório.');
   if (!isAuthorizedLoginEmail(email)) {
     throw new TeamServiceError('Informe um e-mail válido.');
   }

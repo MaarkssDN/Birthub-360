@@ -235,6 +235,22 @@ router.get(
   },
 );
 
+const REGISTER_OUTCOMES = new Set([
+  'contato',
+  'reuniao_agendada',
+  'reuniao_realizada',
+  'retorno',
+  'convertido',
+  'sem_fit',
+  'dados_invalidos',
+  'revisao',
+]);
+
+/** Corpo JSON não é tipado em runtime: `{"note": {}}` chegava a `.trim()` e virava 500 (Schemathesis ST101). */
+function isNonBlankString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
 router.post(
   '/lead/:id/register',
   mesaRoles,
@@ -259,13 +275,24 @@ router.post(
         nextActionWhen?: string;
       };
 
-      if (!body.outcome) throw new AppError('Selecione o resultado do contato.', 400);
-      if (!body.note?.trim())
+      if (typeof body.outcome !== 'string' || !REGISTER_OUTCOMES.has(body.outcome))
+        throw new AppError('Selecione o resultado do contato.', 400);
+      if (!isNonBlankString(body.note))
         throw new AppError('Registre uma observação antes de continuar.', 400);
 
       const isDisqualify = body.outcome === 'sem_fit' || body.outcome === 'dados_invalidos';
-      if (isDisqualify && !body.lossReasonId)
+      if (isDisqualify && !isNonBlankString(body.lossReasonId))
         throw new AppError('Selecione o motivo de desqualificação.', 400);
+      if (
+        body.nextActionWhen !== undefined &&
+        (typeof body.nextActionWhen !== 'string' ||
+          Number.isNaN(new Date(body.nextActionWhen).getTime()))
+      )
+        throw new AppError('Data da próxima ação inválida.', 400);
+      for (const field of ['bitrixStatusId', 'nextActionTitle'] as const) {
+        if (body[field] !== undefined && typeof body[field] !== 'string')
+          throw new AppError(`Campo ${field} inválido.`, 400);
+      }
 
       const lead = await prisma.lead.findFirst({
         where: { id, organizationId },
@@ -486,7 +513,8 @@ router.post(
       const { organizationId } = (req as AuthRequest).user;
       const id = routeParam(req.params.id, 'id');
       const body = req.body as { bitrixUserId?: string };
-      if (!body.bitrixUserId?.trim()) throw new AppError('Selecione o novo responsável.', 400);
+      if (!isNonBlankString(body.bitrixUserId))
+        throw new AppError('Selecione o novo responsável.', 400);
 
       const lead = await prisma.lead.findFirst({
         where: { id, organizationId },
@@ -552,7 +580,7 @@ router.post(
       const { organizationId } = (req as AuthRequest).user;
       const id = routeParam(req.params.id, 'id');
       const body = req.body as { comment?: string };
-      if (!body.comment?.trim()) throw new AppError('Escreva um comentário.', 400);
+      if (!isNonBlankString(body.comment)) throw new AppError('Escreva um comentário.', 400);
 
       const lead = await prisma.lead.findFirst({
         where: { id, organizationId },
@@ -594,7 +622,7 @@ router.post(
       // decidido" ainda registra o histórico local mesmo sem vínculo Bitrix, diferente de
       // /register e /comment (que exigem o vínculo porque a ação PRINCIPAL deles é a escrita lá).
       if (lead.bitrixLeadId) {
-        const note = body.note?.trim();
+        const note = typeof body.note === 'string' ? body.note.trim() : undefined;
         await postCommentToBitrix(
           organizationId,
           id,

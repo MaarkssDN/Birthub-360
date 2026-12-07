@@ -29,11 +29,12 @@ export class TeamController {
 
   async inviteMember(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const organizationId = (req as AuthRequest).user?.organizationId || req.body.organizationId;
+      const organizationId =
+        (req as AuthRequest).user?.organizationId || (req.body ?? {}).organizationId;
       const invitedBy = (req as AuthRequest).user?.id || 'system';
-      const { email, role } = req.body;
+      const { email, role } = req.body ?? {};
 
-      if (!email || !role) {
+      if (typeof email !== 'string' || !email.trim() || typeof role !== 'string' || !role) {
         res.status(400).json({ success: false, error: 'Email e papel (role) sao obrigatorios' });
         return;
       }
@@ -54,9 +55,9 @@ export class TeamController {
     try {
       const organizationId = (req as AuthRequest).user?.organizationId || req.body.organizationId;
       const { memberId } = req.params;
-      const { role } = req.body;
+      const { role } = req.body ?? {};
 
-      if (!memberId || !role) {
+      if (!memberId || typeof role !== 'string' || !role) {
         res
           .status(400)
           .json({ success: false, error: 'ID do membro e novo papel sao obrigatorios' });

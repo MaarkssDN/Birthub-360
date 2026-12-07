@@ -1,6 +1,7 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { cleanAndParseJson, getAiModel, logAiUsage } from '../../../lib/ai/gateway.js';
 import { logger } from '../../../lib/logger.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 
 export interface SellerPerformanceData {
   sellerName: string;
@@ -35,7 +36,6 @@ export class SellerCoachingService {
   }
 
   async generateCoachingReport(data: SellerPerformanceData): Promise<SellerCoachingReport> {
-    const model = getAiModel('local-llama3-fast', 0.3, 'seller-coaching');
     const startTime = Date.now();
 
     const systemPrompt = `Você é o Vice-Presidente de Vendas e Mentor de Elite em Vendas Consultivas B2B.
@@ -64,6 +64,7 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
 }`;
 
     try {
+      const model = getAiModel('local-llama3-fast', 0.3, 'seller-coaching');
       const response = await model.invoke([
         new SystemMessage(systemPrompt),
         new HumanMessage(`Dados de Performance do Vendedor:\n${JSON.stringify(data, null, 2)}`),
@@ -82,7 +83,13 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
       // IA é pior que um erro honesto. O controller propaga → HTTP 5xx → a UI
       // exibe o estado de erro real.
       logger.error({ err: error }, 'Erro ao gerar coaching do vendedor');
-      throw error;
+      // Ausência de motor de IA é configuração do ambiente, não bug: 503 explícito (documentado
+      // no OpenAPI) em vez de 500. A mensagem não expõe nomes de variáveis de ambiente.
+      if (error instanceof AppError) throw error;
+      if (error instanceof Error && error.message.startsWith('Nenhum motor de IA configurado')) {
+        throw new AppError('Coaching por IA indisponível: nenhum motor de IA configurado.', 503);
+      }
+      throw new AppError('Não foi possível gerar o coaching agora. Tente novamente.', 502);
     }
   }
 }
