@@ -22,14 +22,16 @@ promptRoutes.get('/', async (req, res, next) => {
 });
 
 // Criar novo prompt override
-const createPromptSchema = z.object({
+// `validateRequest` recebe os segmentos (`body`/`params`) como config: passar `z.object({ body })`
+// validaria `req.body` contra o wrapper e rejeitaria sempre todo corpo válido.
+const createPromptSchema = {
   body: z.object({
     name: z.string(),
     category: z.string(),
     content: z.string().optional(),
     variables: z.record(z.string(), z.unknown()).optional(),
   }),
-});
+};
 promptRoutes.post(
   '/',
   managementRoles,
@@ -53,14 +55,14 @@ promptRoutes.post(
 );
 
 // Atualizar variáveis de um prompt existente
-const updatePromptSchema = z.object({
+const updatePromptSchema = {
   params: z.object({
     id: z.string(),
   }),
   body: z.object({
     variables: z.record(z.string(), z.unknown()),
   }),
-});
+};
 promptRoutes.put(
   '/:id',
   managementRoles,

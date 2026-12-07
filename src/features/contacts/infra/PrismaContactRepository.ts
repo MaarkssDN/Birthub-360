@@ -17,7 +17,7 @@ async function assertContactCompanyInTenant(
   organizationId: string,
   companyId?: string | null,
 ): Promise<void> {
-  if (!companyId) return;
+  if (companyId === null || companyId === undefined) return;
   const found = await prisma.company.findFirst({
     where: { id: companyId, organizationId },
     select: { id: true },
