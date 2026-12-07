@@ -1,0 +1,3632 @@
+{
+  "light": {
+    "items": [
+      {
+        "sel": "#headline",
+        "text": "Dadosque conectam. Inteligênciaque decide. Execuçã",
+        "color": "rgb(51, 64, 106)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 352.453125,
+          "w": 641.78125,
+          "h": 289.453125,
+          "cx": 385.6875
+        },
+        "textRect": {
+          "x": 64.796875,
+          "y": 336.453125,
+          "w": 641.78125,
+          "h": 314.296875,
+          "cx": 385.6875
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 385.6875,
+          "w": 641.78125
+        },
+        "pixel": null,
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#opp-title",
+        "text": "Oportunidade #1042",
+        "color": "rgb(0, 212, 255)",
+        "size": 26,
+        "rect": {
+          "x": 779.578125,
+          "y": 487.171875,
+          "w": 574.625,
+          "h": 31.1875,
+          "cx": 1066.890625
+        },
+        "textRect": {
+          "x": 779.578125,
+          "y": 486.171875,
+          "w": 266.71875,
+          "h": 33,
+          "cx": 912.9375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 1066.890625,
+          "w": 574.625
+        },
+        "pixel": {
+          "n": 2618,
+          "excluded": 0,
+          "worst_ratio": 10.56,
+          "median_ratio": 10.48,
+          "worst_lum": 0.006,
+          "median_lum": 0.007,
+          "median_bg": [
+            16,
+            19,
+            28
+          ]
+        },
+        "center_offset": 154.0
+      },
+      {
+        "sel": "h3.",
+        "text": "Copiloto IA Próxima ação",
+        "color": "rgb(199, 190, 255)",
+        "size": 16,
+        "rect": {
+          "x": 779.578125,
+          "y": 617.59375,
+          "w": 220.890625,
+          "h": 20,
+          "cx": 890.0234375
+        },
+        "textRect": {
+          "x": 795.578125,
+          "y": 616.59375,
+          "w": 204.890625,
+          "h": 21,
+          "cx": 898.0234375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 1066.890625,
+          "w": 574.625
+        },
+        "pixel": {
+          "n": 73,
+          "excluded": 15,
+          "worst_ratio": 8.54,
+          "median_ratio": 8.41,
+          "worst_lum": 0.022,
+          "median_lum": 0.023,
+          "median_bg": [
+            37,
+            39,
+            69
+          ]
+        },
+        "center_offset": 168.9
+      },
+      {
+        "sel": "h2.",
+        "text": "Dados que conectam",
+        "color": "rgb(2, 100, 143)",
+        "size": 30,
+        "rect": {
+          "x": 64.796875,
+          "y": 1194.703125,
+          "w": 407.46875,
+          "h": 33.59375,
+          "cx": 268.53125
+        },
+        "textRect": {
+          "x": 114.546875,
+          "y": 1191.703125,
+          "w": 307.953125,
+          "h": 38,
+          "cx": 268.5234375
+        },
+        "container": {
+          "tag": "ARTICLE",
+          "cx": 268.53125,
+          "w": 407.46875
+        },
+        "pixel": {
+          "n": 500,
+          "excluded": 0,
+          "worst_ratio": 6.07,
+          "median_ratio": 6.07,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "h2.",
+        "text": "Inteligência que decide",
+        "color": "rgb(70, 56, 184)",
+        "size": 30,
+        "rect": {
+          "x": 516.265625,
+          "y": 1194.703125,
+          "w": 407.46875,
+          "h": 33.59375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 549.359375,
+          "y": 1191.703125,
+          "w": 341.265625,
+          "h": 38,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "ARTICLE",
+          "cx": 720,
+          "w": 407.46875
+        },
+        "pixel": {
+          "n": 320,
+          "excluded": 0,
+          "worst_ratio": 7.76,
+          "median_ratio": 7.76,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "h2.",
+        "text": "Execução que acontece",
+        "color": "rgb(110, 75, 0)",
+        "size": 30,
+        "rect": {
+          "x": 967.734375,
+          "y": 1194.703125,
+          "w": 407.46875,
+          "h": 33.59375,
+          "cx": 1171.46875
+        },
+        "textRect": {
+          "x": 999.96875,
+          "y": 1191.703125,
+          "w": 343,
+          "h": 38,
+          "cx": 1171.46875
+        },
+        "container": {
+          "tag": "ARTICLE",
+          "cx": 1171.46875,
+          "w": 407.46875
+        },
+        "pixel": {
+          "n": 320,
+          "excluded": 0,
+          "worst_ratio": 7.32,
+          "median_ratio": 7.32,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#dor-title",
+        "text": "Sua operação está espalhada em órbitas separadas.",
+        "color": "rgb(184, 17, 96)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 1588.84375,
+          "w": 1310.40625,
+          "h": 50.390625,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 120.34375,
+          "y": 1582.84375,
+          "w": 1199.296875,
+          "h": 61,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 868,
+          "excluded": 0,
+          "worst_ratio": 5.68,
+          "median_ratio": 5.73,
+          "worst_lum": 0.883,
+          "median_lum": 0.893,
+          "median_bg": [
+            231,
+            245,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#agents-title",
+        "text": "Agentes que trabalham enquanto você fecha.",
+        "color": "rgb(70, 56, 184)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 2156.953125,
+          "w": 1310.40625,
+          "h": 50.390625,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 193.625,
+          "y": 2150.953125,
+          "w": 1052.75,
+          "h": 61,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 1984,
+          "excluded": 0,
+          "worst_ratio": 6.94,
+          "median_ratio": 7.06,
+          "worst_lum": 0.824,
+          "median_lum": 0.839,
+          "median_bg": [
+            234,
+            235,
+            251
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "#player-title",
+        "text": "Assista o enxame trabalhar.",
+        "color": "rgb(2, 100, 143)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 2821.8125,
+          "w": 1310.40625,
+          "h": 50.390625,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 401.0625,
+          "y": 2815.8125,
+          "w": 637.875,
+          "h": 61,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 5208,
+          "excluded": 0,
+          "worst_ratio": 6.07,
+          "median_ratio": 6.07,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "#gov-title",
+        "text": "IA que se explica.",
+        "color": "rgb(110, 75, 0)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 3567.609375,
+          "w": 1310.40625,
+          "h": 50.390625,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 518.6875,
+          "y": 3561.609375,
+          "w": 402.625,
+          "h": 61,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 7037,
+          "excluded": 0,
+          "worst_ratio": 7.32,
+          "median_ratio": 7.32,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "h3.c",
+        "text": "Trilha de auditoria",
+        "color": "rgb(2, 100, 143)",
+        "size": 19,
+        "rect": {
+          "x": 95.796875,
+          "y": 3815.375,
+          "w": 361.46875,
+          "h": 22.796875,
+          "cx": 276.53125
+        },
+        "textRect": {
+          "x": 190.96875,
+          "y": 3814.375,
+          "w": 171.109375,
+          "h": 24,
+          "cx": 276.5234375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 276.53125,
+          "w": 423.46875
+        },
+        "pixel": {
+          "n": 611,
+          "excluded": 0,
+          "worst_ratio": 6.07,
+          "median_ratio": 6.07,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "h3.p",
+        "text": "RLS multi-tenant",
+        "color": "rgb(184, 17, 96)",
+        "size": 19,
+        "rect": {
+          "x": 539.265625,
+          "y": 3815.375,
+          "w": 361.46875,
+          "h": 22.796875,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 639.765625,
+          "y": 3814.375,
+          "w": 160.453125,
+          "h": 24,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 720,
+          "w": 423.46875
+        },
+        "pixel": {
+          "n": 650,
+          "excluded": 0,
+          "worst_ratio": 5.95,
+          "median_ratio": 5.95,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "h3.g",
+        "text": "LGPD nativa",
+        "color": "rgb(110, 75, 0)",
+        "size": 19,
+        "rect": {
+          "x": 982.734375,
+          "y": 3815.375,
+          "w": 361.46875,
+          "h": 22.796875,
+          "cx": 1163.46875
+        },
+        "textRect": {
+          "x": 1106.359375,
+          "y": 3814.375,
+          "w": 114.203125,
+          "h": 24,
+          "cx": 1163.4609375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 1163.46875,
+          "w": 423.46875
+        },
+        "pixel": {
+          "n": 806,
+          "excluded": 0,
+          "worst_ratio": 7.32,
+          "median_ratio": 7.32,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#dojo-title",
+        "text": "O Dojo treina o time. A IA treina o vendedor.",
+        "color": "rgb(184, 17, 96)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 4088.546875,
+          "w": 698.71875,
+          "h": 100.78125,
+          "cx": 414.15625
+        },
+        "textRect": {
+          "x": 125.90625,
+          "y": 4082.546875,
+          "w": 576.484375,
+          "h": 111.390625,
+          "cx": 414.1484375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 414.15625,
+          "w": 698.71875
+        },
+        "pixel": {
+          "n": 1680,
+          "excluded": 0,
+          "worst_ratio": 5.95,
+          "median_ratio": 5.95,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#roles-title",
+        "text": "Um valor para cada papel da operação.",
+        "color": "rgb(70, 56, 184)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 4667.171875,
+          "w": 1310.40625,
+          "h": 50.390625,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 272.609375,
+          "y": 4661.171875,
+          "w": 894.78125,
+          "h": 61,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 3224,
+          "excluded": 0,
+          "worst_ratio": 7.76,
+          "median_ratio": 7.76,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "h3.",
+        "text": "Encha o topo com precisão",
+        "color": "rgb(2, 100, 143)",
+        "size": 20,
+        "rect": {
+          "x": 431,
+          "y": 4885.5625,
+          "w": 578,
+          "h": 24,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 585.828125,
+          "y": 4884.5625,
+          "w": 268.34375,
+          "h": 25,
+          "cx": 720
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 720,
+          "w": 640
+        },
+        "pixel": {
+          "n": 1001,
+          "excluded": 0,
+          "worst_ratio": 6.07,
+          "median_ratio": 6.07,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "h3.",
+        "text": "Feche com contexto total",
+        "color": "rgb(70, 56, 184)",
+        "size": 20,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "cx": 0
+        },
+        "textRect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "cx": 0
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 0,
+          "w": 0
+        },
+        "pixel": null,
+        "center_offset": 0
+      },
+      {
+        "sel": "h3.",
+        "text": "Comande a receita",
+        "color": "rgb(110, 75, 0)",
+        "size": 20,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "cx": 0
+        },
+        "textRect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "cx": 0
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 0,
+          "w": 0
+        },
+        "pixel": null,
+        "center_offset": 0
+      },
+      {
+        "sel": "#sim-title",
+        "text": "Quanto tempo a operação pode liberar?",
+        "color": "rgb(110, 75, 0)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 5202.453125,
+          "w": 1310.40625,
+          "h": 50.390625,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 255.96875,
+          "y": 5196.453125,
+          "w": 928.046875,
+          "h": 61,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 2945,
+          "excluded": 0,
+          "worst_ratio": 7.32,
+          "median_ratio": 7.32,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#pillars-title",
+        "text": "Pilares operacionais",
+        "color": "rgb(2, 100, 143)",
+        "size": 13,
+        "rect": {
+          "x": 64.796875,
+          "y": 5974.796875,
+          "w": 733.921875,
+          "h": 15.59375,
+          "cx": 431.7578125
+        },
+        "textRect": {
+          "x": 64.796875,
+          "y": 5973.796875,
+          "w": 187.203125,
+          "h": 17,
+          "cx": 158.3984375
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 431.7578125,
+          "w": 733.921875
+        },
+        "pixel": {
+          "n": 2457,
+          "excluded": 0,
+          "worst_ratio": 6.07,
+          "median_ratio": 6.07,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 273.4
+      },
+      {
+        "sel": "#complementary-title",
+        "text": "Complementares",
+        "color": "rgb(110, 75, 0)",
+        "size": 13,
+        "rect": {
+          "x": 832.71875,
+          "y": 5974.796875,
+          "w": 542.484375,
+          "h": 15.59375,
+          "cx": 1103.9609375
+        },
+        "textRect": {
+          "x": 832.71875,
+          "y": 5973.796875,
+          "w": 131.046875,
+          "h": 17,
+          "cx": 898.2421875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 1103.9609375,
+          "w": 542.484375
+        },
+        "pixel": {
+          "n": 1854,
+          "excluded": 0,
+          "worst_ratio": 7.32,
+          "median_ratio": 7.32,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 205.7
+      },
+      {
+        "sel": "#story-title",
+        "text": "O dia em que a operação parou de depender de memór",
+        "color": "rgb(2, 100, 143)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 6615.078125,
+          "w": 1310.40625,
+          "h": 100.78125,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 173.578125,
+          "y": 6609.078125,
+          "w": 1092.84375,
+          "h": 111.390625,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 3024,
+          "excluded": 0,
+          "worst_ratio": 6.07,
+          "median_ratio": 6.07,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "#faq-title",
+        "text": "Perguntas frequentes.",
+        "color": "rgb(70, 56, 184)",
+        "size": 44,
+        "rect": {
+          "x": 354.796875,
+          "y": 7834.734375,
+          "w": 730.40625,
+          "h": 46.1875,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 483.578125,
+          "y": 7829.734375,
+          "w": 472.828125,
+          "h": 56,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 860
+        },
+        "pixel": {
+          "n": 1856,
+          "excluded": 0,
+          "worst_ratio": 7.76,
+          "median_ratio": 7.76,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#demo-title",
+        "text": "Veja o 360° da sua operação.",
+        "color": "rgb(184, 17, 96)",
+        "size": 46,
+        "rect": {
+          "x": 474.796875,
+          "y": 8474.484375,
+          "w": 490.40625,
+          "h": 96.59375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 517.296875,
+          "y": 8469.484375,
+          "w": 405.40625,
+          "h": 106.296875,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 620
+        },
+        "pixel": {
+          "n": 1134,
+          "excluded": 0,
+          "worst_ratio": 5.79,
+          "median_ratio": 5.79,
+          "worst_lum": 0.902,
+          "median_lum": 0.902,
+          "median_bg": [
+            244,
+            243,
+            249
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "#closing-title",
+        "text": "Veja o centro de comando em operação.",
+        "color": "rgb(110, 75, 0)",
+        "size": 58,
+        "rect": {
+          "x": 64.796875,
+          "y": 9447.34375,
+          "w": 760,
+          "h": 113.65625,
+          "cx": 444.796875
+        },
+        "textRect": {
+          "x": 118.484375,
+          "y": 9438.34375,
+          "w": 652.625,
+          "h": 129.828125,
+          "cx": 444.796875
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 444.796875,
+          "w": 760
+        },
+        "pixel": {
+          "n": 1716,
+          "excluded": 0,
+          "worst_ratio": 6.86,
+          "median_ratio": 6.87,
+          "worst_lum": 0.865,
+          "median_lum": 0.866,
+          "median_bg": [
+            237,
+            239,
+            250
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.lead",
+        "text": "Birth Hub 360° é o sistema operacional de Revenue ",
+        "color": "rgb(51, 64, 106)",
+        "size": 16.128,
+        "rect": {
+          "x": 64.796875,
+          "y": 665.90625,
+          "w": 569.109375,
+          "h": 50.9375,
+          "cx": 349.3515625
+        },
+        "textRect": {
+          "x": 64.796875,
+          "y": 667.90625,
+          "w": 563.640625,
+          "h": 45.46875,
+          "cx": 346.6171875
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 385.6875,
+          "w": 641.78125
+        },
+        "pixel": {
+          "n": 48,
+          "excluded": 0,
+          "worst_ratio": 9.39,
+          "median_ratio": 9.39,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 39.1
+      },
+      {
+        "sel": "#demo-note",
+        "text": "Demonstração interativa local · nenhum envio exter",
+        "color": "rgb(78, 91, 133)",
+        "size": 12,
+        "rect": {
+          "x": 64.796875,
+          "y": 814.84375,
+          "w": 403.203125,
+          "h": 17.390625,
+          "cx": 266.3984375
+        },
+        "textRect": {
+          "x": 78.796875,
+          "y": 815.84375,
+          "w": 372.28125,
+          "h": 15,
+          "cx": 264.9375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 385.6875,
+          "w": 641.78125
+        },
+        "pixel": {
+          "n": 48,
+          "excluded": 8,
+          "worst_ratio": 5.81,
+          "median_ratio": 6.13,
+          "worst_lum": 0.868,
+          "median_lum": 0.919,
+          "median_bg": [
+            243,
+            245,
+            249
+          ]
+        },
+        "center_offset": 120.8
+      },
+      {
+        "sel": "p.dor-sub",
+        "text": "CRM num lugar, planilha noutro, IA solta por cima.",
+        "color": "rgb(2, 100, 143)",
+        "size": 17,
+        "rect": {
+          "x": 398.265625,
+          "y": 1649.234375,
+          "w": 643.46875,
+          "h": 54.375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 428.515625,
+          "y": 1652.234375,
+          "w": 582.96875,
+          "h": 47.1875,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 360,
+          "excluded": 0,
+          "worst_ratio": 5.85,
+          "median_ratio": 5.87,
+          "worst_lum": 0.893,
+          "median_lum": 0.896,
+          "median_bg": [
+            233,
+            245,
+            251
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "p.agents-sub",
+        "text": "Escopo, limites e trilha de auditoria em cada um. ",
+        "color": "rgb(110, 75, 0)",
+        "size": 17,
+        "rect": {
+          "x": 398.265625,
+          "y": 2217.34375,
+          "w": 643.46875,
+          "h": 54.375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 404.484375,
+          "y": 2220.34375,
+          "w": 631.03125,
+          "h": 47.1875,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 72,
+          "excluded": 0,
+          "worst_ratio": 6.71,
+          "median_ratio": 6.76,
+          "worst_lum": 0.846,
+          "median_lum": 0.852,
+          "median_bg": [
+            235,
+            237,
+            251
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "p.agents-note",
+        "text": "Scout, Enrich, Prior, Forecast e Coach são os apel",
+        "color": "rgb(78, 91, 133)",
+        "size": 13,
+        "rect": {
+          "x": 424.75,
+          "y": 2617.828125,
+          "w": 590.484375,
+          "h": 103.984375,
+          "cx": 719.9921875
+        },
+        "textRect": {
+          "x": 428.5,
+          "y": 2619.828125,
+          "w": 582.984375,
+          "h": 99.1875,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 102,
+          "excluded": 0,
+          "worst_ratio": 6.19,
+          "median_ratio": 6.19,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.player-sub",
+        "text": "O enxame de agentes executando uma tarefa completa",
+        "color": "rgb(70, 56, 184)",
+        "size": 17,
+        "rect": {
+          "x": 398.265625,
+          "y": 2882.203125,
+          "w": 643.46875,
+          "h": 54.375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 418.375,
+          "y": 2885.203125,
+          "w": 603.25,
+          "h": 47.1875,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 240,
+          "excluded": 0,
+          "worst_ratio": 7.76,
+          "median_ratio": 7.76,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "p.sim-note",
+        "text": "Vídeo de 10 segundos gerado por IA a partir da int",
+        "color": "rgb(78, 91, 133)",
+        "size": 13,
+        "rect": {
+          "x": 424.75,
+          "y": 3357.828125,
+          "w": 590.484375,
+          "h": 41.59375,
+          "cx": 719.9921875
+        },
+        "textRect": {
+          "x": 427.578125,
+          "y": 3359.828125,
+          "w": 584.828125,
+          "h": 36.796875,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 19,
+          "excluded": 0,
+          "worst_ratio": 6.19,
+          "median_ratio": 6.19,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.gov-sub",
+        "text": "Cada recomendação carrega sua fonte, seu raciocíni",
+        "color": "rgb(2, 100, 143)",
+        "size": 17,
+        "rect": {
+          "x": 398.265625,
+          "y": 3628,
+          "w": 643.46875,
+          "h": 54.375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 431.046875,
+          "y": 3631,
+          "w": 577.890625,
+          "h": 47.1875,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 384,
+          "excluded": 0,
+          "worst_ratio": 6.07,
+          "median_ratio": 6.07,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.dojo-sub",
+        "text": "Roleplay com feedback contextual, matriz de objeçõ",
+        "color": "rgb(110, 75, 0)",
+        "size": 17,
+        "rect": {
+          "x": 135.3125,
+          "y": 4199.328125,
+          "w": 557.671875,
+          "h": 54.375,
+          "cx": 414.1484375
+        },
+        "textRect": {
+          "x": 168.21875,
+          "y": 4202.328125,
+          "w": 491.84375,
+          "h": 47.1875,
+          "cx": 414.140625
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 414.15625,
+          "w": 698.71875
+        },
+        "pixel": {
+          "n": 384,
+          "excluded": 0,
+          "worst_ratio": 7.32,
+          "median_ratio": 7.32,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.sim-sub",
+        "text": "Ajuste as premissas e veja a conta. É uma hipótese",
+        "color": "rgb(70, 56, 184)",
+        "size": 17,
+        "rect": {
+          "x": 398.265625,
+          "y": 5262.84375,
+          "w": 643.46875,
+          "h": 54.375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 414.296875,
+          "y": 5265.84375,
+          "w": 611.390625,
+          "h": 47.1875,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 200,
+          "excluded": 0,
+          "worst_ratio": 7.76,
+          "median_ratio": 7.76,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.sim-note",
+        "text": "Premissas visíveis e ajustáveis: 15 pessoas · 8 h ",
+        "color": "rgb(78, 91, 133)",
+        "size": 13,
+        "rect": {
+          "x": 424.75,
+          "y": 5727.96875,
+          "w": 590.484375,
+          "h": 62.390625,
+          "cx": 719.9921875
+        },
+        "textRect": {
+          "x": 437.28125,
+          "y": 5729.96875,
+          "w": 565.40625,
+          "h": 57.59375,
+          "cx": 719.984375
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 180,
+          "excluded": 0,
+          "worst_ratio": 6.19,
+          "median_ratio": 6.19,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.story-sub",
+        "text": "Todo comercial já viveu essa manhã. A diferença é ",
+        "color": "rgb(110, 75, 0)",
+        "size": 17,
+        "rect": {
+          "x": 398.265625,
+          "y": 6725.859375,
+          "w": 643.46875,
+          "h": 54.375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 418.234375,
+          "y": 6728.859375,
+          "w": 603.53125,
+          "h": 47.1875,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 250,
+          "excluded": 0,
+          "worst_ratio": 7.32,
+          "median_ratio": 7.32,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "p.sub",
+        "text": "O que times comerciais perguntam antes de ver a pl",
+        "color": "rgb(2, 100, 143)",
+        "size": 16,
+        "rect": {
+          "x": 354.796875,
+          "y": 7888.921875,
+          "w": 730.40625,
+          "h": 24.796875,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 441.46875,
+          "y": 7890.921875,
+          "w": 557.0625,
+          "h": 20,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 860
+        },
+        "pixel": {
+          "n": 473,
+          "excluded": 0,
+          "worst_ratio": 6.07,
+          "median_ratio": 6.07,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "p.sub",
+        "text": "Formulário demonstrativo · nenhum envio externo · ",
+        "color": "rgb(70, 56, 184)",
+        "size": 16,
+        "rect": {
+          "x": 474.796875,
+          "y": 8581.078125,
+          "w": 490.40625,
+          "h": 51.1875,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 485.578125,
+          "y": 8583.078125,
+          "w": 468.84375,
+          "h": 45.59375,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 620
+        },
+        "pixel": {
+          "n": 115,
+          "excluded": 0,
+          "worst_ratio": 7.56,
+          "median_ratio": 7.56,
+          "worst_lum": 0.902,
+          "median_lum": 0.902,
+          "median_bg": [
+            244,
+            243,
+            249
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "#opp-context",
+        "text": "Contexto unificado · CRM, IA e cadência sincroniza",
+        "color": "rgb(200, 208, 238)",
+        "size": 13,
+        "rect": {
+          "x": 779.578125,
+          "y": 522.359375,
+          "w": 574.625,
+          "h": 18.84375,
+          "cx": 1066.890625
+        },
+        "textRect": {
+          "x": 779.578125,
+          "y": 522.359375,
+          "w": 495.5625,
+          "h": 17,
+          "cx": 1027.359375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 1066.890625,
+          "w": 574.625
+        },
+        "pixel": {
+          "n": 351,
+          "excluded": 0,
+          "worst_ratio": 12.21,
+          "median_ratio": 12.2,
+          "worst_lum": 0.006,
+          "median_lum": 0.006,
+          "median_bg": [
+            15,
+            18,
+            28
+          ]
+        },
+        "center_offset": 39.5
+      },
+      {
+        "sel": "p.",
+        "text": "Informações de CRM, operação e relacionamento entr",
+        "color": "rgb(78, 91, 133)",
+        "size": 15,
+        "rect": {
+          "x": 64.796875,
+          "y": 1240.296875,
+          "w": 359.578125,
+          "h": 69.75,
+          "cx": 244.5859375
+        },
+        "textRect": {
+          "x": 64.796875,
+          "y": 1242.296875,
+          "w": 343.3125,
+          "h": 65.5,
+          "cx": 236.453125
+        },
+        "container": {
+          "tag": "ARTICLE",
+          "cx": 268.53125,
+          "w": 407.46875
+        },
+        "pixel": {
+          "n": 264,
+          "excluded": 0,
+          "worst_ratio": 6.19,
+          "median_ratio": 6.19,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 32.1
+      },
+      {
+        "sel": "p.",
+        "text": "O Copiloto IA transforma sinais do pipeline em pró",
+        "color": "rgb(78, 91, 133)",
+        "size": 15,
+        "rect": {
+          "x": 516.265625,
+          "y": 1240.296875,
+          "w": 359.578125,
+          "h": 69.75,
+          "cx": 696.0546875
+        },
+        "textRect": {
+          "x": 516.265625,
+          "y": 1242.296875,
+          "w": 346.953125,
+          "h": 65.5,
+          "cx": 689.7421875
+        },
+        "container": {
+          "tag": "ARTICLE",
+          "cx": 720,
+          "w": 407.46875
+        },
+        "pixel": {
+          "n": 198,
+          "excluded": 0,
+          "worst_ratio": 6.19,
+          "median_ratio": 6.19,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 30.3
+      },
+      {
+        "sel": "p.",
+        "text": "A cadência comercial organiza etapas, responsáveis",
+        "color": "rgb(78, 91, 133)",
+        "size": 15,
+        "rect": {
+          "x": 967.734375,
+          "y": 1240.296875,
+          "w": 359.578125,
+          "h": 69.75,
+          "cx": 1147.5234375
+        },
+        "textRect": {
+          "x": 967.734375,
+          "y": 1242.296875,
+          "w": 313.875,
+          "h": 65.5,
+          "cx": 1124.671875
+        },
+        "container": {
+          "tag": "ARTICLE",
+          "cx": 1171.46875,
+          "w": 407.46875
+        },
+        "pixel": {
+          "n": 759,
+          "excluded": 0,
+          "worst_ratio": 6.19,
+          "median_ratio": 6.19,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        },
+        "center_offset": 46.8
+      },
+      {
+        "sel": "p.",
+        "text": "Dados que conectam, inteligência que decide, execu",
+        "color": "rgb(2, 100, 143)",
+        "size": 16,
+        "rect": {
+          "x": 64.796875,
+          "y": 9579,
+          "w": 625.8125,
+          "h": 49.59375,
+          "cx": 377.703125
+        },
+        "textRect": {
+          "x": 74.21875,
+          "y": 9581,
+          "w": 606.96875,
+          "h": 44.796875,
+          "cx": 377.703125
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 444.796875,
+          "w": 760
+        },
+        "pixel": {
+          "n": 92,
+          "excluded": 0,
+          "worst_ratio": 5.69,
+          "median_ratio": 5.69,
+          "worst_lum": 0.867,
+          "median_lum": 0.867,
+          "median_bg": [
+            237,
+            239,
+            251
+          ]
+        },
+        "center_offset": 67.1
+      }
+    ],
+    "h1rows": [
+      {
+        "row": "row r1",
+        "part": "w",
+        "color": "rgb(0, 122, 153)",
+        "pixel": {
+          "n": 2050,
+          "excluded": 0,
+          "worst_ratio": 4.61,
+          "median_ratio": 4.61,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        }
+      },
+      {
+        "row": "row r1",
+        "part": "t",
+        "color": "rgb(0, 122, 153)",
+        "pixel": {
+          "n": 451,
+          "excluded": 0,
+          "worst_ratio": 4.61,
+          "median_ratio": 4.61,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        }
+      },
+      {
+        "row": "row r1",
+        "part": "CENTER",
+        "center_offset": 0.0
+      },
+      {
+        "row": "row r2",
+        "part": "w",
+        "color": "rgb(91, 78, 219)",
+        "pixel": {
+          "n": 1088,
+          "excluded": 0,
+          "worst_ratio": 5.49,
+          "median_ratio": 5.49,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        }
+      },
+      {
+        "row": "row r2",
+        "part": "t",
+        "color": "rgb(91, 78, 219)",
+        "pixel": {
+          "n": 374,
+          "excluded": 0,
+          "worst_ratio": 5.49,
+          "median_ratio": 5.49,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        }
+      },
+      {
+        "row": "row r2",
+        "part": "CENTER",
+        "center_offset": 0.0
+      },
+      {
+        "row": "row r3",
+        "part": "w",
+        "color": "rgb(138, 94, 0)",
+        "pixel": {
+          "n": 1080,
+          "excluded": 0,
+          "worst_ratio": 5.31,
+          "median_ratio": 5.31,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        }
+      },
+      {
+        "row": "row r3",
+        "part": "t",
+        "color": "rgb(138, 94, 0)",
+        "pixel": {
+          "n": 297,
+          "excluded": 0,
+          "worst_ratio": 5.31,
+          "median_ratio": 5.31,
+          "worst_lum": 0.927,
+          "median_lum": 0.927,
+          "median_bg": [
+            244,
+            247,
+            251
+          ]
+        }
+      },
+      {
+        "row": "row r3",
+        "part": "CENTER",
+        "center_offset": 0.0
+      }
+    ],
+    "plate_lum": 0.0067,
+    "shot": "silas-v8-full-1440-light-fresh.png",
+    "size": [
+      1440,
+      9900
+    ]
+  },
+  "dark": {
+    "items": [
+      {
+        "sel": "#headline",
+        "text": "Dadosque conectam. Inteligênciaque decide. Execuçã",
+        "color": "rgb(200, 208, 238)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 359.453125,
+          "w": 641.78125,
+          "h": 291.453125,
+          "cx": 385.6875
+        },
+        "textRect": {
+          "x": 64.796875,
+          "y": 346.453125,
+          "w": 641.78125,
+          "h": 306.296875,
+          "cx": 385.6875
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 385.6875,
+          "w": 641.78125
+        },
+        "pixel": null,
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#opp-title",
+        "text": "Oportunidade #1042",
+        "color": "rgb(0, 212, 255)",
+        "size": 26,
+        "rect": {
+          "x": 779.578125,
+          "y": 495.171875,
+          "w": 574.625,
+          "h": 31.1875,
+          "cx": 1066.890625
+        },
+        "textRect": {
+          "x": 779.578125,
+          "y": 494.171875,
+          "w": 266.71875,
+          "h": 33,
+          "cx": 912.9375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 1066.890625,
+          "w": 574.625
+        },
+        "pixel": {
+          "n": 2618,
+          "excluded": 0,
+          "worst_ratio": 10.38,
+          "median_ratio": 10.48,
+          "worst_lum": 0.007,
+          "median_lum": 0.007,
+          "median_bg": [
+            16,
+            19,
+            28
+          ]
+        },
+        "center_offset": 154.0
+      },
+      {
+        "sel": "h3.",
+        "text": "Copiloto IA Próxima ação",
+        "color": "rgb(199, 190, 255)",
+        "size": 16,
+        "rect": {
+          "x": 779.578125,
+          "y": 625.59375,
+          "w": 220.890625,
+          "h": 20,
+          "cx": 890.0234375
+        },
+        "textRect": {
+          "x": 795.578125,
+          "y": 624.59375,
+          "w": 204.890625,
+          "h": 21,
+          "cx": 898.0234375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 1066.890625,
+          "w": 574.625
+        },
+        "pixel": {
+          "n": 73,
+          "excluded": 15,
+          "worst_ratio": 5.89,
+          "median_ratio": 8.41,
+          "worst_lum": 0.054,
+          "median_lum": 0.023,
+          "median_bg": [
+            37,
+            39,
+            69
+          ]
+        },
+        "center_offset": 168.9
+      },
+      {
+        "sel": "h2.",
+        "text": "Dados que conectam",
+        "color": "rgb(0, 212, 255)",
+        "size": 30,
+        "rect": {
+          "x": 64.796875,
+          "y": 1212.703125,
+          "w": 407.46875,
+          "h": 33.59375,
+          "cx": 268.53125
+        },
+        "textRect": {
+          "x": 114.546875,
+          "y": 1209.703125,
+          "w": 307.953125,
+          "h": 38,
+          "cx": 268.5234375
+        },
+        "container": {
+          "tag": "ARTICLE",
+          "cx": 268.53125,
+          "w": 407.46875
+        },
+        "pixel": {
+          "n": 500,
+          "excluded": 0,
+          "worst_ratio": 10.98,
+          "median_ratio": 10.98,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "h2.",
+        "text": "Inteligência que decide",
+        "color": "rgb(139, 125, 255)",
+        "size": 30,
+        "rect": {
+          "x": 516.265625,
+          "y": 1212.703125,
+          "w": 407.46875,
+          "h": 33.59375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 549.359375,
+          "y": 1209.703125,
+          "w": 341.265625,
+          "h": 38,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "ARTICLE",
+          "cx": 720,
+          "w": 407.46875
+        },
+        "pixel": {
+          "n": 320,
+          "excluded": 0,
+          "worst_ratio": 5.99,
+          "median_ratio": 5.99,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "h2.",
+        "text": "Execução que acontece",
+        "color": "rgb(255, 193, 7)",
+        "size": 30,
+        "rect": {
+          "x": 967.734375,
+          "y": 1212.703125,
+          "w": 407.46875,
+          "h": 33.59375,
+          "cx": 1171.46875
+        },
+        "textRect": {
+          "x": 999.96875,
+          "y": 1209.703125,
+          "w": 343,
+          "h": 38,
+          "cx": 1171.46875
+        },
+        "container": {
+          "tag": "ARTICLE",
+          "cx": 1171.46875,
+          "w": 407.46875
+        },
+        "pixel": {
+          "n": 320,
+          "excluded": 0,
+          "worst_ratio": 11.92,
+          "median_ratio": 11.92,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#dor-title",
+        "text": "Sua operação está espalhada em órbitas separadas.",
+        "color": "rgb(255, 45, 155)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 1606.84375,
+          "w": 1310.40625,
+          "h": 50.390625,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 120.34375,
+          "y": 1600.84375,
+          "w": 1199.296875,
+          "h": 61,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 868,
+          "excluded": 0,
+          "worst_ratio": 5.21,
+          "median_ratio": 5.29,
+          "worst_lum": 0.009,
+          "median_lum": 0.008,
+          "median_bg": [
+            12,
+            23,
+            25
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#agents-title",
+        "text": "Agentes que trabalham enquanto você fecha.",
+        "color": "rgb(139, 125, 255)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 2174.953125,
+          "w": 1310.40625,
+          "h": 50.390625,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 193.625,
+          "y": 2168.953125,
+          "w": 1052.75,
+          "h": 61,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 1984,
+          "excluded": 0,
+          "worst_ratio": 5.32,
+          "median_ratio": 5.44,
+          "worst_lum": 0.011,
+          "median_lum": 0.009,
+          "median_bg": [
+            25,
+            23,
+            36
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "#player-title",
+        "text": "Assista o enxame trabalhar.",
+        "color": "rgb(0, 212, 255)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 2839.8125,
+          "w": 1310.40625,
+          "h": 50.390625,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 401.0625,
+          "y": 2833.8125,
+          "w": 637.875,
+          "h": 61,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 5208,
+          "excluded": 0,
+          "worst_ratio": 10.98,
+          "median_ratio": 10.98,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "#gov-title",
+        "text": "IA que se explica.",
+        "color": "rgb(255, 193, 7)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 3585.609375,
+          "w": 1310.40625,
+          "h": 50.390625,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 518.6875,
+          "y": 3579.609375,
+          "w": 402.625,
+          "h": 61,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 7037,
+          "excluded": 0,
+          "worst_ratio": 11.92,
+          "median_ratio": 11.92,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "h3.c",
+        "text": "Trilha de auditoria",
+        "color": "rgb(0, 212, 255)",
+        "size": 19,
+        "rect": {
+          "x": 95.796875,
+          "y": 3833.375,
+          "w": 361.46875,
+          "h": 22.796875,
+          "cx": 276.53125
+        },
+        "textRect": {
+          "x": 190.96875,
+          "y": 3832.375,
+          "w": 171.109375,
+          "h": 24,
+          "cx": 276.5234375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 276.53125,
+          "w": 423.46875
+        },
+        "pixel": {
+          "n": 611,
+          "excluded": 0,
+          "worst_ratio": 10.98,
+          "median_ratio": 10.98,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "h3.p",
+        "text": "RLS multi-tenant",
+        "color": "rgb(255, 45, 155)",
+        "size": 19,
+        "rect": {
+          "x": 539.265625,
+          "y": 3833.375,
+          "w": 361.46875,
+          "h": 22.796875,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 639.765625,
+          "y": 3832.375,
+          "w": 160.453125,
+          "h": 24,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 720,
+          "w": 423.46875
+        },
+        "pixel": {
+          "n": 650,
+          "excluded": 0,
+          "worst_ratio": 5.65,
+          "median_ratio": 5.65,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "h3.g",
+        "text": "LGPD nativa",
+        "color": "rgb(255, 193, 7)",
+        "size": 19,
+        "rect": {
+          "x": 982.734375,
+          "y": 3833.375,
+          "w": 361.46875,
+          "h": 22.796875,
+          "cx": 1163.46875
+        },
+        "textRect": {
+          "x": 1106.359375,
+          "y": 3832.375,
+          "w": 114.203125,
+          "h": 24,
+          "cx": 1163.4609375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 1163.46875,
+          "w": 423.46875
+        },
+        "pixel": {
+          "n": 806,
+          "excluded": 0,
+          "worst_ratio": 11.92,
+          "median_ratio": 11.92,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#dojo-title",
+        "text": "O Dojo treina o time. A IA treina o vendedor.",
+        "color": "rgb(255, 45, 155)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 4106.546875,
+          "w": 698.71875,
+          "h": 100.78125,
+          "cx": 414.15625
+        },
+        "textRect": {
+          "x": 125.90625,
+          "y": 4100.546875,
+          "w": 576.484375,
+          "h": 111.390625,
+          "cx": 414.1484375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 414.15625,
+          "w": 698.71875
+        },
+        "pixel": {
+          "n": 1680,
+          "excluded": 0,
+          "worst_ratio": 5.65,
+          "median_ratio": 5.65,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#roles-title",
+        "text": "Um valor para cada papel da operação.",
+        "color": "rgb(139, 125, 255)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 4685.171875,
+          "w": 1310.40625,
+          "h": 50.390625,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 272.609375,
+          "y": 4679.171875,
+          "w": 894.78125,
+          "h": 61,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 3224,
+          "excluded": 0,
+          "worst_ratio": 5.99,
+          "median_ratio": 5.99,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "h3.",
+        "text": "Encha o topo com precisão",
+        "color": "rgb(0, 212, 255)",
+        "size": 20,
+        "rect": {
+          "x": 431,
+          "y": 4903.5625,
+          "w": 578,
+          "h": 24,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 585.828125,
+          "y": 4902.5625,
+          "w": 268.34375,
+          "h": 25,
+          "cx": 720
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 720,
+          "w": 640
+        },
+        "pixel": {
+          "n": 1001,
+          "excluded": 0,
+          "worst_ratio": 10.98,
+          "median_ratio": 10.98,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "h3.",
+        "text": "Feche com contexto total",
+        "color": "rgb(139, 125, 255)",
+        "size": 20,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "cx": 0
+        },
+        "textRect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "cx": 0
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 0,
+          "w": 0
+        },
+        "pixel": null,
+        "center_offset": 0
+      },
+      {
+        "sel": "h3.",
+        "text": "Comande a receita",
+        "color": "rgb(255, 193, 7)",
+        "size": 20,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "cx": 0
+        },
+        "textRect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "cx": 0
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 0,
+          "w": 0
+        },
+        "pixel": null,
+        "center_offset": 0
+      },
+      {
+        "sel": "#sim-title",
+        "text": "Quanto tempo a operação pode liberar?",
+        "color": "rgb(255, 193, 7)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 5220.453125,
+          "w": 1310.40625,
+          "h": 50.390625,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 255.96875,
+          "y": 5214.453125,
+          "w": 928.046875,
+          "h": 61,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 2945,
+          "excluded": 0,
+          "worst_ratio": 11.92,
+          "median_ratio": 11.92,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#pillars-title",
+        "text": "Pilares operacionais",
+        "color": "rgb(0, 212, 255)",
+        "size": 13,
+        "rect": {
+          "x": 64.796875,
+          "y": 5992.796875,
+          "w": 733.921875,
+          "h": 15.59375,
+          "cx": 431.7578125
+        },
+        "textRect": {
+          "x": 64.796875,
+          "y": 5991.796875,
+          "w": 187.203125,
+          "h": 17,
+          "cx": 158.3984375
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 431.7578125,
+          "w": 733.921875
+        },
+        "pixel": {
+          "n": 2457,
+          "excluded": 0,
+          "worst_ratio": 10.98,
+          "median_ratio": 10.98,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 273.4
+      },
+      {
+        "sel": "#complementary-title",
+        "text": "Complementares",
+        "color": "rgb(255, 193, 7)",
+        "size": 13,
+        "rect": {
+          "x": 832.71875,
+          "y": 5992.796875,
+          "w": 542.484375,
+          "h": 15.59375,
+          "cx": 1103.9609375
+        },
+        "textRect": {
+          "x": 832.71875,
+          "y": 5991.796875,
+          "w": 131.046875,
+          "h": 17,
+          "cx": 898.2421875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 1103.9609375,
+          "w": 542.484375
+        },
+        "pixel": {
+          "n": 1854,
+          "excluded": 0,
+          "worst_ratio": 11.92,
+          "median_ratio": 11.92,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 205.7
+      },
+      {
+        "sel": "#story-title",
+        "text": "O dia em que a operação parou de depender de memór",
+        "color": "rgb(0, 212, 255)",
+        "size": 48,
+        "rect": {
+          "x": 64.796875,
+          "y": 6633.078125,
+          "w": 1310.40625,
+          "h": 100.78125,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 173.578125,
+          "y": 6627.078125,
+          "w": 1092.84375,
+          "h": 111.390625,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 3024,
+          "excluded": 0,
+          "worst_ratio": 10.98,
+          "median_ratio": 10.98,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "#faq-title",
+        "text": "Perguntas frequentes.",
+        "color": "rgb(139, 125, 255)",
+        "size": 44,
+        "rect": {
+          "x": 354.796875,
+          "y": 7852.734375,
+          "w": 730.40625,
+          "h": 46.1875,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 483.578125,
+          "y": 7847.734375,
+          "w": 472.828125,
+          "h": 56,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 860
+        },
+        "pixel": {
+          "n": 1856,
+          "excluded": 0,
+          "worst_ratio": 5.99,
+          "median_ratio": 5.99,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "#demo-title",
+        "text": "Veja o 360° da sua operação.",
+        "color": "rgb(255, 45, 155)",
+        "size": 46,
+        "rect": {
+          "x": 474.796875,
+          "y": 8492.484375,
+          "w": 490.40625,
+          "h": 96.59375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 517.296875,
+          "y": 8487.484375,
+          "w": 405.40625,
+          "h": 106.296875,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 620
+        },
+        "pixel": {
+          "n": 1134,
+          "excluded": 0,
+          "worst_ratio": 5.57,
+          "median_ratio": 5.57,
+          "worst_lum": 0.005,
+          "median_lum": 0.005,
+          "median_bg": [
+            18,
+            14,
+            16
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "#closing-title",
+        "text": "Veja o centro de comando em operação.",
+        "color": "rgb(255, 193, 7)",
+        "size": 58,
+        "rect": {
+          "x": 64.796875,
+          "y": 9465.34375,
+          "w": 760,
+          "h": 113.65625,
+          "cx": 444.796875
+        },
+        "textRect": {
+          "x": 118.484375,
+          "y": 9456.34375,
+          "w": 652.625,
+          "h": 129.828125,
+          "cx": 444.796875
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 444.796875,
+          "w": 760
+        },
+        "pixel": {
+          "n": 1782,
+          "excluded": 0,
+          "worst_ratio": 11.06,
+          "median_ratio": 11.13,
+          "worst_lum": 0.008,
+          "median_lum": 0.008,
+          "median_bg": [
+            14,
+            23,
+            27
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.lead",
+        "text": "Birth Hub 360° é o sistema operacional de Revenue ",
+        "color": "rgb(174, 184, 220)",
+        "size": 16.128,
+        "rect": {
+          "x": 64.796875,
+          "y": 674.90625,
+          "w": 569.109375,
+          "h": 50.9375,
+          "cx": 349.3515625
+        },
+        "textRect": {
+          "x": 64.796875,
+          "y": 676.90625,
+          "w": 563.640625,
+          "h": 45.46875,
+          "cx": 346.6171875
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 385.6875,
+          "w": 641.78125
+        },
+        "pixel": {
+          "n": 48,
+          "excluded": 0,
+          "worst_ratio": 9.89,
+          "median_ratio": 9.89,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 39.1
+      },
+      {
+        "sel": "#demo-note",
+        "text": "Demonstração interativa local · nenhum envio exter",
+        "color": "rgb(158, 168, 204)",
+        "size": 12,
+        "rect": {
+          "x": 64.796875,
+          "y": 823.84375,
+          "w": 403.203125,
+          "h": 17.390625,
+          "cx": 266.3984375
+        },
+        "textRect": {
+          "x": 78.796875,
+          "y": 824.84375,
+          "w": 372.28125,
+          "h": 15,
+          "cx": 264.9375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 385.6875,
+          "w": 641.78125
+        },
+        "pixel": {
+          "n": 48,
+          "excluded": 8,
+          "worst_ratio": 7.21,
+          "median_ratio": 8.32,
+          "worst_lum": 0.012,
+          "median_lum": 0.004,
+          "median_bg": [
+            12,
+            12,
+            12
+          ]
+        },
+        "center_offset": 120.8
+      },
+      {
+        "sel": "p.dor-sub",
+        "text": "CRM num lugar, planilha noutro, IA solta por cima.",
+        "color": "rgb(0, 212, 255)",
+        "size": 17,
+        "rect": {
+          "x": 398.265625,
+          "y": 1667.234375,
+          "w": 643.46875,
+          "h": 54.375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 428.515625,
+          "y": 1670.234375,
+          "w": 582.96875,
+          "h": 47.1875,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 360,
+          "excluded": 0,
+          "worst_ratio": 10.29,
+          "median_ratio": 10.45,
+          "worst_lum": 0.008,
+          "median_lum": 0.007,
+          "median_bg": [
+            12,
+            21,
+            23
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "p.agents-sub",
+        "text": "Escopo, limites e trilha de auditoria em cada um. ",
+        "color": "rgb(255, 193, 7)",
+        "size": 17,
+        "rect": {
+          "x": 398.265625,
+          "y": 2235.34375,
+          "w": 643.46875,
+          "h": 54.375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 404.484375,
+          "y": 2238.34375,
+          "w": 631.03125,
+          "h": 47.1875,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 72,
+          "excluded": 0,
+          "worst_ratio": 10.77,
+          "median_ratio": 10.88,
+          "worst_lum": 0.01,
+          "median_lum": 0.009,
+          "median_bg": [
+            24,
+            23,
+            34
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "p.agents-note",
+        "text": "Scout, Enrich, Prior, Forecast e Coach são os apel",
+        "color": "rgb(158, 168, 204)",
+        "size": 13,
+        "rect": {
+          "x": 424.75,
+          "y": 2635.828125,
+          "w": 590.484375,
+          "h": 103.984375,
+          "cx": 719.9921875
+        },
+        "textRect": {
+          "x": 428.5,
+          "y": 2637.828125,
+          "w": 582.984375,
+          "h": 99.1875,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 102,
+          "excluded": 0,
+          "worst_ratio": 8.26,
+          "median_ratio": 8.26,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.player-sub",
+        "text": "O enxame de agentes executando uma tarefa completa",
+        "color": "rgb(139, 125, 255)",
+        "size": 17,
+        "rect": {
+          "x": 398.265625,
+          "y": 2900.203125,
+          "w": 643.46875,
+          "h": 54.375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 418.375,
+          "y": 2903.203125,
+          "w": 603.25,
+          "h": 47.1875,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 240,
+          "excluded": 0,
+          "worst_ratio": 5.99,
+          "median_ratio": 5.99,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "p.sim-note",
+        "text": "Vídeo de 10 segundos gerado por IA a partir da int",
+        "color": "rgb(158, 168, 204)",
+        "size": 13,
+        "rect": {
+          "x": 424.75,
+          "y": 3375.828125,
+          "w": 590.484375,
+          "h": 41.59375,
+          "cx": 719.9921875
+        },
+        "textRect": {
+          "x": 427.578125,
+          "y": 3377.828125,
+          "w": 584.828125,
+          "h": 36.796875,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 19,
+          "excluded": 0,
+          "worst_ratio": 8.26,
+          "median_ratio": 8.26,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.gov-sub",
+        "text": "Cada recomendação carrega sua fonte, seu raciocíni",
+        "color": "rgb(0, 212, 255)",
+        "size": 17,
+        "rect": {
+          "x": 398.265625,
+          "y": 3646,
+          "w": 643.46875,
+          "h": 54.375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 431.046875,
+          "y": 3649,
+          "w": 577.890625,
+          "h": 47.1875,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 384,
+          "excluded": 0,
+          "worst_ratio": 10.98,
+          "median_ratio": 10.98,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.dojo-sub",
+        "text": "Roleplay com feedback contextual, matriz de objeçõ",
+        "color": "rgb(255, 193, 7)",
+        "size": 17,
+        "rect": {
+          "x": 135.3125,
+          "y": 4217.328125,
+          "w": 557.671875,
+          "h": 54.375,
+          "cx": 414.1484375
+        },
+        "textRect": {
+          "x": 168.21875,
+          "y": 4220.328125,
+          "w": 491.84375,
+          "h": 47.1875,
+          "cx": 414.140625
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 414.15625,
+          "w": 698.71875
+        },
+        "pixel": {
+          "n": 384,
+          "excluded": 0,
+          "worst_ratio": 11.92,
+          "median_ratio": 11.92,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.sim-sub",
+        "text": "Ajuste as premissas e veja a conta. É uma hipótese",
+        "color": "rgb(139, 125, 255)",
+        "size": 17,
+        "rect": {
+          "x": 398.265625,
+          "y": 5280.84375,
+          "w": 643.46875,
+          "h": 54.375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 414.296875,
+          "y": 5283.84375,
+          "w": 611.390625,
+          "h": 47.1875,
+          "cx": 719.9921875
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 200,
+          "excluded": 0,
+          "worst_ratio": 5.99,
+          "median_ratio": 5.99,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.sim-note",
+        "text": "Premissas visíveis e ajustáveis: 15 pessoas · 8 h ",
+        "color": "rgb(158, 168, 204)",
+        "size": 13,
+        "rect": {
+          "x": 424.75,
+          "y": 5745.96875,
+          "w": 590.484375,
+          "h": 62.390625,
+          "cx": 719.9921875
+        },
+        "textRect": {
+          "x": 437.28125,
+          "y": 5747.96875,
+          "w": 565.40625,
+          "h": 57.59375,
+          "cx": 719.984375
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 180,
+          "excluded": 0,
+          "worst_ratio": 8.26,
+          "median_ratio": 8.26,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0.0
+      },
+      {
+        "sel": "p.story-sub",
+        "text": "Todo comercial já viveu essa manhã. A diferença é ",
+        "color": "rgb(255, 193, 7)",
+        "size": 17,
+        "rect": {
+          "x": 398.265625,
+          "y": 6743.859375,
+          "w": 643.46875,
+          "h": 54.375,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 418.234375,
+          "y": 6746.859375,
+          "w": 603.53125,
+          "h": 47.1875,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 1440
+        },
+        "pixel": {
+          "n": 250,
+          "excluded": 0,
+          "worst_ratio": 11.92,
+          "median_ratio": 11.92,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "p.sub",
+        "text": "O que times comerciais perguntam antes de ver a pl",
+        "color": "rgb(0, 212, 255)",
+        "size": 16,
+        "rect": {
+          "x": 354.796875,
+          "y": 7906.921875,
+          "w": 730.40625,
+          "h": 24.796875,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 441.46875,
+          "y": 7908.921875,
+          "w": 557.0625,
+          "h": 20,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 860
+        },
+        "pixel": {
+          "n": 473,
+          "excluded": 0,
+          "worst_ratio": 10.98,
+          "median_ratio": 10.98,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "p.sub",
+        "text": "Formulário demonstrativo · nenhum envio externo · ",
+        "color": "rgb(139, 125, 255)",
+        "size": 16,
+        "rect": {
+          "x": 474.796875,
+          "y": 8599.078125,
+          "w": 490.40625,
+          "h": 51.1875,
+          "cx": 720
+        },
+        "textRect": {
+          "x": 485.578125,
+          "y": 8601.078125,
+          "w": 468.84375,
+          "h": 45.59375,
+          "cx": 720
+        },
+        "container": {
+          "tag": "SECTION",
+          "cx": 720,
+          "w": 620
+        },
+        "pixel": {
+          "n": 115,
+          "excluded": 0,
+          "worst_ratio": 5.91,
+          "median_ratio": 5.92,
+          "worst_lum": 0.005,
+          "median_lum": 0.005,
+          "median_bg": [
+            17,
+            14,
+            16
+          ]
+        },
+        "center_offset": 0
+      },
+      {
+        "sel": "#opp-context",
+        "text": "Contexto unificado · CRM, IA e cadência sincroniza",
+        "color": "rgb(200, 208, 238)",
+        "size": 13,
+        "rect": {
+          "x": 779.578125,
+          "y": 530.359375,
+          "w": 574.625,
+          "h": 18.84375,
+          "cx": 1066.890625
+        },
+        "textRect": {
+          "x": 779.578125,
+          "y": 530.359375,
+          "w": 495.5625,
+          "h": 17,
+          "cx": 1027.359375
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 1066.890625,
+          "w": 574.625
+        },
+        "pixel": {
+          "n": 351,
+          "excluded": 0,
+          "worst_ratio": 12.2,
+          "median_ratio": 12.2,
+          "worst_lum": 0.006,
+          "median_lum": 0.006,
+          "median_bg": [
+            15,
+            18,
+            28
+          ]
+        },
+        "center_offset": 39.5
+      },
+      {
+        "sel": "p.",
+        "text": "Informações de CRM, operação e relacionamento entr",
+        "color": "rgb(158, 168, 204)",
+        "size": 15,
+        "rect": {
+          "x": 64.796875,
+          "y": 1258.296875,
+          "w": 359.578125,
+          "h": 69.75,
+          "cx": 244.5859375
+        },
+        "textRect": {
+          "x": 64.796875,
+          "y": 1260.296875,
+          "w": 343.3125,
+          "h": 65.5,
+          "cx": 236.453125
+        },
+        "container": {
+          "tag": "ARTICLE",
+          "cx": 268.53125,
+          "w": 407.46875
+        },
+        "pixel": {
+          "n": 264,
+          "excluded": 0,
+          "worst_ratio": 8.26,
+          "median_ratio": 8.26,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 32.1
+      },
+      {
+        "sel": "p.",
+        "text": "O Copiloto IA transforma sinais do pipeline em pró",
+        "color": "rgb(158, 168, 204)",
+        "size": 15,
+        "rect": {
+          "x": 516.265625,
+          "y": 1258.296875,
+          "w": 359.578125,
+          "h": 69.75,
+          "cx": 696.0546875
+        },
+        "textRect": {
+          "x": 516.265625,
+          "y": 1260.296875,
+          "w": 346.953125,
+          "h": 65.5,
+          "cx": 689.7421875
+        },
+        "container": {
+          "tag": "ARTICLE",
+          "cx": 720,
+          "w": 407.46875
+        },
+        "pixel": {
+          "n": 198,
+          "excluded": 0,
+          "worst_ratio": 8.26,
+          "median_ratio": 8.26,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 30.3
+      },
+      {
+        "sel": "p.",
+        "text": "A cadência comercial organiza etapas, responsáveis",
+        "color": "rgb(158, 168, 204)",
+        "size": 15,
+        "rect": {
+          "x": 967.734375,
+          "y": 1258.296875,
+          "w": 359.578125,
+          "h": 69.75,
+          "cx": 1147.5234375
+        },
+        "textRect": {
+          "x": 967.734375,
+          "y": 1260.296875,
+          "w": 313.875,
+          "h": 65.5,
+          "cx": 1124.671875
+        },
+        "container": {
+          "tag": "ARTICLE",
+          "cx": 1171.46875,
+          "w": 407.46875
+        },
+        "pixel": {
+          "n": 759,
+          "excluded": 0,
+          "worst_ratio": 8.26,
+          "median_ratio": 8.26,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        },
+        "center_offset": 46.8
+      },
+      {
+        "sel": "p.",
+        "text": "Dados que conectam, inteligência que decide, execu",
+        "color": "rgb(0, 212, 255)",
+        "size": 16,
+        "rect": {
+          "x": 64.796875,
+          "y": 9597,
+          "w": 625.8125,
+          "h": 49.59375,
+          "cx": 377.703125
+        },
+        "textRect": {
+          "x": 74.21875,
+          "y": 9599,
+          "w": 606.96875,
+          "h": 44.796875,
+          "cx": 377.703125
+        },
+        "container": {
+          "tag": "DIV",
+          "cx": 444.796875,
+          "w": 760
+        },
+        "pixel": {
+          "n": 92,
+          "excluded": 0,
+          "worst_ratio": 10.22,
+          "median_ratio": 10.22,
+          "worst_lum": 0.008,
+          "median_lum": 0.008,
+          "median_bg": [
+            22,
+            21,
+            30
+          ]
+        },
+        "center_offset": 67.1
+      }
+    ],
+    "h1rows": [
+      {
+        "row": "row r1",
+        "part": "w",
+        "color": "rgb(0, 212, 255)",
+        "pixel": {
+          "n": 2050,
+          "excluded": 0,
+          "worst_ratio": 10.98,
+          "median_ratio": 10.98,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        }
+      },
+      {
+        "row": "row r1",
+        "part": "t",
+        "color": "rgb(0, 212, 255)",
+        "pixel": {
+          "n": 451,
+          "excluded": 0,
+          "worst_ratio": 10.98,
+          "median_ratio": 10.98,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        }
+      },
+      {
+        "row": "row r1",
+        "part": "CENTER",
+        "center_offset": 0.0
+      },
+      {
+        "row": "row r2",
+        "part": "w",
+        "color": "rgb(139, 125, 255)",
+        "pixel": {
+          "n": 1088,
+          "excluded": 0,
+          "worst_ratio": 5.99,
+          "median_ratio": 5.99,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        }
+      },
+      {
+        "row": "row r2",
+        "part": "t",
+        "color": "rgb(139, 125, 255)",
+        "pixel": {
+          "n": 374,
+          "excluded": 0,
+          "worst_ratio": 5.99,
+          "median_ratio": 5.99,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        }
+      },
+      {
+        "row": "row r2",
+        "part": "CENTER",
+        "center_offset": 0.0
+      },
+      {
+        "row": "row r3",
+        "part": "w",
+        "color": "rgb(255, 193, 7)",
+        "pixel": {
+          "n": 1080,
+          "excluded": 0,
+          "worst_ratio": 11.92,
+          "median_ratio": 11.92,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        }
+      },
+      {
+        "row": "row r3",
+        "part": "t",
+        "color": "rgb(255, 193, 7)",
+        "pixel": {
+          "n": 297,
+          "excluded": 0,
+          "worst_ratio": 11.92,
+          "median_ratio": 11.92,
+          "worst_lum": 0.004,
+          "median_lum": 0.004,
+          "median_bg": [
+            13,
+            13,
+            13
+          ]
+        }
+      },
+      {
+        "row": "row r3",
+        "part": "CENTER",
+        "center_offset": 0.0
+      }
+    ],
+    "plate_lum": 0.0067,
+    "shot": "silas-v8-full-1440-dark-fresh.png",
+    "size": [
+      1440,
+      9918
+    ]
+  }
+}

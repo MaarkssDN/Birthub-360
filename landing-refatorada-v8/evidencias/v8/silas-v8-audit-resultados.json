@@ -1,0 +1,1600 @@
+{
+  "checks": [
+    {
+      "name": "Tema padrão é claro (fresh profile)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "birthhub_theme ausente no 1º acesso",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Sem overflow horizontal @1440 claro",
+      "pass": true,
+      "detail": "scrollW=1440 innerW=1440"
+    },
+    {
+      "name": "Texto renderizado sem contradição (6 termos)",
+      "pass": true,
+      "detail": "nenhum encontrado"
+    },
+    {
+      "name": "Hero tem CTA único \"Experimentar a demonstração\" → #sandbox",
+      "pass": true,
+      "detail": "{\"text\":\"Experimentar a demonstração\",\"href\":\"#sandbox\"}"
+    },
+    {
+      "name": "Nenhum link href=\"#demo\" na página",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "demo-note honesta",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Contraste light: 44 pares (h1/h2/h3+subs) todos ≥4,5:1",
+      "pass": false,
+      "detail": "#headline fundo com imagem/gradiente atrás do texto | #opp-title fundo com imagem/gradiente atrás do texto | h3 fundo com imagem/gradiente atrás do texto | h2 fundo com imagem/gradiente atrás do texto | h2 fundo com imagem/gradiente atrás do texto | h2 fundo com imagem/gradiente atrás do texto | #dor-title fundo com imagem/gradiente atrás do texto | #agents-title fundo com imagem/gradiente atrás d"
+    },
+    {
+      "name": "h1 claro sem painel (bg/borda/sombra)",
+      "pass": true,
+      "detail": "{\"backgroundColor\":\"rgba(0, 0, 0, 0)\",\"backgroundImage\":\"none\",\"borderWidth\":\"0px\",\"boxShadow\":\"none\",\"padding\":\"0px\"}"
+    },
+    {
+      "name": "Centro de comando (.plate) continua escuro no claro",
+      "pass": false,
+      "detail": "rgb(16, 19, 30)"
+    },
+    {
+      "name": "Títulos centralizados (light)",
+      "pass": false,
+      "detail": "#headline:start | #opp-title:start | h3:start | #pillars-title:start | #complementary-title:start"
+    },
+    {
+      "name": "Matriz de tons sem repetição vizinha (light)",
+      "pass": true,
+      "detail": "h2:[rgb(184, 17, 96) | rgb(70, 56, 184) | rgb(2, 100, 143) | rgb(110, 75, 0) | rgb(184, 17, 96) | rgb(70, 56, 184) | rgb(110, 75, 0) | rgb(2, 100, 143) | rgb(70, 56, 184) | rgb(184, 17, 96) | rgb(110, 75, 0)] sub:[rgb(2, 100, 143) | rgb(110, 75, 0) | rgb(70, 56, 184) | rgb(2, 100, 143) | rgb(110, 75, 0) | rgb(70, 56, 184) | rgb(110, 75, 0) | rgb(2, 100, 143) | rgb(70, 56, 184) | rgb(2, 100, 143)]"
+    },
+    {
+      "name": "Sandbox troca para #1038",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Aprovar registra entrada na timeline",
+      "pass": true,
+      "detail": "3→4 itens"
+    },
+    {
+      "name": "Reset restaura #1042",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Módulo P05 abre painel com conteúdo",
+      "pass": true,
+      "detail": "{\"visible\":true,\"text\":\"P05 · Pilar operacionalPrevisibilidade ComercialFinalidadeEntregar previsões financeiras confiáveis e calibradas para o \",\"expanded\":\"true\"}"
+    },
+    {
+      "name": "Simulador padrão 156 h/mês · R$ 10.920",
+      "pass": true,
+      "detail": "{\"h\":\"156 h/mês\",\"v\":\"R$ 10.920\"}"
+    },
+    {
+      "name": "Simulador recalcula (20 pessoas → 208 h/mês · R$ 14.560)",
+      "pass": true,
+      "detail": "{\"h\":\"208 h/mês\",\"v\":\"R$ 14.560\"}"
+    },
+    {
+      "name": "Dojo exibe feedback ao escolher resposta",
+      "pass": true,
+      "detail": "Boa escolha demonstrativa: ancora no valor e convida o cliente a quantificar o retorno neste trimestre, em vez de discut"
+    },
+    {
+      "name": "Um único <video>, sem autoplay/loop, preload none, poster local",
+      "pass": true,
+      "detail": "{\"count\":1,\"autoplay\":false,\"loop\":false,\"preload\":\"none\",\"poster\":\"assets/video/enxame-poster.jpg\",\"muted\":false,\"src\":\"http://127.0.0.1:8131/assets/video/enxame-agentes.mp4\"}"
+    },
+    {
+      "name": "Vídeo real toca (tempo avança) e dura ~10 s",
+      "pass": true,
+      "detail": "{\"duration\":10,\"readyState\":4,\"t1\":0.5,\"t2\":0.82,\"paused\":true}"
+    },
+    {
+      "name": "Toggle muda para dark e persiste (localStorage)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Dark persiste após reload",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Contraste dark: 44 pares (h1/h2/h3+subs) todos ≥4,5:1",
+      "pass": false,
+      "detail": "#headline fundo com imagem/gradiente atrás do texto | #opp-title fundo com imagem/gradiente atrás do texto | h3 fundo com imagem/gradiente atrás do texto | h2 fundo com imagem/gradiente atrás do texto | h2 fundo com imagem/gradiente atrás do texto | h2 fundo com imagem/gradiente atrás do texto | #dor-title fundo com imagem/gradiente atrás do texto | #agents-title fundo com imagem/gradiente atrás d"
+    },
+    {
+      "name": "Títulos centralizados (dark)",
+      "pass": false,
+      "detail": "#headline:start | #opp-title:start | h3:start | #pillars-title:start | #complementary-title:start"
+    },
+    {
+      "name": "Matriz de tons sem repetição vizinha (dark)",
+      "pass": true,
+      "detail": "h2:[rgb(255, 45, 155) | rgb(139, 125, 255) | rgb(0, 212, 255) | rgb(255, 193, 7) | rgb(255, 45, 155) | rgb(139, 125, 255) | rgb(255, 193, 7) | rgb(0, 212, 255) | rgb(139, 125, 255) | rgb(255, 45, 155) | rgb(255, 193, 7)] sub:[rgb(0, 212, 255) | rgb(255, 193, 7) | rgb(139, 125, 255) | rgb(0, 212, 255) | rgb(255, 193, 7) | rgb(139, 125, 255) | rgb(255, 193, 7) | rgb(0, 212, 255) | rgb(139, 125, 255)"
+    },
+    {
+      "name": "Toggle volta para light",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Sem overflow horizontal @320px",
+      "pass": true,
+      "detail": "scrollW=320 innerW=320"
+    },
+    {
+      "name": "Sem overflow horizontal @360px",
+      "pass": true,
+      "detail": "scrollW=360 innerW=360"
+    },
+    {
+      "name": "Sem overflow horizontal @390px",
+      "pass": true,
+      "detail": "scrollW=390 innerW=390"
+    },
+    {
+      "name": "Sem overflow horizontal @768px",
+      "pass": true,
+      "detail": "scrollW=768 innerW=768"
+    },
+    {
+      "name": "Sem overflow horizontal @1024px",
+      "pass": true,
+      "detail": "scrollW=1024 innerW=1024"
+    },
+    {
+      "name": "Sem overflow horizontal @1440px",
+      "pass": true,
+      "detail": "scrollW=1440 innerW=1440"
+    },
+    {
+      "name": "Menu móvel abre @390px",
+      "pass": true,
+      "detail": "{\"expanded\":\"true\",\"visible\":true,\"label\":\"Fechar menu\"}"
+    },
+    {
+      "name": "Form vazio: valida e NÃO gera mailto",
+      "pass": true,
+      "detail": "{\"status\":\"Corrija os campos destacados acima e envie novamente.\",\"mailto\":null,\"invalid\":3}"
+    },
+    {
+      "name": "Form gera mailto com dados reais + aviso de canal pendente",
+      "pass": true,
+      "detail": "{\"mailto\":\"mailto:?subject=Solicita%C3%A7%C3%A3o%20de%20demonstra%C3%A7%C3%A3o%20%E2%80%94%20Birth%20Hub%20360%C2%B0&body=Solicita%\",\"hasName\":true,\"hasEmail\":true,\"hasPendente\":true,\"hasDiaUtil\":false,\"status\":\"Abrindo seu aplicativo de e-mail com a solicitação pronta…\",\"hasRecebido\":false}"
+    },
+    {
+      "name": "Form sem sucesso fingido (\"Recebido\")",
+      "pass": true,
+      "detail": "Abrindo seu aplicativo de e-mail com a solicitação pronta…"
+    },
+    {
+      "name": "Rede: só requisições locais (127.0.0.1)",
+      "pass": false,
+      "detail": "127.0.0.1:8131, "
+    },
+    {
+      "name": "Zero erros de console / exceções JS (exceto mailto externo)",
+      "pass": true,
+      "detail": "nenhum"
+    }
+  ],
+  "contrast": {
+    "light": {
+      "theme": "light",
+      "headings": [
+        {
+          "sel": "#headline",
+          "tag": "H1",
+          "text": "Dadosque conectam. Inteligênciaque decide. Execuçãoque acont",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(51, 64, 106)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 9.39,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "#opp-title",
+          "tag": "H2",
+          "text": "Oportunidade #1042",
+          "size": 26,
+          "weight": "700",
+          "color": "rgb(0, 212, 255)",
+          "bg": "rgb(16, 19, 30)",
+          "bgImage": "linear-gradient(165deg, rgba(255, 255, 255, 0.024) 0%, rgba(0, 0, 0, 0) 42%), li",
+          "ratio": 10.46,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "h3",
+          "tag": "H3",
+          "text": "Copiloto IA Próxima ação",
+          "size": 16,
+          "weight": "600",
+          "color": "rgb(199, 190, 255)",
+          "bg": "rgb(21, 25, 40)",
+          "bgImage": "linear-gradient(160deg, rgba(139, 125, 255, 0.15) 0%, rgba(21, 25, 40, 0.66) 76%",
+          "ratio": 10.18,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "h2",
+          "tag": "H2",
+          "text": "Dados que conectam",
+          "size": 30,
+          "weight": "700",
+          "color": "rgb(2, 100, 143)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.07,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h2",
+          "tag": "H2",
+          "text": "Inteligência que decide",
+          "size": 30,
+          "weight": "700",
+          "color": "rgb(70, 56, 184)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.76,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h2",
+          "tag": "H2",
+          "text": "Execução que acontece",
+          "size": 30,
+          "weight": "700",
+          "color": "rgb(110, 75, 0)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.32,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#dor-title",
+          "tag": "H2",
+          "text": "Sua operação está espalhada em órbitas separadas.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(184, 17, 96)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.95,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#agents-title",
+          "tag": "H2",
+          "text": "Agentes que trabalham enquanto você fecha.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(70, 56, 184)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.76,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#player-title",
+          "tag": "H2",
+          "text": "Assista o enxame trabalhar.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(2, 100, 143)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.07,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#gov-title",
+          "tag": "H2",
+          "text": "IA que se explica.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(110, 75, 0)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.32,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h3.c",
+          "tag": "H3",
+          "text": "Trilha de auditoria",
+          "size": 19,
+          "weight": "700",
+          "color": "rgb(2, 100, 143)",
+          "bg": "rgb(255, 255, 255)",
+          "bgImage": null,
+          "ratio": 6.52,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h3.p",
+          "tag": "H3",
+          "text": "RLS multi-tenant",
+          "size": 19,
+          "weight": "700",
+          "color": "rgb(184, 17, 96)",
+          "bg": "rgb(255, 255, 255)",
+          "bgImage": null,
+          "ratio": 6.39,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h3.g",
+          "tag": "H3",
+          "text": "LGPD nativa",
+          "size": 19,
+          "weight": "700",
+          "color": "rgb(110, 75, 0)",
+          "bg": "rgb(255, 255, 255)",
+          "bgImage": null,
+          "ratio": 7.87,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#dojo-title",
+          "tag": "H2",
+          "text": "O Dojo treina o time. A IA treina o vendedor.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(184, 17, 96)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.95,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#roles-title",
+          "tag": "H2",
+          "text": "Um valor para cada papel da operação.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(70, 56, 184)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.76,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h3",
+          "tag": "H3",
+          "text": "Encha o topo com precisão",
+          "size": 20,
+          "weight": "700",
+          "color": "rgb(2, 100, 143)",
+          "bg": "rgb(255, 255, 255)",
+          "bgImage": null,
+          "ratio": 6.52,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h3",
+          "tag": "H3",
+          "text": "Feche com contexto total",
+          "size": 20,
+          "weight": "700",
+          "color": "rgb(70, 56, 184)",
+          "bg": "rgb(255, 255, 255)",
+          "bgImage": null,
+          "ratio": 8.34,
+          "align": "center",
+          "visible": false
+        },
+        {
+          "sel": "h3",
+          "tag": "H3",
+          "text": "Comande a receita",
+          "size": 20,
+          "weight": "700",
+          "color": "rgb(110, 75, 0)",
+          "bg": "rgb(255, 255, 255)",
+          "bgImage": null,
+          "ratio": 7.87,
+          "align": "center",
+          "visible": false
+        },
+        {
+          "sel": "#sim-title",
+          "tag": "H2",
+          "text": "Quanto tempo a operação pode liberar?",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(110, 75, 0)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.32,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#pillars-title",
+          "tag": "H3",
+          "text": "Pilares operacionais",
+          "size": 13,
+          "weight": "600",
+          "color": "rgb(2, 100, 143)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.07,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "#complementary-title",
+          "tag": "H3",
+          "text": "Complementares",
+          "size": 13,
+          "weight": "600",
+          "color": "rgb(110, 75, 0)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.32,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "#story-title",
+          "tag": "H2",
+          "text": "O dia em que a operação parou de depender de memória.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(2, 100, 143)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.07,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#faq-title",
+          "tag": "H2",
+          "text": "Perguntas frequentes.",
+          "size": 44,
+          "weight": "800",
+          "color": "rgb(70, 56, 184)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.76,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#demo-title",
+          "tag": "H2",
+          "text": "Veja o 360° da sua operação.",
+          "size": 46,
+          "weight": "800",
+          "color": "rgb(184, 17, 96)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.95,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#closing-title",
+          "tag": "H2",
+          "text": "Veja o centro de comando em operação.",
+          "size": 58,
+          "weight": "800",
+          "color": "rgb(110, 75, 0)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "linear-gradient(120deg, rgba(0, 212, 255, 0.055), rgba(139, 125, 255, 0.07) 52%,",
+          "ratio": 7.32,
+          "align": "center",
+          "visible": true
+        }
+      ],
+      "subs": [
+        {
+          "sel": "p.lead",
+          "tag": "P",
+          "text": "Birth Hub 360° é o sistema operacional de Revenue Intelligen",
+          "size": 16.128,
+          "weight": "400",
+          "color": "rgb(51, 64, 106)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 9.39,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "#demo-note",
+          "tag": "P",
+          "text": "Demonstração interativa local · nenhum envio externo.",
+          "size": 12,
+          "weight": "400",
+          "color": "rgb(78, 91, 133)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.19,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "p.dor-sub",
+          "tag": "P",
+          "text": "CRM num lugar, planilha noutro, IA solta por cima. Cada deci",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(2, 100, 143)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.07,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.agents-sub",
+          "tag": "P",
+          "text": "Escopo, limites e trilha de auditoria em cada um. Nada execu",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(110, 75, 0)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.32,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.agents-note",
+          "tag": "P",
+          "text": "Scout, Enrich, Prior, Forecast e Coach são os apelidos usado",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(78, 91, 133)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.19,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.player-sub",
+          "tag": "P",
+          "text": "O enxame de agentes executando uma tarefa completa — da pros",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(70, 56, 184)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.76,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.sim-note",
+          "tag": "P",
+          "text": "Vídeo de 10 segundos gerado por IA a partir da interface do ",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(78, 91, 133)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.19,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.gov-sub",
+          "tag": "P",
+          "text": "Cada recomendação carrega sua fonte, seu raciocínio e seu re",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(2, 100, 143)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.07,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.dojo-sub",
+          "tag": "P",
+          "text": "Roleplay com feedback contextual, matriz de objeções viva e ",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(110, 75, 0)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.32,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.sim-sub",
+          "tag": "P",
+          "text": "Ajuste as premissas e veja a conta. É uma hipótese — não é R",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(70, 56, 184)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.76,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.sim-note",
+          "tag": "P",
+          "text": "Premissas visíveis e ajustáveis: 15 pessoas · 8 h repetitiva",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(78, 91, 133)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.19,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.story-sub",
+          "tag": "P",
+          "text": "Todo comercial já viveu essa manhã. A diferença é o que acon",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(110, 75, 0)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.32,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.sub",
+          "tag": "P",
+          "text": "O que times comerciais perguntam antes de ver a plataforma e",
+          "size": 16,
+          "weight": "400",
+          "color": "rgb(2, 100, 143)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.07,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.sub",
+          "tag": "P",
+          "text": "Formulário demonstrativo · nenhum envio externo · canal ofic",
+          "size": 16,
+          "weight": "400",
+          "color": "rgb(70, 56, 184)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 7.76,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#opp-context",
+          "tag": "P",
+          "text": "Contexto unificado · CRM, IA e cadência sincronizados na ope",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(200, 208, 238)",
+          "bg": "rgb(16, 19, 30)",
+          "bgImage": "linear-gradient(165deg, rgba(255, 255, 255, 0.024) 0%, rgba(0, 0, 0, 0) 42%), li",
+          "ratio": 12.09,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "p",
+          "tag": "P",
+          "text": "Informações de CRM, operação e relacionamento entram em uma ",
+          "size": 15,
+          "weight": "400",
+          "color": "rgb(78, 91, 133)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.19,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "p",
+          "tag": "P",
+          "text": "O Copiloto IA transforma sinais do pipeline em próxima ação ",
+          "size": 15,
+          "weight": "400",
+          "color": "rgb(78, 91, 133)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.19,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "p",
+          "tag": "P",
+          "text": "A cadência comercial organiza etapas, responsáveis e retorno",
+          "size": 15,
+          "weight": "400",
+          "color": "rgb(78, 91, 133)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 6.19,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "p",
+          "tag": "P",
+          "text": "Dados que conectam, inteligência que decide, execução que ac",
+          "size": 16,
+          "weight": "400",
+          "color": "rgb(2, 100, 143)",
+          "bg": "rgb(244, 247, 251)",
+          "bgImage": "linear-gradient(120deg, rgba(0, 212, 255, 0.055), rgba(139, 125, 255, 0.07) 52%,",
+          "ratio": 6.07,
+          "align": "center",
+          "visible": true
+        }
+      ],
+      "h1box": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "backgroundImage": "none",
+        "borderWidth": "0px",
+        "boxShadow": "none",
+        "padding": "0px"
+      },
+      "plate": {
+        "bg": "rgb(16, 19, 30)"
+      },
+      "modulesTitle": {
+        "sel": "strong",
+        "tag": "STRONG",
+        "text": "Um sistema. Onze módulos.",
+        "size": 31.68,
+        "weight": "700",
+        "color": "rgb(184, 17, 96)",
+        "bg": "rgb(244, 247, 251)",
+        "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+        "ratio": 5.95,
+        "align": "center",
+        "visible": true
+      }
+    },
+    "dark": {
+      "theme": "dark",
+      "headings": [
+        {
+          "sel": "#headline",
+          "tag": "H1",
+          "text": "Dadosque conectam. Inteligênciaque decide. Execuçãoque acont",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(200, 208, 238)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 12.69,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "#opp-title",
+          "tag": "H2",
+          "text": "Oportunidade #1042",
+          "size": 26,
+          "weight": "700",
+          "color": "rgb(0, 212, 255)",
+          "bg": "rgb(16, 19, 30)",
+          "bgImage": "linear-gradient(165deg, rgba(255, 255, 255, 0.024) 0%, rgba(0, 0, 0, 0) 42%), li",
+          "ratio": 10.46,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "h3",
+          "tag": "H3",
+          "text": "Copiloto IA Próxima ação",
+          "size": 16,
+          "weight": "600",
+          "color": "rgb(199, 190, 255)",
+          "bg": "rgb(21, 25, 40)",
+          "bgImage": "linear-gradient(160deg, rgba(139, 125, 255, 0.15) 0%, rgba(21, 25, 40, 0.66) 76%",
+          "ratio": 10.18,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "h2",
+          "tag": "H2",
+          "text": "Dados que conectam",
+          "size": 30,
+          "weight": "700",
+          "color": "rgb(0, 212, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 10.98,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h2",
+          "tag": "H2",
+          "text": "Inteligência que decide",
+          "size": 30,
+          "weight": "700",
+          "color": "rgb(139, 125, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.99,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h2",
+          "tag": "H2",
+          "text": "Execução que acontece",
+          "size": 30,
+          "weight": "700",
+          "color": "rgb(255, 193, 7)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 11.92,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#dor-title",
+          "tag": "H2",
+          "text": "Sua operação está espalhada em órbitas separadas.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(255, 45, 155)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.65,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#agents-title",
+          "tag": "H2",
+          "text": "Agentes que trabalham enquanto você fecha.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(139, 125, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.99,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#player-title",
+          "tag": "H2",
+          "text": "Assista o enxame trabalhar.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(0, 212, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 10.98,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#gov-title",
+          "tag": "H2",
+          "text": "IA que se explica.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(255, 193, 7)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 11.92,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h3.c",
+          "tag": "H3",
+          "text": "Trilha de auditoria",
+          "size": 19,
+          "weight": "700",
+          "color": "rgb(0, 212, 255)",
+          "bg": "rgb(18, 21, 31)",
+          "bgImage": null,
+          "ratio": 10.29,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h3.p",
+          "tag": "H3",
+          "text": "RLS multi-tenant",
+          "size": 19,
+          "weight": "700",
+          "color": "rgb(255, 45, 155)",
+          "bg": "rgb(18, 21, 31)",
+          "bgImage": null,
+          "ratio": 5.29,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h3.g",
+          "tag": "H3",
+          "text": "LGPD nativa",
+          "size": 19,
+          "weight": "700",
+          "color": "rgb(255, 193, 7)",
+          "bg": "rgb(18, 21, 31)",
+          "bgImage": null,
+          "ratio": 11.18,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#dojo-title",
+          "tag": "H2",
+          "text": "O Dojo treina o time. A IA treina o vendedor.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(255, 45, 155)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.65,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#roles-title",
+          "tag": "H2",
+          "text": "Um valor para cada papel da operação.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(139, 125, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.99,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h3",
+          "tag": "H3",
+          "text": "Encha o topo com precisão",
+          "size": 20,
+          "weight": "700",
+          "color": "rgb(0, 212, 255)",
+          "bg": "rgb(18, 21, 31)",
+          "bgImage": null,
+          "ratio": 10.29,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "h3",
+          "tag": "H3",
+          "text": "Feche com contexto total",
+          "size": 20,
+          "weight": "700",
+          "color": "rgb(139, 125, 255)",
+          "bg": "rgb(18, 21, 31)",
+          "bgImage": null,
+          "ratio": 5.62,
+          "align": "center",
+          "visible": false
+        },
+        {
+          "sel": "h3",
+          "tag": "H3",
+          "text": "Comande a receita",
+          "size": 20,
+          "weight": "700",
+          "color": "rgb(255, 193, 7)",
+          "bg": "rgb(18, 21, 31)",
+          "bgImage": null,
+          "ratio": 11.18,
+          "align": "center",
+          "visible": false
+        },
+        {
+          "sel": "#sim-title",
+          "tag": "H2",
+          "text": "Quanto tempo a operação pode liberar?",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(255, 193, 7)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 11.92,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#pillars-title",
+          "tag": "H3",
+          "text": "Pilares operacionais",
+          "size": 13,
+          "weight": "600",
+          "color": "rgb(0, 212, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 10.98,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "#complementary-title",
+          "tag": "H3",
+          "text": "Complementares",
+          "size": 13,
+          "weight": "600",
+          "color": "rgb(255, 193, 7)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 11.92,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "#story-title",
+          "tag": "H2",
+          "text": "O dia em que a operação parou de depender de memória.",
+          "size": 48,
+          "weight": "800",
+          "color": "rgb(0, 212, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 10.98,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#faq-title",
+          "tag": "H2",
+          "text": "Perguntas frequentes.",
+          "size": 44,
+          "weight": "800",
+          "color": "rgb(139, 125, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.99,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#demo-title",
+          "tag": "H2",
+          "text": "Veja o 360° da sua operação.",
+          "size": 46,
+          "weight": "800",
+          "color": "rgb(255, 45, 155)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.65,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#closing-title",
+          "tag": "H2",
+          "text": "Veja o centro de comando em operação.",
+          "size": 58,
+          "weight": "800",
+          "color": "rgb(255, 193, 7)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "linear-gradient(120deg, rgba(0, 212, 255, 0.055), rgba(139, 125, 255, 0.07) 52%,",
+          "ratio": 11.92,
+          "align": "center",
+          "visible": true
+        }
+      ],
+      "subs": [
+        {
+          "sel": "p.lead",
+          "tag": "P",
+          "text": "Birth Hub 360° é o sistema operacional de Revenue Intelligen",
+          "size": 16.128,
+          "weight": "400",
+          "color": "rgb(174, 184, 220)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 9.89,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "#demo-note",
+          "tag": "P",
+          "text": "Demonstração interativa local · nenhum envio externo.",
+          "size": 12,
+          "weight": "400",
+          "color": "rgb(158, 168, 204)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 8.26,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "p.dor-sub",
+          "tag": "P",
+          "text": "CRM num lugar, planilha noutro, IA solta por cima. Cada deci",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(0, 212, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 10.98,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.agents-sub",
+          "tag": "P",
+          "text": "Escopo, limites e trilha de auditoria em cada um. Nada execu",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(255, 193, 7)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 11.92,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.agents-note",
+          "tag": "P",
+          "text": "Scout, Enrich, Prior, Forecast e Coach são os apelidos usado",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(158, 168, 204)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 8.26,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.player-sub",
+          "tag": "P",
+          "text": "O enxame de agentes executando uma tarefa completa — da pros",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(139, 125, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.99,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.sim-note",
+          "tag": "P",
+          "text": "Vídeo de 10 segundos gerado por IA a partir da interface do ",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(158, 168, 204)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 8.26,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.gov-sub",
+          "tag": "P",
+          "text": "Cada recomendação carrega sua fonte, seu raciocínio e seu re",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(0, 212, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 10.98,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.dojo-sub",
+          "tag": "P",
+          "text": "Roleplay com feedback contextual, matriz de objeções viva e ",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(255, 193, 7)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 11.92,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.sim-sub",
+          "tag": "P",
+          "text": "Ajuste as premissas e veja a conta. É uma hipótese — não é R",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(139, 125, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.99,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.sim-note",
+          "tag": "P",
+          "text": "Premissas visíveis e ajustáveis: 15 pessoas · 8 h repetitiva",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(158, 168, 204)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 8.26,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.story-sub",
+          "tag": "P",
+          "text": "Todo comercial já viveu essa manhã. A diferença é o que acon",
+          "size": 17,
+          "weight": "400",
+          "color": "rgb(255, 193, 7)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 11.92,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.sub",
+          "tag": "P",
+          "text": "O que times comerciais perguntam antes de ver a plataforma e",
+          "size": 16,
+          "weight": "400",
+          "color": "rgb(0, 212, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 10.98,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "p.sub",
+          "tag": "P",
+          "text": "Formulário demonstrativo · nenhum envio externo · canal ofic",
+          "size": 16,
+          "weight": "400",
+          "color": "rgb(139, 125, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 5.99,
+          "align": "center",
+          "visible": true
+        },
+        {
+          "sel": "#opp-context",
+          "tag": "P",
+          "text": "Contexto unificado · CRM, IA e cadência sincronizados na ope",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(200, 208, 238)",
+          "bg": "rgb(16, 19, 30)",
+          "bgImage": "linear-gradient(165deg, rgba(255, 255, 255, 0.024) 0%, rgba(0, 0, 0, 0) 42%), li",
+          "ratio": 12.09,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "p",
+          "tag": "P",
+          "text": "Informações de CRM, operação e relacionamento entram em uma ",
+          "size": 15,
+          "weight": "400",
+          "color": "rgb(158, 168, 204)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 8.26,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "p",
+          "tag": "P",
+          "text": "O Copiloto IA transforma sinais do pipeline em próxima ação ",
+          "size": 15,
+          "weight": "400",
+          "color": "rgb(158, 168, 204)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 8.26,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "p",
+          "tag": "P",
+          "text": "A cadência comercial organiza etapas, responsáveis e retorno",
+          "size": 15,
+          "weight": "400",
+          "color": "rgb(158, 168, 204)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+          "ratio": 8.26,
+          "align": "start",
+          "visible": true
+        },
+        {
+          "sel": "p",
+          "tag": "P",
+          "text": "Dados que conectam, inteligência que decide, execução que ac",
+          "size": 16,
+          "weight": "400",
+          "color": "rgb(0, 212, 255)",
+          "bg": "rgb(13, 13, 13)",
+          "bgImage": "linear-gradient(120deg, rgba(0, 212, 255, 0.055), rgba(139, 125, 255, 0.07) 52%,",
+          "ratio": 10.98,
+          "align": "center",
+          "visible": true
+        }
+      ],
+      "h1box": {
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "backgroundImage": "none",
+        "borderWidth": "0px",
+        "boxShadow": "none",
+        "padding": "0px"
+      },
+      "plate": {
+        "bg": "rgb(16, 19, 30)"
+      },
+      "modulesTitle": {
+        "sel": "strong",
+        "tag": "STRONG",
+        "text": "Um sistema. Onze módulos.",
+        "size": 31.68,
+        "weight": "700",
+        "color": "rgb(255, 45, 155)",
+        "bg": "rgb(13, 13, 13)",
+        "bgImage": "radial-gradient(52vw 46vw at 82% 22%, rgba(139, 125, 255, 0.13), rgba(0, 0, 0, 0",
+        "ratio": 5.65,
+        "align": "center",
+        "visible": true
+      }
+    }
+  },
+  "sequences": {
+    "light": {
+      "h2": [
+        {
+          "t": "Sua operação está espalhada em",
+          "c": "rgb(184, 17, 96)"
+        },
+        {
+          "t": "Agentes que trabalham enquanto",
+          "c": "rgb(70, 56, 184)"
+        },
+        {
+          "t": "Assista o enxame trabalhar.",
+          "c": "rgb(2, 100, 143)"
+        },
+        {
+          "t": "IA que se explica.",
+          "c": "rgb(110, 75, 0)"
+        },
+        {
+          "t": "O Dojo treina o time. A IA tre",
+          "c": "rgb(184, 17, 96)"
+        },
+        {
+          "t": "Um valor para cada papel da op",
+          "c": "rgb(70, 56, 184)"
+        },
+        {
+          "t": "Quanto tempo a operação pode l",
+          "c": "rgb(110, 75, 0)"
+        },
+        {
+          "t": "O dia em que a operação parou ",
+          "c": "rgb(2, 100, 143)"
+        },
+        {
+          "t": "Perguntas frequentes.",
+          "c": "rgb(70, 56, 184)"
+        },
+        {
+          "t": "Veja o 360° da sua operação.",
+          "c": "rgb(184, 17, 96)"
+        },
+        {
+          "t": "Veja o centro de comando em op",
+          "c": "rgb(110, 75, 0)"
+        }
+      ],
+      "sub": [
+        {
+          "t": "CRM num lugar, planilha noutro",
+          "c": "rgb(2, 100, 143)"
+        },
+        {
+          "t": "Escopo, limites e trilha de au",
+          "c": "rgb(110, 75, 0)"
+        },
+        {
+          "t": "O enxame de agentes executando",
+          "c": "rgb(70, 56, 184)"
+        },
+        {
+          "t": "Cada recomendação carrega sua ",
+          "c": "rgb(2, 100, 143)"
+        },
+        {
+          "t": "Roleplay com feedback contextu",
+          "c": "rgb(110, 75, 0)"
+        },
+        {
+          "t": "Ajuste as premissas e veja a c",
+          "c": "rgb(70, 56, 184)"
+        },
+        {
+          "t": "Todo comercial já viveu essa m",
+          "c": "rgb(110, 75, 0)"
+        },
+        {
+          "t": "O que times comerciais pergunt",
+          "c": "rgb(2, 100, 143)"
+        },
+        {
+          "t": "Formulário demonstrativo · nen",
+          "c": "rgb(70, 56, 184)"
+        },
+        {
+          "t": "Dados que conectam, inteligênc",
+          "c": "rgb(2, 100, 143)"
+        }
+      ]
+    },
+    "dark": {
+      "h2": [
+        {
+          "t": "Sua operação está espalhada em",
+          "c": "rgb(255, 45, 155)"
+        },
+        {
+          "t": "Agentes que trabalham enquanto",
+          "c": "rgb(139, 125, 255)"
+        },
+        {
+          "t": "Assista o enxame trabalhar.",
+          "c": "rgb(0, 212, 255)"
+        },
+        {
+          "t": "IA que se explica.",
+          "c": "rgb(255, 193, 7)"
+        },
+        {
+          "t": "O Dojo treina o time. A IA tre",
+          "c": "rgb(255, 45, 155)"
+        },
+        {
+          "t": "Um valor para cada papel da op",
+          "c": "rgb(139, 125, 255)"
+        },
+        {
+          "t": "Quanto tempo a operação pode l",
+          "c": "rgb(255, 193, 7)"
+        },
+        {
+          "t": "O dia em que a operação parou ",
+          "c": "rgb(0, 212, 255)"
+        },
+        {
+          "t": "Perguntas frequentes.",
+          "c": "rgb(139, 125, 255)"
+        },
+        {
+          "t": "Veja o 360° da sua operação.",
+          "c": "rgb(255, 45, 155)"
+        },
+        {
+          "t": "Veja o centro de comando em op",
+          "c": "rgb(255, 193, 7)"
+        }
+      ],
+      "sub": [
+        {
+          "t": "CRM num lugar, planilha noutro",
+          "c": "rgb(0, 212, 255)"
+        },
+        {
+          "t": "Escopo, limites e trilha de au",
+          "c": "rgb(255, 193, 7)"
+        },
+        {
+          "t": "O enxame de agentes executando",
+          "c": "rgb(139, 125, 255)"
+        },
+        {
+          "t": "Cada recomendação carrega sua ",
+          "c": "rgb(0, 212, 255)"
+        },
+        {
+          "t": "Roleplay com feedback contextu",
+          "c": "rgb(255, 193, 7)"
+        },
+        {
+          "t": "Ajuste as premissas e veja a c",
+          "c": "rgb(139, 125, 255)"
+        },
+        {
+          "t": "Todo comercial já viveu essa m",
+          "c": "rgb(255, 193, 7)"
+        },
+        {
+          "t": "O que times comerciais pergunt",
+          "c": "rgb(0, 212, 255)"
+        },
+        {
+          "t": "Formulário demonstrativo · nen",
+          "c": "rgb(139, 125, 255)"
+        },
+        {
+          "t": "Dados que conectam, inteligênc",
+          "c": "rgb(0, 212, 255)"
+        }
+      ]
+    }
+  },
+  "consoleErrors": [],
+  "networkHosts": [
+    "127.0.0.1:8131",
+    ""
+  ],
+  "screenshots": [
+    "silas-v8-hero-1440-light.png",
+    "silas-v8-full-1440-light.png",
+    "silas-v8-hero-1440-dark.png",
+    "silas-v8-full-1440-dark.png",
+    "silas-v8-hero-390-light.png",
+    "silas-v8-form-1440-light.png"
+  ]
+}

@@ -1,0 +1,1582 @@
+{
+  "generated": "2026-12-06T16:29:55.136Z",
+  "total": 136,
+  "pass": 136,
+  "fail": 0,
+  "checks": [
+    {
+      "name": "contraste light h1.headline \"Dadosque conectam.\n      Intel\" (grande)",
+      "pass": true,
+      "detail": "9.39:1 (mín 3:1) fg rgb(51, 64, 106) sobre rgb(244, 247, 251) 48px w800"
+    },
+    {
+      "name": "contraste light h2.opp-title \"Oportunidade #1042\" (grande)",
+      "pass": true,
+      "detail": "10.46:1 (mín 3:1) fg rgb(0, 212, 255) sobre rgb(16, 19, 30) 26px w700"
+    },
+    {
+      "name": "contraste light h3. \"Copiloto IA Próxima ação\" (normal)",
+      "pass": true,
+      "detail": "10.18:1 (mín 4.5:1) fg rgb(199, 190, 255) sobre rgb(21, 25, 40) 16px w600"
+    },
+    {
+      "name": "contraste light h2. \"Dados que conectam\" (grande)",
+      "pass": true,
+      "detail": "6.07:1 (mín 3:1) fg rgb(2, 100, 143) sobre rgb(244, 247, 251) 30px w700"
+    },
+    {
+      "name": "contraste light h2. \"Inteligência que decide\" (grande)",
+      "pass": true,
+      "detail": "7.76:1 (mín 3:1) fg rgb(70, 56, 184) sobre rgb(244, 247, 251) 30px w700"
+    },
+    {
+      "name": "contraste light h2. \"Execução que acontece\" (grande)",
+      "pass": true,
+      "detail": "7.32:1 (mín 3:1) fg rgb(110, 75, 0) sobre rgb(244, 247, 251) 30px w700"
+    },
+    {
+      "name": "contraste light h2.dor-h \"Sua operação está espalhada em\" (grande)",
+      "pass": true,
+      "detail": "5.95:1 (mín 3:1) fg rgb(184, 17, 96) sobre rgb(244, 247, 251) 48px w800"
+    },
+    {
+      "name": "contraste light h2.agents-h \"Agentes que trabalham enquanto\" (grande)",
+      "pass": true,
+      "detail": "7.76:1 (mín 3:1) fg rgb(70, 56, 184) sobre rgb(244, 247, 251) 48px w800"
+    },
+    {
+      "name": "contraste light h2.player-h \"Assista o enxame trabalhar.\" (grande)",
+      "pass": true,
+      "detail": "6.07:1 (mín 3:1) fg rgb(2, 100, 143) sobre rgb(244, 247, 251) 48px w800"
+    },
+    {
+      "name": "contraste light h2.gov-h \"IA que se explica.\" (grande)",
+      "pass": true,
+      "detail": "7.32:1 (mín 3:1) fg rgb(110, 75, 0) sobre rgb(244, 247, 251) 48px w800"
+    },
+    {
+      "name": "contraste light h3.c \"Trilha de auditoria\" (grande)",
+      "pass": true,
+      "detail": "6.52:1 (mín 3:1) fg rgb(2, 100, 143) sobre rgb(255, 255, 255) 19px w700"
+    },
+    {
+      "name": "contraste light h3.p \"RLS multi-tenant\" (grande)",
+      "pass": true,
+      "detail": "6.39:1 (mín 3:1) fg rgb(184, 17, 96) sobre rgb(255, 255, 255) 19px w700"
+    },
+    {
+      "name": "contraste light h3.g \"LGPD nativa\" (grande)",
+      "pass": true,
+      "detail": "7.87:1 (mín 3:1) fg rgb(110, 75, 0) sobre rgb(255, 255, 255) 19px w700"
+    },
+    {
+      "name": "contraste light h2.dojo-h \"O Dojo treina o time. A IA tre\" (grande)",
+      "pass": true,
+      "detail": "5.95:1 (mín 3:1) fg rgb(184, 17, 96) sobre rgb(244, 247, 251) 48px w800"
+    },
+    {
+      "name": "contraste light h2.roles-h \"Um valor para cada papel da op\" (grande)",
+      "pass": true,
+      "detail": "7.76:1 (mín 3:1) fg rgb(70, 56, 184) sobre rgb(244, 247, 251) 48px w800"
+    },
+    {
+      "name": "contraste light h3. \"Encha o topo com precisão\" (grande)",
+      "pass": true,
+      "detail": "6.52:1 (mín 3:1) fg rgb(2, 100, 143) sobre rgb(255, 255, 255) 20px w700"
+    },
+    {
+      "name": "contraste light h3. \"Feche com contexto total\" (grande)",
+      "pass": true,
+      "detail": "8.34:1 (mín 3:1) fg rgb(70, 56, 184) sobre rgb(255, 255, 255) 20px w700"
+    },
+    {
+      "name": "contraste light h3. \"Comande a receita\" (grande)",
+      "pass": true,
+      "detail": "7.87:1 (mín 3:1) fg rgb(110, 75, 0) sobre rgb(255, 255, 255) 20px w700"
+    },
+    {
+      "name": "contraste light h2.sim-h \"Quanto tempo a operação pode l\" (grande)",
+      "pass": true,
+      "detail": "7.32:1 (mín 3:1) fg rgb(110, 75, 0) sobre rgb(244, 247, 251) 48px w800"
+    },
+    {
+      "name": "contraste light h3.pillars-title \"Pilares operacionais\" (normal)",
+      "pass": true,
+      "detail": "6.07:1 (mín 4.5:1) fg rgb(2, 100, 143) sobre rgb(244, 247, 251) 13px w600"
+    },
+    {
+      "name": "contraste light h3.complementary-title \"Complementares\" (normal)",
+      "pass": true,
+      "detail": "7.32:1 (mín 4.5:1) fg rgb(110, 75, 0) sobre rgb(244, 247, 251) 13px w600"
+    },
+    {
+      "name": "contraste light h2.story-h \"O dia em que a operação parou \" (grande)",
+      "pass": true,
+      "detail": "6.07:1 (mín 3:1) fg rgb(2, 100, 143) sobre rgb(244, 247, 251) 48px w800"
+    },
+    {
+      "name": "contraste light h2.faq-title \"Perguntas frequentes.\" (grande)",
+      "pass": true,
+      "detail": "7.76:1 (mín 3:1) fg rgb(70, 56, 184) sobre rgb(244, 247, 251) 44px w800"
+    },
+    {
+      "name": "contraste light h2.demo-title \"Veja o 360° da sua operação.\" (grande)",
+      "pass": true,
+      "detail": "5.95:1 (mín 3:1) fg rgb(184, 17, 96) sobre rgb(244, 247, 251) 46px w800"
+    },
+    {
+      "name": "contraste light h2.closing-title \"Veja o centro de comando em op\" (grande)",
+      "pass": true,
+      "detail": "7.32:1 (mín 3:1) fg rgb(110, 75, 0) sobre rgb(244, 247, 251) 58px w800"
+    },
+    {
+      "name": "contraste light p.lead \"Birth Hub 360° é o sistema ope\" (normal)",
+      "pass": true,
+      "detail": "9.39:1 (mín 4.5:1) fg rgb(51, 64, 106) sobre rgb(244, 247, 251) 16.128px w400"
+    },
+    {
+      "name": "contraste light p.demo-note \"Demonstração interativa local \" (normal)",
+      "pass": true,
+      "detail": "6.19:1 (mín 4.5:1) fg rgb(78, 91, 133) sobre rgb(244, 247, 251) 12px w400"
+    },
+    {
+      "name": "contraste light p.dor-sub \"CRM num lugar, planilha noutro\" (normal)",
+      "pass": true,
+      "detail": "6.07:1 (mín 4.5:1) fg rgb(2, 100, 143) sobre rgb(244, 247, 251) 17px w400"
+    },
+    {
+      "name": "contraste light p.agents-sub \"Escopo, limites e trilha de au\" (normal)",
+      "pass": true,
+      "detail": "7.32:1 (mín 4.5:1) fg rgb(110, 75, 0) sobre rgb(244, 247, 251) 17px w400"
+    },
+    {
+      "name": "contraste light p.player-sub \"O enxame de agentes executando\" (normal)",
+      "pass": true,
+      "detail": "7.76:1 (mín 4.5:1) fg rgb(70, 56, 184) sobre rgb(244, 247, 251) 17px w400"
+    },
+    {
+      "name": "contraste light p.gov-sub \"Cada recomendação carrega sua \" (normal)",
+      "pass": true,
+      "detail": "6.07:1 (mín 4.5:1) fg rgb(2, 100, 143) sobre rgb(244, 247, 251) 17px w400"
+    },
+    {
+      "name": "contraste light p.dojo-sub \"Roleplay com feedback contextu\" (normal)",
+      "pass": true,
+      "detail": "7.32:1 (mín 4.5:1) fg rgb(110, 75, 0) sobre rgb(244, 247, 251) 17px w400"
+    },
+    {
+      "name": "contraste light p.sim-sub \"Ajuste as premissas e veja a c\" (normal)",
+      "pass": true,
+      "detail": "7.76:1 (mín 4.5:1) fg rgb(70, 56, 184) sobre rgb(244, 247, 251) 17px w400"
+    },
+    {
+      "name": "contraste light p.story-sub \"Todo comercial já viveu essa m\" (normal)",
+      "pass": true,
+      "detail": "7.32:1 (mín 4.5:1) fg rgb(110, 75, 0) sobre rgb(244, 247, 251) 17px w400"
+    },
+    {
+      "name": "contraste light p.sub \"O que times comerciais pergunt\" (normal)",
+      "pass": true,
+      "detail": "6.07:1 (mín 4.5:1) fg rgb(2, 100, 143) sobre rgb(244, 247, 251) 16px w400"
+    },
+    {
+      "name": "contraste light p.sub \"Formulário demonstrativo · nen\" (normal)",
+      "pass": true,
+      "detail": "7.76:1 (mín 4.5:1) fg rgb(70, 56, 184) sobre rgb(244, 247, 251) 16px w400"
+    },
+    {
+      "name": "contraste light p. \"Dados que conectam, inteligênc\" (normal)",
+      "pass": true,
+      "detail": "6.07:1 (mín 4.5:1) fg rgb(2, 100, 143) sobre rgb(244, 247, 251) 16px w400"
+    },
+    {
+      "name": "nenhum título branco/preto (light)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "h1 claro sem background",
+      "pass": true,
+      "detail": "{\"bg\":\"rgba(0, 0, 0, 0)\",\"bgi\":\"none\",\"bw\":\"0px\",\"bs\":\"none\",\"pad\":\"0px\"}"
+    },
+    {
+      "name": "h1 claro sem borda/sombra",
+      "pass": true,
+      "detail": "border=0px shadow=none"
+    },
+    {
+      "name": "h1 claro sem padding",
+      "pass": true,
+      "detail": "0px"
+    },
+    {
+      "name": ".plate é escuro (light)",
+      "pass": true,
+      "detail": "rgb(16, 19, 30)"
+    },
+    {
+      "name": "contraste dark h1.headline \"Dadosque conectam.\n      Intel\" (grande)",
+      "pass": true,
+      "detail": "12.69:1 (mín 3:1) fg rgb(200, 208, 238) sobre rgb(13, 13, 13) 48px w800"
+    },
+    {
+      "name": "contraste dark h2.opp-title \"Oportunidade #1042\" (grande)",
+      "pass": true,
+      "detail": "10.46:1 (mín 3:1) fg rgb(0, 212, 255) sobre rgb(16, 19, 30) 26px w700"
+    },
+    {
+      "name": "contraste dark h3. \"Copiloto IA Próxima ação\" (normal)",
+      "pass": true,
+      "detail": "10.18:1 (mín 4.5:1) fg rgb(199, 190, 255) sobre rgb(21, 25, 40) 16px w600"
+    },
+    {
+      "name": "contraste dark h2. \"Dados que conectam\" (grande)",
+      "pass": true,
+      "detail": "10.98:1 (mín 3:1) fg rgb(0, 212, 255) sobre rgb(13, 13, 13) 30px w700"
+    },
+    {
+      "name": "contraste dark h2. \"Inteligência que decide\" (grande)",
+      "pass": true,
+      "detail": "5.99:1 (mín 3:1) fg rgb(139, 125, 255) sobre rgb(13, 13, 13) 30px w700"
+    },
+    {
+      "name": "contraste dark h2. \"Execução que acontece\" (grande)",
+      "pass": true,
+      "detail": "11.92:1 (mín 3:1) fg rgb(255, 193, 7) sobre rgb(13, 13, 13) 30px w700"
+    },
+    {
+      "name": "contraste dark h2.dor-h \"Sua operação está espalhada em\" (grande)",
+      "pass": true,
+      "detail": "5.65:1 (mín 3:1) fg rgb(255, 45, 155) sobre rgb(13, 13, 13) 48px w800"
+    },
+    {
+      "name": "contraste dark h2.agents-h \"Agentes que trabalham enquanto\" (grande)",
+      "pass": true,
+      "detail": "5.99:1 (mín 3:1) fg rgb(139, 125, 255) sobre rgb(13, 13, 13) 48px w800"
+    },
+    {
+      "name": "contraste dark h2.player-h \"Assista o enxame trabalhar.\" (grande)",
+      "pass": true,
+      "detail": "10.98:1 (mín 3:1) fg rgb(0, 212, 255) sobre rgb(13, 13, 13) 48px w800"
+    },
+    {
+      "name": "contraste dark h2.gov-h \"IA que se explica.\" (grande)",
+      "pass": true,
+      "detail": "11.92:1 (mín 3:1) fg rgb(255, 193, 7) sobre rgb(13, 13, 13) 48px w800"
+    },
+    {
+      "name": "contraste dark h3.c \"Trilha de auditoria\" (grande)",
+      "pass": true,
+      "detail": "10.29:1 (mín 3:1) fg rgb(0, 212, 255) sobre rgb(18, 21, 31) 19px w700"
+    },
+    {
+      "name": "contraste dark h3.p \"RLS multi-tenant\" (grande)",
+      "pass": true,
+      "detail": "5.29:1 (mín 3:1) fg rgb(255, 45, 155) sobre rgb(18, 21, 31) 19px w700"
+    },
+    {
+      "name": "contraste dark h3.g \"LGPD nativa\" (grande)",
+      "pass": true,
+      "detail": "11.18:1 (mín 3:1) fg rgb(255, 193, 7) sobre rgb(18, 21, 31) 19px w700"
+    },
+    {
+      "name": "contraste dark h2.dojo-h \"O Dojo treina o time. A IA tre\" (grande)",
+      "pass": true,
+      "detail": "5.65:1 (mín 3:1) fg rgb(255, 45, 155) sobre rgb(13, 13, 13) 48px w800"
+    },
+    {
+      "name": "contraste dark h2.roles-h \"Um valor para cada papel da op\" (grande)",
+      "pass": true,
+      "detail": "5.99:1 (mín 3:1) fg rgb(139, 125, 255) sobre rgb(13, 13, 13) 48px w800"
+    },
+    {
+      "name": "contraste dark h3. \"Encha o topo com precisão\" (grande)",
+      "pass": true,
+      "detail": "10.29:1 (mín 3:1) fg rgb(0, 212, 255) sobre rgb(18, 21, 31) 20px w700"
+    },
+    {
+      "name": "contraste dark h3. \"Feche com contexto total\" (grande)",
+      "pass": true,
+      "detail": "5.62:1 (mín 3:1) fg rgb(139, 125, 255) sobre rgb(18, 21, 31) 20px w700"
+    },
+    {
+      "name": "contraste dark h3. \"Comande a receita\" (grande)",
+      "pass": true,
+      "detail": "11.18:1 (mín 3:1) fg rgb(255, 193, 7) sobre rgb(18, 21, 31) 20px w700"
+    },
+    {
+      "name": "contraste dark h2.sim-h \"Quanto tempo a operação pode l\" (grande)",
+      "pass": true,
+      "detail": "11.92:1 (mín 3:1) fg rgb(255, 193, 7) sobre rgb(13, 13, 13) 48px w800"
+    },
+    {
+      "name": "contraste dark h3.pillars-title \"Pilares operacionais\" (normal)",
+      "pass": true,
+      "detail": "10.98:1 (mín 4.5:1) fg rgb(0, 212, 255) sobre rgb(13, 13, 13) 13px w600"
+    },
+    {
+      "name": "contraste dark h3.complementary-title \"Complementares\" (normal)",
+      "pass": true,
+      "detail": "11.92:1 (mín 4.5:1) fg rgb(255, 193, 7) sobre rgb(13, 13, 13) 13px w600"
+    },
+    {
+      "name": "contraste dark h2.story-h \"O dia em que a operação parou \" (grande)",
+      "pass": true,
+      "detail": "10.98:1 (mín 3:1) fg rgb(0, 212, 255) sobre rgb(13, 13, 13) 48px w800"
+    },
+    {
+      "name": "contraste dark h2.faq-title \"Perguntas frequentes.\" (grande)",
+      "pass": true,
+      "detail": "5.99:1 (mín 3:1) fg rgb(139, 125, 255) sobre rgb(13, 13, 13) 44px w800"
+    },
+    {
+      "name": "contraste dark h2.demo-title \"Veja o 360° da sua operação.\" (grande)",
+      "pass": true,
+      "detail": "5.65:1 (mín 3:1) fg rgb(255, 45, 155) sobre rgb(13, 13, 13) 46px w800"
+    },
+    {
+      "name": "contraste dark h2.closing-title \"Veja o centro de comando em op\" (grande)",
+      "pass": true,
+      "detail": "11.92:1 (mín 3:1) fg rgb(255, 193, 7) sobre rgb(13, 13, 13) 58px w800"
+    },
+    {
+      "name": "contraste dark p.lead \"Birth Hub 360° é o sistema ope\" (normal)",
+      "pass": true,
+      "detail": "9.89:1 (mín 4.5:1) fg rgb(174, 184, 220) sobre rgb(13, 13, 13) 16.128px w400"
+    },
+    {
+      "name": "contraste dark p.demo-note \"Demonstração interativa local \" (normal)",
+      "pass": true,
+      "detail": "8.26:1 (mín 4.5:1) fg rgb(158, 168, 204) sobre rgb(13, 13, 13) 12px w400"
+    },
+    {
+      "name": "contraste dark p.dor-sub \"CRM num lugar, planilha noutro\" (normal)",
+      "pass": true,
+      "detail": "10.98:1 (mín 4.5:1) fg rgb(0, 212, 255) sobre rgb(13, 13, 13) 17px w400"
+    },
+    {
+      "name": "contraste dark p.agents-sub \"Escopo, limites e trilha de au\" (normal)",
+      "pass": true,
+      "detail": "11.92:1 (mín 4.5:1) fg rgb(255, 193, 7) sobre rgb(13, 13, 13) 17px w400"
+    },
+    {
+      "name": "contraste dark p.player-sub \"O enxame de agentes executando\" (normal)",
+      "pass": true,
+      "detail": "5.99:1 (mín 4.5:1) fg rgb(139, 125, 255) sobre rgb(13, 13, 13) 17px w400"
+    },
+    {
+      "name": "contraste dark p.gov-sub \"Cada recomendação carrega sua \" (normal)",
+      "pass": true,
+      "detail": "10.98:1 (mín 4.5:1) fg rgb(0, 212, 255) sobre rgb(13, 13, 13) 17px w400"
+    },
+    {
+      "name": "contraste dark p.dojo-sub \"Roleplay com feedback contextu\" (normal)",
+      "pass": true,
+      "detail": "11.92:1 (mín 4.5:1) fg rgb(255, 193, 7) sobre rgb(13, 13, 13) 17px w400"
+    },
+    {
+      "name": "contraste dark p.sim-sub \"Ajuste as premissas e veja a c\" (normal)",
+      "pass": true,
+      "detail": "5.99:1 (mín 4.5:1) fg rgb(139, 125, 255) sobre rgb(13, 13, 13) 17px w400"
+    },
+    {
+      "name": "contraste dark p.story-sub \"Todo comercial já viveu essa m\" (normal)",
+      "pass": true,
+      "detail": "11.92:1 (mín 4.5:1) fg rgb(255, 193, 7) sobre rgb(13, 13, 13) 17px w400"
+    },
+    {
+      "name": "contraste dark p.sub \"O que times comerciais pergunt\" (normal)",
+      "pass": true,
+      "detail": "10.98:1 (mín 4.5:1) fg rgb(0, 212, 255) sobre rgb(13, 13, 13) 16px w400"
+    },
+    {
+      "name": "contraste dark p.sub \"Formulário demonstrativo · nen\" (normal)",
+      "pass": true,
+      "detail": "5.99:1 (mín 4.5:1) fg rgb(139, 125, 255) sobre rgb(13, 13, 13) 16px w400"
+    },
+    {
+      "name": "contraste dark p. \"Dados que conectam, inteligênc\" (normal)",
+      "pass": true,
+      "detail": "10.98:1 (mín 4.5:1) fg rgb(0, 212, 255) sobre rgb(13, 13, 13) 16px w400"
+    },
+    {
+      "name": "nenhum título branco/preto (dark)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": ".plate é escuro (dark)",
+      "pass": true,
+      "detail": "rgb(16, 19, 30)"
+    },
+    {
+      "name": "h1 dark v8 = neons da v7",
+      "pass": true,
+      "detail": "v8=[\"rgb(0, 212, 255)|rgb(0, 212, 255)\",\"rgb(139, 125, 255)|rgb(139, 125, 255)\",\"rgb(255, 193, 7)|rgb(255, 193, 7)\"] v7=[\"rgb(0, 212, 255)|rgb(0, 212, 255)\",\"rgb(139, 125, 255)|rgb(139, 125, 255)\",\"rgb(255, 193, 7)|rgb(255, 193, 7)\"]"
+    },
+    {
+      "name": "h1 light v8 mudou (escurecido) vs v7",
+      "pass": true,
+      "detail": "[\"rgb(0, 122, 153)|rgb(0, 122, 153)\",\"rgb(91, 78, 219)|rgb(91, 78, 219)\",\"rgb(138, 94, 0)|rgb(138, 94, 0)\"]"
+    },
+    {
+      "name": "h2 vizinhos não repetem cor: hero → principles reveal",
+      "pass": true,
+      "detail": "rgb(51, 64, 106) vs rgb(2, 100, 143)"
+    },
+    {
+      "name": "h2 vizinhos não repetem cor: dor-sec reveal → agents",
+      "pass": true,
+      "detail": "rgb(184, 17, 96) vs rgb(70, 56, 184)"
+    },
+    {
+      "name": "combinação h2+sub não repete seção vizinha: dor-sec reveal → agents",
+      "pass": true,
+      "detail": "rgb(70, 56, 184)/rgb(110, 75, 0) vs rgb(184, 17, 96)/rgb(2, 100, 143)"
+    },
+    {
+      "name": "h2 vizinhos não repetem cor: agents → player-sec reveal",
+      "pass": true,
+      "detail": "rgb(70, 56, 184) vs rgb(2, 100, 143)"
+    },
+    {
+      "name": "combinação h2+sub não repete seção vizinha: agents → player-sec reveal",
+      "pass": true,
+      "detail": "rgb(2, 100, 143)/rgb(70, 56, 184) vs rgb(70, 56, 184)/rgb(110, 75, 0)"
+    },
+    {
+      "name": "h2 vizinhos não repetem cor: player-sec reveal → gov-sec reveal",
+      "pass": true,
+      "detail": "rgb(2, 100, 143) vs rgb(110, 75, 0)"
+    },
+    {
+      "name": "combinação h2+sub não repete seção vizinha: player-sec reveal → gov-sec reveal",
+      "pass": true,
+      "detail": "rgb(110, 75, 0)/rgb(2, 100, 143) vs rgb(2, 100, 143)/rgb(70, 56, 184)"
+    },
+    {
+      "name": "h2 vizinhos não repetem cor: gov-sec reveal → dojo",
+      "pass": true,
+      "detail": "rgb(110, 75, 0) vs rgb(184, 17, 96)"
+    },
+    {
+      "name": "combinação h2+sub não repete seção vizinha: gov-sec reveal → dojo",
+      "pass": true,
+      "detail": "rgb(184, 17, 96)/rgb(110, 75, 0) vs rgb(110, 75, 0)/rgb(2, 100, 143)"
+    },
+    {
+      "name": "h2 vizinhos não repetem cor: dojo → roles-sec reveal",
+      "pass": true,
+      "detail": "rgb(184, 17, 96) vs rgb(70, 56, 184)"
+    },
+    {
+      "name": "h2 vizinhos não repetem cor: roles-sec reveal → simulator",
+      "pass": true,
+      "detail": "rgb(70, 56, 184) vs rgb(110, 75, 0)"
+    },
+    {
+      "name": "h2 vizinhos não repetem cor: faq → demo",
+      "pass": true,
+      "detail": "rgb(70, 56, 184) vs rgb(184, 17, 96)"
+    },
+    {
+      "name": "combinação h2+sub não repete seção vizinha: faq → demo",
+      "pass": true,
+      "detail": "rgb(184, 17, 96)/rgb(70, 56, 184) vs rgb(70, 56, 184)/rgb(2, 100, 143)"
+    },
+    {
+      "name": "h2 vizinhos não repetem cor: demo → closing",
+      "pass": true,
+      "detail": "rgb(184, 17, 96) vs rgb(110, 75, 0)"
+    },
+    {
+      "name": "texto da página livre de \"1 dia útil\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "texto da página livre de \"resposta em até\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "texto da página livre de \"Sessão guiada\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "texto da página livre de \"sessão guiada\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "texto da página livre de \"sessão de 30 minutos\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "texto da página livre de \"Solicitar demonstração\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "texto da página livre de \"Solicitar Demonstração\"",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "hero: CTA único \"Experimentar a demonstração\" → #sandbox",
+      "pass": true,
+      "detail": "Experimentar a demonstração|#sandbox"
+    },
+    {
+      "name": "nenhum link a[href=\"#demo\"] na página",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "closing aponta p/ #sandbox",
+      "pass": true,
+      "detail": "Experimentar a demonstração|#sandbox;Entrar na plataforma|/login"
+    },
+    {
+      "name": ".demo-note sem promessa de retorno",
+      "pass": true,
+      "detail": "Demonstração interativa local · nenhum envio externo."
+    },
+    {
+      "name": "FAQ sem promessa de sessão guiada",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "mailto gerado pelo submit",
+      "pass": true,
+      "detail": "mailto:?subject=Solicita%C3%A7%C3%A3o%20de%20demonstra%C3%A7%C3%A3o%20%E2%80%94%20Birth%20Hub%20360%C2%B0&body=Solicita%"
+    },
+    {
+      "name": "mailto sem \"1 dia útil\" / sem promessa",
+      "pass": true,
+      "detail": "m\nEmpresa: Auditoria Independente\nWhatsApp: 16999998888\n\nFormulário demonstrativo — canal oficial de contato pendente. Nenhum envio externo."
+    },
+    {
+      "name": "mailto registra canal oficial pendente",
+      "pass": true,
+      "detail": "m\nEmpresa: Auditoria Independente\nWhatsApp: 16999998888\n\nFormulário demonstrativo — canal oficial de contato pendente. Nenhum envio externo."
+    },
+    {
+      "name": "mailto sem destinatário (mailto: sem endereço)",
+      "pass": true,
+      "detail": "mailto:?subject=Solicita%C3%A7%C3%A3o%20"
+    },
+    {
+      "name": "status do form não finge sucesso",
+      "pass": true,
+      "detail": "Abrindo seu aplicativo de e-mail com a solicitação pronta…"
+    },
+    {
+      "name": "sem erros de console (até aqui)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sem exceções JS (até aqui)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sem overflow horizontal @320px",
+      "pass": true,
+      "detail": "scrollWidth=320 innerWidth=320"
+    },
+    {
+      "name": "sem overflow horizontal @360px",
+      "pass": true,
+      "detail": "scrollWidth=360 innerWidth=360"
+    },
+    {
+      "name": "sem overflow horizontal @390px",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "sem overflow horizontal @768px",
+      "pass": true,
+      "detail": "scrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "sem overflow horizontal @1024px",
+      "pass": true,
+      "detail": "scrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "sem overflow horizontal @1440px",
+      "pass": true,
+      "detail": "scrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "tema padrão é light",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "toggle tema → dark persiste em localStorage",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "toggle tema → light",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sandbox troca p/ #1038",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sandbox aprovar registra timeline",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sandbox rejeitar funciona",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sandbox reset restaura #1042",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "módulo P05 abre painel",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "simulador 156 h/mês · R$ 10.920",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dojo feedback aparece",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "vídeo sem autoplay/loop, preload none, poster",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "menu abre @390px",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sem erros de console (final)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "sem exceções JS (final)",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "contrast": {
+    "light": [
+      {
+        "tag": "h1",
+        "cls": "",
+        "id": "headline",
+        "text": "Dadosque conectam.\n      Inteligênciaque decide.\n      Execu",
+        "fg": "rgb(51, 64, 106)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 9.39
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "opp-title",
+        "text": "Oportunidade #1042",
+        "fg": "rgb(0, 212, 255)",
+        "bg": "rgb(16, 19, 30)",
+        "size": 26,
+        "weight": 700,
+        "large": true,
+        "ratio": 10.46
+      },
+      {
+        "tag": "h3",
+        "cls": "",
+        "id": "",
+        "text": "Copiloto IA Próxima ação",
+        "fg": "rgb(199, 190, 255)",
+        "bg": "rgb(21, 25, 40)",
+        "size": 16,
+        "weight": 600,
+        "large": false,
+        "ratio": 10.18
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "",
+        "text": "Dados que conectam",
+        "fg": "rgb(2, 100, 143)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 30,
+        "weight": 700,
+        "large": true,
+        "ratio": 6.07
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "",
+        "text": "Inteligência que decide",
+        "fg": "rgb(70, 56, 184)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 30,
+        "weight": 700,
+        "large": true,
+        "ratio": 7.76
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "",
+        "text": "Execução que acontece",
+        "fg": "rgb(110, 75, 0)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 30,
+        "weight": 700,
+        "large": true,
+        "ratio": 7.32
+      },
+      {
+        "tag": "h2",
+        "cls": "dor-h",
+        "id": "dor-title",
+        "text": "Sua operação está espalhada em órbitas separadas.",
+        "fg": "rgb(184, 17, 96)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 5.95
+      },
+      {
+        "tag": "h2",
+        "cls": "agents-h",
+        "id": "agents-title",
+        "text": "Agentes que trabalham enquanto você fecha.",
+        "fg": "rgb(70, 56, 184)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 7.76
+      },
+      {
+        "tag": "h2",
+        "cls": "player-h",
+        "id": "player-title",
+        "text": "Assista o enxame trabalhar.",
+        "fg": "rgb(2, 100, 143)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 6.07
+      },
+      {
+        "tag": "h2",
+        "cls": "gov-h",
+        "id": "gov-title",
+        "text": "IA que se explica.",
+        "fg": "rgb(110, 75, 0)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 7.32
+      },
+      {
+        "tag": "h3",
+        "cls": "c",
+        "id": "",
+        "text": "Trilha de auditoria",
+        "fg": "rgb(2, 100, 143)",
+        "bg": "rgb(255, 255, 255)",
+        "size": 19,
+        "weight": 700,
+        "large": true,
+        "ratio": 6.52
+      },
+      {
+        "tag": "h3",
+        "cls": "p",
+        "id": "",
+        "text": "RLS multi-tenant",
+        "fg": "rgb(184, 17, 96)",
+        "bg": "rgb(255, 255, 255)",
+        "size": 19,
+        "weight": 700,
+        "large": true,
+        "ratio": 6.39
+      },
+      {
+        "tag": "h3",
+        "cls": "g",
+        "id": "",
+        "text": "LGPD nativa",
+        "fg": "rgb(110, 75, 0)",
+        "bg": "rgb(255, 255, 255)",
+        "size": 19,
+        "weight": 700,
+        "large": true,
+        "ratio": 7.87
+      },
+      {
+        "tag": "h2",
+        "cls": "dojo-h",
+        "id": "dojo-title",
+        "text": "O Dojo treina o time. A IA treina o vendedor.",
+        "fg": "rgb(184, 17, 96)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 5.95
+      },
+      {
+        "tag": "h2",
+        "cls": "roles-h",
+        "id": "roles-title",
+        "text": "Um valor para cada papel da operação.",
+        "fg": "rgb(70, 56, 184)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 7.76
+      },
+      {
+        "tag": "h3",
+        "cls": "",
+        "id": "",
+        "text": "Encha o topo com precisão",
+        "fg": "rgb(2, 100, 143)",
+        "bg": "rgb(255, 255, 255)",
+        "size": 20,
+        "weight": 700,
+        "large": true,
+        "ratio": 6.52
+      },
+      {
+        "tag": "h3",
+        "cls": "",
+        "id": "",
+        "text": "Feche com contexto total",
+        "fg": "rgb(70, 56, 184)",
+        "bg": "rgb(255, 255, 255)",
+        "size": 20,
+        "weight": 700,
+        "large": true,
+        "ratio": 8.34
+      },
+      {
+        "tag": "h3",
+        "cls": "",
+        "id": "",
+        "text": "Comande a receita",
+        "fg": "rgb(110, 75, 0)",
+        "bg": "rgb(255, 255, 255)",
+        "size": 20,
+        "weight": 700,
+        "large": true,
+        "ratio": 7.87
+      },
+      {
+        "tag": "h2",
+        "cls": "sim-h",
+        "id": "sim-title",
+        "text": "Quanto tempo a operação pode liberar?",
+        "fg": "rgb(110, 75, 0)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 7.32
+      },
+      {
+        "tag": "h3",
+        "cls": "",
+        "id": "pillars-title",
+        "text": "Pilares operacionais",
+        "fg": "rgb(2, 100, 143)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 13,
+        "weight": 600,
+        "large": false,
+        "ratio": 6.07
+      },
+      {
+        "tag": "h3",
+        "cls": "",
+        "id": "complementary-title",
+        "text": "Complementares",
+        "fg": "rgb(110, 75, 0)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 13,
+        "weight": 600,
+        "large": false,
+        "ratio": 7.32
+      },
+      {
+        "tag": "h2",
+        "cls": "story-h",
+        "id": "story-title",
+        "text": "O dia em que a operação parou de depender de memória.",
+        "fg": "rgb(2, 100, 143)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 6.07
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "faq-title",
+        "text": "Perguntas frequentes.",
+        "fg": "rgb(70, 56, 184)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 44,
+        "weight": 800,
+        "large": true,
+        "ratio": 7.76
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "demo-title",
+        "text": "Veja o 360° da sua operação.",
+        "fg": "rgb(184, 17, 96)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 46,
+        "weight": 800,
+        "large": true,
+        "ratio": 5.95
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "closing-title",
+        "text": "Veja o centro de comando em operação.",
+        "fg": "rgb(110, 75, 0)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 58,
+        "weight": 800,
+        "large": true,
+        "ratio": 7.32
+      },
+      {
+        "tag": "p",
+        "cls": "lead",
+        "id": "",
+        "text": "Birth Hub 360° é o sistema operacional de Revenue Intelligen",
+        "fg": "rgb(51, 64, 106)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 16.128,
+        "weight": 400,
+        "large": false,
+        "ratio": 9.39
+      },
+      {
+        "tag": "p",
+        "cls": "demo-note",
+        "id": "demo-note",
+        "text": "Demonstração interativa local · nenhum envio externo.",
+        "fg": "rgb(78, 91, 133)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 12,
+        "weight": 400,
+        "large": false,
+        "ratio": 6.19
+      },
+      {
+        "tag": "p",
+        "cls": "dor-sub",
+        "id": "",
+        "text": "CRM num lugar, planilha noutro, IA solta por cima. Cada deci",
+        "fg": "rgb(2, 100, 143)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 6.07
+      },
+      {
+        "tag": "p",
+        "cls": "agents-sub",
+        "id": "",
+        "text": "Escopo, limites e trilha de auditoria em cada um. Nada execu",
+        "fg": "rgb(110, 75, 0)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 7.32
+      },
+      {
+        "tag": "p",
+        "cls": "player-sub",
+        "id": "",
+        "text": "O enxame de agentes executando uma tarefa completa — da pros",
+        "fg": "rgb(70, 56, 184)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 7.76
+      },
+      {
+        "tag": "p",
+        "cls": "gov-sub",
+        "id": "",
+        "text": "Cada recomendação carrega sua fonte, seu raciocínio e seu re",
+        "fg": "rgb(2, 100, 143)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 6.07
+      },
+      {
+        "tag": "p",
+        "cls": "dojo-sub",
+        "id": "",
+        "text": "Roleplay com feedback contextual, matriz de objeções viva e ",
+        "fg": "rgb(110, 75, 0)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 7.32
+      },
+      {
+        "tag": "p",
+        "cls": "sim-sub",
+        "id": "",
+        "text": "Ajuste as premissas e veja a conta. É uma hipótese — não é R",
+        "fg": "rgb(70, 56, 184)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 7.76
+      },
+      {
+        "tag": "p",
+        "cls": "story-sub",
+        "id": "",
+        "text": "Todo comercial já viveu essa manhã. A diferença é o que acon",
+        "fg": "rgb(110, 75, 0)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 7.32
+      },
+      {
+        "tag": "p",
+        "cls": "sub",
+        "id": "",
+        "text": "O que times comerciais perguntam antes de ver a plataforma e",
+        "fg": "rgb(2, 100, 143)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 16,
+        "weight": 400,
+        "large": false,
+        "ratio": 6.07
+      },
+      {
+        "tag": "p",
+        "cls": "sub",
+        "id": "",
+        "text": "Formulário demonstrativo · nenhum envio externo · canal ofic",
+        "fg": "rgb(70, 56, 184)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 16,
+        "weight": 400,
+        "large": false,
+        "ratio": 7.76
+      },
+      {
+        "tag": "p",
+        "cls": "",
+        "id": "",
+        "text": "Dados que conectam, inteligência que decide, execução que ac",
+        "fg": "rgb(2, 100, 143)",
+        "bg": "rgb(244, 247, 251)",
+        "size": 16,
+        "weight": 400,
+        "large": false,
+        "ratio": 6.07
+      }
+    ],
+    "dark": [
+      {
+        "tag": "h1",
+        "cls": "",
+        "id": "headline",
+        "text": "Dadosque conectam.\n      Inteligênciaque decide.\n      Execu",
+        "fg": "rgb(200, 208, 238)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 12.69
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "opp-title",
+        "text": "Oportunidade #1042",
+        "fg": "rgb(0, 212, 255)",
+        "bg": "rgb(16, 19, 30)",
+        "size": 26,
+        "weight": 700,
+        "large": true,
+        "ratio": 10.46
+      },
+      {
+        "tag": "h3",
+        "cls": "",
+        "id": "",
+        "text": "Copiloto IA Próxima ação",
+        "fg": "rgb(199, 190, 255)",
+        "bg": "rgb(21, 25, 40)",
+        "size": 16,
+        "weight": 600,
+        "large": false,
+        "ratio": 10.18
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "",
+        "text": "Dados que conectam",
+        "fg": "rgb(0, 212, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 30,
+        "weight": 700,
+        "large": true,
+        "ratio": 10.98
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "",
+        "text": "Inteligência que decide",
+        "fg": "rgb(139, 125, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 30,
+        "weight": 700,
+        "large": true,
+        "ratio": 5.99
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "",
+        "text": "Execução que acontece",
+        "fg": "rgb(255, 193, 7)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 30,
+        "weight": 700,
+        "large": true,
+        "ratio": 11.92
+      },
+      {
+        "tag": "h2",
+        "cls": "dor-h",
+        "id": "dor-title",
+        "text": "Sua operação está espalhada em órbitas separadas.",
+        "fg": "rgb(255, 45, 155)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 5.65
+      },
+      {
+        "tag": "h2",
+        "cls": "agents-h",
+        "id": "agents-title",
+        "text": "Agentes que trabalham enquanto você fecha.",
+        "fg": "rgb(139, 125, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 5.99
+      },
+      {
+        "tag": "h2",
+        "cls": "player-h",
+        "id": "player-title",
+        "text": "Assista o enxame trabalhar.",
+        "fg": "rgb(0, 212, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 10.98
+      },
+      {
+        "tag": "h2",
+        "cls": "gov-h",
+        "id": "gov-title",
+        "text": "IA que se explica.",
+        "fg": "rgb(255, 193, 7)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 11.92
+      },
+      {
+        "tag": "h3",
+        "cls": "c",
+        "id": "",
+        "text": "Trilha de auditoria",
+        "fg": "rgb(0, 212, 255)",
+        "bg": "rgb(18, 21, 31)",
+        "size": 19,
+        "weight": 700,
+        "large": true,
+        "ratio": 10.29
+      },
+      {
+        "tag": "h3",
+        "cls": "p",
+        "id": "",
+        "text": "RLS multi-tenant",
+        "fg": "rgb(255, 45, 155)",
+        "bg": "rgb(18, 21, 31)",
+        "size": 19,
+        "weight": 700,
+        "large": true,
+        "ratio": 5.29
+      },
+      {
+        "tag": "h3",
+        "cls": "g",
+        "id": "",
+        "text": "LGPD nativa",
+        "fg": "rgb(255, 193, 7)",
+        "bg": "rgb(18, 21, 31)",
+        "size": 19,
+        "weight": 700,
+        "large": true,
+        "ratio": 11.18
+      },
+      {
+        "tag": "h2",
+        "cls": "dojo-h",
+        "id": "dojo-title",
+        "text": "O Dojo treina o time. A IA treina o vendedor.",
+        "fg": "rgb(255, 45, 155)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 5.65
+      },
+      {
+        "tag": "h2",
+        "cls": "roles-h",
+        "id": "roles-title",
+        "text": "Um valor para cada papel da operação.",
+        "fg": "rgb(139, 125, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 5.99
+      },
+      {
+        "tag": "h3",
+        "cls": "",
+        "id": "",
+        "text": "Encha o topo com precisão",
+        "fg": "rgb(0, 212, 255)",
+        "bg": "rgb(18, 21, 31)",
+        "size": 20,
+        "weight": 700,
+        "large": true,
+        "ratio": 10.29
+      },
+      {
+        "tag": "h3",
+        "cls": "",
+        "id": "",
+        "text": "Feche com contexto total",
+        "fg": "rgb(139, 125, 255)",
+        "bg": "rgb(18, 21, 31)",
+        "size": 20,
+        "weight": 700,
+        "large": true,
+        "ratio": 5.62
+      },
+      {
+        "tag": "h3",
+        "cls": "",
+        "id": "",
+        "text": "Comande a receita",
+        "fg": "rgb(255, 193, 7)",
+        "bg": "rgb(18, 21, 31)",
+        "size": 20,
+        "weight": 700,
+        "large": true,
+        "ratio": 11.18
+      },
+      {
+        "tag": "h2",
+        "cls": "sim-h",
+        "id": "sim-title",
+        "text": "Quanto tempo a operação pode liberar?",
+        "fg": "rgb(255, 193, 7)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 11.92
+      },
+      {
+        "tag": "h3",
+        "cls": "",
+        "id": "pillars-title",
+        "text": "Pilares operacionais",
+        "fg": "rgb(0, 212, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 13,
+        "weight": 600,
+        "large": false,
+        "ratio": 10.98
+      },
+      {
+        "tag": "h3",
+        "cls": "",
+        "id": "complementary-title",
+        "text": "Complementares",
+        "fg": "rgb(255, 193, 7)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 13,
+        "weight": 600,
+        "large": false,
+        "ratio": 11.92
+      },
+      {
+        "tag": "h2",
+        "cls": "story-h",
+        "id": "story-title",
+        "text": "O dia em que a operação parou de depender de memória.",
+        "fg": "rgb(0, 212, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 48,
+        "weight": 800,
+        "large": true,
+        "ratio": 10.98
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "faq-title",
+        "text": "Perguntas frequentes.",
+        "fg": "rgb(139, 125, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 44,
+        "weight": 800,
+        "large": true,
+        "ratio": 5.99
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "demo-title",
+        "text": "Veja o 360° da sua operação.",
+        "fg": "rgb(255, 45, 155)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 46,
+        "weight": 800,
+        "large": true,
+        "ratio": 5.65
+      },
+      {
+        "tag": "h2",
+        "cls": "",
+        "id": "closing-title",
+        "text": "Veja o centro de comando em operação.",
+        "fg": "rgb(255, 193, 7)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 58,
+        "weight": 800,
+        "large": true,
+        "ratio": 11.92
+      },
+      {
+        "tag": "p",
+        "cls": "lead",
+        "id": "",
+        "text": "Birth Hub 360° é o sistema operacional de Revenue Intelligen",
+        "fg": "rgb(174, 184, 220)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 16.128,
+        "weight": 400,
+        "large": false,
+        "ratio": 9.89
+      },
+      {
+        "tag": "p",
+        "cls": "demo-note",
+        "id": "demo-note",
+        "text": "Demonstração interativa local · nenhum envio externo.",
+        "fg": "rgb(158, 168, 204)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 12,
+        "weight": 400,
+        "large": false,
+        "ratio": 8.26
+      },
+      {
+        "tag": "p",
+        "cls": "dor-sub",
+        "id": "",
+        "text": "CRM num lugar, planilha noutro, IA solta por cima. Cada deci",
+        "fg": "rgb(0, 212, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 10.98
+      },
+      {
+        "tag": "p",
+        "cls": "agents-sub",
+        "id": "",
+        "text": "Escopo, limites e trilha de auditoria em cada um. Nada execu",
+        "fg": "rgb(255, 193, 7)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 11.92
+      },
+      {
+        "tag": "p",
+        "cls": "player-sub",
+        "id": "",
+        "text": "O enxame de agentes executando uma tarefa completa — da pros",
+        "fg": "rgb(139, 125, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 5.99
+      },
+      {
+        "tag": "p",
+        "cls": "gov-sub",
+        "id": "",
+        "text": "Cada recomendação carrega sua fonte, seu raciocínio e seu re",
+        "fg": "rgb(0, 212, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 10.98
+      },
+      {
+        "tag": "p",
+        "cls": "dojo-sub",
+        "id": "",
+        "text": "Roleplay com feedback contextual, matriz de objeções viva e ",
+        "fg": "rgb(255, 193, 7)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 11.92
+      },
+      {
+        "tag": "p",
+        "cls": "sim-sub",
+        "id": "",
+        "text": "Ajuste as premissas e veja a conta. É uma hipótese — não é R",
+        "fg": "rgb(139, 125, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 5.99
+      },
+      {
+        "tag": "p",
+        "cls": "story-sub",
+        "id": "",
+        "text": "Todo comercial já viveu essa manhã. A diferença é o que acon",
+        "fg": "rgb(255, 193, 7)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 17,
+        "weight": 400,
+        "large": false,
+        "ratio": 11.92
+      },
+      {
+        "tag": "p",
+        "cls": "sub",
+        "id": "",
+        "text": "O que times comerciais perguntam antes de ver a plataforma e",
+        "fg": "rgb(0, 212, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 16,
+        "weight": 400,
+        "large": false,
+        "ratio": 10.98
+      },
+      {
+        "tag": "p",
+        "cls": "sub",
+        "id": "",
+        "text": "Formulário demonstrativo · nenhum envio externo · canal ofic",
+        "fg": "rgb(139, 125, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 16,
+        "weight": 400,
+        "large": false,
+        "ratio": 5.99
+      },
+      {
+        "tag": "p",
+        "cls": "",
+        "id": "",
+        "text": "Dados que conectam, inteligência que decide, execução que ac",
+        "fg": "rgb(0, 212, 255)",
+        "bg": "rgb(13, 13, 13)",
+        "size": 16,
+        "weight": 400,
+        "large": false,
+        "ratio": 10.98
+      }
+    ]
+  }
+}

@@ -1,0 +1,1354 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Birth Hub 360º | Central de Comando Inteligente</title>
+<meta name="description" content="Ecossistema inteligente que conecta dados, IA, automações e processos e transforma o que está disperso em direção clara para a sua operação comercial.">
+<meta name="theme-color" id="meta-theme" content="#F4F7FB">
+<link rel="icon" type="image/svg+xml" href="assets/brand/birthhub360-icone.svg">
+<script>(function(){try{var t=localStorage.getItem('birthhub_theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='light';}}catch(e){document.documentElement.dataset.theme='light';}})();</script>
+<noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
+<style>
+@font-face{font-family:Sora;src:url('assets/fonts/sora-latin.woff2') format('woff2');font-weight:100 800;font-display:swap}
+@font-face{font-family:Inter;src:url('assets/fonts/inter-latin.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'IBM Plex Mono';src:url('assets/fonts/ibm-plex-mono-400.ttf') format('truetype');font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Mono';src:url('assets/fonts/ibm-plex-mono-500.ttf') format('truetype');font-weight:500;font-display:swap}
+@font-face{font-family:'IBM Plex Mono';src:url('assets/fonts/ibm-plex-mono-600.ttf') format('truetype');font-weight:600;font-display:swap}
+:root{
+  --cyan:#00D4FF;--pink:#FF2D9B;--gold:#FFC107;--iris:#8B7DFF;--ok:#22C55E;
+  --bg:#0D0D0D;--bg-elevated:#10131E;--surface:#12151F;--surface-2:#171B29;
+  --text:#C8D0EE;--strong:#F2F5FF;--muted:#9EA8CC;--faint:#7880A0;
+  --line:rgba(200,208,238,.14);--line-strong:rgba(200,208,238,.24);
+  --panel:#10131E;--panel-band:#151928;--panel-line:#2A3048;--panel-line-soft:#22263C;
+  --panel-text:#C8D0EE;--panel-strong:#F2F5FF;--panel-muted:#A6B1D8;
+  --atmo-cyan:rgba(0,212,255,.10);--atmo-iris:rgba(139,125,255,.13);--atmo-pink:rgba(255,45,155,.055);
+  --code-cyan:#8FE9FF;--code-iris:#B4AAFF;--code-gold:#FFD666;
+  --lead:#AEB8DC;--lead-strong:#F2F5FF;--tick:rgba(200,208,238,.42);
+  --acc-cyan:#00D4FF;--acc-pink:#FF2D9B;--acc-gold:#FFC107;--acc-iris:#8B7DFF;
+  --err:#EF4444;--ok-text:#22C55E;
+  --ease:cubic-bezier(.16,1,.3,1);--ease-io:cubic-bezier(.65,0,.35,1);
+  color-scheme:dark;
+}
+html[data-theme="light"]{
+  --bg:#F4F7FB;--bg-elevated:#E9EFF8;--surface:#FFFFFF;--surface-2:#EFF4FB;
+  --text:#33406A;--strong:#19234A;--muted:#4E5B85;
+  --line:rgba(30,45,110,.14);--line-strong:rgba(30,45,110,.24);
+  --panel:#10131E;--panel-band:#151928;--panel-line:#333954;--panel-line-soft:#252A40;
+  --panel-text:#C8D0EE;--panel-strong:#F2F5FF;--panel-muted:#A6B1D8;
+  --atmo-cyan:rgba(0,212,255,.11);--atmo-iris:rgba(139,125,255,.13);--atmo-pink:rgba(255,45,155,.055);
+  --code-cyan:#02648F;--code-iris:#4638B8;--code-gold:#6E4B00;
+  --lead:#33406A;--lead-strong:#19234A;--tick:rgba(30,45,110,.38);
+  --faint:#5A678F;
+  --acc-cyan:#02648F;--acc-pink:#B81160;--acc-gold:#6E4B00;--acc-iris:#4638B8;
+  --err:#B91C1C;--ok-text:#15803D;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scrollbar-color:var(--iris) var(--bg);scroll-padding-top:24px;scroll-behavior:smooth}
+body{
+  margin:0;background-color:var(--bg);color:var(--text);
+  background-image:
+    radial-gradient(52vw 46vw at 82% 22%,var(--atmo-iris),transparent 68%),
+    radial-gradient(40vw 36vw at 14% 18%,var(--atmo-cyan),transparent 72%),
+    radial-gradient(38vw 32vw at 16% 86%,var(--atmo-pink),transparent 75%);
+  background-repeat:no-repeat;
+  font:400 16px/1.55 Inter,system-ui,sans-serif;font-feature-settings:"cv05","cv11","ss01";
+  letter-spacing:-.011em;
+}
+.stagewrap{overflow:clip} /* contém o anel orbital (right:-14px) na origem, sem mascarar overflow da página */
+button,a{-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer}
+a{color:inherit;text-underline-offset:5px}
+p{text-wrap:pretty}
+button:active,.primary:active{transform:scale(.98)}
+:focus-visible{outline:3px solid var(--iris);outline-offset:4px}
+::selection{background:var(--pink);color:#0D0D0D}
+.skip{position:absolute;top:-100px;left:20px;background:var(--panel);color:var(--panel-strong);padding:12px 16px;border-radius:10px;border:1px solid var(--cyan);z-index:30;text-decoration:none;font-weight:600}
+.skip:focus{top:12px}
+header{height:76px;max-width:1440px;margin:0 auto;padding:0 4.5%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);position:relative;z-index:10}
+.brand{display:inline-flex;align-items:center;gap:12px;min-height:44px;text-decoration:none;font:700 18px/1.2 Sora,sans-serif;letter-spacing:-.02em;color:var(--text)}
+.brand img{display:block;width:36px;height:36px}
+.brand b{color:var(--pink);font-weight:800}
+html[data-theme="light"] .brand b{color:#B81160}
+header nav{display:flex;align-items:center;gap:14px}
+.nav-link{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;text-decoration:none;font:500 14px/1.2 Inter,sans-serif;color:var(--text);border-radius:999px;transition:color .2s var(--ease),background-color .2s var(--ease)}
+.nav-link:hover{color:var(--strong);background:rgba(139,125,255,.08)}
+.theme{display:grid;place-items:center;width:44px;height:44px;color:var(--strong);background:var(--surface);border:1px solid var(--line-strong);border-radius:50%;transition:border-color .2s var(--ease),transform .2s var(--ease)}
+.theme:hover{border-color:var(--iris)}
+.hero{position:relative;max-width:1440px;margin:0 auto;padding:42px 4.5% 58px;min-height:780px;display:grid;grid-template-columns:minmax(0,1.02fr) minmax(470px,.98fr);column-gap:52px;align-items:center}
+.hero-copy{min-width:0;position:relative;z-index:3}
+h1{margin:0;font:800 48px/0.94 Sora,sans-serif;letter-spacing:-.045em;display:flex;flex-direction:column}
+.row{display:flex;flex-wrap:nowrap;align-items:baseline;justify-content:space-between;gap:16px;width:100%;max-width:660px;padding:5px 0 12px;border-bottom:1px solid var(--line);position:relative}
+.row:last-child{border-bottom:none}
+.r1{--word:var(--cyan)}.r2{--word:var(--iris)}.r3{--word:var(--gold)}
+.w{display:inline-block;white-space:nowrap;color:var(--word);position:relative;letter-spacing:-.045em;line-height:.92}
+.r1 .w{font-size:clamp(58px,7.4vw,118px)}
+.r2 .w{font-size:clamp(39px,4.7vw,72px)}
+.r3 .w{font-size:clamp(49px,5.9vw,94px);text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:4px;text-underline-offset:8px;text-decoration-skip-ink:auto}
+.tag{font:600 clamp(15px,1.1vw,18px)/1.25 Sora,sans-serif;letter-spacing:-.02em;color:var(--word);white-space:nowrap;display:inline-flex;align-items:center;gap:7px;margin-left:auto}
+.tag::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+/* v8: headline direto sobre o fundo claro — painel escuro removido SÓ no claro.
+   No escuro, o h1 segue sem painel com os neons originais sobre o fundo escuro. */
+html[data-theme="light"] h1{background:none;border:none;border-radius:0;padding:0;box-shadow:none;max-width:660px}
+html[data-theme="light"] .r1{--word:#007A99} /* v8: ciano escurecido — 4,61:1 sobre #F4F7FB */
+html[data-theme="light"] .r2{--word:#5B4EDB} /* v8: íris escurecido — 5,49:1 sobre #F4F7FB */
+html[data-theme="light"] .r3{--word:#8A5E00} /* v8: dourado escurecido — 5,31:1 sobre #F4F7FB */
+html[data-theme="light"] .r3 .w{text-decoration-color:#8A5E00}
+html[data-theme="light"] .row{max-width:100%;padding:8px 0 13px;border-bottom-color:var(--line)}
+html[data-theme="light"] .row:first-child{padding-top:2px}
+html[data-theme="light"] .row:last-child{border-bottom:none;padding-bottom:5px}
+/* v8: tags sem a pílula translúcida — acompanham a palavra no tom escurecido legível */
+html[data-theme="light"] .hero{padding-top:34px;padding-bottom:48px} /* v8: primeira tela mais leve no claro */
+.lead{max-width:56ch;margin:24px 0 0;font-size:clamp(16px,1.12vw,18px);line-height:1.58;color:var(--lead);text-wrap:pretty}
+.lead strong{color:var(--lead-strong);font-weight:700}
+.hl-role{color:var(--lead-strong);font-weight:600;text-decoration:underline;text-decoration-color:var(--iris);text-decoration-thickness:2px;text-underline-offset:4px}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;margin-top:26px}
+.primary{min-height:56px;display:inline-flex;align-items:center;justify-content:center;gap:16px;padding:14px 28px;background:var(--pink);color:#0D0D0D;font:700 16px/1.2 Sora,sans-serif;letter-spacing:-.01em;text-decoration:none;border-radius:999px;box-shadow:0 16px 30px -16px rgba(0,0,0,.58);transition:transform .22s var(--ease),box-shadow .22s var(--ease)}
+.primary:hover{transform:translateY(-2px);box-shadow:0 22px 36px -16px rgba(0,0,0,.72)}
+.primary svg{transition:transform .22s var(--ease);flex:none}
+.primary:hover svg{transform:translateX(4px)}
+.secondary{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 4px 10px;font:600 15px/1.2 Inter,sans-serif;color:var(--strong);text-decoration:none;border-bottom:1px solid var(--line-strong);transition:border-color .2s var(--ease),color .2s var(--ease)}
+.secondary:hover{border-color:var(--pink);color:var(--strong)}
+.demo-note{font:400 12px/1.45 'IBM Plex Mono',monospace;color:var(--muted);max-width:56ch;margin:16px 0 0;display:flex;align-items:center;gap:8px}
+.demo-note::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--gold);flex:none}
+.demo-note:target{outline:2px solid var(--iris);outline-offset:6px;color:var(--strong);border-radius:8px}
+.stagewrap{position:relative;min-width:0;padding-top:72px;isolation:isolate}
+.orbit{position:absolute;width:330px;height:330px;right:-14px;top:-44px;z-index:-1;pointer-events:none}
+.orbit svg{display:block;width:100%;height:100%;overflow:visible}
+.o-arc{fill:none;stroke:url(#rg);stroke-width:3.5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}
+.o-inner{fill:none;stroke:var(--faint);stroke-width:1;stroke-dasharray:4 8;opacity:.48}
+.o-dot{fill:var(--pink)}.o-node-cyan{fill:var(--cyan)}.o-node-gold{fill:var(--gold)}
+.o-lbl{fill:var(--strong);font:600 12px 'IBM Plex Mono',monospace;letter-spacing:.18em}
+.orbit-bridge{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:10px;padding:8px 14px;border-radius:999px;background:var(--panel-band);border:1px solid var(--panel-line);color:var(--panel-text);font:500 12px/1.2 'IBM Plex Mono',monospace;letter-spacing:.04em;width:fit-content;max-width:100%;box-shadow:0 12px 24px -14px rgba(0,0,0,.55)}
+.orbit-caption{display:inline-flex;align-items:center;gap:8px;color:var(--cyan);font-weight:600}
+.orbit-caption::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--cyan);flex:none}
+.orbit-pillars{color:var(--panel-muted);white-space:nowrap}
+.plate{position:relative;margin:0;background-color:var(--panel);background-image:linear-gradient(165deg,rgba(255,255,255,.025) 0%,transparent 42%),linear-gradient(165deg,#12151F 0%,#0C0F18 100%);border:1px solid var(--panel-line);border-top:1px solid rgba(0,212,255,.55);border-radius:20px;color:var(--panel-text);box-shadow:0 34px 64px -30px rgba(0,0,0,.78),0 0 0 1px rgba(255,255,255,.02) inset;overflow:hidden}
+html[data-theme="light"] .plate{box-shadow:0 34px 64px -28px rgba(19,25,48,.46),0 12px 24px -12px rgba(19,25,48,.22)}
+.p-bar{display:flex;align-items:center;gap:10px;padding:15px 20px;background:var(--panel-band);border-bottom:1px solid var(--panel-line-soft)}
+.p-bar img{width:26px;height:26px;flex:none}
+.p-bar-titles{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+.p-bar strong{font:600 15px/1.2 Sora,sans-serif;color:var(--panel-strong);letter-spacing:-.01em}
+.p-module-tag{font:500 12px/1 'IBM Plex Mono',monospace;color:var(--cyan);background:rgba(0,212,255,.12);padding:4px 8px;border-radius:6px}
+.sim{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font:600 12px/1 'IBM Plex Mono',monospace;color:var(--gold);background:rgba(255,193,7,.12);padding:5px 10px;border-radius:999px;text-transform:uppercase;letter-spacing:.05em;flex:none}
+.sim::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--gold)}
+.p-main{display:flex;flex-direction:column}
+.p-pipeline{padding:17px 20px 19px;border-bottom:1px solid var(--panel-line-soft)}
+.product-context{display:flex;justify-content:space-between;align-items:center;gap:8px;font:500 12px/1.3 'IBM Plex Mono',monospace;color:var(--panel-muted);margin-bottom:14px}
+.product-context span:last-child{color:var(--cyan)}
+.track{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0;margin:0;list-style:none;font:500 12px/1.35 'IBM Plex Mono',monospace;color:var(--panel-muted);position:relative}
+.track li{position:relative;padding-top:20px;letter-spacing:-.03em;white-space:nowrap}
+.track li::before{content:'';position:absolute;top:5px;left:0;width:100%;height:2px;background:#323750}
+.track li:last-child::before{width:10px}
+.track li::after{content:'';position:absolute;top:0;left:0;width:11px;height:11px;border-radius:50%;background:var(--panel);border:2px solid #6E789E;transition:transform .3s var(--ease),background-color .3s var(--ease)}
+.track li.done{color:var(--panel-text)}
+.track li.done::before{background:linear-gradient(90deg,var(--cyan),var(--iris))}
+.track li.done::after{background:var(--cyan);border-color:var(--cyan)}
+.track [aria-current="step"]{color:var(--panel-strong);font-weight:600}
+.track [aria-current="step"]::after{background:var(--iris);border-color:var(--panel-strong);transform:scale(1.18)}
+.opp-card{padding:17px 20px 19px;border-bottom:1px solid var(--panel-line-soft)}
+.opp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+.data-label{font:500 12px/1.2 'IBM Plex Mono',monospace;letter-spacing:.08em;color:var(--panel-muted)}
+.stage-pill{font:600 12px/1 'IBM Plex Mono',monospace;color:var(--cyan);background:rgba(0,212,255,.12);padding:4px 9px;border-radius:999px}
+.opp h2{font:700 26px/1.2 Sora,sans-serif;letter-spacing:-.03em;margin:4px 0;color:var(--cyan)}
+.opp p{font:400 13px/1.45 'IBM Plex Mono',monospace;margin:0;color:var(--panel-text)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+.chips span{display:inline-flex;align-items:center;gap:7px;font:500 12px/1.2 Inter,sans-serif;color:var(--panel-strong);background:var(--panel-band);padding:6px 11px;border-radius:999px}
+.chips span::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--cyan);flex:none}
+.chips span:nth-child(2)::before{background:var(--iris)}
+.chips .pending{color:var(--gold);background:rgba(255,193,7,.12)}
+.chips .pending::before{background:var(--gold)}
+.ia{padding:17px 20px;background-color:#151928;background-image:linear-gradient(160deg,rgba(139,125,255,.15) 0%,rgba(21,25,40,.66) 76%);border-bottom:1px solid var(--panel-line-soft)}
+.ia-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+.ia h3{margin:0;font:600 16px/1.25 Sora,sans-serif;color:#C7BEFF;display:inline-flex;align-items:center;gap:8px}
+.ia h3::before{content:'';width:8px;height:8px;border-radius:2px;transform:rotate(45deg);background:var(--iris);flex:none}
+.ia h3 span{font:500 12px/1 'IBM Plex Mono',monospace;color:var(--panel-strong);background:rgba(139,125,255,.22);padding:4px 8px;border-radius:999px;margin-left:4px}
+.ia-flow{font:500 12px/1 'IBM Plex Mono',monospace;color:var(--cyan)}
+.ia p{font:600 15px/1.45 Inter,sans-serif;margin:0 0 8px;color:var(--panel-strong)}
+.ia small{display:block;font:400 12px/1.35 'IBM Plex Mono',monospace;color:var(--panel-muted)}
+.demo-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 20px}
+.replay{display:inline-flex;align-items:center;gap:8px;border:1px solid #4E5675;background:var(--panel-band);border-radius:9px;color:var(--panel-strong);min-height:44px;padding:8px 14px;font:600 12px/1.2 Inter,sans-serif;transition:border-color .2s var(--ease),background-color .2s var(--ease),color .2s var(--ease)}
+.replay:hover{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,.08)}
+.scene-status{font:500 12px/1.35 'IBM Plex Mono',monospace;color:var(--panel-muted);text-align:right}
+.plate figcaption{padding:11px 20px;font:400 12px/1.35 'IBM Plex Mono',monospace;background:#0C0E17;border-top:1px solid var(--panel-line-soft);color:var(--panel-muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.principles{max-width:1440px;margin:0 auto;padding:10px 4.5% 54px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 44px}
+.principle{padding:26px 0 8px;border-top:1px solid var(--line)}
+.principle-mark{display:block;width:34px;height:3px;border-radius:999px;margin-bottom:18px}
+.p-cyan .principle-mark{background:var(--cyan)}
+.p-iris .principle-mark{background:var(--iris)}
+.p-gold .principle-mark{background:var(--gold)}
+.principle.p-cyan h2{color:var(--acc-cyan)}.principle.p-iris h2{color:var(--acc-iris)}.principle.p-gold h2{color:var(--acc-gold)}.principle h2{margin:0;font:700 30px/1.12 Sora,sans-serif;letter-spacing:-.035em}
+.principle p{margin:12px 0 0;max-width:38ch;font-size:15px;line-height:1.55;color:var(--muted)}
+.stats-band{max-width:1440px;margin:0 auto;padding:10px 4.5% 60px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.stat{background:var(--surface);padding:30px 26px}
+.stat b{font:700 30px/1 'IBM Plex Mono',monospace;display:block}
+.stat span{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.stat .c{color:var(--acc-cyan)}.stat .p{color:var(--acc-pink)}.stat .g{color:var(--acc-gold)}.stat .i{color:var(--acc-iris)}
+.dor-sec{max-width:1440px;margin:0 auto;padding:30px 4.5% 70px}
+.dor-h{margin:0 0 10px;font:800 clamp(30px,3.6vw,48px)/1.05 Sora,sans-serif;letter-spacing:-.035em;color:var(--acc-pink)}
+.dor-sub{max-width:60ch;margin:0 0 40px;font-size:17px;line-height:1.6;color:var(--acc-cyan)} /* v8: matriz de tons — Dor: h2 rosa + sub ciano */
+.dor-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.dor-col{border-radius:18px;padding:32px 28px}
+.dor-col.bad{background:rgba(239,68,68,.05);border:1px solid rgba(239,68,68,.22)}
+.dor-col.good{background:linear-gradient(160deg,rgba(255,193,7,.06),rgba(255,45,155,.05));border:1px solid rgba(255,193,7,.28)}
+html[data-theme="light"] .dor-col.good{background:linear-gradient(160deg,rgba(154,106,0,.06),rgba(179,19,95,.05));border-color:rgba(154,106,0,.3)}
+.dor-tag{font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.18em;text-transform:uppercase;margin-bottom:20px}
+.dor-col.bad .dor-tag{color:var(--err)}.dor-col.good .dor-tag{color:var(--acc-gold)}
+.dor-col ul{list-style:none;margin:0;padding:0}
+.dor-col li{font-size:14.5px;line-height:1.55;color:var(--muted);padding:10px 0 10px 26px;position:relative;border-top:1px dashed var(--line)}
+.dor-col li:first-child{border-top:none}
+.dor-col li::before{position:absolute;left:0;font-family:'IBM Plex Mono',monospace}
+.dor-col.bad li::before{content:"✕";color:var(--err)}
+.dor-col.good li::before{content:"✓";color:var(--acc-gold)}
+.agents-sec{max-width:1440px;margin:0 auto;padding:30px 4.5% 70px}
+.agents-h{margin:0 0 10px;font:800 clamp(30px,3.6vw,48px)/1.05 Sora,sans-serif;letter-spacing:-.035em;color:var(--acc-iris)}
+.agents-sub{max-width:60ch;margin:0 0 40px;font-size:17px;line-height:1.6;color:var(--acc-gold)} /* v8: Agentes: h2 íris + sub dourado */
+.agents-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.agent{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:26px 16px;text-align:center;transition:transform .25s var(--ease),border-color .25s var(--ease),box-shadow .25s var(--ease)}
+.agent:hover{border-color:var(--iris);transform:translateY(-4px);box-shadow:0 0 28px rgba(139,125,255,.18)}
+.agent .av{width:52px;height:52px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;font:600 12px/1 'IBM Plex Mono',monospace;color:#0D0D0D}
+.agent b{display:block;font:700 13px/1.3 Sora,sans-serif}.agent span{font-size:11px;color:var(--muted)}
+.gov-sec{max-width:1440px;margin:0 auto;padding:30px 4.5% 70px}
+.gov-h{margin:0 0 10px;font:800 clamp(30px,3.6vw,48px)/1.05 Sora,sans-serif;letter-spacing:-.035em;color:var(--acc-gold)}
+.gov-sub{max-width:60ch;margin:0 0 40px;font-size:17px;line-height:1.6;color:var(--acc-cyan)} /* v8: Governança: h2 dourado + sub ciano */
+.gov-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.gov-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:30px}
+.gov-card .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font:600 12px/1 'IBM Plex Mono',monospace;margin-bottom:18px;background:var(--surface-2);border:1px solid var(--line)}
+.gov-card h3{margin:0 0 10px;font:700 19px/1.2 Sora,sans-serif;letter-spacing:-.02em}
+.gov-card h3.c{color:var(--acc-cyan)}.gov-card h3.p{color:var(--acc-pink)}.gov-card h3.g{color:var(--acc-gold)}
+.gov-card p{margin:0;font-size:14px;line-height:1.6;color:var(--muted)}
+.dojo-sec{max-width:1440px;margin:0 auto;padding:30px 4.5% 80px}
+.dojo-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.dojo-h{margin:0 0 10px;font:800 clamp(30px,3.6vw,48px)/1.05 Sora,sans-serif;letter-spacing:-.035em;color:var(--acc-pink)} /* v8: Dojo h2 ciano → rosa */
+.dojo-sub{margin:0 0 30px;font-size:17px;line-height:1.6;color:var(--acc-gold);max-width:52ch} /* v8: Dojo: h2 rosa + sub dourado */
+.dojo-list{display:flex;flex-direction:column;gap:0}
+.dojo-item{display:flex;gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.dojo-item:first-child{border-top:none}
+.dojo-item .n{font:600 12px/1 'IBM Plex Mono',monospace;color:var(--acc-cyan);flex:none;width:34px;padding-top:3px}
+.dojo-item b{display:block;font:700 15px/1.3 Sora,sans-serif;color:var(--strong);margin-bottom:4px}
+.dojo-item p{margin:0;font-size:13.5px;line-height:1.55;color:var(--muted)}
+.dojo-visual{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:30px;position:relative;overflow:hidden}
+.dojo-visual::before{content:"";position:absolute;inset:0;background:radial-gradient(400px 300px at 80% 0%,rgba(139,125,255,.12),transparent 60%)}
+.roles-sec{max-width:1440px;margin:0 auto;padding:30px 4.5% 80px}
+.roles-h{margin:0 0 40px;font:800 clamp(30px,3.6vw,48px)/1.05 Sora,sans-serif;letter-spacing:-.035em;color:var(--acc-iris);text-align:center} /* v8: Papéis h2 rosa → íris */
+.roles-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.role-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:30px;transition:transform .25s var(--ease),border-color .25s var(--ease)}
+.role-card:hover{transform:translateY(-4px);border-color:var(--pink)}
+.role-card .who{font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--acc-pink);margin-bottom:14px}
+.role-card h3{margin:0 0 10px;font:700 20px/1.2 Sora,sans-serif;letter-spacing:-.02em;color:var(--strong)}
+/* v8: h3 de cada papel com um tom oficial (antes --strong, quase branco no escuro) */
+#panel-sdr .role-card h3,#panel-sdr .role-card .who,#panel-sdr .role-card li::before{color:var(--acc-cyan)}
+#panel-closer .role-card h3,#panel-closer .role-card .who,#panel-closer .role-card li::before{color:var(--acc-iris)}
+#panel-gestao .role-card h3,#panel-gestao .role-card .who,#panel-gestao .role-card li::before{color:var(--acc-gold)}
+.role-card p{margin:0 0 16px;font-size:14px;line-height:1.6;color:var(--muted)}
+.role-card ul{list-style:none;margin:0;padding:0}
+.role-card li{font-size:13px;line-height:1.5;color:var(--text);padding:7px 0 7px 20px;position:relative;border-top:1px dashed var(--line)}
+.role-card li::before{content:"→";position:absolute;left:0;color:var(--acc-pink)}
+.modules{max-width:1440px;margin:0 auto;padding:6px 4.5% 58px}
+.modules summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);min-height:64px}
+.modules summary::-webkit-details-marker{display:none}
+.summary-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.summary-main strong{font:700 clamp(22px,2.2vw,32px)/1.1 Sora,sans-serif;letter-spacing:-.035em;color:var(--acc-pink)} /* v8: título dos módulos ciano → rosa (evita repetir o ciano do h2 da história, seção seguinte) */
+.summary-main small{font:500 12px/1.3 'IBM Plex Mono',monospace;color:var(--muted)}
+.summary-toggle{position:relative;flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 4px 0 22px;font:600 13px/1 Inter,sans-serif;color:var(--strong)}
+.summary-toggle::before,.summary-toggle::after{content:'';position:absolute;left:2px;top:50%;width:12px;height:2px;background:var(--iris);transform:translateY(-50%)}
+.summary-toggle::after{transform:translateY(-50%) rotate(90deg);transition:transform .25s var(--ease)}
+details[open] .summary-toggle::after{transform:translateY(-50%) rotate(0)}
+.module-groups{display:grid;grid-template-columns:1.15fr .85fr;gap:34px;padding:30px 0 8px}
+.group h3{margin:0 0 8px;font:600 13px/1.2 'IBM Plex Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--acc-cyan)} /* v8: Pilares --muted → ciano (Complementares segue dourado) */
+.group-alt h3{color:var(--acc-gold)}
+.p-rail{list-style:none;padding:0;margin:0;display:grid}
+.p-rail li{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--line);color:var(--strong);font:500 15px/1.25 Inter,sans-serif}
+.p-rail li:last-child{border-bottom:1px solid var(--line)}
+.p-rail code{font:600 12px/1 'IBM Plex Mono',monospace;color:var(--code-cyan);background:rgba(0,212,255,.11);padding:6px 8px;border-radius:7px;text-align:center}
+.group-alt .p-rail code{color:var(--code-gold);background:rgba(255,193,7,.11)}
+.module-note{margin:18px 0 0;max-width:48ch;font-size:13px;line-height:1.5;color:var(--muted)}
+.story-sec{max-width:1440px;margin:0 auto;padding:30px 4.5% 60px}
+.story-h{margin:0 0 10px;font:800 clamp(30px,3.6vw,48px)/1.05 Sora,sans-serif;letter-spacing:-.035em}
+.story-h .c1{color:var(--acc-cyan)}.story-h .c2{color:var(--acc-pink)}.story-h .c3{color:var(--acc-gold)}
+.story-sub{max-width:60ch;margin:0 0 40px;font-size:17px;line-height:1.6;color:var(--acc-gold)} /* v8: História: h2 ciano + sub dourado */
+.story-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;position:relative}
+.story-col{border-radius:18px;padding:32px 28px;position:relative}
+.story-col.bad{background:rgba(239,68,68,.05);border:1px solid rgba(239,68,68,.22)}
+.story-col.good{background:linear-gradient(160deg,rgba(0,212,255,.07),rgba(139,125,255,.05));border:1px solid rgba(0,212,255,.3)}
+html[data-theme="light"] .story-col.good{background:linear-gradient(160deg,rgba(2,132,199,.06),rgba(139,125,255,.05));border-color:rgba(2,132,199,.3)}
+.story-tag{font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.18em;text-transform:uppercase;margin-bottom:20px;display:flex;align-items:center;gap:8px}
+.story-col.bad .story-tag{color:var(--err)}.story-col.good .story-tag{color:var(--acc-cyan)}
+.beat{display:flex;gap:14px;padding:12px 0;border-top:1px dashed var(--line);align-items:baseline}
+.beat:first-of-type{border-top:none}
+.beat .tm{font:500 11px/1 'IBM Plex Mono',monospace;flex:none;width:44px}
+.story-col.bad .beat .tm{color:var(--err)}.story-col.good .beat .tm{color:var(--acc-cyan)}
+.beat p{font-size:14px;line-height:1.55;color:var(--muted);margin:0}
+.story-col.good .beat p{color:var(--text)}
+.beat b{color:var(--strong);font-weight:600}
+.story-arrow{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,var(--pink),var(--cyan));display:grid;place-items:center;color:#0D0D0D;font-size:19px;box-shadow:0 0 30px rgba(255,45,155,.4);z-index:2}
+.feed-sec{max-width:1440px;margin:0 auto;padding:20px 4.5% 70px}
+.feed{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;max-width:860px;margin:36px auto 0}
+.feed-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px;border-bottom:1px solid var(--line)} /* v7 pós-auditoria (P1-1 Silas): flex-wrap para os controles não cortarem a 320/360 px */
+.feed-body{padding:6px 18px 16px;font:500 12.5px/1.6 'IBM Plex Mono',monospace}
+.feed-line{display:flex;gap:14px;padding:10px 0;border-bottom:1px dashed var(--line);opacity:0;transform:translateY(8px);animation:feedin .5s forwards}
+.feed-line .t{color:var(--muted);flex:none;width:52px}
+.feed-line .who{flex:none;width:72px;font-weight:600}
+.who.sc{color:var(--acc-cyan)}.who.en{color:var(--acc-pink)}.who.pr{color:var(--acc-gold)}.who.fc{color:var(--acc-iris)}.who.co{color:var(--ok-text)}
+@keyframes feedin{to{opacity:1;transform:none}}
+.feed-line:nth-child(1){animation-delay:.2s}.feed-line:nth-child(2){animation-delay:.9s}.feed-line:nth-child(3){animation-delay:1.6s}.feed-line:nth-child(4){animation-delay:2.3s}.feed-line:nth-child(5){animation-delay:3s}.feed-line:nth-child(6){animation-delay:3.7s}.feed-line:nth-child(7){animation-delay:4.4s}.feed-line:nth-child(8){animation-delay:5.1s}
+.faq-sec{max-width:860px;margin:0 auto;padding:20px 4.5% 80px}
+.faq-sec h2{margin:0 0 8px;font:800 clamp(28px,3.4vw,44px)/1.05 Sora,sans-serif;letter-spacing:-.035em;color:var(--acc-iris)} /* v8: FAQ h2 ciano → íris */
+.faq-sec .sub{margin:0 0 32px;font-size:16px;line-height:1.55;color:var(--acc-cyan)} /* v8: FAQ: h2 íris + sub ciano */
+.faq-sec details{border:1px solid var(--line);border-radius:14px;padding:20px 24px;margin-bottom:12px;background:var(--surface)}
+.faq-sec summary{cursor:pointer;font:600 16px/1.3 Sora,sans-serif;list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center;color:var(--strong)}
+.faq-sec summary::-webkit-details-marker{display:none}
+.faq-sec summary::after{content:"+";font:500 20px/1 'IBM Plex Mono',monospace;color:var(--acc-cyan);flex:none}
+.faq-sec details[open] summary::after{content:"–"}
+.faq-sec details p{margin:14px 0 0;font-size:14px;line-height:1.6;color:var(--muted)}
+.demo-sec{max-width:620px;margin:0 auto;padding:30px 4.5% 90px;text-align:center}
+.demo-sec h2{margin:0 0 10px;font:800 clamp(30px,3.6vw,46px)/1.05 Sora,sans-serif;letter-spacing:-.035em;color:var(--acc-pink)}
+.demo-sec .sub{margin:0 auto 34px;font-size:16px;line-height:1.6;color:var(--acc-iris);max-width:52ch} /* v8: Demonstração: h2 rosa + sub íris */
+.demo-form{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:34px;text-align:left}
+.demo-form .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.demo-form label{font:600 10px/1 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.demo-form input{padding:13px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font:500 14px/1.4 Inter,sans-serif;color:var(--text)}
+.demo-form input::placeholder{color:var(--muted);opacity:1} /* v7 pós-auditoria (P2-1 Silas): placeholder sem opacidade, para contraste ≥4,5:1 */
+.demo-form input:focus{outline:2px solid var(--cyan);outline-offset:1px;border-color:transparent}
+.demo-form button{width:100%;justify-content:center;margin-top:6px}
+.closing{max-width:1440px;margin:0 auto 34px;padding:0 4.5%}
+.closing>div:first-child{max-width:760px}
+.closing h2{margin:0;font:800 58px/.98 Sora,sans-serif;letter-spacing:-.045em;color:var(--acc-gold);text-wrap:balance} /* v8: Encerramento h2 rosa → dourado */
+.closing p{margin:18px 0 0;max-width:62ch;color:var(--acc-cyan);font-size:16px} /* v8: Encerramento: h2 dourado + texto ciano */
+.closing .acts{margin-top:28px}
+.closing{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:34px;align-items:end;padding:44px 4.5%;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:linear-gradient(120deg,rgba(0,212,255,.055),rgba(139,125,255,.07) 52%,rgba(255,193,7,.045))}
+.closing .acts{margin-top:0;justify-content:flex-end}
+.site-footer{border-top:1px solid var(--line);padding-top:36px;padding-bottom:48px}
+.site-footer-inner{max-width:1440px;margin:0 auto;padding:0 4.5%;display:flex;flex-direction:column;gap:12px}
+.site-footer .brand{font-size:15px}
+.site-footer p{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.site-footer-meta{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+@media(max-width:640px){.site-footer{padding-bottom:40px}}
+.playing .r1{animation:word-reveal .68s var(--ease) .02s both}
+.playing .r2{animation:word-reveal .68s var(--ease) .12s both}
+.playing .r3{animation:word-reveal .68s var(--ease) .22s both}
+.playing .lead{animation:fade-rise .65s var(--ease) .28s both}
+.playing .acts{animation:fade-rise .65s var(--ease) .36s both}
+.playing .o-ticks{transform-box:fill-box;transform-origin:center;animation:orbit-spin-in 1.15s var(--ease) .08s both}
+.playing .o-arc{animation:arc-draw 1.2s var(--ease-io) .12s both}
+.playing .o-dotg{transform-box:view-box;transform-origin:0 0;animation:dot-travel 1.2s var(--ease) .15s both}
+.playing .orbit-bridge{animation:fade-rise .6s var(--ease) .2s both}
+.playing .plate{animation:plate-enter .8s var(--ease) .16s both}
+.playing .track li.done::before{transform-origin:left center;animation:bar-draw .7s var(--ease) .42s both}
+.playing .track [aria-current="step"]::after{animation:node-pulse .75s var(--ease) .65s both}
+.playing .opp-card{animation:context-reveal .65s var(--ease) .48s both}
+.playing .chips span:nth-child(1){animation:context-reveal .5s var(--ease) .58s both}
+.playing .chips span:nth-child(2){animation:context-reveal .5s var(--ease) .66s both}
+.playing .chips span:nth-child(3){animation:context-reveal .5s var(--ease) .74s both}
+.playing .ia{animation:ia-reveal .75s var(--ease) .78s both}
+@keyframes word-reveal{from{clip-path:inset(0 0 28% 0);transform:translateY(14px);opacity:.35}to{clip-path:inset(0);transform:none;opacity:1}}
+@keyframes bar-draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes fade-rise{from{opacity:.25;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes orbit-spin-in{from{transform:rotate(-32deg) scale(.95);opacity:.3}to{transform:none;opacity:1}}
+@keyframes arc-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes dot-travel{from{transform:rotate(-110deg);opacity:.2}to{transform:none;opacity:1}}
+@keyframes plate-enter{from{opacity:.45;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes node-pulse{0%{transform:scale(.6)}60%{transform:scale(1.38)}100%{transform:scale(1.18)}}
+@keyframes context-reveal{from{opacity:.25;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes ia-reveal{from{opacity:.2;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+html.reduced *,html.reduced *::before,html.reduced *::after{animation:none!important;transition:none!important}
+@media(max-width:960px){.stats{grid-template-columns:repeat(2,1fr)}.agents-grid{grid-template-columns:repeat(2,1fr)}.gov-grid,.roles-grid,.dor-grid,.dojo-grid{grid-template-columns:1fr}}
+@media(max-width:820px){.story-grid{grid-template-columns:1fr}.story-arrow{display:none}}
+@media(prefers-reduced-motion:reduce){.feed-line{animation:none;opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (max-width:1100px){
+  .hero{grid-template-columns:1fr;gap:0;min-height:0;padding-top:34px;align-items:start}
+  .hero-copy{max-width:760px}
+  .stagewrap{padding-top:56px;max-width:760px;width:100%;margin-top:30px}
+  .orbit{width:250px;height:250px;top:-38px;right:4px}
+  .principles{grid-template-columns:1fr;gap:0;padding-bottom:42px}
+  .principle{padding:24px 0}
+  .module-groups{grid-template-columns:1fr;gap:26px}
+  .closing{grid-template-columns:1fr;gap:24px}
+  .closing .acts{justify-content:flex-start}
+}
+@media(max-width:360px){
+  .row{flex-wrap:wrap;row-gap:0;justify-content:center}
+  .tag{margin-left:0}
+}
+@media(max-width:599px){
+  header{height:62px;padding:0 18px}
+  .brand{font-size:16px;gap:8px}.brand img{width:30px;height:30px}
+  header nav{gap:8px}
+  .nav-link{display:none}
+  .hero{padding:18px 18px 34px}
+  h1{gap:0}
+  .row{display:flex;flex-wrap:nowrap;align-items:baseline;justify-content:space-between;gap:8px;padding:4px 0 8px}
+  .r1 .w{font-size:clamp(44px,13.8vw,58px)}
+  .r2 .w{font-size:clamp(30px,9.2vw,40px)}
+  .r3 .w{font-size:clamp(36px,11.2vw,48px);text-decoration-thickness:3px;text-underline-offset:5px}
+  html[data-theme="light"] h1{padding:13px 16px 15px;border-radius:18px}
+  html[data-theme="light"] .row{padding:6px 0 9px}
+  html[data-theme="light"] .tag{padding:4px 9px;font-size:12px}
+  .tag{font-size:12px;line-height:1.2;gap:5px}
+  .lead{font-size:15px;line-height:1.48;margin-top:15px}
+  .acts{margin-top:17px;gap:8px;display:flex;flex-direction:column;align-items:stretch}
+  .primary{min-height:52px;font-size:15px;padding:12px 20px;width:100%}
+  .secondary{justify-content:center;min-height:44px;font-size:14px}
+  .demo-note{font-size:12px;margin-top:11px}
+  .stagewrap{margin-top:28px;padding-top:46px}
+  .orbit{width:160px;height:160px;right:0;top:-18px}
+  .orbit-bridge{padding:6px 12px;font-size:12px;margin-bottom:8px}
+  .orbit-pillars{display:none}
+  .p-bar{padding:12px 14px;gap:8px}
+  .p-bar strong{font-size:14px}.p-module-tag{display:none}
+  .p-pipeline,.opp-card,.ia{padding:14px}
+  .product-context{font-size:11px;margin-bottom:12px}
+  .track{display:flex;flex-wrap:wrap;gap:6px}
+  .track li{padding:5px 10px 5px 22px;background:var(--panel-band);border-radius:999px;font-size:12px;letter-spacing:0}
+  .track li::before{display:none}
+  .track li::after{top:50%;left:7px;width:8px;height:8px;transform:translateY(-50%)}
+  .track [aria-current="step"]{background:rgba(139,125,255,.18)}
+  .track [aria-current="step"]::after{transform:translateY(-50%) scale(1.1)}
+  .opp h2{font-size:21px}
+  .chips{gap:6px}.chips span{font-size:12px;padding:5px 10px}
+  .ia-flow{display:none}.ia p{font-size:14px}
+  .demo-controls{padding:12px 14px;flex-wrap:wrap}
+  .scene-status{text-align:left}
+  .plate figcaption{padding:10px 14px;font-size:12px}
+  .principles{padding:0 18px 38px}
+  .principle{padding:22px 0}
+  .modules{padding:4px 18px 42px}
+  .modules summary{padding:16px 0}
+  .summary-main small{font-size:11px}
+  .module-groups{padding-top:24px}
+  .p-rail li{grid-template-columns:52px minmax(0,1fr);gap:10px;padding:12px 0;font-size:14px}
+  .closing{margin:0 18px 26px;padding:32px 20px;display:block}
+  .closing h2{font-size:38px}
+  .closing .acts{margin-top:24px}
+  .closing .acts .secondary{display:none}
+  footer{padding:0 18px;gap:10px 16px}
+}
+@media(forced-colors:active){
+  .primary,.plate,.w,.tag,.modules{border:1px solid CanvasText}
+  .w,.tag,.summary-main strong,.principle h2,.closing h2{color:CanvasText}
+  .orbit,.principle-mark{display:none}
+}
+/* ===== vídeo do enxame (arquivo real, gerado por IA) ===== */
+.player-sec{max-width:1440px;margin:0 auto;padding:30px 4.5% 70px}
+.player-h{margin:0 0 10px;font:800 clamp(30px,3.6vw,48px)/1.05 Sora,sans-serif;letter-spacing:-.035em;color:var(--acc-cyan)}
+.player-sub{max-width:60ch;margin:0 0 40px;font-size:17px;line-height:1.6;color:var(--acc-iris)} /* v8: Vídeo: h2 ciano + sub íris */
+.video-wrap{max-width:960px;margin:0 auto;border:1px solid var(--panel-line);border-radius:20px;overflow:hidden;background:var(--panel);box-shadow:0 34px 64px -30px rgba(0,0,0,.78)}
+.video-wrap video{display:block;width:100%;height:auto}
+.sim-note{text-align:center;font-size:13.5px;color:var(--muted);margin-top:14px}
+@media(max-width:599px){.video-wrap{border-radius:14px}}
+
+/* ===== v7: tokens semânticos já definidos acima; componentes novos ===== */
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+button:disabled,[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+[aria-busy="true"]{cursor:progress;opacity:.75}
+/* barra de progresso de leitura */
+.read-progress{position:fixed;top:0;left:0;right:0;height:4px;z-index:40;background:transparent}
+.read-progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--iris),var(--pink));transition:width .15s linear}
+/* guia "continuar" */
+.continue-btn{position:fixed;right:18px;bottom:18px;z-index:40;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--strong);font:600 14px/1.2 Inter,sans-serif;box-shadow:0 12px 28px -12px rgba(0,0,0,.5);opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .2s var(--ease),transform .2s var(--ease)}
+.continue-btn.show{opacity:1;pointer-events:auto;transform:none}
+/* menu móvel */
+.menu-btn{display:none;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--strong);font:600 14px/1.2 Inter,sans-serif}
+.mobile-nav{display:none;position:absolute;top:100%;left:0;right:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 18px 16px}
+.mobile-nav.open{display:block}
+.mobile-nav a{display:flex;align-items:center;min-height:44px;padding:10px 4px;text-decoration:none;color:var(--text);font:500 15px/1.3 Inter,sans-serif;border-top:1px solid var(--line)}
+.mobile-nav a:first-child{border-top:none}
+.mobile-nav a:hover{color:var(--strong)}
+.mobile-nav a[aria-current="true"]{color:var(--acc-cyan);font-weight:700}
+/* reveal das seções na viewport */
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .6s var(--ease),transform .6s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+/* sandbox */
+.opp-select{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.opp-btn{min-height:44px;padding:8px 14px;border:1px solid var(--panel-line);border-radius:999px;background:var(--panel-band);color:var(--panel-text);font:600 12px/1.2 'IBM Plex Mono',monospace;transition:border-color .2s var(--ease),background-color .2s var(--ease)}
+.opp-btn:hover{border-color:var(--cyan)}
+.opp-btn[aria-pressed="true"]{border-color:var(--cyan);background:rgba(0,212,255,.14);color:var(--panel-strong)}
+.ia-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn-approve,.btn-reject,.btn-reset{min-height:44px;padding:10px 18px;border-radius:999px;font:700 13px/1.2 Inter,sans-serif;border:1px solid transparent;transition:transform .2s var(--ease),opacity .2s var(--ease)}
+.btn-approve{background:var(--ok);color:#0D0D0D}
+.btn-reject{background:transparent;border-color:var(--panel-line-strong);color:var(--panel-strong)}
+.btn-reset{background:transparent;border-color:var(--panel-line);color:var(--panel-muted)}
+.btn-approve:hover,.btn-reject:hover,.btn-reset:hover{transform:translateY(-1px)}
+.sandbox-status{font:500 12px/1.4 'IBM Plex Mono',monospace;color:var(--panel-muted);padding:0 20px 12px}
+.timeline{list-style:none;margin:0;padding:12px 20px 16px;border-top:1px solid var(--panel-line-soft);font:500 12.5px/1.6 'IBM Plex Mono',monospace;color:var(--panel-muted)}
+.timeline li{padding:6px 0;border-bottom:1px dashed var(--panel-line-soft)}
+.timeline li:last-child{border-bottom:none}
+.timeline .tt{color:var(--cyan);margin-right:8px}
+/* explorador de módulos */
+.mod-btn{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;width:100%;cursor:pointer;border-radius:8px;min-height:24px}
+.mod-btn:hover{color:var(--acc-cyan)}
+.mod-btn[aria-expanded="true"]{color:var(--acc-cyan);font-weight:700}
+.mod-panel{margin-top:22px;border:1px solid var(--line);border-radius:16px;padding:26px;background:var(--surface)}
+.mod-panel h3{margin:0 0 6px;font:700 20px/1.2 Sora,sans-serif;letter-spacing:-.02em;color:var(--acc-cyan);text-align:center}
+.mod-panel .mod-code{font:600 11px/1 'IBM Plex Mono',monospace;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;text-align:center}
+.mod-panel dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px 18px;margin:18px 0 0}
+.mod-panel dt{font:600 11px/1.5 'IBM Plex Mono',monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;padding-top:2px}
+.mod-panel dd{margin:0;font-size:14px;line-height:1.6;color:var(--text)}
+.mod-panel .mod-empty{margin:0;text-align:center;color:var(--muted);font-size:14px}
+/* agentes: cards com detalhes */
+.agents-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.agent{text-align:left;padding:22px 18px}
+.agent .av{margin:0 0 12px}
+.agent b{font-size:15px}
+.agent .contract{display:block;margin:5px 0 10px;font:500 11px/1.5 'IBM Plex Mono',monospace;color:var(--muted)}
+.agent .tagline{font-size:13px;line-height:1.55;color:var(--muted)}
+.agent details{margin-top:14px}
+.agent summary{cursor:pointer;font:600 12px/1.3 'IBM Plex Mono',monospace;color:var(--acc-cyan);list-style:none}
+.agent summary::-webkit-details-marker{display:none}
+.agent dl{margin:14px 0 0;display:grid;gap:10px}
+.agent dt{font:600 11px/1.4 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.agent dd{margin:0;font-size:13px;line-height:1.55;color:var(--text)}
+.agents-note{margin:20px auto 0;max-width:72ch;font-size:13px;line-height:1.6;color:var(--muted);text-align:center}
+/* abas por perfil */
+.roles-tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:28px}
+.role-tab{min-height:44px;padding:10px 22px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--strong);font:600 14px/1.2 Inter,sans-serif;transition:background-color .2s var(--ease),color .2s var(--ease)}
+.role-tab:hover{border-color:var(--pink)}
+.role-tab[aria-selected="true"]{background:var(--pink);border-color:var(--pink);color:#0D0D0D}
+.role-panel[hidden]{display:none}
+.role-panel{max-width:640px;margin:0 auto}
+/* dojo interativo */
+.dojo-quote{margin:0;font:600 17px/1.5 Sora,sans-serif;color:var(--strong)}
+.dojo-quote::before{content:"“"}.dojo-quote::after{content:"”"}
+.dojo-choice{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.dojo-opt{text-align:left;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;color:var(--text);font-size:14px;line-height:1.5;transition:border-color .2s var(--ease),background-color .2s var(--ease)}
+.dojo-opt:hover{border-color:var(--iris)}
+.dojo-opt[aria-pressed="true"]{border-color:var(--cyan);background:rgba(0,212,255,.08)}
+.dojo-feedback{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+.dojo-dim{margin:12px 0}
+.dojo-dim .lbl{display:flex;justify-content:space-between;gap:12px;font:600 12px/1.4 'IBM Plex Mono',monospace;color:var(--muted)}
+.dojo-dim .lbl b{color:var(--strong);font-weight:600}
+.dojo-dim .bar{height:8px;border-radius:4px;background:var(--surface-2);margin-top:6px;overflow:hidden}
+.dojo-dim .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--iris),var(--pink))}
+.dojo-interp{font-size:13.5px;line-height:1.6;color:var(--text);margin:14px 0 0}
+.dojo-disclaimer{font:500 11px/1.5 'IBM Plex Mono',monospace;color:var(--muted);margin:14px 0 0}
+/* simulador econômico */
+.sim-sec{max-width:1440px;margin:0 auto;padding:30px 4.5% 70px}
+.sim-h{margin:0 0 10px;font:800 clamp(30px,3.6vw,48px)/1.05 Sora,sans-serif;letter-spacing:-.035em;color:var(--acc-gold);text-align:center}
+.sim-sub{max-width:60ch;margin:0 auto 40px;font-size:17px;line-height:1.6;color:var(--acc-iris);text-align:center} /* v8: Simulador: h2 dourado + sub íris */
+.sim-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:980px;margin:0 auto}
+.sim-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px}
+.sim-field{margin-bottom:20px}
+.sim-field:last-child{margin-bottom:0}
+.sim-field label{display:flex;justify-content:space-between;gap:12px;font:600 11px/1.4 'IBM Plex Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.sim-field label output{color:var(--strong);font-weight:700}
+.sim-field input[type="range"]{width:100%;accent-color:var(--iris);min-height:24px}
+.sim-out b{font:700 clamp(28px,3vw,36px)/1.1 'IBM Plex Mono',monospace;color:var(--acc-gold);display:block}
+.sim-out span{display:block;font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-top:4px}
+.sim-out .row2{margin-top:22px;padding-top:22px;border-top:1px dashed var(--line)}
+.sim-formula{margin:22px 0 0;font:500 12px/1.7 'IBM Plex Mono',monospace;color:var(--muted)}
+.sim-note{margin:20px auto 0;max-width:72ch;font-size:13px;line-height:1.6;color:var(--muted);text-align:center}
+/* feed demonstrativo */
+.feed-controls{display:flex;gap:8px;margin-left:auto}
+.feed-btn{min-height:36px;padding:6px 12px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--strong);font:600 12px/1.2 Inter,sans-serif}
+.feed-btn:hover{border-color:var(--iris)}
+.feed-btn[aria-pressed="true"]{border-color:var(--cyan);color:var(--acc-cyan)}
+.feed-body.paused .feed-line{animation:none;opacity:1;transform:none}
+.feed-badge{display:inline-flex;align-items:center;gap:6px;font:600 10px/1 'IBM Plex Mono',monospace;letter-spacing:.12em;color:var(--muted)}
+.feed-badge::before{content:'';width:8px;height:8px;border-radius:2px;background:var(--gold);flex:none}
+/* transcrição do vídeo */
+.transcript{max-width:960px;margin:16px auto 0;border:1px solid var(--line);border-radius:14px;padding:16px 20px;background:var(--surface);text-align:left}
+.transcript summary{cursor:pointer;font:600 14px/1.3 Sora,sans-serif;color:var(--strong);list-style:none}
+.transcript summary::-webkit-details-marker{display:none}
+.transcript summary::after{content:" +";color:var(--acc-cyan)}
+.transcript[open] summary::after{content:" –"}
+.transcript p{margin:12px 0 0;font-size:13.5px;line-height:1.6;color:var(--muted)}
+/* formulário: erros e bloqueio */
+.field-error{display:none;margin:2px 0 0;font-size:12.5px;line-height:1.4;color:var(--err)}
+.field-error.show{display:block}
+.demo-form input[aria-invalid="true"]{border-color:var(--err);outline:2px solid var(--err);outline-offset:1px}
+.form-status{margin:16px 0 0;font-size:13.5px;line-height:1.5;color:var(--muted)}
+.form-status.err{color:var(--err)}
+.block-note{margin:16px auto 0;max-width:52ch;border:1px dashed var(--line-strong);border-radius:12px;padding:14px 16px;font-size:13px;line-height:1.55;color:var(--muted);text-align:left}
+.block-note b{color:var(--acc-gold)}
+@media(max-width:1200px){.agents-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:960px){.agents-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sim-grid{grid-template-columns:1fr}}
+@media(max-width:599px){
+  .menu-btn{display:inline-flex}
+  .agents-grid{grid-template-columns:1fr}
+  .mod-panel dl{grid-template-columns:1fr;gap:4px 0}
+  .mod-panel dd{margin-bottom:10px}
+  .sim-card{padding:22px}
+}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1!important;transform:none!important}}
+html.reduced .reveal{opacity:1!important;transform:none!important}
+
+/* ===== camada das regras do Marcelo (sobre a landing oficial, sem tocar o resto) ===== */
+/* todos os títulos centralizados; nenhum título em branco ou preto */
+.row{justify-content:center}
+.tag{margin-left:0} /* v7: o margin-left:auto oficial anulava o justify-content:center da camada Marcelo; palavra + tag agora centralizam juntas */
+.principle h2,.dor-h,.agents-h,.gov-h,.dojo-h,.story-h,.faq-sec h2,.closing h2,.player-h,.summary-main strong{text-align:center}
+.story-h{color:var(--acc-cyan)}
+.dor-sub,.agents-sub,.gov-sub,.dojo-sub,.story-sub,.faq-sec .sub,.player-sub{margin-left:auto;margin-right:auto;text-align:center}
+.gov-card h3,.role-card h3{text-align:center}
+.closing>div:first-child{text-align:center}
+.summary-main{align-items:center}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Pular para o conteúdo</a>
+<div class="read-progress" role="progressbar" aria-label="Progresso de leitura da página" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="read-progress-bar"></i></div>
+<button class="continue-btn" id="continue-btn" type="button">Continuar ↓</button>
+<header>
+  <a class="brand" href="#content" aria-label="Birth Hub 360° — início">
+    <img src="assets/brand/birthhub360-simbolo.svg" alt="" width="36" height="36">
+    <span>Birth Hub <b>360°</b></span>
+  </a>
+  <nav aria-label="Principal">
+    <a class="nav-link" href="#sandbox">Demonstração</a>
+    <a class="nav-link" href="#modules">Módulos</a>
+    <a class="nav-link" href="#agents">Agentes</a>
+    <a class="nav-link" href="/login">Entrar</a>
+    <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Abrir menu">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      Menu
+    </button>
+    <button class="theme" id="theme-btn" type="button" aria-label="Ativar tema escuro" aria-pressed="false">
+      <svg id="theme-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+      <svg id="theme-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="display:none"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+    </button>
+  </nav>
+  <div class="mobile-nav" id="mobile-nav" hidden>
+    <a href="#sandbox">Demonstração</a>
+    <a href="#modules">Módulos</a>
+    <a href="#agents">Agentes</a>
+    <a href="#dojo">Dojo</a>
+    <a href="#simulator">Simulador</a>
+    <a href="#faq">Perguntas frequentes</a>
+    <a href="/login">Entrar na plataforma</a>
+  </div>
+</header>
+<main id="content">
+<section class="hero" aria-labelledby="headline">
+  <div class="hero-copy">
+    <h1 id="headline">
+      <span class="row r1"><span class="w">Dados</span><span class="tag">que conectam.</span></span>
+      <span class="row r2"><span class="w">Inteligência</span><span class="tag">que decide.</span></span>
+      <span class="row r3"><span class="w">Execução</span><span class="tag">que acontece.</span></span>
+    </h1>
+    <p class="lead"><strong>Birth Hub 360°</strong> é o sistema operacional de <span class="hl-role">Revenue Intelligence</span>: CRM, IA e cadência de vendas integrados em uma única visão executiva.</p>
+    <div class="acts">
+      <a class="primary" href="#sandbox">Experimentar a demonstração
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+      </a>
+    </div>
+    <p class="demo-note" id="demo-note" tabindex="-1">Demonstração interativa local · nenhum envio externo.</p>
+  </div>
+  <div class="stagewrap">
+    <div class="orbit" aria-hidden="true">
+      <svg viewBox="-220 -220 440 440">
+        <defs>
+          <linearGradient id="rg" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#00D4FF"/><stop offset="0.34" stop-color="#8B7DFF"/><stop offset="0.68" stop-color="#FF2D9B"/><stop offset="1" stop-color="#FFC107"/>
+          </linearGradient>
+        </defs>
+        <g class="o-spin"><g class="o-ticks">
+          <circle r="212" fill="none" stroke="var(--tick)" stroke-width="9" stroke-dasharray="1 8.25"/>
+          <circle r="212" fill="none" stroke="var(--tick)" stroke-width="18" stroke-dasharray="1.4 109.6"/>
+        </g></g>
+        <circle class="o-inner" r="162"/>
+        <circle class="o-arc" r="188" pathLength="1" transform="rotate(-205)"/>
+        <g class="o-dotg">
+          <circle class="o-dot" r="6.5" cx="-170.4" cy="-79.4"/>
+          <circle class="o-node-cyan" r="4.5" cx="-64.3" cy="-176.7"/>
+          <circle class="o-node-gold" r="4.5" cx="162.8" cy="-94.0"/>
+        </g>
+        <text class="o-lbl" x="0" y="-134" text-anchor="middle">360°</text>
+      </svg>
+    </div>
+    <div class="orbit-bridge" aria-hidden="true">
+      <span class="orbit-caption">VISÃO INTEGRADA · 360°</span>
+      <span class="orbit-pillars">DADOS · IA · EXECUÇÃO</span>
+    </div>
+    <figure class="plate" id="sandbox" aria-label="Centro de comando — demonstração interativa (simulação local)">
+      <div class="p-bar">
+        <img src="assets/brand/birthhub360-icone.svg" width="26" height="26" alt="">
+        <div class="p-bar-titles"><strong>Centro de comando</strong><span class="p-module-tag">HUB COMERCIAL</span></div>
+        <span class="sim">Simulação</span>
+      </div>
+      <div class="p-main">
+        <div class="p-pipeline">
+          <div class="product-context"><span>Pipeline comercial · Fluxo ativo</span><span id="stage-count">Etapa 03/05 · Visão 360°</span></div>
+          <div class="opp-select" role="group" aria-label="Oportunidade da demonstração">
+            <button class="opp-btn" type="button" data-opp="1042" aria-pressed="true">#1042 · Conta Aurora</button>
+            <button class="opp-btn" type="button" data-opp="1038" aria-pressed="false">#1038 · Conta Farol</button>
+            <button class="opp-btn" type="button" data-opp="1051" aria-pressed="false">#1051 · Conta Vetor</button>
+          </div>
+          <ol class="track" id="track" aria-label="Etapas do pipeline">
+            <li>Prospecção</li><li>Qualificação</li><li aria-current="step">Proposta</li><li>Negociação</li><li>Fechamento</li>
+          </ol>
+        </div>
+        <div class="opp-card">
+          <div class="opp">
+            <div class="opp-head"><span class="data-label">OPORTUNIDADE ILUSTRATIVA</span><span class="stage-pill" id="stage-pill">ETAPA ATUAL · PROPOSTA</span></div>
+            <h2 id="opp-title">Oportunidade #1042</h2>
+            <p id="opp-context">Contexto unificado · CRM, IA e cadência sincronizados na operação</p>
+          </div>
+          <div class="chips" id="opp-chips"><span>Reunião técnica realizada</span><span>Proposta enviada</span><span class="pending">Retorno pendente</span></div>
+        </div>
+        <div class="ia">
+          <div class="ia-head"><h3>Copiloto IA <span>Próxima ação</span></h3><span class="ia-flow">Inteligência</span></div>
+          <p id="ia-reco">Retomar contato com o CFO e propor reunião executiva de implantação.</p>
+          <small id="ia-source">Fonte simulada: proposta PROP-2026-0042 sem retorno há 9 dias · Pipeline Health (demonstração) · Recomendação ilustrativa — decisão do vendedor.</small>
+          <div class="ia-actions">
+            <button class="btn-approve" id="approve-btn" type="button">Aprovar ação</button>
+            <button class="btn-reject" id="reject-btn" type="button">Rejeitar</button>
+          </div>
+        </div>
+        <p class="sandbox-status" id="sandbox-status" role="status">Aguardando decisão humana sobre a recomendação do Copiloto.</p>
+        <ol class="timeline" id="timeline" aria-live="polite" aria-label="Linha do tempo auditável da simulação"></ol>
+        <div class="demo-controls">
+          <button class="replay" id="replay-btn" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            Reproduzir sequência
+          </button>
+          <button class="btn-reset" id="reset-btn" type="button">Reiniciar simulação</button>
+          <span class="scene-status" id="scene-status" role="status">Contexto → decisão → ação</span>
+        </div>
+      </div>
+      <figcaption><span>Interface ilustrativa · dados simulados</span><span>11 módulos integrados</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="principles reveal" aria-label="Os três movimentos do produto">
+  <article class="principle p-cyan"><span class="principle-mark" aria-hidden="true"></span><h2>Dados que conectam</h2><p>Informações de CRM, operação e relacionamento entram em uma visão única, sem depender de planilhas ou contexto fragmentado.</p></article>
+  <article class="principle p-iris"><span class="principle-mark" aria-hidden="true"></span><h2>Inteligência que decide</h2><p>O Copiloto IA transforma sinais do pipeline em próxima ação clara, mantendo a decisão final com o vendedor.</p></article>
+  <article class="principle p-gold"><span class="principle-mark" aria-hidden="true"></span><h2>Execução que acontece</h2><p>A cadência comercial organiza etapas, responsáveis e retornos para que a operação avance com previsibilidade.</p></article>
+</section>
+
+<section class="stats-band reveal" aria-label="Números da plataforma">
+  <div class="stats">
+    <div class="stat"><b class="c">20+</b><span>Conectores nativos</span></div>
+    <div class="stat"><b class="p">100%</b><span>Ações de IA auditadas</span></div>
+    <div class="stat"><b class="g">360°</b><span>Visibilidade de receita</span></div>
+    <div class="stat"><b class="i">RLS</b><span>Multi-tenancy no banco</span></div>
+  </div>
+</section>
+
+<section class="dor-sec reveal" aria-labelledby="dor-title">
+  <h2 class="dor-h" id="dor-title">Sua operação está espalhada em órbitas separadas.</h2>
+  <p class="dor-sub">CRM num lugar, planilha noutro, IA solta por cima. Cada decisão sai sem o contexto que decide se ela vai funcionar.</p>
+  <div class="dor-grid">
+    <div class="dor-col bad">
+      <div class="dor-tag">✕ Hoje · sem o Hub</div>
+      <ul>
+        <li>3 ferramentas que não conversam entre si</li>
+        <li>Forecast em planilha, sempre atrasado</li>
+        <li>IA genérica sem contexto da sua operação</li>
+        <li>Decisões de pipeline no escuro</li>
+        <li>Follow-ups esquecidos matam oportunidades</li>
+      </ul>
+    </div>
+    <div class="dor-col good">
+      <div class="dor-tag">✓ Com o Birth Hub 360°</div>
+      <ul>
+        <li>Um único dado: CRM nativo + 20+ conectores</li>
+        <li>Forecast ponderado em tempo real</li>
+        <li>RAG acoplado ao playbook e ao histórico</li>
+        <li>Cada ação auditável, cada agente supervisionado</li>
+        <li>Alertas quentes antes da oportunidade esfriar</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="agents-sec reveal" id="agents" aria-labelledby="agents-title">
+  <h2 class="agents-h" id="agents-title">Agentes que trabalham enquanto você fecha.</h2>
+  <p class="agents-sub">Escopo, limites e trilha de auditoria em cada um. Nada executa sem registro — e o que exige aprovação, exige humano.</p>
+  <div class="agents-grid">
+    <article class="agent"><div class="av" style="background:linear-gradient(135deg,#00D4FF,#8B7DFF)">SC</div><b>Scout</b><span class="contract">Hunter Prospecting Agent · hunterProspecting.agent</span><p class="tagline">Descobre empresas com perfil aderente ao ICP e mapeia decisores em fontes públicas.</p><details><summary>Ver missão, limites e aprovação</summary><dl><dt>Missão</dt><dd>Descoberta automatizada de empresas aderentes ao ICP e formulação da abordagem inicial.</dd><dt>Entrada</dt><dd>Critérios de ICP configurados na organização.</dd><dt>Saída</dt><dd>Leads descobertos inseridos no Lead Approval Deck.</dd><dt>Limites</dt><dd>Não inicia disparos sem aprovação prévia.</dd><dt>Aprovação</dt><dd>Gestor aprova as contas antes de entrarem na cadência.</dd></dl></details></article>
+    <article class="agent"><div class="av" style="background:linear-gradient(135deg,#FF2D9B,#FFC107)">EN</div><b>Enrich</b><span class="contract">Data Enricher &amp; QSA Agent · dataEnricher.agent</span><p class="tagline">Higieniza, deduplica e enriquece o cadastro: CNPJ, sócios e administradores, filiais.</p><details><summary>Ver missão, limites e aprovação</summary><dl><dt>Missão</dt><dd>Enriquecimento cadastral com consulta à Receita Federal, OCR de cartão e QSA.</dd><dt>Entrada</dt><dd>Conta ou cadastro com dados incompletos ou desatualizados.</dd><dt>Saída</dt><dd>Campos cadastrais atualizados com proveniência e carimbo de data.</dd><dt>Limites</dt><dd>Atualiza apenas campos cadastrais; não altera dados comerciais.</dd><dt>Aprovação</dt><dd>Atualização contínua autônoma, sempre registrada na trilha de auditoria.</dd></dl></details></article>
+    <article class="agent"><div class="av" style="background:linear-gradient(135deg,#8B7DFF,#00D4FF)">PR</div><b>Prior</b><span class="contract">Pipeline Health Inspector · crm.agent</span><p class="tagline">Audita a saúde das oportunidades no Kanban e sinaliza estagnação antes da perda.</p><details><summary>Ver missão, limites e aprovação</summary><dl><dt>Missão</dt><dd>Detectar estagnação temporal em estágios, valores e probabilidades inconsistentes.</dd><dt>Entrada</dt><dd>Deals do Kanban e histórico de interações.</dd><dt>Saída</dt><dd>Health score atualizado e alertas de oportunidade estagnada.</dd><dt>Limites</dt><dd>Não altera valores de negócio nem probabilidades.</dd><dt>Aprovação</dt><dd>Alertas autônomos; qualquer intervenção exige decisão humana.</dd></dl></details></article>
+    <article class="agent"><div class="av" style="background:linear-gradient(135deg,#FFC107,#FF2D9B)">FC</div><b>Forecast</b><span class="contract">Forecast Predictor · forecast.agent</span><p class="tagline">Calcula o forecast de receita com múltiplos modelos e simulação Monte Carlo.</p><details><summary>Ver missão, limites e aprovação</summary><dl><dt>Missão</dt><dd>Previsão de receita ponderada por estágio, com categorias Commit e Best Case.</dd><dt>Entrada</dt><dd>Histórico de deals e taxas de vitória por estágio.</dd><dt>Saída</dt><dd>Projeção ponderada e alertas de desvio de meta.</dd><dt>Limites</dt><dd>Nunca altera metas corporativas.</dd><dt>Aprovação</dt><dd>Alertas consultivos à diretoria; decisão de meta é humana.</dd></dl></details></article>
+    <article class="agent"><div class="av" style="background:linear-gradient(135deg,#00D4FF,#FF2D9B)">CO</div><b>Coach</b><span class="contract">Seller Coach &amp; Academy · learning.agent</span><p class="tagline">Avalia a atuação dos vendedores e conduz roleplays no Dojo.</p><details><summary>Ver missão, limites e aprovação</summary><dl><dt>Missão</dt><dd>Avaliação pedagógica de fala e argumentação, gaps de playbook e roleplay simulado.</dd><dt>Entrada</dt><dd>Transcrições de reuniões e playbooks da operação.</dd><dt>Saída</dt><dd>Feedback privado e sessões de roleplay no workspace do vendedor.</dd><dt>Limites</dt><dd>Feedback consultivo e privado; não é avaliação punitiva.</dd><dt>Aprovação</dt><dd>Feedbacks entregues diretamente ao vendedor; sem execução automática.</dd></dl></details></article>
+  </div>
+  <p class="agents-note">Scout, Enrich, Prior, Forecast e Coach são os apelidos usados na demonstração. Os contratos oficiais do enxame (24 agentes) são Hunter Prospecting, Data Enricher &amp; QSA, Pipeline Health Inspector, Forecast Predictor e Seller Coach &amp; Academy — validados em BIRTHUB360_CONTRATOS_AGENTES.md. Nenhum agente executa ação sensível sem aprovação humana registrada.</p>
+</section>
+
+<!-- ÚNICA ADIÇÃO À LANDING OFICIAL: o vídeo do enxame (arquivo real, gerado por IA) -->
+<section class="player-sec reveal" aria-labelledby="player-title">
+  <h2 class="player-h" id="player-title">Assista o enxame trabalhar.</h2>
+  <p class="player-sub">O enxame de agentes executando uma tarefa completa — da prospecção ao contrato assinado.</p>
+  <div class="video-wrap">
+    <video controls playsinline preload="none" poster="assets/video/enxame-poster.jpg">
+      <source src="assets/video/enxame-agentes.mp4" type="video/mp4">
+      Seu navegador não reproduz vídeos.
+    </video>
+  </div>
+  <p class="sim-note">Vídeo de 10 segundos gerado por IA a partir da interface do enxame — ilustrativo, não é gravação do produto. Reprodução só com play explícito.</p>
+  <details class="transcript">
+    <summary>Transcrição e alternativa estática do vídeo</summary>
+    <p>Vídeo de 10 segundos, sem fala e sem som. Sobre a interface do centro de comando, os nós do enxame de agentes acendem em sequência (Scout, Enrich, Prior, Forecast, Coach), o log de eventos avança e aparece o aviso de contrato assinado. Alternativa estática: o painel “Centro de comando” no topo desta página mostra a mesma sequência como texto, e o poster do vídeo é um quadro parado da interface.</p>
+    <p>Versão principal de 45–60 s: não produzida. Roteiro e storyboard em STORYBOARD-VIDEO-60S.md, na pasta desta versão.</p>
+  </details>
+</section>
+
+<section class="gov-sec reveal" aria-labelledby="gov-title">
+  <h2 class="gov-h" id="gov-title">IA que se explica.</h2>
+  <p class="gov-sub">Cada recomendação carrega sua fonte, seu raciocínio e seu responsável. Governança não é camada — é arquitetura.</p>
+  <div class="gov-grid">
+    <div class="gov-card"><div class="ic" style="color:var(--cyan)">AU</div><h3 class="c">Trilha de auditoria</h3><p>Toda ação de agente — leitura, sugestão ou escrita — registrada com contexto, timestamp e operador humano quando aplicável.</p></div>
+    <div class="gov-card"><div class="ic" style="color:var(--pink)">RL</div><h3 class="p">RLS multi-tenant</h3><p>Isolamento por tenant no PostgreSQL em cada query. Não existe caminho de código que contorne a segurança.</p></div>
+    <div class="gov-card"><div class="ic" style="color:var(--gold)">LG</div><h3 class="g">LGPD nativa</h3><p>Consentimento, retenção e portabilidade como primitivos do modelo de dados, não camada posterior.</p></div>
+  </div>
+</section>
+
+<section class="dojo-sec reveal" id="dojo" aria-labelledby="dojo-title">
+  <div class="dojo-grid">
+    <div>
+      <h2 class="dojo-h" id="dojo-title">O Dojo treina o time. A IA treina o vendedor.</h2>
+      <p class="dojo-sub">Roleplay com feedback contextual, matriz de objeções viva e playbook acoplado ao RAG — o closer melhora a cada sessão.</p>
+      <div class="dojo-list">
+        <div class="dojo-item"><span class="n">01</span><div><b>Cenários reais do seu funil</b><p>Roleplays gerados a partir das objeções e deals reais da operação.</p></div></div>
+        <div class="dojo-item"><span class="n">02</span><div><b>Feedback imediato</b><p>Análise de tom, argumentação e timing com sugestões acionáveis.</p></div></div>
+        <div class="dojo-item"><span class="n">03</span><div><b>Progresso mensurável</b><p>Scores por competência, evolução por vendedor e gargalos do time.</p></div></div>
+      </div>
+    </div>
+    <div class="dojo-visual" id="dojo-widget">
+      <p class="dojo-quote">A proposta está cara para este trimestre.</p>
+      <p style="margin:10px 0 0;font-size:13px;color:var(--muted)">Objeção de roleplay · escolha uma resposta para ver o feedback do Coach.</p>
+      <div class="dojo-choice" role="group" aria-label="Respostas possíveis à objeção">
+        <button class="dojo-opt" type="button" data-dojo="investigar" aria-pressed="false">Investigar a objeção — “Quando você diz ‘cara para este trimestre’, é o valor total ou o prazo de pagamento que pesa mais?”</button>
+        <button class="dojo-opt" type="button" data-dojo="desconto" aria-pressed="false">Oferecer desconto — “Consigo 15% de desconto se fecharmos ainda hoje.”</button>
+        <button class="dojo-opt" type="button" data-dojo="valor" aria-pressed="false">Reforçar valor com prova — “Vamos revisar juntos o que a implantação devolve em tempo de equipe neste trimestre?”</button>
+      </div>
+      <div class="dojo-feedback" id="dojo-feedback" aria-live="polite">
+        <p class="dojo-interp">Escolha uma resposta acima. O feedback aparece aqui, com dimensões rotuladas e valores fictícios de demonstração.</p>
+      </div>
+      <p class="dojo-disclaimer">ROLEPLAY DEMONSTRATIVO · RESULTADOS FICTÍCIOS · NÃO É AVALIAÇÃO REAL DE DESEMPENHO</p>
+    </div>
+  </div>
+</section>
+
+<section class="roles-sec reveal" aria-labelledby="roles-title">
+  <h2 class="roles-h" id="roles-title">Um valor para cada papel da operação.</h2>
+  <div class="roles-tabs" role="tablist" aria-label="Visão por perfil">
+    <button class="role-tab" type="button" role="tab" id="tab-sdr" aria-selected="true" aria-controls="panel-sdr">SDR / BDR</button>
+    <button class="role-tab" type="button" role="tab" id="tab-closer" aria-selected="false" aria-controls="panel-closer" tabindex="-1">Closer</button>
+    <button class="role-tab" type="button" role="tab" id="tab-gestao" aria-selected="false" aria-controls="panel-gestao" tabindex="-1">Gestão / Founder</button>
+  </div>
+  <div class="role-panel" role="tabpanel" id="panel-sdr" aria-labelledby="tab-sdr" tabindex="0">
+    <div class="role-card"><div class="who">SDR / BDR</div><h3>Encha o topo com precisão</h3><p>Listas qualificadas, enriquecimento automático e cadência que executa sozinha.</p><ul><li>Prospecção ativa com contas similares</li><li>Enriquecimento de decisores em 1 clique</li><li>Follow-ups automáticos com timing ideal</li></ul></div>
+  </div>
+  <div class="role-panel" role="tabpanel" id="panel-closer" aria-labelledby="tab-closer" tabindex="0" hidden>
+    <div class="role-card"><div class="who">Closer</div><h3>Feche com contexto total</h3><p>Cada oportunidade chega com histórico, objeções mapeadas e próxima ação sugerida.</p><ul><li>Visão 360º de cada conta</li><li>Copiloto sugere a próxima jogada</li><li>Roleplay treina as objeções difíceis</li></ul></div>
+  </div>
+  <div class="role-panel" role="tabpanel" id="panel-gestao" aria-labelledby="tab-gestao" tabindex="0" hidden>
+    <div class="role-card"><div class="who">Gestão / Founder</div><h3>Comande a receita</h3><p>Forecast ponderado, pipeline health e alertas quentes — sem planilha paralela.</p><ul><li>Forecast commit/best-case em tempo real</li><li>Risco detectado antes de virar perda</li><li>Trilha de auditoria de cada decisão</li></ul></div>
+  </div>
+</section>
+
+
+<section class="sim-sec reveal" id="simulator" aria-labelledby="sim-title">
+  <h2 class="sim-h" id="sim-title">Quanto tempo a operação pode liberar?</h2>
+  <p class="sim-sub">Ajuste as premissas e veja a conta. É uma hipótese — não é ROI comprovado, economia líquida nem previsão de receita.</p>
+  <div class="sim-grid">
+    <div class="sim-card" role="group" aria-label="Premissas do simulador">
+      <div class="sim-field"><label for="sim-people">Profissionais <output id="sim-people-out" for="sim-people">15 pessoas</output></label><input type="range" id="sim-people" min="1" max="200" step="1" value="15"></div>
+      <div class="sim-field"><label for="sim-hours">Horas repetitivas / semana <output id="sim-hours-out" for="sim-hours">8 h</output></label><input type="range" id="sim-hours" min="0" max="40" step="1" value="8"></div>
+      <div class="sim-field"><label for="sim-pct">Redução hipotética <output id="sim-pct-out" for="sim-pct">30%</output></label><input type="range" id="sim-pct" min="0" max="80" step="5" value="30"></div>
+      <div class="sim-field"><label for="sim-cost">Custo por hora <output id="sim-cost-out" for="sim-cost">R$ 70</output></label><input type="range" id="sim-cost" min="20" max="300" step="5" value="70"></div>
+    </div>
+    <div class="sim-card sim-out" aria-live="polite" aria-label="Resultado do simulador">
+      <b id="sim-hours-month">156 h/mês</b><span>Horas liberadas por mês</span>
+      <div class="row2"><b id="sim-value-month">R$ 10.920</b><span>Valor do tempo liberado por mês</span></div>
+      <p class="sim-formula">Horas/mês = pessoas × horas/semana × redução% ÷ 100 × 52 ÷ 12<br>Valor = horas/mês × custo/hora</p>
+    </div>
+  </div>
+  <p class="sim-note">Premissas visíveis e ajustáveis: 15 pessoas · 8 h repetitivas por semana · redução hipotética de 30% · R$ 70/h. A conta usa apenas os números que você ajustou; nenhum dado real da sua operação é coletado aqui.</p>
+</section>
+
+<details class="modules" id="modules" open>
+  <summary>
+    <span class="summary-main"><strong>Um sistema. Onze módulos.</strong><small>8 pilares operacionais + 3 complementares</small></span>
+    <span class="summary-toggle" aria-hidden="true">Ver arquitetura</span>
+  </summary>
+  <div class="module-groups">
+    <section class="group" aria-labelledby="pillars-title">
+      <h3 id="pillars-title">Pilares operacionais</h3>
+      <ul class="p-rail">
+        <li><code>P01</code><button class="mod-btn" type="button" data-mod="p01" aria-expanded="false" aria-controls="mod-panel">Hub Comercial</button></li>
+        <li><code>P02</code><button class="mod-btn" type="button" data-mod="p02" aria-expanded="false" aria-controls="mod-panel">Inteligência de Mercado</button></li>
+        <li><code>P03</code><button class="mod-btn" type="button" data-mod="p03" aria-expanded="false" aria-controls="mod-panel">Orquestração de Vendas</button></li>
+        <li><code>P04</code><button class="mod-btn" type="button" data-mod="p04" aria-expanded="false" aria-controls="mod-panel">Performance Comercial</button></li>
+        <li><code>P05</code><button class="mod-btn" type="button" data-mod="p05" aria-expanded="false" aria-controls="mod-panel">Previsibilidade Comercial</button></li>
+        <li><code>P06</code><button class="mod-btn" type="button" data-mod="p06" aria-expanded="false" aria-controls="mod-panel">Inteligência Artificial</button></li>
+        <li><code>P07</code><button class="mod-btn" type="button" data-mod="p07" aria-expanded="false" aria-controls="mod-panel">Automação &amp; Conectividade</button></li>
+        <li><code>P08</code><button class="mod-btn" type="button" data-mod="p08" aria-expanded="false" aria-controls="mod-panel">Engajamento Comercial</button></li>
+      </ul>
+    </section>
+    <section class="group group-alt" aria-labelledby="complementary-title">
+      <h3 id="complementary-title">Complementares</h3>
+      <ul class="p-rail">
+        <li><code>M09</code><button class="mod-btn" type="button" data-mod="m09" aria-expanded="false" aria-controls="mod-panel">Admin &amp; Operations</button></li>
+        <li><code>M10</code><button class="mod-btn" type="button" data-mod="m10" aria-expanded="false" aria-controls="mod-panel">Mobile &amp; Field Sales</button></li>
+        <li><code>M11</code><button class="mod-btn" type="button" data-mod="m11" aria-expanded="false" aria-controls="mod-panel">Social Selling</button></li>
+      </ul>
+      <p class="module-note">Arquitetura modular: cada módulo pode ser ativado conforme a maturidade da sua operação.</p>
+    </section>
+  </div>
+  <div class="mod-panel" id="mod-panel" aria-live="polite">
+    <p class="mod-empty">Selecione um módulo na lista para ver finalidade, funcionalidades, conexões e benefício. Conteúdo do catálogo funcional oficial.</p>
+  </div>
+</details>
+
+<section class="story-sec reveal" aria-labelledby="story-title">
+  <h2 class="story-h" id="story-title">O dia em que <span class="c1">a operação</span> parou de depender de <span class="c2">memória</span>.</h2>
+  <p class="story-sub">Todo comercial já viveu essa manhã. A diferença é o que acontece quando a plataforma está no comando — não no susto, no sistema.</p>
+  <div class="story-grid">
+    <div class="story-col bad">
+      <div class="story-tag">✕ Sem o Hub · a manhã real</div>
+      <div class="beat"><span class="tm">07:42</span><p>Ana abre o CRM — e mais três abas: planilha de forecast, chat de IA genérica, e-mail de cobrança.</p></div>
+      <div class="beat"><span class="tm">08:15</span><p>Um follow-up esquecido há 9 dias. A oportunidade esfriou e ninguém viu.</p></div>
+      <div class="beat"><span class="tm">09:30</span><p>O forecast do trimestre é um chute compartilhado em grupo de WhatsApp.</p></div>
+      <div class="beat"><span class="tm">11:00</span><p>Prospecção manual: 40 minutos montando lista que já existia no CRM.</p></div>
+      <div class="beat"><span class="tm">18:30</span><p>Fim do dia: 3 ferramentas, 0 visão 360º, e a receita ainda é um mistério.</p></div>
+    </div>
+    <div class="story-col good">
+      <div class="story-tag">✓ Com o Birth Hub · a mesma manhã</div>
+      <div class="beat"><span class="tm">07:42</span><p>Ana abre <b>uma tela</b>: pipeline ponderado, forecast commit e 3 alertas quentes do Scout.</p></div>
+      <div class="beat"><span class="tm">08:15</span><p>O agente <b>Prior</b> já marcou a oportunidade esquecida — e disparou o follow-up na cadência.</p></div>
+      <div class="beat"><span class="tm">09:30</span><p>Forecast recalculado às 6h: commit do trimestre <b>+R$ 180 mil</b> ponderado, com fonte.</p></div>
+      <div class="beat"><span class="tm">11:00</span><p>Enquanto Ana fecha, o <b>Scout</b> enriqueceu 11 decisores em contas-alvo do ICP.</p></div>
+      <div class="beat"><span class="tm">18:30</span><p>Fim do dia: receita visível, agente trabalhando, e a manhã seguinte já planejada.</p></div>
+    </div>
+    <div class="story-arrow" aria-hidden="true">→</div>
+  </div>
+</section>
+
+<section class="feed-sec reveal" aria-label="Atividade demonstrativa dos agentes">
+  <div class="feed">
+    <div class="feed-bar">
+      <span class="feed-badge">ATIVIDADE DEMONSTRATIVA</span>
+      <span style="font:600 10px/1 'IBM Plex Mono',monospace;color:var(--muted);letter-spacing:.15em">DADOS FICTÍCIOS · SEM STATUS AO VIVO</span>
+      <span class="feed-controls">
+        <button class="feed-btn" id="feed-replay" type="button" aria-pressed="false">Reproduzir</button>
+        <button class="feed-btn" id="feed-pause" type="button" aria-pressed="false">Pausar</button>
+      </span>
+      <span class="sim">auditável</span>
+    </div>
+    <div class="feed-body" id="feed-body">
+      <div class="feed-line"><span class="t">09:41</span><span class="who sc">SCOUT</span><span>Identificou 14 decisores em 6 contas-alvo do ICP</span></div>
+      <div class="feed-line"><span class="t">09:43</span><span class="who en">ENRICH</span><span>Enriqueceu 11 contatos: cargo, e-mail verificado, LinkedIn</span></div>
+      <div class="feed-line"><span class="t">09:47</span><span class="who pr">PRIOR</span><span>3 oportunidades marcadas como quentes · score 92/100</span></div>
+      <div class="feed-line"><span class="t">09:52</span><span class="who fc">FORECAST</span><span>Commit do trimestre recalculado: +R$ 180 mil ponderado</span></div>
+      <div class="feed-line"><span class="t">10:05</span><span class="who co">COACH</span><span>Dojo sugeriu 2 roleplays para o closer da conta Alpha</span></div>
+      <div class="feed-line"><span class="t">10:12</span><span class="who sc">SCOUT</span><span>Nova lista de 30 contas similares gerada a partir de wins recentes</span></div>
+      <div class="feed-line"><span class="t">10:18</span><span class="who en">ENRICH</span><span>8 e-mails entregues pela cadência multicanal</span></div>
+      <div class="feed-line"><span class="t">10:24</span><span class="who fc">FORECAST</span><span>Risco detectado: 2 propostas sem follow-up há 9 dias</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="faq-sec reveal" id="faq" aria-labelledby="faq-title">
+  <h2 id="faq-title">Perguntas frequentes.</h2>
+  <p class="sub">O que times comerciais perguntam antes de ver a plataforma em operação.</p>
+  <details open><summary>Já temos um CRM tradicional. Precisamos trocar tudo?</summary><p>Não. O Birth Hub 360º opera como CRM primário ou como camada de inteligência conectada ao seu ecossistema. Você preserva seus registros e ganha enriquecimento, agentes e previsibilidade.</p></details>
+  <details><summary>Como a IA decide o que executar sozinha?</summary><p>Cada agente opera dentro de um envelope de autonomia configurável: sugere, prepara ou executa conforme o risco. Ações sensíveis sempre passam por aprovação humana registrada.</p></details>
+  <details><summary>Nossos dados ficam isolados dos outros clientes?</summary><p>Sim. Row-Level Security no PostgreSQL garante isolamento por tenant em cada query — não é filtro de aplicação, é garantia de banco.</p></details>
+  <details><summary>Quanto tempo leva para entrar em produção?</summary><p>Conectores nativos cobrem os principais CRMs e fontes. O onboarding inclui migração assistida, playbook configurado e treinamento do time no Dojo.</p></details>
+  <details><summary>Como funciona a demonstração?</summary><p>A demonstração é interativa e roda localmente nesta página: o centro de comando no topo simula a operação com dados fictícios — aprove, rejeite e acompanhe as ações dos agentes. O formulário abaixo é demonstrativo: ele abre o seu aplicativo de e-mail com a solicitação pronta, sem envio automático e sem confirmação de recebimento, porque ainda não existe canal oficial de contato.</p></details>
+</section>
+
+<section class="demo-sec reveal" aria-labelledby="demo-title" id="demo">
+  <h2 id="demo-title">Veja o 360° da sua operação.</h2>
+  <p class="sub">Formulário demonstrativo · nenhum envio externo · canal oficial de contato pendente.</p>
+  <form class="demo-form" id="demo-form" novalidate>
+    <div class="field"><label for="demo-nome">Nome</label><input id="demo-nome" required placeholder="Seu nome" autocomplete="name" aria-describedby="err-nome"><p class="field-error" id="err-nome"></p></div>
+    <div class="field"><label for="demo-email">E-mail corporativo</label><input id="demo-email" type="email" required placeholder="voce@empresa.com" autocomplete="email" aria-describedby="err-email"><p class="field-error" id="err-email"></p></div>
+    <div class="field"><label for="demo-empresa">Empresa</label><input id="demo-empresa" required placeholder="Nome da empresa" autocomplete="organization" aria-describedby="err-empresa"><p class="field-error" id="err-empresa"></p></div>
+    <div class="field"><label for="demo-whatsapp">WhatsApp (opcional)</label><input id="demo-whatsapp" type="tel" placeholder="(11) 99999-9999" autocomplete="tel" aria-describedby="err-whatsapp"><p class="field-error" id="err-whatsapp"></p></div>
+    <button class="primary" id="demo-submit" type="submit">Abrir solicitação no meu e-mail</button>
+  </form>
+  <p class="form-status" id="form-status" role="status"></p>
+  <p style="margin:18px auto 0;max-width:52ch;font-size:13px;line-height:1.5;color:var(--muted);text-align:center">Ao enviar, seu aplicativo de e-mail abre com a solicitação pronta — este arquivo não tem servidor, então nada é enviado sem você.</p>
+  <p class="block-note"><b>Bloqueio registrado:</b> não existe destinatário ou endpoint oficial para receber as solicitações desta landing. O envio abre o e-mail do visitante, sem coleta real e sem confirmação de recebimento. Aguardar o Marcelo informar o contato ou endpoint oficial antes de qualquer promessa de retorno.</p>
+</section>
+
+<section class="closing" aria-labelledby="closing-title">
+  <div>
+    <h2 id="closing-title">Veja o centro de comando em operação.</h2>
+    <p>Dados que conectam, inteligência que decide, execução que acontece — em uma única plataforma com governança auditável.</p>
+  </div>
+  <div class="acts">
+    <a class="primary" href="#sandbox">Experimentar a demonstração
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+    </a>
+    <a class="secondary" href="/login">Entrar na plataforma</a>
+  </div>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <a class="brand" href="#content"><img src="assets/brand/birthhub360-simbolo.svg" alt="" width="28" height="28"><span>Birth Hub <b>360°</b></span></a>
+    <p>Desenvolvido pelo Coordenador Comercial Marcelo do Nascimento</p>
+    <p class="site-footer-meta">Isolamento multi-tenant via RLS · Ledger de auditoria · Conformidade LGPD</p>
+  </div>
+</footer>
+<script>
+(function(){
+  "use strict";
+  var $=function(s){return document.querySelector(s)};
+  var $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
+  var reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(reduced){document.documentElement.classList.add("reduced");}
+
+  /* tema: padrão claro; preferência salva em birthhub_theme é respeitada */
+  var root=document.documentElement, btn=$("#theme-btn"), sun=$("#theme-sun"), moon=$("#theme-moon"),
+      metaTheme=document.querySelector('meta[name="theme-color"]');
+  function paint(){
+    var dark=root.dataset.theme!=="light";
+    sun.style.display=dark?"":"none"; moon.style.display=dark?"none":"";
+    btn.setAttribute("aria-label",dark?"Ativar tema claro":"Ativar tema escuro");
+    btn.setAttribute("aria-pressed",dark?"true":"false");
+    if(metaTheme){metaTheme.setAttribute("content",dark?"#0D0D0D":"#F4F7FB");}
+  }
+  btn.addEventListener("click",function(){
+    var next=root.dataset.theme==="light"?"dark":"light";
+    root.dataset.theme=next;
+    try{localStorage.setItem("birthhub_theme",next)}catch(e){}
+    paint();
+  });
+  paint();
+
+  /* menu móvel acessível: abre/fecha, Escape, retorno de foco */
+  var menuBtn=$("#menu-btn"), mobileNav=$("#mobile-nav");
+  function closeMenu(returnFocus){
+    if(!mobileNav.classList.contains("open")){return;}
+    mobileNav.classList.remove("open"); mobileNav.hidden=true;
+    menuBtn.setAttribute("aria-expanded","false");
+    menuBtn.setAttribute("aria-label","Abrir menu");
+    if(returnFocus){menuBtn.focus();}
+  }
+  menuBtn.addEventListener("click",function(){
+    var open=mobileNav.classList.toggle("open");
+    mobileNav.hidden=!open;
+    menuBtn.setAttribute("aria-expanded",open?"true":"false");
+    menuBtn.setAttribute("aria-label",open?"Fechar menu":"Abrir menu");
+    if(open){var first=mobileNav.querySelector("a"); if(first){first.focus();}}
+  });
+  $$("#mobile-nav a").forEach(function(a){a.addEventListener("click",function(){closeMenu(false);});});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeMenu(true);}});
+
+  /* barra de progresso de leitura + guia "continuar" */
+  var bar=$("#read-progress-bar"), prog=bar.parentElement, contBtn=$("#continue-btn");
+  var targets=$$("main > section, main > details.modules");
+  var ticking=false;
+  function onScroll(){
+    if(ticking){return;} ticking=true;
+    requestAnimationFrame(function(){
+      ticking=false;
+      var max=document.documentElement.scrollHeight-window.innerHeight;
+      var pct=max>0?Math.min(100,Math.max(0,(window.scrollY/max)*100)):0;
+      bar.style.width=pct+"%";
+      prog.setAttribute("aria-valuenow",String(Math.round(pct)));
+      contBtn.classList.toggle("show",window.scrollY>600 && window.scrollY<max-40);
+    });
+  }
+  window.addEventListener("scroll",onScroll,{passive:true});
+  onScroll();
+  contBtn.addEventListener("click",function(){
+    var y=window.scrollY+80;
+    for(var i=0;i<targets.length;i++){
+      var top=targets[i].getBoundingClientRect().top+window.scrollY;
+      if(top>y){targets[i].scrollIntoView({behavior:reduced?"auto":"smooth"});return;}
+    }
+    window.scrollTo({top:document.documentElement.scrollHeight,behavior:reduced?"auto":"smooth"});
+  });
+
+  /* destaque da seção ativa na navegação */
+  var navMap={};
+  $$("header .nav-link, #mobile-nav a").forEach(function(a){
+    var id=a.getAttribute("href"); if(id&&id.charAt(0)==="#"){ (navMap[id]=navMap[id]||[]).push(a); }
+  });
+  if("IntersectionObserver" in window){
+    var spy=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(!en.isIntersecting){return;}
+        var links=navMap["#"+en.target.id]; if(!links){return;}
+        $$("header .nav-link, #mobile-nav a").forEach(function(a){a.removeAttribute("aria-current");});
+        links.forEach(function(a){a.setAttribute("aria-current","true");});
+      });
+    },{rootMargin:"-30% 0px -60% 0px"});
+    ["sandbox","modules","agents","dojo","simulator","faq"].forEach(function(id){
+      var el=document.getElementById(id); if(el){spy.observe(el);}
+    });
+  }
+
+  /* reveal das seções na viewport */
+  var reveals=$$(".reveal");
+  if(reduced||!("IntersectionObserver" in window)){
+    reveals.forEach(function(el){el.classList.add("in");});
+  }else{
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(en.isIntersecting){en.target.classList.add("in"); io.unobserve(en.target);}
+      });
+    },{threshold:.1});
+    reveals.forEach(function(el){io.observe(el);});
+  }
+
+  /* sequência do centro de comando: igual ao useCommandSequence */
+  var STEPS=["1/3 · Sincronizando dados 360°","2/3 · Analisando oportunidade #1042","3/3 · Recomendação IA ativa","Contexto → decisão → ação"];
+  var statusEl=$("#scene-status"), timers=[];
+  function playSeq(){
+    timers.forEach(clearTimeout); timers=[];
+    document.body.classList.remove("playing");
+    if(reduced){statusEl.textContent="Sequência completa · sem movimento"; return;}
+    void document.body.offsetWidth;
+    document.body.classList.add("playing");
+    statusEl.textContent=STEPS[0];
+    timers=[
+      setTimeout(function(){statusEl.textContent=STEPS[1]},520),
+      setTimeout(function(){statusEl.textContent=STEPS[2]},1020),
+      setTimeout(function(){statusEl.textContent=STEPS[3];document.body.classList.remove("playing")},1650)
+    ];
+  }
+  $("#replay-btn").addEventListener("click",playSeq);
+  document.addEventListener("visibilitychange",function(){
+    if(document.hidden){
+      timers.forEach(clearTimeout); timers=[];
+      document.body.classList.remove("playing"); statusEl.textContent=STEPS[3];
+      pauseFeed();
+    }
+  });
+  playSeq();
+
+  /* ---------- SANDBOX: 3 oportunidades fictícias, decisão humana, timeline ---------- */
+  var OPPS={
+    "1042":{title:"Oportunidade #1042",context:"Contexto unificado · CRM, IA e cadência sincronizados na operação",stage:2,stageLabel:"ETAPA ATUAL · PROPOSTA",
+      chips:[["Reunião técnica realizada",""],["Proposta enviada",""],["Retorno pendente","pending"]],
+      reco:"Retomar contato com o CFO e propor reunião executiva de implantação.",
+      source:"Fonte simulada: proposta PROP-2026-0042 sem retorno há 9 dias · Pipeline Health (demonstração) · Recomendação ilustrativa — decisão do vendedor.",
+      timeline:["09:41 · Prior sinalizou retorno pendente.","09:32 · Proposta PROP-2026-0042 enviada ao CFO.","08:15 · Reunião técnica realizada com a Conta Aurora."]},
+    "1038":{title:"Oportunidade #1038",context:"Conta Farol · ICP 88/100 · decisor mapeado, aguardando qualificação",stage:1,stageLabel:"ETAPA ATUAL · QUALIFICAÇÃO",
+      chips:[["ICP 88/100",""],["Decisor mapeado",""],["Aguardando qualificação","pending"]],
+      reco:"Enviar resumo executivo e agendar descoberta com o diretor de operações.",
+      source:"Fonte simulada: ICP 88/100 · critérios: CNAE aderente, crescimento de headcount +22% no semestre (demonstração) · Recomendação ilustrativa — decisão do vendedor.",
+      timeline:["09:20 · Scout mapeou 3 decisores na Conta Farol.","09:05 · ICP calculado: 88/100 — acima do corte de 70.","08:40 · Conta Farol entrou na fila de qualificação."]},
+    "1051":{title:"Oportunidade #1051",context:"Conta Vetor · proposta PROP-2026-0042 v1 em negociação · jurídico revisando condições",stage:3,stageLabel:"ETAPA ATUAL · NEGOCIAÇÃO",
+      chips:[["Proposta v1 enviada",""],["Desconto em análise",""],["Jurídico revisando","pending"]],
+      reco:"Confirmar condições de pagamento antes da reunião de fechamento de sexta-feira.",
+      source:"Fonte simulada: versão PROP-2026-0042-V1 aguardando aceite · sinal: desconto em análise sem aprovação (demonstração) · Recomendação ilustrativa — decisão do vendedor.",
+      timeline:["10:02 · Forecast recalculou o commit com a Conta Vetor.","09:48 · Jurídico iniciou revisão das condições.","09:15 · Proposta PROP-2026-0042-V1 enviada à Conta Vetor."]}
+  };
+  var currentOpp="1042", decided=false;
+  var timelineEl=$("#timeline"), sbStatus=$("#sandbox-status"),
+      approveBtn=$("#approve-btn"), rejectBtn=$("#reject-btn");
+  function nowTime(){var d=new Date();return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);}
+  function addTimeline(text){
+    var li=document.createElement("li");
+    var m=text.match(/^(\d{2}:\d{2}) · (.*)$/);
+    if(m){var tt=document.createElement("span"); tt.className="tt"; tt.textContent=m[1]; li.appendChild(tt); li.appendChild(document.createTextNode(m[2]));}
+    else{li.textContent=text;}
+    timelineEl.appendChild(li);
+  }
+  function renderTimeline(items){
+    timelineEl.innerHTML="";
+    items.forEach(addTimeline);
+  }
+  function renderOpp(id){
+    var o=OPPS[id]; if(!o){return;}
+    currentOpp=id; decided=false;
+    $$(".opp-btn").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.opp===id?"true":"false");});
+    $("#opp-title").textContent=o.title;
+    $("#opp-context").textContent=o.context;
+    $("#stage-pill").textContent=o.stageLabel;
+    $("#stage-count").textContent="Etapa 0"+(o.stage+1)+"/05 · Visão 360°";
+    $$("#track li").forEach(function(li,i){
+      if(i===o.stage){li.setAttribute("aria-current","step");}else{li.removeAttribute("aria-current");}
+      li.classList.toggle("done",i<o.stage);
+    });
+    var chips=$("#opp-chips"); chips.innerHTML="";
+    o.chips.forEach(function(c){
+      var sp=document.createElement("span"); if(c[1]){sp.className=c[1];} sp.textContent=c[0]; chips.appendChild(sp);
+    });
+    $("#ia-reco").textContent=o.reco;
+    $("#ia-source").textContent=o.source;
+    approveBtn.disabled=false; rejectBtn.disabled=false;
+    sbStatus.textContent="Aguardando decisão humana sobre a recomendação do Copiloto.";
+    renderTimeline(o.timeline);
+  }
+  $$(".opp-btn").forEach(function(b){b.addEventListener("click",function(){renderOpp(b.dataset.opp);});});
+  approveBtn.addEventListener("click",function(){
+    if(decided){return;} decided=true;
+    approveBtn.disabled=true; rejectBtn.disabled=true;
+    sbStatus.textContent="Ação aprovada por você — execução simulada registrada. Nenhum envio real foi feito.";
+    addTimeline(nowTime()+" · Você aprovou a recomendação — ação simulada executada (nenhum envio real).");
+  });
+  rejectBtn.addEventListener("click",function(){
+    if(decided){return;} decided=true;
+    approveBtn.disabled=true; rejectBtn.disabled=true;
+    sbStatus.textContent="Recomendação rejeitada por você — registrada na linha do tempo. Nenhuma ação foi executada.";
+    addTimeline(nowTime()+" · Você rejeitou a recomendação — nenhuma ação executada.");
+  });
+  $("#reset-btn").addEventListener("click",function(){renderOpp("1042");});
+  renderOpp("1042");
+
+  /* ---------- EXPLORADOR DOS 11 MÓDULOS (catálogo funcional oficial) ---------- */
+  var MODS={
+    p01:{code:"P01",kind:"Pilar operacional",name:"Hub Comercial",purpose:"Centralizar a gestão visual do funil e acelerar o avanço das oportunidades entre estágios.",funcs:"Kanban comercial dinâmico com health score; Cockpit 360 de negócios; cadastro unificado de empresas e decisores; propostas com versionamento e diff visual.",conn:"Inteligência de Mercado (P02), Previsibilidade Comercial (P05) e Admin & Operations (M09).",benefit:"Uma única visão da carteira, sem depender de planilhas paralelas."},
+    p02:{code:"P02",kind:"Pilar operacional",name:"Inteligência de Mercado",purpose:"Prospectar com dados ricos e priorizar esforço em contas com alta propensão de compra.",funcs:"ProspectingHub com 7 fontes; consulta CNPJ e QSA; motor de scoring explicável de ICP (0–100); Account 360 com organograma.",conn:"Hub Comercial (P01) e Orquestração de Vendas (P03).",benefit:"Prospecção com fit comprovável, não por volume."},
+    p03:{code:"P03",kind:"Pilar operacional",name:"Orquestração de Vendas",purpose:"Padronizar o ritmo de prospecção e garantir que nenhum lead seja abandonado.",funcs:"CadenceHub multicanal configurável; distribuição inteligente de leads; plano diário e priorização de atividades.",conn:"Hub Comercial (P01) e Engajamento Comercial (P08).",benefit:"Cadência que executa sozinha, com timing e responsável definidos."},
+    p04:{code:"P04",kind:"Pilar operacional",name:"Performance Comercial",purpose:"Mostrar a saúde financeira do negócio em tempo real para diretoria e gerência.",funcs:"Command Center de receita e analytics 360; análise causal de win/loss e gargalos; gamificação, missões e recompensas.",conn:"Previsibilidade Comercial (P05) e Hub Comercial (P01).",benefit:"Onde a receita trava, visível antes de virar perda."},
+    p05:{code:"P05",kind:"Pilar operacional",name:"Previsibilidade Comercial",purpose:"Entregar previsões financeiras confiáveis e calibradas para o planejamento.",funcs:"Motor de forecast multi-metodologia; health score e detecção de riscos em deals; simulador de cenários e cobertura de metas.",conn:"Performance Comercial (P04) e Inteligência Artificial (P06).",benefit:"Forecast commit/best-case sem chute em planilha."},
+    p06:{code:"P06",kind:"Pilar operacional",name:"Inteligência Artificial",purpose:"Fazer os 24 agentes especialistas atuarem juntos, com contexto e memória.",funcs:"Supervisor geral do enxame multiagente; catálogo de 24 agentes de receita; RAG contextual e memória comercial episódica.",conn:"Todos os módulos — a IA opera sobre o contexto de cada um.",benefit:"IA com o contexto da operação, não genérica."},
+    p07:{code:"P07",kind:"Pilar operacional",name:"Automação & Conectividade",purpose:"Eliminar tarefas manuais repetitivas e responder na hora a eventos do cliente.",funcs:"Motor de automação de fluxos visuais (gatilho–condição–ação); fila assíncrona com dead-letter queue; conector bidirecional Bitrix24 com idempotência.",conn:"Hub Comercial (P01) e Engajamento Comercial (P08).",benefit:"Integração resiliente, sem duplicidade nem perda de evento."},
+    p08:{code:"P08",kind:"Pilar operacional",name:"Engajamento Comercial",purpose:"Manter contato multicanal com decisores, com conformidade e controle.",funcs:"Voice Hub integrado e discador WebRTC; transcrição em tempo real de reuniões; WhatsApp Business Hub omnichannel com copiloto de IA.",conn:"Orquestração de Vendas (P03) e Automação & Conectividade (P07).",benefit:"Cada conversa registrada e resumida, sem digitação manual."},
+    m09:{code:"M09",kind:"Complementar",name:"Admin & Operations",purpose:"Garantir isolamento, acesso e conformidade em toda a plataforma.",funcs:"Isolamento multi-tenant com PostgreSQL RLS; gestão de usuários e matriz RBAC; administração de módulos e feature flags; trilha imutável de auditoria e portal LGPD.",conn:"Todos os módulos — é a base de governança da plataforma.",benefit:"Nenhum dado vaza entre tenants; cada ação é auditável."},
+    m10:{code:"M10",kind:"Complementar",name:"Mobile & Field Sales",purpose:"Levar a operação para o campo, mesmo sem conexão.",funcs:"Gravação de reunião com transcrição local; Mobile Edge AI offline; sincronização offline bidirecional com resolução de conflitos.",conn:"Hub Comercial (P01) e Engajamento Comercial (P08).",benefit:"O vendedor trabalha offline e sincroniza depois, sem perder nada."},
+    m11:{code:"M11",kind:"Complementar",name:"Social Selling",purpose:"Profissionalizar o canal social de vendas, sem misturar com discador e e-mail.",funcs:"SocialSellingHub (cockpit de vendas em redes); copywriting adaptativo de IA; social listening de sinais comerciais e mudanças de cargo.",conn:"Inteligência de Mercado (P02) e Engajamento Comercial (P08).",benefit:"Abordagem no momento certo, antes da concorrência."}
+  };
+  var modPanel=$("#mod-panel"), modEmpty='<p class="mod-empty">Selecione um módulo na lista para ver finalidade, funcionalidades, conexões e benefício. Conteúdo do catálogo funcional oficial.</p>';
+  var openMod=null;
+  function esc(t){return t.replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+  $$(".mod-btn").forEach(function(b){
+    b.addEventListener("click",function(){
+      var key=b.dataset.mod;
+      if(openMod===key){
+        openMod=null; modPanel.innerHTML=modEmpty;
+        $$(".mod-btn").forEach(function(x){x.setAttribute("aria-expanded","false");});
+        return;
+      }
+      openMod=key;
+      $$(".mod-btn").forEach(function(x){x.setAttribute("aria-expanded",x===b?"true":"false");});
+      var m=MODS[key];
+      modPanel.innerHTML='<p class="mod-code">'+esc(m.code)+' · '+esc(m.kind)+'</p><h3>'+esc(m.name)+'</h3><dl>'+
+        '<dt>Finalidade</dt><dd>'+esc(m.purpose)+'</dd>'+
+        '<dt>Funcionalidades verificadas</dt><dd>'+esc(m.funcs)+'</dd>'+
+        '<dt>Conexões</dt><dd>'+esc(m.conn)+'</dd>'+
+        '<dt>Benefício</dt><dd>'+esc(m.benefit)+'</dd></dl>';
+    });
+  });
+  /* resumo expansível reflete aberto/fechado */
+  var modulesDetails=$("#modules"), summaryToggle=modulesDetails.querySelector(".summary-toggle");
+  modulesDetails.addEventListener("toggle",function(){
+    summaryToggle.textContent=modulesDetails.open?"Ocultar arquitetura":"Ver arquitetura";
+  });
+
+  /* ---------- ABAS POR PERFIL (teclado: setas) ---------- */
+  var tabs=$$(".role-tab");
+  function selectTab(tab,focus){
+    tabs.forEach(function(t){
+      var selected=t===tab;
+      t.setAttribute("aria-selected",selected?"true":"false");
+      t.tabIndex=selected?0:-1;
+      var panel=document.getElementById(t.getAttribute("aria-controls"));
+      if(panel){panel.hidden=!selected;}
+    });
+    if(focus){tab.focus();}
+  }
+  tabs.forEach(function(tab,i){
+    tab.addEventListener("click",function(){selectTab(tab,false);});
+    tab.addEventListener("keydown",function(e){
+      var next=null;
+      if(e.key==="ArrowRight"){next=tabs[(i+1)%tabs.length];}
+      else if(e.key==="ArrowLeft"){next=tabs[(i-1+tabs.length)%tabs.length];}
+      else if(e.key==="Home"){next=tabs[0];}
+      else if(e.key==="End"){next=tabs[tabs.length-1];}
+      if(next){e.preventDefault(); selectTab(next,true);}
+    });
+  });
+
+  /* ---------- DOJO INTERATIVO ---------- */
+  var DOJO={
+    investigar:{dims:[["Clareza","82"],["Escuta","91"],["Argumentação","78"],["Timing","85"]],
+      interp:"Boa escolha demonstrativa: investiga antes de conceder; mantém a margem e descobre o critério real por trás do preço."},
+    desconto:{dims:[["Clareza","64"],["Escuta","42"],["Argumentação","55"],["Timing","38"]],
+      interp:"Resposta demonstrativa fraca: concede margem sem entender a objeção e cria urgência artificial — o cliente aprende que basta pressionar."},
+    valor:{dims:[["Clareza","88"],["Escuta","76"],["Argumentação","90"],["Timing","81"]],
+      interp:"Boa escolha demonstrativa: ancora no valor e convida o cliente a quantificar o retorno neste trimestre, em vez de discutir preço no vazio."}
+  };
+  var dojoFeedback=$("#dojo-feedback");
+  $$(".dojo-opt").forEach(function(b){
+    b.addEventListener("click",function(){
+      $$(".dojo-opt").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});
+      var d=DOJO[b.dataset.dojo];
+      var html='<p class="dojo-interp">'+d.interp+'</p>';
+      d.dims.forEach(function(dim){
+        html+='<div class="dojo-dim"><div class="lbl"><span>'+dim[0]+'</span><b>'+dim[1]+'/100</b></div><div class="bar"><i style="width:'+dim[1]+'%"></i></div></div>';
+      });
+      html+='<p class="dojo-disclaimer">VALORES FICTÍCIOS DE DEMONSTRAÇÃO · NÃO É AVALIAÇÃO REAL DE DESEMPENHO</p>';
+      dojoFeedback.innerHTML=html;
+    });
+  });
+
+  /* ---------- SIMULADOR ECONÔMICO (fórmula do briefing) ---------- */
+  var simPeople=$("#sim-people"), simHours=$("#sim-hours"), simPct=$("#sim-pct"), simCost=$("#sim-cost");
+  function fmtBRL(v){return "R$ "+Math.round(v).toLocaleString("pt-BR");}
+  function calcSim(){
+    var people=+simPeople.value, hours=+simHours.value, pct=+simPct.value, cost=+simCost.value;
+    var hm=people*hours*(pct/100)*(52/12);
+    var val=hm*cost;
+    $("#sim-people-out").textContent=people+(people===1?" pessoa":" pessoas");
+    $("#sim-hours-out").textContent=hours+" h";
+    $("#sim-pct-out").textContent=pct+"%";
+    $("#sim-cost-out").textContent=fmtBRL(cost);
+    $("#sim-hours-month").textContent=Math.round(hm).toLocaleString("pt-BR")+" h/mês";
+    $("#sim-value-month").textContent=fmtBRL(val);
+  }
+  [simPeople,simHours,simPct,simCost].forEach(function(el){el.addEventListener("input",calcSim);});
+  calcSim();
+
+  /* ---------- FEED DEMONSTRATIVO: replay / pausa ---------- */
+  var feedBody=$("#feed-body"), feedReplay=$("#feed-replay"), feedPause=$("#feed-pause");
+  function pauseFeed(){
+    feedBody.classList.add("paused");
+    feedPause.setAttribute("aria-pressed","true");
+    feedReplay.setAttribute("aria-pressed","false");
+  }
+  function replayFeed(){
+    feedBody.classList.remove("paused");
+    $$(".feed-line").forEach(function(line){
+      line.style.animation="none"; void line.offsetWidth; line.style.animation="";
+    });
+    feedReplay.setAttribute("aria-pressed","true");
+    feedPause.setAttribute("aria-pressed","false");
+  }
+  feedPause.addEventListener("click",pauseFeed);
+  feedReplay.addEventListener("click",replayFeed);
+  if(reduced){pauseFeed();}
+
+  /* ---------- FORMULÁRIO: validação clara, sem sucesso fingido ---------- */
+  var form=$("#demo-form"), formStatus=$("#form-status");
+  function setErr(input,errEl,msg){
+    if(msg){errEl.textContent=msg; errEl.classList.add("show"); input.setAttribute("aria-invalid","true"); return false;}
+    errEl.textContent=""; errEl.classList.remove("show"); input.removeAttribute("aria-invalid"); return true;
+  }
+  function validate(){
+    var ok=true;
+    var nome=$("#demo-nome"), email=$("#demo-email"), empresa=$("#demo-empresa"), whats=$("#demo-whatsapp");
+    ok=setErr(nome,$("#err-nome"),nome.value.trim().length<2?"Informe seu nome.":"")&&ok;
+    ok=setErr(email,$("#err-email"),!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())?"Informe um endereço de e-mail válido, com @ e domínio.":"")&&ok;
+    ok=setErr(empresa,$("#err-empresa"),empresa.value.trim().length<2?"Informe o nome da empresa.":"")&&ok;
+    ok=setErr(whats,$("#err-whatsapp"),whats.value.trim().length>0&&whats.value.trim().length<8?"Informe um WhatsApp válido ou deixe o campo em branco.":"")&&ok;
+    return ok;
+  }
+  ["demo-nome","demo-email","demo-empresa","demo-whatsapp"].forEach(function(id){
+    document.getElementById(id).addEventListener("input",function(){
+      if(this.getAttribute("aria-invalid")==="true"){validate();}
+    });
+  });
+  form.addEventListener("submit",function(e){
+    e.preventDefault();
+    if(!validate()){
+      formStatus.textContent="Corrija os campos destacados acima e envie novamente.";
+      formStatus.classList.add("err");
+      var first=form.querySelector('[aria-invalid="true"]'); if(first){first.focus();}
+      return;
+    }
+    formStatus.classList.remove("err");
+    formStatus.textContent="Abrindo seu aplicativo de e-mail com a solicitação pronta…";
+    var nome=$("#demo-nome").value, email=$("#demo-email").value, empresa=$("#demo-empresa").value, whats=$("#demo-whatsapp").value;
+    var body="Solicitação de demonstração — Birth Hub 360°\n\nNome: "+nome+"\nE-mail corporativo: "+email+"\nEmpresa: "+empresa+"\nWhatsApp: "+(whats||"—")+"\n\nFormulário demonstrativo — canal oficial de contato pendente. Nenhum envio externo.";
+    var url="mailto:?subject="+encodeURIComponent("Solicitação de demonstração — Birth Hub 360°")+"&body="+encodeURIComponent(body);
+    form.dataset.mailto=url;
+    window.location.href=url;
+  });
+})();
+</script>
+</body>
+</html>
