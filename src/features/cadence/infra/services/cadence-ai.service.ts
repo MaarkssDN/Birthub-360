@@ -67,7 +67,9 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
         promptId: 'cadence-step-generation',
       });
 
-      return cleanAndParseJson<GeneratedCadenceStep>(response.content);
+      const step = cleanAndParseJson<GeneratedCadenceStep>(response.content);
+      // O canal vem do contexto validado, nunca da saída do modelo (que pode ecoar o placeholder).
+      return { ...step, channel: context.channel };
     } catch (error: any) {
       logger.error({ err: error }, 'Erro ao gerar passo de cadência');
       return {
