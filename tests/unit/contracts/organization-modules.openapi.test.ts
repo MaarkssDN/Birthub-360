@@ -2,6 +2,7 @@
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
@@ -61,7 +62,15 @@ function expectResponseFields(value: unknown, schema: ResponseSchema) {
 
 async function getModules() {
   const app = express();
-  app.use(`/api${path}`, authenticateToken, requireTenant, organizationModulesRoutes);
+  // Espelha o apiLimiter de produção (`app.use('/api', apiLimiter)`); sem ele o CodeQL
+  // (js/missing-rate-limiting) sinaliza este app de teste isolado. Limite generoso: nunca dispara.
+  app.use(
+    `/api${path}`,
+    rateLimit({ windowMs: 15 * 60 * 1000, max: 10_000, standardHeaders: true, legacyHeaders: false }),
+    authenticateToken,
+    requireTenant,
+    organizationModulesRoutes,
+  );
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {

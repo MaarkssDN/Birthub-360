@@ -28,6 +28,7 @@ export interface ApiKeyPublic {
 // (mesmo padrão de API keys da indústria). Adicionar salt/bcrypt não aumentaria a
 // segurança e impediria o lookup determinístico por hash.
 function hashKey(raw: string): string {
+  // codeql[js/insufficient-password-hash] token de 32 bytes aleatórios, não senha (ver nota acima)
   return createHash('sha256').update(raw).digest('hex');
 }
 
