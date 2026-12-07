@@ -99,6 +99,13 @@ export function mountAuthHandler(app: Express): void {
   // CORREÇÃO: app.all captura todos os métodos HTTP, incluindo CONNECT e TRACE.
   // app.use é mais correto aqui: deixa o Better Auth decidir quais métodos aceita.
   app.use('/api/auth', (req, res) => {
+    // TRACE/CONNECT nunca são suportados pelo Better Auth e derrubavam o handler em 500 (fuzz
+    // Schemathesis, PR #567): devolvem 405 explícito, com `Allow`, sem tocar no handler de auth.
+    if (req.method === 'TRACE' || req.method === 'CONNECT') {
+      res.setHeader('Allow', 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.status(405).json({ success: false, error: 'Método não permitido.' });
+      return;
+    }
     requestContext.run({ bypassRls: true }, async () => {
       try {
         await authHandler(req, res);
