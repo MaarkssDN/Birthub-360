@@ -39,7 +39,7 @@ vi.mock('@/features/gamification/application/GamificationUseCases', () => ({
 }));
 
 import { gamificationRoutes } from '@/features/gamification/routes/gamification.routes';
-import { errorHandler } from '@/shared/middlewares/errorHandler';
+import { AppError, errorHandler } from '@/shared/middlewares/errorHandler';
 
 function buildApp(user = { id: 'user-1', organizationId: 'org-1', role: 'SDR' }) {
   const app = express();
@@ -180,5 +180,38 @@ describe('gamification routes — escopo de seller por papel', () => {
 
     expect(res.status).toBe(200);
     expect(getLeaderboardMock).toHaveBeenCalledWith('org-1', expect.anything());
+  });
+});
+
+describe('gamification routes — IA não configurada degrada em 200 explícito (nunca 5xx)', () => {
+  beforeEach(() => {
+    findUniqueMock.mockResolvedValue({ name: 'Maria Silva' });
+    computeMock.mockResolvedValue(performanceFixture);
+    generateCoachingReportMock.mockRejectedValue(new AppError('Coaching por IA indisponível.', 503));
+  });
+
+  it('GET /coaching → 200, coaching null e unavailable, métricas reais preservadas', async () => {
+    const res = await request(buildApp()).get('/api/gamification/coaching');
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      metrics: performanceFixture,
+      coaching: null,
+      unavailable: { reason: 'AI_NOT_CONFIGURED' },
+    });
+  });
+
+  it('POST /coaching/weekly → 200, report null e unavailable', async () => {
+    const res = await request(buildApp()).post('/api/gamification/coaching/weekly').send({});
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      report: null,
+      performance: performanceFixture,
+      unavailable: { reason: 'AI_NOT_CONFIGURED' },
+    });
+  });
+
+  it('falha de upstream (502) continua sendo erro, não é mascarada', async () => {
+    generateCoachingReportMock.mockRejectedValue(new AppError('upstream', 502));
+    expect((await request(buildApp()).get('/api/gamification/coaching')).status).toBe(502);
   });
 });

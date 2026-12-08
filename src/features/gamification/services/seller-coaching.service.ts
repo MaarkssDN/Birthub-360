@@ -30,6 +30,25 @@ export interface SellerCoachingReport {
   nextWeekTargetFocus: string;
 }
 
+/**
+ * Motor de IA ausente no ambiente: não é bug do servidor. O controller converte em 200 com
+ * `unavailable` explícito (sem relatório fabricado) — um 5xx, mesmo documentado, é lido como
+ * falha pelo fuzz de contrato e pelos monitores de erro.
+ */
+export class CoachingUnavailableError extends AppError {
+  constructor() {
+    super('Coaching por IA indisponível: nenhum motor de IA configurado neste ambiente.', 503);
+  }
+}
+
+function isAiNotConfigured(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.message.startsWith('Nenhum motor de IA configurado') ||
+      (error instanceof AppError && error.statusCode === 503))
+  );
+}
+
 export class SellerCoachingService {
   async generateCoaching(data: SellerPerformanceData): Promise<SellerCoachingReport> {
     return this.generateCoachingReport(data);
@@ -83,12 +102,11 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
       // IA é pior que um erro honesto. O controller propaga → HTTP 5xx → a UI
       // exibe o estado de erro real.
       logger.error({ err: error }, 'Erro ao gerar coaching do vendedor');
-      // Ausência de motor de IA é configuração do ambiente, não bug: 503 explícito (documentado
-      // no OpenAPI) em vez de 500. A mensagem não expõe nomes de variáveis de ambiente.
+      // Ausência de motor de IA é configuração do ambiente, não bug (ver CoachingUnavailableError);
+      // a mensagem não expõe nomes de variáveis de ambiente.
+      if (error instanceof CoachingUnavailableError) throw error;
+      if (isAiNotConfigured(error)) throw new CoachingUnavailableError();
       if (error instanceof AppError) throw error;
-      if (error instanceof Error && error.message.startsWith('Nenhum motor de IA configurado')) {
-        throw new AppError('Coaching por IA indisponível: nenhum motor de IA configurado.', 503);
-      }
       throw new AppError('Não foi possível gerar o coaching agora. Tente novamente.', 502);
     }
   }
