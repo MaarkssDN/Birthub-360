@@ -1,3 +1,7 @@
+import {
+  UNTRUSTED_CONTENT_GUARD_INSTRUCTION,
+  wrapUntrustedContent,
+} from '../../ai/gateway/prompt-safety.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../repositories/workflowRepository.js', () => ({
@@ -502,7 +506,11 @@ describe('tool node execution', () => {
     expect(resumed.state.variables.tool_ok).toBe('true');
     expect(resumed.state.variables.tool_result).toBe('{"cpf_status":"valido"}');
     expect(resumed.mode).toBe('llm');
-    expect(resumed.systemInstruction).toBe('Resultado da consulta: {"cpf_status":"valido"}');
+    // Resultado de ferramenta é dado não confiável: entra delimitado + instrução de guarda
+    // (antes era interpolado cru no system prompt — vetor de prompt injection).
+    expect(resumed.systemInstruction).toBe(
+      `Resultado da consulta: ${wrapUntrustedContent('{"cpf_status":"valido"}')}\n\n${UNTRUSTED_CONTENT_GUARD_INSTRUCTION}`,
+    );
     expect(resumed.shouldEnd).toBe(true);
     expect(resumed.state.currentNodeId).toBe('end-1');
   });
@@ -708,7 +716,7 @@ describe("human_handoff node execution (Onda 6 rodada 2 MVP: direct dial to the 
     expect(prepared.transferDetails).toBeUndefined();
     expect(prepared.mode).toBe('llm');
     expect(prepared.systemInstruction).toBe(
-      'Sem transferência disponível: fallback_number_missing',
+      `Sem transferência disponível: ${wrapUntrustedContent('fallback_number_missing')}\n\n${UNTRUSTED_CONTENT_GUARD_INSTRUCTION}`,
     );
     expect(prepared.state.variables.handoff_ok).toBe('false');
     expect(prepared.state.variables.handoff_error).toBe('fallback_number_missing');

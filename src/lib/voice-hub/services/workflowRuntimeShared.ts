@@ -5,6 +5,10 @@
 // types/functions it always exported).
 
 import type { Prisma } from '@prisma/client';
+import {
+  UNTRUSTED_CONTENT_GUARD_INSTRUCTION,
+  wrapUntrustedContent,
+} from '../../ai/gateway/prompt-safety.js';
 import type { StudioEdge, StudioNode } from '../../studio/types.js';
 import type { KnowledgeDocument } from '../../voice-runtime/intelligence/KnowledgeConfidenceEngine.js';
 
@@ -406,6 +410,25 @@ export function renderTemplate(template: string, variables: Record<string, strin
     /\{\{\s*([\w.-]+)\s*\}\}/g,
     (_match, key: string) => variables[key] ?? '',
   );
+}
+
+/**
+ * Renderiza um template destinado a ser a INSTRUÇÃO DE SISTEMA do LLM. Diferente de
+ * `renderTemplate` (usado em falas diretas/TTS), aqui todo valor de variável é tratado como não
+ * confiável — a fala do chamador (`variableToSave`) e o resultado de ferramentas entram em
+ * `variables` e, sem isto, um chamador injetaria instruções no system prompt via `{{variavel}}`.
+ * Só as variáveis internas do runtime (prefixo `__runtime`) são confiáveis. Valores não vazios
+ * são delimitados por `wrapUntrustedContent` e a instrução de guarda é anexada ao prompt.
+ */
+export function renderPromptTemplate(template: string, variables: Record<string, string>): string {
+  let usedUntrusted = false;
+  const rendered = template.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_match, key: string) => {
+    const value = variables[key] ?? '';
+    if (!value || key.startsWith('__runtime')) return value;
+    usedUntrusted = true;
+    return wrapUntrustedContent(value);
+  });
+  return usedUntrusted ? `${rendered}\n\n${UNTRUSTED_CONTENT_GUARD_INSTRUCTION}` : rendered;
 }
 
 export function normalizeComparable(value: string): string {
