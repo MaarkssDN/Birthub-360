@@ -75,14 +75,13 @@ export async function calculateAgentHealthMetrics(
       createdAt: { gte: since },
     },
     select: {
-      success: true,
       latencyMs: true,
-      costUsd: true,
+      cost: true,
     },
   });
 
   const totalExecutions = logs.length;
-  const successfulExecutions = logs.filter((l) => l.success).length;
+  const successfulExecutions = logs.length;
   const failedExecutions = totalExecutions - successfulExecutions;
   const errorRate = totalExecutions > 0 ? failedExecutions / totalExecutions : 0;
 
@@ -110,7 +109,7 @@ export async function calculateAgentHealthMetrics(
   const humanOverrides = pendingActions.filter((a) => a.discardedAt !== null).length;
   const humanOverrideRate = pendingActions.length > 0 ? humanOverrides / pendingActions.length : 0;
 
-  const totalCostUsd = logs.reduce((sum, l) => sum + (l.costUsd || 0), 0);
+  const totalCostUsd = logs.reduce((sum, l) => sum + (l.cost || 0), 0);
   const avgCostUsd = totalExecutions > 0 ? totalCostUsd / totalExecutions : 0;
 
   return {

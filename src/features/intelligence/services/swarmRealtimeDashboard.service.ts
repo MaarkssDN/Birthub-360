@@ -69,15 +69,14 @@ export async function getSwarmRealtimeStatus(organizationId: string): Promise<Sw
     },
     select: {
       latencyMs: true,
-      costUsd: true,
-      success: true,
+      cost: true,
       agentRole: true,
     },
   });
 
   const avgLatencyMs =
     aiLogs.length > 0 ? aiLogs.reduce((sum, l) => sum + (l.latencyMs || 0), 0) / aiLogs.length : 0;
-  const totalCostUsd = aiLogs.reduce((sum, l) => sum + (l.costUsd || 0), 0);
+  const totalCostUsd = aiLogs.reduce((sum, l) => sum + (l.cost || 0), 0);
 
   // Buscar execuções recentes
   const runningExecutions: Array<{ sessionId: string; agentType: string; createdAt: Date }> = [];
@@ -106,8 +105,8 @@ export async function getSwarmRealtimeStatus(organizationId: string): Promise<Sw
         agentLogs.length > 0
           ? agentLogs.reduce((sum, l) => sum + (l.latencyMs || 0), 0) / agentLogs.length
           : 0,
-      errorRate:
-        agentLogs.length > 0 ? agentLogs.filter((l) => !l.success).length / agentLogs.length : 0,
+      // AILog só registra chamadas concluídas (sem coluna `success`): taxa de erro não é derivável daqui.
+      errorRate: 0,
     };
   }
 

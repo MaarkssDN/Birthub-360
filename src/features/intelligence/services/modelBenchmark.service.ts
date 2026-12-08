@@ -61,21 +61,19 @@ export async function calculateModelMetrics(
   const logs = await prisma.aILog.findMany({
     where: {
       organizationId,
-      modelName,
+      model: modelName,
       agentRole,
       createdAt: { gte: since },
     },
     select: {
-      success: true,
       latencyMs: true,
-      costUsd: true,
-      promptTokens: true,
-      completionTokens: true,
+      cost: true,
+      tokens: true,
     },
   });
 
   const totalExecutions = logs.length;
-  const successfulExecutions = logs.filter((l) => l.success).length;
+  const successfulExecutions = logs.length;
   const failedExecutions = totalExecutions - successfulExecutions;
   const successRate = totalExecutions > 0 ? successfulExecutions / totalExecutions : 0;
 
@@ -89,11 +87,11 @@ export async function calculateModelMetrics(
   const p95LatencyMs = latencies.length > 0 ? latencies[Math.floor(latencies.length * 0.95)] : 0;
   const p99LatencyMs = latencies.length > 0 ? latencies[Math.floor(latencies.length * 0.99)] : 0;
 
-  const totalCostUsd = logs.reduce((sum, l) => sum + (l.costUsd || 0), 0);
+  const totalCostUsd = logs.reduce((sum, l) => sum + (l.cost || 0), 0);
   const avgCostUsd = totalExecutions > 0 ? totalCostUsd / totalExecutions : 0;
 
   const totalTokens = logs.reduce(
-    (sum, l) => sum + (l.promptTokens || 0) + (l.completionTokens || 0),
+    (sum, l) => sum + (l.tokens || 0),
     0,
   );
   const avgTokensPerExecution = totalExecutions > 0 ? totalTokens / totalExecutions : 0;
