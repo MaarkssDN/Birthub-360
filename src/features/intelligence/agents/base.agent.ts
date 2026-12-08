@@ -1,5 +1,6 @@
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import { getTenantId, getUserId } from '../../../lib/async-context.js';
+import { PiiConsentRequiredError } from '../../../shared/services/aiPiiConsent.service.js';
 import { saveAgentMemory } from './agentMemory.store.js';
 import {
   type AgentExecutionConfig,
@@ -83,6 +84,9 @@ export abstract class BaseAgent {
       const result = await AgentExecutor.executeWithoutTools(context, config);
       return { ...result, sessionId: sid };
     } catch (error: any) {
+      // Falta de consentimento/base legal LGPD é recusa de acesso (403), não "resultado do agente":
+      // engolir devolvia 200 com {error} e escondia a negação de quem chamou.
+      if (error instanceof PiiConsentRequiredError) throw error;
       // AgentExecutor já registra falha e retorna {error}, mas precisamos garantir
       // que a exceção não propague (contrato original de BaseAgent).
       const message =
@@ -125,6 +129,9 @@ export abstract class BaseAgent {
       const result = await AgentExecutor.executeWithTools(context, config);
       return { ...result, sessionId: sid };
     } catch (error: any) {
+      // Falta de consentimento/base legal LGPD é recusa de acesso (403), não "resultado do agente":
+      // engolir devolvia 200 com {error} e escondia a negação de quem chamou.
+      if (error instanceof PiiConsentRequiredError) throw error;
       // AgentExecutor já registra falha e retorna {error}, mas precisamos garantir
       // que a exceção não propague (contrato original de BaseAgent).
       const message =

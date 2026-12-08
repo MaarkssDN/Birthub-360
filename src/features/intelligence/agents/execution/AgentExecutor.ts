@@ -32,6 +32,7 @@ import { estimateCostUsd, getAiModel, logAiUsage } from '../../../../lib/ai/gate
 import { recordAiUsageCost } from '../../../../lib/ai/metrics.js';
 import { requestContext } from '../../../../lib/async-context.js';
 import { logger } from '../../../../lib/logger.js';
+import { PiiConsentRequiredError } from '../../../../shared/services/aiPiiConsent.service.js';
 import { assertPiiExternalConsent } from '../../services/guardrails.service.js';
 import { recordAgentFailure, saveAgentMemory } from '../agentMemory.store.js';
 import { getLearningProfile } from '../learning.agent.js';
@@ -88,6 +89,8 @@ async function applySecurityGates(context: AgentExecutionContext): Promise<void>
       organizationId,
       errorMessage: message,
     });
+    // Mantém o tipo (403): a recusa por falta de base legal não pode virar Error genérico.
+    if (error instanceof PiiConsentRequiredError) throw error;
     throw new Error(message);
   }
 
@@ -446,6 +449,8 @@ export class AgentExecutor {
         messages: serializedMessages,
       };
     } catch (error: any) {
+      // Falta de consentimento LGPD é recusa (403), não resultado do agente: propaga ao chamador.
+      if (error instanceof PiiConsentRequiredError) throw error;
       logger.error({ err: error, sessionId, agentType }, 'Agent execution failed (without tools)');
       const message =
         error instanceof Error ? error.message : `Falha desconhecida no Agente ${agentType}.`;
@@ -521,6 +526,8 @@ export class AgentExecutor {
         messages: serializedMessages,
       };
     } catch (error: any) {
+      // Falta de consentimento LGPD é recusa (403), não resultado do agente: propaga ao chamador.
+      if (error instanceof PiiConsentRequiredError) throw error;
       logger.error({ err: error, sessionId, agentType }, 'Agent execution failed (with tools)');
       const message =
         error instanceof Error ? error.message : `Falha desconhecida no Agente ${agentType}.`;
