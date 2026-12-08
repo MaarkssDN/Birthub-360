@@ -20,7 +20,8 @@ export interface SwarmRealtimeStatus {
       activeSessions: number;
       lastExecution: string | null;
       avgLatencyMs: number;
-      errorRate: number;
+      /** `null` = não medido (AILog não registra falhas). */
+      errorRate: number | null;
     };
   };
   currentExecutions: Array<{
@@ -105,8 +106,8 @@ export async function getSwarmRealtimeStatus(organizationId: string): Promise<Sw
         agentLogs.length > 0
           ? agentLogs.reduce((sum, l) => sum + (l.latencyMs || 0), 0) / agentLogs.length
           : 0,
-      // AILog só registra chamadas concluídas (sem coluna `success`): taxa de erro não é derivável daqui.
-      errorRate: 0,
+      // AILog só registra chamadas concluídas (sem coluna `success`): taxa de erro não é medida.
+      errorRate: null,
     };
   }
 
