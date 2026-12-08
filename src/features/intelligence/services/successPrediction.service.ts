@@ -125,15 +125,14 @@ async function getHistoricalMissionData(
       createdAt: { gte: since },
     },
     select: {
-      success: true,
-      costUsd: true,
+      cost: true,
       latencyMs: true,
     },
   });
 
   const total = logs.length;
-  const successful = logs.filter((l) => l.success).length;
-  const avgCost = total > 0 ? logs.reduce((sum, l) => sum + (l.costUsd || 0), 0) / total : 0;
+  const successful = logs.length;
+  const avgCost = total > 0 ? logs.reduce((sum, l) => sum + (l.cost || 0), 0) / total : 0;
   const avgLatency = total > 0 ? logs.reduce((sum, l) => sum + (l.latencyMs || 0), 0) / total : 0;
 
   return { total, successful, avgCost, avgLatency };
