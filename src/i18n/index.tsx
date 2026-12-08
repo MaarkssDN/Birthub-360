@@ -28,6 +28,7 @@ const ptBR: Record<string, string> = {
   'setup.confirmDescription':
     'Você selecionou {{count}} módulo(s). A configuração só é gravada quando você confirmar abaixo; depois, poderá alterá-la na aba de Administração.',
   'setup.requiredModule': 'Módulo Base Obrigatório',
+  'setup.comingSoonModule': 'Em Breve',
   'setup.saveErrorTitle': 'Configuração não foi salva',
   'firstSteps.title': 'Primeiros passos',
   'firstSteps.subtitle':
@@ -87,6 +88,7 @@ const enUS: Record<string, string> = {
   'setup.confirmDescription':
     'You selected {{count}} module(s). The configuration is only saved when you confirm below; afterwards, you can change it in Administration.',
   'setup.requiredModule': 'Required base module',
+  'setup.comingSoonModule': 'Coming Soon',
   'setup.saveErrorTitle': 'Configuration was not saved',
   'firstSteps.title': 'First steps',
   'firstSteps.subtitle':
