@@ -42,8 +42,16 @@ const expected: Array<[string, string, string[]]> = [
   ['put', '/bitrix/connections/{connectionId}/inbound-events', ['400']],
   ['put', '/bitrix/sync-rules/{id}', ['400']],
   ['post', '/commercial-intelligence/predictive/rebalance/approvals', ['400']],
-  ['get', '/gamification/coaching', ['502', '503']],
-  ['post', '/gamification/coaching/weekly', ['400', '502', '503']],
+  ['get', '/leads/{leadId}/notes', ['404']],
+  ['post', '/leads', ['409']],
+  ['post', '/crm/leads/{id}/convert', ['409']],
+  ['put', '/contacts/{id}', ['404']],
+  ['put', '/activities/{id}', ['404']],
+  ['put', '/playbook/objection-matrix/{id}', ['404']],
+  ['put', '/playbook/qualification-matrix/{id}', ['404']],
+  ['put', '/crm/documents/{id}/status', ['400', '404']],
+  ['get', '/gamification/coaching', ['502']],
+  ['post', '/gamification/coaching/weekly', ['400', '502']],
 ];
 
 describe('docs/openapi.yaml — respostas reais das operações de CRM do PR #567', () => {

@@ -29,7 +29,7 @@ vi.mock('@/lib/ai/gateway', async (orig) => ({
   getAiModel: aiMock.getAiModel,
 }));
 
-import { contactSchema, leadSchema } from '@/lib/zod';
+import { activitySchema, companySchema, contactSchema, leadSchema } from '@/lib/zod';
 import { TeamUseCases } from '@/features/team/application/TeamUseCases';
 import { TeamController } from '@/features/team/presentation/TeamController';
 import { createTeamMember, TeamServiceError } from '@/features/team/services/team.service';
@@ -188,5 +188,24 @@ describe('SellerCoachingService — IA ausente/falha vira degradação explícit
     await expect(new SellerCoachingService().generateCoachingReport(data)).rejects.toMatchObject({
       statusCode: 502,
     });
+  });
+});
+
+describe('Limites do contrato Zod — valores fora do tipo da coluna deixam de virar 500 no Prisma', () => {
+  const base = { legalName: 'A', tradeName: 'A' };
+
+  it('empresa: faixa de estimatedRevenue/employeeCount', () => {
+    expect(companySchema.safeParse({ ...base, estimatedRevenue: -1.79e308 }).success).toBe(false);
+    expect(companySchema.safeParse({ ...base, employeeCount: 2 ** 40 }).success).toBe(false);
+    expect(companySchema.safeParse({ ...base, employeeCount: 50, estimatedRevenue: 1e6 }).success).toBe(
+      true,
+    );
+  });
+
+  it('atividade: leadId vazio é 400 (antes violava Activity_leadId_fkey)', () => {
+    const ok = { type: 'Ligação', owner: 'Ana', date: '2026-01-01', leadId: 'l1' };
+    expect(activitySchema.safeParse({ ...ok, leadId: '' }).success).toBe(false);
+    expect(activitySchema.partial().safeParse({ leadId: '' }).success).toBe(false);
+    expect(activitySchema.safeParse(ok).success).toBe(true);
   });
 });

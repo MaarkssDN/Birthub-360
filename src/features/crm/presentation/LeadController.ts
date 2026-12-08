@@ -1,7 +1,7 @@
 import type { LeadFunnel } from '@prisma/client';
 import type { NextFunction, Request, Response } from 'express';
 import { logger } from '../../../lib/logger.js';
-import { clampQueryLimit } from '../../../shared/http/queryLimit.js';
+import { clampQueryLimit, clampQueryPage } from '../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { automationEngine } from '../../automations/automation.engine.js';
@@ -27,7 +27,7 @@ export class LeadController {
   getLeads = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId: orgId } = (req as AuthRequest).user;
-      const page = parseInt(req.query.page as string, 10) || 1;
+      const page = clampQueryPage(req.query.page);
       const limit = clampQueryLimit(req.query.limit);
       const requestedFunnel = req.query.funnel;
       const funnel: LeadFunnel | undefined =

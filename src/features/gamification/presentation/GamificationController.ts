@@ -1,11 +1,26 @@
 import type { NextFunction, Request, Response } from 'express';
 import { prisma } from '../../../lib/prisma.js';
 import { hasRequiredRole } from '../../../lib/auth/authorization.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { GamificationUseCases } from '../application/GamificationUseCases.js';
 import type { LeaderboardPeriod } from '../domain/Gamification.js';
 import { sellerCoachingService } from '../services/seller-coaching.service.js';
 import { sellerPerformanceAggregator } from '../services/sellerPerformanceAggregator.service.js';
+
+/** IA ausente no ambiente (AppError 503 do serviço de coaching) → degradação explícita em 200. */
+function unavailableCoaching(
+  error: unknown,
+): { reason: 'AI_NOT_CONFIGURED'; message: string } | null {
+  if (error instanceof AppError && error.statusCode === 503) {
+    return { reason: 'AI_NOT_CONFIGURED', message: error.message };
+  }
+  return null;
+}
+
+function periodLabel(from: Date, to: Date): string {
+  return `${from.toISOString().slice(0, 10)} até ${to.toISOString().slice(0, 10)}`;
+}
 
 export class GamificationController {
   constructor(private gamificationUseCases = new GamificationUseCases()) {}
@@ -74,15 +89,23 @@ export class GamificationController {
         to: now,
       });
 
-      const coaching = await sellerCoachingService.generateCoaching({
-        sellerName: seller,
-        callsMade: metrics.callsMade,
-        meetingsScheduled: metrics.meetingsScheduled,
-        dealsClosed: metrics.dealsClosed,
-        conversionRatePercent: metrics.conversionRatePercent,
-        avgTicket: metrics.avgTicket,
-        topLossReason: metrics.topLossReason,
-      });
+      let coaching: Awaited<ReturnType<typeof sellerCoachingService.generateCoaching>> | null;
+      try {
+        coaching = await sellerCoachingService.generateCoaching({
+          sellerName: seller,
+          callsMade: metrics.callsMade,
+          meetingsScheduled: metrics.meetingsScheduled,
+          dealsClosed: metrics.dealsClosed,
+          conversionRatePercent: metrics.conversionRatePercent,
+          avgTicket: metrics.avgTicket,
+          topLossReason: metrics.topLossReason,
+        });
+      } catch (error) {
+        const unavailable = unavailableCoaching(error);
+        if (!unavailable) throw error;
+        res.json({ success: true, data: { metrics, coaching: null, unavailable } });
+        return;
+      }
 
       res.json({ success: true, data: { metrics, coaching } });
     } catch (error) {
@@ -123,23 +146,34 @@ export class GamificationController {
         to: now,
       });
 
-      const report = await sellerCoachingService.generateCoachingReport({
-        sellerName,
-        role: role as any,
-        callsMade: performance.callsMade,
-        meetingsScheduled: performance.meetingsScheduled,
-        dealsClosed: performance.dealsClosed,
-        conversionRatePercent: performance.conversionRatePercent,
-        avgTicket: performance.avgTicket,
-        topLossReason: performance.topLossReason,
-      });
+      let report: Awaited<ReturnType<typeof sellerCoachingService.generateCoachingReport>> | null;
+      try {
+        report = await sellerCoachingService.generateCoachingReport({
+          sellerName,
+          role: role as any,
+          callsMade: performance.callsMade,
+          meetingsScheduled: performance.meetingsScheduled,
+          dealsClosed: performance.dealsClosed,
+          conversionRatePercent: performance.conversionRatePercent,
+          avgTicket: performance.avgTicket,
+          topLossReason: performance.topLossReason,
+        });
+      } catch (error) {
+        const unavailable = unavailableCoaching(error);
+        if (!unavailable) throw error;
+        res.json({
+          success: true,
+          data: { report: null, performance, period: periodLabel(monthStart, now), unavailable },
+        });
+        return;
+      }
 
       res.json({
         success: true,
         data: {
           report,
           performance,
-          period: `${monthStart.toISOString().slice(0, 10)} até ${now.toISOString().slice(0, 10)}`,
+          period: periodLabel(monthStart, now),
         },
       });
     } catch (error) {

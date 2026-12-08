@@ -1817,11 +1817,13 @@ paths:
       summary: Reenriquece uma empresa existente (Receita Federal + heurísticas de domínio/e-mail)
       responses:
         '200':
-          description: Empresa enriquecida
+          description: >-
+            Resultado do enriquecimento (`data` traz a empresa atualizada e o detalhe das fontes
+            consultadas, não apenas a entidade Company)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CompanyResponse'
+                $ref: '#/components/schemas/DataEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2007,6 +2009,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Contacts]
       summary: Remove um contato (somente ADMIN/GESTOR)
@@ -2068,6 +2071,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /leads/export/csv:
     get:
@@ -2226,6 +2230,7 @@ paths:
                 $ref: '#/components/schemas/NoteListResponse'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Notes]
       summary: Cria uma nota no lead
@@ -2555,6 +2560,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Activities]
       summary: Remove uma atividade
@@ -7364,7 +7370,10 @@ paths:
       summary: Retorna as recomendações atuais de coaching do vendedor autenticado
       responses:
         '200':
-          description: Recomendações de coaching
+          description: >-
+            Recomendações de coaching. Sem motor de IA configurado no ambiente a resposta continua
+            200 com `data.coaching: null` e `data.unavailable { reason: AI_NOT_CONFIGURED, message }`
+            (degradação explícita: nenhum texto de IA é fabricado).
           content:
             application/json:
               schema:
@@ -7374,13 +7383,6 @@ paths:
                   data: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '503':
-          description: >-
-            Coaching por IA indisponível: nenhum motor de IA configurado neste ambiente
-            (`GROQ_API_KEY`/`OPENAI_API_KEY` ausentes). Degradação explícita, sem relatório fabricado.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '502':
           description: O motor de IA configurado falhou ao gerar o coaching (upstream)
           content:
@@ -7412,7 +7414,9 @@ paths:
                     - Account Manager / Farmer
       responses:
         '200':
-          description: OK
+          description: >-
+            Relatório gerado. Sem motor de IA configurado: 200 com `data.report: null` e
+            `data.unavailable { reason: AI_NOT_CONFIGURED, message }` (nada é fabricado).
           content:
             application/json:
               schema:
@@ -7420,13 +7424,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '503':
-          description: >-
-            Coaching por IA indisponível: nenhum motor de IA configurado neste ambiente
-            (`GROQ_API_KEY`/`OPENAI_API_KEY` ausentes). Degradação explícita, sem relatório fabricado.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '502':
           description: O motor de IA configurado falhou ao gerar o coaching (upstream)
           content:
@@ -8774,6 +8771,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /crm/products:
     get:
@@ -8952,6 +8950,8 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /crm/documents/{id}/reconcile-stripe-payment:
     parameters:
@@ -9344,6 +9344,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Playbook]
       summary: Remove uma pergunta de qualificação (somente ADMIN/GESTOR)
@@ -9547,6 +9548,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Playbook]
       summary: Remove uma objeção (somente ADMIN/GESTOR)
@@ -14739,8 +14741,8 @@ components:
         segment: { type: string, nullable: true }
         cnae: { type: string, nullable: true }
         size: { type: string, nullable: true }
-        employeeCount: { type: integer, nullable: true }
-        estimatedRevenue: { type: number, nullable: true }
+        employeeCount: { type: integer, minimum: 0, maximum: 2147483647, nullable: true }
+        estimatedRevenue: { type: number, minimum: 0, maximum: 1000000000000000, nullable: true }
         website: { type: string, nullable: true }
         linkedin: { type: string, nullable: true }
         instagram: { type: string, nullable: true }
@@ -14890,14 +14892,14 @@ components:
       required: [type, owner, date, leadId]
       properties:
         type: { $ref: '#/components/schemas/ActivityType' }
-        owner: { type: string }
+        owner: { type: string, minLength: 1 }
         date: { type: string, format: date }
         time: { type: string, nullable: true }
         status:
           allOf: [{ $ref: '#/components/schemas/ActivityStatus' }]
           default: Pendente
         observations: { type: string, nullable: true }
-        leadId: { type: string }
+        leadId: { type: string, minLength: 1 }
     ActivityInputPartial:
       allOf:
         - $ref: '#/components/schemas/ActivityInput'

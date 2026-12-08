@@ -97,8 +97,9 @@ export const companySchema = z.object({
   segment: z.string().optional().nullable(),
   cnae: z.string().optional().nullable(),
   size: z.string().optional().nullable(),
-  employeeCount: z.number().int().optional().nullable(),
-  estimatedRevenue: z.number().optional().nullable(),
+  // Limites do tipo da coluna (Int32 / faixa segura de moeda): fora disso o Prisma lançava 500.
+  employeeCount: z.number().int().min(0).max(2147483647).optional().nullable(),
+  estimatedRevenue: z.number().min(0).max(1e15).optional().nullable(),
   website: z.string().optional().nullable(),
   linkedin: z.string().optional().nullable(),
   instagram: z.string().optional().nullable(),
@@ -159,7 +160,7 @@ export const activitySchema = z.object({
   time: z.string().optional().nullable(),
   status: z.enum(ACTIVITY_STATUS).default('Pendente'),
   observations: z.string().optional().nullable(),
-  leadId: z.string(),
+  leadId: z.string().min(1, 'Lead é obrigatório'),
 });
 
 export const noteSchema = z.object({
