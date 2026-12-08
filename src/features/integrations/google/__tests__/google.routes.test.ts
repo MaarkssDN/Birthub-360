@@ -143,6 +143,28 @@ describe('GET /api/google/callback', () => {
     expect(processGoogleCallbackMock).not.toHaveBeenCalled();
   });
 
+  it('state ausente com code presente: verifica o state mesmo assim e NUNCA processa o callback', async () => {
+    verifyStateMock.mockReturnValue(false);
+    const app = buildApp();
+
+    const res = await request(app).get('/api/google/callback').query({ code: 'c1' });
+
+    expect(res.status).toBe(302);
+    expect(verifyStateMock).toHaveBeenCalledWith('', 'org-1');
+    expect(processGoogleCallbackMock).not.toHaveBeenCalled();
+    expect(new URL(res.headers.location, 'http://x').searchParams.get('google')).toBe('error');
+  });
+
+  it('state válido com code ausente: não processa o callback', async () => {
+    verifyStateMock.mockReturnValue(true);
+    const app = buildApp();
+
+    const res = await request(app).get('/api/google/callback').query({ state: 's1' });
+
+    expect(processGoogleCallbackMock).not.toHaveBeenCalled();
+    expect(new URL(res.headers.location, 'http://x').searchParams.get('google')).toBe('error');
+  });
+
   it('processa o callback e redireciona com sucesso quando o state é válido', async () => {
     verifyStateMock.mockReturnValue(true);
     processGoogleCallbackMock.mockResolvedValue({ email: 'comercial@birthhub360.com.br' });

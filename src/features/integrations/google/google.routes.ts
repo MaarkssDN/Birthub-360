@@ -42,13 +42,18 @@ router.get('/callback', async (req: Request, res: Response): Promise<void> => {
   };
 
   try {
-    const { code, state } = req.query;
-    if (!code || typeof code !== 'string' || !state || typeof state !== 'string') {
-      redirectBack('error', 'Parâmetros ausentes no retorno do Google.');
-      return;
-    }
-    if (!verifyState(state, organizationId)) {
-      redirectBack('error', 'Não foi possível validar o retorno do Google (state inválido).');
+    // Valores do usuário só são normalizados (string ou ''); a verificação do state é SEMPRE
+    // executada, nunca pulada por uma condição sobre a própria entrada (CodeQL: bypass de checagem).
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
+    const stateIsValid = verifyState(state, organizationId);
+    if (!stateIsValid || !code) {
+      redirectBack(
+        'error',
+        !code || !state
+          ? 'Parâmetros ausentes no retorno do Google.'
+          : 'Não foi possível validar o retorno do Google (state inválido).',
+      );
       return;
     }
 

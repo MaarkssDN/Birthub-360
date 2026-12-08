@@ -8132,7 +8132,10 @@ paths:
                 type: object
                 properties:
                   success: { type: boolean }
-                  url: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      url: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
