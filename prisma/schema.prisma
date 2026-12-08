@@ -957,6 +957,7 @@ model Organization {
   automations              Automation[]
   aiLogs                   AILog[]
   aiGuardrailEvents        AIGuardrailEvent[]
+  promptExperiments        PromptExperiment[]
   reports                  Report[]
   assistantMessages        AssistantMessage[]
   workspaceLayouts         WorkspaceLayout[]
@@ -1909,6 +1910,29 @@ model AIGuardrailEvent {
   createdAt      DateTime     @default(now())
 
   @@index([organizationId, type, createdAt])
+}
+
+/// A/B testing de prompts por agente do enxame (`promptAbTesting.service.ts`). O código já usava
+/// `prisma.promptExperiment` sem que o model existisse (GET /agent/prompt-ab-testing/experiments
+/// respondia 500). `status` é String (não enum) para espelhar a união DRAFT|RUNNING|COMPLETED|ARCHIVED
+/// do serviço sem exigir migration a cada novo estado. `variants`/`metrics` são Json porque o
+/// serviço os grava como documento do experimento. Sempre escopado por organização (RLS).
+model PromptExperiment {
+  id               String       @id @default(cuid())
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  name             String
+  agentRole        String
+  status           String       @default("DRAFT")
+  startedAt        DateTime?
+  endedAt          DateTime?
+  winningVariantId String?
+  variants         Json         @default("[]")
+  metrics          Json?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([organizationId, createdAt])
 }
 
 /// Origem de um `Report`: gerado sob demanda pelo usuário na tela (ReportsHub, "Interpretar Dados

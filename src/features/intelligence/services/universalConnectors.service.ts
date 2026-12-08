@@ -216,7 +216,7 @@ export async function testUniversalConnector(
   const statuses = await listUniversalConnectorsStatus(organizationId);
   const found = statuses.find((s) => s.provider === provider);
   if (!found) {
-    throw new Error(`Provedor desconhecido: ${provider}`);
+    throw new AppError(`Provedor desconhecido: ${provider}`, 404);
   }
 
   if (provider === 'push_wearables') {

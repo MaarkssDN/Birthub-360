@@ -31,7 +31,7 @@ export async function synthesizeSpeech(text: string, language = 'pt'): Promise<B
   if (!VOICEBOX_PROFILE_ID) {
     throw new AppError(
       'VOICEBOX_PROFILE_ID não configurado — crie um voice profile no Voicebox (http://127.0.0.1:17493) e defina a env var.',
-      503,
+      409,
     );
   }
 

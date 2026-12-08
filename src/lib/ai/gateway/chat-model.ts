@@ -51,6 +51,9 @@ const PROVIDER_CHAIN: readonly ProviderAdapter[] = [
   litellmProvider,
 ];
 
+// Ausência de configuração é estado do tenant/ambiente, não indisponibilidade de servidor: 409
+// (mesmo critério já adotado para OAuth/webhooks sem configuração). Provedores configurados que
+// falham em runtime continuam 503.
 function buildExhaustedProvidersError(errorsByProvider: Map<string, unknown>): AppError {
   const configuredNames: Record<string, string> = {
     vllm: 'vLLM',
@@ -66,7 +69,7 @@ function buildExhaustedProvidersError(errorsByProvider: Map<string, unknown>): A
   if (!configured) {
     return new AppError(
       'Nenhum motor de IA configurado. Defina GROQ_API_KEY (gratuito, console.groq.com) ou OPENAI_API_KEY no .env.',
-      503,
+      409,
     );
   }
 
