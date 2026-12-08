@@ -45,11 +45,11 @@ export function BottomSheet({
     >
       <Drawer.Portal>
         {/* Overlay semi-transparente */}
-        <Drawer.Overlay className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" />
+        <Drawer.Overlay className="aurora-scrim fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" />
 
         {/* Painel deslizável */}
         <Drawer.Content
-          className="fixed bottom-0 left-0 right-0 z-50 flex flex-col rounded-t-2xl border-t border-line bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="aurora-glass-pop fixed bottom-0 left-0 right-0 z-50 flex flex-col rounded-t-2xl border-t border-line bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           aria-describedby={description ? 'bottom-sheet-description' : undefined}
         >
           {/* Handle de arraste */}

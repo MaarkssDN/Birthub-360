@@ -18,7 +18,7 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({ triggerLabel, items 
         aria-expanded={isOpen}
         aria-controls={menuId}
         onClick={() => setIsOpen(!isOpen)}
-        className="px-4 py-2 bg-slate-800 text-white rounded focus-visible:ring-2"
+        className="px-4 py-2 aurora-glass-subtle text-ink rounded focus-visible:ring-2"
       >
         {triggerLabel}
       </button>
@@ -27,7 +27,7 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({ triggerLabel, items 
         <div
           id={menuId}
           role="menu"
-          className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-900 border rounded shadow-lg z-50"
+          className="aurora-glass-pop absolute right-0 mt-2 w-48 border rounded shadow-lg z-50 overflow-hidden"
         >
           {items.map((item, idx) => (
             <div key={idx} role="none">
@@ -38,7 +38,7 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({ triggerLabel, items 
                   item.onClick();
                   setIsOpen(false);
                 }}
-                className="w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="aurora-row-hover w-full text-left px-4 py-2 text-ink"
               >
                 {item.label}
               </button>

@@ -1,5 +1,7 @@
 @import "./styles/globals.css";
-@import "./styles/luxury-tokens.css";
+/* luxury-tokens.css removido no redesign 2026-12-07 (Agente 33): arquivo morto —
+   só era importado por este index.css, que nada importa. As classes .lux-* já
+   não carregavam na aplicação; componentes luxury usam valores literais. */
 
 /* Anéis de foco universais e acessíveis WCAG 2.2 AA (Passo 68) */
 :focus-visible {

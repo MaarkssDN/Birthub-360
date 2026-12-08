@@ -1,27 +1,33 @@
-import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
+import * as React from 'react';
 import { cn } from '@/lib/utils';
 
-const cardVariants = cva('rounded-lg border bg-card text-card-foreground transition-colors', {
-  variants: {
-    variant: {
-      default: 'border-border-default shadow-sm',
-      elevated: 'border-border-default shadow-md',
-      outlined: 'border-2 border-border-strong bg-transparent',
-      ghost: 'border-transparent bg-transparent shadow-none',
+// Design System unificado: tokens semânticos canônicos (bh-platform-card +
+// --surface/--ink/--line + --depth-*) no lugar das classes v2 que dependiam de
+// design-v2.css (não importada). API pública inalterada.
+const cardVariants = cva(
+  'bh-platform-card relative overflow-hidden rounded-2xl text-ink transition-all duration-[var(--dur-base)] ease-[var(--ease-operational)] border border-line bg-surface/95',
+  {
+    variants: {
+      variant: {
+        default: 'hover:border-line-strong',
+        elevated: 'shadow-[var(--depth-4)]',
+        outlined: 'border-2 border-line-strong bg-transparent',
+        ghost: 'border-transparent bg-transparent shadow-none',
+      },
+      padding: {
+        none: 'p-0',
+        sm: 'p-4',
+        md: 'p-6',
+        lg: 'p-8',
+      },
     },
-    padding: {
-      none: 'p-0',
-      sm: 'p-4',
-      md: 'p-6',
-      lg: 'p-8',
+    defaultVariants: {
+      variant: 'default',
+      padding: 'md',
     },
   },
-  defaultVariants: {
-    variant: 'default',
-    padding: 'md',
-  },
-});
+);
 
 export interface CardProps
   extends React.HTMLAttributes<HTMLDivElement>,
@@ -45,7 +51,10 @@ const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HT
   ({ className, ...props }, ref) => (
     <h3
       ref={ref}
-      className={cn('font-display text-2xl font-semibold leading-none tracking-tight', className)}
+      className={cn(
+        'font-display text-2xl font-semibold leading-none tracking-tight text-ink',
+        className,
+      )}
       {...props}
     />
   ),
@@ -56,7 +65,7 @@ const CardDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => (
-  <p ref={ref} className={cn('text-sm text-muted-foreground', className)} {...props} />
+  <p ref={ref} className={cn('text-sm text-ink-2', className)} {...props} />
 ));
 CardDescription.displayName = 'CardDescription';
 
@@ -74,4 +83,4 @@ const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDiv
 );
 CardFooter.displayName = 'CardFooter';
 
-export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent };
+export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };

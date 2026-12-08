@@ -1,24 +1,24 @@
-export { Button, buttonVariants, type ButtonProps } from './Button';
+export { Badge, type BadgeProps, badgeVariants } from './Badge';
+export { Button, type ButtonProps, buttonVariants } from './Button';
 export {
   Card,
-  CardHeader,
-  CardFooter,
-  CardTitle,
-  CardDescription,
   CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
   type CardProps,
+  CardTitle,
 } from './Card';
-export { Input, inputVariants, type InputProps } from './Input';
-export { Badge, badgeVariants, type BadgeProps } from './Badge';
 export {
   Dialog,
-  DialogPortal,
-  DialogOverlay,
   DialogClose,
-  DialogTrigger,
   DialogContent,
-  DialogHeader,
-  DialogFooter,
-  DialogTitle,
   DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
 } from './Dialog';
+export { Input, type InputProps, inputVariants } from './Input';

@@ -9,31 +9,33 @@ import { cn } from '../../lib/utils.js';
 import { Magnetic } from './Magnetic.js';
 
 const buttonVariants = cva(
-  'bh-official-control inline-flex items-center justify-center gap-2 whitespace-nowrap text-[13px] font-semibold tracking-[-0.015em] motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:bg-surface-subtle disabled:text-ink-2 disabled:border-transparent active:scale-[0.97]',
+  'bh-official-control inline-flex items-center justify-center gap-2 whitespace-nowrap text-[13px] font-semibold tracking-[-0.015em] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-operational)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:bg-surface-subtle disabled:text-ink-2 disabled:border-transparent active:scale-[0.97]',
   {
     variants: {
       variant: {
-        // Padrão Executivo High-Contrast (WCAG 2.2 AA calibrado - D4)
+        // Padrão canônico L1/L2: bg-brand + text-on-brand (par oficial) +
+        // hover brightness(1.1) = --interactive-hover-filter. Halo/profundidade L4.
         default:
-          'rounded-2xl bg-gradient-to-b from-[#0369a1] to-[#075985] dark:from-[#00b4d8] dark:to-[#0284c7] text-white dark:text-[#041c32] font-medium shadow-[0_2px_8px_rgba(2,132,199,0.25),inset_0_1px_0_rgba(255,255,255,0.25)] hover:shadow-[0_4px_16px_rgba(2,132,199,0.35)] hover:brightness-105 border-t border-t-white/30',
+          'rounded-2xl bg-brand text-on-brand font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.25),var(--halo-cyan),var(--depth-1)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.25),var(--halo-cyan),var(--depth-2)] hover:brightness-110 border-t border-t-white/30',
         primary:
-          'rounded-2xl bg-gradient-to-b from-[#0369a1] to-[#075985] dark:from-[#00b4d8] dark:to-[#0284c7] text-white dark:text-[#041c32] font-medium shadow-[0_2px_8px_rgba(2,132,199,0.25),inset_0_1px_0_rgba(255,255,255,0.25)] hover:shadow-[0_4px_16px_rgba(2,132,199,0.35)] hover:brightness-105 border-t border-t-white/30',
+          'rounded-2xl bg-brand text-on-brand font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.25),var(--halo-cyan),var(--depth-1)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.25),var(--halo-cyan),var(--depth-2)] hover:brightness-110 border-t border-t-white/30',
 
-        // Acento Elétrico Lime/Chartreuse (Referência Ronas IT / Spatial UI)
+        // Acento Elétrico Lime/Chartreuse — legado mapeado p/ tokens --neon-lime*
+        // (pendência registrada no de-para 07 §9.1: lime não tem equivalente Neon).
         electric:
-          'rounded-full bg-[#D4F434] hover:bg-[#C5E826] text-[#121316] font-display font-bold shadow-[0_2px_12px_rgba(212,244,52,0.35),inset_0_1px_0_rgba(255,255,255,0.6)] hover:shadow-[0_4px_20px_rgba(212,244,52,0.45)] hover:scale-[1.02] border border-[#BDE01B]',
-        lime: 'rounded-full bg-[#D4F434] hover:bg-[#C5E826] text-[#121316] font-display font-bold shadow-[0_2px_12px_rgba(212,244,52,0.35),inset_0_1px_0_rgba(255,255,255,0.6)] hover:shadow-[0_4px_20px_rgba(212,244,52,0.45)] hover:scale-[1.02] border border-[#BDE01B]',
+          'rounded-full bg-[color:var(--neon-lime)] hover:bg-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:shadow-[0_4px_20px_color-mix(in_srgb,var(--neon-lime)_45%,transparent)] hover:scale-[1.02] border border-[color:color-mix(in_srgb,var(--neon-lime)_70%,black)]',
+        lime: 'rounded-full bg-[color:var(--neon-lime)] hover:bg-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:shadow-[0_4px_20px_color-mix(in_srgb,var(--neon-lime)_45%,transparent)] hover:scale-[1.02] border border-[color:color-mix(in_srgb,var(--neon-lime)_70%,black)]',
 
-        // Dourado/Âmbar Executivo
+        // Dourado/Âmbar Executivo — gradiente lime → tokens --neon-lime*/hover
         brand:
-          'rounded-2xl bg-gradient-to-b from-[#D4F434] to-[#BEE61C] text-[#121316] font-display font-bold shadow-[0_2px_12px_rgba(212,244,52,0.3),inset_0_1px_0_rgba(255,255,255,0.6)] hover:brightness-105 border-t border-t-white/40',
+          'rounded-2xl bg-gradient-to-b from-[color:var(--neon-lime)] to-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_30%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:brightness-105 border-t border-t-white/40',
 
         // Card Superfície / Secundário Flutuante
         secondary:
-          'rounded-2xl border border-line bg-surface/90 hover:bg-surface text-ink shadow-[0_2px_8px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-line-strong hover:scale-[1.01]',
+          'aurora-glass-subtle rounded-2xl border border-line bg-surface/90 hover:bg-surface text-ink shadow-[var(--depth-1)] hover:border-line-strong hover:scale-[1.01]',
 
         tertiary:
-          'rounded-2xl bg-surface text-ink hover:bg-surface-interactive border border-line shadow-xs',
+          'aurora-glass-subtle rounded-2xl bg-surface text-ink hover:bg-surface-interactive border border-line shadow-xs',
 
         success:
           'rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm hover:brightness-105 border-t border-t-white/20',
@@ -42,17 +44,17 @@ const buttonVariants = cva(
           'rounded-2xl bg-gradient-to-b from-rose-600 to-rose-700 text-white shadow-sm hover:brightness-105 border-t border-t-white/20',
 
         outline:
-          'rounded-2xl border border-line bg-transparent text-ink hover:bg-surface hover:border-line-strong',
+          'aurora-glass-subtle rounded-2xl border border-line bg-transparent text-ink hover:bg-surface hover:border-line-strong',
 
         ghost: 'rounded-2xl border border-transparent text-ink-2 hover:bg-surface-2 hover:text-ink',
 
         link: 'text-primary underline-offset-4 hover:underline',
 
         cosmic:
-          'rounded-2xl bg-gradient-to-r from-slate-900 via-[#14141A] to-slate-900 text-white border border-brand/30 shadow-[0_2px_14px_rgba(0,212,255,0.2)] hover:border-brand/60 hover:shadow-[0_4px_22px_rgba(0,212,255,0.3)]',
+          'rounded-2xl bg-gradient-to-r from-slate-900 via-neon-card to-slate-900 text-white border border-brand/30 shadow-[var(--depth-1),var(--halo-cyan)] hover:border-brand/60 hover:shadow-[var(--depth-2),var(--halo-cyan)]',
 
         vancouver:
-          'rounded-2xl border border-line bg-surface/40 hover:bg-surface/80 text-ink hover:border-brand/40 shadow-xs',
+          'aurora-glass-subtle rounded-2xl border border-line bg-surface/40 hover:bg-surface/80 text-ink hover:border-brand/40 shadow-xs',
       },
       size: {
         default: 'h-9 px-4 py-2',

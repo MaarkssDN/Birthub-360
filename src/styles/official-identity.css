@@ -154,13 +154,26 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     var(--shadow-elevated);
 }
-/* Domain accent is supplied by the application shell; body text stays neutral. */
+/* Domain accent is supplied by the application shell; body text stays neutral.
+   ORIGEM DA COR DE TÍTULOS (redesign 2026-12-07, Agente 33): título nu dentro
+   de [data-page-accent] ou .bh-platform-card herda --title-color-default
+   (token semântico de título, colorido nos dois temas), NÃO --ink — --ink é
+   #0F172A no claro / #F8F9FF no escuro (quase-preto/quase-branco) e fazia todo
+   título sem classe de cor nascer violando a regra visual da missão
+   ("nenhum título/subtítulo preto, branco, quase-preto ou quase-branco").
+   Correção de especificidade (a CRITICA §1.3 calculou 0,1,1 aqui, sem contar
+   o :not()): [data-page-accent] :is(h1..h6) é (0,1,1) e NÃO tinha regra
+   concorrente posterior — era a origem real da violação em /app/*. Já a regra
+   de .bh-platform-card abaixo (:162, 0,2,1 com o :not()) empatava com a de
+   :475 (0,2,1, posterior no arquivo), que já usava --title-color-default —
+   ou seja, dentro de .bh-platform-card o título já resolvia certo; a troca
+   aqui só elimina a contradição entre as duas regras. */
 [data-page-accent] :is(h1, h2, h3, h4, h5, h6) {
-  color: var(--ink);
+  color: var(--title-color-default);
   text-shadow: none;
 }
 .bh-platform-card:not(.bh-landing-card) :is(h1, h2, h3, h4, h5, h6) {
-  color: var(--ink);
+  color: var(--title-color-default);
   text-shadow: none;
 }
 .bh-platform-card:not(.bh-landing-card)[data-accent] {

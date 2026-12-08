@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Birthub 360 — Identidade Unificada · Relatório Executivo (Missão 1)</title>
+<style>
+  :root{
+    --neon-cyan:#00D4FF; --neon-pink:#FF2D9B; --neon-gold:#FFC107; --neon-iris:#8B7DFF;
+    --dark:#0D0D0D; --light:#F4F7FB;
+    --ink:#E8EEFF; --ink-2:#9AA7C7; --surface:#14141A; --surface-2:#1C1C24; --border:#2A2A38;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--dark);color:var(--ink);line-height:1.55;padding:48px 24px}
+  .wrap{max-width:960px;margin:0 auto}
+  header{border-bottom:1px solid var(--border);padding-bottom:28px;margin-bottom:36px}
+  .badge{display:inline-block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--neon-gold);border:1px solid var(--neon-gold);border-radius:999px;padding:4px 14px;margin-bottom:16px}
+  h1{font-size:30px;font-weight:700;background:linear-gradient(90deg,var(--neon-cyan),var(--neon-iris),var(--neon-pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--ink-2);margin-top:8px;font-size:14px}
+  h2{font-size:19px;margin:36px 0 14px;color:var(--neon-cyan)}
+  h3{font-size:15px;margin:22px 0 8px;color:var(--neon-iris)}
+  p,li{font-size:14.5px;color:var(--ink)}
+  ul,ol{padding-left:22px;margin:8px 0}
+  li{margin:5px 0}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+  th,td{border:1px solid var(--border);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:var(--surface-2);color:var(--neon-cyan);font-weight:600}
+  td{color:var(--ink)}
+  code{background:var(--surface-2);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-size:12.5px;color:var(--neon-gold)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin:16px 0}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px}
+  .card h4{font-size:14px;margin-bottom:8px;color:var(--neon-pink)}
+  .card p{font-size:13.5px;color:var(--ink-2)}
+  .nogo{background:rgba(255,45,155,.08);border:1px solid var(--neon-pink);border-radius:10px;padding:14px 18px;margin:18px 0;font-size:14px}
+  .ok{color:#4ADE80}.warn{color:var(--neon-gold)}.bad{color:var(--neon-pink)}
+  footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--border);color:var(--ink-2);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="badge">NO-GO GLOBAL · Missão 1 concluída em planejamento</span>
+  <h1>Identidade Visual Unificada — Birthub 360°</h1>
+  <p class="sub">Consolidação das três frentes (Aurora Glass v3.x · Reconciliação Identidade V2.1 · Design System Lotes 01–03) em uma única identidade, um único Design System, um único Motion System e um único planejamento.<br>
+  <strong>Data:</strong> 2026-11-27 · <strong>Base:</strong> <code>8b4d92729e</code> (feat/squad-100-criacao-20261125) · <strong>Status:</strong> consolidação + planejamento — nenhuma implementação autorizada.</p>
+</header>
+
+<div class="nogo"><strong>NO-GO mantido.</strong> Este relatório é exclusivamente de conhecimento e planejamento. Nenhuma implementação, merge, push, deploy, exclusão ou fechamento de PR foi executado.</div>
+
+<h2>1. Diagnóstico executivo</h2>
+<p>Três operações produziram trabalho substancial e sobreposto. O diagnóstico forense confirmou que <strong>todo o conhecimento é recuperável</strong> e classificado — nada precisa ser refeito do zero.</p>
+<div class="grid">
+  <div class="card"><h4>Op. A — Aurora Glass</h4><p>v3.0+v3.1 implementada e <strong>não-commitada</strong> (21 arquivos) na worktree principal. Patch + manifesto SHA-256 verificados em <code>D:\PRESERVACAO\AURORA-GLASS-V3\</code>. Plano v3.2 aprovado, não iniciado. Build não homologa v3.1.</p></div>
+  <div class="card"><h4>Op. B — Identidade V2.1</h4><p>23 arquivos untracked preservados em <code>D:\PRESERVACAO\V2-OUTRA-FRENTE\</code> (manifesto OK). Maior risco: sistema paralelo de componentes (<code>ui/v2</code> duplica primitivos). Branch <code>agente/33-componentes-base</code> pode divergir — reconciliar por hash.</p></div>
+  <div class="card"><h4>Op. C — Design System</h4><p>Handoff canônico + tooling de evidência (<code>design-system-guide/</code>): 263 screenshots reais, 465 componentes, 166 tokens, 233 hex hardcoded catalogados. Fonte de verdade para tokens e regressão visual.</p></div>
+</div>
+
+<h2>2. Estado Git verificado</h2>
+<table>
+<tr><th>Referência</th><th>Verificação</th><th>Uso na operação</th></tr>
+<tr><td><code>feat/squad-100-criacao-20261125</code> @ <code>8b4d92729e</code></td><td class="ok">HEAD worktree principal</td><td>Commit-base exato do Aurora</td></tr>
+<tr><td><code>d3ccc717fc</code></td><td class="ok">commit snapshot integral 2026-11-26</td><td>Referência de preservação</td></tr>
+<tr><td><code>564844ee44</code> (<code>integracao/onda-8</code>)</td><td class="ok">HEAD da branch</td><td>Feature-flags endurecidas (safe storage, SSR, E2E opt-in)</td></tr>
+<tr><td><code>c05b219bee</code></td><td class="ok">ancestral de <code>integracao/onda-3-dem20261123</code></td><td>Parecer Silas — correções a11y a preservar</td></tr>
+<tr><td><code>64c0a17477</code></td><td class="ok">ancestral de <code>agente/33-componentes-base</code></td><td>Lote 02 V2 commitado — comparar c/ untracked</td></tr>
+<tr><td>PRs #541/#545/#546/#547</td><td class="warn">não re-verificados nesta sessão</td><td>Etapa 05 / Squad Git</td></tr>
+<tr><td>~120 worktrees de squads</td><td class="warn">listadas, não auditadas</td><td>Não tocar; consolidação futura</td></tr>
+</table>
+
+<h2>3. Arquitetura definitiva proposta</h2>
+<p>Seis camadas de tokens, uma única fonte cromática, zero CSS concorrente como paleta:</p>
+<table>
+<tr><th>Camada</th><th>Conteúdo</th><th>Arquivo(s)</th></tr>
+<tr><td>L1 — Oficial (imutável)</td><td>Paleta Neon C02 + superfícies + semânticos oficiais</td><td><code>identidade-visual/birthhub360/tokens/birthhub360.css</code></td></tr>
+<tr><td>L2 — Adaptação</td><td>Aliases p/ Tailwind, temas</td><td><code>official-identity.css</code>, <code>globals.css @theme</code></td></tr>
+<tr><td>L3 — Semânticos UI</td><td><code>--surface-* --ink-* --type-*</code></td><td>novo, dentro de globals/tokens</td></tr>
+<tr><td>L4 — Componentes</td><td><code>--glass-* --depth-* --neon-* --icon-3d-*</code></td><td><code>aurora-glass.css</code> evoluído</td></tr>
+<tr><td>L5 — Superfícies</td><td>Aurora Glass: 5 níveis, scrim, halos</td><td><code>src/styles/aurora-glass.css</code></td></tr>
+<tr><td>L6 — Motion</td><td>Dois níveis (Comercial × Operacional)</td><td>motion unificado (fundir v2)</td></tr>
+</table>
+<p><strong>Tipografia semântica</strong> (<code>--type-display/heading/subtitle/body/kpi/meta/link/active/code</code>) elimina o remap <code>text-white</code> e reduz drasticamente o branco — corpo converge para <code>--ink-2</code> azulado. Light Mode usa derivações escuras dos Neon (≥5.4:1, já justificado em P-02).</p>
+
+<h2>4. Decisões de Design System</h2>
+<table>
+<tr><th>Frente</th><th>Veredito</th></tr>
+<tr><td>Primitivos V1 (<code>ui/*</code>)</td><td class="ok">Preservar + Aprimorar — já estilizados pela camada Aurora</td></tr>
+<tr><td><code>ui/v2</code> (Card/Button/Dialog/Input/Badge)</td><td class="warn">Reconciliar — migrar p/ Aurora ou aposentar (recomendado: aposentar após prova de equivalência)</td></tr>
+<tr><td><code>states/v2</code>, <code>charts/v2</code>, <code>onboarding/v2</code></td><td class="warn">Reconciliar — migrar p/ tokens oficiais (valor funcional real)</td></tr>
+<tr><td><code>motion-v2.*</code> + <code>design-v2.css</code></td><td class="warn">Fundir no Motion System / tokens L3–L4</td></tr>
+<tr><td>Aurora Glass v3.x + Icon3D</td><td class="ok">Aprimorar → oficial (v3.2)</td></tr>
+<tr><td>Feature flags <code>design.*</code> (10)</td><td class="warn">Maioritariamente inertes — auditar na Etapa 05; adotar base endurecida da <code>integracao/onda-8</code></td></tr>
+</table>
+
+<h2>5. Roadmap unificado (10 etapas)</h2>
+<table>
+<tr><th>Etapa</th><th>Nome</th><th>Gate</th></tr>
+<tr><td>01</td><td>Consolidação forense</td><td class="ok">EM EXECUÇÃO — este relatório</td></tr>
+<tr><td>02</td><td>Arquitetura visual (tokens L1–L6)</td><td>Worktree isolada + gate <code>verify:design-tokens</code></td></tr>
+<tr><td>03</td><td>Design System unificado (componentes, Icon3D, motion, flags)</td><td>Matriz de componentes + testes verdes</td></tr>
+<tr><td>04</td><td><strong>Tela piloto CentralModulesHome</strong> (4 comparações)</td><td class="bad">GATE — aprovação visual humana obrigatória</td></tr>
+<tr><td>05</td><td>Infraestrutura visual (flags, a11y, CI, bloqueadores)</td><td>Flags com wiring real + CI verde</td></tr>
+<tr><td>06</td><td>Experiência operacional (módulos progressivos)</td><td>DoD por módulo + parecer Silas</td></tr>
+<tr><td>07</td><td>Experiência comercial (landing/auth/onboarding)</td><td class="bad">Checkpoints específicos de aprovação</td></tr>
+<tr><td>08</td><td>Mobile e responsividade (Android/Capacitor)</td><td>Homologação device</td></tr>
+<tr><td>09</td><td>Documentação e padronização (20 manuais)</td><td>Docs refletem o homologado</td></tr>
+<tr><td>10</td><td>Homologação definitiva</td><td class="bad">Matriz E1–E11+ + parecer APROVADO</td></tr>
+</table>
+
+<h2>6. Governança</h2>
+<ul>
+<li><strong>Coordenação unificada</strong> designada pelo responsável humano; Agente 00 autoriza isolamento; Agente 09/Silas emite parecer independente — auditoria separada da execução.</li>
+<li><strong>Squad 30</strong> é o domínio natural (produto/UX/design); escrita em produção só com autorização ou handoff formal do dono (MATRIZ_PROPRIEDADE).</li>
+<li><strong>Trabalho pesado na nuvem</strong>; homologação local só sob coordenação do responsável Windows + squad de homologação.</li>
+<li><strong>~120 worktrees</strong> existentes não serão tocadas; <code>D:\Birthub-360</code> = <code>D:\Github\Birthub-360</code> (junction NTFS).</li>
+<li><strong>Rollback</strong>: flags opt-in por módulo/tenant; Aurora é camada aditiva reversível; V2 preservada integralmente.</li>
+</ul>
+
+<h2>7. Bloqueios e pendências</h2>
+<table>
+<tr><th>Pendência</th><th>Impacto</th><th>Responsável</th></tr>
+<tr><td>Google Workspace MCP indisponível → pasta <code>BIRTHUB 360 - IDENTIDADE UNIFICADA</code> no Drive não criada</td><td>Rastreabilidade externa</td><td>Infra/sessão</td></tr>
+<tr><td>Autorização de worktree/branch exclusiva</td><td>Desbloqueia Etapas 02–04</td><td>Agente 00 + humano</td></tr>
+<tr><td>8 decisões humanas pendentes (doc 06)</td><td>Define escopo de execução</td><td>Marcelo</td></tr>
+<tr><td>Divergência <code>agente/33-componentes-base</code> × V2 untracked</td><td>Matriz de componentes</td><td>Etapa 03</td></tr>
+<tr><td>Erro <code>classList null</code>, bloqueadores auth/backend, <code>tsx</code> init</td><td>QA visual autenticado</td><td>Etapa 05</td></tr>
+<tr><td>Build não homologa Aurora v3.1</td><td>Evidência de build</td><td>Worktree isolada</td></tr>
+</table>
+
+<h2>8. Entregáveis desta missão (arquivos)</h2>
+<ul>
+<li><code>docs/design/identidade-unificada/00-LEIA-ANTES-DE-EXECUTAR.md</code> — carta de operação</li>
+<li><code>01-DIAGNOSTICO-E-INVENTARIO.md</code> — diagnóstico, inventário, matrizes, aproveitamentos</li>
+<li><code>02-ARQUITETURA-IDENTIDADE-E-TOKENS.md</code> — arquitetura L1–L6, tipografia, neon, superfícies, motion</li>
+<li><code>03-DESIGN-SYSTEM-E-COMPONENTES.md</code> — matriz de componentes, Icon3D v3.2, motion, flags</li>
+<li><code>04-PLANO-MESTRE-10-ETAPAS.md</code> — roadmap completo + tela piloto</li>
+<li><code>05-GOVERNANCA-E-HOMOLOGACAO.md</code> — responsabilidades, handoffs, riscos, matriz de evidências H1–H24</li>
+<li><code>06-DECISOES-PENDENTES.md</code> — 8 decisões para aprovação humana</li>
+<li><code>RELATORIO-EXECUTIVO.html</code> — este documento</li>
+</ul>
+
+<h2>9. O que NÃO foi feito (transparência)</h2>
+<ul>
+<li class="bad">Nenhuma implementação ou alteração em <code>src/</code>.</li>
+<li class="bad">Nenhum merge, push, deploy, reset, clean, prune ou fechamento de PR.</li>
+<li class="bad">Nenhuma nova branch/worktree criada.</li>
+<li class="warn">Google Drive não acessado (MCP indisponível) — registro de continuidade no Drive pendente.</li>
+<li class="warn">Repositórios <code>Land-page</code> e <code>AI-OPERATIONS-CENTER</code> não re-verificados — conteúdo relevante já incorporado via FONTE-DE-VERDADE/errata V2.1.</li>
+<li class="warn">PRs #541/#545/#546/#547 não auditados nesta sessão.</li>
+</ul>
+
+<footer>
+Birthub 360° · Identidade Unificada · Missão 1 — Consolidação e Planejamento · 2026-11-27<br>
+Uma identidade visual. Um Design System. Um Motion System. Um sistema de iconografia. Um planejamento. Uma coordenação.
+</footer>
+</div>
+</body>
+</html>

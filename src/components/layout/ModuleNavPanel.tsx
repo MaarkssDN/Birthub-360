@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext.js';
@@ -28,12 +28,12 @@ interface ModuleNavPanelProps {
 }
 
 const EASE =
-  'motion-safe:transition-all motion-safe:duration-[220ms] motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]';
+  'motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-enter)]';
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 const ITEM = `sidebar-nav-card group relative flex w-full items-center gap-3 rounded-[14px] border border-transparent px-3 text-[13.5px] tracking-[-0.012em] ${EASE} ${FOCUS_RING}`;
 const ICON_WELL =
-  'grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] motion-safe:transition-all motion-safe:duration-[220ms]';
+  'aurora-icon-well grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] motion-safe:transition-all motion-safe:duration-[var(--dur-base)]';
 
 function currentAppPath(pathname: string): string {
   return pathname.replace(/^\/app\/?/, '').replace(/\/+$/, '');
@@ -155,12 +155,15 @@ export function ModuleNavPanel({
   const showModuleLauncher = isHub || mobile;
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-surface/95 dark:bg-bg/95">
+    <div className="bh-module-panel flex h-full min-h-0 w-full flex-col">
       {launch && <NavLaunchFallback launch={launch} onFinish={finishLaunch} />}
 
       {/* Cabeçalho do módulo */}
       <header className="flex shrink-0 items-center gap-3 border-b border-line/70 px-4 py-3.5">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-line/80 bg-surface-2">
+        <span
+          className="aurora-icon-well grid h-9 w-9 shrink-0 place-items-center rounded-[11px]"
+          style={{ '--icon-3d-accent': getModuleTheme(module.id).primaryColor } as CSSProperties}
+        >
           <module.icon className="h-[18px] w-[18px] text-ink" aria-hidden="true" />
         </span>
         <div className="min-w-0">
@@ -209,9 +212,7 @@ export function ModuleNavPanel({
                   )}
                   <span
                     className={`${ICON_WELL} ${
-                      active
-                        ? 'bg-brand/15 text-sky-700 dark:text-brand border border-brand/40'
-                        : 'bg-surface-2 text-ink-2 border border-transparent group-hover:bg-surface group-hover:text-ink'
+                      active ? 'text-neon-cyan' : 'text-ink-2 group-hover:text-ink'
                     }`}
                   >
                     <Icon size={16} strokeWidth={active ? 2 : 1.75} />
@@ -249,20 +250,23 @@ export function ModuleNavPanel({
                   aria-current={isCurrentModule ? 'page' : undefined}
                   title={mobileOnly ? `${m.label} — disponível no aplicativo mobile` : m.label}
                   data-testid={`module-launch-${m.id}`}
-                  className={`${ITEM} h-[44px] transition-all duration-200 ${
+                  className={`${ITEM} h-[44px] transition-all duration-[var(--dur-base)] ${
                     mobileOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
                   } ${isCurrentModule ? 'font-semibold text-ink shadow-sm' : 'text-ink-2 hover:text-ink'}`}
-                  style={{
-                    backgroundColor: isCurrentModule
-                      ? `color-mix(in srgb, ${theme.primaryColor} 12%, transparent)`
-                      : `color-mix(in srgb, ${theme.primaryColor} 4%, transparent)`,
-                    borderColor: isCurrentModule
-                      ? theme.primaryColor
-                      : `color-mix(in srgb, ${theme.primaryColor} 22%, transparent)`,
-                    boxShadow: isCurrentModule
-                      ? `0 0 14px color-mix(in srgb, ${theme.primaryColor} 22%, transparent)`
-                      : undefined,
-                  }}
+                  style={
+                    {
+                      '--icon-3d-accent': theme.primaryColor,
+                      backgroundColor: isCurrentModule
+                        ? `color-mix(in srgb, ${theme.primaryColor} 12%, transparent)`
+                        : `color-mix(in srgb, ${theme.primaryColor} 4%, transparent)`,
+                      borderColor: isCurrentModule
+                        ? theme.primaryColor
+                        : `color-mix(in srgb, ${theme.primaryColor} 22%, transparent)`,
+                      boxShadow: isCurrentModule
+                        ? `0 0 14px color-mix(in srgb, ${theme.primaryColor} 22%, transparent)`
+                        : undefined,
+                    } as CSSProperties
+                  }
                   onMouseEnter={(e) => {
                     if (!mobileOnly && !isCurrentModule) {
                       e.currentTarget.style.borderColor = theme.primaryColor;
@@ -290,11 +294,14 @@ export function ModuleNavPanel({
                   )}
                   <span
                     className={`${ICON_WELL} border`}
-                    style={{
-                      color: theme.primaryColor,
-                      backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 15%, transparent)`,
-                      borderColor: `color-mix(in srgb, ${theme.primaryColor} 30%, transparent)`,
-                    }}
+                    style={
+                      {
+                        '--icon-3d-accent': theme.primaryColor,
+                        color: theme.primaryColor,
+                        backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 15%, transparent)`,
+                        borderColor: `color-mix(in srgb, ${theme.primaryColor} 30%, transparent)`,
+                      } as CSSProperties
+                    }
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
