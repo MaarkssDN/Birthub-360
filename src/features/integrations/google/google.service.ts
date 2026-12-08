@@ -122,6 +122,28 @@ async function fetchConnectedEmail(accessToken: string): Promise<string> {
 }
 
 /** Troca o código de autorização por tokens reais e persiste a conexão desta organização. */
+/**
+ * Callback OAuth completo: exige `code` e um `state` com prova HMAC da organização autenticada e
+ * só então troca o código por tokens. Entradas vêm cruas de `req.query` (unknown). Os erros são
+ * AppError 400 com mensagens exibidas ao usuário na tela de Integrações.
+ */
+export async function completeGoogleCallback(
+  organizationId: string,
+  rawCode: unknown,
+  rawState: unknown,
+): Promise<{ email: string }> {
+  const code = typeof rawCode === 'string' ? rawCode : '';
+  const state = typeof rawState === 'string' ? rawState : '';
+  const stateIsValid = verifyState(state, organizationId);
+  if (!code || !state) {
+    throw new AppError('Parâmetros ausentes no retorno do Google.', 400);
+  }
+  if (!stateIsValid) {
+    throw new AppError('Não foi possível validar o retorno do Google (state inválido).', 400);
+  }
+  return processGoogleCallback(organizationId, code);
+}
+
 export async function processGoogleCallback(
   organizationId: string,
   code: string,

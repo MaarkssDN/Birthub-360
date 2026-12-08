@@ -38,6 +38,11 @@ const pingBodySchema = z.object({
   config: z.record(z.string(), z.any()).optional(),
 });
 
+/** Valores vindos de `config` (z.any) ou do body bruto só valem se forem string; senão ausentes. */
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
 async function handlePing(idOrProvider: string, req: Request, res: Response): Promise<Response> {
   const organizationId = (req as AuthenticatedRequest).user?.organizationId;
   if (!organizationId) {
@@ -55,10 +60,10 @@ async function handlePing(idOrProvider: string, req: Request, res: Response): Pr
     try {
       const provider = getCrmProvider(identifier);
       const config: CrmConnectionConfig = {
-        apiKey: body.apiKey || body.token || (body.config?.apiKey as string),
-        accessToken: body.accessToken || body.token || (body.config?.accessToken as string),
-        domain: body.domain || (body.config?.domain as string),
-        boardId: body.boardId || (body.config?.boardId as string),
+        apiKey: body.apiKey || body.token || asString(body.config?.apiKey),
+        accessToken: body.accessToken || body.token || asString(body.config?.accessToken),
+        domain: body.domain || asString(body.config?.domain),
+        boardId: body.boardId || asString(body.config?.boardId),
       };
 
       if (!config.apiKey && !config.accessToken && !token) {
@@ -96,7 +101,7 @@ async function handlePing(idOrProvider: string, req: Request, res: Response): Pr
 
   // 2. Bitrix24
   if (identifier === 'bitrix' || identifier === 'bitrix24') {
-    const rawWebhook = body.webhookUrl || token || (body.config?.webhookUrl as string);
+    const rawWebhook = body.webhookUrl || token || asString(body.config?.webhookUrl);
     if (!rawWebhook) {
       return res.status(400).json({
         success: false,
@@ -126,7 +131,7 @@ async function handlePing(idOrProvider: string, req: Request, res: Response): Pr
 
   // 3. Slack
   if (identifier === 'slack') {
-    const webhookUrl = body.webhookUrl || token || (body.config?.webhookUrl as string);
+    const webhookUrl = body.webhookUrl || token || asString(body.config?.webhookUrl);
     if (!webhookUrl) {
       return res.status(400).json({
         success: false,
@@ -225,6 +230,7 @@ integrationsPingRoutes.post('/:id/ping', express.json(), async (req: Request, re
 
 // POST /api/integrations/ping (fallback com provider no body)
 integrationsPingRoutes.post('/ping', express.json(), async (req: Request, res: Response) => {
-  const provider = (req.body?.provider as string) || '';
+  // provider não-string (número, objeto…) virava `.trim` em valor inválido → 500; tratado como ausente.
+  const provider = asString(req.body?.provider) ?? '';
   return handlePing(provider, req, res);
 });
