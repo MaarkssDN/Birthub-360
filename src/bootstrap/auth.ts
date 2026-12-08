@@ -69,7 +69,7 @@ function endpointPathMatcher(pattern: string): RegExp {
 /** Métodos declarados pelo Better Auth (`auth.api.*`) para `subPath` (relativo a /api/auth). */
 export function betterAuthAllowedMethods(subPath: string): Set<string> {
   const out = new Set<string>();
-  for (const endpoint of Object.values(auth.api as Record<string, unknown>)) {
+  for (const endpoint of Object.values((auth.api ?? {}) as Record<string, unknown>)) {
     const { path, options } = endpoint as AuthEndpointLike;
     if (typeof path !== 'string' || !endpointPathMatcher(path).test(subPath)) continue;
     const method = options?.method;
