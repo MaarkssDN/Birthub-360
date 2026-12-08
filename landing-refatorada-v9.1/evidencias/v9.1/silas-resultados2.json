@@ -1,0 +1,613 @@
+{
+  "meta": {
+    "started": "2026-12-07T15:12:20.989Z",
+    "finished": "2026-12-07T15:13:39.610Z"
+  },
+  "wrap320": [
+    {
+      "lines": 1,
+      "rects": [
+        {
+          "x": 56,
+          "y": 11.3,
+          "w": 88.7,
+          "h": 38.4
+        }
+      ],
+      "nameW": 88.66,
+      "nameScrollW": 89,
+      "nameClientW": 89,
+      "brandW": 126.66,
+      "brandH": 44,
+      "boldY": 29.5,
+      "nameFirstLineY": 11.3,
+      "whiteSpace": "normal",
+      "headerH": 62,
+      "overflowPx": -15,
+      "version": "v9.1",
+      "width": 320
+    },
+    {
+      "lines": 1,
+      "rects": [
+        {
+          "x": 56,
+          "y": 11.3,
+          "w": 108.7,
+          "h": 38.4
+        }
+      ],
+      "nameW": 108.66,
+      "nameScrollW": 109,
+      "nameClientW": 109,
+      "brandW": 146.66,
+      "brandH": 44,
+      "boldY": 29.5,
+      "nameFirstLineY": 11.3,
+      "whiteSpace": "normal",
+      "headerH": 62,
+      "overflowPx": -15,
+      "version": "v9.1",
+      "width": 340
+    },
+    {
+      "lines": 1,
+      "rects": [
+        {
+          "x": 56,
+          "y": 20.9,
+          "w": 118.1,
+          "h": 19.2
+        }
+      ],
+      "nameW": 118.08,
+      "nameScrollW": 118,
+      "nameClientW": 118,
+      "brandW": 156.08,
+      "brandH": 44,
+      "boldY": 19.9,
+      "nameFirstLineY": 20.9,
+      "whiteSpace": "normal",
+      "headerH": 62,
+      "overflowPx": -15,
+      "version": "v9.1",
+      "width": 360
+    },
+    {
+      "lines": 1,
+      "rects": [
+        {
+          "x": 56,
+          "y": 20.9,
+          "w": 118.1,
+          "h": 19.2
+        }
+      ],
+      "nameW": 118.08,
+      "nameScrollW": 118,
+      "nameClientW": 118,
+      "brandW": 156.08,
+      "brandH": 44,
+      "boldY": 19.9,
+      "nameFirstLineY": 20.9,
+      "whiteSpace": "normal",
+      "headerH": 62,
+      "overflowPx": -15,
+      "version": "v9.1",
+      "width": 375
+    },
+    {
+      "lines": 1,
+      "rects": [
+        {
+          "x": 56,
+          "y": 20.9,
+          "w": 118.1,
+          "h": 19.2
+        }
+      ],
+      "nameW": 118.08,
+      "nameScrollW": 118,
+      "nameClientW": 118,
+      "brandW": 156.08,
+      "brandH": 44,
+      "boldY": 19.9,
+      "nameFirstLineY": 20.9,
+      "whiteSpace": "normal",
+      "headerH": 62,
+      "overflowPx": -15,
+      "version": "v9.1",
+      "width": 390
+    },
+    {
+      "lines": 1,
+      "rects": [
+        {
+          "x": 56,
+          "y": 11.3,
+          "w": 88.7,
+          "h": 38.4
+        }
+      ],
+      "nameW": 88.66,
+      "nameScrollW": 89,
+      "nameClientW": 89,
+      "brandW": 126.66,
+      "brandH": 44,
+      "boldY": 29.5,
+      "nameFirstLineY": 11.3,
+      "whiteSpace": "normal",
+      "headerH": 62,
+      "overflowPx": -15,
+      "version": "v9",
+      "width": 320
+    },
+    {
+      "lines": 1,
+      "rects": [
+        {
+          "x": 56,
+          "y": 11.3,
+          "w": 108.7,
+          "h": 38.4
+        }
+      ],
+      "nameW": 108.66,
+      "nameScrollW": 109,
+      "nameClientW": 109,
+      "brandW": 146.66,
+      "brandH": 44,
+      "boldY": 29.5,
+      "nameFirstLineY": 11.3,
+      "whiteSpace": "normal",
+      "headerH": 62,
+      "overflowPx": -15,
+      "version": "v9",
+      "width": 340
+    },
+    {
+      "lines": 1,
+      "rects": [
+        {
+          "x": 56,
+          "y": 20.9,
+          "w": 118.1,
+          "h": 19.2
+        }
+      ],
+      "nameW": 118.08,
+      "nameScrollW": 118,
+      "nameClientW": 118,
+      "brandW": 156.08,
+      "brandH": 44,
+      "boldY": 19.9,
+      "nameFirstLineY": 20.9,
+      "whiteSpace": "normal",
+      "headerH": 62,
+      "overflowPx": -15,
+      "version": "v9",
+      "width": 360
+    },
+    {
+      "lines": 1,
+      "rects": [
+        {
+          "x": 56,
+          "y": 20.9,
+          "w": 118.1,
+          "h": 19.2
+        }
+      ],
+      "nameW": 118.08,
+      "nameScrollW": 118,
+      "nameClientW": 118,
+      "brandW": 156.08,
+      "brandH": 44,
+      "boldY": 19.9,
+      "nameFirstLineY": 20.9,
+      "whiteSpace": "normal",
+      "headerH": 62,
+      "overflowPx": -15,
+      "version": "v9",
+      "width": 375
+    },
+    {
+      "lines": 1,
+      "rects": [
+        {
+          "x": 56,
+          "y": 20.9,
+          "w": 118.1,
+          "h": 19.2
+        }
+      ],
+      "nameW": 118.08,
+      "nameScrollW": 118,
+      "nameClientW": 118,
+      "brandW": 156.08,
+      "brandH": 44,
+      "boldY": 19.9,
+      "nameFirstLineY": 20.9,
+      "whiteSpace": "normal",
+      "headerH": 62,
+      "overflowPx": -15,
+      "version": "v9",
+      "width": 390
+    }
+  ],
+  "overflow640": [
+    {
+      "innerWidth": 622,
+      "clientWidth": 607,
+      "scrollWidth": 629,
+      "excessVsClient": 22,
+      "maxScrollX": 0,
+      "culprits": [
+        {
+          "tag": "NAV",
+          "cls": "",
+          "id": "",
+          "left": 187.4,
+          "right": 629.4,
+          "pos": "static"
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "theme",
+          "id": "theme-btn",
+          "left": 585.4,
+          "right": 629.4,
+          "pos": "static"
+        },
+        {
+          "tag": "svg",
+          "cls": "",
+          "id": "theme-moon",
+          "left": 597.4,
+          "right": 617.4,
+          "pos": "static"
+        },
+        {
+          "tag": "path",
+          "cls": "",
+          "id": "",
+          "left": 599.9,
+          "right": 614.9,
+          "pos": "static"
+        }
+      ],
+      "culpritCount": 4,
+      "version": "v9.1",
+      "width": 622,
+      "theme": "light"
+    },
+    {
+      "innerWidth": 640,
+      "clientWidth": 625,
+      "scrollWidth": 630,
+      "excessVsClient": 5,
+      "maxScrollX": 0,
+      "culprits": [
+        {
+          "tag": "NAV",
+          "cls": "",
+          "id": "",
+          "left": 188.2,
+          "right": 630.2,
+          "pos": "static"
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "theme",
+          "id": "theme-btn",
+          "left": 586.2,
+          "right": 630.2,
+          "pos": "static"
+        }
+      ],
+      "culpritCount": 2,
+      "version": "v9.1",
+      "width": 640,
+      "theme": "light"
+    },
+    {
+      "innerWidth": 700,
+      "clientWidth": 685,
+      "scrollWidth": 685,
+      "excessVsClient": 0,
+      "maxScrollX": 0,
+      "culprits": [],
+      "culpritCount": 0,
+      "version": "v9.1",
+      "width": 700,
+      "theme": "light"
+    },
+    {
+      "innerWidth": 622,
+      "clientWidth": 607,
+      "scrollWidth": 632,
+      "excessVsClient": 25,
+      "maxScrollX": 0,
+      "culprits": [
+        {
+          "tag": "NAV",
+          "cls": "",
+          "id": "",
+          "left": 189.9,
+          "right": 631.9,
+          "pos": "static"
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "theme",
+          "id": "theme-btn",
+          "left": 587.9,
+          "right": 631.9,
+          "pos": "static"
+        },
+        {
+          "tag": "svg",
+          "cls": "",
+          "id": "theme-sun",
+          "left": 599.9,
+          "right": 619.9,
+          "pos": "static"
+        },
+        {
+          "tag": "circle",
+          "cls": "",
+          "id": "",
+          "left": 606.6,
+          "right": 613.2,
+          "pos": "static"
+        },
+        {
+          "tag": "path",
+          "cls": "",
+          "id": "",
+          "left": 600.7,
+          "right": 619.1,
+          "pos": "static"
+        }
+      ],
+      "culpritCount": 5,
+      "version": "v9.1",
+      "width": 622,
+      "theme": "dark"
+    },
+    {
+      "innerWidth": 640,
+      "clientWidth": 625,
+      "scrollWidth": 633,
+      "excessVsClient": 8,
+      "maxScrollX": 0,
+      "culprits": [
+        {
+          "tag": "NAV",
+          "cls": "",
+          "id": "",
+          "left": 190.7,
+          "right": 632.7,
+          "pos": "static"
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "theme",
+          "id": "theme-btn",
+          "left": 588.7,
+          "right": 632.7,
+          "pos": "static"
+        }
+      ],
+      "culpritCount": 2,
+      "version": "v9.1",
+      "width": 640,
+      "theme": "dark"
+    },
+    {
+      "innerWidth": 700,
+      "clientWidth": 685,
+      "scrollWidth": 685,
+      "excessVsClient": 0,
+      "maxScrollX": 0,
+      "culprits": [],
+      "culpritCount": 0,
+      "version": "v9.1",
+      "width": 700,
+      "theme": "dark"
+    },
+    {
+      "innerWidth": 622,
+      "clientWidth": 607,
+      "scrollWidth": 632,
+      "excessVsClient": 25,
+      "maxScrollX": 0,
+      "culprits": [
+        {
+          "tag": "NAV",
+          "cls": "",
+          "id": "",
+          "left": 189.9,
+          "right": 631.9,
+          "pos": "static"
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "theme",
+          "id": "theme-btn",
+          "left": 587.9,
+          "right": 631.9,
+          "pos": "static"
+        },
+        {
+          "tag": "svg",
+          "cls": "",
+          "id": "theme-moon",
+          "left": 599.9,
+          "right": 619.9,
+          "pos": "static"
+        },
+        {
+          "tag": "path",
+          "cls": "",
+          "id": "",
+          "left": 602.4,
+          "right": 617.4,
+          "pos": "static"
+        }
+      ],
+      "culpritCount": 4,
+      "version": "v9",
+      "width": 622,
+      "theme": "light"
+    },
+    {
+      "innerWidth": 640,
+      "clientWidth": 625,
+      "scrollWidth": 633,
+      "excessVsClient": 8,
+      "maxScrollX": 0,
+      "culprits": [
+        {
+          "tag": "NAV",
+          "cls": "",
+          "id": "",
+          "left": 190.7,
+          "right": 632.7,
+          "pos": "static"
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "theme",
+          "id": "theme-btn",
+          "left": 588.7,
+          "right": 632.7,
+          "pos": "static"
+        }
+      ],
+      "culpritCount": 2,
+      "version": "v9",
+      "width": 640,
+      "theme": "light"
+    },
+    {
+      "innerWidth": 700,
+      "clientWidth": 685,
+      "scrollWidth": 685,
+      "excessVsClient": 0,
+      "maxScrollX": 0,
+      "culprits": [],
+      "culpritCount": 0,
+      "version": "v9",
+      "width": 700,
+      "theme": "light"
+    },
+    {
+      "innerWidth": 622,
+      "clientWidth": 607,
+      "scrollWidth": 632,
+      "excessVsClient": 25,
+      "maxScrollX": 0,
+      "culprits": [
+        {
+          "tag": "NAV",
+          "cls": "",
+          "id": "",
+          "left": 189.9,
+          "right": 631.9,
+          "pos": "static"
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "theme",
+          "id": "theme-btn",
+          "left": 587.9,
+          "right": 631.9,
+          "pos": "static"
+        },
+        {
+          "tag": "svg",
+          "cls": "",
+          "id": "theme-sun",
+          "left": 599.9,
+          "right": 619.9,
+          "pos": "static"
+        },
+        {
+          "tag": "circle",
+          "cls": "",
+          "id": "",
+          "left": 606.6,
+          "right": 613.2,
+          "pos": "static"
+        },
+        {
+          "tag": "path",
+          "cls": "",
+          "id": "",
+          "left": 600.7,
+          "right": 619.1,
+          "pos": "static"
+        }
+      ],
+      "culpritCount": 5,
+      "version": "v9",
+      "width": 622,
+      "theme": "dark"
+    },
+    {
+      "innerWidth": 640,
+      "clientWidth": 625,
+      "scrollWidth": 633,
+      "excessVsClient": 8,
+      "maxScrollX": 0,
+      "culprits": [
+        {
+          "tag": "NAV",
+          "cls": "",
+          "id": "",
+          "left": 190.7,
+          "right": 632.7,
+          "pos": "static"
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "theme",
+          "id": "theme-btn",
+          "left": 588.7,
+          "right": 632.7,
+          "pos": "static"
+        }
+      ],
+      "culpritCount": 2,
+      "version": "v9",
+      "width": 640,
+      "theme": "dark"
+    },
+    {
+      "innerWidth": 700,
+      "clientWidth": 685,
+      "scrollWidth": 685,
+      "excessVsClient": 0,
+      "maxScrollX": 0,
+      "culprits": [],
+      "culpritCount": 0,
+      "version": "v9",
+      "width": 700,
+      "theme": "dark"
+    }
+  ],
+  "form": {
+    "mailto": "mailto:?subject=Solicita%C3%A7%C3%A3o%20de%20demonstra%C3%A7%C3%A3o%20%E2%80%94%20Birth%20Hub%20360%C2%B0&body=Solicita%C3%A7%C3%A3o%20de%20demonstra%C3%A7%C3%A3o%20%E2%80%94%20Birth%20Hub%20360%C2%B0%0A%0ANome%3A%20Teste%20Silas%0AE-mail%20corporativo%3A%20silas%40teste.local%0AEmpresa%3A%20Empresa%20Teste%0AWhatsApp%3A%20(11)%2099999-9999%0A%0AFormul%C3%A1rio%20demonstrativo%20%E2%80%94%20canal%20oficial%20de%20contato%20pendente.%20Nenhum%20envio%20externo.",
+    "status": "Abrindo seu aplicativo de e-mail com a solicitação pronta…",
+    "invalid": [],
+    "mailtoOk": true
+  },
+  "mobileMenu2": {
+    "hash": "#simulator",
+    "menuStillOpen": false,
+    "simTop": 9.9,
+    "simInView": true
+  },
+  "consoleErrors": []
+}

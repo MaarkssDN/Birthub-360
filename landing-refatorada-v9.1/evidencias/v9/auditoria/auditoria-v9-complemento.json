@@ -1,0 +1,24 @@
+{
+  "v8Dojo": {
+    "probe": {
+      "elementAtPoint": "DIV.dojo-visual#dojo-widget",
+      "beforePointerEvents": "auto"
+    },
+    "realMouseClickChangedFeedback": false,
+    "ariaPressed": "false"
+  },
+  "v9FormInvalid": {
+    "status": "Corrija os campos destacados acima e envie novamente.",
+    "mailtoDataset": null,
+    "invalidFields": [
+      "demo-nome",
+      "demo-email",
+      "demo-empresa"
+    ],
+    "errorTexts": [
+      "Informe seu nome.",
+      "Informe um endereço de e-mail válido, com @ e domínio.",
+      "Informe o nome da empresa."
+    ]
+  }
+}

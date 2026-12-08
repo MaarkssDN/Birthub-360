@@ -1,0 +1,1349 @@
+{
+  "header": [
+    {
+      "theme": "light",
+      "vw": 1440,
+      "scrollW": 1440,
+      "hOverflow": false,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 76,
+        "right": 1440,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 64.8,
+        "y": 14.5,
+        "w": 214.97,
+        "h": 46,
+        "right": 279.77,
+        "bottom": 60.5
+      },
+      "symbol": {
+        "x": 64.8,
+        "y": 14.5,
+        "w": 46,
+        "h": 46,
+        "right": 110.8,
+        "bottom": 60.5,
+        "display": "block",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 124.8,
+        "y": 24.91,
+        "w": 154.97,
+        "h": 25.19,
+        "right": 279.77,
+        "bottom": 50.09,
+        "display": "block",
+        "fontSize": "21px",
+        "color": "rgb(51, 64, 106)",
+        "contrastVsBg": 9.39,
+        "bColor": "rgb(184, 17, 96)",
+        "bContrastVsBg": 5.95,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 933.22,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 1375.2,
+        "bottom": 59.5
+      },
+      "brandNavGap": 653.45,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#F4F7FB",
+        "text": "#33406A"
+      },
+      "scenario": "1440-light"
+    },
+    {
+      "theme": "light",
+      "vw": 1024,
+      "scrollW": 1024,
+      "hOverflow": false,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 1024,
+        "h": 76,
+        "right": 1024,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 46.08,
+        "y": 14.5,
+        "w": 214.97,
+        "h": 46,
+        "right": 261.05,
+        "bottom": 60.5
+      },
+      "symbol": {
+        "x": 46.08,
+        "y": 14.5,
+        "w": 46,
+        "h": 46,
+        "right": 92.08,
+        "bottom": 60.5,
+        "display": "block",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 106.08,
+        "y": 24.91,
+        "w": 154.97,
+        "h": 25.19,
+        "right": 261.05,
+        "bottom": 50.09,
+        "display": "block",
+        "fontSize": "21px",
+        "color": "rgb(51, 64, 106)",
+        "contrastVsBg": 9.39,
+        "bColor": "rgb(184, 17, 96)",
+        "bContrastVsBg": 5.95,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 535.94,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 977.92,
+        "bottom": 59.5
+      },
+      "brandNavGap": 274.89,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#F4F7FB",
+        "text": "#33406A"
+      },
+      "scenario": "1024-light"
+    },
+    {
+      "theme": "light",
+      "vw": 768,
+      "scrollW": 768,
+      "hOverflow": false,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 768,
+        "h": 76,
+        "right": 768,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 34.55,
+        "y": 14.5,
+        "w": 214.97,
+        "h": 46,
+        "right": 249.52,
+        "bottom": 60.5
+      },
+      "symbol": {
+        "x": 34.55,
+        "y": 14.5,
+        "w": 46,
+        "h": 46,
+        "right": 80.55,
+        "bottom": 60.5,
+        "display": "block",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 94.55,
+        "y": 24.91,
+        "w": 154.97,
+        "h": 25.19,
+        "right": 249.52,
+        "bottom": 50.09,
+        "display": "block",
+        "fontSize": "21px",
+        "color": "rgb(51, 64, 106)",
+        "contrastVsBg": 9.39,
+        "bColor": "rgb(184, 17, 96)",
+        "bContrastVsBg": 5.95,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 291.47,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 733.45,
+        "bottom": 59.5
+      },
+      "brandNavGap": 41.95,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#F4F7FB",
+        "text": "#33406A"
+      },
+      "scenario": "768-light"
+    },
+    {
+      "theme": "light",
+      "vw": 700,
+      "scrollW": 700,
+      "hOverflow": false,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 700,
+        "h": 76,
+        "right": 700,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 31.5,
+        "y": 15.5,
+        "w": 160.08,
+        "h": 44,
+        "right": 191.58,
+        "bottom": 59.5
+      },
+      "symbol": {
+        "x": 31.5,
+        "y": 21.5,
+        "w": 32,
+        "h": 32,
+        "right": 63.5,
+        "bottom": 53.5,
+        "display": "block",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 73.5,
+        "y": 27.91,
+        "w": 118.08,
+        "h": 19.19,
+        "right": 191.58,
+        "bottom": 47.09,
+        "display": "block",
+        "fontSize": "16px",
+        "color": "rgb(51, 64, 106)",
+        "contrastVsBg": 9.39,
+        "bColor": "rgb(184, 17, 96)",
+        "bContrastVsBg": 5.95,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 226.52,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 668.5,
+        "bottom": 59.5
+      },
+      "brandNavGap": 34.94,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#F4F7FB",
+        "text": "#33406A"
+      },
+      "scenario": "700-light"
+    },
+    {
+      "theme": "light",
+      "vw": 640,
+      "scrollW": 640,
+      "hOverflow": false,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 640,
+        "h": 76,
+        "right": 640,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 28.8,
+        "y": 15.5,
+        "w": 160.08,
+        "h": 44,
+        "right": 188.88,
+        "bottom": 59.5
+      },
+      "symbol": {
+        "x": 28.8,
+        "y": 21.5,
+        "w": 32,
+        "h": 32,
+        "right": 60.8,
+        "bottom": 53.5,
+        "display": "block",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 70.8,
+        "y": 27.91,
+        "w": 118.08,
+        "h": 19.19,
+        "right": 188.88,
+        "bottom": 47.09,
+        "display": "block",
+        "fontSize": "16px",
+        "color": "rgb(51, 64, 106)",
+        "contrastVsBg": 9.39,
+        "bColor": "rgb(184, 17, 96)",
+        "bContrastVsBg": 5.95,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 188.88,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 630.86,
+        "bottom": 59.5
+      },
+      "brandNavGap": 0,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#F4F7FB",
+        "text": "#33406A"
+      },
+      "scenario": "640-light"
+    },
+    {
+      "theme": "light",
+      "vw": 622,
+      "scrollW": 630,
+      "hOverflow": true,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 622,
+        "h": 76,
+        "right": 622,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 27.98,
+        "y": 15.5,
+        "w": 160.08,
+        "h": 44,
+        "right": 188.06,
+        "bottom": 59.5
+      },
+      "symbol": {
+        "x": 27.98,
+        "y": 21.5,
+        "w": 32,
+        "h": 32,
+        "right": 59.98,
+        "bottom": 53.5,
+        "display": "block",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 69.98,
+        "y": 27.91,
+        "w": 118.08,
+        "h": 19.19,
+        "right": 188.06,
+        "bottom": 47.09,
+        "display": "block",
+        "fontSize": "16px",
+        "color": "rgb(51, 64, 106)",
+        "contrastVsBg": 9.39,
+        "bColor": "rgb(184, 17, 96)",
+        "bContrastVsBg": 5.95,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 188.06,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 630.05,
+        "bottom": 59.5
+      },
+      "brandNavGap": 0,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#F4F7FB",
+        "text": "#33406A"
+      },
+      "scenario": "622-light"
+    },
+    {
+      "theme": "light",
+      "vw": 601,
+      "scrollW": 629,
+      "hOverflow": true,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 601,
+        "h": 76,
+        "right": 601,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 27.03,
+        "y": 15.5,
+        "w": 160.08,
+        "h": 44,
+        "right": 187.11,
+        "bottom": 59.5
+      },
+      "symbol": {
+        "x": 27.03,
+        "y": 21.5,
+        "w": 32,
+        "h": 32,
+        "right": 59.03,
+        "bottom": 53.5,
+        "display": "block",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 69.03,
+        "y": 27.91,
+        "w": 118.08,
+        "h": 19.19,
+        "right": 187.11,
+        "bottom": 47.09,
+        "display": "block",
+        "fontSize": "16px",
+        "color": "rgb(51, 64, 106)",
+        "contrastVsBg": 9.39,
+        "bColor": "rgb(184, 17, 96)",
+        "bContrastVsBg": 5.95,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 187.11,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 629.09,
+        "bottom": 59.5
+      },
+      "brandNavGap": 0,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#F4F7FB",
+        "text": "#33406A"
+      },
+      "scenario": "601-light"
+    },
+    {
+      "theme": "light",
+      "vw": 390,
+      "scrollW": 390,
+      "hOverflow": false,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 62,
+        "right": 390,
+        "bottom": 62
+      },
+      "headerH": 62,
+      "brand": {
+        "x": 18,
+        "y": 8.5,
+        "w": 156.08,
+        "h": 44,
+        "right": 174.08,
+        "bottom": 52.5
+      },
+      "symbol": {
+        "x": 18,
+        "y": 15.5,
+        "w": 30,
+        "h": 30,
+        "right": 48,
+        "bottom": 45.5,
+        "display": "block",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 56,
+        "y": 20.91,
+        "w": 118.08,
+        "h": 19.19,
+        "right": 174.08,
+        "bottom": 40.09,
+        "display": "block",
+        "fontSize": "16px",
+        "color": "rgb(51, 64, 106)",
+        "contrastVsBg": 9.39,
+        "bColor": "rgb(184, 17, 96)",
+        "bContrastVsBg": 5.95,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 229.66,
+        "y": 8.5,
+        "w": 142.34,
+        "h": 44,
+        "right": 372,
+        "bottom": 52.5
+      },
+      "brandNavGap": 55.58,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#F4F7FB",
+        "text": "#33406A"
+      },
+      "scenario": "390-light"
+    },
+    {
+      "theme": "dark",
+      "vw": 1440,
+      "scrollW": 1440,
+      "hOverflow": false,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 76,
+        "right": 1440,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 64.8,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 227.39,
+        "bottom": 59.5
+      },
+      "symbol": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 64.8,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 227.39,
+        "bottom": 59.5,
+        "display": "block",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "fontSize": "18px",
+        "color": "rgb(200, 208, 238)",
+        "contrastVsBg": 12.69,
+        "bColor": "rgb(255, 45, 155)",
+        "bContrastVsBg": 5.65,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 933.22,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 1375.2,
+        "bottom": 59.5
+      },
+      "brandNavGap": 705.83,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#0D0D0D",
+        "text": "#C8D0EE"
+      },
+      "scenario": "1440-dark"
+    },
+    {
+      "theme": "dark",
+      "vw": 1024,
+      "scrollW": 1024,
+      "hOverflow": false,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 1024,
+        "h": 76,
+        "right": 1024,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 46.08,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 208.67,
+        "bottom": 59.5
+      },
+      "symbol": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 46.08,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 208.67,
+        "bottom": 59.5,
+        "display": "block",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "fontSize": "18px",
+        "color": "rgb(200, 208, 238)",
+        "contrastVsBg": 12.69,
+        "bColor": "rgb(255, 45, 155)",
+        "bContrastVsBg": 5.65,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 535.94,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 977.92,
+        "bottom": 59.5
+      },
+      "brandNavGap": 327.27,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#0D0D0D",
+        "text": "#C8D0EE"
+      },
+      "scenario": "1024-dark"
+    },
+    {
+      "theme": "dark",
+      "vw": 768,
+      "scrollW": 768,
+      "hOverflow": false,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 768,
+        "h": 76,
+        "right": 768,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 34.55,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 197.14,
+        "bottom": 59.5
+      },
+      "symbol": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 34.55,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 197.14,
+        "bottom": 59.5,
+        "display": "block",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "fontSize": "18px",
+        "color": "rgb(200, 208, 238)",
+        "contrastVsBg": 12.69,
+        "bColor": "rgb(255, 45, 155)",
+        "bContrastVsBg": 5.65,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 291.47,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 733.45,
+        "bottom": 59.5
+      },
+      "brandNavGap": 94.33,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#0D0D0D",
+        "text": "#C8D0EE"
+      },
+      "scenario": "768-dark"
+    },
+    {
+      "theme": "dark",
+      "vw": 700,
+      "scrollW": 700,
+      "hOverflow": false,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 700,
+        "h": 76,
+        "right": 700,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 31.5,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 194.09,
+        "bottom": 59.5
+      },
+      "symbol": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 31.5,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 194.09,
+        "bottom": 59.5,
+        "display": "block",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "fontSize": "18px",
+        "color": "rgb(200, 208, 238)",
+        "contrastVsBg": 12.69,
+        "bColor": "rgb(255, 45, 155)",
+        "bContrastVsBg": 5.65,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 226.52,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 668.5,
+        "bottom": 59.5
+      },
+      "brandNavGap": 32.42,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#0D0D0D",
+        "text": "#C8D0EE"
+      },
+      "scenario": "700-dark"
+    },
+    {
+      "theme": "dark",
+      "vw": 640,
+      "scrollW": 640,
+      "hOverflow": false,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 640,
+        "h": 76,
+        "right": 640,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 28.8,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 191.39,
+        "bottom": 59.5
+      },
+      "symbol": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 28.8,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 191.39,
+        "bottom": 59.5,
+        "display": "block",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "fontSize": "18px",
+        "color": "rgb(200, 208, 238)",
+        "contrastVsBg": 12.69,
+        "bColor": "rgb(255, 45, 155)",
+        "bContrastVsBg": 5.65,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 191.39,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 633.38,
+        "bottom": 59.5
+      },
+      "brandNavGap": 0,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#0D0D0D",
+        "text": "#C8D0EE"
+      },
+      "scenario": "640-dark"
+    },
+    {
+      "theme": "dark",
+      "vw": 622,
+      "scrollW": 633,
+      "hOverflow": true,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 622,
+        "h": 76,
+        "right": 622,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 27.98,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 190.58,
+        "bottom": 59.5
+      },
+      "symbol": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 27.98,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 190.58,
+        "bottom": 59.5,
+        "display": "block",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "fontSize": "18px",
+        "color": "rgb(200, 208, 238)",
+        "contrastVsBg": 12.69,
+        "bColor": "rgb(255, 45, 155)",
+        "bContrastVsBg": 5.65,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 190.58,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 632.56,
+        "bottom": 59.5
+      },
+      "brandNavGap": 0,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#0D0D0D",
+        "text": "#C8D0EE"
+      },
+      "scenario": "622-dark"
+    },
+    {
+      "theme": "dark",
+      "vw": 601,
+      "scrollW": 632,
+      "hOverflow": true,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 601,
+        "h": 76,
+        "right": 601,
+        "bottom": 76
+      },
+      "headerH": 76,
+      "brand": {
+        "x": 27.03,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 189.63,
+        "bottom": 59.5
+      },
+      "symbol": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 27.03,
+        "y": 15.5,
+        "w": 162.59,
+        "h": 44,
+        "right": 189.63,
+        "bottom": 59.5,
+        "display": "block",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "fontSize": "18px",
+        "color": "rgb(200, 208, 238)",
+        "contrastVsBg": 12.69,
+        "bColor": "rgb(255, 45, 155)",
+        "bContrastVsBg": 5.65,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 189.63,
+        "y": 15.5,
+        "w": 441.98,
+        "h": 44,
+        "right": 631.61,
+        "bottom": 59.5
+      },
+      "brandNavGap": 0,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#0D0D0D",
+        "text": "#C8D0EE"
+      },
+      "scenario": "601-dark"
+    },
+    {
+      "theme": "dark",
+      "vw": 390,
+      "scrollW": 390,
+      "hOverflow": false,
+      "header": {
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 62,
+        "right": 390,
+        "bottom": 62
+      },
+      "headerH": 62,
+      "brand": {
+        "x": 18,
+        "y": 8.5,
+        "w": 156.08,
+        "h": 44,
+        "right": 174.08,
+        "bottom": 52.5
+      },
+      "symbol": {
+        "x": 18,
+        "y": 15.5,
+        "w": 30,
+        "h": 30,
+        "right": 48,
+        "bottom": 45.5,
+        "display": "block",
+        "naturalW": 256
+      },
+      "logo": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "right": 0,
+        "bottom": 0,
+        "display": "none",
+        "naturalW": 946
+      },
+      "name": {
+        "x": 56,
+        "y": 20.91,
+        "w": 118.08,
+        "h": 19.19,
+        "right": 174.08,
+        "bottom": 40.09,
+        "display": "block",
+        "fontSize": "16px",
+        "color": "rgb(200, 208, 238)",
+        "contrastVsBg": 12.69,
+        "bColor": "rgb(255, 45, 155)",
+        "bContrastVsBg": 5.65,
+        "singleLine": true
+      },
+      "nav": {
+        "x": 229.66,
+        "y": 8.5,
+        "w": 142.34,
+        "h": 44,
+        "right": 372,
+        "bottom": 52.5
+      },
+      "brandNavGap": 55.58,
+      "brandFitsHeaderVertically": true,
+      "brandAriaLabel": "Birth Hub 360° — início",
+      "brandTitleAttr": null,
+      "brandChildrenWithTitleOrAria": [],
+      "brandAriaLabelCount": 1,
+      "cssVars": {
+        "bg": "#0D0D0D",
+        "text": "#C8D0EE"
+      },
+      "scenario": "390-dark"
+    }
+  ],
+  "dojo": {
+    "before": {
+      "pressed": [
+        {
+          "key": "investigar",
+          "pressed": "false"
+        },
+        {
+          "key": "desconto",
+          "pressed": "false"
+        },
+        {
+          "key": "valor",
+          "pressed": "false"
+        }
+      ],
+      "feedback": "Escolha uma resposta acima. O feedback aparece aqui, com dimensões rotuladas e valores fictícios de demonstração.",
+      "dims": [],
+      "beforePointerEvents": "none"
+    },
+    "click1": {
+      "x": 1089,
+      "y": 333,
+      "hitIsButton": true,
+      "hit": "dojo-opt# <BUTTON>"
+    },
+    "after1": {
+      "pressed": [
+        {
+          "key": "investigar",
+          "pressed": "true"
+        },
+        {
+          "key": "desconto",
+          "pressed": "false"
+        },
+        {
+          "key": "valor",
+          "pressed": "false"
+        }
+      ],
+      "feedback": "Boa escolha demonstrativa: investiga antes de conceder; mantém a margem e descobre o critério real por trás do preço.Clareza82/100Escuta91/100Argumentação78/100Timing85/100VALORES FICTÍCIOS DE DEMONSTRAÇÃO · NÃO É AVALIAÇÃO REAL DE DESEMPENHO",
+      "dims": [
+        "Clareza82/100",
+        "Escuta91/100",
+        "Argumentação78/100",
+        "Timing85/100"
+      ],
+      "beforePointerEvents": "none"
+    },
+    "click2": {
+      "x": 1089,
+      "y": 415,
+      "hitIsButton": true,
+      "hit": "dojo-opt# <BUTTON>"
+    },
+    "after2": {
+      "pressed": [
+        {
+          "key": "investigar",
+          "pressed": "false"
+        },
+        {
+          "key": "desconto",
+          "pressed": "true"
+        },
+        {
+          "key": "valor",
+          "pressed": "false"
+        }
+      ],
+      "feedback": "Resposta demonstrativa fraca: concede margem sem entender a objeção e cria urgência artificial — o cliente aprende que basta pressionar.Clareza64/100Escuta42/100Argumentação55/100Timing38/100VALORES FICTÍCIOS DE DEMONSTRAÇÃO · NÃO É AVALIAÇÃO REAL DE DESEMPENHO",
+      "dims": [
+        "Clareza64/100",
+        "Escuta42/100",
+        "Argumentação55/100",
+        "Timing38/100"
+      ],
+      "beforePointerEvents": "none"
+    },
+    "click3": {
+      "x": 1089,
+      "y": 497,
+      "hitIsButton": true,
+      "hit": "dojo-opt# <BUTTON>"
+    },
+    "after3": {
+      "pressed": [
+        {
+          "key": "investigar",
+          "pressed": "false"
+        },
+        {
+          "key": "desconto",
+          "pressed": "false"
+        },
+        {
+          "key": "valor",
+          "pressed": "true"
+        }
+      ],
+      "feedback": "Boa escolha demonstrativa: ancora no valor e convida o cliente a quantificar o retorno neste trimestre, em vez de discutir preço no vazio.Clareza88/100Escuta76/100Argumentação90/100Timing81/100VALORES FICTÍCIOS DE DEMONSTRAÇÃO · NÃO É AVALIAÇÃO REAL DE DESEMPENHO",
+      "dims": [
+        "Clareza88/100",
+        "Escuta76/100",
+        "Argumentação90/100",
+        "Timing81/100"
+      ],
+      "beforePointerEvents": "none"
+    }
+  },
+  "consoleErrors": [],
+  "exceptions": []
+}

@@ -1,0 +1,126 @@
+=== DIFF v9 -> v9.1 (index.html) ===
+--- Birth-Hub-360-Landing-v9/index.html	2026-12-07 01:43:43.699461344 +0000
++++ Birth-Hub-360-Landing-v9.1/index.html	2026-12-07 15:02:38.175082496 +0000
+@@ -72,6 +72,18 @@
+ .brand .brand-symbol{display:none} /* v9: no desktop o símbolo dá lugar à assinatura horizontal */
+ .brand .brand-logo{display:block;height:44px;width:auto} /* v9: assinatura horizontal maior no desktop (946:256 ≈ 3,7:1) */
+ .brand .brand-name{display:none} /* v9: o nome já está desenhado na assinatura horizontal */
++@media(min-width:600px){
++  /* v9.1: no claro (tema padrão) o desktop volta à composição da v8 — símbolo + nome legível — e a assinatura horizontal fica só para o escuro. Faixa 600–767 px: a largura não comporta a marca ampliada junto com a navegação (442 px), então usa-se a composição compacta (símbolo 32 px, nome 16 px, gap 10 px). */
++  html[data-theme="light"] .brand{font-size:16px;gap:10px}
++  html[data-theme="light"] .brand .brand-symbol{display:block;width:32px;height:32px}
++  html[data-theme="light"] .brand .brand-logo{display:none}
++  html[data-theme="light"] .brand .brand-name{display:inline;white-space:nowrap} /* v9.1: o nome nunca quebra de linha — sem nowrap o flex espremia a marca nas larguras intermediárias e o nome partia em duas linhas */
++}
++@media(min-width:768px){
++  /* v9.1: a partir de 768 px cabe a marca ampliada em relação à v8 (símbolo 36→46 px, nome 18→21 px, gap 12→14 px), com folga para a navegação (≥42 px) e sem corte, sobreposição ou rolagem horizontal. A 700 px a marca ampliada encostaria na navegação (folga 0 px), por isso a faixa 600–767 px usa a composição compacta. */
++  html[data-theme="light"] .brand{font-size:21px;gap:14px}
++  html[data-theme="light"] .brand .brand-symbol{width:46px;height:46px}
++}
+ .brand b{color:var(--pink);font-weight:800}
+ html[data-theme="light"] .brand b{color:#B81160}
+ header nav{display:flex;align-items:center;gap:14px}
+@@ -233,7 +245,7 @@
+ .dojo-item b{display:block;font:700 15px/1.3 Sora,sans-serif;color:var(--strong);margin-bottom:4px}
+ .dojo-item p{margin:0;font-size:13.5px;line-height:1.55;color:var(--muted)}
+ .dojo-visual{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:30px;position:relative;overflow:hidden}
+-.dojo-visual::before{content:"";position:absolute;inset:0;background:radial-gradient(400px 300px at 80% 0%,rgba(139,125,255,.12),transparent 60%)}
++.dojo-visual::before{content:"";position:absolute;inset:0;background:radial-gradient(400px 300px at 80% 0%,rgba(139,125,255,.12),transparent 60%);pointer-events:none} /* v9.1: o ::before cobria o widget e interceptava cliques reais; só ele perde eventos de ponteiro */
+ .roles-sec{max-width:1440px;margin:0 auto;padding:30px 4.5% 80px}
+ .roles-h{margin:0 0 40px;font:800 clamp(30px,3.6vw,48px)/1.05 Sora,sans-serif;letter-spacing:-.035em;color:var(--acc-iris);text-align:center} /* v8: Papéis h2 rosa → íris */
+ .roles-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+
+=== DIFF v9 -> v9.1 (README.md) ===
+--- Birth-Hub-360-Landing-v9/README.md	2026-12-07 01:41:07.499926530 +0000
++++ Birth-Hub-360-Landing-v9.1/README.md	2026-12-07 15:04:13.764082118 +0000
+@@ -1,10 +1,10 @@
+-# Birth Hub 360° — Landing Page v8 (só os dois ajustes do briefing)
++# Birth Hub 360° — Landing Page v9.1 (só os dois ajustes da v9.1)
+ 
+ Proposta externa e independente de evolução da landing do Birth Hub 360°,
+-construída sobre a v7 (ondas 1–5 + auditoria do Silas). **O repositório
+-oficial não foi alterado** — `PRODUCT.md` e `DESIGN.md` proíbem alterar
+-Landing/Login oficiais; adotar esta build é decisão do Marcelo como
+-sponsor.
++construída sobre a v7 (ondas 1–5 + auditoria do Silas) e evoluída até a
++v9.1. **O repositório oficial não foi alterado** — `PRODUCT.md` e
++`DESIGN.md` proíbem alterar Landing/Login oficiais; adotar esta build é
++decisão do Marcelo como sponsor.
+ 
+ Fonte oficial: repositório [`MaarkssDN/Birthub-360`](https://github.com/MaarkssDN/Birthub-360)
+ (commit `1aaebb8`, `landing/src/App.tsx` + `landing/src/n1.css`).
+@@ -18,6 +18,70 @@
+ > código oficial ao pé da letra. Nada foi inferido a partir de um arquivo
+ > inexistente.
+ 
++## O que mudou da v9 (v9.1 — só os dois ajustes)
++
++Base: cópia integral da v9. Nenhuma outra alteração foi feita — headline,
++matriz de tons, CTA, formulário mailto, simulador, sandbox e vídeo de 10 s
++estão intactos, e o formulário NÃO foi conectado a nenhum
++destinatário/endpoint. O vídeo de 45–60 s NÃO foi produzido (só o
++storyboard, como na v9).
++
++### Ajuste 1 — Cabeçalho: marca legível no claro (só CSS)
++
++A assinatura horizontal da v9 é ilegível no tema claro (letras brancas
++sobre `#F4F7FB`, 1,02–3,20:1). No desktop em tema **claro** a v9.1 volta
++à composição da v8 — símbolo + nome em texto — ampliada em relação à v8
++e com a assinatura horizontal oculta; no desktop em tema **escuro** a
++assinatura horizontal oficial da v9 (~163×44 px) é mantida; no celular
++(≤599 px) a composição compacta (símbolo 30 px + nome) segue igual nos
++dois temas. Troca só por CSS (`html[data-theme]` + breakpoint); os SVGs
++oficiais em `assets/brand/` não foram editados; o nome acessível do link
++continua único (`aria-label="Birth Hub 360° — início"`, sem `title` nem
++texto acessível duplicado).
++
++- **≥768 px, claro:** símbolo 46 px, nome 21 px, gap 14 px (v8: 36 px /
++  18 px / 12 px). Marca total 214,97 px de largura; folga até a navegação
++  de 41,95 px a 768 px e 653,45 px a 1440 px.
++- **600–767 px, claro:** composição compacta — símbolo 32 px, nome
++  16 px, gap 10 px. A largura não comporta a marca ampliada junto com a
++  navegação (442 px) nessa faixa. Nome com `white-space:nowrap`, em uma
++  só linha em todas as larguras.
++- **Contraste do nome no claro:** `var(--text)` `#33406A` sobre `#F4F7FB`
++  = **9,39:1**; o `360°` em negrito (`#B81160`) = **5,95:1** — ambos ≥4,5:1
++  (WCAG 2.2 AA).
++
++### Ajuste 2 — Dojo: clique real volta a funcionar (uma linha)
++
++O `.dojo-visual::before` (gradiente decorativo) cobria o widget inteiro
++e interceptava os cliques — só o clique via código funcionava. A v9.1
++aplica `pointer-events:none` **exclusivamente** a `.dojo-visual::before`.
++Nenhuma outra regra do Dojo e nenhum JS foram alterados; botões, textos
++de resposta, pontuações e dados simulados estão intactos.
++
++### Verificação feita nesta entrega (v9.1)
++
++Ver `evidencias/v9.1/execucao/RELATORIO-EXECUCAO.md` (diff linha a linha,
++medidas e capturas) e `resultados-v91.json` (dados brutos).
++
++- Cabeçalho medido no Chromium headless em 1440 / 1024 / 768 / 700 /
++  640 / 622 / 601 px × claro/escuro e 390 px × claro/escuro: sem corte,
++  sem sobreposição e sem rolagem horizontal de 640 px a 1440 px nos dois
++  temas; nome em uma só linha e dentro do cabeçalho em todos os cenários;
++  zero erros de console e zero exceções.
++- **Ressalva medida (pré-existente na v9):** a 601–622 px há rolagem
++  horizontal de 8–31 px nos DOIS temas — a navegação (442 px) + marca +
++  padding já excedem a largura. A v9.1 no claro (scrollW 629–630) fica
++  ligeiramente abaixo da v9 no escuro (scrollW 632–633) nas mesmas
++  larguras; nenhuma largura que cabia na v9 deixou de caber.
++- Dojo testado com **clique real de mouse via CDP**
++  (`Input.dispatchMouseEvent`, nunca `.click()`): `investigar` →
++  `aria-pressed=true`, feedback "Boa escolha demonstrativa: investiga
++  antes de conceder…" e dimensões 82/91/78/85; `desconto` → anterior
++  volta a `false`, feedback "Resposta demonstrativa fraca…" e 64/42/55/38;
++  `valor` → 88/76/90/81. `elementFromPoint` no centro de cada botão
++  retorna o próprio botão; `::before` com `pointer-events:none`
++  confirmado por `getComputedStyle`.
++
+ ## O que mudou da v7 (v8 — só os dois ajustes)
+ 
+ Base: cópia integral da v7. Nenhuma outra alteração foi feita.
+
+=== Arquivos novos em evidencias/v9.1/ ===
+54
+65

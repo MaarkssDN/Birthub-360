@@ -1,0 +1,737 @@
+[
+  {
+    "name": "h1 único",
+    "pass": true,
+    "evidence": "h1=1"
+  },
+  {
+    "name": "h2 = 15",
+    "pass": true,
+    "evidence": "h2=15"
+  },
+  {
+    "name": "h3 = 9",
+    "pass": true,
+    "evidence": "h3=9"
+  },
+  {
+    "name": "nenhum título de seção em div",
+    "pass": true,
+    "evidence": "div-títulos=0"
+  },
+  {
+    "name": "sem IDs duplicados",
+    "pass": true,
+    "evidence": "[]"
+  },
+  {
+    "name": "landmarks header/main/footer + skip link",
+    "pass": true,
+    "evidence": "{\"h\":1,\"m\":1,\"f\":1,\"skip\":true}"
+  },
+  {
+    "name": "tema padrão light",
+    "pass": true,
+    "evidence": "light"
+  },
+  {
+    "name": "meta theme-color light",
+    "pass": true,
+    "evidence": "#F4F7FB"
+  },
+  {
+    "name": "vídeo sem autoplay/loop, preload none, controles, poster",
+    "pass": true,
+    "evidence": "{\"autoplay\":false,\"loop\":false,\"preload\":\"none\",\"controls\":true,\"poster\":\"assets/video/enxame-poster.jpg\",\"readyState\":0}"
+  },
+  {
+    "name": "feed renomeado, sem AGORA",
+    "pass": true,
+    "evidence": "ATIVIDADE DEMONSTRATIVA / true AGORA=0"
+  },
+  {
+    "name": "contraste claro .dor-h",
+    "pass": true,
+    "evidence": "5.95:1 vs 3:1 — rgb(184, 17, 96) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .agents-h",
+    "pass": true,
+    "evidence": "7.76:1 vs 3:1 — rgb(70, 56, 184) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .gov-h",
+    "pass": true,
+    "evidence": "7.32:1 vs 3:1 — rgb(110, 75, 0) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .dojo-h",
+    "pass": true,
+    "evidence": "6.07:1 vs 3:1 — rgb(2, 100, 143) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .story-h",
+    "pass": true,
+    "evidence": "6.07:1 vs 3:1 — rgb(2, 100, 143) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .faq-sec h2",
+    "pass": true,
+    "evidence": "6.07:1 vs 3:1 — rgb(2, 100, 143) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .sim-h",
+    "pass": true,
+    "evidence": "7.32:1 vs 3:1 — rgb(110, 75, 0) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .player-h",
+    "pass": true,
+    "evidence": "6.07:1 vs 3:1 — rgb(2, 100, 143) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .lead",
+    "pass": true,
+    "evidence": "9.39:1 vs 4.5:1 — rgb(51, 64, 106) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .stat .c",
+    "pass": true,
+    "evidence": "6.52:1 vs 3:1 — rgb(2, 100, 143) sobre rgb(255,255,255)"
+  },
+  {
+    "name": "contraste claro .stat .p",
+    "pass": true,
+    "evidence": "6.39:1 vs 3:1 — rgb(184, 17, 96) sobre rgb(255,255,255)"
+  },
+  {
+    "name": "contraste claro .stat .g",
+    "pass": true,
+    "evidence": "7.87:1 vs 3:1 — rgb(110, 75, 0) sobre rgb(255,255,255)"
+  },
+  {
+    "name": "contraste claro .stat .i",
+    "pass": true,
+    "evidence": "8.34:1 vs 3:1 — rgb(70, 56, 184) sobre rgb(255,255,255)"
+  },
+  {
+    "name": "contraste claro .who.sc",
+    "pass": true,
+    "evidence": "6.52:1 vs 4.5:1 — rgb(2, 100, 143) sobre rgb(255,255,255)"
+  },
+  {
+    "name": "contraste claro .principle.p-cyan h2",
+    "pass": true,
+    "evidence": "6.07:1 vs 3:1 — rgb(2, 100, 143) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .principle.p-gold h2",
+    "pass": true,
+    "evidence": "7.32:1 vs 3:1 — rgb(110, 75, 0) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .principle.p-iris h2",
+    "pass": true,
+    "evidence": "7.76:1 vs 3:1 — rgb(70, 56, 184) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .closing h2",
+    "pass": true,
+    "evidence": "5.95:1 vs 3:1 — rgb(184, 17, 96) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .summary-main strong",
+    "pass": true,
+    "evidence": "6.07:1 vs 3:1 — rgb(2, 100, 143) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .demo-note",
+    "pass": true,
+    "evidence": "6.19:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .sim-note",
+    "pass": true,
+    "evidence": "6.19:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .feed-badge",
+    "pass": true,
+    "evidence": "6.65:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(255,255,255)"
+  },
+  {
+    "name": "contraste claro .block-note",
+    "pass": true,
+    "evidence": "6.19:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .form-status",
+    "pass": true,
+    "evidence": "6.19:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .sim-formula",
+    "pass": true,
+    "evidence": "6.65:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(255,255,255)"
+  },
+  {
+    "name": "contraste claro .sim-note",
+    "pass": true,
+    "evidence": "6.19:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .gov-card p",
+    "pass": true,
+    "evidence": "6.65:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(255,255,255)"
+  },
+  {
+    "name": "contraste claro .dor-col li",
+    "pass": false,
+    "evidence": "1.77:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(239,68,68)"
+  },
+  {
+    "name": "contraste claro .faq-sec details p",
+    "pass": true,
+    "evidence": "6.65:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(255,255,255)"
+  },
+  {
+    "name": "contraste claro .ia small",
+    "pass": true,
+    "evidence": "8.24:1 vs 4.5:1 — rgb(166, 177, 216) sobre rgb(21,25,40)"
+  },
+  {
+    "name": "contraste claro .product-context",
+    "pass": true,
+    "evidence": "8.73:1 vs 4.5:1 — rgb(166, 177, 216) sobre rgb(16,19,30)"
+  },
+  {
+    "name": "contraste claro .scene-status",
+    "pass": true,
+    "evidence": "8.73:1 vs 4.5:1 — rgb(166, 177, 216) sobre rgb(16,19,30)"
+  },
+  {
+    "name": "contraste claro .timeline",
+    "pass": true,
+    "evidence": "8.73:1 vs 4.5:1 — rgb(166, 177, 216) sobre rgb(16,19,30)"
+  },
+  {
+    "name": "contraste claro .sandbox-status",
+    "pass": true,
+    "evidence": "8.73:1 vs 4.5:1 — rgb(166, 177, 216) sobre rgb(16,19,30)"
+  },
+  {
+    "name": "contraste claro .mod-panel dd",
+    "pass": false,
+    "evidence": "ausente"
+  },
+  {
+    "name": "contraste claro .agents-note",
+    "pass": true,
+    "evidence": "6.19:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .dojo-interp",
+    "pass": true,
+    "evidence": "10.09:1 vs 4.5:1 — rgb(51, 64, 106) sobre rgb(255,255,255)"
+  },
+  {
+    "name": "contraste claro .role-card p",
+    "pass": true,
+    "evidence": "6.65:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(255,255,255)"
+  },
+  {
+    "name": "contraste claro .story-col.bad .beat p",
+    "pass": false,
+    "evidence": "1.77:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(239,68,68)"
+  },
+  {
+    "name": "contraste claro .site-footer p",
+    "pass": true,
+    "evidence": "6.19:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .site-footer-meta",
+    "pass": true,
+    "evidence": "6.19:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .closing p",
+    "pass": true,
+    "evidence": "6.19:1 vs 4.5:1 — rgb(78, 91, 133) sobre rgb(244,247,251)"
+  },
+  {
+    "name": "contraste claro .opp p",
+    "pass": true,
+    "evidence": "12.09:1 vs 4.5:1 — rgb(200, 208, 238) sobre rgb(16,19,30)"
+  },
+  {
+    "name": "contraste claro .chips span",
+    "pass": true,
+    "evidence": "16.05:1 vs 4.5:1 — rgb(242, 245, 255) sobre rgb(21,25,40)"
+  },
+  {
+    "name": "contraste claro .stage-pill",
+    "pass": false,
+    "evidence": "1:1 vs 4.5:1 — rgb(0, 212, 255) sobre rgb(0,212,255)"
+  },
+  {
+    "name": "contraste claro .p-module-tag",
+    "pass": false,
+    "evidence": "1:1 vs 4.5:1 — rgb(0, 212, 255) sobre rgb(0,212,255)"
+  },
+  {
+    "name": "contraste claro .sim",
+    "pass": false,
+    "evidence": "1:1 vs 4.5:1 — rgb(255, 193, 7) sobre rgb(255,193,7)"
+  },
+  {
+    "name": "hero linha 1 palavra+tag centralizadas juntas",
+    "pass": true,
+    "evidence": "desvio=0px gap=16px"
+  },
+  {
+    "name": "hero linha 2 palavra+tag centralizadas juntas",
+    "pass": true,
+    "evidence": "desvio=0px gap=16px"
+  },
+  {
+    "name": "hero linha 3 palavra+tag centralizadas juntas",
+    "pass": true,
+    "evidence": "desvio=0px gap=16px"
+  },
+  {
+    "name": "--tick definido (claro)",
+    "pass": false,
+    "evidence": "rgba(30,45,110,.38)"
+  },
+  {
+    "name": "ticks com stroke visível",
+    "pass": true,
+    "evidence": "rgba(30, 45, 110, 0.38) box={\"w\":319.5,\"h\":319.5}"
+  },
+  {
+    "name": "11 módulos com código P01..M11",
+    "pass": true,
+    "evidence": "P01,P02,P03,P04,P05,P06,P07,P08,M09,M10,M11"
+  },
+  {
+    "name": "código na coluna de 64px e nome na coluna larga",
+    "pass": true,
+    "evidence": "ex: {\"code\":\"P01\",\"name\":\"Hub Comercial\",\"codeW\":64,\"nameX\":143,\"codeX\":65}"
+  },
+  {
+    "name": "explorador P05 abre painel completo",
+    "pass": false,
+    "evidence": "{\"hasFinalidade\":false,\"hasFuncs\":false,\"hasConn\":false,\"hasBenefit\":false,\"title\":\"\",\"open\":\"true\",\"closed\":true}"
+  },
+  {
+    "name": "explorador fecha ao clicar de novo",
+    "pass": true,
+    "evidence": "true"
+  },
+  {
+    "name": "resumo reflete aberto/fechado",
+    "pass": true,
+    "evidence": "{\"before\":\"Ver arquitetura\",\"afterClose\":\"Ver arquitetura\",\"afterOpen\":\"Ocultar arquitetura\"}"
+  },
+  {
+    "name": "sandbox troca p/ #1038 (ICP 88/100, Qualificação)",
+    "pass": true,
+    "evidence": "{\"title1038\":\"Oportunidade #1038\",\"stage1038\":\"ETAPA ATUAL · QUALIFICAÇÃO\",\"icp\":\"Conta Farol · ICP 88/100 · decisor mapeado, aguardando qualificação\",\"approveDisabled\":true,\"timelineAfterApprove\":4,\"statusText\":\"Ação aprovada por você — execução simulada registrada. Nenhum envio real foi feito.\",\"afterReset\":\"Oportunidade #1042\",\"resetEnabled\":true,\"timelineReset\":3,\"rejectStatus\":\"Recomendação rejeitada por você — registrada na linha do tempo. Nenhuma ação foi executada.\",\"rejectDisabled\":true,\"timelineReject\":4}"
+  },
+  {
+    "name": "sandbox aprovar desabilita botões e registra timeline",
+    "pass": true,
+    "evidence": "{\"title1038\":\"Oportunidade #1038\",\"stage1038\":\"ETAPA ATUAL · QUALIFICAÇÃO\",\"icp\":\"Conta Farol · ICP 88/100 · decisor mapeado, aguardando qualificação\",\"approveDisabled\":true,\"timelineAfterApprove\":4,\"statusText\":\"Ação aprovada por você — execução simulada registrada. Nenhum envio real foi feito.\",\"afterReset\":\"Oportunidade #1042\",\"resetEnabled\":true,\"timelineReset\":3,\"rejectStatus\":\"Recomendação rejeitada por você — registrada na linha do tempo. Nenhuma ação foi executada.\",\"rejectDisabled\":true,\"timelineReject\":4}"
+  },
+  {
+    "name": "sandbox reset restaura #1042 e reabilita",
+    "pass": true,
+    "evidence": "{\"title1038\":\"Oportunidade #1038\",\"stage1038\":\"ETAPA ATUAL · QUALIFICAÇÃO\",\"icp\":\"Conta Farol · ICP 88/100 · decisor mapeado, aguardando qualificação\",\"approveDisabled\":true,\"timelineAfterApprove\":4,\"statusText\":\"Ação aprovada por você — execução simulada registrada. Nenhum envio real foi feito.\",\"afterReset\":\"Oportunidade #1042\",\"resetEnabled\":true,\"timelineReset\":3,\"rejectStatus\":\"Recomendação rejeitada por você — registrada na linha do tempo. Nenhuma ação foi executada.\",\"rejectDisabled\":true,\"timelineReject\":4}"
+  },
+  {
+    "name": "sandbox rejeitar registra e desabilita",
+    "pass": true,
+    "evidence": "{\"title1038\":\"Oportunidade #1038\",\"stage1038\":\"ETAPA ATUAL · QUALIFICAÇÃO\",\"icp\":\"Conta Farol · ICP 88/100 · decisor mapeado, aguardando qualificação\",\"approveDisabled\":true,\"timelineAfterApprove\":4,\"statusText\":\"Ação aprovada por você — execução simulada registrada. Nenhum envio real foi feito.\",\"afterReset\":\"Oportunidade #1042\",\"resetEnabled\":true,\"timelineReset\":3,\"rejectStatus\":\"Recomendação rejeitada por você — registrada na linha do tempo. Nenhuma ação foi executada.\",\"rejectDisabled\":true,\"timelineReject\":4}"
+  },
+  {
+    "name": "aba Closer funciona",
+    "pass": true,
+    "evidence": "{\"closerVisible\":true,\"closerSelected\":\"true\",\"afterArrow\":\"tab-gestao\",\"gestaoVisible\":true,\"afterHome\":\"tab-sdr\",\"afterEnd\":\"tab-gestao\"}"
+  },
+  {
+    "name": "seta direita vai p/ Gestão",
+    "pass": true,
+    "evidence": "{\"closerVisible\":true,\"closerSelected\":\"true\",\"afterArrow\":\"tab-gestao\",\"gestaoVisible\":true,\"afterHome\":\"tab-sdr\",\"afterEnd\":\"tab-gestao\"}"
+  },
+  {
+    "name": "Home/End funcionam",
+    "pass": true,
+    "evidence": "{\"closerVisible\":true,\"closerSelected\":\"true\",\"afterArrow\":\"tab-gestao\",\"gestaoVisible\":true,\"afterHome\":\"tab-sdr\",\"afterEnd\":\"tab-gestao\"}"
+  },
+  {
+    "name": "dojo desconto mostra Escuta 42/100 e rótulo fictício",
+    "pass": true,
+    "evidence": "{\"descontoEscuta\":true,\"ficticio\":true,\"investigar\":true}"
+  },
+  {
+    "name": "dojo investigar mostra Clareza 82/100",
+    "pass": true,
+    "evidence": "{\"descontoEscuta\":true,\"ficticio\":true,\"investigar\":true}"
+  },
+  {
+    "name": "simulador padrão 156 h/mês · R$ 10.920",
+    "pass": true,
+    "evidence": "{\"defH\":\"156 h/mês\",\"defV\":\"R$ 10.920\",\"p30H\":\"312 h/mês\",\"p30V\":\"R$ 21.840\",\"p30c100V\":\"R$ 31.200\",\"backH\":\"156 h/mês\"}"
+  },
+  {
+    "name": "simulador 30 pessoas → 312 h/mês",
+    "pass": true,
+    "evidence": "{\"defH\":\"156 h/mês\",\"defV\":\"R$ 10.920\",\"p30H\":\"312 h/mês\",\"p30V\":\"R$ 21.840\",\"p30c100V\":\"R$ 31.200\",\"backH\":\"156 h/mês\"}"
+  },
+  {
+    "name": "simulador custo R$100 → R$ 31.200",
+    "pass": true,
+    "evidence": "{\"defH\":\"156 h/mês\",\"defV\":\"R$ 10.920\",\"p30H\":\"312 h/mês\",\"p30V\":\"R$ 21.840\",\"p30c100V\":\"R$ 31.200\",\"backH\":\"156 h/mês\"}"
+  },
+  {
+    "name": "FAQ abre e tem resposta",
+    "pass": true,
+    "evidence": "{\"open\":true,\"text\":174}"
+  },
+  {
+    "name": "form inválido mostra erros e foca primeiro campo",
+    "pass": true,
+    "evidence": "{\"errNome\":\"Informe seu nome.\",\"errEmail\":\"Informe um endereço de e-mail válido, com @ e domínio.\",\"inv\":\"true\",\"focus\":\"demo-nome\",\"status\":\"Corrija os campos destacados acima e envie novamente.\",\"mailto\":\"\"}"
+  },
+  {
+    "name": "form válido gera mailto com os dados reais",
+    "pass": true,
+    "evidence": "{\"mailto\":\"mailto:?subject=Solicita%C3%A7%C3%A3o%20de%20demonstra%C3%A7\",\"hasNome\":true,\"hasEmpresa\":true,\"status\":\"Abrindo seu aplicativo de e-mail com a solicitação pronta…\",\"noFakeSuccess\":true}"
+  },
+  {
+    "name": "form não finge sucesso",
+    "pass": true,
+    "evidence": "{\"mailto\":\"mailto:?subject=Solicita%C3%A7%C3%A3o%20de%20demonstra%C3%A7\",\"hasNome\":true,\"hasEmpresa\":true,\"status\":\"Abrindo seu aplicativo de e-mail com a solicitação pronta…\",\"noFakeSuccess\":true}"
+  },
+  {
+    "name": "vídeo reproduz (play explícito) e avança",
+    "pass": false,
+    "evidence": "{\"played\":\"erro:NotAllowedError\",\"advanced\":false,\"currentTime\":0,\"readyState\":0,\"duration\":null,\"videoW\":0,\"videoH\":0,\"transcriptOpen\":true,\"transcriptLen\":397}"
+  },
+  {
+    "name": "vídeo 10s 1536×576",
+    "pass": false,
+    "evidence": "{\"played\":\"erro:NotAllowedError\",\"advanced\":false,\"currentTime\":0,\"readyState\":0,\"duration\":null,\"videoW\":0,\"videoH\":0,\"transcriptOpen\":true,\"transcriptLen\":397}"
+  },
+  {
+    "name": "transcrição presente e abre",
+    "pass": true,
+    "evidence": "{\"played\":\"erro:NotAllowedError\",\"advanced\":false,\"currentTime\":0,\"readyState\":0,\"duration\":null,\"videoW\":0,\"videoH\":0,\"transcriptOpen\":true,\"transcriptLen\":397}"
+  },
+  {
+    "name": "feed pausa e reproduz funcionam",
+    "pass": true,
+    "evidence": "{\"paused\":true,\"resumed\":true}"
+  },
+  {
+    "name": "toggle vai p/ dark, meta e localStorage acompanham",
+    "pass": true,
+    "evidence": "{\"dark\":true,\"meta\":\"#0D0D0D\",\"saved\":\"dark\"}"
+  },
+  {
+    "name": "tema dark persiste após reload",
+    "pass": true,
+    "evidence": "dark"
+  },
+  {
+    "name": "contraste dark .dor-h",
+    "pass": true,
+    "evidence": "5.65:1 vs 3:1 — rgb(255, 45, 155) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .agents-h",
+    "pass": true,
+    "evidence": "5.99:1 vs 3:1 — rgb(139, 125, 255) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .gov-h",
+    "pass": true,
+    "evidence": "11.92:1 vs 3:1 — rgb(255, 193, 7) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .dojo-h",
+    "pass": true,
+    "evidence": "10.98:1 vs 3:1 — rgb(0, 212, 255) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .story-h",
+    "pass": true,
+    "evidence": "10.98:1 vs 3:1 — rgb(0, 212, 255) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .faq-sec h2",
+    "pass": true,
+    "evidence": "10.98:1 vs 3:1 — rgb(0, 212, 255) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .sim-h",
+    "pass": true,
+    "evidence": "11.92:1 vs 3:1 — rgb(255, 193, 7) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .player-h",
+    "pass": true,
+    "evidence": "10.98:1 vs 3:1 — rgb(0, 212, 255) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .lead",
+    "pass": true,
+    "evidence": "9.89:1 vs 4.5:1 — rgb(174, 184, 220) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .stat .c",
+    "pass": true,
+    "evidence": "10.29:1 vs 3:1 — rgb(0, 212, 255) sobre rgb(18,21,31)"
+  },
+  {
+    "name": "contraste dark .stat .p",
+    "pass": true,
+    "evidence": "5.29:1 vs 3:1 — rgb(255, 45, 155) sobre rgb(18,21,31)"
+  },
+  {
+    "name": "contraste dark .stat .g",
+    "pass": true,
+    "evidence": "11.18:1 vs 3:1 — rgb(255, 193, 7) sobre rgb(18,21,31)"
+  },
+  {
+    "name": "contraste dark .stat .i",
+    "pass": true,
+    "evidence": "5.62:1 vs 3:1 — rgb(139, 125, 255) sobre rgb(18,21,31)"
+  },
+  {
+    "name": "contraste dark .who.sc",
+    "pass": true,
+    "evidence": "10.29:1 vs 4.5:1 — rgb(0, 212, 255) sobre rgb(18,21,31)"
+  },
+  {
+    "name": "contraste dark .principle.p-cyan h2",
+    "pass": true,
+    "evidence": "10.98:1 vs 3:1 — rgb(0, 212, 255) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .closing h2",
+    "pass": true,
+    "evidence": "5.65:1 vs 3:1 — rgb(255, 45, 155) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .summary-main strong",
+    "pass": true,
+    "evidence": "10.98:1 vs 3:1 — rgb(0, 212, 255) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .demo-note",
+    "pass": true,
+    "evidence": "8.26:1 vs 4.5:1 — rgb(158, 168, 204) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .gov-card p",
+    "pass": true,
+    "evidence": "7.74:1 vs 4.5:1 — rgb(158, 168, 204) sobre rgb(18,21,31)"
+  },
+  {
+    "name": "contraste dark .dor-col li",
+    "pass": false,
+    "evidence": "1.6:1 vs 4.5:1 — rgb(158, 168, 204) sobre rgb(239,68,68)"
+  },
+  {
+    "name": "contraste dark .faq-sec details p",
+    "pass": true,
+    "evidence": "7.74:1 vs 4.5:1 — rgb(158, 168, 204) sobre rgb(18,21,31)"
+  },
+  {
+    "name": "contraste dark .ia small",
+    "pass": true,
+    "evidence": "8.24:1 vs 4.5:1 — rgb(166, 177, 216) sobre rgb(21,25,40)"
+  },
+  {
+    "name": "contraste dark .product-context",
+    "pass": true,
+    "evidence": "8.73:1 vs 4.5:1 — rgb(166, 177, 216) sobre rgb(16,19,30)"
+  },
+  {
+    "name": "contraste dark .timeline",
+    "pass": true,
+    "evidence": "8.73:1 vs 4.5:1 — rgb(166, 177, 216) sobre rgb(16,19,30)"
+  },
+  {
+    "name": "contraste dark .sandbox-status",
+    "pass": true,
+    "evidence": "8.73:1 vs 4.5:1 — rgb(166, 177, 216) sobre rgb(16,19,30)"
+  },
+  {
+    "name": "contraste dark .mod-panel dd",
+    "pass": false,
+    "evidence": "ausente"
+  },
+  {
+    "name": "contraste dark .agents-note",
+    "pass": true,
+    "evidence": "8.26:1 vs 4.5:1 — rgb(158, 168, 204) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .role-card p",
+    "pass": true,
+    "evidence": "7.74:1 vs 4.5:1 — rgb(158, 168, 204) sobre rgb(18,21,31)"
+  },
+  {
+    "name": "contraste dark .site-footer p",
+    "pass": true,
+    "evidence": "8.26:1 vs 4.5:1 — rgb(158, 168, 204) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .closing p",
+    "pass": true,
+    "evidence": "8.26:1 vs 4.5:1 — rgb(158, 168, 204) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .opp p",
+    "pass": true,
+    "evidence": "12.09:1 vs 4.5:1 — rgb(200, 208, 238) sobre rgb(16,19,30)"
+  },
+  {
+    "name": "contraste dark .block-note",
+    "pass": true,
+    "evidence": "8.26:1 vs 4.5:1 — rgb(158, 168, 204) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .sim-note",
+    "pass": true,
+    "evidence": "8.26:1 vs 4.5:1 — rgb(158, 168, 204) sobre rgb(13,13,13)"
+  },
+  {
+    "name": "contraste dark .sim-formula",
+    "pass": true,
+    "evidence": "7.74:1 vs 4.5:1 — rgb(158, 168, 204) sobre rgb(18,21,31)"
+  },
+  {
+    "name": "hero dark linha 1 centralizada",
+    "pass": true,
+    "evidence": "desvio=0px gap=16px"
+  },
+  {
+    "name": "hero dark linha 2 centralizada",
+    "pass": true,
+    "evidence": "desvio=0px gap=16px"
+  },
+  {
+    "name": "hero dark linha 3 centralizada",
+    "pass": true,
+    "evidence": "desvio=0px gap=16px"
+  },
+  {
+    "name": "--tick definido (escuro)",
+    "pass": false,
+    "evidence": "rgba(200,208,238,.42)"
+  },
+  {
+    "name": "sem overflow horizontal @320px",
+    "pass": true,
+    "evidence": "scrollWidth=320 innerWidth=320 [\"SPAN.feed-controls w=164 right=386\",\"BUTTON.feed-btn w=66 right=386\",\"SPAN.sim w=102 right=496\"]"
+  },
+  {
+    "name": "sem overflow horizontal @360px",
+    "pass": true,
+    "evidence": "scrollWidth=360 innerWidth=360 [\"SPAN.feed-controls w=164 right=388\",\"BUTTON.feed-btn w=66 right=388\",\"SPAN.sim w=102 right=498\"]"
+  },
+  {
+    "name": "sem overflow horizontal @390px",
+    "pass": true,
+    "evidence": "scrollWidth=390 innerWidth=390 [\"SPAN.sim w=102 right=500\"]"
+  },
+  {
+    "name": "sem overflow horizontal @768px",
+    "pass": true,
+    "evidence": "scrollWidth=768 innerWidth=768 []"
+  },
+  {
+    "name": "sem overflow horizontal @1024px",
+    "pass": true,
+    "evidence": "scrollWidth=1024 innerWidth=1024 []"
+  },
+  {
+    "name": "sem overflow horizontal @1440px",
+    "pass": true,
+    "evidence": "scrollWidth=1440 innerWidth=1440 []"
+  },
+  {
+    "name": "sem overflow horizontal @1920px",
+    "pass": true,
+    "evidence": "scrollWidth=1920 innerWidth=1920 []"
+  },
+  {
+    "name": "sem overflow a 200% zoom aprox. (720px)",
+    "pass": true,
+    "evidence": "{\"sw\":720,\"iw\":720}"
+  },
+  {
+    "name": "menu móvel visível @390 e nav some",
+    "pass": true,
+    "evidence": "{\"btnVisible\":true,\"navLinkHidden\":true,\"open\":true,\"expanded\":true,\"hasEntrar\":true,\"firstFocus\":\"Demonstração\",\"closedAfterEsc\":true,\"focusReturned\":true}"
+  },
+  {
+    "name": "menu abre com aria-expanded",
+    "pass": true,
+    "evidence": "{\"btnVisible\":true,\"navLinkHidden\":true,\"open\":true,\"expanded\":true,\"hasEntrar\":true,\"firstFocus\":\"Demonstração\",\"closedAfterEsc\":true,\"focusReturned\":true}"
+  },
+  {
+    "name": "menu tem Entrar",
+    "pass": true,
+    "evidence": "{\"btnVisible\":true,\"navLinkHidden\":true,\"open\":true,\"expanded\":true,\"hasEntrar\":true,\"firstFocus\":\"Demonstração\",\"closedAfterEsc\":true,\"focusReturned\":true}"
+  },
+  {
+    "name": "Escape fecha e devolve foco ao botão",
+    "pass": true,
+    "evidence": "{\"btnVisible\":true,\"navLinkHidden\":true,\"open\":true,\"expanded\":true,\"hasEntrar\":true,\"firstFocus\":\"Demonstração\",\"closedAfterEsc\":true,\"focusReturned\":true}"
+  },
+  {
+    "name": "prefers-reduced-motion: reveal visível e feed pausado",
+    "pass": true,
+    "evidence": "{\"reducedClass\":true,\"feedPaused\":true,\"revealsIn\":13,\"revealsTotal\":13}"
+  },
+  {
+    "name": "reveal: todas as seções entram após rolagem",
+    "pass": true,
+    "evidence": "{\"total\":13,\"missing\":0}"
+  },
+  {
+    "name": "barra de progresso atualiza ao rolar",
+    "pass": true,
+    "evidence": "{\"val\":\"80\",\"w\":\"79.9623%\"}"
+  },
+  {
+    "name": "zero erros de console",
+    "pass": true,
+    "evidence": "[]"
+  },
+  {
+    "name": "zero exceções JS",
+    "pass": true,
+    "evidence": "[]"
+  },
+  {
+    "name": "zero requests com falha",
+    "pass": false,
+    "evidence": "[\"net::ERR_ABORTED\"]"
+  },
+  {
+    "name": "zero respostas HTTP ≥ 400",
+    "pass": true,
+    "evidence": "[]"
+  },
+  {
+    "name": "zero dependências remotas",
+    "pass": true,
+    "evidence": "[]"
+  }
+]

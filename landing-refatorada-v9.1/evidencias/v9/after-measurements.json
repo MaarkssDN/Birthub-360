@@ -1,0 +1,410 @@
+{
+  "desktop-1440-light": {
+    "sectionCenter": 712.5,
+    "sectionLeft": 0,
+    "sectionWidth": 1425,
+    "titles": {
+      "pillars-title": {
+        "textLeft": 333.5625,
+        "textWidth": 187.203125,
+        "textCenter": 427.1640625,
+        "groupCenter": 427.1640625,
+        "devVsGroup": 0,
+        "devVsSection": -285.3359375,
+        "textAlign": "center",
+        "color": "rgb(2, 100, 143)",
+        "bodyBg": "rgb(244, 247, 251)",
+        "fontSize": "13px"
+      },
+      "complementary-title": {
+        "textLeft": 1027.015625,
+        "textWidth": 131.046875,
+        "textCenter": 1092.5390625,
+        "groupCenter": 1092.5390625,
+        "devVsGroup": 0,
+        "devVsSection": 380.0390625,
+        "textAlign": "center",
+        "color": "rgb(110, 75, 0)",
+        "bodyBg": "rgb(244, 247, 251)",
+        "fontSize": "13px"
+      }
+    },
+    "header": {
+      "width": 1425,
+      "height": 76,
+      "scrollWidth": 1425,
+      "clientWidth": 1425,
+      "brandImgs": [
+        {
+          "cls": "brand-symbol",
+          "src": "birthhub360-simbolo.svg",
+          "w": 0,
+          "h": 0,
+          "visible": false
+        },
+        {
+          "cls": "brand-logo",
+          "src": "birthhub360-logo-horizontal.svg",
+          "w": 162.6,
+          "h": 44,
+          "visible": true
+        }
+      ],
+      "brandName": {
+        "visible": false,
+        "w": 0
+      },
+      "navEls": [
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Demonstração",
+          "right": 1039,
+          "visible": true
+        },
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Módulos",
+          "right": 1133,
+          "visible": true
+        },
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Agentes",
+          "right": 1226,
+          "visible": true
+        },
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Entrar",
+          "right": 1303,
+          "visible": true
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "menu-btn",
+          "text": "Menu",
+          "right": 0,
+          "visible": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "theme",
+          "text": "",
+          "right": 1361,
+          "visible": true
+        }
+      ]
+    },
+    "theme": "light"
+  },
+  "desktop-1440-dark": {
+    "sectionCenter": 712.5,
+    "sectionLeft": 0,
+    "sectionWidth": 1425,
+    "titles": {
+      "pillars-title": {
+        "textLeft": 333.5625,
+        "textWidth": 187.203125,
+        "textCenter": 427.1640625,
+        "groupCenter": 427.1640625,
+        "devVsGroup": 0,
+        "devVsSection": -285.3359375,
+        "textAlign": "center",
+        "color": "rgb(0, 212, 255)",
+        "bodyBg": "rgb(13, 13, 13)",
+        "fontSize": "13px"
+      },
+      "complementary-title": {
+        "textLeft": 1027.015625,
+        "textWidth": 131.046875,
+        "textCenter": 1092.5390625,
+        "groupCenter": 1092.5390625,
+        "devVsGroup": 0,
+        "devVsSection": 380.0390625,
+        "textAlign": "center",
+        "color": "rgb(255, 193, 7)",
+        "bodyBg": "rgb(13, 13, 13)",
+        "fontSize": "13px"
+      }
+    },
+    "header": {
+      "width": 1425,
+      "height": 76,
+      "scrollWidth": 1425,
+      "clientWidth": 1425,
+      "brandImgs": [
+        {
+          "cls": "brand-symbol",
+          "src": "birthhub360-simbolo.svg",
+          "w": 0,
+          "h": 0,
+          "visible": false
+        },
+        {
+          "cls": "brand-logo",
+          "src": "birthhub360-logo-horizontal.svg",
+          "w": 162.6,
+          "h": 44,
+          "visible": true
+        }
+      ],
+      "brandName": {
+        "visible": false,
+        "w": 0
+      },
+      "navEls": [
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Demonstração",
+          "right": 1039,
+          "visible": true
+        },
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Módulos",
+          "right": 1133,
+          "visible": true
+        },
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Agentes",
+          "right": 1226,
+          "visible": true
+        },
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Entrar",
+          "right": 1303,
+          "visible": true
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "menu-btn",
+          "text": "Menu",
+          "right": 0,
+          "visible": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "theme",
+          "text": "",
+          "right": 1361,
+          "visible": true
+        }
+      ]
+    },
+    "theme": "dark"
+  },
+  "mobile-390-light": {
+    "sectionCenter": 195,
+    "sectionLeft": 0,
+    "sectionWidth": 390,
+    "titles": {
+      "pillars-title": {
+        "textLeft": 101.390625,
+        "textWidth": 187.203125,
+        "textCenter": 194.9921875,
+        "groupCenter": 195,
+        "devVsGroup": -0.0078125,
+        "devVsSection": -0.0078125,
+        "textAlign": "center",
+        "color": "rgb(2, 100, 143)",
+        "bodyBg": "rgb(244, 247, 251)",
+        "fontSize": "13px"
+      },
+      "complementary-title": {
+        "textLeft": 129.46875,
+        "textWidth": 131.046875,
+        "textCenter": 194.9921875,
+        "groupCenter": 195,
+        "devVsGroup": -0.0078125,
+        "devVsSection": -0.0078125,
+        "textAlign": "center",
+        "color": "rgb(110, 75, 0)",
+        "bodyBg": "rgb(244, 247, 251)",
+        "fontSize": "13px"
+      }
+    },
+    "header": {
+      "width": 390,
+      "height": 62,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "brandImgs": [
+        {
+          "cls": "brand-symbol",
+          "src": "birthhub360-simbolo.svg",
+          "w": 30,
+          "h": 30,
+          "visible": true
+        },
+        {
+          "cls": "brand-logo",
+          "src": "birthhub360-logo-horizontal.svg",
+          "w": 0,
+          "h": 0,
+          "visible": false
+        }
+      ],
+      "brandName": {
+        "visible": true,
+        "w": 118.1
+      },
+      "navEls": [
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Demonstração",
+          "right": 0,
+          "visible": false
+        },
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Módulos",
+          "right": 0,
+          "visible": false
+        },
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Agentes",
+          "right": 0,
+          "visible": false
+        },
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Entrar",
+          "right": 0,
+          "visible": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "menu-btn",
+          "text": "Menu",
+          "right": 320,
+          "visible": true
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "theme",
+          "text": "",
+          "right": 372,
+          "visible": true
+        }
+      ]
+    },
+    "theme": "light"
+  },
+  "mobile-390-dark": {
+    "sectionCenter": 195,
+    "sectionLeft": 0,
+    "sectionWidth": 390,
+    "titles": {
+      "pillars-title": {
+        "textLeft": 101.390625,
+        "textWidth": 187.203125,
+        "textCenter": 194.9921875,
+        "groupCenter": 195,
+        "devVsGroup": -0.0078125,
+        "devVsSection": -0.0078125,
+        "textAlign": "center",
+        "color": "rgb(0, 212, 255)",
+        "bodyBg": "rgb(13, 13, 13)",
+        "fontSize": "13px"
+      },
+      "complementary-title": {
+        "textLeft": 129.46875,
+        "textWidth": 131.046875,
+        "textCenter": 194.9921875,
+        "groupCenter": 195,
+        "devVsGroup": -0.0078125,
+        "devVsSection": -0.0078125,
+        "textAlign": "center",
+        "color": "rgb(255, 193, 7)",
+        "bodyBg": "rgb(13, 13, 13)",
+        "fontSize": "13px"
+      }
+    },
+    "header": {
+      "width": 390,
+      "height": 62,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "brandImgs": [
+        {
+          "cls": "brand-symbol",
+          "src": "birthhub360-simbolo.svg",
+          "w": 30,
+          "h": 30,
+          "visible": true
+        },
+        {
+          "cls": "brand-logo",
+          "src": "birthhub360-logo-horizontal.svg",
+          "w": 0,
+          "h": 0,
+          "visible": false
+        }
+      ],
+      "brandName": {
+        "visible": true,
+        "w": 118.1
+      },
+      "navEls": [
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Demonstração",
+          "right": 0,
+          "visible": false
+        },
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Módulos",
+          "right": 0,
+          "visible": false
+        },
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Agentes",
+          "right": 0,
+          "visible": false
+        },
+        {
+          "tag": "A",
+          "cls": "nav-link",
+          "text": "Entrar",
+          "right": 0,
+          "visible": false
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "menu-btn",
+          "text": "Menu",
+          "right": 320,
+          "visible": true
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "theme",
+          "text": "",
+          "right": 372,
+          "visible": true
+        }
+      ]
+    },
+    "theme": "dark"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "width": 320,
+  "theme": "light",
+  "nameRect": {
+    "x": 56,
+    "y": 11.31,
+    "w": 88.66,
+    "h": 38.38,
+    "display": "block",
+    "visibility": "visible"
+  },
+  "headerH": 62,
+  "bg": "rgb(244, 247, 251)",
+  "nameColor": "rgb(51, 64, 106)",
+  "boldColor": "rgb(184, 17, 96)"
+}

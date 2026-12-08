@@ -1,0 +1,493 @@
+{
+  "checks": {
+    "titles": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "pillars": {
+          "text": "Pilares operacionais",
+          "textCenterX": 431.76,
+          "groupCenterX": 431.76,
+          "deviationPx": 0,
+          "color": "rgb(2, 100, 143)",
+          "textAlign": "center",
+          "bodyBg": "rgb(244, 247, 251)",
+          "contrast": 6.07
+        },
+        "complementary": {
+          "text": "Complementares",
+          "textCenterX": 1103.96,
+          "groupCenterX": 1103.96,
+          "deviationPx": 0,
+          "color": "rgb(110, 75, 0)",
+          "textAlign": "center",
+          "bodyBg": "rgb(244, 247, 251)",
+          "contrast": 7.32
+        }
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "pillars": {
+          "text": "Pilares operacionais",
+          "textCenterX": 431.76,
+          "groupCenterX": 431.76,
+          "deviationPx": 0,
+          "color": "rgb(0, 212, 255)",
+          "textAlign": "center",
+          "bodyBg": "rgb(13, 13, 13)",
+          "contrast": 10.98
+        },
+        "complementary": {
+          "text": "Complementares",
+          "textCenterX": 1103.96,
+          "groupCenterX": 1103.96,
+          "deviationPx": 0,
+          "color": "rgb(255, 193, 7)",
+          "textAlign": "center",
+          "bodyBg": "rgb(13, 13, 13)",
+          "contrast": 11.92
+        }
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "pillars": {
+          "text": "Pilares operacionais",
+          "textCenterX": 194.99,
+          "groupCenterX": 195,
+          "deviationPx": -0.01,
+          "color": "rgb(2, 100, 143)",
+          "textAlign": "center",
+          "bodyBg": "rgb(244, 247, 251)",
+          "contrast": 6.07
+        },
+        "complementary": {
+          "text": "Complementares",
+          "textCenterX": 194.99,
+          "groupCenterX": 195,
+          "deviationPx": -0.01,
+          "color": "rgb(110, 75, 0)",
+          "textAlign": "center",
+          "bodyBg": "rgb(244, 247, 251)",
+          "contrast": 7.32
+        }
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "pillars": {
+          "text": "Pilares operacionais",
+          "textCenterX": 194.99,
+          "groupCenterX": 195,
+          "deviationPx": -0.01,
+          "color": "rgb(0, 212, 255)",
+          "textAlign": "center",
+          "bodyBg": "rgb(13, 13, 13)",
+          "contrast": 10.98
+        },
+        "complementary": {
+          "text": "Complementares",
+          "textCenterX": 194.99,
+          "groupCenterX": 195,
+          "deviationPx": -0.01,
+          "color": "rgb(255, 193, 7)",
+          "textAlign": "center",
+          "bodyBg": "rgb(13, 13, 13)",
+          "contrast": 11.92
+        }
+      }
+    ],
+    "header": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "headerH": 76,
+        "logo": {
+          "w": 162.6,
+          "h": 44,
+          "display": "block",
+          "visible": true
+        },
+        "logoSrc": "assets/brand/birthhub360-logo-horizontal.svg",
+        "symbol": {
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visible": false
+        },
+        "name": {
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visible": false
+        },
+        "menuBtnVisible": false,
+        "themeBtnVisible": true,
+        "navLinks": [
+          {
+            "text": "Demonstração",
+            "right": 1053,
+            "visible": true
+          },
+          {
+            "text": "Módulos",
+            "right": 1148,
+            "visible": true
+          },
+          {
+            "text": "Agentes",
+            "right": 1240,
+            "visible": true
+          },
+          {
+            "text": "Entrar",
+            "right": 1317,
+            "visible": true
+          }
+        ],
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "headerH": 76,
+        "logo": {
+          "w": 162.6,
+          "h": 44,
+          "display": "block",
+          "visible": true
+        },
+        "logoSrc": "assets/brand/birthhub360-logo-horizontal.svg",
+        "symbol": {
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visible": false
+        },
+        "name": {
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visible": false
+        },
+        "menuBtnVisible": false,
+        "themeBtnVisible": true,
+        "navLinks": [
+          {
+            "text": "Demonstração",
+            "right": 1053,
+            "visible": true
+          },
+          {
+            "text": "Módulos",
+            "right": 1148,
+            "visible": true
+          },
+          {
+            "text": "Agentes",
+            "right": 1240,
+            "visible": true
+          },
+          {
+            "text": "Entrar",
+            "right": 1317,
+            "visible": true
+          }
+        ],
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "headerH": 62,
+        "logo": {
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visible": false
+        },
+        "logoSrc": "assets/brand/birthhub360-logo-horizontal.svg",
+        "symbol": {
+          "w": 30,
+          "h": 30,
+          "display": "block",
+          "visible": true
+        },
+        "name": {
+          "w": 118.1,
+          "h": 19.2,
+          "display": "block",
+          "visible": true
+        },
+        "menuBtnVisible": true,
+        "themeBtnVisible": true,
+        "navLinks": [
+          {
+            "text": "Demonstração",
+            "right": 0,
+            "visible": false
+          },
+          {
+            "text": "Módulos",
+            "right": 0,
+            "visible": false
+          },
+          {
+            "text": "Agentes",
+            "right": 0,
+            "visible": false
+          },
+          {
+            "text": "Entrar",
+            "right": 0,
+            "visible": false
+          }
+        ],
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowX": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "headerH": 62,
+        "logo": {
+          "w": 0,
+          "h": 0,
+          "display": "none",
+          "visible": false
+        },
+        "logoSrc": "assets/brand/birthhub360-logo-horizontal.svg",
+        "symbol": {
+          "w": 30,
+          "h": 30,
+          "display": "block",
+          "visible": true
+        },
+        "name": {
+          "w": 118.1,
+          "h": 19.2,
+          "display": "block",
+          "visible": true
+        },
+        "menuBtnVisible": true,
+        "themeBtnVisible": true,
+        "navLinks": [
+          {
+            "text": "Demonstração",
+            "right": 0,
+            "visible": false
+          },
+          {
+            "text": "Módulos",
+            "right": 0,
+            "visible": false
+          },
+          {
+            "text": "Agentes",
+            "right": 0,
+            "visible": false
+          },
+          {
+            "text": "Entrar",
+            "right": 0,
+            "visible": false
+          }
+        ],
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowX": false
+      }
+    ],
+    "wordmarkContrast": {
+      "stops": [
+        "#F8F9FF",
+        "#00D4FF",
+        "#FF2D9B",
+        "#FFC107"
+      ],
+      "vsLightBg_F4F7FB": {
+        "#F8F9FF": 1.02,
+        "#00D4FF": 1.65,
+        "#FF2D9B": 3.2,
+        "#FFC107": 1.52
+      },
+      "vsDarkBg_0D0D0D": {
+        "#F8F9FF": 18.5,
+        "#00D4FF": 10.98,
+        "#FF2D9B": 5.65,
+        "#FFC107": 11.92
+      },
+      "headerBgReal": {
+        "light": {
+          "headerBg": "rgba(0, 0, 0, 0)",
+          "bodyBg": "rgb(244, 247, 251)"
+        },
+        "dark": {
+          "headerBg": "rgba(0, 0, 0, 0)",
+          "bodyBg": "rgb(13, 13, 13)"
+        }
+      },
+      "vsHeaderBg_light": {
+        "#F8F9FF": 1.02,
+        "#00D4FF": 1.65,
+        "#FF2D9B": 3.2,
+        "#FFC107": 1.52
+      },
+      "vsHeaderBg_dark": {
+        "#F8F9FF": 18.5,
+        "#00D4FF": 10.98,
+        "#FF2D9B": 5.65,
+        "#FFC107": 11.92
+      },
+      "nota": "CORREÇÃO DO AUDITOR: o background computado do header é transparente (rgba(0,0,0,0)) nos dois temas; o fundo efetivo atrás do wordmark é o do body (#F4F7FB claro / #0D0D0D escuro). As chaves vsHeaderBg_* abaixo foram recalculadas contra o fundo efetivo e são idênticas a vsLightBg_F4F7FB / vsDarkBg_0D0D0D."
+    },
+    "promiseRemoved": {
+      "found": [
+        {
+          "term": "1 dia útil",
+          "count": 0
+        },
+        {
+          "term": "Solicitar demonstração",
+          "count": 0
+        },
+        {
+          "term": "Sessão guiada",
+          "count": 0
+        },
+        {
+          "term": "resposta em até",
+          "count": 0
+        }
+      ],
+      "mailtoDecoded": "mailto:?subject=Solicitação de demonstração — Birth Hub 360°&body=Solicitação de demonstração — Birth Hub 360°\n\nNome: Auditoria Teste\nE-mail corporativo: teste@exemplo.com\nEmpresa: Empresa Teste\nWhatsApp: —\n\nFormulário demonstrativo — canal oficial de contato pendente. Nenhum envio externo.",
+      "formStatus": "Abrindo seu aplicativo de e-mail com a solicitação pronta…"
+    },
+    "theme": {
+      "defaultTheme": "light",
+      "afterToggle": {
+        "theme": "dark",
+        "stored": "dark"
+      },
+      "afterReload": "dark"
+    },
+    "sandbox": {
+      "exists": true,
+      "text": "Centro de comando\nHUB COMERCIAL\nSIMULAÇÃO\nPipeline comercial · Fluxo ativo\nEtapa 03/05 · Visão 360°\n#1042 · Conta Aurora\n#1038 · Conta Farol\n#1051 · Conta Vetor\nProspecção\nQualificação\nProposta\nNegoci"
+    },
+    "modulesP05": {
+      "ariaExpanded": "true",
+      "panelVisible": true,
+      "panelText": "P05 · PILAR OPERACIONAL\n\nPrevisibilidade Comercial\nFINALIDADE\nEntregar previsões financeiras confiáveis e calibradas para o planejamento.\nFUNCIONALIDADES VERIFICADAS\nMotor de forecast multi-metodologia; health score e detecção de riscos em deals; simulador de cenários e cobertura de metas.\nCONEXÕES\n"
+    },
+    "dojo": {
+      "before": "Escolha uma resposta acima. O feedback aparece aqui, com dimensões rotuladas e valores fictícios de demonstração.",
+      "after": "Boa escolha demonstrativa: investiga antes de conceder; mantém a margem e descobre o critério real por trás do preço.\n\nClareza\n82/100\nEscuta\n91/100\nArgumentação\n78/100\nTiming\n85/100\n\nVALORES FICTÍCIOS DE DEMONSTRAÇÃO · NÃO É AVALIAÇÃO REAL DE DESEMPENHO",
+      "feedbackAppeared": true,
+      "ariaPressed": "true",
+      "probe": {
+        "btnRect": {
+          "x": 834.5,
+          "y": 145.7,
+          "w": 509.7,
+          "h": 72
+        },
+        "elementAtPoint": "DIV.dojo-visual#dojo-widget",
+        "beforePointerEvents": "auto",
+        "beforePosition": "absolute"
+      },
+      "clickMethod": "js-click-fallback"
+    },
+    "simulator": {
+      "simDefault": {
+        "hours": "156 h/mês",
+        "value": "R$ 10.920"
+      },
+      "simChanged": {
+        "hours": "217 h/mês",
+        "value": "R$ 21.667",
+        "expected": "10*10*0.5*52/12=216.67->217 h/mês; 217*100=R$ 21.700 (aprox, conforme arredondamento do app)"
+      },
+      "simBack": {
+        "hours": "156 h/mês",
+        "value": "R$ 10.920"
+      }
+    },
+    "form": {
+      "statusText": "",
+      "hasForm": true,
+      "mailtoFromSubmit": "mailto:?subject=Solicitação de demonstração — Birth Hub 360°&body=Solicitação de demonstração — Birth Hub 360°\n\nNome: Auditoria Teste\nE-mail corporativo: teste@exemplo.com\nEmpresa: Empresa Teste\nWhatsApp: —\n\nFormulário demonstrativo — canal oficial de contato pendente. Nenhum envio externo."
+    },
+    "mobileMenu": {
+      "menuBefore": {
+        "expanded": "false",
+        "navVisible": "none"
+      },
+      "menuAfter": {
+        "expanded": "true",
+        "navVisible": "block",
+        "links": [
+          "Demonstração",
+          "Módulos",
+          "Agentes",
+          "Dojo",
+          "Simulador",
+          "Perguntas frequentes",
+          "Entrar na plataforma"
+        ]
+      }
+    },
+    "overflow": {
+      "320": {
+        "scrollWidth": 320,
+        "clientWidth": 320,
+        "overflowX": false
+      },
+      "360": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "overflowX": false
+      },
+      "390": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "overflowX": false
+      },
+      "768": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "overflowX": false
+      },
+      "1024": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "overflowX": false
+      },
+      "1440": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "overflowX": false
+      }
+    },
+    "video": {
+      "count": 1,
+      "src": "http://127.0.0.1:8137/assets/video/enxame-agentes.mp4",
+      "preload": "none",
+      "duration": 10,
+      "videoWidth": 1536
+    },
+    "consoleErrors": [],
+    "failedRequests": [
+      "mailto:?subject=Solicita%C3%A7%C3%A3o%20de%20demonstra%C3%A7%C3%A3o%20%E2%80%94%20Birth%20Hub%20360%C2%B0&body=Solicita%C3%A7%C3%A3o%20de%20demonstra%C3%A7%C3%A3o%20%E2%80%94%20Birth%20Hub%20360%C2%B0%0A%0ANome%3A%20Auditoria%20Teste%0AE-mail%20corporativo%3A%20teste%40exemplo.com%0AEmpresa%3A%20Empresa%20Teste%0AWhatsApp%3A%20%E2%80%94%0A%0AFormul%C3%A1rio%20demonstrativo%20%E2%80%94%20canal%20oficial%20de%20contato%20pendente.%20Nenhum%20envio%20externo. :: net::ERR_ABORTED",
+      "http://127.0.0.1:8137/assets/video/enxame-agentes.mp4 :: net::ERR_ABORTED"
+    ],
+    "remoteRequests": []
+  },
+  "errors": []
+}

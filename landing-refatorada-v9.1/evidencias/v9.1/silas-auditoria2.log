@@ -1,0 +1,26 @@
+[wrap320] v9.1 320px claro: linhas=1 nomeW=88.66 brandH=44 headerH=62 boldY=29.5 1aLinhaY=11.3 overflow=-15
+[wrap320] v9.1 340px claro: linhas=1 nomeW=108.66 brandH=44 headerH=62 boldY=29.5 1aLinhaY=11.3 overflow=-15
+[wrap320] v9.1 360px claro: linhas=1 nomeW=118.08 brandH=44 headerH=62 boldY=19.9 1aLinhaY=20.9 overflow=-15
+[wrap320] v9.1 375px claro: linhas=1 nomeW=118.08 brandH=44 headerH=62 boldY=19.9 1aLinhaY=20.9 overflow=-15
+[wrap320] v9.1 390px claro: linhas=1 nomeW=118.08 brandH=44 headerH=62 boldY=19.9 1aLinhaY=20.9 overflow=-15
+[wrap320] v9 320px claro: linhas=1 nomeW=88.66 brandH=44 headerH=62 boldY=29.5 1aLinhaY=11.3 overflow=-15
+[wrap320] v9 340px claro: linhas=1 nomeW=108.66 brandH=44 headerH=62 boldY=29.5 1aLinhaY=11.3 overflow=-15
+[wrap320] v9 360px claro: linhas=1 nomeW=118.08 brandH=44 headerH=62 boldY=19.9 1aLinhaY=20.9 overflow=-15
+[wrap320] v9 375px claro: linhas=1 nomeW=118.08 brandH=44 headerH=62 boldY=19.9 1aLinhaY=20.9 overflow=-15
+[wrap320] v9 390px claro: linhas=1 nomeW=118.08 brandH=44 headerH=62 boldY=19.9 1aLinhaY=20.9 overflow=-15
+[overflow640] v9.1 light 622px: clientW=607 scrollW=629 excesso=22px maxScrollX=0 culpados=4 [{"tag":"NAV","cls":"","id":"","left":187.4,"right":629.4,"pos":"static"},{"tag":"BUTTON","cls":"theme","id":"theme-btn","left":585.4,"right":629.4,"pos":"static"},{"tag":"svg","cls":"","id":"theme-moon","left":597.4,"right":617.4,"pos":"static"}]
+[overflow640] v9.1 light 640px: clientW=625 scrollW=630 excesso=5px maxScrollX=0 culpados=2 [{"tag":"NAV","cls":"","id":"","left":188.2,"right":630.2,"pos":"static"},{"tag":"BUTTON","cls":"theme","id":"theme-btn","left":586.2,"right":630.2,"pos":"static"}]
+[overflow640] v9.1 light 700px: clientW=685 scrollW=685 excesso=0px maxScrollX=0 culpados=0 []
+[overflow640] v9.1 dark 622px: clientW=607 scrollW=632 excesso=25px maxScrollX=0 culpados=5 [{"tag":"NAV","cls":"","id":"","left":189.9,"right":631.9,"pos":"static"},{"tag":"BUTTON","cls":"theme","id":"theme-btn","left":587.9,"right":631.9,"pos":"static"},{"tag":"svg","cls":"","id":"theme-sun","left":599.9,"right":619.9,"pos":"static"}]
+[overflow640] v9.1 dark 640px: clientW=625 scrollW=633 excesso=8px maxScrollX=0 culpados=2 [{"tag":"NAV","cls":"","id":"","left":190.7,"right":632.7,"pos":"static"},{"tag":"BUTTON","cls":"theme","id":"theme-btn","left":588.7,"right":632.7,"pos":"static"}]
+[overflow640] v9.1 dark 700px: clientW=685 scrollW=685 excesso=0px maxScrollX=0 culpados=0 []
+[overflow640] v9 light 622px: clientW=607 scrollW=632 excesso=25px maxScrollX=0 culpados=4 [{"tag":"NAV","cls":"","id":"","left":189.9,"right":631.9,"pos":"static"},{"tag":"BUTTON","cls":"theme","id":"theme-btn","left":587.9,"right":631.9,"pos":"static"},{"tag":"svg","cls":"","id":"theme-moon","left":599.9,"right":619.9,"pos":"static"}]
+[overflow640] v9 light 640px: clientW=625 scrollW=633 excesso=8px maxScrollX=0 culpados=2 [{"tag":"NAV","cls":"","id":"","left":190.7,"right":632.7,"pos":"static"},{"tag":"BUTTON","cls":"theme","id":"theme-btn","left":588.7,"right":632.7,"pos":"static"}]
+[overflow640] v9 light 700px: clientW=685 scrollW=685 excesso=0px maxScrollX=0 culpados=0 []
+[overflow640] v9 dark 622px: clientW=607 scrollW=632 excesso=25px maxScrollX=0 culpados=5 [{"tag":"NAV","cls":"","id":"","left":189.9,"right":631.9,"pos":"static"},{"tag":"BUTTON","cls":"theme","id":"theme-btn","left":587.9,"right":631.9,"pos":"static"},{"tag":"svg","cls":"","id":"theme-sun","left":599.9,"right":619.9,"pos":"static"}]
+[overflow640] v9 dark 640px: clientW=625 scrollW=633 excesso=8px maxScrollX=0 culpados=2 [{"tag":"NAV","cls":"","id":"","left":190.7,"right":632.7,"pos":"static"},{"tag":"BUTTON","cls":"theme","id":"theme-btn","left":588.7,"right":632.7,"pos":"static"}]
+[overflow640] v9 dark 700px: clientW=685 scrollW=685 excesso=0px maxScrollX=0 culpados=0 []
+[form] form mailtoOk=true {"mailto":"mailto:?subject=Solicita%C3%A7%C3%A3o%20de%20demonstra%C3%A7%C3%A3o%20%E2%80%94%20Birth%20Hub%20360%C2%B0&body=Solicita%C3%A7%C3%A3o%20de%20demonstra%C3%A7%C3%A3o%20%E2%80%94%20Birth%20Hub%20360%C2%B0%0A%0ANome%3A%20Teste%20Silas%0AE-mail%20corporativo%3A%20silas%40teste.local%0AEmpresa%3A%20Empresa%20Teste%0AWhatsApp%3A%20(11)%2099999-9999%0A%0AFormul%C3%A1rio%20demonstrativo%20%E2%80%94%20canal%20oficial%20de%20contato%20pendente.%20Nenhum%20envio%20externo.","status":"Abrindo seu a
+[menu2] menu2: {"hash":"#simulator","menuStillOpen":false,"simTop":9.9,"simInView":true}
+[menu2] salvo silas-resultados2.json. Erros: 0
+EXIT=0

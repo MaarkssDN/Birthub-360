@@ -1,0 +1,202 @@
+{
+  "desktop-1440-light": {
+    "sectionCenter": 712.5,
+    "sectionLeft": 0,
+    "sectionWidth": 1425,
+    "titles": {
+      "pillars-title": {
+        "left": 64.125,
+        "width": 726.078125,
+        "center": 427.1640625,
+        "deviation": -285.3359375,
+        "textAlign": "start",
+        "color": "rgb(2, 100, 143)",
+        "bg": "rgba(0, 0, 0, 0)",
+        "bodyBg": "rgb(244, 247, 251)",
+        "fontSize": "13px"
+      },
+      "complementary-title": {
+        "left": 824.203125,
+        "width": 536.671875,
+        "center": 1092.5390625,
+        "deviation": 380.0390625,
+        "textAlign": "start",
+        "color": "rgb(110, 75, 0)",
+        "bg": "rgba(0, 0, 0, 0)",
+        "bodyBg": "rgb(244, 247, 251)",
+        "fontSize": "13px"
+      }
+    },
+    "header": {
+      "width": 1425,
+      "height": 76,
+      "scrollWidth": 1425,
+      "clientWidth": 1425,
+      "brandImgs": [
+        {
+          "src": "assets/brand/birthhub360-simbolo.svg",
+          "w": 36,
+          "h": 36,
+          "visible": true
+        },
+        {
+          "src": "assets/brand/birthhub360-simbolo.svg",
+          "w": 36,
+          "h": 36,
+          "visible": true
+        }
+      ]
+    },
+    "theme": "light"
+  },
+  "desktop-1440-dark": {
+    "sectionCenter": 712.5,
+    "sectionLeft": 0,
+    "sectionWidth": 1425,
+    "titles": {
+      "pillars-title": {
+        "left": 64.125,
+        "width": 726.078125,
+        "center": 427.1640625,
+        "deviation": -285.3359375,
+        "textAlign": "start",
+        "color": "rgb(0, 212, 255)",
+        "bg": "rgba(0, 0, 0, 0)",
+        "bodyBg": "rgb(13, 13, 13)",
+        "fontSize": "13px"
+      },
+      "complementary-title": {
+        "left": 824.203125,
+        "width": 536.671875,
+        "center": 1092.5390625,
+        "deviation": 380.0390625,
+        "textAlign": "start",
+        "color": "rgb(255, 193, 7)",
+        "bg": "rgba(0, 0, 0, 0)",
+        "bodyBg": "rgb(13, 13, 13)",
+        "fontSize": "13px"
+      }
+    },
+    "header": {
+      "width": 1425,
+      "height": 76,
+      "scrollWidth": 1425,
+      "clientWidth": 1425,
+      "brandImgs": [
+        {
+          "src": "assets/brand/birthhub360-simbolo.svg",
+          "w": 36,
+          "h": 36,
+          "visible": true
+        },
+        {
+          "src": "assets/brand/birthhub360-simbolo.svg",
+          "w": 36,
+          "h": 36,
+          "visible": true
+        }
+      ]
+    },
+    "theme": "dark"
+  },
+  "mobile-390-light": {
+    "sectionCenter": 195,
+    "sectionLeft": 0,
+    "sectionWidth": 390,
+    "titles": {
+      "pillars-title": {
+        "left": 18,
+        "width": 354,
+        "center": 195,
+        "deviation": 0,
+        "textAlign": "start",
+        "color": "rgb(2, 100, 143)",
+        "bg": "rgba(0, 0, 0, 0)",
+        "bodyBg": "rgb(244, 247, 251)",
+        "fontSize": "13px"
+      },
+      "complementary-title": {
+        "left": 18,
+        "width": 354,
+        "center": 195,
+        "deviation": 0,
+        "textAlign": "start",
+        "color": "rgb(110, 75, 0)",
+        "bg": "rgba(0, 0, 0, 0)",
+        "bodyBg": "rgb(244, 247, 251)",
+        "fontSize": "13px"
+      }
+    },
+    "header": {
+      "width": 390,
+      "height": 62,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "brandImgs": [
+        {
+          "src": "assets/brand/birthhub360-simbolo.svg",
+          "w": 30,
+          "h": 30,
+          "visible": true
+        },
+        {
+          "src": "assets/brand/birthhub360-simbolo.svg",
+          "w": 30,
+          "h": 30,
+          "visible": true
+        }
+      ]
+    },
+    "theme": "light"
+  },
+  "mobile-390-dark": {
+    "sectionCenter": 195,
+    "sectionLeft": 0,
+    "sectionWidth": 390,
+    "titles": {
+      "pillars-title": {
+        "left": 18,
+        "width": 354,
+        "center": 195,
+        "deviation": 0,
+        "textAlign": "start",
+        "color": "rgb(0, 212, 255)",
+        "bg": "rgba(0, 0, 0, 0)",
+        "bodyBg": "rgb(13, 13, 13)",
+        "fontSize": "13px"
+      },
+      "complementary-title": {
+        "left": 18,
+        "width": 354,
+        "center": 195,
+        "deviation": 0,
+        "textAlign": "start",
+        "color": "rgb(255, 193, 7)",
+        "bg": "rgba(0, 0, 0, 0)",
+        "bodyBg": "rgb(13, 13, 13)",
+        "fontSize": "13px"
+      }
+    },
+    "header": {
+      "width": 390,
+      "height": 62,
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "brandImgs": [
+        {
+          "src": "assets/brand/birthhub360-simbolo.svg",
+          "w": 30,
+          "h": 30,
+          "visible": true
+        },
+        {
+          "src": "assets/brand/birthhub360-simbolo.svg",
+          "w": 30,
+          "h": 30,
+          "visible": true
+        }
+      ]
+    },
+    "theme": "dark"
+  }
+}

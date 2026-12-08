@@ -1,0 +1,54 @@
+[init] servidores no ar: v9.1=:8131 v9=:8132
+[A-header-v91] light 320px: marca 126.66x44 símbolo 30x30/block logo none nome 88.66px/16px 1linha=true overflow=-15 gap=0
+[A-header-v91] light 390px: marca 156.08x44 símbolo 30x30/block logo none nome 118.08px/16px 1linha=true overflow=-15 gap=40.58
+[A-header-v91] light 599px: marca 156.08x44 símbolo 30x30/block logo none nome 118.08px/16px 1linha=true overflow=-15 gap=249.58
+[A-header-v91] light 600px: marca 160.08x44 símbolo 32x32/block logo none nome 118.08px/16px 1linha=true overflow=28 gap=0
+[A-header-v91] light 601px: marca 160.08x44 símbolo 32x32/block logo none nome 118.08px/16px 1linha=true overflow=27 gap=0
+[A-header-v91] light 622px: marca 160.08x44 símbolo 32x32/block logo none nome 118.08px/16px 1linha=true overflow=7 gap=0
+[A-header-v91] light 640px: marca 160.08x44 símbolo 32x32/block logo none nome 118.08px/16px 1linha=true overflow=-10 gap=-0.01
+[A-header-v91] light 700px: marca 160.08x44 símbolo 32x32/block logo none nome 118.08px/16px 1linha=true overflow=-15 gap=21.31
+[A-header-v91] light 767px: marca 160.08x44 símbolo 32x32/block logo none nome 118.08px/16px 1linha=true overflow=-15 gap=82.28
+[A-header-v91] light 768px: marca 214.97x46 símbolo 46x46/block logo none nome 154.97px/21px 1linha=true overflow=-15 gap=28.29
+[A-header-v91] light 1024px: marca 214.97x46 símbolo 46x46/block logo none nome 154.97px/21px 1linha=true overflow=-15 gap=261.27
+[A-header-v91] light 1440px: marca 214.97x46 símbolo 46x46/block logo none nome 154.97px/21px 1linha=true overflow=-15 gap=639.79
+[A-header-v91] dark 320px: marca 126.66x44 símbolo 30x30/block logo none nome 88.66px/16px 1linha=true overflow=-15 gap=0
+[A-header-v91] dark 390px: marca 156.08x44 símbolo 30x30/block logo none nome 118.08px/16px 1linha=true overflow=-15 gap=40.58
+[A-header-v91] dark 599px: marca 156.08x44 símbolo 30x30/block logo none nome 118.08px/16px 1linha=true overflow=-15 gap=249.58
+[A-header-v91] dark 600px: marca 162.59x44 símbolo 0x0/none logo block nome 0px/18px 1linha=false overflow=31 gap=0.01
+[A-header-v91] dark 601px: marca 162.59x44 símbolo 0x0/none logo block nome 0px/18px 1linha=false overflow=30 gap=0
+[A-header-v91] dark 622px: marca 162.59x44 símbolo 0x0/none logo block nome 0px/18px 1linha=false overflow=10 gap=0.01
+[A-header-v91] dark 640px: marca 162.59x44 símbolo 0x0/none logo block nome 0px/18px 1linha=false overflow=-7 gap=0
+[A-header-v91] dark 700px: marca 162.59x44 símbolo 0x0/none logo block nome 0px/18px 1linha=false overflow=-15 gap=18.8
+[A-header-v91] dark 767px: marca 162.59x44 símbolo 0x0/none logo block nome 0px/18px 1linha=false overflow=-15 gap=79.77
+[A-header-v91] dark 768px: marca 162.59x44 símbolo 0x0/none logo block nome 0px/18px 1linha=false overflow=-15 gap=80.67
+[A-header-v91] dark 1024px: marca 162.59x44 símbolo 0x0/none logo block nome 0px/18px 1linha=false overflow=-15 gap=313.65
+[A-header-v91] dark 1440px: marca 162.59x44 símbolo 0x0/none logo block nome 0px/18px 1linha=false overflow=-15 gap=692.17
+[A-header-v9] v9 light 601px: overflow=30 marca=162.59 gap=0
+[A-header-v9] v9 light 622px: overflow=10 marca=162.59 gap=0.01
+[A-header-v9] v9 light 640px: overflow=-7 marca=162.59 gap=0
+[A-header-v9] v9 light 700px: overflow=-15 marca=162.59 gap=18.8
+[A-header-v9] v9 light 768px: overflow=-15 marca=162.59 gap=80.67
+[A-header-v9] v9 light 1440px: overflow=-15 marca=162.59 gap=692.17
+[A-header-v9] v9 dark 601px: overflow=30 marca=162.59 gap=0
+[A-header-v9] v9 dark 622px: overflow=10 marca=162.59 gap=0.01
+[A-header-v9] v9 dark 640px: overflow=-7 marca=162.59 gap=0
+[A-header-v9] v9 dark 700px: overflow=-15 marca=162.59 gap=18.8
+[A-header-v9] v9 dark 768px: overflow=-15 marca=162.59 gap=80.67
+[A-header-v9] v9 dark 1440px: overflow=-15 marca=162.59 gap=692.17
+[A-default-theme] perfil limpo: {"theme":"light","stored":null,"prefersDark":false}
+[A-a11y-name] nome acessível: {"theme":"light","ariaCount":1,"ariaLabel":"Birth Hub 360° — início","brandTitle":null,"kidsWithTitleOrAria":[],"brandText":"Birth Hub 360°"}
+[B-dojo-mouse] ::before pointer-events = none | estado inicial: [{"key":"investigar","pressed":"false"},{"key":"desconto","pressed":"false"},{"key":"valor","pressed":"false"}]
+[B-dojo-mouse] mouse investigar: hitIsButton=true pressed=["investigar:true","desconto:false","valor:false"] dims=["Clareza82/100","Escuta91/100","Argumentação78/100","Timing85/100"]
+[B-dojo-mouse] mouse desconto: hitIsButton=true pressed=["investigar:false","desconto:true","valor:false"] dims=["Clareza64/100","Escuta42/100","Argumentação55/100","Timing38/100"]
+[B-dojo-mouse] mouse valor: hitIsButton=true pressed=["investigar:false","desconto:false","valor:true"] dims=["Clareza88/100","Escuta76/100","Argumentação90/100","Timing81/100"]
+[B-dojo-touch] toque valor: hitIsButton=true pressed=["investigar:false","desconto:false","valor:true"]
+[C-regressao] centralização: {"pillars-title":{"textAlign":"center","centerOffsetPx":0,"elW":726.1,"secW":726.1},"complementary-title":{"textAlign":"center","centerOffsetPx":0,"elW":536.7,"secW":536.7}}
+[C-regressao] CTA: {"hash":"#sandbox","sandboxInView":true}
+[C-regressao] sandbox: {"afterOpp":{"pressed":[["1042","false"],["1038","true"],["1051","false"]],"title":"Oportunidade #1038"},"afterAp":{"status":"Ação aprovada por você — execução simulada registrada. Nenhum envio real foi feito.","timelineItems":4}}
+[C-regressao] simulador: {"default":{"people":"15","hours":"8","pct":"30","cost":"70","outH":"156 h/mês","outV":"R$ 10.920"},"perturbed30":{"people":"30","hours":"8","pct":"30","cost":"70","outH":"312 h/mês","outV":"R$ 21.840"},"restored":{"people":"15","hours":"8","pct":"30","cost":"70","outH":"156 h/mês","outV":"R$ 10.920"}}
+[C-regressao] vídeo: {"duration":10,"readyState":1,"src":"enxame-agentes.mp4","hasSource":true,"playOk":true,"t0":0.11,"t1":1.43,"advanced":1.32}
+[C-regressao] form: {"inputs":[{"name":"demo-nome","type":"text","required":true},{"name":"demo-email","type":"email","required":true},{"name":"demo-empresa","type":"text","required":true},{"name":"demo-whatsapp","type":"tel","required":false}],"note":"Demonstração interativa local · nenhum envio externo.","pageHasDiaUtil":false,"pageHasRespostaEm":false,"mailto":null,"mailtoOk":false}
+[C-menu-mobile] menu móvel: {"hidden":false,"ariaExpanded":"true","links":[{"text":"Demonstração","href":"#sandbox","visible":true},{"text":"Módulos","href":"#modules","visible":true},{"text":"Agentes","href":"#agents","visible":true},{"text":"Dojo","href":"#dojo","visible":true},{"text":"Simulador","href":"#simulator","visible":true},{"text":"Perguntas frequentes","href":"#faq","visible":true},{"text":"Entrar na plataforma","href":"/login","visible":true}]}
+[C-menu-mobile] menu móvel pós-clique: {"hash":"#simulator","simInView":false}
+[D-diff] resultados salvos em silas-resultados.json. Erros de console/exceção: 0
+EXIT=0

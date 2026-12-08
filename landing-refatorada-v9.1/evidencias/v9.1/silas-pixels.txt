@@ -1,0 +1,33 @@
+arquivo=silas-header-1440-light.png tamanho=1440x80
+fundo amostrado=#F4F7FB (n=880)
+rect nome x=124 y=24 w=154.97 h=25.19
+  cor ~#384868 pixels=530 contraste=8.52:1
+  cor ~#B81868 pixels=321 contraste=5.80:1
+  cor ~#485878 pixels=41 contraste=6.64:1
+  cor ~#9898B8 pixels=35 contraste=2.60:1
+  cor ~#687898 pixels=29 contraste=4.13:1
+  cor ~#B8B8C8 pixels=24 contraste=1.82:1
+total pixels de texto no rect: 1325
+---
+arquivo=silas-header-768-light.png tamanho=768x80
+fundo amostrado=#F4F7FB (n=880)
+rect nome x=93 y=24 w=154.97 h=25.19
+  cor ~#384868 pixels=558 contraste=8.52:1
+  cor ~#B81868 pixels=315 contraste=5.80:1
+  cor ~#C8C8D8 pixels=36 contraste=1.54:1
+  cor ~#485878 pixels=28 contraste=6.64:1
+  cor ~#586888 pixels=27 contraste=5.21:1
+  cor ~#C83878 pixels=26 contraste=4.55:1
+total pixels de texto no rect: 1312
+---
+arquivo=silas-header-390-light.png tamanho=390x66
+fundo amostrado=#F4F7FB (n=640)
+rect nome x=56 y=20 w=118.08 h=19.19
+  cor ~#384868 pixels=259 contraste=8.52:1
+  cor ~#B81868 pixels=157 contraste=5.80:1
+  cor ~#485878 pixels=44 contraste=6.64:1
+  cor ~#687898 pixels=25 contraste=4.13:1
+  cor ~#686888 pixels=25 contraste=4.98:1
+  cor ~#585888 pixels=18 contraste=6.17:1
+total pixels de texto no rect: 797
+---
