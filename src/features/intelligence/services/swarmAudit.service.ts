@@ -1,5 +1,5 @@
-import { logger } from '../../../lib/logger.js';
 import type { Prisma } from '@prisma/client';
+import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 
 const swarmAuditLogDelegate = prisma.swarmAuditLog;

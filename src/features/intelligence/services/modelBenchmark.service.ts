@@ -20,9 +20,10 @@ export interface ModelMetrics {
   organizationId: string;
   windowMinutes: number;
   totalExecutions: number;
-  successfulExecutions: number;
-  failedExecutions: number;
-  successRate: number;
+  /** `null` = não medido: o AILog não registra falhas (ver `calculateModelMetrics`). */
+  successfulExecutions: number | null;
+  failedExecutions: number | null;
+  successRate: number | null;
   avgLatencyMs: number;
   p50LatencyMs: number;
   p95LatencyMs: number;
@@ -42,7 +43,8 @@ export interface ModelComparison {
   models: ModelMetrics[];
   bestByLatency: ModelMetrics;
   bestByCost: ModelMetrics;
-  bestBySuccessRate: ModelMetrics;
+  /** Sempre `null` enquanto a taxa de sucesso não for medida. */
+  bestBySuccessRate: ModelMetrics | null;
   bestByOverrideRate: ModelMetrics;
   recommendation: string;
 }
@@ -73,9 +75,11 @@ export async function calculateModelMetrics(
   });
 
   const totalExecutions = logs.length;
-  const successfulExecutions = logs.length;
-  const failedExecutions = totalExecutions - successfulExecutions;
-  const successRate = totalExecutions > 0 ? successfulExecutions / totalExecutions : 0;
+  // AILog só registra chamadas concluídas (sem coluna de sucesso/erro): taxa de sucesso/erro não é
+  // mensurável — `null` (não medido), nunca 100%/0% fabricado (§25).
+  const successfulExecutions = null;
+  const failedExecutions = null;
+  const successRate = null;
 
   const latencies = logs
     .map((l) => l.latencyMs || 0)
@@ -170,29 +174,17 @@ export async function compareModelsForAgent(
     current.avgCostUsd < best.avgCostUsd ? current : best,
   );
 
-  const bestBySuccessRate = validMetrics.reduce((best, current) =>
-    current.successRate > best.successRate ? current : best,
-  );
+  const bestBySuccessRate = null;
 
   const bestByOverrideRate = validMetrics.reduce((best, current) =>
     current.humanOverrideRate < best.humanOverrideRate ? current : best,
   );
 
-  // Recomendação simples
-  let recommendation = '';
-  if (
-    bestBySuccessRate.modelName === bestByCost.modelName &&
-    bestBySuccessRate.modelName === bestByLatency.modelName
-  ) {
-    recommendation = `${bestBySuccessRate.modelName} é o melhor em todas as métricas (sucesso, custo e latência)`;
-  } else if (
-    bestBySuccessRate.successRate > 0.9 &&
-    bestByCost.avgCostUsd < bestByLatency.avgCostUsd / 1000
-  ) {
-    recommendation = `${bestBySuccessRate.modelName} tem a melhor taxa de sucesso com custo aceitável`;
-  } else {
-    recommendation = `Trade-off: ${bestByLatency.modelName} é mais rápido, ${bestByCost.modelName} é mais barato, ${bestBySuccessRate.modelName} é mais confiável`;
-  }
+  // Recomendação simples (sem taxa de sucesso: não é medida)
+  const recommendation =
+    bestByCost.modelName === bestByLatency.modelName
+      ? `${bestByCost.modelName} é o melhor em custo e latência (taxa de sucesso não medida)`
+      : `Trade-off: ${bestByLatency.modelName} é mais rápido, ${bestByCost.modelName} é mais barato (taxa de sucesso não medida)`;
 
   return {
     organizationId,
@@ -243,10 +235,10 @@ export async function recommendOptimalModelPerAgent(
 
   for (const comparison of comparisons) {
     if (comparison.models.length > 0) {
-      // Estratégia: maximizar taxa de sucesso, minimizar custo
+      // Estratégia: minimizar custo e override humano (taxa de sucesso não é medida)
       const scored = comparison.models.map((m) => ({
         modelName: m.modelName,
-        score: m.successRate * 100 - m.avgCostUsd * 1000 - m.humanOverrideRate * 50,
+        score: -m.avgCostUsd * 1000 - m.humanOverrideRate * 50,
       }));
 
       scored.sort((a, b) => b.score - a.score);
