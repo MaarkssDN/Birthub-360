@@ -12,6 +12,7 @@
  * para informar o usuário sobre a troca.
  */
 import type { BaseMessage } from '@langchain/core/messages';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { requestContext } from '../../async-context.js';
 import { assertAiBudgetNotExceeded } from '../budget.js';
 import { tokenQuotaService } from '../finops/tokenQuota.service.js';
@@ -283,8 +284,9 @@ export async function* streamChatCompletionWithFallback(
   const configuredProviders = PROVIDER_CHAIN.filter((p) => p.isConfigured());
 
   if (configuredProviders.length === 0) {
-    throw new Error(
+    throw new AppError(
       'Nenhum motor de IA configurado para streaming. Defina GROQ_API_KEY (gratuito, console.groq.com) ou OPENAI_API_KEY no .env.',
+      409,
     );
   }
 

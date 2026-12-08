@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatCompletionResponse } from '../../../../../src/lib/ai/gateway/types.js';
 
 /**
- * Sem nenhum provedor de IA configurado, o gateway deve falhar com `AppError` 503 (degradação
+ * Sem nenhum provedor de IA configurado, o gateway deve falhar com `AppError` 409 (configuração ausente; 503 fica para provedor configurado que falha — degradação
  * explícita e documentada no OpenAPI) — nunca um `Error` genérico, que o errorHandler converte em
  * 500 (Schemathesis ST101/ST103 em editor-assist, social-selling, roleplay etc.).
  */
@@ -82,12 +82,12 @@ describe('getAiModel().invoke — IA indisponível', () => {
     }
   });
 
-  it('sem motor de IA configurado lança AppError 503 com a mensagem de configuração', async () => {
+  it('sem motor de IA configurado lança AppError 409 com a mensagem de configuração', async () => {
     const model = getAiModel('local-llama3-fast', 0.3, 'test-agent');
     const error = await model.invoke([new HumanMessage('oi')]).catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(AppError);
-    expect((error as AppError).statusCode).toBe(503);
+    expect((error as AppError).statusCode).toBe(409);
     expect((error as AppError).message).toMatch(/Nenhum motor de IA configurado/);
   });
 });

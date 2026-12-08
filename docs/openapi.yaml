@@ -4333,6 +4333,7 @@ paths:
                 metrics: { type: object }
                 brandId: { type: string, enum: [Birth Hub 360], default: birthhub360 }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: 'Relatório em Markdown (`{ "result": "..." }`, sem envelope padrão)'
@@ -5062,6 +5063,7 @@ paths:
               properties:
                 text: { type: string, minLength: 1, maxLength: 2000 }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
         '502': { description: 'Provedor upstream respondeu com erro (ex.: Voicebox)' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
@@ -5851,6 +5853,7 @@ paths:
               properties:
                 accountId: { type: string, pattern: '\S', description: 'Não pode ser vazio nem só espaços' }
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
         '200':
           description: OK
           content:
@@ -6227,6 +6230,7 @@ paths:
                 leadId: { type: string, maxLength: 120 }
                 transcript: { type: string, maxLength: 12000 }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
@@ -6851,6 +6855,7 @@ paths:
                 action: { type: string, enum: [expand, concise, pain] }
                 text: { type: string, minLength: 1 }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: OK
@@ -7364,6 +7369,7 @@ paths:
       tags: [Gamification]
       summary: Retorna as recomendações atuais de coaching do vendedor autenticado
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
         '200':
           description: Recomendações de coaching
           content:
@@ -7412,6 +7418,7 @@ paths:
                     - Closer / Executivo de Contas
                     - Account Manager / Farmer
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
         '200':
           description: OK
           content:
@@ -7454,6 +7461,7 @@ paths:
                 channel: { type: string, enum: [linkedin, whatsapp, email] }
                 tone: { type: string, enum: [consultative, direct, provocative, friendly] }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: Abordagem de prospecção gerada com sucesso
@@ -9219,6 +9227,7 @@ paths:
       tags: [Roleplay]
       summary: Avalia e conclui uma sessão de simulação
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
@@ -10857,6 +10866,7 @@ paths:
                   maxLength: 200
                   description: Chave de idempotência — reexecutar com o mesmo valor devolve o mesmo resultado já persistido.
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: Execução concluída (SUCCEEDED) ou negada (DENIED/FAILED) — ver `data.execution.status`
