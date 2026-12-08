@@ -15,8 +15,23 @@ export class SocialSellingApproachService {
     _userId: string,
     input: GenerateApproachInput,
   ): Promise<GeneratedApproachResult> {
-    const channel: SocialSellingChannel = input.channel || 'linkedin';
-    const tone: SocialSellingTone = input.tone || 'consultivo';
+    // Allowlist explícita (CodeQL js/system-prompt-injection): channel/tone chegam do
+    // chamador e eram interpolados no system prompt sem validação — um valor arbitrário
+    // virava instrução de sistema. Só valores literais conhecidos entram no prompt;
+    // qualquer outro valor cai no default.
+    const VALID_CHANNELS: readonly string[] = ['linkedin', 'email', 'whatsapp'];
+    const VALID_TONES: readonly string[] = [
+      'consultivo',
+      'executivo',
+      'provocativo',
+      'storytelling',
+    ];
+    const channel: SocialSellingChannel =
+      input.channel !== undefined && VALID_CHANNELS.includes(input.channel)
+        ? input.channel
+        : 'linkedin';
+    const tone: SocialSellingTone =
+      input.tone !== undefined && VALID_TONES.includes(input.tone) ? input.tone : 'consultivo';
     const company = input.targetCompany?.trim() || 'empresa-alvo';
     const role = input.targetRole?.trim() || 'Decisor Comercial';
     const segment = input.segment?.trim() || 'B2B Corporativo';
