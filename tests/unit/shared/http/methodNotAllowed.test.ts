@@ -104,6 +104,13 @@ describe('405 + Allow para método não declarado (ST204)', () => {
     expect((await call(buildApp(), 'GET', '/api/leads/abc')).status).toBe(200);
   });
 
+  it('TRACE em rota existente → 405 com Allow; em rota inexistente → 404', async () => {
+    const t = await call(buildApp(), 'TRACE', '/api/leads');
+    expect(t.status).toBe(405);
+    expect(t.allow).toBe('POST, OPTIONS');
+    expect((await call(buildApp(), 'TRACE', '/api/nada')).status).toBe(404);
+  });
+
   it('rota inexistente em /api → 404 mesmo com método não padrão', async () => {
     const r = await call(buildApp(), 'QUERY', '/api/nao-existe');
     expect(r.status).toBe(404);
