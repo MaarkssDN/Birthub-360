@@ -5737,13 +5737,15 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (mês de 01 a 12)' }
+                month: { type: string, pattern: '^(000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano a partir de 0001, mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
                 icp: { type: string }
                 company: { type: string }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: OK
           content:
@@ -5751,7 +5753,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { description: 'Sem permissão, ou organização sem consentimento/base legal LGPD para enviar dado pessoal a provedor de IA externo' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-cell/contract-signature/run:
@@ -5782,6 +5784,8 @@ paths:
                   type: array
                   items: { type: string }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: OK
           content:
@@ -5789,7 +5793,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { description: 'Sem permissão, ou organização sem consentimento/base legal LGPD para enviar dado pessoal a provedor de IA externo' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-cell/churn-retention/run:
@@ -5822,6 +5826,8 @@ paths:
                 platformUsageDropPercentage: { type: number }
                 recentSentimentNotes: { type: string }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: OK
           content:
@@ -5829,7 +5835,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { description: 'Sem permissão, ou organização sem consentimento/base legal LGPD para enviar dado pessoal a provedor de IA externo' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
   # ─── Célula Comercial — agentes conectados na onda 6 (AIAGENT-004) ───
@@ -5853,6 +5859,8 @@ paths:
               properties:
                 accountId: { type: string, pattern: '\S', description: 'Não pode ser vazio nem só espaços' }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '404': { $ref: '#/components/responses/NotFound' }
         '200':
           description: OK
@@ -5863,7 +5871,7 @@ paths:
         '500':
           description: Contexto de organização (tenant) não inicializado na requisição
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { description: 'Sem permissão, ou organização sem consentimento/base legal LGPD para enviar dado pessoal a provedor de IA externo' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-cell/coordinator-commercial/run:
@@ -5880,13 +5888,15 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (mês de 01 a 12)' }
+                month: { type: string, pattern: '^(000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano a partir de 0001, mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
                 icp: { type: string }
                 company: { type: string }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: OK
           content:
@@ -5894,7 +5904,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { description: 'Sem permissão, ou organização sem consentimento/base legal LGPD para enviar dado pessoal a provedor de IA externo' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-cell/manager-commercial/run:
@@ -5911,13 +5921,15 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (mês de 01 a 12)' }
+                month: { type: string, pattern: '^(000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano a partir de 0001, mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
                 icp: { type: string }
                 company: { type: string }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: OK
           content:
@@ -5925,7 +5937,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { description: 'Sem permissão, ou organização sem consentimento/base legal LGPD para enviar dado pessoal a provedor de IA externo' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-cell/executive-director/run:
@@ -5942,13 +5954,15 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (mês de 01 a 12)' }
+                month: { type: string, pattern: '^(000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano a partir de 0001, mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
                 icp: { type: string }
                 company: { type: string }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: OK
           content:
@@ -5956,7 +5970,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { description: 'Sem permissão, ou organização sem consentimento/base legal LGPD para enviar dado pessoal a provedor de IA externo' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
   /agent/commercial-cell/bitrix-guardian/run:
@@ -5974,13 +5988,15 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (mês de 01 a 12)' }
+                month: { type: string, pattern: '^(000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano a partir de 0001, mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
                 icp: { type: string }
                 company: { type: string }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: OK
           content:
@@ -5988,7 +6004,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '403': { description: 'Sem permissão, ou organização sem consentimento/base legal LGPD para enviar dado pessoal a provedor de IA externo' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
   # ─── Ecossistema Universal de Agentes (universalEcosystem.routes.ts) ───
