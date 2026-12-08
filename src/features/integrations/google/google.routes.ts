@@ -2,14 +2,13 @@ import { type NextFunction, type Request, type Response, Router } from 'express'
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import {
+  completeGoogleCallback,
   disconnectGoogle,
   GoogleNotConfiguredError,
   GoogleNotConnectedError,
   getGoogleAuthUrl,
   getGoogleStatus,
   getUpcomingCalendarEvents,
-  processGoogleCallback,
-  verifyState,
 } from './google.service.js';
 
 const router = Router();
@@ -42,22 +41,9 @@ router.get('/callback', async (req: Request, res: Response): Promise<void> => {
   };
 
   try {
-    // Valores do usuário só são normalizados (string ou ''); a verificação do state é SEMPRE
-    // executada, nunca pulada por uma condição sobre a própria entrada (CodeQL: bypass de checagem).
-    const code = typeof req.query.code === 'string' ? req.query.code : '';
-    const state = typeof req.query.state === 'string' ? req.query.state : '';
-    const stateIsValid = verifyState(state, organizationId);
-    if (!stateIsValid || !code) {
-      redirectBack(
-        'error',
-        !code || !state
-          ? 'Parâmetros ausentes no retorno do Google.'
-          : 'Não foi possível validar o retorno do Google (state inválido).',
-      );
-      return;
-    }
-
-    await processGoogleCallback(organizationId, code);
+    // Validação de code/state (incl. a prova HMAC do state) vive no serviço: a rota não decide
+    // nada com base em entrada do usuário (CodeQL js/user-controlled-bypass).
+    await completeGoogleCallback(organizationId, req.query.code, req.query.state);
     redirectBack('connected');
   } catch (error: any) {
     redirectBack(

@@ -29,11 +29,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { errorHandler } from '@/shared/middlewares/errorHandler';
 
 const getGoogleAuthUrlMock = vi.fn();
-const processGoogleCallbackMock = vi.fn();
+const completeGoogleCallbackMock = vi.fn();
 const getGoogleStatusMock = vi.fn();
 const disconnectGoogleMock = vi.fn();
 const getUpcomingCalendarEventsMock = vi.fn();
-const verifyStateMock = vi.fn();
 
 vi.mock('../google.service.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../google.service.js')>();
@@ -42,11 +41,10 @@ vi.mock('../google.service.js', async (importOriginal) => {
     // Mantém as classes de erro reais (GoogleNotConfiguredError/GoogleNotConnectedError) —
     // o router faz `instanceof` contra elas, então precisam ser a mesma referência de classe.
     getGoogleAuthUrl: (...args: unknown[]) => getGoogleAuthUrlMock(...args),
-    processGoogleCallback: (...args: unknown[]) => processGoogleCallbackMock(...args),
+    completeGoogleCallback: (...args: unknown[]) => completeGoogleCallbackMock(...args),
     getGoogleStatus: (...args: unknown[]) => getGoogleStatusMock(...args),
     disconnectGoogle: (...args: unknown[]) => disconnectGoogleMock(...args),
     getUpcomingCalendarEvents: (...args: unknown[]) => getUpcomingCalendarEventsMock(...args),
-    verifyState: (...args: unknown[]) => verifyStateMock(...args),
   };
 });
 
@@ -119,55 +117,8 @@ describe('GET /api/google/auth-url', () => {
 });
 
 describe('GET /api/google/callback', () => {
-  it('redireciona com erro quando faltam code/state', async () => {
-    const app = buildApp();
-
-    const res = await request(app).get('/api/google/callback');
-
-    expect(res.status).toBe(302);
-    const location = new URL(res.headers.location, 'https://app.example');
-    expect(location.searchParams.get('google')).toBe('error');
-    expect(location.searchParams.get('message')).toBe('Parâmetros ausentes no retorno do Google.');
-    expect(processGoogleCallbackMock).not.toHaveBeenCalled();
-  });
-
-  it('redireciona com erro quando o state é inválido', async () => {
-    verifyStateMock.mockReturnValue(false);
-    const app = buildApp();
-
-    const res = await request(app).get('/api/google/callback').query({ code: 'c1', state: 's1' });
-
-    expect(res.status).toBe(302);
-    const location = new URL(res.headers.location, 'https://app.example');
-    expect(location.searchParams.get('google')).toBe('error');
-    expect(processGoogleCallbackMock).not.toHaveBeenCalled();
-  });
-
-  it('state ausente com code presente: verifica o state mesmo assim e NUNCA processa o callback', async () => {
-    verifyStateMock.mockReturnValue(false);
-    const app = buildApp();
-
-    const res = await request(app).get('/api/google/callback').query({ code: 'c1' });
-
-    expect(res.status).toBe(302);
-    expect(verifyStateMock).toHaveBeenCalledWith('', 'org-1');
-    expect(processGoogleCallbackMock).not.toHaveBeenCalled();
-    expect(new URL(res.headers.location, 'http://x').searchParams.get('google')).toBe('error');
-  });
-
-  it('state válido com code ausente: não processa o callback', async () => {
-    verifyStateMock.mockReturnValue(true);
-    const app = buildApp();
-
-    const res = await request(app).get('/api/google/callback').query({ state: 's1' });
-
-    expect(processGoogleCallbackMock).not.toHaveBeenCalled();
-    expect(new URL(res.headers.location, 'http://x').searchParams.get('google')).toBe('error');
-  });
-
-  it('processa o callback e redireciona com sucesso quando o state é válido', async () => {
-    verifyStateMock.mockReturnValue(true);
-    processGoogleCallbackMock.mockResolvedValue({ email: 'comercial@birthhub360.com.br' });
+  it('delega code/state crus ao serviço e redireciona com sucesso', async () => {
+    completeGoogleCallbackMock.mockResolvedValue({ email: 'comercial@birthhub360.com.br' });
     const app = buildApp();
 
     const res = await request(app).get('/api/google/callback').query({ code: 'c1', state: 's1' });
@@ -175,12 +126,28 @@ describe('GET /api/google/callback', () => {
     expect(res.status).toBe(302);
     const location = new URL(res.headers.location, 'https://app.example');
     expect(location.searchParams.get('google')).toBe('connected');
-    expect(processGoogleCallbackMock).toHaveBeenCalledWith('org-1', 'c1');
+    expect(completeGoogleCallbackMock).toHaveBeenCalledWith('org-1', 'c1', 's1');
   });
 
-  it('redireciona com erro quando processGoogleCallback rejeita', async () => {
-    verifyStateMock.mockReturnValue(true);
-    processGoogleCallbackMock.mockRejectedValue(new Error('Google não devolveu um refresh_token.'));
+  it('sem code/state a rota repassa undefined ao serviço, que rejeita → redirect de erro', async () => {
+    completeGoogleCallbackMock.mockRejectedValue(
+      new Error('Parâmetros ausentes no retorno do Google.'),
+    );
+    const app = buildApp();
+
+    const res = await request(app).get('/api/google/callback');
+
+    expect(res.status).toBe(302);
+    expect(completeGoogleCallbackMock).toHaveBeenCalledWith('org-1', undefined, undefined);
+    const location = new URL(res.headers.location, 'https://app.example');
+    expect(location.searchParams.get('google')).toBe('error');
+    expect(location.searchParams.get('message')).toBe('Parâmetros ausentes no retorno do Google.');
+  });
+
+  it('redireciona com erro quando o serviço rejeita', async () => {
+    completeGoogleCallbackMock.mockRejectedValue(
+      new Error('Google não devolveu um refresh_token.'),
+    );
     const app = buildApp();
 
     const res = await request(app).get('/api/google/callback').query({ code: 'c1', state: 's1' });
