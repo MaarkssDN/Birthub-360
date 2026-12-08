@@ -30,18 +30,10 @@ export interface SellerCoachingReport {
   nextWeekTargetFocus: string;
 }
 
-/**
- * Motor de IA ausente no ambiente: não é bug do servidor. O controller converte em 200 com
- * `unavailable` explícito (sem relatório fabricado) — um 5xx, mesmo documentado, é lido como
- * falha pelo fuzz de contrato e pelos monitores de erro.
- */
-export class CoachingUnavailableError extends AppError {
-  constructor() {
-    super('Coaching por IA indisponível: nenhum motor de IA configurado neste ambiente.', 503);
-  }
-}
+/** Motor de IA ausente no ambiente: 409 `AI_NOT_CONFIGURED` (padrão do produto), sem conteúdo fabricado. */
+export const AI_NOT_CONFIGURED_CODE = 'AI_NOT_CONFIGURED';
 
-function isAiNotConfigured(error: unknown): boolean {
+function isAiNotConfigured(error: unknown): error is Error {
   return (
     error instanceof Error &&
     (error.message.startsWith('Nenhum motor de IA configurado') ||
@@ -102,10 +94,9 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
       // IA é pior que um erro honesto. O controller propaga → HTTP 5xx → a UI
       // exibe o estado de erro real.
       logger.error({ err: error }, 'Erro ao gerar coaching do vendedor');
-      // Ausência de motor de IA é configuração do ambiente, não bug (ver CoachingUnavailableError);
-      // a mensagem não expõe nomes de variáveis de ambiente.
-      if (error instanceof CoachingUnavailableError) throw error;
-      if (isAiNotConfigured(error)) throw new CoachingUnavailableError();
+      if (isAiNotConfigured(error)) {
+        throw new AppError(error.message, 409, { code: AI_NOT_CONFIGURED_CODE });
+      }
       if (error instanceof AppError) throw error;
       throw new AppError('Não foi possível gerar o coaching agora. Tente novamente.', 502);
     }

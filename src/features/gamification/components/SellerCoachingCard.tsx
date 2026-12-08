@@ -25,10 +25,8 @@ interface SellerCoachingReport {
 }
 
 interface CoachingResponse {
-  report: SellerCoachingReport | null;
+  report: SellerCoachingReport;
   period: string;
-  /** Preenchido quando o ambiente não tem motor de IA: sem relatório fabricado. */
-  unavailable?: { reason: string; message: string };
 }
 
 const GRADE_VARIANT: Record<
@@ -66,11 +64,6 @@ export function SellerCoachingCard() {
       const data = await api.post<CoachingResponse>('/api/gamification/coaching/weekly', {
         role: role || undefined,
       });
-      if (!data.report) {
-        SoundFX.play('error');
-        setError(data.unavailable?.message ?? 'Não foi possível gerar o coaching desta semana.');
-        return;
-      }
       setReport(data.report);
       setPeriod(data.period);
       SoundFX.play('success');
@@ -85,6 +78,7 @@ export function SellerCoachingCard() {
       }
     } catch (e: any) {
       SoundFX.play('error');
+      // 409 AI_NOT_CONFIGURED: o ambiente não tem motor de IA — mensagem do servidor, sem fabricar relatório.
       setError(e instanceof Error ? e.message : 'Falha ao gerar o coaching desta semana.');
     } finally {
       setLoading(false);

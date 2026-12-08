@@ -183,35 +183,23 @@ describe('gamification routes — escopo de seller por papel', () => {
   });
 });
 
-describe('gamification routes — IA não configurada degrada em 200 explícito (nunca 5xx)', () => {
+describe('gamification routes — IA não configurada = 409 (propagado pelo errorHandler)', () => {
   beforeEach(() => {
     findUniqueMock.mockResolvedValue({ name: 'Maria Silva' });
     computeMock.mockResolvedValue(performanceFixture);
-    generateCoachingReportMock.mockRejectedValue(new AppError('Coaching por IA indisponível.', 503));
+    generateCoachingReportMock.mockRejectedValue(
+      new AppError('Nenhum motor de IA configurado.', 409, { code: 'AI_NOT_CONFIGURED' }),
+    );
   });
 
-  it('GET /coaching → 200, coaching null e unavailable, métricas reais preservadas', async () => {
+  it('GET /coaching → 409 com details.code AI_NOT_CONFIGURED', async () => {
     const res = await request(buildApp()).get('/api/gamification/coaching');
-    expect(res.status).toBe(200);
-    expect(res.body.data).toMatchObject({
-      metrics: performanceFixture,
-      coaching: null,
-      unavailable: { reason: 'AI_NOT_CONFIGURED' },
-    });
+    expect(res.status).toBe(409);
+    expect(res.body.details).toEqual({ code: 'AI_NOT_CONFIGURED' });
   });
 
-  it('POST /coaching/weekly → 200, report null e unavailable', async () => {
+  it('POST /coaching/weekly → 409', async () => {
     const res = await request(buildApp()).post('/api/gamification/coaching/weekly').send({});
-    expect(res.status).toBe(200);
-    expect(res.body.data).toMatchObject({
-      report: null,
-      performance: performanceFixture,
-      unavailable: { reason: 'AI_NOT_CONFIGURED' },
-    });
-  });
-
-  it('falha de upstream (502) continua sendo erro, não é mascarada', async () => {
-    generateCoachingReportMock.mockRejectedValue(new AppError('upstream', 502));
-    expect((await request(buildApp()).get('/api/gamification/coaching')).status).toBe(502);
+    expect(res.status).toBe(409);
   });
 });

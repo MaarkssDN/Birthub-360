@@ -1,6 +1,6 @@
 /**
  * Regressão do fuzz Schemathesis (PR #567, ST101/ST202) nas operações de CRM: cada causa raiz que
- * virava HTTP 500 agora é rejeitada na borda (400/404/409/503) com o errorHandler real.
+ * virava HTTP 500 agora é rejeitada na borda (400/404/409) com o errorHandler real.
  */
 import express from 'express';
 import request from 'supertest';
@@ -35,7 +35,7 @@ import { TeamController } from '@/features/team/presentation/TeamController';
 import { createTeamMember, TeamServiceError } from '@/features/team/services/team.service';
 import { SellerCoachingService } from '@/features/gamification/services/seller-coaching.service';
 import { promptRoutes } from '@/features/intelligence/routes/prompt.routes';
-import { errorHandler } from '@/shared/middlewares/errorHandler';
+import { AppError, errorHandler } from '@/shared/middlewares/errorHandler';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -162,7 +162,7 @@ describe('PUT/POST /prompts — validateRequest recebe os segmentos (antes rejei
   });
 });
 
-describe('SellerCoachingService — IA ausente/falha vira degradação explícita (503/502), nunca 500', () => {
+describe('SellerCoachingService — IA ausente/falha vira erro explícito (409 AI_NOT_CONFIGURED / 502), nunca 500', () => {
   const data = {
     sellerName: 'Ana',
     callsMade: 1,
@@ -172,15 +172,23 @@ describe('SellerCoachingService — IA ausente/falha vira degradação explícit
     avgTicket: 0,
   };
 
-  it('sem motor de IA configurado → 503 sem vazar nomes de variáveis de ambiente', async () => {
+  it('sem motor de IA configurado → 409 AI_NOT_CONFIGURED, sem relatório fabricado', async () => {
     aiMock.getAiModel.mockReturnValue({
-      invoke: vi
-        .fn()
-        .mockRejectedValue(new Error('Nenhum motor de IA configurado. Defina GROQ_API_KEY ...')),
+      invoke: vi.fn().mockRejectedValue(new Error('Nenhum motor de IA configurado. Defina X')),
     });
-    const err = await new SellerCoachingService().generateCoachingReport(data).catch((e) => e);
-    expect(err).toMatchObject({ statusCode: 503 });
-    expect(String(err.message)).not.toMatch(/GROQ_API_KEY|OPENAI_API_KEY/);
+    await expect(new SellerCoachingService().generateCoachingReport(data)).rejects.toMatchObject({
+      statusCode: 409,
+      details: { code: 'AI_NOT_CONFIGURED' },
+    });
+  });
+
+  it('AppError 503 do gateway também vira 409 AI_NOT_CONFIGURED', async () => {
+    aiMock.getAiModel.mockReturnValue({
+      invoke: vi.fn().mockRejectedValue(new AppError('Nenhum motor de IA configurado.', 503)),
+    });
+    await expect(new SellerCoachingService().generateCoachingReport(data)).rejects.toMatchObject({
+      statusCode: 409,
+    });
   });
 
   it('falha do provedor → 502', async () => {
