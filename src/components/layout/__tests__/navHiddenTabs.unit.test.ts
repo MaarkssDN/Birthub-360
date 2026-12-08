@@ -9,10 +9,12 @@ const ALL_PERMISSIONS = {
   isAdmin: true,
 };
 
-// P0 #693 item 6 (handoff 17→02): voice-hub/outbound/dialer atrás de legacyModuleGate (503).
+// P0 #693 item 6 (handoff 17→02): voice-hub/dialer atrás de legacyModuleGate (503).
+// `outbound` saiu de NAV_HIDDEN_TABS em 2026-12-07 (ressalvas R-05): o módulo
+// foi removido em 2026-12-06 (D-22) e não existe mais em TAB_META.
 describe('nav — módulos no gate MODULE_NOT_READY', () => {
-  it('esconde voice-hub, outbound e dialer', () => {
-    expect([...NAV_HIDDEN_TABS].sort()).toEqual(['dialer', 'outbound', 'voice-hub']);
+  it('esconde voice-hub e dialer', () => {
+    expect([...NAV_HIDDEN_TABS].sort()).toEqual(['dialer', 'voice-hub']);
     expect(isNavHiddenTab('cadence')).toBe(false);
   });
 
@@ -23,7 +25,7 @@ describe('nav — módulos no gate MODULE_NOT_READY', () => {
 
   it('rótulos remanescentes (palette) marcam indisponível', () => {
     expect(TAB_META['voice-hub'].label).toMatch(/indispon/i);
-    expect(TAB_META.outbound.label).toMatch(/indispon/i);
+    expect(TAB_META).not.toHaveProperty('outbound');
   });
 
   it('registry de módulos não lista nenhum tab escondido, mesmo com todas as permissões', () => {

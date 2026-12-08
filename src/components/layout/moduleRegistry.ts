@@ -318,13 +318,15 @@ export const PRODUCT_MODULES: ProductModule[] = [
     accent: 'red',
     home: '/app/mesa-tratamento',
     extraTabs: ['settings_engagement'],
-    // Deep-links legados de voz/telefonia (voice-hub, outbound, dialer) seguem
+    // Deep-links legados de voz/telefonia (voice-hub, dialer) seguem
     // resolvendo para o P08 mesmo estando fora da navegação (NAV_HIDDEN_TABS).
-    extraPaths: ['voice-hub', 'outbound', 'dialer', 'settings/pillars/engagement'],
+    extraPaths: ['voice-hub', 'dialer', 'settings/pillars/engagement'],
     items: [
-      // voice-hub/outbound/dialer seguem em NAV_HIDDEN_TABS (503 MODULE_NOT_READY
+      // voice-hub/dialer seguem em NAV_HIDDEN_TABS (503 MODULE_NOT_READY
       // intencional — handoff 17→12). Mesa de Tratamento é o único destino web
       // liberado do pilar até o Agente 12 reabrir o gate.
+      // `outbound` saiu de extraPaths em 2026-12-07 (ressalvas R-05): o módulo
+      // foi removido em 2026-12-06 (D-22) e a rota /app/outbound/* não existe mais.
       { tab: 'mesa-tratamento', label: 'Mesa de Tratamento' },
     ],
   },

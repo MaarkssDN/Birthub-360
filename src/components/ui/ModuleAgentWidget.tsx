@@ -140,7 +140,6 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
       title: 'PILAR 08 — ENGAJAMENTO COMERCIAL',
       items: [
         'voice-hub',
-        'outbound',
         'dialer',
         ...(canAccessMesaTratamento ? (['mesa-tratamento'] as TabType[]) : []),
         'settings_engagement',

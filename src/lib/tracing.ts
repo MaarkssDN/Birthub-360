@@ -1,4 +1,9 @@
 import { logger } from './logger.js';
+import { NodeSDK } from '@opentelemetry/sdk-node';
+import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
+import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
+import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
 
 let sdkInstance: { start: () => void; shutdown: () => Promise<void> } | null = null;
 
@@ -8,16 +13,6 @@ export function initTracing() {
     return;
   }
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { NodeSDK } = require('@opentelemetry/sdk-node');
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-http');
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { OTLPMetricExporter } = require('@opentelemetry/exporter-metrics-otlp-http');
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { PeriodicExportingMetricReader } = require('@opentelemetry/sdk-metrics');
 
     sdkInstance = new NodeSDK({
       traceExporter: new OTLPTraceExporter(),
@@ -49,7 +44,12 @@ export function initTracing() {
         .catch((error) => logger.error({ err: error }, 'Error terminating tracing'))
         .finally(() => process.exit(0));
     });
-  } catch {
+  } catch (err) {
+    // T-01: o catch anterior descartava a exceção — foi assim que um
+    // ReferenceError ("require is not defined", ESM, package.json "type":
+    // "module") passou por "dependências não instaladas" por meses.
+    // A causa é registrada agora; a telemetria continua opcional (boot não falha).
+    logger.error({ err }, 'OpenTelemetry init failed');
     logger.warn('OpenTelemetry disabled or dependencies not installed.');
   }
 }

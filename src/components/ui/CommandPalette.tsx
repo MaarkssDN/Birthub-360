@@ -115,7 +115,6 @@ const MODULE_ORDER: TabType[] = [
 
   // PILAR 08 — ENGAJAMENTO COMERCIAL
   'voice-hub',
-  'outbound',
   'dialer',
   'mesa-tratamento',
   'settings_engagement',
