@@ -1,0 +1,124 @@
+/**
+ * Regressão do fuzz Schemathesis (PR #567, ST204): método não declarado numa rota EXISTENTE deve
+ * responder 405 + Allow (inclusive métodos não padrão como QUERY); rota inexistente segue 404.
+ */
+import express from 'express';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/auth', () => ({
+  auth: {
+    api: {
+      signOut: { path: '/sign-out', options: { method: 'POST' } },
+      getSession: { path: '/get-session', options: { method: 'GET' } },
+      callback: { path: '/callback/:id', options: { method: ['GET', 'POST'] } },
+    },
+  },
+}));
+vi.mock('better-auth/node', () => ({
+  toNodeHandler: () => (_req: http.IncomingMessage, res: http.ServerResponse) => {
+    res.statusCode = 200;
+    res.end('ba-ok');
+  },
+}));
+
+import { mountAuthHandler } from '../../../../src/bootstrap/auth.js';
+import { apiNotFoundOrMethodNotAllowed } from '../../../../src/shared/http/methodNotAllowed.js';
+
+let server: http.Server | undefined;
+
+function call(app: express.Express, method: string, path: string) {
+  return new Promise<{ status: number; allow: string | undefined; body: string }>((resolve, reject) => {
+    server = app.listen(0, () => {
+      const { port } = server!.address() as AddressInfo;
+      const req = http.request({ port, method, path }, (res) => {
+        let body = '';
+        res.on('data', (c) => (body += c));
+        res.on('end', () => resolve({ status: res.statusCode!, allow: res.headers.allow as string, body }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  });
+}
+
+function buildApp() {
+  const app = express();
+  const leads = express.Router();
+  leads.get('/:id', (_req, res) => void res.json({ ok: true }));
+  leads.post('/', (_req, res) => void res.status(201).json({ ok: true }));
+  mountAuthHandler(app);
+  app.use('/api/leads', leads);
+  app.use('/api', apiNotFoundOrMethodNotAllowed(app));
+  return app;
+}
+
+afterEach(() => {
+  server?.close();
+  server = undefined;
+});
+
+describe('405 + Allow para método não declarado (ST204)', () => {
+  it('QUERY /api/auth/sign-out → 405 com Allow (Better Auth)', async () => {
+    const r = await call(buildApp(), 'QUERY', '/api/auth/sign-out');
+    expect(r.status).toBe(405);
+    expect(r.allow).toBe('POST, OPTIONS');
+  });
+
+  it('GET /api/auth/sign-out (declarado só POST) → 405', async () => {
+    expect((await call(buildApp(), 'GET', '/api/auth/sign-out')).status).toBe(405);
+  });
+
+  it('método declarado segue para o handler do Better Auth (caminho feliz)', async () => {
+    const r = await call(buildApp(), 'POST', '/api/auth/sign-out');
+    expect(r.status).toBe(200);
+    expect(r.body).toBe('ba-ok');
+  });
+
+  it('rota com parâmetro e múltiplos métodos: QUERY → 405, POST → handler', async () => {
+    const app = buildApp();
+    expect((await call(app, 'QUERY', '/api/auth/callback/google')).allow).toBe('GET, HEAD, POST, OPTIONS');
+    expect((await call(buildApp(), 'POST', '/api/auth/callback/google')).status).toBe(200);
+  });
+
+  it('QUERY em rota Express do /api/auth (sso-providers) → 405 com Allow: GET, HEAD, OPTIONS', async () => {
+    const app = express();
+    app.get('/api/auth/sso-providers', (_req, res) => void res.json({}));
+    mountAuthHandler(app);
+    const r = await call(app, 'QUERY', '/api/auth/sso-providers');
+    expect(r.status).toBe(405);
+    expect(r.allow).toBe('GET, HEAD, OPTIONS');
+  });
+
+  it('rota inexistente em /api/auth continua indo ao handler (não mascara 404)', async () => {
+    const r = await call(buildApp(), 'QUERY', '/api/auth/nao-existe');
+    expect(r.status).toBe(200); // handler do Better Auth decide (aqui, stub)
+  });
+
+  it('QUERY/DELETE em rota só-GET de /api/leads → 405; método declarado → 200', async () => {
+    const q = await call(buildApp(), 'QUERY', '/api/leads/abc');
+    expect(q.status).toBe(405);
+    expect(q.allow).toBe('GET, HEAD, OPTIONS');
+    expect((await call(buildApp(), 'DELETE', '/api/leads/abc')).status).toBe(405);
+    expect((await call(buildApp(), 'GET', '/api/leads/abc')).status).toBe(200);
+  });
+
+  it('TRACE em rota existente → 405 com Allow; em rota inexistente → 404', async () => {
+    const t = await call(buildApp(), 'TRACE', '/api/leads');
+    expect(t.status).toBe(405);
+    expect(t.allow).toBe('POST, OPTIONS');
+    expect((await call(buildApp(), 'TRACE', '/api/nada')).status).toBe(404);
+  });
+
+  it('rota inexistente em /api → 404 mesmo com método não padrão', async () => {
+    const r = await call(buildApp(), 'QUERY', '/api/nao-existe');
+    expect(r.status).toBe(404);
+    expect(r.allow).toBeUndefined();
+  });
+
+  it('OPTIONS (preflight) nunca vira 405', async () => {
+    const r = await call(buildApp(), 'OPTIONS', '/api/leads/abc');
+    expect(r.status).not.toBe(405);
+  });
+});

@@ -3,6 +3,12 @@ import type { Express } from 'express';
 import { requestContext } from '../lib/async-context.js';
 import { auth } from '../lib/auth.js';
 import { logger } from '../lib/logger.js';
+import {
+  STANDARD_METHODS,
+  expressAllowedMethods,
+  fullPath,
+  respondIfMethodNotAllowed,
+} from '../shared/http/methodNotAllowed.js';
 
 /**
  * Monta o handler do Better Auth em /api/auth. As tabelas Organization/user/session/account/
@@ -44,6 +50,36 @@ function parseCorporateDomain(input: string): string | null {
 
 function isMicrosoftDomain(host: string): boolean {
   return MICROSOFT_SSO_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+interface AuthEndpointLike {
+  path?: unknown;
+  options?: { method?: unknown };
+}
+
+/** Converte `/callback/:id` do Better Auth em regex (segmentos `:param` casam qualquer valor). */
+function endpointPathMatcher(pattern: string): RegExp {
+  const escaped = pattern
+    .split('/')
+    .map((seg) => (seg.startsWith(':') ? '[^/]+' : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    .join('/');
+  return new RegExp(`^${escaped}/?$`);
+}
+
+/** Métodos declarados pelo Better Auth (`auth.api.*`) para `subPath` (relativo a /api/auth). */
+export function betterAuthAllowedMethods(subPath: string): Set<string> {
+  const out = new Set<string>();
+  for (const endpoint of Object.values(auth.api as Record<string, unknown>)) {
+    const { path, options } = endpoint as AuthEndpointLike;
+    if (typeof path !== 'string' || !endpointPathMatcher(path).test(subPath)) continue;
+    const method = options?.method;
+    const declared = Array.isArray(method) ? method : [method];
+    for (const m of declared) {
+      if (m === '*') for (const std of STANDARD_METHODS) out.add(std);
+      else if (typeof m === 'string') out.add(m.toUpperCase());
+    }
+  }
+  return out;
 }
 
 export function mountAuthHandler(app: Express): void {
@@ -131,6 +167,13 @@ export function mountAuthHandler(app: Express): void {
       res.status(405).json({ success: false, error: 'Método não permitido.' });
       return;
     }
+    // Método não declarado numa rota existente (QUERY /auth/sign-out, DELETE /auth/sso-providers...):
+    // 405 + Allow em vez do 404 do Better Auth (ST204). Rota inexistente segue para o handler (404).
+    const allowed = new Set([
+      ...betterAuthAllowedMethods(req.path),
+      ...expressAllowedMethods(app, fullPath(req)),
+    ]);
+    if (respondIfMethodNotAllowed(req, res, allowed)) return;
     requestContext.run({ bypassRls: true }, async () => {
       try {
         await authHandler(req, res);

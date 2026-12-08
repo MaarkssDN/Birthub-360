@@ -77,6 +77,7 @@ import { COMMERCIAL_INTELLIGENCE_ROLES, COPILOTO_IA_ROLES } from '../lib/auth/au
 import { type AuthRequest, authenticateToken } from '../shared/middlewares/authenticateToken.js';
 import { requireTenant } from '../shared/middlewares/authorization.js';
 import { idempotencyKeyMiddleware } from '../shared/middlewares/idempotencyKey.js';
+import { apiNotFoundOrMethodNotAllowed } from '../shared/http/methodNotAllowed.js';
 import { requireRole } from '../shared/middlewares/requireRole.js';
 import { unavailableLegacyModule } from './legacyModuleGate.js';
 
@@ -300,7 +301,7 @@ export function mountFeatureRoutes(app: Express): void {
   // middlewares (incluindo o apiLimiter) repetidamente para a mesma requisição,
   // estourando o rate limit em segundos com uma única chamada a um endpoint
   // inexistente (ex.: /api/analytics/overview, que nunca teve rota registrada).
-  app.use('/api', (_req, res) => {
-    res.status(404).json({ success: false, error: 'Not found' });
-  });
+  // Caminho que existe para outro método (ex.: QUERY/DELETE em rota só-GET) → 405 + Allow
+  // (ST204 do Schemathesis); caminho inexistente continua 404.
+  app.use('/api', apiNotFoundOrMethodNotAllowed(app));
 }

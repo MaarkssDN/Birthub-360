@@ -1,0 +1,80 @@
+import type { Application, NextFunction, Request, Response } from 'express';
+
+/** Métodos que o roteador da API declara/atende. Qualquer outro (QUERY, PROPFIND...) é "não padrão". */
+export const STANDARD_METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const;
+
+interface RouterLayer {
+  match(path: string): boolean;
+  path?: string;
+  route?: { methods: Record<string, boolean> };
+  handle?: { stack?: RouterLayer[] };
+}
+
+/** Recolhe os métodos declarados para `path` percorrendo a pilha do roteador (inclui sub-routers). */
+function collectFromStack(stack: RouterLayer[], path: string, out: Set<string>): void {
+  for (const layer of stack) {
+    if (!layer.match(path)) continue;
+    if (layer.route) {
+      const { methods } = layer.route;
+      if (methods._all) {
+        for (const m of STANDARD_METHODS) out.add(m);
+      }
+      for (const [name, enabled] of Object.entries(methods)) {
+        if (enabled && name !== '_all') out.add(name.toUpperCase());
+      }
+    } else if (layer.handle?.stack) {
+      const prefix = layer.path ?? '';
+      collectFromStack(layer.handle.stack, path.slice(prefix.length) || '/', out);
+    }
+  }
+}
+
+/** Métodos declarados em rotas Express montadas em `app` que casam com `path` (sem query string). */
+export function expressAllowedMethods(app: Application, path: string): Set<string> {
+  const out = new Set<string>();
+  const stack = (app as unknown as { router?: { stack?: RouterLayer[] } }).router?.stack;
+  if (stack) collectFromStack(stack, path, out);
+  return out;
+}
+
+/** Normaliza o conjunto: HEAD acompanha GET e OPTIONS é sempre respondido. */
+export function toAllowHeader(methods: Iterable<string>): string {
+  const set = new Set(methods);
+  if (set.has('GET')) set.add('HEAD');
+  if (set.size > 0) set.add('OPTIONS');
+  return STANDARD_METHODS.filter((m) => set.has(m)).join(', ');
+}
+
+/**
+ * Se o caminho existe para outros métodos mas não para `req.method`, responde 405 + `Allow`
+ * (RFC 9110 §15.5.6) e devolve true. Caminho inexistente ou método permitido → false (o chamador
+ * segue o fluxo normal, inclusive o 404). OPTIONS nunca é bloqueado (preflight CORS).
+ */
+export function respondIfMethodNotAllowed(
+  req: Request,
+  res: Response,
+  allowed: Set<string>,
+): boolean {
+  if (allowed.size === 0 || req.method === 'OPTIONS') return false;
+  const effective = new Set(allowed);
+  if (effective.has('GET')) effective.add('HEAD');
+  if (effective.has(req.method)) return false;
+  res.setHeader('Allow', toAllowHeader(effective));
+  res.status(405).json({ success: false, error: 'Método não permitido.' });
+  return true;
+}
+
+/** Caminho da requisição sem query string, relativo à raiz do app. */
+export function fullPath(req: Request): string {
+  const url = req.originalUrl ?? req.url;
+  const q = url.indexOf('?');
+  return q === -1 ? url : url.slice(0, q);
+}
+
+/** Fallback de `/api`: 405 quando o caminho existe para outro método; senão 404. */
+export function apiNotFoundOrMethodNotAllowed(app: Application) {
+  return (req: Request, res: Response, _next: NextFunction): void => {
+    if (respondIfMethodNotAllowed(req, res, expressAllowedMethods(app, fullPath(req)))) return;
+    res.status(404).json({ success: false, error: 'Not found' });
+  };
+}
