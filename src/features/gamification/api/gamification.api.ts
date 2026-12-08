@@ -22,10 +22,8 @@ export interface SellerPerformanceSummary {
 
 export interface CoachingData {
   metrics?: SellerPerformanceSummary;
-  coaching?: string | null;
-  report?: WeeklyCoachingReport | null;
-  /** Motor de IA ausente no ambiente: `coaching`/`report` vêm null, sem conteúdo fabricado. */
-  unavailable?: { reason: string; message: string };
+  coaching?: string;
+  report?: WeeklyCoachingReport;
   performance?: SellerPerformanceSummary;
   period?: string;
 }

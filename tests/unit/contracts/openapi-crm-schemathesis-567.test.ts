@@ -50,8 +50,8 @@ const expected: Array<[string, string, string[]]> = [
   ['put', '/playbook/objection-matrix/{id}', ['404']],
   ['put', '/playbook/qualification-matrix/{id}', ['404']],
   ['put', '/crm/documents/{id}/status', ['400', '404']],
-  ['get', '/gamification/coaching', ['502']],
-  ['post', '/gamification/coaching/weekly', ['400', '502']],
+  ['get', '/gamification/coaching', ['409', '502']],
+  ['post', '/gamification/coaching/weekly', ['400', '409', '502']],
 ];
 
 describe('docs/openapi.yaml — respostas reais das operações de CRM do PR #567', () => {

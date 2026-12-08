@@ -7370,10 +7370,7 @@ paths:
       summary: Retorna as recomendações atuais de coaching do vendedor autenticado
       responses:
         '200':
-          description: >-
-            Recomendações de coaching. Sem motor de IA configurado no ambiente a resposta continua
-            200 com `data.coaching: null` e `data.unavailable { reason: AI_NOT_CONFIGURED, message }`
-            (degradação explícita: nenhum texto de IA é fabricado).
+          description: Recomendações de coaching
           content:
             application/json:
               schema:
@@ -7383,6 +7380,13 @@ paths:
                   data: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: >-
+            Nenhum motor de IA configurado no ambiente (`details.code: AI_NOT_CONFIGURED`). Nada é
+            fabricado; configure um provedor de IA para habilitar o coaching.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '502':
           description: O motor de IA configurado falhou ao gerar o coaching (upstream)
           content:
@@ -7414,9 +7418,7 @@ paths:
                     - Account Manager / Farmer
       responses:
         '200':
-          description: >-
-            Relatório gerado. Sem motor de IA configurado: 200 com `data.report: null` e
-            `data.unavailable { reason: AI_NOT_CONFIGURED, message }` (nada é fabricado).
+          description: OK
           content:
             application/json:
               schema:
@@ -7424,6 +7426,13 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: >-
+            Nenhum motor de IA configurado no ambiente (`details.code: AI_NOT_CONFIGURED`). Nada é
+            fabricado; configure um provedor de IA para habilitar o coaching.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '502':
           description: O motor de IA configurado falhou ao gerar o coaching (upstream)
           content:
