@@ -30,21 +30,34 @@ name: API Schema Fuzz (Schemathesis)
 # O job provisiona um usuário descartável via POST /api/auth/sign-up/email +
 # sign-in/email (better-auth, mesmo fluxo dos specs E2E em tests/e2e/helpers.ts)
 # e injeta o cookie de sessão + Origin (exigido pelo csrfGuard em mutações —
-# ver src/bootstrap/security.ts e playwright.config.ts) via `schemathesis run -H`.
+# ver src/bootstrap/security.ts e playwright.config.ts) via `schemathesis run -H`; o cookie de sessão
+# entra pela auth OpenAPI-aware do Schemathesis (ver "Estabilidade da sessão e autenticação" abaixo).
 # O cookie vai para GITHUB_ENV (não para outputs/log) e a resposta de sign-up NÃO é
 # impressa (conteria Set-Cookie).
 #
-# Estabilidade da sessão (Agente 94, PR #567): o cookie é FIXO durante toda a rodada, então
-# qualquer operação que por desenho encerra essa sessão faz o resto do fuzz receber só
-# 401/403 ("Authentication failed: 499 operations returned only 401/403", run 47854954801).
-# Exclusões da rodada principal (únicas, nada mais é excluído; `--checks` continua o default
-# completo e nenhuma falha é ignorada):
-#   - POST /auth/sign-out                  -> destrói a sessão corrente por definição;
-#   - DELETE /auth-extra/sessions/{id}     -> revoga sessões do usuário (inclui a do fuzz
-#                                             quando o id gerado coincide) e invalida o cookie.
-# Cobertura delas: step dedicado "Fuzz das operações que destroem sessão", que roda o
-# Schemathesis SÓ nessas duas operações, com checks completos, usando um usuário/sessão
-# descartáveis PRÓPRIOS — a sessão da rodada principal nunca é tocada.
+# Estabilidade da sessão e autenticação (Agente 94, PR #567) — duas causas distintas:
+#
+# (1) Cookie fixo via `-H 'Cookie: ...'` SOBRESCREVE o cookie que o Schemathesis remove/invalida
+#     de propósito nos casos negativos, então a API aceitava requisições "sem credencial" (na
+#     verdade com a sessão válida reinjetada) e o check ST201 acusava ~274 falsos positivos
+#     ("Missing better-auth.session_token at cookie" com resposta 2xx/204). Agora a sessão entra
+#     pela autenticação OpenAPI-aware do Schemathesis (`scripts/ci/schemathesis-fuzz.toml`,
+#     esquema `sessionCookie`, valor via env ST_SESSION_VALUE), que NÃO reaplica a credencial nos
+#     casos em que ela foi negada. Nenhum check foi desligado; ST201 segue ativo.
+# (2) Sessão que morre no meio da rodada ("Authentication failed: 282/287 operations returned
+#     only 401/403"). Evidência (run 47889451296, job 146875380888): o fuzz recebe o id do próprio
+#     usuário (ADMIN) e `POST /team/{id}/reset-password` respondeu 200 para ele — o serviço
+#     permite auto-reset e apaga TODAS as sessões do alvo (team.service.ts resetTeamMemberPassword),
+#     então o resto só recebia 401. `PUT /team/{memberId}/role` permite rebaixar a si mesmo (só
+#     403 depois). Sign-out e DELETE de sessão também derrubam/alteram a sessão.
+# Operações excluídas da rodada principal (únicas; nada mais é excluído):
+#   - POST /auth/sign-out
+#   - DELETE /auth-extra/sessions/{id}
+#   - POST /team/{id}/reset-password
+#   - PUT /team/{memberId}/role
+# Cobertura delas: step "Fuzz isolado das operações que destroem/degradam sessão"
+# (`scripts/ci/schemathesis-isolated-ops.sh`): UMA operação por vez, cada uma com usuário/sessão
+# descartáveis PRÓPRIOS, mesmos checks (default) e mesma política de falha.
 # `POST /auth-extra/sessions/revoke-others` permanece na rodada principal: preserva a sessão atual.
 #
 # Relatórios: JUnit XML + JSON em schemathesis-report/ sobem como artefato em todo
@@ -342,13 +355,19 @@ jobs:
             echo "Modo DEEP (schedule/dispatch): -n $MAX_EXAMPLES --max-time $MAX_TIME"
           fi
           set +e
-          .venv-schemathesis/bin/schemathesis run docs/openapi.yaml \
+          # Valor do cookie de sessão para a auth OpenAPI-aware (scripts/ci/schemathesis-fuzz.toml).
+          ST_SESSION_VALUE=$(printf '%s' "$SESSION_COOKIE" | sed -n 's/.*session_token=\([^;]*\).*/\1/p')
+          [ -n "$ST_SESSION_VALUE" ] || { echo "::error::valor do cookie de sessão não extraído"; exit 1; }
+          echo "::add-mask::$ST_SESSION_VALUE"
+          export ST_SESSION_VALUE
+          .venv-schemathesis/bin/schemathesis --config-file scripts/ci/schemathesis-fuzz.toml run docs/openapi.yaml \
             -u "${API_BASE_URL}" \
-            -H "Cookie: $SESSION_COOKIE" \
             -H "Origin: http://127.0.0.1:3000" \
             -H "Referer: http://127.0.0.1:3000/" \
             --exclude-path /auth/sign-out \
             --exclude-path '/auth-extra/sessions/{id}' \
+            --exclude-path '/team/{id}/reset-password' \
+            --exclude-path '/team/{memberId}/role' \
             --report junit,json \
             --report-junit-path schemathesis-junit.xml \
             --report-json-path schemathesis-report.json \
@@ -418,40 +437,17 @@ jobs:
           print(f"Cobertura efetiva confirmada: {tested} operações testadas, {generated} casos gerados.")
           PY
 
-      - name: Fuzz das operações que destroem sessão (sessão descartável própria)
-        # Cobre o que a rodada principal exclui (sign-out e DELETE sessions/{id}) sem
-        # derrubar a sessão dela: usuário e cookie novos, usados só aqui. Mesmos checks
-        # (default) e mesma política de falha: exit != 0 reprova o step.
+      - name: Fuzz isolado das operações que destroem/degradam sessão (usuário próprio por operação)
+        # Cobre o que a rodada principal exclui, uma operação por vez, cada uma com seu usuário e
+        # cookie descartáveis (sign-out não mata a sessão da operação seguinte). Checks default;
+        # exit != 0 em qualquer operação reprova o step.
         if: ${{ always() && !cancelled() && steps.session.outcome == 'success' }}
         env:
           BASE_URL: http://127.0.0.1:3000
-          PR_MODE: ${{ github.event_name == 'pull_request' }}
-          SESSION_EMAIL: schemathesis-sess-${{ github.run_id }}-${{ github.run_attempt }}@birthhub360.com.br
-          SESSION_PASSWORD: SchemathesisSess-${{ github.run_id }}Aa1
-        run: |
-          set -euo pipefail
-          CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$BASE_URL/api/auth/sign-up/email" \
-            -H "Content-Type: application/json" -H "Origin: $BASE_URL" \
-            --data "{\"name\":\"Schemathesis CI sessions\",\"email\":\"$SESSION_EMAIL\",\"password\":\"$SESSION_PASSWORD\"}")
-          [ "$CODE" = "200" ] || { echo "::error::sign-up (sessões) falhou (HTTP $CODE)"; exit 1; }
-          COOKIE=$(curl -sS -D - -o /dev/null -X POST "$BASE_URL/api/auth/sign-in/email" \
-            -H "Content-Type: application/json" -H "Origin: $BASE_URL" \
-            --data "{\"email\":\"$SESSION_EMAIL\",\"password\":\"$SESSION_PASSWORD\"}" \
-            | tr -d '\r' \
-            | awk 'tolower($1) == "set-cookie:" { $1 = ""; sub(/^ /, ""); sub(/;.*/, ""); printf "%s; ", $0 }')
-          [ -n "$COOKIE" ] || { echo "::error::sign-in (sessões) não retornou Set-Cookie"; exit 1; }
-          echo "::add-mask::$COOKIE"
-          if [ "$PR_MODE" = "true" ]; then N=15; else N=50; fi
-          .venv-schemathesis/bin/schemathesis run docs/openapi.yaml \
-            -u "${API_BASE_URL}" \
-            -H "Cookie: $COOKIE" \
-            -H "Origin: http://127.0.0.1:3000" \
-            -H "Referer: http://127.0.0.1:3000/" \
-            --include-path /auth/sign-out \
-            --include-path '/auth-extra/sessions/{id}' \
-            --max-time 300 \
-            -n "$N" \
-            -w 1
+          RUN_TAG: ${{ github.run_id }}-${{ github.run_attempt }}
+          EXAMPLES: ${{ github.event_name == 'pull_request' && '15' || '50' }}
+          MAX_TIME: '300'
+        run: bash scripts/ci/schemathesis-isolated-ops.sh
 
       - name: Controle negativo — base URL sem /api DEVE falhar (somente PR)
         if: github.event_name == 'pull_request'
@@ -503,7 +499,7 @@ jobs:
             echo "- Spec: \`docs/openapi.yaml\`"
             echo "- Alvo: \`${API_BASE_URL}\` (app de teste efêmero, rotas sob /api)"
             echo "- Autenticação: sessão better-auth de usuário descartável + Origin (csrfGuard)"
-            echo "- Excluídas da rodada principal (destroem a sessão): POST /auth/sign-out e DELETE /auth-extra/sessions/{id}; cobertas em step dedicado com sessão própria"
+            echo "- Excluídas da rodada principal (destroem/degradam a sessão): POST /auth/sign-out, DELETE /auth-extra/sessions/{id}, POST /team/{id}/reset-password, PUT /team/{memberId}/role; cobertas em step isolado, um usuário por operação"
             echo "- Modo: \`${{ github.event_name }}\` (PR=smoke 15 exemplos/900s; schedule+dispatch=deep 50+/3600s)"
             echo "- Este job NÃO é required check. O gate bloqueante de contrato continua sendo"
             echo "  \`verify:openapi-drift\` no ci.yml. Findings deste run devem ser triados"

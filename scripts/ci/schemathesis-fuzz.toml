@@ -1,0 +1,11 @@
+# Config do Schemathesis para o job api-schema-fuzz.yml (Agente 94, PR #567).
+#
+# Autenticação OpenAPI-aware: o esquema `sessionCookie` (apiKey em cookie
+# `better-auth.session_token`) recebe o valor da env ST_SESSION_VALUE. Diferente de
+# `-H 'Cookie: ...'` (que sobrescrevia SEMPRE o cookie, inclusive nos casos negativos em que o
+# Schemathesis remove/invalida a credencial de propósito e gerava ~274 falsos ST201
+# "Schema-violating request accepted ... Missing better-auth.session_token at cookie"), aqui o
+# Schemathesis NÃO aplica a credencial nos casos em que ele mesmo a negou. Nada é desligado:
+# `--checks` continua o default completo.
+[auth.openapi.sessionCookie]
+api_key = "${ST_SESSION_VALUE}"
