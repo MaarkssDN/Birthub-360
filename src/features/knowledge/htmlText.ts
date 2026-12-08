@@ -110,7 +110,9 @@ export function htmlToPlainText(html: string): string {
       // Equivale a `\n\s*\n+ → \n\n` sem a sobreposição \s*/\n: o resto após a última quebra é mantido.
       const first = run.indexOf('\n');
       const last = run.lastIndexOf('\n');
-      return first === -1 || first === last ? run : `${run.slice(0, first)}\n\n${run.slice(last + 1)}`;
+      return first === -1 || first === last
+        ? run
+        : `${run.slice(0, first)}\n\n${run.slice(last + 1)}`;
     })
     .trim();
 }
