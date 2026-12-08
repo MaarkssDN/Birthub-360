@@ -70,9 +70,9 @@ beforeEach(() => {
 
 describe('testUniversalConnector', () => {
   it('recusa provedor fora do catálogo', async () => {
-    await expect(inTenant(() => testUniversalConnector(ORG, 'u-ping', 'nao-existe'))).rejects.toThrow(
-      /Provedor desconhecido/,
-    );
+    await expect(
+      inTenant(() => testUniversalConnector(ORG, 'u-ping', 'nao-existe')),
+    ).rejects.toMatchObject({ statusCode: 404, message: expect.stringMatching(/Provedor desconhecido/) });
   });
 
   it('dispara o ping de wearables e reflete a ausência de id', async () => {
@@ -124,7 +124,7 @@ describe('POST /ecosystem/connectors/:provider/test e /ecosystem/events/ingest',
     expect(ok.body.data.provider).toBe('slack');
 
     const missing = await request(appAs('GESTOR')).post('/ecosystem/connectors/nao-existe/test').send({});
-    expect(missing.status).toBe(500);
+    expect(missing.status).toBe(404);
     expect(missing.body.error).toMatch(/Provedor desconhecido/);
   });
 

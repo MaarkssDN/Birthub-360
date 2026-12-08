@@ -4333,6 +4333,7 @@ paths:
                 metrics: { type: object }
                 brandId: { type: string, enum: [Birth Hub 360], default: birthhub360 }
       responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: 'Relatório em Markdown (`{ "result": "..." }`, sem envelope padrão)'
           content:

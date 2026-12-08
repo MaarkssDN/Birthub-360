@@ -60,12 +60,30 @@ router.get(
 // PROMPT 4 — Agent Runtime Genérico: única rota de execução. Identidade/tenant SEMPRE da sessão
 // autenticada (`req.user`) — nunca aceitos no body (regra explícita do prompt da onda), mesmo
 // padrão de `POST /api/capabilities/check` (PROMPT 3).
+//
+// NUL (`\u0000`) não é representável em texto/jsonb do Postgres (erro 22P05/22021 → 500 em
+// `agentExecution.create`). Em vez de rejeitar entrada que o contrato declara válida (ST202), o
+// caractere é descartado — de chaves e valores, em qualquer profundidade — antes de persistir.
+function stripNul<T>(value: T): T {
+  if (typeof value === 'string') return value.replaceAll('\u0000', '') as T;
+  if (Array.isArray(value)) return value.map((item) => stripNul(item)) as T;
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key.replaceAll('\u0000', ''), stripNul(item)]),
+    ) as T;
+  }
+  return value;
+}
+
+const nulFree = z.string().transform((value) => stripNul(value));
+const nulFreeRecord = z.record(z.string(), z.unknown()).transform((value) => stripNul(value));
+
 const runAgentSchema = z.object({
-  requestedCapability: z.string().trim().min(1, 'requestedCapability é obrigatório.'),
-  mission: z.string().trim().max(4000).optional(),
-  resource: z.record(z.string(), z.unknown()).optional(),
-  context: z.record(z.string(), z.unknown()).optional(),
-  correlationId: z.string().trim().max(200).optional(),
+  requestedCapability: nulFree.pipe(z.string().trim().min(1, 'requestedCapability é obrigatório.')),
+  mission: nulFree.pipe(z.string().trim().max(4000)).optional(),
+  resource: nulFreeRecord.optional(),
+  context: nulFreeRecord.optional(),
+  correlationId: nulFree.pipe(z.string().trim().max(200)).optional(),
 });
 
 router.post(
@@ -80,7 +98,7 @@ router.post(
         actorId: authReq.user.id,
         organizationId: authReq.user.organizationId,
         actorRole: authReq.user.role,
-        agentCode: routeParam(req.params.agentCode, 'agentCode'),
+        agentCode: stripNul(routeParam(req.params.agentCode, 'agentCode')),
         requestedCapability,
         mission,
         resource,

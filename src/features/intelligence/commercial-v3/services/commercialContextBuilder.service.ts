@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import type { CommercialV3AgentId } from '../contracts/commercialAgentV3.types.js';
 import { commercialAgentV3Registry } from './commercialAgentV3Registry.service.js';
 
@@ -28,7 +29,7 @@ export class CommercialContextBuilderService {
   ): Promise<ContextBuildResult> {
     const agentEntry = commercialAgentV3Registry.getAgent(agentId);
     if (!agentEntry) {
-      throw new Error(`Agente desconhecido no catálogo V3.1: ${agentId}`);
+      throw new AppError(`Agente desconhecido no catálogo V3.1: ${agentId}`, 400);
     }
 
     const agentSkills = commercialAgentV3Registry.listSkills(agentId);
@@ -36,7 +37,7 @@ export class CommercialContextBuilderService {
 
     for (const sid of skillIds) {
       if (!existingSkillsMap.has(sid)) {
-        throw new Error(`SkillId não pertence ao agente ${agentId} ou inexiste: ${sid}`);
+        throw new AppError(`SkillId não pertence ao agente ${agentId} ou inexiste: ${sid}`, 400);
       }
     }
 
