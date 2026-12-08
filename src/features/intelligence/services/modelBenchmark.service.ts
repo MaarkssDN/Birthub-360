@@ -90,10 +90,7 @@ export async function calculateModelMetrics(
   const totalCostUsd = logs.reduce((sum, l) => sum + (l.cost || 0), 0);
   const avgCostUsd = totalExecutions > 0 ? totalCostUsd / totalExecutions : 0;
 
-  const totalTokens = logs.reduce(
-    (sum, l) => sum + (l.tokens || 0),
-    0,
-  );
+  const totalTokens = logs.reduce((sum, l) => sum + (l.tokens || 0), 0);
   const avgTokensPerExecution = totalExecutions > 0 ? totalTokens / totalExecutions : 0;
 
   // Buscar taxa de override humano
