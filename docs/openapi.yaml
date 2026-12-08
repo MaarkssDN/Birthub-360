@@ -7375,7 +7375,6 @@ paths:
       tags: [Gamification]
       summary: Retorna as recomendações atuais de coaching do vendedor autenticado
       responses:
-        '409': { $ref: '#/components/responses/Conflict' }
         '200':
           description: Recomendações de coaching
           content:
@@ -7424,7 +7423,6 @@ paths:
                     - Closer / Executivo de Contas
                     - Account Manager / Farmer
       responses:
-        '409': { $ref: '#/components/responses/Conflict' }
         '200':
           description: OK
           content:
