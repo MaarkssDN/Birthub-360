@@ -83,6 +83,10 @@ const h = vi.hoisted(() => {
         },
       },
       lead: {
+        async findFirst(args: { where: { id: string; organizationId: string } }) {
+          const lead = state.leads.get(args.where.id);
+          return lead && lead.organizationId === args.where.organizationId ? { id: lead.id } : null;
+        },
         async update(args: {
           where: { id: string; organizationId: string };
           data: { amount?: number };

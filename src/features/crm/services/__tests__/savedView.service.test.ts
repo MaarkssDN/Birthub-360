@@ -110,3 +110,23 @@ describe('SavedViewService', () => {
     );
   });
 });
+
+describe('SavedViewService.createSavedView — corpo mal tipado → 400 (nunca TypeError/500)', () => {
+  it.each([{ name: {} }, { name: 1 }, { name: ['a'] }])('name %j', async (input) => {
+    await expect(
+      new SavedViewService(new FakeSavedViewRepository()).createSavedView('o', 'u', {
+        ...input,
+        funnel: 'Lead',
+      } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it('funnel não-string → 400', async () => {
+    await expect(
+      new SavedViewService(new FakeSavedViewRepository()).createSavedView('o', 'u', {
+        name: 'x',
+        funnel: {},
+      } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+  });
+});

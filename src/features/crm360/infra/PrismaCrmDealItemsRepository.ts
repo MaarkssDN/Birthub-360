@@ -89,6 +89,14 @@ export class PrismaCrmDealItemsRepository {
         // `include: { product: true }` devolvia o produto estrangeiro na resposta. O `leadId` já
         // é coberto pelo `tx.lead.update({ where: { id, organizationId } })` abaixo (P2025
         // reverte a transação inteira), mas o produto não tinha nenhuma checagem.
+        // Lead inexistente/de outra organização: sem esta checagem o `create` abaixo violava a FK
+        // (P2003 → 500) antes de o `lead.update` poder responder 404. Filtro por tenant mantido.
+        const lead = await tx.lead.findFirst({
+          where: { id: leadId, organizationId },
+          select: { id: true },
+        });
+        if (!lead) throw new AppError('Negócio não encontrado.', 404);
+
         if (calculated.productId) {
           const product = await tx.crmProduct.findFirst({
             where: { id: calculated.productId, organizationId },
