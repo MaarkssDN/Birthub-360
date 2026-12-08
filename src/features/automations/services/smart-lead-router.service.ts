@@ -55,9 +55,13 @@ export class SmartLeadRouterService {
     const model = getAiModel('local-llama3-fast', 0.1, 'lead-router');
     const startTime = Date.now();
 
+    // System prompt 100% estático (CodeQL js/system-prompt-injection): os dados do lead
+    // (segmento, porte de frota) viajavam interpolados aqui — dado de usuário no canal
+    // system. O HumanMessage abaixo já carrega o lead completo em JSON; o prompt de
+    // sistema só descreve a tarefa, sem nenhum dado da chamada.
     const systemPrompt = `Você é um Algoritmo Inteligente de Distribuição e Roteamento de Leads B2B (Smart Lead Router).
 Sua missão é selecionar o melhor vendedor da equipe comercial para atender uma nova oportunidade de negócio, equilibrando:
-1. Especialidade no segmento do lead (${lead.segment} e porte de frota de ${lead.estimatedFleet} veículos).
+1. Especialidade no segmento e no porte de frota do lead.
 2. Histórico de taxa de conversão (winRatePercent).
 3. Capacidade de carga atual (evitar sobrecarregar vendedores com muitos leads abertos).
 

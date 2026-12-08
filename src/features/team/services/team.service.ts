@@ -80,9 +80,15 @@ export async function listAssignableOwners(organizationId: string): Promise<Assi
 function generateTempPassword(): string {
   // 12 caracteres alfanuméricos legíveis (sem 0/O/1/l pra evitar confusão ao digitar).
   const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-  const bytes = randomBytes(12);
+  // Amostragem por rejeição (CodeQL js/biased-random-numbers): `byte % 58` viesa a
+  // distribuição porque 256 não é múltiplo de 58 (resíduos 0–23 teriam 5/256 em vez de
+  // 4/256). Descarta bytes >= 232 (maior múltiplo de 58 abaixo de 256) e repõe.
+  const limit = Math.floor(256 / alphabet.length) * alphabet.length; // 232
   let pw = '';
-  for (let i = 0; i < 12; i++) pw += alphabet[bytes[i] % alphabet.length];
+  while (pw.length < 12) {
+    const byte = randomBytes(1)[0];
+    if (byte < limit) pw += alphabet[byte % alphabet.length];
+  }
   return `${pw}!A1`; // garante símbolo/maiúscula/dígito para qualquer política de senha
 }
 
