@@ -68,7 +68,6 @@ export const TAB_ROUTE_SET: Record<TabType, true> = {
   'sdr-diagnostic': true,
   'module-access': true,
   'voice-hub': true,
-  outbound: true,
   dialer: true,
   forecast: true,
   metas: true,

@@ -22,8 +22,7 @@ export const COVERAGE_DOMAINS = {
   auth: {
     description:
       'Autenticação e autorização: libs de auth, middlewares de autenticação/' +
-      'autorização, rotas e controllers de auth do voice-hub e do prospecção ' +
-      'outbound, telas de login da feature auth.',
+      'autorização, rotas e controllers de auth do voice-hub e telas de login da feature auth.',
     globs: [
       'src/lib/auth/**',
       'src/lib/auth.ts',
@@ -35,21 +34,36 @@ export const COVERAGE_DOMAINS = {
       'src/lib/voice-hub/lib/auth-tokens.ts',
       'src/lib/voice-hub/routes/auth.routes.ts',
       'src/lib/voice-hub/controllers/auth.controller.ts',
-      'src/features/prospecting/outbound/server/auth.ts',
-      'src/features/prospecting/outbound/server/routes/auth.routes.ts',
     ],
     // Baseline 2026-11-15: lines 25.62 · statements 25.03 · branches 17.88 ·
-    // functions 21.19 (21 arquivos). Piso agregado diluído pelas telas de login
-    // (src/features/auth/components/** majoritariamente 0%) e por arquivos de
-    // rota/bootstrap sem teste unitário — o núcleo backend (lib/auth/**,
-    // middlewares, voice-hub auth.controller) já está em 58-95%. Piso mantido
-    // como regressão do domínio inteiro; follow-up recomendado: testes das
-    // telas de auth e do bootstrap para subir o piso.
+    // functions 21.19 (21 arquivos). Os 2 globs do outbound legado
+    // (src/features/prospecting/outbound/server/auth.ts e
+    // .../routes/auth.routes.ts) foram removidos em 2026-12-06 (D-22).
+    // REMEDIÇÃO 2026-12-07 (correção total S-02, `npm run coverage:unit`
+    // completo — log onda-0-execucao/correcao-total/coverage-unit.log,
+    // COVERAGE_UNIT_EXIT:1 por 30 testes com timeout de 15 s sob contenção
+    // de CPU; nenhum deles é do domínio auth, exceto a cobertura parcial
+    // via AppLayout.test.tsx): domínio com 17 arquivos em disco (a
+    // contagem "19" do comentário anterior estava errada — 21 − 2 = 19
+    // supunha que só os 2 arquivos outbound tivessem saído desde novembro;
+    // em disco há 17: 5 em src/lib/auth/**, 3 avulsos lib/bootstrap, 4 em
+    // src/features/auth/**, 5 avulsos middlewares/voice-hub). Medido:
+    // lines 62.36 · statements 62.02 · branches 60.65 · functions 60.25
+    // (scripts/ci/coverage-domain-report.mjs sobre
+    // coverage/unit/coverage-final.json; log coverage-domain-report.log).
+    // O salto frente a novembro é real: as telas de login e o núcleo
+    // (ResetPasswordScreen 53/57, session.service 69/73, password-hash
+    // 53/56, auth.controller 13/13) passaram a ter testes unitários
+    // desde então, e os 2 arquivos outbound removidos eram grandes
+    // (416 linhas) e sem cobertura. Pisos recalibrados = medido − ~2pp,
+    // conforme a regra de calibração. Piso agregado continua diluído por
+    // ChangePasswordGate (0/31) e GoogleLoginModal (0/19); follow-up
+    // recomendado: testes dessas telas para subir o piso.
     thresholds: {
-      statements: 23,
-      branches: 16,
-      functions: 19,
-      lines: 24,
+      statements: 60,
+      branches: 58,
+      functions: 58,
+      lines: 60,
     },
   },
   billing: {

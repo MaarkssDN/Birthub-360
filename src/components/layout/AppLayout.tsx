@@ -462,12 +462,13 @@ export function AppLayout() {
             <Route path="contacts" element={<ContactList />} />
             <Route path="activities" element={<ActivityList />} />
 
-            {/* P0 #693 item 6 (handoff 17→02): `/api/voice-hub/*`, `/api/outbound/*` e
+            {/* P0 #693 item 6 (handoff 17→02): `/api/voice-hub/*` e
               `/api/dialer-3cx/*` respondem 503 MODULE_NOT_READY por `legacyModuleGate` (intencional,
               isolamento por org — NÃO reabrir aqui). `/app/dialer` era só CadenceHub com rótulo
-              "Discador 3CX": vai direto pra Cadências. Voice Hub/Outbound não têm UI honesta pro
-              503 (caíam em erro genérico/404), então deep-link volta pro dashboard até o 12
-              reabrir o gate; os módulos saem da navegação via NAV_HIDDEN_TABS (tabMeta.ts). */}
+              "Discador 3CX": vai direto pra Cadências. Voice Hub não tem UI honesta pro
+              503 (caía em erro genérico/404), então deep-link volta pro dashboard até o 12
+              reabrir o gate; os módulos saem da navegação via NAV_HIDDEN_TABS (tabMeta.ts).
+              Servidor outbound legado removido em 2026-12-06 (D-22). */}
             {/* `dialer/*` casa `/app/dialer` e deep-links legados tipo /app/dialer/3cx
               (splat vazio) — mesmo destino honesto (Cadências) em vez de cair no
               catch-all. MEL-31/Onda 4: rota exata `dialer` removida por redundância. */}
@@ -475,7 +476,6 @@ export function AppLayout() {
             {/* `voice-hub/*` já casa `/app/voice-hub` (splat vazio) — a rota exata
               `voice-hub` era redundante (MEL-31/Onda 4). */}
             <Route path="voice-hub/*" element={<VoiceHubView />} />
-            <Route path="outbound/*" element={<Navigate to="/app/dashboard" replace />} />
 
             <Route path="cadence" element={<CadenceHub />} />
             <Route path="playbooks" element={<PlaybooksHub />} />

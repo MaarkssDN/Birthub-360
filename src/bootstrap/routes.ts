@@ -221,7 +221,6 @@ export function mountFeatureRoutes(app: Express): void {
   // Imported legacy modules do not yet share the canonical identity and tenant data model.
   // Never execute their routers against the shared database before those adapters are verified.
   app.use('/api/voice-hub', authenticateToken, requireTenant, unavailableLegacyModule('voice-hub'));
-  app.use('/api/outbound', authenticateToken, requireTenant, unavailableLegacyModule('outbound'));
   app.use(
     '/api/dialer-3cx',
     authenticateToken,

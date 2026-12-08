@@ -70,6 +70,7 @@ describe('auth.options.advanced — fiação real do Better Auth', () => {
     'PUBLIC_BASE_URL',
     'PRODUCTION_DOMAIN',
     'DOMAIN',
+    'MEILI_MASTER_KEY',
   ] as const;
   const saved: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>> = {};
 
@@ -102,6 +103,12 @@ describe('auth.options.advanced — fiação real do Better Auth', () => {
     delete process.env.PRODUCTION_DOMAIN;
     delete process.env.DOMAIN;
     process.env.SECURE_COOKIES = 'false';
+    // Chave sintética SOMENTE para este teste: src/lib/search/index.ts lança
+    // fail-closed em produção sem MEILI_MASTER_KEY (a trava é correta e não
+    // pode ser afrouxada). O ambiente mínimo de produção do teste estava
+    // incompleto; sem esta variável o import de auth.js falha antes mesmo de
+    // testar o cookie. Não é credencial real nem usada fora do teste.
+    process.env.MEILI_MASTER_KEY = 'test-only-synthetic-meili-master-key-0123456789abcdef';
 
     vi.resetModules();
     const { auth } = await import('../../auth.js');

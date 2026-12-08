@@ -11,7 +11,7 @@ import { AppLayout, PageFallback } from '@/components/layout/AppLayout.js';
  * React.lazy: aqui eles são mockados com marcadores de texto para que cada
  * rota possa ser exercitada sem carregar a feature real (que faria fetch,
  * SSE, Three.js etc.). O que se valida é o CONTRATO de roteamento: qual
- * elemento cada path resolve, os redirects (dialer, outbound e catch-all) e os
+ * elemento cada path resolve, os redirects (dialer e catch-all) e os
  * gates de RequireRole — nunca o conteúdo interno dos módulos.
  */
 
@@ -253,7 +253,7 @@ const ROUTE_CASES: Array<[string, string]> = [
   ['/app/dialer', 'MOD_CADENCE'], // redirect legado → /app/cadence
   ['/app/voice-hub', 'MOD_VOICE_HUB'],
   ['/app/voice-hub/inbox', 'MOD_VOICE_HUB'],
-  ['/app/outbound/campaigns', 'MOD_DASHBOARD'], // redirect → /app/dashboard
+  ['/app/outbound/campaigns', 'MOD_CENTRAL_HOME'], // rota removida (D-22) → catch-all → /app
   ['/app/cadence', 'MOD_CADENCE'],
   ['/app/playbooks', 'MOD_PLAYBOOKS'],
   ['/app/jornadas', 'MOD_JORNADAS'],

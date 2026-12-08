@@ -5,8 +5,8 @@
  * Limite conhecido: não segue chamadas indiretas para outros arquivos (service/repository que use
  * `prisma.*`). A barreira de runtime é o G1 do 01/15 — sem ele, o modo prisma não pode ser ligado.
  */
-import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** Remove comentários e o CONTEÚDO de strings/template literals (mantém as aspas), para o casamento de parênteses. */
@@ -117,10 +117,36 @@ describe('REMED-05: nenhum uso do client estendido dentro da UoW (G2)', () => {
     expect(findDirectUowRun('await mesh.withTransaction(uow, fn)')).toHaveLength(0);
   });
 
+  // Enumeração por sistema de arquivos (não por git): o teste anterior usava
+  // `git ls-files` e falhava em qualquer cópia extraída sem `.git` (ex.: ZIP,
+  // CI por artefato). A intenção é varrer todos os .ts de src/ + worker.ts e
+  // server.ts da raiz, independentemente de VCS — o comportamento verificado
+  // (nenhuma violação) é o mesmo, agora em extração limpa.
+  function listSourceFiles(): string[] {
+    const out: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, e.name);
+        if (e.isDirectory()) {
+          if (e.name === 'node_modules') continue;
+          walk(full);
+        } else if (e.isFile() && e.name.endsWith('.ts')) out.push(full);
+      }
+    };
+    walk('src');
+    for (const f of ['worker.ts', 'server.ts']) {
+      try {
+        if (statSync(f).isFile()) out.push(f);
+      } catch {
+        // worker.ts/server.ts ausentes: nada a varrer (não é falha do teste)
+      }
+    }
+    return out.sort();
+  }
+
   it('nenhum arquivo de src/ (e worker.ts) viola a regra', () => {
-    const files = execSync("git ls-files 'src/**/*.ts' 'worker.ts' 'server.ts'", { encoding: 'utf8' })
-      .split('\n')
-      .filter(Boolean);
+    const files = listSourceFiles();
+    expect(files.length).toBeGreaterThan(0);
     const violations: string[] = [];
     for (const f of files) {
       const src = readFileSync(f, 'utf8');

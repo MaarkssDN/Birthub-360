@@ -40,7 +40,6 @@
     "src/lib/voice-runtime",
     "src/features/voice-hub",
     "src/features/cadence/dialer",
-    "src/features/prospecting/outbound",
     "src/features/temporal-workers",
     "src/features/prospecting/crawlee",
     "src/**/*.test.ts",
