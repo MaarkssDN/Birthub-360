@@ -21,6 +21,7 @@ import {
   RUNTIME_KNOWLEDGE_DOCS_VAR,
   RUNTIME_TENANT_ID_VAR,
   type RuntimeNode,
+  renderPromptTemplate,
   renderTemplate,
   resolveTransferDetails,
   selectDefaultEdge,
@@ -416,7 +417,10 @@ function prepareWorkflowTurnInternal(
 
     const afterQuestion = nodeById(next, next.currentNodeId);
     if (afterQuestion?.type === 'prompt') {
-      const instruction = renderTemplate(asString(afterQuestion.config.promptText), next.variables);
+      const instruction = renderPromptTemplate(
+        asString(afterQuestion.config.promptText),
+        next.variables,
+      );
       advancePastCurrent(next, afterQuestion);
       const pendingAfterPrompt = pendingInterruptTurn(next);
       if (pendingAfterPrompt) return pendingAfterPrompt;
@@ -441,7 +445,7 @@ function prepareWorkflowTurnInternal(
   }
 
   if (current.type === 'prompt') {
-    const instruction = renderTemplate(asString(current.config.promptText), next.variables);
+    const instruction = renderPromptTemplate(asString(current.config.promptText), next.variables);
     advancePastCurrent(next, current);
     const pendingAfterPrompt = pendingInterruptTurn(next);
     if (pendingAfterPrompt) return pendingAfterPrompt;
@@ -508,7 +512,7 @@ export async function resumeAfterTool(
   const current = nodeById(next, next.currentNodeId);
 
   if (current?.type === 'prompt') {
-    const instruction = renderTemplate(asString(current.config.promptText), next.variables);
+    const instruction = renderPromptTemplate(asString(current.config.promptText), next.variables);
     advancePastCurrent(next, current);
     const pendingAfterPrompt = pendingInterruptTurn(next);
     if (pendingAfterPrompt) return attachVoiceOverride(pendingAfterPrompt);
