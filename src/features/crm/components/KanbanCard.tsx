@@ -195,7 +195,7 @@ export const KanbanCard = React.memo(function KanbanCard({
           {hasCompanyName ? (
             <h4
               title={companyName}
-              className="line-clamp-2 text-sm font-extrabold leading-snug tracking-tight text-ink group-hover:text-brand transition-colors"
+              className="line-clamp-2 text-sm font-extrabold leading-snug tracking-tight text-title-default group-hover:text-title-cyan transition-colors"
             >
               {companyName}
             </h4>

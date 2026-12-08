@@ -113,6 +113,15 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           animated
           className="h-7 w-7 sm:h-8 sm:w-8 shrink-0 drop-shadow-[0_0_12px_color-mix(in_srgb,var(--brand)_45%,transparent)]"
         />
+        {/* Wordmark textual da marca no app (decisão Agente 31, jornada P01):
+            a Fase 0 registrou que o topbar trazia só o símbolo, sem wordmark —
+            não havia "Birth Hub 360°" em texto para avaliar no claro. O texto usa
+            o token de título (legível nos dois temas, AA medido) e some abaixo de
+            `md` para não disputar espaço com o título da página no celular. Não é
+            a assinatura horizontal da landing (decisão de marca v9/v9.1, externa). */}
+        <span className="hidden shrink-0 whitespace-nowrap font-display text-[15px] font-bold tracking-tight text-title-default md:block">
+          Birth Hub 360°
+        </span>
         <Icon3D size="sm" tone="cyan" className="border-brand/40">
           <Icon className="h-4 w-4 text-[color:var(--color-brand-accent)]" strokeWidth={1.5} />
         </Icon3D>

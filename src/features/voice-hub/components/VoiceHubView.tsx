@@ -161,10 +161,13 @@ export function VoiceHubView() {
                 <Mic className="h-6 w-6" aria-hidden="true" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+                <h1 className="text-2xl font-bold tracking-tight text-cyan-300 flex items-center gap-2">
                   Voice Hub & Cockpit de Telefonia
-                  <Badge variant="outline" className="border-iris/40 text-iris text-xs">
-                    Capacidade 5
+                  {/* Estado verificável (Agente 31, jornada P01): o backend de voz
+                      responde 503 MODULE_NOT_READY intencional (legacyModuleGate) —
+                      o selo anterior ("Capacidade 5") sugeria disponibilidade. */}
+                  <Badge variant="outline" className="border-amber-400/50 text-amber-300 text-xs">
+                    Indisponível — 503
                   </Badge>
                 </h1>
                 <p className="text-sm text-slate-400">
@@ -190,6 +193,25 @@ export function VoiceHubView() {
               Atualizar
             </Button>
           </div>
+        </div>
+
+        {/* BLOQUEADO — estado verificável (Agente 31, jornada P01): o backend
+            /api/voice-hub/*, /api/outbound/* e /api/dialer-3cx/* respondem 503
+            MODULE_NOT_READY intencional (src/bootstrap/legacyModuleGate.ts) até
+            o Agente 12 reabrir o gate (handoff 17→12). As ações abaixo chamam
+            essa API e falham — nada aqui disca de verdade. A landing anuncia
+            "Em Produção" (divergência D-07, não resolvida aqui). */}
+        <div
+          role="alert"
+          className="flex items-start gap-3 p-4 rounded-lg border border-amber-400/50 bg-amber-950/50 text-amber-200 text-sm"
+        >
+          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
+          <p>
+            <strong>Voice Hub indisponível.</strong> O backend de telefonia responde{' '}
+            <span className="font-mono text-xs">503 MODULE_NOT_READY</span> (gate intencional:
+            integração segura por organização ainda não concluída). Discagem, gravação e
+            transcrição estão bloqueadas até a reabertura do gate.
+          </p>
         </div>
 
         {/* Estado de erro de carregamento — nunca confundir falha de API com "sem dados" */}
@@ -347,7 +369,7 @@ export function VoiceHubView() {
             <Card className="bg-slate-900 border-slate-800 p-6 space-y-4 shadow-sm">
               <div className="border-b border-slate-800 pb-3 flex items-center justify-between">
                 <div>
-                  <h2 className="text-base font-semibold text-white flex items-center gap-2">
+                  <h2 className="text-base font-semibold text-cyan-300 flex items-center gap-2">
                     <PhoneCall className="h-4 w-4 text-emerald-400" />
                     Discador SDR Direto
                   </h2>
@@ -420,7 +442,7 @@ export function VoiceHubView() {
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <div className="flex items-center gap-2">
                   <Layers className="h-4 w-4 text-cyan-400" />
-                  <h3 className="text-sm font-semibold text-white">
+                  <h3 className="text-sm font-semibold text-cyan-300">
                     Toques de Voz em Cadências Multicanais
                   </h3>
                 </div>
@@ -471,7 +493,7 @@ export function VoiceHubView() {
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <div className="flex items-center gap-2">
                   <ShieldAlert className="h-4 w-4 text-amber-400" />
-                  <h3 className="text-sm font-semibold text-white">Lista de Supressão (Opt-Out)</h3>
+                  <h3 className="text-sm font-semibold text-cyan-300">Lista de Supressão (Opt-Out)</h3>
                 </div>
                 <Button
                   size="sm"

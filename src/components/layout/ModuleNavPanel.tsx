@@ -167,17 +167,20 @@ export function ModuleNavPanel({
           <module.icon className="h-[18px] w-[18px] text-ink" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <h2 className="truncate font-display text-[14px] font-bold leading-tight tracking-[-0.02em] text-ink">
+          <h2 className="truncate font-display text-[14px] font-bold leading-tight tracking-[-0.02em] text-title-default">
             {module.label}
           </h2>
           <p className="truncate text-[10.5px] text-ink-2">{module.tagline}</p>
         </div>
       </header>
 
-      {/* Itens do módulo */}
+      {/* Itens do módulo — key={module.id}: a troca de módulo remonta o painel e
+          dispara a entrada .bh-module-panel-enter (Sidebar.css, 240 ms, só
+          transform/opacity; sem bloqueio de clique durante a transição). */}
       <nav
+        key={module.id}
         aria-label={`Navegação — ${module.label}`}
-        className="bh-sidebar-nav flex-1 space-y-4 overflow-y-auto px-3 py-4"
+        className="bh-sidebar-nav bh-module-panel-enter flex-1 space-y-4 overflow-y-auto px-3 py-4"
       >
         {sections.map(([section, items]) => (
           <div key={section || 'default'} className="space-y-1">

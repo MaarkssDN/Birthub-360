@@ -145,7 +145,16 @@ export function PredictiveScoringNbaCard({
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <h3 className="text-sm font-bold text-white tracking-tight">
+              {/* Título em ciano claro fixo: o card é uma superfície escura FIXA
+                  (fundo escuro nos dois temas) — o policing da fundação reescreve
+                  `text-white` em títulos para o token reativo, que no claro é
+                  ciano escuro e media 2,83:1 sobre este painel (REPROVADO na
+                  captura "antes"). A exceção para títulos ciano-claros fixos
+                  vive em official-identity.css (carve-out text-cyan-300).
+                  Mesmo precedente do VoiceHubView (superfície escura fixa).
+                  Agente 31, jornada P01 — alteração em arquivo do Agente 07,
+                  a confirmar por handoff. */}
+              <h3 className="text-sm font-bold text-cyan-300 tracking-tight">
                 Inteligência Preditiva & Ação Recomendada
               </h3>
               <Badge variant="holographic" className="text-[10px] py-0 px-1.5">

@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Smartphone, Workflow } from 'lucide-react';
 import { useMemo, type KeyboardEvent } from 'react';
 import { BirthHubLogo } from '../../components/brand/BirthHubLogo.js';
-import type { ProductModule } from '../../components/layout/moduleRegistry.js';
+import type { ModuleNavItem, ProductModule } from '../../components/layout/moduleRegistry.js';
 import { getModuleTheme } from '../../components/layout/moduleThemes.js';
 
 // Views de layout da Central de Módulos — extraídas de CentralModulesHome.tsx
@@ -17,6 +17,8 @@ interface ProposalProps {
   modules: ProductModule[];
   onNavigate: (module: ProductModule) => void;
   isDark: boolean;
+  /** Navegação direta a um destino do módulo (faixa de entradas dos heróis do Bento). */
+  onNavigateToItem?: (module: ProductModule, item: ModuleNavItem) => void;
 }
 
 // WCAG 2.1.1 (Teclado) e 4.1.2 (Nome/Papel/Valor) — handoff 34→30
@@ -32,7 +34,7 @@ function onModuleCardKeyDown(onActivate: () => void) {
   };
 }
 
-export function BentoEditorialView({ modules, onNavigate, isDark }: ProposalProps) {
+export function BentoEditorialView({ modules, onNavigate, isDark, onNavigateToItem }: ProposalProps) {
   // Define o mapeamento de classes bento para dar destaque editorial proporcional
   const getBentoSpan = (id: string) => {
     switch (id) {
@@ -124,7 +126,7 @@ export function BentoEditorialView({ modules, onNavigate, isDark }: ProposalProp
               </div>
 
               {/* Título Oficial Comercial (sem prefixo técnico) */}
-              <h3 className="font-display text-lg md:text-xl font-bold tracking-tight text-ink group-hover:text-[var(--brand)] transition-colors">
+              <h3 className="font-display text-lg md:text-xl font-bold tracking-tight text-title-default transition-colors">
                 {m.label}
               </h3>
               <p className="mt-1 text-xs md:text-sm text-ink-2 font-medium">{m.tagline}</p>
@@ -143,6 +145,38 @@ export function BentoEditorialView({ modules, onNavigate, isDark }: ProposalProp
                   </span>
                 ))}
               </div>
+
+              {/* Entradas diretas (só nos heróis P01/P06 — Agente 31, jornada P01):
+                  o catálogo facilita a escolha: em vez de um card idêntico aos
+                  demais, o herói expõe os 3 primeiros destinos reais do módulo
+                  como botões. stopPropagation (clique e teclado) impede que o
+                  card-pai também navegue para a home do módulo. */}
+              {isHero && onNavigateToItem && m.items.length > 0 && (
+                <div className="mb-4 flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-2/80">
+                    Entradas diretas
+                  </span>
+                  {m.items.slice(0, 3).map((itemDef) => (
+                    <button
+                      key={`${itemDef.tab}-${itemDef.path ?? ''}`}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onNavigateToItem(m, itemDef);
+                      }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      className="rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-[var(--dur-base)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                      style={{
+                        color: theme.primaryColor,
+                        borderColor: `color-mix(in srgb, ${theme.primaryColor} 35%, transparent)`,
+                        backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 8%, transparent)`,
+                      }}
+                    >
+                      {itemDef.label ?? itemDef.tab}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Rodapé e Ação de Entrada */}
               <div className="flex items-center justify-between text-xs font-semibold">
@@ -230,7 +264,7 @@ export function GridModularView({ modules, onNavigate, isDark }: ProposalProps) 
                 </span>
               </div>
 
-              <h3 className="font-display text-base font-bold text-ink group-hover:text-brand transition-colors">
+              <h3 className="font-display text-base font-bold text-title-default transition-colors">
                 {m.label}
               </h3>
               <p className="mt-1 text-xs text-ink-2 font-medium line-clamp-1">{m.tagline}</p>
@@ -317,7 +351,7 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
               <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-brand font-bold">
                 Nó Central Operacional
               </span>
-              <h2 className="font-display text-xl md:text-2xl font-extrabold text-ink">
+              <h2 className="font-display text-xl md:text-2xl font-extrabold text-title-default">
                 Birth Hub 360° — Command Engine
               </h2>
               <p className="text-xs text-ink-2 max-w-xl">
@@ -360,7 +394,7 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
                     style={{ backgroundColor: cluster.color }}
                   />
                   <div>
-                    <h3 className="font-display text-base font-bold text-ink">{cluster.title}</h3>
+                    <h3 className="font-display text-base font-bold text-title-default">{cluster.title}</h3>
                     <p className="text-xs text-ink-2">{cluster.description}</p>
                   </div>
                 </div>
@@ -413,7 +447,7 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
                             {m.label.split(' ')[0]}
                           </span>
                         </div>
-                        <h4 className="font-display text-sm font-bold text-ink group-hover:text-brand transition-colors">
+                        <h4 className="font-display text-sm font-bold text-title-default transition-colors">
                           {m.label}
                         </h4>
                         <p className="mt-1 text-[11px] text-ink-2 line-clamp-2">{m.tagline}</p>
@@ -498,7 +532,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
             <Workflow className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="font-display text-sm font-bold text-ink">
+            <h3 className="font-display text-sm font-bold text-title-default">
               Esteira da Jornada de Vendas — Revenue Flow 360°
             </h3>
             <p className="text-xs text-ink-2">
@@ -531,7 +565,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                     {stage.step}
                   </span>
                   <div>
-                    <h4 className="font-display text-base font-bold text-ink">{stage.title}</h4>
+                    <h4 className="font-display text-base font-bold text-title-default">{stage.title}</h4>
                     <p className="text-xs text-ink-2">{stage.subtitle}</p>
                   </div>
                 </div>
@@ -595,7 +629,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                           </span>
                         </div>
 
-                        <h5 className="font-display text-base font-bold text-ink group-hover:text-brand transition-colors">
+                        <h5 className="font-display text-base font-bold text-title-default transition-colors">
                           {m.label}
                         </h5>
                         <p className="mt-1 text-xs text-ink-2 font-medium line-clamp-1">
