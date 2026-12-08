@@ -1510,7 +1510,7 @@ paths:
       summary: Revoga uma sessão específica do usuário
       description: >-
         Não é possível revogar a sessão atual por aqui (use sign-out);
-        tentar isso retorna 400. Sessão de outro usuário ou inexistente retorna 404.
+        tentar isso retorna 409. Sessão de outro usuário ou inexistente retorna 404.
       responses:
         '200':
           description: OK
@@ -1521,8 +1521,8 @@ paths:
                 properties:
                   success:
                     type: boolean
-        '400':
-          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Sessão atual — use sign-out para encerrá-la
         '404':
           $ref: '#/components/responses/NotFound'
 
