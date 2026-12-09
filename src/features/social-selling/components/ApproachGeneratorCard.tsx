@@ -311,7 +311,9 @@ export function ApproachGeneratorCard() {
               <Sparkles className="w-6 h-6" />
             </div>
             <div className="space-y-1 max-w-sm">
-              <h3 className="text-sm font-bold text-title-magenta">Nenhuma abordagem gerada ainda</h3>
+              <h3 className="text-sm font-bold text-title-magenta">
+                Nenhuma abordagem gerada ainda
+              </h3>
               <p className="text-xs text-ink-2">
                 Preencha os dados da empresa-alvo e o perfil do decisor à esquerda para que a IA
                 elabore um roteiro consultivo personalizado.

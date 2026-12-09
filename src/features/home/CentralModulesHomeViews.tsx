@@ -34,7 +34,12 @@ function onModuleCardKeyDown(onActivate: () => void) {
   };
 }
 
-export function BentoEditorialView({ modules, onNavigate, isDark, onNavigateToItem }: ProposalProps) {
+export function BentoEditorialView({
+  modules,
+  onNavigate,
+  isDark,
+  onNavigateToItem,
+}: ProposalProps) {
   // R-Q6-1: com `prefers-reduced-motion: reduce`, os cards entram no estado
   // final imediato (sem a entrada opacity/y de 250 ms). `initial={false}`
   // monta o motion.div direto no estado `animate`. Com `no-preference`,
@@ -405,7 +410,9 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
                     style={{ backgroundColor: cluster.color }}
                   />
                   <div>
-                    <h3 className="font-display text-base font-bold text-title-default">{cluster.title}</h3>
+                    <h3 className="font-display text-base font-bold text-title-default">
+                      {cluster.title}
+                    </h3>
                     <p className="text-xs text-ink-2">{cluster.description}</p>
                   </div>
                 </div>
@@ -578,7 +585,9 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                     {stage.step}
                   </span>
                   <div>
-                    <h4 className="font-display text-base font-bold text-title-default">{stage.title}</h4>
+                    <h4 className="font-display text-base font-bold text-title-default">
+                      {stage.title}
+                    </h4>
                     <p className="text-xs text-ink-2">{stage.subtitle}</p>
                   </div>
                 </div>

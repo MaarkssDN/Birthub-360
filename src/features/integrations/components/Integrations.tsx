@@ -108,9 +108,7 @@ export function Integrations() {
               <IconWrench className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold font-display text-title-default">
-                Integrações
-              </h1>
+              <h1 className="text-lg font-bold font-display text-title-default">Integrações</h1>
               <p className="text-[11px] text-ink-2">Conectores & Webhooks</p>
             </div>
           </div>

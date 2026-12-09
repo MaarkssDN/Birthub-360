@@ -76,9 +76,9 @@ describe('BaseAgent — trava de consentimento LGPD (BDR/Closer/CRM)', () => {
   it('sem organizationId no contexto (fora de requisição autenticada), também bloqueia', async () => {
     const agent = new BDRAgent();
 
-    await expect(agent.run('Dados do lead/empresa para prospecção outbound.')).rejects.toBeInstanceOf(
-      PiiConsentRequiredError,
-    );
+    await expect(
+      agent.run('Dados do lead/empresa para prospecção outbound.'),
+    ).rejects.toBeInstanceOf(PiiConsentRequiredError);
   });
 
   it('a trava grava a falha em AgentMemory (status Failed), para o mesmo padrão de auditoria já usado por SDR/Ops', async () => {

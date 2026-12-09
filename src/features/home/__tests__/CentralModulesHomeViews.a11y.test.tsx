@@ -49,7 +49,12 @@ describe('CentralModulesHomeViews — R-01: botões "Entradas diretas" com cor d
 
   it('claro: botões usam a variante escura do primário, nunca o neon', () => {
     render(
-      <BentoEditorialView modules={[...heroes]} onNavigate={vi.fn()} isDark={false} onNavigateToItem={vi.fn()} />,
+      <BentoEditorialView
+        modules={[...heroes]}
+        onNavigate={vi.fn()}
+        isDark={false}
+        onNavigateToItem={vi.fn()}
+      />,
     );
 
     expect(styleColor(screen.getByRole('button', { name: 'Pipeline' }))).toBe('#0369A1');
@@ -58,7 +63,12 @@ describe('CentralModulesHomeViews — R-01: botões "Entradas diretas" com cor d
 
   it('escuro: botões mantêm o primário neon (passa sobre o card escuro)', () => {
     render(
-      <BentoEditorialView modules={[...heroes]} onNavigate={vi.fn()} isDark onNavigateToItem={vi.fn()} />,
+      <BentoEditorialView
+        modules={[...heroes]}
+        onNavigate={vi.fn()}
+        isDark
+        onNavigateToItem={vi.fn()}
+      />,
     );
 
     expect(styleColor(screen.getByRole('button', { name: 'Pipeline' }))).toBe('#00D4FF');

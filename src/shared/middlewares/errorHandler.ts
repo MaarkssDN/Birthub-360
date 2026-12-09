@@ -86,10 +86,12 @@ const PG_INPUT_DATA_SQLSTATES = ['22021', '22P05', '22P02'] as const;
 
 /** Erro do Prisma cujo SQLSTATE de origem é uma rejeição de dado de entrada (ver uso no handler). */
 function isPostgresInputDataError(err: unknown): boolean {
-  if (!(
-    err instanceof Prisma.PrismaClientKnownRequestError ||
-    err instanceof Prisma.PrismaClientUnknownRequestError
-  )) {
+  if (
+    !(
+      err instanceof Prisma.PrismaClientKnownRequestError ||
+      err instanceof Prisma.PrismaClientUnknownRequestError
+    )
+  ) {
     return false;
   }
   const meta = (err as { meta?: { code?: unknown } }).meta;

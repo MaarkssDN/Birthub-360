@@ -227,9 +227,7 @@ export async function resetTeamMemberPassword(
       // logavam — 401 no sign-in). Contas já corretas não são tocadas.
       data: {
         password: passwordHash,
-        ...(credentialAccount.accountId !== targetUserId
-          ? { accountId: targetUserId }
-          : {}),
+        ...(credentialAccount.accountId !== targetUserId ? { accountId: targetUserId } : {}),
       },
     });
   } else {

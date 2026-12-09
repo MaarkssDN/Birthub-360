@@ -60,9 +60,7 @@ export const NextBestActionCard: React.FC<NextBestActionCardProps> = ({
       className="rounded-xl border border-slate-200/80 bg-white p-4 transition-colors dark:border-slate-800 dark:bg-slate-900"
     >
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold tracking-tight text-title-default">
-          {title}
-        </h3>
+        <h3 className="text-sm font-semibold tracking-tight text-title-default">{title}</h3>
         <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">{description}</p>
       </div>
       {status === 'ACCEPTED' ? (

@@ -272,7 +272,9 @@ export function CrmQualityTab({ filter }: { filter: CommercialFilter }) {
         <Card padding="sm">
           <div className="flex items-center gap-2 mb-1">
             <Zap className="w-4 h-4 text-brand" />
-            <h3 className="text-sm font-bold text-title-violet">Integração automática com o Bitrix24</h3>
+            <h3 className="text-sm font-bold text-title-violet">
+              Integração automática com o Bitrix24
+            </h3>
           </div>
           <p className="text-xs text-ink-2 mb-1">
             Defina uma regra por pipeline/etapa/vendedor uma única vez — o Atlas verifica a cada 15

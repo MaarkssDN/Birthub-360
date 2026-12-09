@@ -132,7 +132,11 @@ export function MesaTratamento() {
       {/* Abas Fila/Dashboard — semântica de tablist (precedente M10/M11);
           o conteúdo remonta com animate-fade-in (300 ms, só opacity) a cada
           troca; sem animação com prefers-reduced-motion. */}
-      <div className="flex gap-1.5 border-b border-line" role="tablist" aria-label="Mesa de Tratamento">
+      <div
+        className="flex gap-1.5 border-b border-line"
+        role="tablist"
+        aria-label="Mesa de Tratamento"
+      >
         {[
           { value: 'fila' as const, label: 'Fila' },
           { value: 'dashboard' as const, label: 'Dashboard' },

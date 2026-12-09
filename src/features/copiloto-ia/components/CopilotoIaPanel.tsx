@@ -50,9 +50,7 @@ export function CopilotoIaPanel({
 
   return (
     <div
-      className={
-        `p06-surface ${className ?? (embedded ? 'flex h-full flex-col' : 'p-6 space-y-6 max-w-6xl mx-auto')}`
-      }
+      className={`p06-surface ${className ?? (embedded ? 'flex h-full flex-col' : 'p-6 space-y-6 max-w-6xl mx-auto')}`}
     >
       {!embedded && (
         <div>
@@ -85,7 +83,10 @@ export function CopilotoIaPanel({
         ))}
       </nav>
 
-      <div key={tab} className={`${embedded ? 'min-h-0 flex-1 overflow-y-auto' : ''} bh-module-panel-enter`}>
+      <div
+        key={tab}
+        className={`${embedded ? 'min-h-0 flex-1 overflow-y-auto' : ''} bh-module-panel-enter`}
+      >
         {tab === 'conversas' && <ConversationsTab leadId={leadId} />}
         {tab === 'configuracoes' && canManage && <BitrixMappingSettingsTab />}
       </div>

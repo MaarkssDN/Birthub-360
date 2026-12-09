@@ -266,9 +266,7 @@ export function mapPredictiveNbaToCardData(
     return mapPredictiveNbaToCardData(buildDeterministicNextBestAction(params), params);
   }
 
-  const actionType = VALID_NBA_ACTION_TYPES.has(result.actionType)
-    ? result.actionType
-    : 'task';
+  const actionType = VALID_NBA_ACTION_TYPES.has(result.actionType) ? result.actionType : 'task';
   const priority = VALID_NBA_PRIORITIES.has(result.priority) ? result.priority : 'Média';
 
   const bullets = Array.isArray(result.summaryBulletPoints)

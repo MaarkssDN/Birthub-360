@@ -91,20 +91,14 @@ export function PredictiveScoringNbaCard({
     setError(null);
     try {
       const [scoreRes, nbaRes] = await Promise.all([
-        api.post<PredictiveScoreData>(
-          '/api/intelligence/suite/predictive/lead-score',
-          { leadId },
-        ),
-        api.post<NextBestActionData>(
-          '/api/intelligence/suite/predictive/next-best-action',
-          {
-            leadId,
-            leadName,
-            companyName: companyName || leadName,
-            stage,
-            recentNotes: recentNotes || undefined,
-          },
-        ),
+        api.post<PredictiveScoreData>('/api/intelligence/suite/predictive/lead-score', { leadId }),
+        api.post<NextBestActionData>('/api/intelligence/suite/predictive/next-best-action', {
+          leadId,
+          leadName,
+          companyName: companyName || leadName,
+          stage,
+          recentNotes: recentNotes || undefined,
+        }),
       ]);
 
       setScoreData(scoreRes);

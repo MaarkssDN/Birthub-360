@@ -220,9 +220,9 @@ export function VoiceHubView() {
           <p>
             <strong>Voice Hub indisponível.</strong> O backend de telefonia responde{' '}
             <span className="font-mono text-xs">503 MODULE_NOT_READY</span> (gate intencional:
-            integração segura por organização ainda não concluída). Discagem, gravação e
-            transcrição estão bloqueadas até a reabertura do gate. O discador abaixo está
-            desabilitado enquanto durar o bloqueio.
+            integração segura por organização ainda não concluída). Discagem, gravação e transcrição
+            estão bloqueadas até a reabertura do gate. O discador abaixo está desabilitado enquanto
+            durar o bloqueio.
           </p>
         </div>
 
@@ -406,7 +406,9 @@ export function VoiceHubView() {
                       placeholder="ex.: lead_123456"
                       disabled={VOICE_MODULE_NOT_READY}
                       aria-disabled={VOICE_MODULE_NOT_READY || undefined}
-                      aria-describedby={VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined}
+                      aria-describedby={
+                        VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined
+                      }
                       className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-iris disabled:opacity-50"
                     />
                   </div>
@@ -426,7 +428,9 @@ export function VoiceHubView() {
                       }
                       disabled={VOICE_MODULE_NOT_READY}
                       aria-disabled={VOICE_MODULE_NOT_READY || undefined}
-                      aria-describedby={VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined}
+                      aria-describedby={
+                        VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined
+                      }
                       className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:outline-none focus:ring-1 focus:ring-iris disabled:opacity-50"
                     >
                       <option value="sdr">SDR (Qualificação)</option>
@@ -445,11 +449,11 @@ export function VoiceHubView() {
                   <Button
                     type="submit"
                     variant="brand"
-                    disabled={
-                      VOICE_MODULE_NOT_READY || dialing || !leadIdToCall.trim()
-                    }
+                    disabled={VOICE_MODULE_NOT_READY || dialing || !leadIdToCall.trim()}
                     aria-disabled={VOICE_MODULE_NOT_READY || undefined}
-                    aria-describedby={VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined}
+                    aria-describedby={
+                      VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined
+                    }
                     title={
                       VOICE_MODULE_NOT_READY
                         ? 'Indisponível: Voice Hub bloqueado (503 MODULE_NOT_READY).'
@@ -463,10 +467,7 @@ export function VoiceHubView() {
                 </div>
 
                 {VOICE_MODULE_NOT_READY && (
-                  <p
-                    id="dialer-unavailable-reason"
-                    className="text-xs text-amber-300/90 pt-1"
-                  >
+                  <p id="dialer-unavailable-reason" className="text-xs text-amber-300/90 pt-1">
                     Discagem indisponível enquanto o Voice Hub estiver bloqueado (503
                     MODULE_NOT_READY) — a reabertura do gate é com o Agente 12.
                   </p>
@@ -530,7 +531,9 @@ export function VoiceHubView() {
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <div className="flex items-center gap-2">
                   <ShieldAlert className="h-4 w-4 text-amber-400" />
-                  <h3 className="text-sm font-semibold text-cyan-300">Lista de Supressão (Opt-Out)</h3>
+                  <h3 className="text-sm font-semibold text-cyan-300">
+                    Lista de Supressão (Opt-Out)
+                  </h3>
                 </div>
                 <Button
                   size="sm"

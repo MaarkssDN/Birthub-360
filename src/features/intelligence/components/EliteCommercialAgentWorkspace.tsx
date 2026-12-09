@@ -479,9 +479,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
               {/* Botões de Ação de 1 Clique */}
               <div className="flex flex-col justify-between gap-4 p-5 rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-heading-cyan)]">
                 <div>
-                  <h4 className="text-sm font-semibold text-title-default">
-                    Execução Direta
-                  </h4>
+                  <h4 className="text-sm font-semibold text-title-default">Execução Direta</h4>
                   <p className="text-sm text-[var(--color-text-secondary)] mt-1">
                     Acione o canal recomendado sem precisar trocar de aba ou preencher formulários
                     manuais.

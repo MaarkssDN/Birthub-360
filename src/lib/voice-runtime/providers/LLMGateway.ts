@@ -29,7 +29,6 @@ function buildUserContent(guidelines: string, prompt: string): string {
   );
 }
 
-
 export interface GatewayResponse {
   text: string;
   providerUsed: string;

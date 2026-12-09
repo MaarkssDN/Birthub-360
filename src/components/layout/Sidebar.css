@@ -256,7 +256,8 @@
    por troca e nunca bloqueia a interação: o painel já está clicável durante
    os 240 ms. */
 .bh-module-panel-enter {
-  animation: bh-module-panel-enter var(--dur-base, 240ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  animation: bh-module-panel-enter var(--dur-base, 240ms)
+    var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
 @keyframes bh-module-panel-enter {
