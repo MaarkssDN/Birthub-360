@@ -5,27 +5,27 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const findUnique = vi.fn();
+const findFirst = vi.fn();
 const update = vi.fn();
 vi.mock('../../../../src/lib/prisma.js', () => ({
-  prisma: { promptExperiment: { findUnique, update } },
+  prisma: { promptExperiment: { findFirst, update } },
 }));
 vi.mock('../../../../src/lib/logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-const { completePromptExperiment } = await import(
+const { completePromptExperiment, startPromptExperiment } = await import(
   '../../../../src/features/intelligence/services/promptAbTesting.service.js'
 );
 
 beforeEach(() => {
-  findUnique.mockReset();
+  findFirst.mockReset();
   update.mockReset();
 });
 
 describe('completePromptExperiment', () => {
   it('encerra sem vencedor e com métricas null (nunca números simulados)', async () => {
-    findUnique.mockResolvedValue({
+    findFirst.mockResolvedValue({
       id: 'exp-1',
       organizationId: 'org-1',
       agentRole: 'SDR',
@@ -37,7 +37,7 @@ describe('completePromptExperiment', () => {
     });
     update.mockResolvedValue({});
 
-    const metrics = await completePromptExperiment('exp-1');
+    const metrics = await completePromptExperiment('org-1', 'exp-1');
 
     expect(metrics).toHaveLength(2);
     for (const m of metrics) {
@@ -59,8 +59,40 @@ describe('completePromptExperiment', () => {
   });
 
   it('experimento inexistente → AppError 404', async () => {
-    findUnique.mockResolvedValue(null);
-    await expect(completePromptExperiment('nao-existe')).rejects.toMatchObject({ statusCode: 404 });
+    findFirst.mockResolvedValue(null);
+    await expect(completePromptExperiment('org-1', 'nao-existe')).rejects.toMatchObject({ statusCode: 404 });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('filtra por organizationId no data layer (não depende só da RLS)', async () => {
+    findFirst.mockResolvedValue({ id: 'exp-1', organizationId: 'org-1', variants: [] });
+    update.mockResolvedValue({});
+
+    await completePromptExperiment('org-1', 'exp-1');
+
+    expect(findFirst).toHaveBeenCalledWith({ where: { id: 'exp-1', organizationId: 'org-1' } });
+  });
+
+  it('acesso cruzado: experimento da org A completado pela org B → 404 sem gravar', async () => {
+    // O data layer filtra por tenant: para a org B o experimento da org A simplesmente não existe.
+    findFirst.mockImplementation(async ({ where }: { where: { organizationId: string } }) =>
+      where.organizationId === 'org-A'
+        ? { id: 'exp-A', organizationId: 'org-A', variants: [{ id: 'v', variantName: 'A' }] }
+        : null,
+    );
+
+    await expect(completePromptExperiment('org-B', 'exp-A')).rejects.toMatchObject({
+      statusCode: 404,
+      message: 'Experimento não encontrado',
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('acesso cruzado também é recusado ao iniciar o experimento', async () => {
+    findFirst.mockResolvedValue(null);
+    await expect(startPromptExperiment('org-B', 'exp-A')).rejects.toMatchObject({
+      statusCode: 404,
+    });
     expect(update).not.toHaveBeenCalled();
   });
 });
