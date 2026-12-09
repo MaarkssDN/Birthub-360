@@ -5,7 +5,7 @@ import { invalidateModuleAccessCache } from '../../../hooks/useModuleAccess.js';
 import { toast } from '../../../lib/toast.js';
 import { type ModuleAccessMatrixUser, moduleAccessApi } from '../moduleAccess.api.js';
 // Títulos âmbar M09 (escopo .m09-surface) — ver settings/components/m09-titles.css.
-import '../../settings/components/m09-titles.css';
+import '../../../styles/page-accents/m09-titles.css';
 
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: 'Administrador',

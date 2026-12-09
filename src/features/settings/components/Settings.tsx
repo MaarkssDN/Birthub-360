@@ -43,7 +43,7 @@ import { LearningProfilePanel } from './LearningProfilePanel.js';
 import { MemoryGovernancePanel } from './MemoryGovernancePanel.js';
 import { MultiRegionFailoverPanel } from './MultiRegionFailoverPanel.js';
 // Títulos âmbar M09 (escopo .m09-surface) — ver m09-titles.css (cascata [data-page-accent]).
-import './m09-titles.css';
+import '../../../styles/page-accents/m09-titles.css';
 
 export function Settings() {
   const { theme, setThemeMode } = useTheme();

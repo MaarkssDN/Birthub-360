@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 // Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
-import '../../sales-orchestration/components/p03-titles.css';
+import '../../../styles/page-accents/p03-titles.css';
 import { Bot, Database, Globe, Link2, RefreshCw, Send, Sparkles } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { BRAND } from '../../../config/brand.js';

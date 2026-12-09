@@ -1,5 +1,5 @@
 // Títulos gold/teal P07 (escopo .p07-surface) — ver p07-titles.css (cascata [data-page-accent])
-import '../../automations/components/p07-titles.css';
+import '../../../styles/page-accents/p07-titles.css';
 import { CheckCircle2, Clock, Layers, ShieldCheck, Table2, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import { useActivePlaybook } from '../../../hooks/useActivePlaybook.js';

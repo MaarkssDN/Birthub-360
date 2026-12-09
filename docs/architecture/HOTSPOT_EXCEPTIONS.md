@@ -58,6 +58,46 @@ propósito por estar fora de "## Exceções ativas"):
 - **Registrado em:** 2026-09-23
 - **Reavaliar até:** 2026-12-31 (mesmo checkpoint dos demais itens desta lista)
 
+### `src/features/crm/components/LeadDetailDrawer.tsx`
+
+- **Limite excepcional:** 1100 linhas
+- **Dono:** maarkss1 (fora do roster de agentes) — A CONFIRMAR pelo Marcelo (Agente 00 registrou provisoriamente)
+- **Motivo:** arquivo veio do redesenho #705 já mergeado na `main` (1058 linhas na entrada do #567);
+  o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
+  tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
+- **Registrado em:** 2026-12-09
+- **Reavaliar até:** 2027-01-31
+
+### `src/features/landing/components/pillars/PillarRegistry.tsx`
+
+- **Limite excepcional:** 1450 linhas
+- **Dono:** maarkss1 (fora do roster de agentes) — A CONFIRMAR pelo Marcelo (Agente 00 registrou provisoriamente)
+- **Motivo:** arquivo veio do redesenho #705 já mergeado na `main` (1403 linhas na entrada do #567);
+  o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
+  tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
+- **Registrado em:** 2026-12-09
+- **Reavaliar até:** 2027-01-31
+
+### `src/features/landing/pages/Landing360.tsx`
+
+- **Limite excepcional:** 3300 linhas
+- **Dono:** maarkss1 (fora do roster de agentes) — A CONFIRMAR pelo Marcelo (Agente 00 registrou provisoriamente)
+- **Motivo:** arquivo veio do redesenho #705 já mergeado na `main` (3183 linhas na entrada do #567);
+  o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
+  tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
+- **Registrado em:** 2026-12-09
+- **Reavaliar até:** 2027-01-31
+
+### `src/features/landing/pages/Landing360Impeccable.tsx`
+
+- **Limite excepcional:** 1050 linhas
+- **Dono:** maarkss1 (fora do roster de agentes) — A CONFIRMAR pelo Marcelo (Agente 00 registrou provisoriamente)
+- **Motivo:** arquivo veio do redesenho #705 já mergeado na `main` (1021 linhas na entrada do #567);
+  o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
+  tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
+- **Registrado em:** 2026-12-09
+- **Reavaliar até:** 2027-01-31
+
 ## Débito conhecido, abaixo do limite de falha (sem exceção necessária)
 
 Arquivos na faixa de aviso (701–1000 linhas) no momento em que este gate foi criado — não

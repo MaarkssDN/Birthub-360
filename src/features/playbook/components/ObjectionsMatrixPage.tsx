@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 // Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
-import '../../sales-orchestration/components/p03-titles.css';
+import '../../../styles/page-accents/p03-titles.css';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { EmptyState } from '../../../components/ui/EmptyState.js';

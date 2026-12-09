@@ -1,7 +1,7 @@
 /* eslint-disable jsx-a11y/no-autofocus -- modal aberto por ação do usuário, ver comentário no local de uso */
 
 // Títulos gold/teal P07 (escopo .p07-surface) — ver p07-titles.css (cascata [data-page-accent])
-import './p07-titles.css';
+import '../../../styles/page-accents/p07-titles.css';
 
 import {
   AlertTriangle,

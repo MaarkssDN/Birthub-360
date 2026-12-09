@@ -13,7 +13,7 @@ import {
 import { CommandCenterHeader } from '../../../components/ui/CommandCenterHeader.js';
 import { DiscoveryTrail } from './DiscoveryTrail.js';
 // Títulos teal P02 (escopo .p02-surface) — ver p02-titles.css (cascata [data-page-accent])
-import './p02-titles.css';
+import '../../../styles/page-accents/p02-titles.css';
 import { EmptyState } from '../../../components/ui/EmptyState.js';
 import { KpiCard } from '../../../components/ui/KpiCard.js';
 import { Skeleton } from '../../../components/ui/Skeleton.js';

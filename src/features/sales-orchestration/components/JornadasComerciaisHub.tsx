@@ -1,6 +1,6 @@
 import { ChevronRight, GitBranch, Clock, CheckCircle2, Shield, Users } from 'lucide-react';
 // Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
-import './p03-titles.css';
+import '../../../styles/page-accents/p03-titles.css';
 import { CommandCenterHeader } from '../../../components/ui/CommandCenterHeader.js';
 import {
   Card,

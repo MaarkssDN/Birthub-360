@@ -5,10 +5,7 @@
 // types/functions it always exported).
 
 import type { Prisma } from '@prisma/client';
-import {
-  UNTRUSTED_CONTENT_GUARD_INSTRUCTION,
-  wrapUntrustedContent,
-} from '../../ai/gateway/prompt-safety.js';
+import { UNTRUSTED_CONTENT_GUARD_INSTRUCTION, wrapUntrustedContent } from '../../ai/gateway.js';
 import type { StudioEdge, StudioNode } from '../../studio/types.js';
 import type { KnowledgeDocument } from '../../voice-runtime/intelligence/KnowledgeConfidenceEngine.js';
 

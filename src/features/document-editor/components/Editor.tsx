@@ -1,6 +1,6 @@
 import { AlertTriangle, FileText, Loader2, RotateCcw, Save, Search } from 'lucide-react';
 // Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
-import '../../sales-orchestration/components/p03-titles.css';
+import '../../../styles/page-accents/p03-titles.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';

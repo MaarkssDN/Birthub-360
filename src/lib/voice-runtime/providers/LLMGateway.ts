@@ -5,10 +5,7 @@ import { getAiConsent } from '../../voice-hub/services/settingService.js';
 import { createMetric } from '../../voice-hub/services/metricService.js';
 import { logger } from '../../logger.js';
 import { sanitizeSystemInstruction } from '../../ai/guardrails/prompt-isolation.js';
-import {
-  UNTRUSTED_CONTENT_GUARD_INSTRUCTION,
-  wrapUntrustedContent,
-} from '../../ai/gateway/prompt-safety.js';
+import { UNTRUSTED_CONTENT_GUARD_INSTRUCTION, wrapUntrustedContent } from '../../ai/gateway.js';
 
 /**
  * Prompt de sistema ESTÁTICO enviado a todo provedor (js/system-prompt-injection): nenhum valor
