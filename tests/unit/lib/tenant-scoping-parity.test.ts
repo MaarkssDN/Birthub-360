@@ -64,6 +64,10 @@ const KNOWN_RLS_ONLY_MODELS = [
   'Metric',
   'OrganizationAiConsent',
   'OrganizationWebhookEndpoint',
+  // PR #567 (Nilo 13): experimentos A/B de prompt. Toda escrita passa organizationId explícito
+  // (promptAbTesting.service) e a migration 20261208120000 aplica ENABLE+FORCE RLS com
+  // tenant_isolation_policy. Mesma decisão de AILog/AIGuardrailEvent: sem injeção automática.
+  'PromptExperiment',
   'Setting',
   'Transaction',
   'Wallet',

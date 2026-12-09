@@ -184,7 +184,8 @@ describe('Row Level Security (RLS) - Cobertura e Isolamento Semântico no Banco 
     // PR #216: +PublicLeadConsent (145 -> 146); cadência multicanal: +MultichannelCadenceEnrollment (146 -> 147)
     // DSR público (handoff 21→01): +DataSubjectRequest (147 -> 148)
     // Onda 1 (handoff 14→01): +SwarmAuditLog (148 -> 149)
-    expect(tenantScopedCount).toBe(149);
+    // PR #567 (Nilo 13): +PromptExperiment (migration 20261208120000, ENABLE+FORCE+tenant_isolation_policy) (149 -> 150)
+    expect(tenantScopedCount).toBe(150);
     expect(globalCatalogCount).toBe(14);
     expect(systemInternalCount).toBe(1);
   });
