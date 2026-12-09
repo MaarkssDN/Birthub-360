@@ -234,6 +234,12 @@ export class LeadController {
           .json({ success: false, error: 'leadIds é obrigatório e deve conter ao menos um id.' });
         return;
       }
+      if (leadIds.some((id) => typeof id !== 'string' || id.length === 0)) {
+        res
+          .status(400)
+          .json({ success: false, error: 'leadIds deve conter apenas ids (texto não vazio).' });
+        return;
+      }
       if (!updates || typeof updates !== 'object') {
         res.status(400).json({
           success: false,
