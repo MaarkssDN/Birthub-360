@@ -1,13 +1,14 @@
 import express, { type Request, type Response, Router } from 'express';
 import { requestContext } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
-import { readRawWebhookBody } from '../../../shared/http/rawWebhookBody.js';
 import { prisma } from '../../../lib/prisma.js';
+import { readRawWebhookBody } from '../../../shared/http/rawWebhookBody.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import {
   claimWebhookDelivery,
   webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
+import { webhookPostOnly } from '../shared/webhookMethodGuard.js';
 import { isValidStripeSignature, type StripeWebhookEvent } from './stripe.helpers.js';
 
 // ── Webhook de ENTRADA da Stripe (BILLING-007) ──────────────────────────────────────────────────
@@ -120,5 +121,6 @@ const router = Router();
 // parser JSON global consumiria — esta rota é montada antes do express.json() em
 // src/bootstrap/webhooks.ts, mesmo padrão do Chatwoot/Bitrix/Birth Voices.
 router.post('/webhook/:connectionId', express.raw({ type: '*/*', limit: '1mb' }), handleWebhook);
+router.all('/webhook/:connectionId', webhookPostOnly);
 
 export const stripeWebhookRoutes = router;

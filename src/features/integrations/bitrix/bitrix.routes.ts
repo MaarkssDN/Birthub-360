@@ -4,6 +4,7 @@ import { auditAccessMiddleware } from '../../../lib/security/auditLog.middleware
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
+import { rejectNulBytes } from '../shared/rejectNulBytes.js';
 import {
   cancelExtractionRun,
   connectBitrix,
@@ -42,6 +43,8 @@ import { dailyPlanRoutes } from './dailyPlanRoutes.js';
 import type { ExtractionFileFormat } from './service/extractionFiles.js';
 
 const router = Router();
+// NUL em qualquer parâmetro (query/path/body) → 400 antes do Postgres (22021 virava 500).
+router.use(rejectNulBytes);
 const managementRoles = requireRole(['ADMIN', 'GESTOR']);
 // CLOSER/SDR podem importar/sincronizar Bitrix24 — mas só o próprio dado (ver resolveScopedAssignedById
 // abaixo). VISUALIZADOR continua de fora: é o papel só-leitura em todo o resto do produto.
@@ -176,6 +179,13 @@ router.put(
     }
   },
 );
+
+/** `?take=` numérico opcional; valor não-numérico vira undefined (padrão do serviço), nunca NaN na query. */
+function parseTake(raw: unknown): number | undefined {
+  if (typeof raw !== 'string' || raw === '') return undefined;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : undefined;
+}
 
 function requireConnectionId(req: Request, res: Response): string | null {
   const connectionId = req.query.connectionId ? String(req.query.connectionId) : '';
@@ -659,7 +669,7 @@ router.delete(
 router.get('/sync-logs', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { organizationId } = (req as AuthRequest).user;
-    const take = req.query.take ? Number(req.query.take) : undefined;
+    const take = parseTake(req.query.take);
     const result = await listRecentBitrixSyncLogs(organizationId, take);
     res.json({ success: true, data: result });
   } catch (error: any) {
@@ -680,7 +690,7 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const take = req.query.take ? Number(req.query.take) : undefined;
+      const take = parseTake(req.query.take);
       const result = await listExtractionRuns(organizationId, take);
       res.json({ success: true, data: result });
     } catch (error: any) {

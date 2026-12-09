@@ -6,10 +6,11 @@ import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import {
   claimWebhookDelivery,
-  webhookDeliveryFingerprint,
   validateWebhookTimestamp,
+  webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
 import { isUnparsedEmptyBody, isValidSignature } from '../birth-voice/birthVoice.helpers.js';
+import { webhookPostOnly } from '../shared/webhookMethodGuard.js';
 import {
   connect3CX,
   disconnect3CX,
@@ -105,6 +106,8 @@ threecxWebhookRouter.post(
     }
   },
 );
+
+threecxWebhookRouter.all('/', webhookPostOnly);
 
 // Rotas protegidas (exigem autenticação e tenant)
 router.get('/connections', async (req: Request, res: Response, next: NextFunction) => {

@@ -4,22 +4,23 @@ import express, { type Request, type Response, Router } from 'express';
 import { requestContext } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
+import type { BitrixWebhookEventPayload } from '../../../shared/contracts/domainEventMesh.contract.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import {
   claimWebhookDelivery,
-  webhookDeliveryFingerprint,
   validateWebhookTimestamp,
+  webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
-import { callBitrix } from './service/client.js';
-import { applyInboundCustomFields, resolveEnumMaps } from './service/customFields.js';
-import { bitrixSyncFailuresTotal } from './service/metrics.js';
+import { webhookPostOnly } from '../shared/webhookMethodGuard.js';
 import {
   type BitrixWebhookJobData,
   createBitrixWebhookWorker as buildQueueWorker,
   enqueueBitrixWebhookEvent,
 } from './bitrixWebhook.queue.js';
-import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
-import type { BitrixWebhookEventPayload } from '../../../shared/contracts/domainEventMesh.contract.js';
+import { callBitrix } from './service/client.js';
+import { applyInboundCustomFields, resolveEnumMaps } from './service/customFields.js';
+import { bitrixSyncFailuresTotal } from './service/metrics.js';
 
 // ── Webhook de ENTRADA (Bitrix → Atlas, "исходящий вебхук" no admin do portal) ──────────────────
 //
@@ -421,5 +422,6 @@ router.post(
   express.urlencoded({ extended: true, limit: '256kb' }),
   handleWebhook,
 );
+router.all('/webhook/:connectionId', webhookPostOnly);
 
 export const bitrixWebhookRoutes = router;

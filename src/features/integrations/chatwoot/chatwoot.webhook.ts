@@ -6,6 +6,7 @@ import {
   claimWebhookDelivery,
   webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
+import { webhookPostOnly } from '../shared/webhookMethodGuard.js';
 import { type ChatwootWebhookEvent, isValidChatwootSignature } from './chatwoot.helpers.js';
 
 /**
@@ -82,5 +83,6 @@ const router = Router();
 // express.raw porque a assinatura HMAC é calculada sobre os bytes exatos do corpo (junto com o
 // timestamp). Esta rota é montada antes do express.json() global em src/bootstrap/webhooks.ts.
 router.post('/webhook', express.raw({ type: '*/*', limit: '1mb' }), handleWebhook);
+router.all('/webhook', webhookPostOnly);
 
 export const chatwootWebhookRoutes = router;
