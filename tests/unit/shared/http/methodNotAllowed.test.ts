@@ -11,14 +11,15 @@ vi.mock('@/lib/auth', () => ({
   auth: {
     api: {
       signOut: { path: '/sign-out', options: { method: 'POST' } },
-      getSession: { path: '/get-session', options: { method: 'GET' } },
+      getSession: { path: '/get-session', options: { method: ['GET', 'POST'] } },
       callback: { path: '/callback/:id', options: { method: ['GET', 'POST'] } },
     },
   },
 }));
 vi.mock('better-auth/node', () => ({
-  toNodeHandler: () => (_req: http.IncomingMessage, res: http.ServerResponse) => {
-    res.statusCode = 200;
+  toNodeHandler: () => (req: http.IncomingMessage, res: http.ServerResponse) => {
+    // Better Auth real: POST /get-session é declarado mas recusado com 405 SEM `Allow`.
+    res.statusCode = req.url?.includes('get-session') && req.method === 'POST' ? 405 : 200;
     res.end('ba-ok');
   },
 }));
@@ -167,6 +168,15 @@ describe('405 + Allow para método não declarado (ST204)', () => {
     };
     expect(expressAllowedMethods(fakeApp, '/api/leads/1').size).toBe(0);
     expect(expressAllowedMethods({} as any, '/api/leads/1').size).toBe(0);
+  });
+
+  it('405 emitido pelo próprio Better Auth ganha Allow (POST /get-session → Allow: GET, HEAD, OPTIONS)', async () => {
+    const r = await call(buildApp(), 'POST', '/api/auth/get-session');
+    expect(r.status).toBe(405);
+    expect(r.allow).toBe('GET, HEAD, OPTIONS');
+    const ok = await call(buildApp(), 'GET', '/api/auth/get-session');
+    expect(ok.status).toBe(200);
+    expect(ok.allow).toBeUndefined();
   });
 
   it('OPTIONS (preflight) nunca vira 405', async () => {

@@ -2,6 +2,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { cleanAndParseJson, getAiModel } from '../../../lib/ai/gateway.js';
 import { logAiUsage } from '../../../lib/ai/usage-log.js';
 import { logger } from '../../../lib/logger.js';
+import { optionalTrimmedString } from '../../../shared/http/stringInput.js';
 import type {
   GenerateApproachInput,
   GeneratedApproachResult,
@@ -32,11 +33,12 @@ export class SocialSellingApproachService {
         : 'linkedin';
     const tone: SocialSellingTone =
       input.tone !== undefined && VALID_TONES.includes(input.tone) ? input.tone : 'consultivo';
-    const company = input.targetCompany?.trim() || 'empresa-alvo';
-    const role = input.targetRole?.trim() || 'Decisor Comercial';
-    const segment = input.segment?.trim() || 'B2B Corporativo';
+    const company = optionalTrimmedString(input.targetCompany, 'targetCompany') || 'empresa-alvo';
+    const role = optionalTrimmedString(input.targetRole, 'targetRole') || 'Decisor Comercial';
+    const segment = optionalTrimmedString(input.segment, 'segment') || 'B2B Corporativo';
     const trigger =
-      input.triggerEvent?.trim() || 'Crescimento e eficiência operacional da área comercial';
+      optionalTrimmedString(input.triggerEvent, 'triggerEvent') ||
+      'Crescimento e eficiência operacional da área comercial';
 
     const systemPrompt = `Você é o estrategista de Social Selling e Prospecção Consultiva do Birth Hub 360°.
 Sua missão é estruturar abordagens comerciais de altíssima relevância, sem clichês, sem spam e orientadas a valor para decisores de negócios.

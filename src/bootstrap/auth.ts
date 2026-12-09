@@ -8,6 +8,7 @@ import {
   expressAllowedMethods,
   fullPath,
   respondIfMethodNotAllowed,
+  toAllowHeader,
 } from '../shared/http/methodNotAllowed.js';
 
 /**
@@ -183,6 +184,19 @@ export function mountAuthHandler(app: Express): void {
       ...expressAllowedMethods(app, fullPath(req)),
     ]);
     if (respondIfMethodNotAllowed(req, res, allowed)) return;
+    // O próprio Better Auth pode recusar com 405 um método que declara (ex.: POST /get-session) e
+    // sem `Allow` (RFC 9110 §15.5.6 exige). Completa o cabeçalho na resposta, sem alterar o corpo.
+    if (allowed.size > 0) {
+      const refused = req.method;
+      const originalWriteHead = res.writeHead.bind(res) as (...args: unknown[]) => typeof res;
+      res.writeHead = ((...args: unknown[]) => {
+        if (res.statusCode === 405 && !res.getHeader('Allow')) {
+          const others = [...allowed].filter((m) => m !== refused);
+          if (others.length > 0) res.setHeader('Allow', toAllowHeader(others));
+        }
+        return originalWriteHead(...args);
+      }) as typeof res.writeHead;
+    }
     requestContext.run({ bypassRls: true }, async () => {
       try {
         await authHandler(req, res);
