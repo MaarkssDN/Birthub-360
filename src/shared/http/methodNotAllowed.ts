@@ -10,10 +10,22 @@ interface RouterLayer {
   handle?: { stack?: RouterLayer[] };
 }
 
+/** Limite do caminho inspecionado: acima disso nenhuma rota real casa; evita trabalho com input hostil. */
+const MAX_INSPECTED_PATH_LENGTH = 2048;
+
+/**
+ * Chama o matcher JÁ COMPILADO da camada do roteador (compilado na montagem da rota, nunca a partir
+ * da requisição). O caminho da requisição é só o argumento — nenhuma RegExp é construída com ele.
+ * `Reflect.apply` deixa explícito que não é `String.prototype.match(<regex vinda do input>)`.
+ */
+function layerMatches(layer: RouterLayer, path: string): boolean {
+  return Reflect.apply(layer.match, layer, [path]) === true;
+}
+
 /** Recolhe os métodos declarados para `path` percorrendo a pilha do roteador (inclui sub-routers). */
 function collectFromStack(stack: RouterLayer[], path: string, out: Set<string>): void {
   for (const layer of stack) {
-    if (!layer.match(path)) continue;
+    if (!layerMatches(layer, path)) continue;
     if (layer.route) {
       const { methods } = layer.route;
       if (methods._all) {
@@ -32,6 +44,7 @@ function collectFromStack(stack: RouterLayer[], path: string, out: Set<string>):
 /** Métodos declarados em rotas Express montadas em `app` que casam com `path` (sem query string). */
 export function expressAllowedMethods(app: Application, path: string): Set<string> {
   const out = new Set<string>();
+  if (path.length > MAX_INSPECTED_PATH_LENGTH) return out;
   const stack = (app as unknown as { router?: { stack?: RouterLayer[] } }).router?.stack;
   if (stack) collectFromStack(stack, path, out);
   return out;

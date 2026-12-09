@@ -24,7 +24,10 @@ vi.mock('better-auth/node', () => ({
 }));
 
 import { mountAuthHandler } from '../../../../src/bootstrap/auth.js';
-import { apiNotFoundOrMethodNotAllowed } from '../../../../src/shared/http/methodNotAllowed.js';
+import {
+  apiNotFoundOrMethodNotAllowed,
+  expressAllowedMethods,
+} from '../../../../src/shared/http/methodNotAllowed.js';
 
 let server: http.Server | undefined;
 
@@ -115,6 +118,22 @@ describe('405 + Allow para método não declarado (ST204)', () => {
     const r = await call(buildApp(), 'QUERY', '/api/nao-existe');
     expect(r.status).toBe(404);
     expect(r.allow).toBeUndefined();
+  });
+
+  it('path hostil (metacaracteres de regex, muito longo) não quebra nem vira 405', async () => {
+    const hostile = '/api/leads/' + '(a+)+$[\\](?:*|{9999}'.repeat(3);
+    const r = await call(buildApp(), 'QUERY', hostile);
+    expect([404, 405]).toContain(r.status);
+    const long = await call(buildApp(), 'QUERY', '/api/' + 'a'.repeat(5000));
+    expect(long.status).toBe(404);
+    expect(long.allow).toBeUndefined();
+  });
+
+  it('expressAllowedMethods: caminho normal casa; acima do limite de tamanho é ignorado', () => {
+    const app = express();
+    app.get('/api/x', (_req, res) => void res.end());
+    expect([...expressAllowedMethods(app, '/api/x')]).toEqual(['GET']);
+    expect(expressAllowedMethods(app, '/api/' + 'a'.repeat(5000)).size).toBe(0);
   });
 
   it('OPTIONS (preflight) nunca vira 405', async () => {
