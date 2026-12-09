@@ -66,7 +66,7 @@ describe('PrismaActivityRepository.createWithTimeline — leadId cross-tenant', 
     const repo = new PrismaActivityRepository();
 
     await expect(repo.createWithTimeline('org-1', CREATE_INPUT as never)).rejects.toMatchObject({
-      statusCode: 404,
+      statusCode: 400,
     });
 
     expect(prismaMock.activity.create).not.toHaveBeenCalled();
@@ -143,7 +143,7 @@ describe('PrismaActivityRepository.updateWithTimeline', () => {
 
     await expect(
       repo.updateWithTimeline('org-1', 'act-1', { leadId: 'lead-estrangeiro' } as never),
-    ).rejects.toMatchObject({ statusCode: 404 });
+    ).rejects.toMatchObject({ statusCode: 400 });
     expect(prismaMock.activity.update).not.toHaveBeenCalled();
   });
 });
@@ -153,7 +153,7 @@ describe('ActivityService (legado, usado por tools de IA) — mesma proteção',
     prismaMock.lead.findFirst.mockResolvedValue(null);
 
     await expect(activityService.create('org-1', CREATE_INPUT)).rejects.toMatchObject({
-      statusCode: 404,
+      statusCode: 400,
     });
     expect(prismaMock.activity.create).not.toHaveBeenCalled();
     expect(prismaMock.timelineEvent.create).not.toHaveBeenCalled();

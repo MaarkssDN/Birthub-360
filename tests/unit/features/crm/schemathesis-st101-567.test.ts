@@ -190,3 +190,59 @@ describe('POST /lgpd/opt-out — corpo hostil → 400 e contato inexistente → 
     );
   });
 });
+
+describe('GET /activities — page gigante → 400 (antes estourava o skip do Prisma: 500)', () => {
+  const useCases = {
+    findActivitiesPaginated: vi.fn().mockResolvedValue({ data: [], meta: {} }),
+  };
+
+  async function appWith() {
+    const { ActivityController } = await import(
+      '@/features/activities/presentation/ActivityController'
+    );
+    const ctrl = new ActivityController(useCases as never);
+    const app = express();
+    asUser(app);
+    app.get('/a', ctrl.getActivities);
+    app.use(errorHandler);
+    return app;
+  }
+
+  it.each(['4214625757158131105792', '1000001', '9007199254740993'])('page=%s', async (page) => {
+    const res = await request(await appWith()).get('/a').query({ page });
+    expect(res.status).toBe(400);
+    expect(useCases.findActivitiesPaginated).not.toHaveBeenCalled();
+  });
+
+  it('page válido, 0 e negativo seguem 200 (saneados)', async () => {
+    const app = await appWith();
+    for (const page of ['1', '1000000', '0', '-5']) {
+      expect((await request(app).get('/a').query({ page })).status).toBe(200);
+    }
+  });
+});
+
+describe('leadSchema.amount — teto 1e15 alinhado ao OpenAPI (ST108)', () => {
+  it('rejeita acima do teto e negativo; aceita no limite', async () => {
+    const { leadSchema } = await import('@/lib/zod');
+    expect(leadSchema.safeParse({ amount: 7036358994305717000 }).success).toBe(false);
+    expect(leadSchema.partial().safeParse({ amount: -1 }).success).toBe(false);
+    expect(leadSchema.safeParse({ amount: 1e15 }).success).toBe(true);
+  });
+});
+
+describe('Referência a entidade vinculada inexistente no BODY → 400 (não 404: ST302); mesma resposta p/ outro tenant', () => {
+  it('lead: companyId/contactId/pipelineId inexistentes → 400 com a mesma mensagem', async () => {
+    const repo = new PrismaLeadRepository();
+    (prismaMock as Record<string, unknown>).company = { findFirst: vi.fn().mockResolvedValue(null) };
+    await expect(
+      repo.create('org-1', { status: 'Lead Recebido', companyId: 'outra-org' } as never),
+    ).rejects.toMatchObject({ statusCode: 400, message: 'Empresa vinculada não encontrada.' });
+  });
+
+  it('atividade: leadId inexistente → 400; id do PATH inexistente continua 404', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue(null);
+    const { assertActivityLeadInTenant } = await import('@/features/activities/infra/leadOwnership');
+    await expect(assertActivityLeadInTenant('org-1', 'x')).rejects.toMatchObject({ statusCode: 400 });
+  });
+});

@@ -71,28 +71,28 @@ async function assertLeadRelationsInTenant(
       where: { id: data.companyId, organizationId },
       select: { id: true },
     });
-    if (!found) throw new AppError('Empresa vinculada não encontrada.', 404);
+    if (!found) throw new AppError('Empresa vinculada não encontrada.', 400);
   }
   if (data.contactId) {
     const found = await prisma.contact.findFirst({
       where: { id: data.contactId, organizationId },
       select: { id: true },
     });
-    if (!found) throw new AppError('Contato vinculado não encontrado.', 404);
+    if (!found) throw new AppError('Contato vinculado não encontrado.', 400);
   }
   if (data.pipelineId) {
     const found = await prisma.crmPipeline.findFirst({
       where: { id: data.pipelineId, organizationId },
       select: { id: true },
     });
-    if (!found) throw new AppError('Pipeline vinculado não encontrado.', 404);
+    if (!found) throw new AppError('Pipeline vinculado não encontrado.', 400);
   }
   if (data.pipelineStageId) {
     const found = await prisma.crmPipelineStage.findFirst({
       where: { id: data.pipelineStageId, pipeline: { organizationId } },
       select: { id: true },
     });
-    if (!found) throw new AppError('Etapa de pipeline vinculada não encontrada.', 404);
+    if (!found) throw new AppError('Etapa de pipeline vinculada não encontrada.', 400);
   }
 }
 
