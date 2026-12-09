@@ -55,7 +55,9 @@ router.get('/deals/:leadId/items', (req, res, next) =>
 );
 
 router.post('/deals/:leadId/items', writeRoles, (req, res, next) => {
-  crmDealItemSchema.parse(req.body);
+  // Usa o corpo PARSEADO: chaves desconhecidas (`__main__: []`) iam no spread do `create` do Prisma
+  // e viravam 500; o parse as descarta e aplica os defaults.
+  req.body = crmDealItemSchema.parse(req.body);
   return container.resolve<Crm360Controller>('Crm360Controller').addDealItem(req, res, next);
 });
 

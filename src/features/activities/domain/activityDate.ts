@@ -28,6 +28,18 @@ function isDateOnlyString(value: string): boolean {
 }
 
 /**
+ * `Date.UTC(y, …)` trata ano 0–99 como 1900+y (ex.: ano 28 → 1928), então datas de ano curto
+ * eram validadas contra a data errada e rejeitadas como "inexistentes". `setUTCFullYear` respeita o
+ * ano informado.
+ */
+function civilUtcMs(y: number, mo: number, d: number, h = 0, mi = 0, s = 0): number {
+  const date = new Date(0);
+  date.setUTCFullYear(y, mo - 1, d);
+  date.setUTCHours(h, mi, s, 0);
+  return date.getTime();
+}
+
+/**
  * Diferença (em ms) entre o relógio de parede do `timeZone` e o UTC para um dado instante.
  * Calculada via `Intl` para respeitar DST do fuso — não usar offsets fixos como '-03:00'.
  */
@@ -43,9 +55,9 @@ function zoneOffsetMs(instant: Date, timeZone: string): number {
     hourCycle: 'h23',
   }).formatToParts(instant);
   const get = (type: string): number => Number(parts.find((p) => p.type === type)?.value ?? '0');
-  const wallClockAsUtc = Date.UTC(
+  const wallClockAsUtc = civilUtcMs(
     get('year'),
-    get('month') - 1,
+    get('month'),
     get('day'),
     get('hour'),
     get('minute'),
@@ -62,6 +74,7 @@ function zoneOffsetMs(instant: Date, timeZone: string): number {
  * Limitação conhecida: em horários inexistentes por transição de DST, o resultado é o instante
  * mais próximo válido — não há horário de parede real para representar.
  */
+
 export function wallTimeInZoneToUtcIso(
   date: string,
   time?: string | null,
@@ -76,7 +89,7 @@ export function wallTimeInZoneToUtcIso(
   const mo = Number(month);
   const d = Number(day);
   // Rejeita datas inexistentes (ex.: 2026-02-30) que o regex aceitaria.
-  const probe = new Date(Date.UTC(y, mo - 1, d));
+  const probe = new Date(civilUtcMs(y, mo, d));
   if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) {
     throw new ActivityError(`Data civil inexistente no calendário: "${date}".`, 400);
   }
@@ -101,7 +114,7 @@ export function wallTimeInZoneToUtcIso(
     // Primeiro palpite tratando o relógio de parede como UTC; depois corrige pelo offset real
     // do fuso naquele instante. A segunda passagem cobre a borda de DST em que o offset muda
     // entre o palpite e o resultado.
-    const wallAsUtc = Date.UTC(y, mo - 1, d, hour, minute, second);
+    const wallAsUtc = civilUtcMs(y, mo, d, hour, minute, second);
     const firstGuess = wallAsUtc - zoneOffsetMs(new Date(wallAsUtc), timeZone);
     const utcMs = wallAsUtc - zoneOffsetMs(new Date(firstGuess), timeZone);
     return new Date(utcMs).toISOString();
@@ -160,7 +173,7 @@ export function civilDayRangeUtc(
   const mo = Number(match[2]);
   const d = Number(match[3]);
   // Dia civil seguinte via Date.UTC (lida com fim de mês/ano sem aritmética manual).
-  const next = new Date(Date.UTC(y, mo - 1, d + 1));
+  const next = new Date(civilUtcMs(y, mo, d + 1));
   const nextDay = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`;
   return {
     gte: new Date(wallTimeInZoneToUtcIso(trimmed, '00:00', timeZone)),
@@ -203,7 +216,7 @@ export function localDateOnlyToIso(dateStr: string): string {
   const y = Number(match[1]);
   const mo = Number(match[2]);
   const d = Number(match[3]);
-  const probe = new Date(Date.UTC(y, mo - 1, d));
+  const probe = new Date(civilUtcMs(y, mo, d));
   if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) {
     throw new ActivityError(`Data civil inexistente no calendário: "${dateStr}".`, 400);
   }

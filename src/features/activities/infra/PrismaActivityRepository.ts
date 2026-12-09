@@ -8,7 +8,12 @@ import {
   toPrismaActivityType,
 } from '../../../lib/enumMap.js';
 import { prisma } from '../../../lib/prisma.js';
-import type { ActivityStatus, ActivityType } from '../../../lib/zod.js';
+import {
+  ACTIVITY_STATUS,
+  ACTIVITY_TYPE,
+  type ActivityStatus,
+  type ActivityType,
+} from '../../../lib/zod.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type {
   Activity,
@@ -66,6 +71,7 @@ export class PrismaActivityRepository implements ActivityRepository {
         where.date = civilRange;
       } else {
         const searchDate = new Date(dateStr);
+        if (Number.isNaN(searchDate.getTime())) throw new AppError('Data inválida.', 400);
         where.date = {
           gte: new Date(new Date(searchDate).setHours(0, 0, 0, 0)),
           lt: new Date(new Date(searchDate).setHours(23, 59, 59, 999)),
@@ -73,9 +79,24 @@ export class PrismaActivityRepository implements ActivityRepository {
       }
     }
     if (filters.leadId) where.leadId = filters.leadId;
-    if (filters.status)
-      where.status = filters.status as unknown as Prisma.ActivityWhereInput['status'];
-    if (filters.type) where.type = filters.type as unknown as Prisma.ActivityWhereInput['type'];
+    // O filtro chega com o RÓTULO ("Concluída", "E-mail"); o Prisma só conhece o identificador do
+    // enum — passar o rótulo cru fazia todo `?status=`/`?type=` virar 500 (validação do cliente).
+    if (filters.status) {
+      if (!(ACTIVITY_STATUS as readonly string[]).includes(filters.status)) {
+        throw new AppError('Status de atividade inválido.', 400);
+      }
+      where.status = toPrismaActivityStatus(
+        filters.status,
+      ) as unknown as Prisma.ActivityWhereInput['status'];
+    }
+    if (filters.type) {
+      if (!(ACTIVITY_TYPE as readonly string[]).includes(filters.type)) {
+        throw new AppError('Tipo de atividade inválido.', 400);
+      }
+      where.type = toPrismaActivityType(
+        filters.type,
+      ) as unknown as Prisma.ActivityWhereInput['type'];
+    }
 
     const safePage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
     const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.min(Math.floor(limit), 200) : 50;
@@ -116,6 +137,7 @@ export class PrismaActivityRepository implements ActivityRepository {
         where.date = civilRange;
       } else {
         const searchDate = new Date(dateStr);
+        if (Number.isNaN(searchDate.getTime())) throw new AppError('Data inválida.', 400);
         where.date = {
           gte: new Date(searchDate.setHours(0, 0, 0, 0)),
           lt: new Date(searchDate.setHours(23, 59, 59, 999)),
