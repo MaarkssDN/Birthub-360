@@ -85,6 +85,10 @@ export class ContactController {
         orgId,
         routeParam(req.params.id, 'id'),
       );
+      if ('pending' in result) {
+        res.status(202).json({ success: true, data: { status: 'processing' } });
+        return;
+      }
       res.json({ success: true, data: result });
     } catch (error: any) {
       next(error);

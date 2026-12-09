@@ -1,7 +1,12 @@
 import type { z } from 'zod';
+import { logger } from '../../../lib/logger.js';
 import { enrichmentQueue } from '../../../lib/queue/enrichment.queue.js';
 import { companySchema } from '../../../lib/zod.js';
 import { BaseUseCases } from '../../../shared/application/BaseUseCases.js';
+import {
+  ENRICHMENT_SYNC_BUDGET_MS,
+  raceWithTimeout,
+} from '../../../shared/application/raceWithTimeout.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { enrichCompany } from '../../prospecting/services/enrichment.service.js';
 import type { Company, CompanyRepository } from '../domain/Company.js';
@@ -60,10 +65,15 @@ export class CompanyUseCases extends BaseUseCases<Company, CompanyRepository> {
     const company = await this.repository.findById?.(organizationId, id);
     if (!company) throw new AppError('Company not found', 404);
 
-    const result = await enrichCompany(organizationId, id, {
-      cnpj: data?.cnpj,
-      segmentKeywords: data?.segmentKeywords,
-    });
-    return result;
+    const outcome = await raceWithTimeout(
+      enrichCompany(organizationId, id, {
+        cnpj: data?.cnpj,
+        segmentKeywords: data?.segmentKeywords,
+      }),
+      ENRICHMENT_SYNC_BUDGET_MS,
+      (error) => logger.error({ err: error, companyId: id }, 'enrichCompany tardio falhou'),
+    );
+    // Provedores externos lentos: responde 202 (processando) e deixa o enriquecimento terminar.
+    return outcome.timedOut ? { pending: true as const } : outcome.value;
   }
 }

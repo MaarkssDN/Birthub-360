@@ -1824,6 +1824,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '202':
+          description: >-
+            Provedores externos não responderam em 8 s: o enriquecimento segue em segundo plano
+            (`data.status = processing`); consulte o recurso depois.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2030,6 +2038,14 @@ paths:
       responses:
         '200':
           description: Resultado do enriquecimento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '202':
+          description: >-
+            Provedores externos não responderam em 8 s: o enriquecimento segue em segundo plano
+            (`data.status = processing`); consulte o recurso depois.
           content:
             application/json:
               schema:

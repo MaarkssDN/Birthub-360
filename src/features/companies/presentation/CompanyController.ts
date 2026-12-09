@@ -86,6 +86,10 @@ export class CompanyController {
           segmentKeywords: req.body?.segmentKeywords,
         },
       );
+      if ('pending' in result) {
+        res.status(202).json({ success: true, data: { status: 'processing' } });
+        return;
+      }
       res.json({ success: true, data: result });
     } catch (error: any) {
       next(error);
