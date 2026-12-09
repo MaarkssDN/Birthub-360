@@ -20,7 +20,9 @@ interface PromptExperimentDelegate {
     where: { id: string };
     data: Record<string, unknown>;
   }): Promise<PromptExperimentRecord>;
-  findUnique(args: { where: { id: string } }): Promise<PromptExperimentRecord | null>;
+  findFirst(args: {
+    where: { id: string; organizationId: string };
+  }): Promise<PromptExperimentRecord | null>;
   findMany(args: {
     where: { organizationId: string };
     orderBy: { createdAt: 'desc' };
@@ -138,9 +140,30 @@ export async function createPromptExperiment(params: {
 }
 
 /**
+ * Tenancy (AGENTS §26): o experimento é buscado POR `organizationId` no data layer — não depende só
+ * da RLS. Inexistente e de outro tenant dão o mesmo 404, sem vazar a existência.
+ */
+async function assertExperimentInTenant(
+  organizationId: string,
+  experimentId: string,
+): Promise<PromptExperimentRecord> {
+  const experiment = await promptExperimentDelegate.findFirst({
+    where: { id: experimentId, organizationId },
+  });
+  if (!experiment) {
+    throw new AppError('Experimento não encontrado', 404);
+  }
+  return experiment;
+}
+
+/**
  * Inicia um experimento de A/B testing.
  */
-export async function startPromptExperiment(experimentId: string): Promise<void> {
+export async function startPromptExperiment(
+  organizationId: string,
+  experimentId: string,
+): Promise<void> {
+  await assertExperimentInTenant(organizationId, experimentId);
   await promptExperimentDelegate.update({
     where: { id: experimentId },
     data: {
@@ -157,15 +180,10 @@ export async function startPromptExperiment(experimentId: string): Promise<void>
  * (não medido) e nenhum vencedor é declarado.
  */
 export async function completePromptExperiment(
+  organizationId: string,
   experimentId: string,
 ): Promise<PromptVariantMetrics[]> {
-  const experiment = await promptExperimentDelegate.findUnique({
-    where: { id: experimentId },
-  });
-
-  if (!experiment) {
-    throw new AppError('Experimento não encontrado', 404);
-  }
+  const experiment = await assertExperimentInTenant(organizationId, experimentId);
 
   const variants = experiment.variants as unknown as PromptVariant[];
   // §25 (nenhuma métrica fabricada): o AILog não guarda qual variante atendeu cada execução
