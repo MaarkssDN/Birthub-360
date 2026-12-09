@@ -2,6 +2,8 @@ import { AlertTriangle, Globe2 } from 'lucide-react';
 import { Badge } from '../../../components/ui/Badge.js';
 import { Card } from '../../../components/ui/Card.js';
 import { cn } from '../../../lib/utils.js';
+// Títulos âmbar M09 (escopo .m09-surface) — ver m09-titles.css (cascata [data-page-accent]).
+import './m09-titles.css';
 import type {
   RegionIdentifier,
   RegionTelemetry,
@@ -56,7 +58,7 @@ const PRIMARY_REGION: RegionIdentifier = 'sa-east-1';
 
 export function MultiRegionFailoverPanel() {
   return (
-    <div className="space-y-6">
+    <div className="m09-surface space-y-6">
       {/* ── HEADER DE RESILIÊNCIA MULTI-REGIÃO ──────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-sky-950/40 via-surface-elevated to-surface border border-sky-500/30 shadow-xl backdrop-blur-xl">
         <div>
@@ -77,7 +79,7 @@ export function MultiRegionFailoverPanel() {
               Eixo 19 · Arquitetura SRE & Failover
             </span>
           </div>
-          <h2 className="text-2xl font-extrabold text-ink tracking-tight mt-1 flex items-center gap-2">
+          <h2 className="text-2xl font-extrabold text-title-amber tracking-tight mt-1 flex items-center gap-2">
             Visualizador de Failover Multi-Região
           </h2>
           <p className="text-sm text-ink-2 mt-0.5">
@@ -205,7 +207,7 @@ export function MultiRegionFailoverPanel() {
       {/* ── HISTÓRICO DE FAILOVERS ─────────────────────────────────── */}
       <Card className="p-5 border-line/70 bg-surface-elevated/70">
         <div className="flex items-center justify-between pb-3 border-b border-line/60">
-          <h3 className="font-display font-bold text-sm text-ink">
+          <h3 className="font-display font-bold text-sm text-title-amber">
             Registro de Transições & Auditoria de Failover
           </h3>
           <span className="text-xs text-ink-3">Sem eventos operacionais registrados</span>

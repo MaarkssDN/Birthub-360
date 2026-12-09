@@ -97,7 +97,7 @@ export function GooglePlacesTool({ configured }: { configured: boolean }) {
           <div className="w-8 h-8 rounded-lg bg-brand/10 flex items-center justify-center text-brand-ink dark:text-brand">
             <MapPin size={18} />
           </div>
-          <h2 className="font-black text-lg text-ink">Google Places</h2>
+          <h2 className="font-black text-lg text-title-teal">Google Places</h2>
         </div>
         <p className="text-sm leading-[1.7] text-ink-2">
           Busca só no Google Places (New) Text Search — sem Apollo, sem OpenStreetMap.

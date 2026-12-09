@@ -138,7 +138,9 @@ export function SavedSearchesModal({
         <Bookmark size={20} />
       </div>
       <div>
-        <div className="text-xl font-bold text-ink leading-tight">Listas Salvas & Agendamento</div>
+        <div className="text-xl font-bold text-title-teal leading-tight">
+          Listas Salvas & Agendamento
+        </div>
         <p className="text-xs text-ink-2 font-normal">
           Automatize buscas periódicas de novos leads e frotistas
         </p>
@@ -178,7 +180,7 @@ export function SavedSearchesModal({
               onSubmit={handleCreate}
               className="p-4 rounded-2xl bg-surface-2/60 border border-line space-y-3"
             >
-              <h3 className="text-xs font-bold uppercase text-ink-2">Nova Busca Salva</h3>
+              <h3 className="text-xs font-bold uppercase text-title-teal">Nova Busca Salva</h3>
               <div>
                 <label
                   htmlFor="saved-search-name"

@@ -4,7 +4,7 @@ export function DiagnosticBottlenecksTab() {
   return (
     <div className="space-y-6">
       <div className="p-6 rounded-card-lg border border-line bg-surface shadow-card space-y-4">
-        <h3 className="text-lg font-black text-ink flex items-center gap-2">
+        <h3 className="text-lg font-black text-title-teal flex items-center gap-2">
           <AlertTriangle className="w-5 h-5 text-critical" />
           Gargalos Críticos Identificados no Diagnóstico
         </h3>

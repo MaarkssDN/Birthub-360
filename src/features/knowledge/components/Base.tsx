@@ -1,3 +1,5 @@
+// Títulos iris/violet/gold/teal P06 (escopo .p06-surface) — ver p06-titles.css (cascata [data-page-accent])
+import '../../intelligence/components/p06-titles.css';
 import {
   AlertTriangle,
   ArrowUpDown,
@@ -356,7 +358,7 @@ export function Base() {
     // biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop é mouse-only por natureza, ver comentário acima
     <div
       role="presentation"
-      className="flex-1 overflow-y-auto bg-transparent p-4 md:p-8 relative transition-colors duration-1000"
+      className="p06-surface flex-1 overflow-y-auto bg-transparent p-4 md:p-8 relative transition-colors duration-1000"
       onDragOver={(e) => {
         if (!canWrite) return;
         e.preventDefault();
@@ -561,7 +563,7 @@ export function Base() {
           {!loadingDocs && !loadError && documents.length === 0 && (
             <Card padding="lg" className="text-center border-dashed">
               <Database className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-              <h3 className="text-lg font-semibold text-ink mb-1">Nenhum documento ainda</h3>
+              <h3 className="text-lg font-semibold text-title-teal mb-1">Nenhum documento ainda</h3>
               <p className="text-sm text-ink-2 mb-5 max-w-md mx-auto">
                 Envie propostas, playbooks, tabelas de preço ou apresentações. O conteúdo vira busca
                 semântica para toda a equipe comercial.
@@ -699,9 +701,9 @@ export function Base() {
       {/* Modal de texto colado / edição de documento existente */}
       {pasteOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 backdrop-blur-sm p-6">
-          <Card className="w-full max-w-2xl" accentBar>
+          <Card className="w-full max-w-2xl bh-module-panel-enter" accentBar>
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-ink">
+              <h2 className="text-lg font-bold text-title-teal">
                 {editingDoc ? 'Editar documento' : 'Adicionar texto à base'}
               </h2>
               <button

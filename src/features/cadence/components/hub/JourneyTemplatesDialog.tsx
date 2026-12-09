@@ -74,7 +74,7 @@ export function JourneyTemplatesDialog({
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-brand/30 bg-brand/5">
           <div>
-            <h4 className="text-xs font-bold text-ink">Playbooks de Cadência Padrão</h4>
+            <h4 className="text-xs font-bold text-title-violet">Playbooks de Cadência Padrão</h4>
             <p className="text-[11px] text-ink-2">
               Injete os 3 templates prontos (Outbound Frio Logística, Reativação de Perdidos e
               Passagem de Bastão SDR/Closer) para acelerar a ativação da equipe.
@@ -115,7 +115,7 @@ export function JourneyTemplatesDialog({
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 className="text-sm font-black text-ink">{tpl.name}</h4>
+                        <h4 className="text-sm font-black text-title-violet">{tpl.name}</h4>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand/10 text-brand">
                           {tpl.category}
                         </span>

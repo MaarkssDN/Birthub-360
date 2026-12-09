@@ -201,7 +201,7 @@ export function AgentQualityPanel() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h2 className="text-sm font-bold text-ink flex items-center gap-2">
+          <h2 className="text-sm font-bold text-title-iris flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-brand" /> Qualidade do Enxame de IA
           </h2>
           <p className="text-[11px] text-ink-2 mt-0.5">
@@ -277,7 +277,7 @@ export function AgentQualityPanel() {
       </motion.div>
 
       <Card padding="sm">
-        <h3 className="text-sm font-bold text-ink flex items-center gap-2 mb-1">
+        <h3 className="text-sm font-bold text-title-iris flex items-center gap-2 mb-1">
           <Database className="w-4 h-4 text-brand" /> Golden Dataset
         </h3>
         <p className="text-[11px] text-ink-2 mb-3">

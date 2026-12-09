@@ -57,7 +57,7 @@ export function SidebarV2({ activeTab, mobileOpen = false, onCloseMobile }: Side
     <div className="bh-sidebar relative z-30 hidden h-full shrink-0 lg:flex">
       <ModuleRail panelCollapsed={panelCollapsed} onTogglePanel={togglePanel} />
       {!panelCollapsed && (
-        <div className="bh-sidebar-panel hidden w-[248px] shrink-0 border-r border-border-default bg-card lg:flex lg:flex-col">
+        <div className="bh-sidebar-panel hidden w-[248px] shrink-0 border-r border-line lg:flex lg:flex-col">
           <ModuleNavPanel activeTab={activeTab} />
         </div>
       )}

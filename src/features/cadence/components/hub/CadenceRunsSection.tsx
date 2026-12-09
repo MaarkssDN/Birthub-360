@@ -51,7 +51,7 @@ export function CadenceRunsSection() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
         <div className="flex items-center gap-2">
           <Repeat className="w-4 h-4 text-brand" aria-hidden="true" />
-          <h2 className="text-sm font-bold text-ink">Execuções de cadência</h2>
+          <h2 className="text-sm font-bold text-title-violet">Execuções de cadência</h2>
           {data && data.length > 0 && (
             <span className="text-[11px] font-semibold text-ink-2 bg-surface-2 border border-line rounded-full px-2 py-0.5">
               {data.length}
@@ -69,7 +69,7 @@ export function CadenceRunsSection() {
                 type="button"
                 onClick={() => toggleStatus(status)}
                 aria-pressed={statusFilter.has(status)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-[color,background-color,border-color] duration-[var(--dur-fast,160ms)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   statusFilter.has(status)
                     ? 'bg-brand-active text-on-brand border-brand-active shadow-sm'
                     : 'bg-surface-2 text-ink-2 border-line hover:text-ink'

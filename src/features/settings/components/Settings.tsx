@@ -42,6 +42,8 @@ import { LeadDedupPanel } from './LeadDedupPanel.js';
 import { LearningProfilePanel } from './LearningProfilePanel.js';
 import { MemoryGovernancePanel } from './MemoryGovernancePanel.js';
 import { MultiRegionFailoverPanel } from './MultiRegionFailoverPanel.js';
+// Títulos âmbar M09 (escopo .m09-surface) — ver m09-titles.css (cascata [data-page-accent]).
+import './m09-titles.css';
 
 export function Settings() {
   const { theme, setThemeMode } = useTheme();
@@ -176,7 +178,7 @@ export function Settings() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-transparent font-sans">
+    <div className="m09-surface flex-1 overflow-y-auto bg-transparent font-sans">
       <div className="bh-page bh-page-stack">
         <div className="max-w-4xl mx-auto w-full">
           <PageHeader
@@ -312,13 +314,15 @@ export function Settings() {
             )}
           </div>
 
-          {/* Conteúdo da Aba */}
-          <div className="space-y-6">
+          {/* Conteúdo da Aba — entrada animada a cada troca (300 ms, só
+              opacity; sem animação com prefers-reduced-motion). O `key`
+              remonta o conteúdo para a animação replayar na troca de aba. */}
+          <div key={activeTab} className="space-y-6 animate-fade-in motion-reduce:animate-none">
             {activeTab === 'profile' && (
               <div className="space-y-6">
                 <Card variant="bento" spotlight>
                   <CardHeader>
-                    <CardTitle>Perfil</CardTitle>
+                    <CardTitle className="text-title-amber">Perfil</CardTitle>
                     <CardDescription>
                       Gerencie seus dados de exibição e identificação da conta.
                     </CardDescription>
@@ -429,7 +433,7 @@ export function Settings() {
 
                 <Card variant="bento" spotlight>
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
+                    <CardTitle className="flex items-center gap-2 text-title-amber">
                       <KeyRound className="w-5 h-5 text-brand" />
                       Segurança e Senha
                     </CardTitle>
@@ -531,7 +535,7 @@ export function Settings() {
 
                 <Card variant="bento" spotlight>
                   <CardHeader>
-                    <CardTitle>Aparência e Tema</CardTitle>
+                    <CardTitle className="text-title-amber">Aparência e Tema</CardTitle>
                     <CardDescription>Escolha o tema visual e a marca da interface.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6">

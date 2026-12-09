@@ -12,7 +12,7 @@ export function uniqueTestEmail(prefix: string): string {
   return `e2e-${prefix}-${unique}@birthhub360.com.br`;
 }
 
-export const E2E_PASSWORD = 'E2eTestPassword123!';
+export const E2E_PASSWORD = process.env.E2E_TEST_PASSWORD || `E2e-${randomBytes(12).toString('base64url')}-!1Aa`;
 
 interface SignUpOptions {
   email: string;

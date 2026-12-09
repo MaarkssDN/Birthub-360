@@ -4,7 +4,7 @@
 
 ## Platform
 
-Web (Desktop & Mobile) com empacotamento Android/Capacitor.
+aplicação web responsiva para desktop e dispositivos móveis.
 
 ## Users
 

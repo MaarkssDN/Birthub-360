@@ -10,7 +10,7 @@ export function ComparativeTab({ formatCurrency }: ComparativeTabProps) {
     <div className="space-y-6">
       <div className="space-y-4 rounded-card-lg border border-line bg-surface p-6 shadow-card">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-sm font-black text-ink">Julho vs. Agosto — visão geral</h3>
+          <h3 className="text-sm font-black text-title-teal">Julho vs. Agosto — visão geral</h3>
           <p className="text-[11px] text-ink-2">Barra maior = valor mais alto entre os meses</p>
         </div>
         <div className="flex items-center gap-4 text-[11px] text-ink-2">
@@ -54,7 +54,7 @@ export function ComparativeTab({ formatCurrency }: ComparativeTabProps) {
       </div>
 
       <div className="space-y-4 rounded-card-lg border border-line bg-surface p-6 shadow-card">
-        <h3 className="text-sm font-black text-ink">Todos os indicadores, lado a lado</h3>
+        <h3 className="text-sm font-black text-title-teal">Todos os indicadores, lado a lado</h3>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">

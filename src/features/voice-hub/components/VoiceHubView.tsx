@@ -26,6 +26,17 @@ import {
 } from '../api/voiceHub.api.js';
 import { logger } from '../../../lib/logger.js';
 
+// R-09 (Agente 65 — Lena): o Voice Hub está declarado indisponível — o banner
+// abaixo afirma o 503 MODULE_NOT_READY do gate intencional
+// (src/bootstrap/legacyModuleGate.ts; reabertura com o Agente 12, handoff
+// 17→12). Enquanto durar o bloqueio, a única ação desta tela que disca — o
+// Discador SDR Direto — fica desabilitada: sem isso o usuário clicaria, a API
+// responderia 503 e ele receberia um erro em vez de ver a ação indisponível.
+// Quando o gate reabrir, trocar esta constante por uma checagem real de
+// disponibilidade (ou removê-la). As demais ações seguem habilitadas — ver
+// R09-CORRECAO.md (leitura e opt-out não dependem do gate de voz).
+const VOICE_MODULE_NOT_READY = true;
+
 export function VoiceHubView() {
   const [connections, setConnections] = useState<VoiceHubConnectionSummary[]>([]);
   const [threeCxConns, setThreeCxConns] = useState<ThreeCXConnectionSummary[]>([]);
@@ -161,10 +172,13 @@ export function VoiceHubView() {
                 <Mic className="h-6 w-6" aria-hidden="true" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+                <h1 className="text-2xl font-bold tracking-tight text-cyan-300 flex items-center gap-2">
                   Voice Hub & Cockpit de Telefonia
-                  <Badge variant="outline" className="border-iris/40 text-iris text-xs">
-                    Capacidade 5
+                  {/* Estado verificável (Agente 31, jornada P01): o backend de voz
+                      responde 503 MODULE_NOT_READY intencional (legacyModuleGate) —
+                      o selo anterior ("Capacidade 5") sugeria disponibilidade. */}
+                  <Badge variant="outline" className="border-amber-400/50 text-amber-300 text-xs">
+                    Indisponível — 503
                   </Badge>
                 </h1>
                 <p className="text-sm text-slate-400">
@@ -190,6 +204,26 @@ export function VoiceHubView() {
               Atualizar
             </Button>
           </div>
+        </div>
+
+        {/* BLOQUEADO — estado verificável (Agente 31, jornada P01): o backend
+            /api/voice-hub/*, /api/outbound/* e /api/dialer-3cx/* respondem 503
+            MODULE_NOT_READY intencional (src/bootstrap/legacyModuleGate.ts) até
+            o Agente 12 reabrir o gate (handoff 17→12). As ações abaixo chamam
+            essa API e falham — nada aqui disca de verdade. A landing anuncia
+            "Em Produção" (divergência D-07, não resolvida aqui). */}
+        <div
+          role="alert"
+          className="flex items-start gap-3 p-4 rounded-lg border border-amber-400/50 bg-amber-950/50 text-amber-200 text-sm animate-fade-in motion-reduce:animate-none"
+        >
+          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
+          <p>
+            <strong>Voice Hub indisponível.</strong> O backend de telefonia responde{' '}
+            <span className="font-mono text-xs">503 MODULE_NOT_READY</span> (gate intencional:
+            integração segura por organização ainda não concluída). Discagem, gravação e
+            transcrição estão bloqueadas até a reabertura do gate. O discador abaixo está
+            desabilitado enquanto durar o bloqueio.
+          </p>
         </div>
 
         {/* Estado de erro de carregamento — nunca confundir falha de API com "sem dados" */}
@@ -347,7 +381,7 @@ export function VoiceHubView() {
             <Card className="bg-slate-900 border-slate-800 p-6 space-y-4 shadow-sm">
               <div className="border-b border-slate-800 pb-3 flex items-center justify-between">
                 <div>
-                  <h2 className="text-base font-semibold text-white flex items-center gap-2">
+                  <h2 className="text-base font-semibold text-cyan-300 flex items-center gap-2">
                     <PhoneCall className="h-4 w-4 text-emerald-400" />
                     Discador SDR Direto
                   </h2>
@@ -370,7 +404,10 @@ export function VoiceHubView() {
                       value={leadIdToCall}
                       onChange={(e) => setLeadIdToCall(e.target.value)}
                       placeholder="ex.: lead_123456"
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-iris"
+                      disabled={VOICE_MODULE_NOT_READY}
+                      aria-disabled={VOICE_MODULE_NOT_READY || undefined}
+                      aria-describedby={VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-iris disabled:opacity-50"
                     />
                   </div>
 
@@ -387,7 +424,10 @@ export function VoiceHubView() {
                       onChange={(e) =>
                         setAgentType(e.target.value as 'sdr' | 'nps' | 'reactivation')
                       }
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:outline-none focus:ring-1 focus:ring-iris"
+                      disabled={VOICE_MODULE_NOT_READY}
+                      aria-disabled={VOICE_MODULE_NOT_READY || undefined}
+                      aria-describedby={VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:outline-none focus:ring-1 focus:ring-iris disabled:opacity-50"
                     >
                       <option value="sdr">SDR (Qualificação)</option>
                       <option value="nps">NPS / Pós-Venda</option>
@@ -405,13 +445,32 @@ export function VoiceHubView() {
                   <Button
                     type="submit"
                     variant="brand"
-                    disabled={dialing || !leadIdToCall.trim()}
+                    disabled={
+                      VOICE_MODULE_NOT_READY || dialing || !leadIdToCall.trim()
+                    }
+                    aria-disabled={VOICE_MODULE_NOT_READY || undefined}
+                    aria-describedby={VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined}
+                    title={
+                      VOICE_MODULE_NOT_READY
+                        ? 'Indisponível: Voice Hub bloqueado (503 MODULE_NOT_READY).'
+                        : undefined
+                    }
                     className="font-medium bg-iris hover:bg-iris text-white"
                   >
                     <PhoneCall className="h-4 w-4 mr-2" />
                     {dialing ? 'Disparando...' : 'Iniciar Chamada SDR'}
                   </Button>
                 </div>
+
+                {VOICE_MODULE_NOT_READY && (
+                  <p
+                    id="dialer-unavailable-reason"
+                    className="text-xs text-amber-300/90 pt-1"
+                  >
+                    Discagem indisponível enquanto o Voice Hub estiver bloqueado (503
+                    MODULE_NOT_READY) — a reabertura do gate é com o Agente 12.
+                  </p>
+                )}
               </form>
             </Card>
 
@@ -420,7 +479,7 @@ export function VoiceHubView() {
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <div className="flex items-center gap-2">
                   <Layers className="h-4 w-4 text-cyan-400" />
-                  <h3 className="text-sm font-semibold text-white">
+                  <h3 className="text-sm font-semibold text-cyan-300">
                     Toques de Voz em Cadências Multicanais
                   </h3>
                 </div>
@@ -471,7 +530,7 @@ export function VoiceHubView() {
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <div className="flex items-center gap-2">
                   <ShieldAlert className="h-4 w-4 text-amber-400" />
-                  <h3 className="text-sm font-semibold text-white">Lista de Supressão (Opt-Out)</h3>
+                  <h3 className="text-sm font-semibold text-cyan-300">Lista de Supressão (Opt-Out)</h3>
                 </div>
                 <Button
                   size="sm"

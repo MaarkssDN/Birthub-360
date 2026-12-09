@@ -205,7 +205,7 @@ export function SignalsRadarTab({ coverage, loading }: SignalsRadarTabProps) {
                 onClick={() => setSelectedFilter(type.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
                   selectedFilter === type.id
-                    ? 'bg-brand text-slate-950 shadow-sm'
+                    ? 'bg-brand text-on-brand shadow-sm'
                     : 'bg-surface-2 text-ink-2 hover:text-ink hover:bg-surface-hover'
                 }`}
               >
@@ -214,7 +214,7 @@ export function SignalsRadarTab({ coverage, loading }: SignalsRadarTabProps) {
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                       selectedFilter === type.id
-                        ? 'bg-slate-950/20 text-slate-950'
+                        ? 'bg-black/20 text-on-brand'
                         : 'bg-surface text-ink-2'
                     }`}
                   >
@@ -254,7 +254,7 @@ export function SignalsRadarTab({ coverage, loading }: SignalsRadarTabProps) {
                     <TrendingUp className="w-4 h-4" />
                   </span>
                   <div>
-                    <h3 className="text-sm font-bold text-ink">{signal.title}</h3>
+                    <h3 className="text-sm font-bold text-title-gold">{signal.title}</h3>
                     <span className="text-[11px] text-ink-2 font-mono">
                       Segmento: {signal.segment}
                     </span>

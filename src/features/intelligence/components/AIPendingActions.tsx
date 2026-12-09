@@ -215,7 +215,7 @@ export function AIPendingActions() {
   const outcomeSection = awaitingOutcome.length > 0 && (
     <div className="space-y-3">
       <div>
-        <h2 className="text-lg font-bold text-ink flex items-center">
+        <h2 className="text-lg font-bold text-title-iris flex items-center">
           <Sparkles className="mr-2 w-5 h-5 text-emerald-600 dark:text-emerald-400" />
           Fechando o ciclo — o que aconteceu depois?
         </h2>
@@ -343,7 +343,7 @@ export function AIPendingActions() {
           <div className="bg-blue-50 dark:bg-blue-950/40 p-4 rounded-full mb-4">
             <Bot className="w-8 h-8 text-blue-500" />
           </div>
-          <h3 className="text-lg font-medium text-ink mb-1">Nenhuma ação pendente</h3>
+          <h3 className="text-lg font-medium text-title-iris mb-1">Nenhuma ação pendente</h3>
           <p className="text-ink-2">
             O piloto automático segue monitorando o funil em segundo plano.
           </p>
@@ -359,7 +359,7 @@ export function AIPendingActions() {
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <h2 className="text-xl font-bold text-ink flex items-center">
+            <h2 className="text-xl font-bold text-title-iris flex items-center">
               <Bot className="mr-2 w-6 h-6 text-indigo-600 dark:text-indigo-400" />
               Central de decisões autônomas
             </h2>

@@ -1,5 +1,8 @@
 /* eslint-disable jsx-a11y/no-autofocus -- modal aberto por ação do usuário, ver comentário no local de uso */
 
+// Títulos gold/teal P07 (escopo .p07-surface) — ver p07-titles.css (cascata [data-page-accent])
+import './p07-titles.css';
+
 import {
   AlertTriangle,
   Cpu,
@@ -77,7 +80,7 @@ function VisualNode({
           <Icon className="w-5 h-5 text-brand" />
         </div>
         <div className="flex-1 bg-surface-2 border border-line rounded-2xl p-4 shadow-sm mb-4">
-          <h4 className="text-sm font-bold text-ink mb-1">{title}</h4>
+          <h4 className="text-sm font-bold text-title-gold mb-1">{title}</h4>
           {subtitle && <p className="text-[11px] text-ink-2 mb-3">{subtitle}</p>}
           <div className="space-y-3">{children}</div>
         </div>
@@ -218,7 +221,13 @@ function AutomationForm({
     <Dialog
       isOpen
       onClose={onCancel}
-      title={editing ? 'Editar Automação' : 'Construtor de Automação'}
+      title={
+        editing ? (
+          <span className="text-title-gold">Editar Automação</span>
+        ) : (
+          <span className="text-title-gold">Construtor de Automação</span>
+        )
+      }
       maxWidth="max-w-2xl"
       footer={
         <>
@@ -521,7 +530,7 @@ export function Automations() {
 
   return (
     <div className="flex-1 overflow-y-auto bg-transparent">
-      <div className="bh-page">
+      <div className="p07-surface bh-page bh-module-panel-enter">
         <div className="bh-page-stack">
           <PageHeader
             title="Automações"
@@ -586,7 +595,7 @@ export function Automations() {
           {!loading && !error && items.length === 0 && (
             <div className="bg-surface-elevated/80 backdrop-blur-md border border-line border-dashed shadow-card rounded-card p-8 text-center">
               <Zap className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-              <h3 className="text-lg font-semibold text-ink mb-1">Nenhuma automação ainda</h3>
+              <h3 className="text-lg font-semibold text-title-gold mb-1">Nenhuma automação ainda</h3>
               <p className="text-sm text-ink-2 max-w-md mx-auto mb-5">
                 Regras disparam sozinhas quando um lead é criado, muda de etapa ou uma atividade é
                 concluída — avisando a equipe ou agendando o follow-up.

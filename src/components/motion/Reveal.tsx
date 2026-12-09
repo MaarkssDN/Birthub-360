@@ -1,6 +1,6 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import type { ReactNode } from 'react';
-import { motion } from 'framer-motion';
-import { motionV2Reveal, useMotionV2 } from '@/lib/motion-v2';
+import { sectionReveal } from '@/lib/motion';
 
 interface RevealProps {
   children: ReactNode;
@@ -10,19 +10,20 @@ interface RevealProps {
 }
 
 /**
- * Reveal v2 — wrapper de entrada de seção/página.
- * Renderiza estado final direto quando `design.newMotion` está off ou o
- * usuário prefere reduced motion (via useMotionV2).
+ * Reveal — wrapper de entrada de seção/página do Motion System unificado (L6).
+ * Renderiza o estado final direto quando o usuário prefere reduced motion
+ * (`prefers-reduced-motion`) ou quando `disabled` é true. A flag legada
+ * `design.newMotion` foi aposentada na fusão motion-v2 → motion (D-02).
  */
 export function Reveal({ children, className, disabled = false }: RevealProps) {
-  const enabled = useMotionV2();
+  const reducedMotion = useReducedMotion();
 
-  if (!enabled || disabled) {
+  if (reducedMotion || disabled) {
     return <div className={className}>{children}</div>;
   }
 
   return (
-    <motion.div className={className} variants={motionV2Reveal} initial="hidden" animate="show">
+    <motion.div className={className} variants={sectionReveal} initial="hidden" animate="show">
       {children}
     </motion.div>
   );

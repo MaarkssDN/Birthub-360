@@ -11,7 +11,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { CommandCenterHeader } from '../../../components/ui/CommandCenterHeader.js';
-import { Card, CardHeader, CardTitle, CardContent } from '../../../components/ui/Card.js';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import './p03-titles.css';
 import { KpiCard } from '../../../components/ui/KpiCard.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Badge } from '../../../components/ui/Badge.js';
@@ -55,7 +56,7 @@ export function RoteirosHub() {
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
+    <div className="p03-surface flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
       <CommandCenterHeader
         title="Roteiros de Abordagem"
         icon={MessageSquareText}
@@ -76,7 +77,9 @@ export function RoteirosHub() {
       <div className="flex-1 p-6 space-y-6 overflow-y-auto">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold">Biblioteca de Scripts Comerciais</h2>
+            <h2 className="text-xl font-bold text-title-violet">
+              Biblioteca de Scripts Comerciais
+            </h2>
             <p className="text-sm text-[var(--ink-2)]">
               Modelos validados com ganchos de atenção, perguntas de diagnóstico e técnicas
               comprovadas de fechamento.
@@ -122,6 +125,7 @@ export function RoteirosHub() {
             <button
               key={c}
               type="button"
+              aria-pressed={selectedCanal === c}
               onClick={() => setSelectedCanal(c)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 selectedCanal === c
@@ -134,11 +138,11 @@ export function RoteirosHub() {
           ))}
         </div>
 
-        {/* Grid de Roteiros */}
+        {/* Lista de Roteiros — ledger de coluna única com trilho de canal */}
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-pulse">
-            <div className="h-56 bg-[var(--surface-2)] rounded-xl" />
-            <div className="h-56 bg-[var(--surface-2)] rounded-xl" />
+          <div className="flex flex-col gap-4 animate-pulse">
+            <div className="h-28 bg-[var(--surface-2)] rounded-xl" />
+            <div className="h-28 bg-[var(--surface-2)] rounded-xl" />
           </div>
         ) : error ? null : filtered.length === 0 ? (
           <OrchestrationEmptyState
@@ -152,23 +156,24 @@ export function RoteirosHub() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
             {filtered.map((rot) => (
-              <Card key={rot.id} className="flex flex-col justify-between">
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded bg-[var(--surface-2)] border border-[var(--line)]">
-                          {getCanalIcon(rot.canal)}
-                          {rot.canal}
-                        </span>
-                        <Badge variant="outline" className="text-xs">
-                          {rot.fase}
-                        </Badge>
-                        <DemoBadge show={isTemplate} />
-                      </div>
-                      <CardTitle className="text-base">{rot.titulo}</CardTitle>
+              <li key={rot.id} className="flex gap-4 p-4 sm:p-5">
+                {/* trilho de canal */}
+                <div className="flex w-20 shrink-0 flex-col items-center gap-1 border-r border-line pr-4 pt-1 text-center">
+                  {getCanalIcon(rot.canal)}
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-ink-2">
+                    {rot.canal}
+                  </span>
+                  <Badge variant="outline" className="text-[10px]">
+                    {rot.fase}
+                  </Badge>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-bold text-title-violet">{rot.titulo}</h3>
+                      <DemoBadge show={isTemplate} />
                     </div>
                     <Badge
                       variant="default"
@@ -179,13 +184,10 @@ export function RoteirosHub() {
                         : `${rot.taxaSucesso}% eficácia`}
                     </Badge>
                   </div>
-                </CardHeader>
-                <CardContent className="border-t border-[var(--line)] pt-4">
-                  <div className="p-3 rounded-lg bg-[var(--surface-2)] border border-[var(--line)] font-mono text-xs text-[var(--ink)] mb-4 whitespace-pre-wrap leading-relaxed">
+                  <div className="mt-2 p-3 rounded-lg bg-[var(--surface-2)] border border-[var(--line)] font-mono text-xs text-[var(--ink)] whitespace-pre-wrap leading-relaxed">
                     {rot.corpoTexto}
                   </div>
-
-                  <div className="flex items-center justify-between">
+                  <div className="mt-3 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-[10px] text-[var(--ink-3)] font-semibold uppercase">
                         Variáveis:
@@ -199,7 +201,6 @@ export function RoteirosHub() {
                         </span>
                       ))}
                     </div>
-
                     <Button
                       variant={copiedId === rot.id ? 'outline' : 'default'}
                       size="sm"
@@ -217,10 +218,10 @@ export function RoteirosHub() {
                       )}
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>

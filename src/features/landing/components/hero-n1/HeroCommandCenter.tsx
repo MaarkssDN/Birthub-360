@@ -30,8 +30,8 @@ export const HeroCommandCenter: React.FC<HeroCommandCenterProps> = ({
               height={18}
             />
             <span className="bh-n1-plate-title">Centro de comando</span>
-            <span className="bh-n1-plate-module" title="Módulo P01">
-              <span>P01</span> · <span>HUB</span> <span>COMERCIAL</span>
+            <span className="bh-n1-plate-module" title="Hub Comercial">
+              <span>HUB</span> <span>COMERCIAL</span>
             </span>
           </div>
           <span className="bh-n1-sim-badge" title="Interface ilustrativa com dados simulados">
@@ -106,7 +106,7 @@ export const HeroCommandCenter: React.FC<HeroCommandCenterProps> = ({
               <span className="bh-n1-copilot-spark" aria-hidden="true" />
               Copiloto IA
             </span>
-            <span className="bh-n1-copilot-meta">Próxima ação · P06 · Inteligência</span>
+            <span className="bh-n1-copilot-meta">Próxima ação · Inteligência Artificial</span>
           </div>
           <p className="bh-n1-copilot-body">
             Retomar contato com o decisor técnico e revisar o escopo enviado antes da próxima

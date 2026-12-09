@@ -1,12 +1,20 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import type { SVGProps } from 'react';
 
 type PillarIconProps = SVGProps<SVGSVGElement> & {
   isActive?: boolean;
 };
 
+// Com prefers-reduced-motion: reduce, nenhum ícone anima em loop: o estado
+// ativo vira estático (o <MotionConfig reducedMotion="user"> de App.tsx
+// remove os transforms, mas NÃO o pulso de opacidade — ver handoff 05→35).
+// `animateActive` é falso com reduce, então os motion.* caem no estado
+// estático (mesmo comportamento do ícone inativo hoje) ou nem são montados.
+
 // 01 HUB -> ◉ (Núcleo)
 export function HubIcon({ isActive, className = '', ...props }: PillarIconProps) {
+  const reduceMotion = useReducedMotion();
+  const animateActive = isActive && !reduceMotion;
   return (
     <svg
       viewBox="0 0 24 24"
@@ -21,7 +29,7 @@ export function HubIcon({ isActive, className = '', ...props }: PillarIconProps)
         cy="12"
         r="4"
         fill="currentColor"
-        animate={isActive ? { scale: [1, 1.2, 1], opacity: [0.8, 1, 0.8] } : { scale: 1 }}
+        animate={animateActive ? { scale: [1, 1.2, 1], opacity: [0.8, 1, 0.8] } : { scale: 1 }}
         transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
       />
     </svg>
@@ -30,6 +38,8 @@ export function HubIcon({ isActive, className = '', ...props }: PillarIconProps)
 
 // 02 INTELLIGENCE -> ◎ (Radar)
 export function IntelligenceIcon({ isActive, className = '', ...props }: PillarIconProps) {
+  const reduceMotion = useReducedMotion();
+  const animateActive = isActive && !reduceMotion;
   return (
     <svg
       viewBox="0 0 24 24"
@@ -46,7 +56,7 @@ export function IntelligenceIcon({ isActive, className = '', ...props }: PillarI
         stroke="currentColor"
         strokeWidth="1.5"
         strokeDasharray="2 2"
-        animate={isActive ? { rotate: 360 } : { rotate: 0 }}
+        animate={animateActive ? { rotate: 360 } : { rotate: 0 }}
         transition={{ repeat: Infinity, duration: 8, ease: 'linear' }}
         style={{ originX: '12px', originY: '12px' }}
       />
@@ -57,6 +67,8 @@ export function IntelligenceIcon({ isActive, className = '', ...props }: PillarI
 
 // 03 ORCHESTRATION -> ⟶ (Fluxo)
 export function OrchestrationIcon({ isActive, className = '', ...props }: PillarIconProps) {
+  const reduceMotion = useReducedMotion();
+  const animateActive = isActive && !reduceMotion;
   return (
     <svg
       viewBox="0 0 24 24"
@@ -72,7 +84,7 @@ export function OrchestrationIcon({ isActive, className = '', ...props }: Pillar
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      {isActive && (
+      {animateActive && (
         <motion.circle
           cx="4"
           cy="12"
@@ -88,6 +100,8 @@ export function OrchestrationIcon({ isActive, className = '', ...props }: Pillar
 
 // 04 PERFORMANCE -> ▥ (Métricas)
 export function PerformanceIcon({ isActive, className = '', ...props }: PillarIconProps) {
+  const reduceMotion = useReducedMotion();
+  const animateActive = isActive && !reduceMotion;
   return (
     <svg
       viewBox="0 0 24 24"
@@ -103,7 +117,7 @@ export function PerformanceIcon({ isActive, className = '', ...props }: PillarIc
         strokeWidth="1.5"
         strokeLinecap="round"
       />
-      {isActive && (
+      {animateActive && (
         <motion.path
           d="M3 14L8 10L12 6L16 14L21 8"
           stroke="currentColor"
@@ -120,6 +134,8 @@ export function PerformanceIcon({ isActive, className = '', ...props }: PillarIc
 
 // 05 FORECAST -> ⌁ (Projeção)
 export function ForecastIcon({ isActive, className = '', ...props }: PillarIconProps) {
+  const reduceMotion = useReducedMotion();
+  const animateActive = isActive && !reduceMotion;
   return (
     <svg
       viewBox="0 0 24 24"
@@ -135,7 +151,7 @@ export function ForecastIcon({ isActive, className = '', ...props }: PillarIconP
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      {isActive && (
+      {animateActive && (
         <motion.path
           d="M12 4V0M12 24V14"
           stroke="currentColor"
@@ -151,6 +167,8 @@ export function ForecastIcon({ isActive, className = '', ...props }: PillarIconP
 
 // 06 AI -> ✦ (Inteligência)
 export function AIIcon({ isActive, className = '', ...props }: PillarIconProps) {
+  const reduceMotion = useReducedMotion();
+  const animateActive = isActive && !reduceMotion;
   return (
     <svg
       viewBox="0 0 24 24"
@@ -164,7 +182,7 @@ export function AIIcon({ isActive, className = '', ...props }: PillarIconProps) 
         stroke="currentColor"
         strokeWidth="1.5"
         strokeLinejoin="round"
-        animate={isActive ? { rotate: [0, 90], scale: [1, 1.1, 1] } : {}}
+        animate={animateActive ? { rotate: [0, 90], scale: [1, 1.1, 1] } : {}}
         transition={{ repeat: Infinity, duration: 3, ease: 'easeInOut' }}
         style={{ originX: '12px', originY: '12px' }}
       />
@@ -175,6 +193,8 @@ export function AIIcon({ isActive, className = '', ...props }: PillarIconProps) 
 
 // 07 AUTOMATION -> ◇ (Conexão)
 export function AutomationIcon({ isActive, className = '', ...props }: PillarIconProps) {
+  const reduceMotion = useReducedMotion();
+  const animateActive = isActive && !reduceMotion;
   return (
     <svg
       viewBox="0 0 24 24"
@@ -189,7 +209,7 @@ export function AutomationIcon({ isActive, className = '', ...props }: PillarIco
         strokeWidth="1.5"
         strokeLinejoin="round"
       />
-      {isActive && (
+      {animateActive && (
         <motion.rect
           x="10"
           y="10"
@@ -207,6 +227,8 @@ export function AutomationIcon({ isActive, className = '', ...props }: PillarIco
 
 // 08 ENGAGEMENT -> ◌ (Comunicação)
 export function EngagementIcon({ isActive, className = '', ...props }: PillarIconProps) {
+  const reduceMotion = useReducedMotion();
+  const animateActive = isActive && !reduceMotion;
   return (
     <svg
       viewBox="0 0 24 24"
@@ -229,7 +251,7 @@ export function EngagementIcon({ isActive, className = '', ...props }: PillarIco
         r="6"
         stroke="currentColor"
         strokeWidth="1"
-        animate={isActive ? { scale: [1, 1.3, 1], opacity: [1, 0, 1] } : {}}
+        animate={animateActive ? { scale: [1, 1.3, 1], opacity: [1, 0, 1] } : {}}
         transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
       />
     </svg>

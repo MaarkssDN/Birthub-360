@@ -1,17 +1,24 @@
 /* ==========================================================================
    MOTION V2 — Agente 35 (Mia), Onda ONDA-DESIGN-PREMIUM-2026-11-24
    Utilitários CSS de motion do design v2. Animações primárias vivem em
-   src/lib/motion-v2.ts (Framer Motion); este arquivo cobre os poucos casos
-   CSS-only e a guarda global de prefers-reduced-motion.
+   src/lib/motion.ts (Framer Motion — Motion System unificado L6, fusão D-02);
+   este arquivo cobre os poucos casos CSS-only e a guarda global de
+   prefers-reduced-motion.
+   NOTA (Etapa 05 · identidade unificada): o arquivo NÃO é importado por
+   nenhum entrypoint — é CSS morto mantido apenas porque as classes
+   `.motion-v2-*` ainda são referenciadas pela ilha V2 (`states/v2`).
+   A remoção física/merge em aurora-glass.css pertence ao dono de
+   src/styles/** (Agente 03) — handoff registrado no relatório T04.
    ========================================================================== */
 
 /* Transição de hover/touch padronizada para elementos v2 que não usam
-   Framer Motion. Somente transform/opacity — GPU accelerated. */
+   Framer Motion. Somente transform/opacity — GPU accelerated.
+   Tokens canônicos L6: --dur-fast/--dur-base/--ease-standard. */
 .motion-v2-interactive {
   transition:
-    transform var(--duration-fast) var(--ease-standard),
-    opacity var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-normal) var(--ease-standard);
+    transform var(--dur-fast) var(--ease-standard),
+    opacity var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-base) var(--ease-standard);
 }
 
 .motion-v2-interactive:hover {
@@ -20,7 +27,7 @@
 
 .motion-v2-interactive:active {
   transform: translateY(0);
-  transition-duration: var(--duration-instant);
+  transition-duration: var(--dur-instant);
 }
 
 /* Spinner minimalista para loading states v2 — rotação única, sem bounce. */

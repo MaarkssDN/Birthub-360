@@ -68,7 +68,7 @@ export const KanbanColumn = React.memo(function KanbanColumn({
       {/* Sticky Sculpted Column Header */}
       <div className="sticky top-0 z-10 flex flex-col gap-1.5 border-b border-line/60 bg-surface/95 backdrop-blur-xl px-4 pb-3.5 pt-4 table-sticky-header immobile-element">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="flex min-w-0 items-center gap-2 text-xs font-extrabold tracking-wide text-ink uppercase font-display">
+          <h3 className="flex min-w-0 items-center gap-2 text-xs font-extrabold tracking-wide text-title-cyan uppercase font-display">
             <span className="shrink-0 text-sm" aria-hidden="true">
               {STATUS_EMOJI[status] || '📌'}
             </span>

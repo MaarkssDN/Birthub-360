@@ -16,7 +16,7 @@ export function Pauta1to1Tab({
       <div className="p-6 rounded-card-lg border border-line bg-surface shadow-card space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-black text-ink flex items-center gap-2">
+            <h3 className="text-lg font-black text-title-teal flex items-center gap-2">
               <FileText className="w-5 h-5 text-brand" />
               Pauta de Acompanhamento 1:1 — João Reis &amp; Gestor
             </h3>

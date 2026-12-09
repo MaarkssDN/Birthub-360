@@ -237,7 +237,7 @@ export function CandidateCard({
         SoundFX.play('hover');
       }}
       data-accent="cyan"
-      className="bh-platform-card relative p-6 rounded-2xl border border-line transition-all duration-300 shadow-sm group overflow-hidden"
+      className="bh-platform-card relative p-6 rounded-2xl border border-line transition-[border-color,box-shadow] duration-[var(--dur-base,240ms)] shadow-sm group overflow-hidden"
     >
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative z-20">
         <div className="mt-1 mr-3">
@@ -255,7 +255,7 @@ export function CandidateCard({
         </div>
         <div className="flex-1">
           <div className="flex items-center gap-3 mb-2 flex-wrap">
-            <h3 className="font-black text-lg text-ink group-hover:text-brand transition-colors">
+            <h3 className="font-black text-lg text-title-teal group-hover:text-title-teal transition-colors">
               {candidate.tradeName}
             </h3>
             <FieldOriginBadge entry={candidate.provenance?.tradeName} />
@@ -263,7 +263,7 @@ export function CandidateCard({
                             token semântico bg-warning/text-warning (mesmo já usado 2 linhas abaixo
                             pro badge de rating do Google), não atlas-yellow. */}
             <div
-              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase transition-all ${
+              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase transition-colors duration-[var(--dur-fast,160ms)] ${
                 finalScore >= 75
                   ? 'bg-success/15 text-success-active dark:text-success border border-success/30'
                   : finalScore >= 45
@@ -657,7 +657,7 @@ export function CandidateCard({
                 }}
                 disabled={isPromoting || isRejecting || candidate.source === 'googlePlaces'}
                 title="Descarta este candidato e o exclui de buscas futuras"
-                className="bg-surface-2 border border-line text-ink-2 px-4 py-2.5 rounded-xl font-bold text-xs hover:border-danger/50 hover:text-danger-active dark:hover:text-danger transition-all hover:scale-[1.01] active:scale-95 flex items-center gap-2 w-full sm:w-auto justify-center disabled:opacity-60 cursor-pointer"
+                className="bg-surface-2 border border-line text-ink-2 px-4 py-2.5 rounded-xl font-bold text-xs hover:border-danger/50 hover:text-danger-active dark:hover:text-danger transition-[transform,border-color,color] duration-[var(--dur-fast,160ms)] hover:scale-[1.01] active:scale-95 flex items-center gap-2 w-full sm:w-auto justify-center disabled:opacity-60 cursor-pointer"
               >
                 {isRejecting ? (
                   <Loader2 className="animate-spin" size={15} />
@@ -674,10 +674,10 @@ export function CandidateCard({
                 onPromote();
               }}
               disabled={isPromoting || isRejecting || candidate.source === 'googlePlaces'}
-              className="relative overflow-hidden bg-[var(--color-interactive-primary)] hover:bg-[var(--color-interactive-hover)] text-on-brand px-5 py-2.5 rounded-xl font-bold text-xs hover:brightness-110 active:scale-95 transition-all flex items-center gap-2 shadow-card hover:scale-[1.02] w-full sm:w-auto justify-center disabled:opacity-60 cursor-pointer"
+              className="relative overflow-hidden bg-[var(--color-interactive-primary)] hover:bg-[var(--color-interactive-hover)] text-on-brand px-5 py-2.5 rounded-xl font-bold text-xs hover:brightness-110 active:scale-95 transition-[transform,background-color,box-shadow,filter] duration-[var(--dur-fast,160ms)] flex items-center gap-2 shadow-card hover:scale-[1.02] w-full sm:w-auto justify-center disabled:opacity-60 cursor-pointer"
             >
               <div
-                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full hover:translate-x-full transition-transform duration-1000 pointer-events-none"
+                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full hover:translate-x-full transition-transform duration-[var(--dur-slowest,500ms)] pointer-events-none"
                 aria-hidden="true"
               />
               {isPromoting ? (

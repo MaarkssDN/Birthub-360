@@ -57,7 +57,7 @@ export function CnpjResultCard({
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <h3 className="font-black text-2xl text-ink">{d.tradeName}</h3>
+            <h3 className="font-black text-2xl text-title-teal">{d.tradeName}</h3>
             <span
               className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${isActive ? 'bg-success/15 text-success-active dark:text-success' : 'bg-danger/15 text-danger-active dark:text-danger'}`}
             >

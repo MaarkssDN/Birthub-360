@@ -1,5 +1,5 @@
 # Fonte de verdade — Identidade Birthub 360° V2.1 (RASCUNHO, não homologado)
-V2.1 = V2.0 preservada (baseline em `_baseline-v2.0/`) + errata do N1 + reconciliações. Última atualização: 2026-11-14.
+V2.1 = V2.0 preservada (baseline em `_baseline-v2.0/`) + errata do N1 + reconciliações. Última atualização: 2026-12-08 (sincronização R-02 com a fonte canônica `identidade-visual/v2/FONTE-DE-VERDADE.md` §3 — fundação do redesign 2026-12-07, base `049d70c96`).
 Autor: Agente 00. Todas as frentes (auditoria, brandbook, design system, motion) DEVEM usar este arquivo e `shared/core.css`.
 Divergir exige registrar na matriz de decisões e avisar o 00.
 
@@ -9,7 +9,7 @@ Divergir exige registrar na matriz de decisões e avisar o 00.
 | C01 | Posicionamento: "Sistema Operacional de Inteligência Comercial, impulsionado por IA e Revenue Intelligence" |
 | C02 | Paleta: Azul Neon #00D4FF · Rosa Neon #FF2D9B · Dourado #FFC107 · Íris #8B7DFF · Dark #0D0D0D · Light #F4F7FB |
 | C03 | Tipografia: Sora (display) · Inter (UI) · IBM Plex Mono (dados/código) |
-| C04 | Sem títulos/subtítulos em branco ou preto puro (#FFF/#000) |
+| C04 | **Regra cromática de títulos/subtítulos (ampliada, redesign 2026-12-07): nenhum título ou subtítulo preto, branco, quase-preto ou quase-branco em nenhum tema** — claro: azul-petróleo `#0E7490`, violeta profundo `#6D28D9`, magenta escuro `#A21CAF`, âmbar queimado `#92400E`, íris `#5F56AA`; escuro: ciano `#00D4FF`, íris `#8B7DFF`, rosa `#FF2D9B`, dourado `#FFC107` (Neon C02); subtítulos no escuro um degrau mais claro do mesmo matiz (`#67E8F9`/`#A78BFA`/`#F472B6`/`#FCD34D`). Todos os pares AA ≥4,5:1 medidos contra a superfície real onde renderizam. Detalhe em "Sincronização com a fonte canônica" abaixo. A redação antiga ("sem títulos/subtítulos em branco ou preto puro #FFF/#000") está SUPERADA. |
 | C05 | Linguagem: Neon Editorial Cinematic como referência criativa (não definição automática de regras) |
 | C06 | Sem fotografia humana genérica; logotipo original NÃO é redesenhado; personagens NÃO são redesenhados |
 | C07 | Arquitetura: Hub Central + Workspaces Modulares + Assistentes Globais; 11 módulos = P01–P08 (pilares) + M09–M11 |
@@ -46,6 +46,34 @@ Todas as páginas: HTML estático autocontido (CSS/JS inline ou arquivos locais)
 - "26 agentes técnicos": o repo tem 26 no roster de ENGENHARIA; o enxame de IA do produto tem 24 + Supervisor. Qual a missão chama de "agentes técnicos" é decisão do usuário (A-05) — não publicar o número 26 como fato de produto.
 - Variantes Light oficiais do Brandbook anterior falham AA (#0284C7 3.81, #D91B7C 4.44, #D97706 2.96): as derivadas P-02 se justificam.
 - ~~N1 / Land-Hero-Lab / Neon Editorial Cinematic: NÃO LOCALIZADOS~~ (SUPERADO pela Errata V2.1: não estão neste repo, mas existem em MaarkssDN/Land-page).
+
+## Sincronização com a fonte canônica — fundação do redesign (2026-12-07, R-02)
+Espelho sincronizado em 2026-12-08 (Agente 39 — Tina) com a fonte canônica `identidade-visual/v2/FONTE-DE-VERDADE.md` §3, na base `049d70c96`. Em caso de divergência, prevalecem a fonte canônica e `src/styles/globals.css`. Fonte dos valores abaixo: `IMPLEMENTACAO-FUNDACAO.md` §3.
+
+### Tokens canônicos de título/subtítulo (`src/styles/globals.css`, utilities `text-title-*`/`text-subtitle-*` via `@theme`)
+| Token | Claro (sobre `#FFFFFF` / `#F4F7FB`) | Escuro (sobre `#14141A` / `#0D0D0D` / `#1F1F28`) |
+|---|---|---|
+| `--title-color-teal` | `#0e7490` — 5,36:1 / 4,99:1 | `#00d4ff` — 10,36:1 / 9,23:1 |
+| `--title-color-violet` | `#6d28d9` — 7,10:1 / 6,61:1 | `#8b7dff` — 5,66:1 / 5,04:1 |
+| `--title-color-magenta` | `#a21caf` — 6,32:1 / 5,88:1 | `#ff2d9b` — 5,33:1 / 4,75:1 |
+| `--title-color-amber` | `#92400e` — 7,09:1 / 6,60:1 | `#ffc107` — 11,25:1 / 10,03:1 |
+| `--title-color-iris` | `#5f56aa` — 6,18:1 / 5,75:1 (= `color-mix(#8b7dff 65%, #0d0d0d)`) | `#8b7dff` — 5,66:1 / 5,04:1 |
+| `--subtitle-color-teal` | `#0e7490` (mesmo matiz do título) | `#67e8f9` — 12,66:1 |
+| `--subtitle-color-violet` | `#6d28d9` | `#a78bfa` — 6,74:1 |
+| `--subtitle-color-magenta` | `#a21caf` | `#f472b6` — 6,93:1 |
+| `--subtitle-color-amber` | `#92400e` | `#fcd34d` — 12,72:1 |
+| `--subtitle-color-iris` | `#5f56aa` | `#a78bfa` — 6,74:1 |
+
+`--title-color-default` efetivo no claro: `#0372AB` — 5,25:1 sobre branco. No claro, o subtítulo usa o mesmo matiz do título; a diferenciação título/subtítulo é por escala (`--text-h1..h6`, 5 degraus), peso e tonalidade, não por clarear a cor. No escuro, o subtítulo é um degrau mais claro do mesmo matiz, sempre colorido, nunca tão claro que pareça branco. Títulos nunca usam `text-ink`/`text-white`/`text-black` nem hex arbitrário. Texto de corpo segue os tons de superfície/texto dos tokens existentes.
+
+### Origem da herança corrigida
+`src/styles/official-identity.css`: `[data-page-accent]` e `.bh-platform-card` (h1–h6) herdam `--title-color-default`, não `--ink` (`--ink` é quase-preto/quase-branco e era a origem da violação em toda a área `/app/*`). `CardTitle` (V1, `src/components/ui/Card.tsx`) usa `text-title-default`. Bloco de policing em `globals.css` ("Brand title/subtitle policing") mantido como rede de segurança.
+
+### Ordem de importação final
+`src/main.tsx`: `globals.css` → `official-identity.css` → `aurora-glass.css` (por último na cascata). Dentro de `globals.css`: `tailwindcss` → `design-v2.css` → `motion-v2.css`. `official-identity.css` importa os tokens canônicos (`birthhub360.css` + `characters.css`).
+
+### Carve-out `text-cyan-300` (jornada P01, `049d70c96`)
+`src/styles/official-identity.css:191`: `[data-page-accent] :is(h1..h6).text-cyan-300` — só para `.text-cyan-300` explícito, em superfícies escuras FIXAS (VoiceHubView e PredictiveScoringNbaCard, fundo escuro nos dois temas). Sem a exceção, o token reativo imporia ciano escuro sobre painel escuro (2,83:1, REPROVADO). A regra empata em especificidade (0,2,1) com a de `.bh-platform-card` e vence por ordem no arquivo. Qualquer título `text-cyan-300` fora de `[data-page-accent]` volta ao token reativo.
 
 ## Errata V2.1 (2026-11-14) — substitui afirmações anteriores deste arquivo
 - Item 3 dos "Conflitos de fonte" e a última linha das correções acima ("N1 ... NÃO LOCALIZADOS") estão **SUPERADOS**: o N1 existe em `github.com/MaarkssDN/Land-page` (`mission-06/n1-final`, commit `0d08b31`) e foi analisado. Neste repositório continua sem ocorrências. A página publicada (GitHub Pages) é inacessível neste ambiente (proxy 403) e não foi analisada.

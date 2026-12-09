@@ -4,6 +4,7 @@ import path from 'path';
 import crypto from 'crypto';
 
 const CATALOG_DIR = path.join(process.cwd(), 'visual-catalog');
+const PASSWORD = process.env.E2E_TEST_PASSWORD || `E2e-${crypto.randomBytes(12).toString('base64url')}-!1Aa`;
 const BASE_URL = 'http://localhost:3024';
 
 // Let's use the actual application routes
@@ -71,7 +72,7 @@ async function login(page: Page) {
     try {
         await page.getByPlaceholder('Seu Nome Completo').fill('Agent QA');
         await page.getByLabel('Credencial Institucional').fill(uniqueEmail);
-        await page.getByPlaceholder('••••••••').fill('E2eTestPassword123!');
+        await page.getByPlaceholder('••••••••').fill(PASSWORD);
         await page.getByRole('button', { name: /^Criar conta$/ }).click();
         await page.waitForURL('**/app*', { timeout: 15000 });
         console.log('Successfully logged in.');

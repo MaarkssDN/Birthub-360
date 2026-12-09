@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
   BarChart3,
@@ -15,6 +15,7 @@ import { BarChart, LineChart } from '../../../components/charts/index.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
+import { EASE_OUT_EXPO, MOTION_DURATION } from '../../../lib/motion.js';
 import {
   type AnalyticsDashboard,
   analyticsApi,
@@ -155,7 +156,13 @@ function DecisionInstrumentCard({
       />
       <div className="flex items-start justify-between gap-3 mb-3 relative z-30">
         <div className="flex-1">
-          <h3 className="text-sm font-bold text-slate-200">{title}</h3>
+          {/* Título no token canônico (text-title-default): o Card aplica o
+              próprio fundo (claro e escuro) e o fundo escuro passado via
+              className NÃO renderiza (tailwind-merge descarta o conflito) —
+              o painel NÃO é escuro fixo no claro, por isso ciano claro fixo
+              aqui media 1,29:1 (defeito introduzido por esta frente,
+              corrigido no rerun de gates). */}
+          <h3 className="text-sm font-bold text-title-default">{title}</h3>
           {subtitle && <p className="text-[11px] text-slate-400">{subtitle}</p>}
           {insight && (
             <div className="mt-2 p-2 rounded-lg bg-[#8B7DFF]/5 border border-[#8B7DFF]/10">
@@ -183,6 +190,7 @@ function DecisionInstrumentCard({
 }
 
 export function Analytics() {
+  const reduceMotion = useReducedMotion();
   const [months, setMonths] = useState<number>(6);
   const [data, setData] = useState<AnalyticsDashboard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -219,8 +227,9 @@ export function Analytics() {
           icon={<BarChart3 className="h-5 w-5" />}
           actions={
             <>
+              {/* Ação principal da vista (uma por vista): exportar o que se vê. */}
               <Button
-                variant="outline"
+                variant="default"
                 onClick={() => window.print()}
                 title="Exportar para PDF"
                 className="hidden md:flex gap-2"
@@ -284,7 +293,7 @@ export function Analytics() {
         {data?.isEmpty && !loading && !error && (
           <Card padding="lg" className="text-center border-dashed">
             <BarChart3 className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-            <h3 className="text-lg font-semibold text-ink mb-1">
+            <h3 className="text-lg font-semibold text-title-default mb-1">
               Ainda não há dados para analisar
             </h3>
             <p className="text-sm text-ink-2 max-w-md mx-auto">
@@ -297,9 +306,9 @@ export function Analytics() {
         {data && !data.isEmpty && (
           /* Mantém o render anterior a 60% durante o refetch em vez de piscar esqueleto. */
           <motion.div
-            initial={{ opacity: 0, y: 15 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 15 }}
             animate={{ opacity: loading ? 0.6 : 1, y: 0 }}
-            transition={{ duration: 0.4 }}
+            transition={{ duration: MOTION_DURATION.deliberate, ease: EASE_OUT_EXPO }}
             className="space-y-6"
           >
             {/* Decision Instruments - Top Level KPIs */}
@@ -539,7 +548,7 @@ export function Analytics() {
                   aria-hidden="true"
                 />
                 <div className="absolute top-0 right-0 w-12 h-12 bg-[#8B7DFF]/5 rounded-bl-full pointer-events-none" />
-                <h3 className="text-sm font-bold text-slate-200 mb-1">
+                <h3 className="text-sm font-bold text-title-default mb-1">
                   ⏱ Tempo Médio de Qualificação
                 </h3>
                 <p className="text-[10px] text-slate-400 mb-3">
@@ -560,7 +569,7 @@ export function Analytics() {
                   aria-hidden="true"
                 />
                 <div className="absolute top-0 right-0 w-12 h-12 bg-[#8B7DFF]/5 rounded-bl-full pointer-events-none" />
-                <h3 className="text-sm font-bold text-slate-200 mb-1">
+                <h3 className="text-sm font-bold text-title-default mb-1">
                   🤖 Performance: IA vs Humanos
                 </h3>
                 <p className="text-[10px] text-slate-400 mb-3">
@@ -579,7 +588,7 @@ export function Analytics() {
                   aria-hidden="true"
                 />
                 <div className="absolute top-0 right-0 w-12 h-12 bg-[#EF4444]/5 rounded-bl-full pointer-events-none" />
-                <h3 className="text-sm font-bold text-slate-200 mb-1">
+                <h3 className="text-sm font-bold text-title-default mb-1">
                   📉 Principais Motivos de Perda
                 </h3>
                 <p className="text-[10px] text-slate-400 mb-3">

@@ -432,7 +432,7 @@ export function UniversalEcosystemPanel({
         {/* Resumo de Conectividade */}
         <div className="flex flex-wrap items-center justify-between gap-4 bg-surface-2/70 border border-line rounded-xl p-4">
           <div>
-            <h3 className="text-sm font-black uppercase tracking-wider text-ink flex items-center gap-2">
+            <h3 className="text-sm font-black uppercase tracking-wider text-title-iris flex items-center gap-2">
               <Layers size={16} className="text-[var(--color-heading-cyan)]" />
               Hub Universal de Plataformas Corporativas ({connectedCount}/{connectors.length}{' '}
               Ativas)
@@ -501,7 +501,7 @@ export function UniversalEcosystemPanel({
                       <span className="text-[10px] font-black uppercase tracking-widest text-ink-2">
                         {GROUP_LABELS[item.group]?.badge}
                       </span>
-                      <h4 className="text-sm font-black text-ink mt-0.5">{item.name}</h4>
+                      <h4 className="text-sm font-black text-title-iris mt-0.5">{item.name}</h4>
                     </div>
                     <span
                       className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest border ${
@@ -607,7 +607,7 @@ export function UniversalEcosystemPanel({
       <div className="bg-surface-2/60 border border-line rounded-xl p-5 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
-            <h3 className="text-sm font-black uppercase tracking-wider text-ink flex items-center gap-2">
+            <h3 className="text-sm font-black uppercase tracking-wider text-title-iris flex items-center gap-2">
               <FileSpreadsheet size={16} className="text-[var(--color-heading-success)]" />
               Suite Universal Office & Google Workspace (Excel .xlsx, Word/Docs, PowerPoint/Slides)
             </h3>
@@ -697,7 +697,7 @@ export function UniversalEcosystemPanel({
       {/* 2. Executor de Agente Individual Reutilizável (Qualquer Agente com as 29 Tools Universais) */}
       <div className="bg-surface-2/60 border border-line rounded-xl p-5 space-y-4">
         <div>
-          <h3 className="text-sm font-black uppercase tracking-wider text-ink flex items-center gap-2">
+          <h3 className="text-sm font-black uppercase tracking-wider text-title-iris flex items-center gap-2">
             <Bot size={16} className="text-[var(--color-heading-iris)]" />
             Executor de Agente Individual com Ferramentas Universais ({catalog.length} Tools Ativas)
           </h3>
@@ -810,7 +810,7 @@ export function UniversalEcosystemPanel({
       {playbooks.length > 0 && (
         <div className="bg-surface-2/60 border border-line rounded-xl p-5 space-y-4">
           <div>
-            <h3 className="text-sm font-black uppercase tracking-wider text-ink flex items-center gap-2">
+            <h3 className="text-sm font-black uppercase tracking-wider text-title-iris flex items-center gap-2">
               <Layers size={16} className="text-[var(--color-heading-cyan)]" />
               Playbooks Autônomos Multi-Plataforma (Execução Encadeada em 1 Clique)
             </h3>
@@ -829,7 +829,7 @@ export function UniversalEcosystemPanel({
                   className="bg-surface border border-line rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
                 >
                   <div className="space-y-1.5">
-                    <h4 className="text-xs font-black text-ink">{pb.title}</h4>
+                    <h4 className="text-xs font-black text-title-iris">{pb.title}</h4>
                     <p className="text-[11px] text-ink-2">{pb.subtitle}</p>
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {pb.platformsInvolved.map((plat) => (
@@ -863,7 +863,7 @@ export function UniversalEcosystemPanel({
           {playbookReport && (
             <div className="bg-surface border border-success/40 rounded-xl p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-black text-ink">
+                <h4 className="text-xs font-black text-title-iris">
                   Relatório de Execução: {playbookReport.title}
                 </h4>
                 <span className="text-[10px] font-bold text-ink-2">
@@ -899,7 +899,7 @@ export function UniversalEcosystemPanel({
 
       {/* 4. Atalhos de Missões Multi-Plataforma no Swarm */}
       <div className="bg-surface-2/60 border border-line rounded-xl p-5 space-y-3">
-        <h3 className="text-sm font-black uppercase tracking-wider text-ink flex items-center gap-2">
+        <h3 className="text-sm font-black uppercase tracking-wider text-title-iris flex items-center gap-2">
           <Sparkles size={16} className="text-[var(--color-heading-gold)]" />
           Missões Prontas Multi-Plataforma (Executar no Enxame ao Vivo)
         </h3>

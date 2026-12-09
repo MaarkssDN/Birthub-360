@@ -67,7 +67,7 @@ export function LossesTab({ filter }: { filter: CommercialFilter }) {
       </div>
 
       <Card padding="sm">
-        <h3 className="text-sm font-bold text-ink mb-3">Por motivo</h3>
+        <h3 className="text-sm font-bold text-title-violet mb-3">Por motivo</h3>
         <div className="space-y-2">
           {data.byReason.map((row) => (
             <div key={row.reason} className="flex items-center gap-3">
@@ -98,7 +98,7 @@ export function LossesTab({ filter }: { filter: CommercialFilter }) {
 
       {data.sampleObservations.length > 0 && (
         <Card padding="sm">
-          <h3 className="text-sm font-bold text-ink mb-3">Observações (amostra)</h3>
+          <h3 className="text-sm font-bold text-title-violet mb-3">Observações (amostra)</h3>
           <ul className="space-y-2 text-xs">
             {data.sampleObservations.map((obs) => (
               <li key={obs.leadId} className="border-b border-line last:border-0 pb-2">

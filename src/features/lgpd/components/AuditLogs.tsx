@@ -69,7 +69,7 @@ export function AuditLogs() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-title-amber">
               <Shield className="w-5 h-5 text-brand" />
               Auditoria & Governança LGPD
             </CardTitle>

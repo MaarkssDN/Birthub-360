@@ -1,22 +1,27 @@
-import * as React from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
+import * as React from 'react';
 import { cn } from '@/lib/utils';
 
+// Design System unificado (identidade L1–L6): as classes v2 que dependiam de
+// design-v2.css (paleta navy/gold/offwhite — não importada) foram substituídas
+// pelos tokens semânticos canônicos usados pelos primitivos V1
+// (--brand/--on-brand, --surface/--ink/--line, aurora-glass-subtle,
+// --focus-ring, --dur-*/--ease-*). API pública inalterada.
 const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-operational)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
-        // Ouro com texto navy — par de marca do v2 (>= 4.5:1 nos dois temas)
-        default: 'bg-gold-500 text-navy-900 hover:bg-gold-400 focus-visible:ring-gold-500',
-        destructive: 'bg-danger-500 text-white hover:bg-danger-400 focus-visible:ring-danger-500',
+        // Ouro canônico da marca — par oficial bg-brand/text-on-brand (>= 4.5:1 nos dois temas)
+        default: 'bg-brand text-on-brand hover:brightness-110',
+        destructive: 'bg-gradient-to-b from-rose-600 to-rose-700 text-white hover:brightness-105',
         outline:
-          'border border-border-default bg-transparent text-foreground hover:bg-offwhite-100 focus-visible:ring-gold-500',
-        secondary: 'bg-navy-700 text-white hover:bg-navy-600 focus-visible:ring-navy-500',
-        ghost:
-          'text-muted-foreground hover:bg-offwhite-100 hover:text-foreground focus-visible:ring-gold-500',
-        link: 'text-gold-700 underline-offset-4 hover:underline focus-visible:ring-gold-500 dark:text-gold-300',
+          'aurora-glass-subtle border border-line bg-transparent text-ink hover:bg-surface-interactive',
+        secondary:
+          'aurora-glass-subtle border border-line bg-surface text-ink hover:bg-surface-interactive',
+        ghost: 'text-ink-2 hover:bg-surface-2 hover:text-ink',
+        link: 'text-brand-ink dark:text-brand underline-offset-4 hover:underline',
       },
       size: {
         default: 'h-10 px-4 py-2',
