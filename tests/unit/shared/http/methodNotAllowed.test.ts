@@ -33,31 +33,41 @@ import {
 let server: http.Server | undefined;
 
 function call(app: express.Express, method: string, path: string) {
-  return new Promise<{ status: number; allow: string | undefined; body: string }>((resolve, reject) => {
-    server = app.listen(0, () => {
-      const { port } = server!.address() as AddressInfo;
-      const req = http.request({ port, method, path }, (res) => {
-        let body = '';
-        res.on('data', (c) => (body += c));
-        res.on('end', () => resolve({ status: res.statusCode!, allow: res.headers.allow as string, body }));
+  return new Promise<{ status: number; allow: string | undefined; body: string }>(
+    (resolve, reject) => {
+      server = app.listen(0, () => {
+        const { port } = server!.address() as AddressInfo;
+        const req = http.request({ port, method, path }, (res) => {
+          let body = '';
+          res.on('data', (c) => (body += c));
+          res.on('end', () =>
+            resolve({ status: res.statusCode!, allow: res.headers.allow as string, body }),
+          );
+        });
+        req.on('error', reject);
+        req.end();
       });
-      req.on('error', reject);
-      req.end();
-    });
-  });
+    },
+  );
 }
 
 /** Middleware estilo Connect (ex.: `vite.middlewares`): `.stack` de {route, handle} SEM `.match`. */
 function connectStyleMiddleware() {
   const mw: any = (_req: unknown, _res: unknown, next: () => void) => next();
-  mw.stack = [{ route: '', handle: () => undefined }, { route: '/x', handle: () => undefined }];
+  mw.stack = [
+    { route: '', handle: () => undefined },
+    { route: '/x', handle: () => undefined },
+  ];
   return mw;
 }
 
 function buildApp() {
   const app = express();
   app.use(connectStyleMiddleware()); // sub-stack sem Layer.match não pode derrubar o varrimento
-  app.use('/assets', Object.assign(() => undefined, { stack: 'Error: stack string' }));
+  app.use(
+    '/assets',
+    Object.assign(() => undefined, { stack: 'Error: stack string' }),
+  );
   const leads = express.Router();
   leads.get('/:id', (_req, res) => void res.json({ ok: true }));
   leads.post('/', (_req, res) => void res.status(201).json({ ok: true }));
@@ -91,7 +101,9 @@ describe('405 + Allow para método não declarado (ST204)', () => {
 
   it('rota com parâmetro e múltiplos métodos: QUERY → 405, POST → handler', async () => {
     const app = buildApp();
-    expect((await call(app, 'QUERY', '/api/auth/callback/google')).allow).toBe('GET, HEAD, POST, OPTIONS');
+    expect((await call(app, 'QUERY', '/api/auth/callback/google')).allow).toBe(
+      'GET, HEAD, POST, OPTIONS',
+    );
     expect((await call(buildApp(), 'POST', '/api/auth/callback/google')).status).toBe(200);
   });
 
@@ -177,6 +189,33 @@ describe('405 + Allow para método não declarado (ST204)', () => {
     const ok = await call(buildApp(), 'GET', '/api/auth/get-session');
     expect(ok.status).toBe(200);
     expect(ok.allow).toBeUndefined();
+  });
+
+  it('regressão: catch-all da SPA (app.get("/{*splat}")) registrado DEPOIS não vira "GET permitido"', async () => {
+    const app = express();
+    const leads = express.Router();
+    leads.post('/run', (_req, res) => void res.json({ ok: true }));
+    leads.get('/ok', (_req, res) => void res.json({ ok: true }));
+    app.use('/api/agent', leads);
+    app.use('/api', apiNotFoundOrMethodNotAllowed(app));
+    // mountFrontend (produção): fallback SPA registrado por último, casa com qualquer caminho.
+    app.get('/{*splat}', (_req, res) => void res.send('spa'));
+    const get = await call(app, 'GET', '/api/agent/run');
+    expect(get.status).toBe(405);
+    expect(get.allow).toBe('POST, OPTIONS');
+    expect((await call(app, 'GET', '/api/agent/ok')).status).toBe(200);
+    expect((await call(app, 'GET', '/api/inexistente')).status).toBe(404);
+    expect((await call(app, 'GET', '/pagina-spa')).status).toBe(200);
+  });
+
+  it('rota real registrada direto no app (ex.: /api/webhooks/x) continua contando', async () => {
+    const app = express();
+    app.post('/api/webhooks/x', (_req, res) => void res.json({ ok: true }));
+    app.get('/{*splat}', (_req, res) => void res.send('spa'));
+    app.use('/api', apiNotFoundOrMethodNotAllowed(app));
+    const r = await call(app, 'QUERY', '/api/webhooks/x');
+    expect(r.status).toBe(405);
+    expect(r.allow).toBe('POST, OPTIONS');
   });
 
   it('OPTIONS (preflight) nunca vira 405', async () => {
