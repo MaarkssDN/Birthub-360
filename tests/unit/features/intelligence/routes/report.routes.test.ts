@@ -181,4 +181,28 @@ describe('relatórios de inteligência comercial', () => {
     expect(next).toHaveBeenCalledWith(failure);
     expect(res.end).not.toHaveBeenCalled();
   });
+
+  it('falha ANTES do primeiro delta não envia headers SSE (vira HTTP JSON com o status do erro)', async () => {
+    const failure = Object.assign(new Error('Nenhum motor de IA configurado'), { statusCode: 409 });
+    mocks.streamText.mockRejectedValue(failure);
+    const { run, res, next } = exchange(false);
+    await run('post', '/report/stream');
+    expect(res.setHeader).not.toHaveBeenCalledWith('Content-Type', 'text/event-stream');
+    expect(res.flushHeaders).not.toHaveBeenCalled();
+    expect(res.write).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(failure);
+  });
+
+  it('headers SSE saem no primeiro delta e só uma vez', async () => {
+    mocks.streamText.mockImplementation(async (...args) => {
+      const callback = args[4] as (chunk: string) => void;
+      callback('A');
+      callback('B');
+      return 'AB';
+    });
+    const { run, res } = exchange();
+    await run('post', '/report/stream');
+    expect(res.flushHeaders).toHaveBeenCalledTimes(1);
+    expect(res.setHeader.mock.calls.filter(([k]) => k === 'Content-Type')).toHaveLength(1);
+  });
 });

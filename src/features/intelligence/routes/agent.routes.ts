@@ -393,11 +393,19 @@ router.get('/audit-logs', async (req: Request, res: Response, next: NextFunction
   }
 });
 
+// Janela em dias dos relatórios de uso/custo: `parseInt` sem limite gerava `Invalid Date` (Prisma 500)
+// ou intervalo fora do suportado pelo Postgres (22009) com `days` gigante.
+const daysWindowQuerySchema = z.object({
+  days: z.coerce.number().int().min(1).max(365).default(30),
+});
+
 // Heatmap de Uso dos Agentes
 router.get('/usage-heatmap', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { organizationId } = (req as AuthRequest).user;
-    const days = parseInt((req.query.days as string) || '30', 10);
+    // Express 5: `req.query` é getter — o valor coagido não persiste, então o parse é feito aqui
+    // (ZodError → 400 pelo errorHandler).
+    const { days } = daysWindowQuerySchema.parse(req.query);
     const { generateAgentUsageHeatmap } = await import('../services/agentUsageHeatmap.service.js');
     const heatmap = await generateAgentUsageHeatmap(organizationId, days);
     res.json({ success: true, data: heatmap });
@@ -410,7 +418,9 @@ router.get('/usage-heatmap', async (req: Request, res: Response, next: NextFunct
 router.get('/cost-analysis', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { organizationId } = (req as AuthRequest).user;
-    const days = parseInt((req.query.days as string) || '30', 10);
+    // Express 5: `req.query` é getter — o valor coagido não persiste, então o parse é feito aqui
+    // (ZodError → 400 pelo errorHandler).
+    const { days } = daysWindowQuerySchema.parse(req.query);
     const { analyzeAgentCosts } = await import('../services/agentCostAnalysis.service.js');
     const analysis = await analyzeAgentCosts(organizationId, days);
     res.json({ success: true, data: analysis });

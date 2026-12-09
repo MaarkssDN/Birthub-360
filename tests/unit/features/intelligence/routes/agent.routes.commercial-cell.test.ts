@@ -580,7 +580,7 @@ describe('commercial-cell/*/run — consentimento LGPD e validação do mês (Sc
     expect(res.body.error).toMatch(/Consentimento\/base legal LGPD/);
   });
 
-  it.each(['0000-01', '0000-00', '2026-13', '2026-1'])(
+  it.each(['0000-01', '0299-09', '0300-01', '299-09', '3000-01', '2026-13', '2026-1'])(
     'mês inválido %s devolve 400 sem chamar o serviço nem o agente',
     async (month) => {
       const res = await request(buildApp())
@@ -592,8 +592,8 @@ describe('commercial-cell/*/run — consentimento LGPD e validação do mês (Sc
     },
   );
 
-  it('mês válido 0001-01 e 2026-12 continuam aceitos pelo schema', async () => {
-    for (const month of ['0001-01', '2026-12']) {
+  it('mês válido 1900-01 e 2026-12 continuam aceitos pelo schema', async () => {
+    for (const month of ['1900-01', '2026-12']) {
       const res = await request(buildApp())
         .post('/api/agent/commercial-cell/coordinator-commercial/run')
         .send({ month });

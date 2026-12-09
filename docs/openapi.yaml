@@ -4370,6 +4370,8 @@ paths:
                 metrics: { type: object }
                 brandId: { type: string, enum: [Birth Hub 360], default: birthhub360 }
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
           description: 'Stream `text/event-stream`, terminando em `event: end`'
           content:
@@ -5409,7 +5411,7 @@ paths:
         Endpoint indisponível: falha sempre com 500 (PrismaClientValidationError). A resposta 501 é o comportamento planejado (padrão de voice-hub/routes/ai.routes.ts:21-31) até a reimplementação pelo Agente 07.
       responses:
         '200':
-          description: OK — contrato pretendido; hoje nunca é retornado (ver 500).
+          description: OK
           content:
             application/json:
               schema:
@@ -5461,7 +5463,7 @@ paths:
                 previousAttempts: { type: integer, minimum: 0 }
       responses:
         '200':
-          description: OK — contrato pretendido; hoje nunca é retornado (ver 500).
+          description: OK
           content:
             application/json:
               schema:
@@ -5487,7 +5489,7 @@ paths:
         Endpoint indisponível: falha sempre com 500 (PrismaClientValidationError). A resposta 501 é o comportamento planejado (padrão de voice-hub/routes/ai.routes.ts:21-31) até a reimplementação pelo Agente 07.
       responses:
         '200':
-          description: OK — contrato pretendido; hoje nunca é retornado (ver 500).
+          description: OK
           content:
             application/json:
               schema:
@@ -5522,7 +5524,7 @@ paths:
         Endpoint indisponível: falha sempre com 500 (TypeError). A resposta 501 é o comportamento planejado (padrão de voice-hub/routes/ai.routes.ts:21-31) até a reimplementação pelo Agente 07.
       responses:
         '200':
-          description: OK — contrato pretendido; hoje nunca é retornado (ver 500).
+          description: OK
           content:
             application/json:
               schema:
@@ -5558,7 +5560,7 @@ paths:
         Status: falha sempre com 500 (PrismaClientValidationError); correção pendente do Agente 07.
       responses:
         '200':
-          description: OK — contrato pretendido; hoje nunca é retornado (ver 500).
+          description: OK
           content:
             application/json:
               schema:
@@ -5594,7 +5596,7 @@ paths:
           schema: { type: string, enum: [success, error] }
       responses:
         '200':
-          description: OK — contrato pretendido; hoje nunca é retornado (ver 500).
+          description: OK
           content:
             application/json:
               schema:
@@ -5636,13 +5638,10 @@ paths:
       parameters:
         - name: days
           in: query
-          description: >-
-            Janela em dias (default 30). O handler faz `parseInt` sem validação: o código não impõe
-            limite superior (o único teto implícito é o intervalo válido de `Date`, ~1e8 dias), por
-            isso nenhum `maximum` é documentado; `minimum: 1` reflete o uso coerente (0, negativo ou
-            não numérico geram janela inválida/NaN).
-          schema: { type: integer, minimum: 1, default: 30 }
+          description: Janela em dias (default 30), de 1 a 365; fora disso a API responde 400.
+          schema: { type: integer, minimum: 1, maximum: 365, default: 30 }
       responses:
+        '400': { $ref: '#/components/responses/BadRequest' }
         '200':
           description: OK
           content:
@@ -5655,34 +5654,23 @@ paths:
   /agent/cost-analysis:
     get:
       tags: [Agent]
-      summary: Análise de custos por agente nos últimos N dias (indisponível)
-      deprecated: true
+      summary: Análise de custos por agente nos últimos N dias
       description: >-
-        Análise de custos por agente da organização do usuário autenticado nos últimos N dias.
-        Status: falha sempre com 500 (PrismaClientValidationError); correção pendente do Agente 07.
+        Análise de custos por agente da organização do usuário autenticado nos últimos N dias
+        (agregação por `agentRole` sobre `AILog.cost`/`tokens`).
       parameters:
         - name: days
           in: query
-          description: >-
-            Janela em dias (default 30). O handler faz `parseInt` sem validação: o código não impõe
-            limite superior (o único teto implícito é o intervalo válido de `Date`, ~1e8 dias), por
-            isso nenhum `maximum` é documentado; `minimum: 1` reflete o uso coerente (0, negativo ou
-            não numérico geram janela inválida/NaN).
-          schema: { type: integer, minimum: 1, default: 30 }
+          description: Janela em dias (default 30), de 1 a 365; fora disso a API responde 400.
+          schema: { type: integer, minimum: 1, maximum: 365, default: 30 }
       responses:
+        '400': { $ref: '#/components/responses/BadRequest' }
         '200':
-          description: OK — contrato pretendido; hoje nunca é retornado (ver 500).
+          description: OK
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. `analyzeAgentCosts` seleciona `costUsd`, `promptTokens` e `completionTokens` em `AILog`, campos que não existem no modelo (ele tem `cost` e `tokens`), o que lança PrismaClientValidationError. Este service não usa o valor 'Running'.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -5743,7 +5731,7 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^(000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano a partir de 0001, mês de 01 a 12)' }
+                month: { type: string, pattern: '^(19\d{2}|2\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano de 1900 a 2999, mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
@@ -5894,7 +5882,7 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^(000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano a partir de 0001, mês de 01 a 12)' }
+                month: { type: string, pattern: '^(19\d{2}|2\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano de 1900 a 2999, mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
@@ -5927,7 +5915,7 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^(000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano a partir de 0001, mês de 01 a 12)' }
+                month: { type: string, pattern: '^(19\d{2}|2\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano de 1900 a 2999, mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
@@ -5960,7 +5948,7 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^(000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano a partir de 0001, mês de 01 a 12)' }
+                month: { type: string, pattern: '^(19\d{2}|2\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano de 1900 a 2999, mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
@@ -5994,7 +5982,7 @@ paths:
               type: object
               required: [month]
               properties:
-                month: { type: string, pattern: '^(000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano a partir de 0001, mês de 01 a 12)' }
+                month: { type: string, pattern: '^(19\d{2}|2\d{3})-(0[1-9]|1[0-2])$', description: 'Formato YYYY-MM (ano de 1900 a 2999, mês de 01 a 12)' }
                 owner: { type: string }
                 product: { type: string }
                 source: { type: string }
