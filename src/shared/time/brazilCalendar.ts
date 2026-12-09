@@ -47,6 +47,9 @@ export function shiftBrazilMonth(period: string, offset: number): string {
   const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period);
   if (!match) throw new Error(`Período mensal inválido: ${period}`);
 
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1 + offset, 1));
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+  // `Date.UTC(ano 0–99, …)` mapeia para 1900–1999 e `getUTCFullYear()` não tem zero à esquerda:
+  // setUTCFullYear + padStart mantêm o ano exato e a chave sempre no formato YYYY-MM.
+  const date = new Date(0);
+  date.setUTCFullYear(Number(match[1]), Number(match[2]) - 1 + offset, 1);
+  return `${String(date.getUTCFullYear()).padStart(4, '0')}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }

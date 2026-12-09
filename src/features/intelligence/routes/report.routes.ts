@@ -136,18 +136,27 @@ ${reportPrompt(reportBrandContext(brandId))}
 Números atuais da plataforma (CRM, prospecção e pipeline):
 ${JSON.stringify(metrics, null, 2)}`;
 
-    try {
+    // Os headers SSE só saem no primeiro delta: falha antes disso (IA não configurada 409,
+    // provedores indisponíveis 503, orçamento) vira resposta HTTP JSON com o status certo — antes
+    // o 200 já estava enviado e o erro virava um evento SSE fora do contrato (Schemathesis ST108).
+    let streamStarted = false;
+    const startStream = (): void => {
+      if (streamStarted) return;
+      streamStarted = true;
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Connection', 'keep-alive');
       res.flushHeaders?.();
+    };
 
+    try {
       const content = await streamText(
         prompt,
         'report_interpretation',
         0.4,
         'local-llama3-fast',
         (chunk) => {
+          startStream();
           res.write(`event: delta\ndata: ${JSON.stringify({ delta: chunk })}\n\n`);
         },
       );
@@ -156,6 +165,7 @@ ${JSON.stringify(metrics, null, 2)}`;
         data: { organizationId, brandId, content, metrics: metrics as Prisma.InputJsonValue },
       });
 
+      startStream();
       res.write(
         `event: end\ndata: ${JSON.stringify({ reportId: saved.id, createdAt: saved.createdAt })}\n\n`,
       );
