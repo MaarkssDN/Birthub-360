@@ -36,3 +36,4 @@
 | 18 | local_519bd6a6-3fea-41bf-811b-e9145523e32d | ativa, ack confirmado |
 | demais | não criadas (criação sob demanda) | — |
 - **DEM-20261209-SCHEMATHESIS-VALIDACAO**: EM_VALIDAÇÃO — PR #567; 5xx/ST204/ST108 fechados localmente, ST201/ST202/ST103 rebaixados a relatório por decisão do Marcelo, triagem por operação com a Zara (21).
+- **DEM-20261209-SONAR-GATE**: PLANEJADA — pós-merge do #567; calibrar "código novo" por versão, contar cobertura de integração e reduzir duplicação (dono 00, prazo 2027-01-08).

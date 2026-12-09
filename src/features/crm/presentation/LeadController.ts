@@ -128,6 +128,10 @@ export class LeadController {
     try {
       const { organizationId: orgId } = (req as AuthRequest).user;
       const result = await this.leadUseCases.enrichLead(orgId, routeParam(req.params.id, 'id'));
+      if ('pending' in result) {
+        res.status(202).json({ success: true, data: { status: 'processing' } });
+        return;
+      }
       res.json({ success: true, data: result });
     } catch (error: any) {
       next(error);

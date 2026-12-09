@@ -26,7 +26,7 @@ function app(mount: (a: express.Express) => void) {
 describe('errorHandler — rede de segurança para recusa de dado pelo Postgres', () => {
   const boom = (err: unknown) => app((a) => a.get('/x', (_q, _s, next) => next(err)));
 
-  it.each(['22021', '22P05', '22P02'])(
+  it.each(['22021', '22P05', '22P02', '22008'])(
     'SQLSTATE %s (meta.code) → 400 sem vazar mensagem do banco',
     async (code) => {
       const err = new Prisma.PrismaClientKnownRequestError('tabela secreta.coluna x inválido', {
