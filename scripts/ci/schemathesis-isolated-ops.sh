@@ -9,8 +9,9 @@
 #                                         (team.service.ts) e o fuzz recebe o id do próprio usuário
 #   PUT    /team/{memberId}/role          o usuário ADMIN pode se rebaixar e passar a só receber 403
 #
-# Mesmos checks (default) e mesma política de falha da rodada principal: qualquer operação com
-# exit != 0 reprova o script (todas as operações rodam antes de reportar).
+# Mesmos checks (default) e mesmo gate de severidade da rodada principal (schemathesis-gate.py:
+# ST201/ST202/ST103 só reportam; o resto bloqueia). Todas as operações rodam antes de reportar.
+# Relatórios JSON por operação em $REPORT_DIR (publicados como artefato).
 #
 # Env obrigatórias: BASE_URL, API_BASE_URL, RUN_TAG, EXAMPLES, MAX_TIME
 set -uo pipefail
@@ -42,6 +43,8 @@ provision_session_value() { # $1 = índice da operação; imprime só o valor do
     | head -n 1
 }
 
+REPORT_DIR="${REPORT_DIR:-schemathesis-report}"
+mkdir -p "$REPORT_DIR"
 failed=0
 for i in "${!OPS[@]}"; do
   op="${OPS[$i]}"
@@ -61,10 +64,15 @@ for i in "${!OPS[@]}"; do
     --include-path "$op" \
     --max-time "$MAX_TIME" \
     -n "$EXAMPLES" \
-    -w 1; then
+    -w 1 \
+    --report json \
+    --report-json-path "$REPORT_DIR/$i.json"; then
+    : # exit 1 = há findings; o gate de severidade decide abaixo (ST201/ST202/ST103 só reportam)
+  fi
+  python3 scripts/ci/schemathesis-gate.py "$REPORT_DIR/$i.json" || {
     echo "::error::Schemathesis reprovou $op"
     failed=1
-  fi
+  }
   echo "::endgroup::"
 done
 exit "$failed"
