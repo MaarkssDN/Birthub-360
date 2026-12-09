@@ -303,7 +303,7 @@ export function BitrixExtractionPanel({ connectionId, canManage }: BitrixExtract
   return (
     <div className="mt-8 pt-8 border-t border-line space-y-4">
       <div>
-        <h3 className="text-lg font-bold text-ink flex items-center gap-2">
+        <h3 className="text-lg font-bold text-title-default flex items-center gap-2">
           <Database className="w-5 h-5 text-brand" /> Extrações
         </h3>
         <p className="text-sm text-ink-2 mt-1 max-w-2xl">

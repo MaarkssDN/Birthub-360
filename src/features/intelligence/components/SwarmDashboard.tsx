@@ -464,7 +464,7 @@ export function SwarmDashboard() {
             <Zap size={24} fill="currentColor" />
           </div>
           <div>
-            <h2 className="text-xl text-ink font-black tracking-tight">{SWARM_BRAND} Swarm</h2>
+            <h2 className="text-xl text-title-iris font-black tracking-tight">{SWARM_BRAND} Swarm</h2>
             <p className="text-ink-2 text-sm mt-0.5 font-medium">
               Orquestração Autônoma de Agentes Comerciais
             </p>
@@ -577,7 +577,7 @@ export function SwarmDashboard() {
               <div className="w-20 h-20 bg-surface-2 rounded-full flex items-center justify-center mb-6 border border-line shadow-sm">
                 <Bot size={32} className="text-ink-2" />
               </div>
-              <h3 className="text-ink text-lg font-bold mb-2">Aguardando Missão</h3>
+              <h3 className="text-title-iris text-lg font-bold mb-2">Aguardando Missão</h3>
               <p className="text-ink-2 text-sm max-w-sm mb-6">
                 Descreva o que os agentes devem fazer e eles se organizarão automaticamente para
                 executar.
@@ -814,7 +814,7 @@ function SwarmSloPanel({ snapshot, loading, error, onRetry }: SwarmSloPanelProps
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h3 className="text-ink text-sm font-black uppercase tracking-widest flex items-center gap-2">
+          <h3 className="text-title-iris text-sm font-black uppercase tracking-widest flex items-center gap-2">
             <Gauge size={16} className={accent.text} /> SLO por agente · últimos{' '}
             {snapshot.windowDays} dias
           </h3>

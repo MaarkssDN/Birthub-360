@@ -1,7 +1,9 @@
 import { ArrowUpRight, Target, Trophy } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/Card.js';
 import { CommandCenterHeader } from '../../../components/ui/CommandCenterHeader.js';
 import { KpiCard } from '../../../components/ui/KpiCard.js';
+import { EASE_OUT_EXPO, MOTION_DURATION } from '../../../lib/motion.js';
 import { PredictabilityEmptyState, PredictabilityStatusBanner } from './PredictabilityNoData.js';
 import {
   formatBRL,
@@ -14,6 +16,7 @@ import {
 // Meta só por organização (NEW_MRR): sellers[].goalAmount é sempre null → coluna "Meta" indisponível.
 
 export function MetasHub() {
+  const reduceMotion = useReducedMotion();
   const { data, loading, error, noRealData, partial, reload } = usePredictabilityOverview();
   const g = data?.goals ?? null;
   const cur = data?.meta.currency ?? 'BRL';
@@ -22,7 +25,14 @@ export function MetasHub() {
     <div className="flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
       <CommandCenterHeader title="Metas e Projeções" icon={Target} />
 
-      <div className="flex-1 p-6 space-y-6 overflow-y-auto">
+      {/* Entrada da vista: só transform/opacity, 240 ms (token --dur-base),
+          sem animação com prefers-reduced-motion. */}
+      <motion.div
+        className="flex-1 p-6 space-y-6 overflow-y-auto"
+        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT_EXPO }}
+      >
         <div className="mb-4">
           <p className="text-sm text-[var(--ink-2)]">
             Acompanhamento de cotas e performance do time
@@ -127,7 +137,7 @@ export function MetasHub() {
             )}
           </CardContent>
         </Card>
-      </div>
+      </motion.div>
     </div>
   );
 }

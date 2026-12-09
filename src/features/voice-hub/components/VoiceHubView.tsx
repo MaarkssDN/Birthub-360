@@ -26,6 +26,17 @@ import {
 } from '../api/voiceHub.api.js';
 import { logger } from '../../../lib/logger.js';
 
+// R-09 (Agente 65 — Lena): o Voice Hub está declarado indisponível — o banner
+// abaixo afirma o 503 MODULE_NOT_READY do gate intencional
+// (src/bootstrap/legacyModuleGate.ts; reabertura com o Agente 12, handoff
+// 17→12). Enquanto durar o bloqueio, a única ação desta tela que disca — o
+// Discador SDR Direto — fica desabilitada: sem isso o usuário clicaria, a API
+// responderia 503 e ele receberia um erro em vez de ver a ação indisponível.
+// Quando o gate reabrir, trocar esta constante por uma checagem real de
+// disponibilidade (ou removê-la). As demais ações seguem habilitadas — ver
+// R09-CORRECAO.md (leitura e opt-out não dependem do gate de voz).
+const VOICE_MODULE_NOT_READY = true;
+
 export function VoiceHubView() {
   const [connections, setConnections] = useState<VoiceHubConnectionSummary[]>([]);
   const [threeCxConns, setThreeCxConns] = useState<ThreeCXConnectionSummary[]>([]);
@@ -203,14 +214,15 @@ export function VoiceHubView() {
             "Em Produção" (divergência D-07, não resolvida aqui). */}
         <div
           role="alert"
-          className="flex items-start gap-3 p-4 rounded-lg border border-amber-400/50 bg-amber-950/50 text-amber-200 text-sm"
+          className="flex items-start gap-3 p-4 rounded-lg border border-amber-400/50 bg-amber-950/50 text-amber-200 text-sm animate-fade-in motion-reduce:animate-none"
         >
           <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
           <p>
             <strong>Voice Hub indisponível.</strong> O backend de telefonia responde{' '}
             <span className="font-mono text-xs">503 MODULE_NOT_READY</span> (gate intencional:
             integração segura por organização ainda não concluída). Discagem, gravação e
-            transcrição estão bloqueadas até a reabertura do gate.
+            transcrição estão bloqueadas até a reabertura do gate. O discador abaixo está
+            desabilitado enquanto durar o bloqueio.
           </p>
         </div>
 
@@ -392,7 +404,10 @@ export function VoiceHubView() {
                       value={leadIdToCall}
                       onChange={(e) => setLeadIdToCall(e.target.value)}
                       placeholder="ex.: lead_123456"
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-iris"
+                      disabled={VOICE_MODULE_NOT_READY}
+                      aria-disabled={VOICE_MODULE_NOT_READY || undefined}
+                      aria-describedby={VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-iris disabled:opacity-50"
                     />
                   </div>
 
@@ -409,7 +424,10 @@ export function VoiceHubView() {
                       onChange={(e) =>
                         setAgentType(e.target.value as 'sdr' | 'nps' | 'reactivation')
                       }
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:outline-none focus:ring-1 focus:ring-iris"
+                      disabled={VOICE_MODULE_NOT_READY}
+                      aria-disabled={VOICE_MODULE_NOT_READY || undefined}
+                      aria-describedby={VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:outline-none focus:ring-1 focus:ring-iris disabled:opacity-50"
                     >
                       <option value="sdr">SDR (Qualificação)</option>
                       <option value="nps">NPS / Pós-Venda</option>
@@ -427,13 +445,32 @@ export function VoiceHubView() {
                   <Button
                     type="submit"
                     variant="brand"
-                    disabled={dialing || !leadIdToCall.trim()}
+                    disabled={
+                      VOICE_MODULE_NOT_READY || dialing || !leadIdToCall.trim()
+                    }
+                    aria-disabled={VOICE_MODULE_NOT_READY || undefined}
+                    aria-describedby={VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined}
+                    title={
+                      VOICE_MODULE_NOT_READY
+                        ? 'Indisponível: Voice Hub bloqueado (503 MODULE_NOT_READY).'
+                        : undefined
+                    }
                     className="font-medium bg-iris hover:bg-iris text-white"
                   >
                     <PhoneCall className="h-4 w-4 mr-2" />
                     {dialing ? 'Disparando...' : 'Iniciar Chamada SDR'}
                   </Button>
                 </div>
+
+                {VOICE_MODULE_NOT_READY && (
+                  <p
+                    id="dialer-unavailable-reason"
+                    className="text-xs text-amber-300/90 pt-1"
+                  >
+                    Discagem indisponível enquanto o Voice Hub estiver bloqueado (503
+                    MODULE_NOT_READY) — a reabertura do gate é com o Agente 12.
+                  </p>
+                )}
               </form>
             </Card>
 

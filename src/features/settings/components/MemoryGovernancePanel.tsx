@@ -322,7 +322,7 @@ export function MemoryGovernancePanel() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-title-amber">
               <BrainCircuit className="w-5 h-5 text-brand" />
               Memória & Aprendizado dos Agentes
             </CardTitle>
@@ -655,7 +655,7 @@ export function MemoryGovernancePanel() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2 text-title-amber">
             <History className="w-5 h-5 text-brand" />
             Memória ativa
           </CardTitle>

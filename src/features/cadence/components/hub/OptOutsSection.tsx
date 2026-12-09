@@ -38,7 +38,7 @@ export function OptOutsSection() {
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <ShieldOff className="w-4 h-4 text-brand" aria-hidden="true" />
-          <h2 className="text-sm font-bold text-ink">Opt-outs registrados</h2>
+          <h2 className="text-sm font-bold text-title-violet">Opt-outs registrados</h2>
           {data && data.length > 0 && (
             <span className="text-[11px] font-semibold text-ink-2 bg-surface-2 border border-line rounded-full px-2 py-0.5">
               {data.length}

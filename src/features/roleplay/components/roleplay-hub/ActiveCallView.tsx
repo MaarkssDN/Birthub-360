@@ -44,6 +44,7 @@ export function ActiveCallView({
     <motion.div
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.24, ease: 'easeOut' }}
       className="bg-slate-950 text-white rounded-[3rem] border border-line shadow-[0_20px_40px_rgba(0,0,0,0.05)] overflow-hidden flex flex-col h-[600px] relative"
     >
       <div

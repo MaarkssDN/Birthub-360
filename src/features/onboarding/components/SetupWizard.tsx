@@ -24,6 +24,21 @@ import {
   Check,
   ChevronRight,
   AlertTriangle,
+  FileText,
+  Calendar,
+  Inbox,
+  Smartphone,
+  Bot,
+  Wrench,
+  BookOpen,
+  Zap,
+  Plug,
+  Code,
+  BarChart3,
+  Target,
+  Shield,
+  HeartHandshake,
+  Wallet,
 } from 'lucide-react';
 import { useI18n } from '../../../i18n/index.js';
 
@@ -35,6 +50,21 @@ const iconMap: Record<string, React.ReactNode> = {
   Radar: <Radar className="w-8 h-8" />,
   Globe: <Globe className="w-8 h-8" />,
   Cpu: <Cpu className="w-8 h-8" />,
+  FileText: <FileText className="w-8 h-8" />,
+  Calendar: <Calendar className="w-8 h-8" />,
+  Inbox: <Inbox className="w-8 h-8" />,
+  Smartphone: <Smartphone className="w-8 h-8" />,
+  Bot: <Bot className="w-8 h-8" />,
+  Wrench: <Wrench className="w-8 h-8" />,
+  BookOpen: <BookOpen className="w-8 h-8" />,
+  Zap: <Zap className="w-8 h-8" />,
+  Plug: <Plug className="w-8 h-8" />,
+  Code: <Code className="w-8 h-8" />,
+  BarChart3: <BarChart3 className="w-8 h-8" />,
+  Target: <Target className="w-8 h-8" />,
+  Shield: <Shield className="w-8 h-8" />,
+  HeartHandshake: <HeartHandshake className="w-8 h-8" />,
+  Wallet: <Wallet className="w-8 h-8" />,
 };
 
 export function SetupWizard() {
@@ -121,8 +151,8 @@ export function SetupWizard() {
                     spotlight
                     soundHover
                     soundClick
-                    className={`cursor-pointer transition-all border relative active:scale-95 group/mod ${mod.alwaysActive ? 'opacity-70 pointer-events-none' : ''} ${selectedModules.has(mod.key) || mod.alwaysActive ? 'border-brand shadow-[0_8px_32px_-12px_rgba(212,175,55,0.4)]' : 'border-line hover:border-brand/40'}`}
-                    onClick={() => !mod.alwaysActive && toggleModule(mod.key)}
+                    className={`cursor-pointer transition-all border relative active:scale-95 group/mod ${mod.alwaysActive || mod.status === 'coming_soon' ? 'opacity-70 pointer-events-none' : ''} ${selectedModules.has(mod.key) || mod.alwaysActive ? 'border-brand shadow-[0_8px_32px_-12px_rgba(212,175,55,0.4)]' : 'border-line hover:border-brand/40'}`}
+                    onClick={() => !mod.alwaysActive && mod.status !== 'coming_soon' && toggleModule(mod.key)}
                   >
                     <div
                       className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-brand/40 to-transparent opacity-0 group-hover/mod:opacity-100 transition-opacity duration-700 z-20"
@@ -144,6 +174,11 @@ export function SetupWizard() {
                     {mod.alwaysActive && (
                       <div className="mt-4 text-xs font-semibold text-ink-2 uppercase tracking-wide">
                         {t('setup.requiredModule')}
+                      </div>
+                    )}
+                    {mod.status === 'coming_soon' && (
+                      <div className="mt-4 text-xs font-semibold text-ink-2 uppercase tracking-wide">
+                        {t('setup.comingSoonModule')}
                       </div>
                     )}
                   </Card>

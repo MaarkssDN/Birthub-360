@@ -105,7 +105,7 @@ export function CurrentLeadCard({ lead, leadStatuses, onRegistered }: CurrentLea
       <CardHeader>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <CardTitle className="text-2xl">{lead.title}</CardTitle>
+            <CardTitle className="text-2xl text-title-default">{lead.title}</CardTitle>
             <p className="text-sm text-ink-2 mt-1">
               {lead.segment || 'Segmento não informado'} • {lead.status.replace(/_/g, ' ')}
             </p>

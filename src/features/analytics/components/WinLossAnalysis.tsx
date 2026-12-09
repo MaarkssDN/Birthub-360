@@ -1,9 +1,11 @@
 import { AlertCircle, Brain, ChevronRight, Loader2, TrendingDown, TrendingUp } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { api } from '../../../lib/api.js';
+import { EASE_OUT_EXPO, MOTION_DURATION } from '../../../lib/motion.js';
 import { type AnalyticsDashboard, analyticsApi } from '../analytics.api.js';
 
 interface WinLossResult {
@@ -53,6 +55,7 @@ interface LatestWinLossReport {
 }
 
 export function WinLossAnalysis() {
+  const reduceMotion = useReducedMotion();
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<WinLossResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +112,14 @@ export function WinLossAnalysis() {
 
   return (
     <div className="flex-1 overflow-y-auto bg-transparent p-8">
-      <div className="max-w-4xl mx-auto space-y-6">
+      {/* Entrada da vista: só transform/opacity, 240 ms (token --dur-base),
+          sem animação com prefers-reduced-motion. */}
+      <motion.div
+        className="max-w-4xl mx-auto space-y-6"
+        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT_EXPO }}
+      >
         {/* Header */}
         <PageTitleCard
           title="Win / Loss Analysis"
@@ -171,7 +181,7 @@ export function WinLossAnalysis() {
                 <TrendingUp className="w-12 h-12 text-ok-active dark:text-ok" />
                 <TrendingDown className="w-12 h-12 text-critical" />
               </div>
-              <h3 className="text-lg font-bold text-ink">
+              <h3 className="text-lg font-bold text-title-default">
                 Análise Inteligente de Ciclos Comerciais
               </h3>
               <p className="text-sm text-ink-2 max-w-lg">
@@ -203,7 +213,7 @@ export function WinLossAnalysis() {
         {loading && (
           <Card padding="lg" className="text-center">
             <Loader2 className="w-10 h-10 mx-auto mb-4 animate-spin text-iris" />
-            <h3 className="text-base font-semibold text-ink mb-2">IA analisando os dados…</h3>
+            <h3 className="text-base font-semibold text-title-default mb-2">IA analisando os dados…</h3>
             <p className="text-sm text-ink-2">
               Processando transcrições de WhatsApp, timelines de atividades e histórico de leads
               fechados desta semana.
@@ -254,7 +264,7 @@ export function WinLossAnalysis() {
                       </span>
                       <ChevronRight className="w-3 h-3 text-ink-2" />
                     </div>
-                    <h3 className="text-sm font-bold text-ink mb-2">{section.title}</h3>
+                    <h3 className="text-sm font-bold text-title-default mb-2">{section.title}</h3>
                     <p className="text-sm text-ink-2 leading-relaxed whitespace-pre-wrap">
                       {section.content}
                     </p>
@@ -272,7 +282,7 @@ export function WinLossAnalysis() {
             </Card>
           </div>
         )}
-      </div>
+      </motion.div>
     </div>
   );
 }

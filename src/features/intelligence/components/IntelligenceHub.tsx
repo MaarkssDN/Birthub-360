@@ -1,3 +1,5 @@
+// Títulos iris/violet/gold/teal P06 (escopo .p06-surface) — ver p06-titles.css (cascata [data-page-accent])
+import './p06-titles.css';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -224,7 +226,7 @@ export function IntelligenceHub({ initialTab }: IntelligenceHubProps) {
   // Se nenhuma ferramenta estiver ativa, renderiza a visão do Hub de IA com novo design de Command Center
   if (activeTab === null) {
     return (
-      <div className="flex-1 overflow-y-auto bg-transparent">
+      <div className="p06-surface flex-1 overflow-y-auto bg-transparent">
         <div className="bh-page bh-page-stack space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           {/* Header Executivo com Título e Subtítulo Autoritativo */}
           <PageTitleCard
@@ -320,11 +322,11 @@ export function IntelligenceHub({ initialTab }: IntelligenceHubProps) {
                     </span>
                   </div>
 
-                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink font-display">
+                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-title-iris font-display">
                     Célula Comercial de Agentes Autônomos
                   </h2>
 
-                  <p className="text-sm text-ink-2 leading-relaxed">
+                  <p className="text-sm text-subtitle-iris leading-relaxed">
                     Workspace executivo dos 12 agentes especializados da Tríade Comercial (BDR, SDR,
                     Closer e Gestão de Contas) integrados a traces de governança, memória de
                     contexto e execução sincronizada.
@@ -568,7 +570,7 @@ export function IntelligenceHub({ initialTab }: IntelligenceHubProps) {
                             <PillarIcon className="w-3.5 h-3.5" />
                           </div>
                           <div>
-                            <h3 className="text-sm font-bold text-ink tracking-tight">
+                            <h3 className="text-sm font-bold text-title-iris tracking-tight">
                               {cluster.label}
                             </h3>
                             <p className="text-xs text-ink-2 hidden sm:block">{cluster.subtitle}</p>
@@ -599,7 +601,7 @@ export function IntelligenceHub({ initialTab }: IntelligenceHubProps) {
                                         <Icon className="w-4 h-4" />
                                       </div>
                                       <div className="min-w-0">
-                                        <CardTitle className="text-xs font-black text-ink group-hover:text-brand transition-colors line-clamp-1">
+                                        <CardTitle className="text-xs font-black text-title-iris group-hover:text-brand transition-colors line-clamp-1">
                                           {tool.label}
                                         </CardTitle>
                                         <span className="text-[10px] font-mono font-bold text-light-blue dark:text-brand truncate block mt-0.5">
@@ -666,7 +668,7 @@ export function IntelligenceHub({ initialTab }: IntelligenceHubProps) {
                                   <Icon className="w-5 h-5" />
                                 </div>
                                 <div className="min-w-0">
-                                  <CardTitle className="text-sm font-black text-ink group-hover:text-brand transition-colors line-clamp-1">
+                                  <CardTitle className="text-sm font-black text-title-iris group-hover:text-brand transition-colors line-clamp-1">
                                     {tool.label}
                                   </CardTitle>
                                   <span className="text-[10px] font-medium text-ink-2 uppercase tracking-wider block">

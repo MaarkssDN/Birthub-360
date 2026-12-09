@@ -13,6 +13,9 @@ import {
 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { DiscoveryTrail } from './DiscoveryTrail.js';
+// Títulos teal P02 (escopo .p02-surface) — ver p02-titles.css (cascata [data-page-accent])
+import './p02-titles.css';
 
 type Capability = {
   status: 'AVAILABLE' | 'PARTIAL' | 'NOT_AVAILABLE';
@@ -138,7 +141,7 @@ function CapabilityCard({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Icon className="h-4 w-4" />
-          <h3 className="text-sm font-black">{title}</h3>
+          <h3 className="text-sm font-black text-title-teal">{title}</h3>
         </div>
         <span className="text-[9px] font-black uppercase tracking-[0.15em]">
           {capability.status.replaceAll('_', ' ')}
@@ -198,7 +201,7 @@ export function LdrAccountIntelligence() {
   };
 
   return (
-    <div className="space-y-5 p-4 md:p-6 lg:p-8">
+    <div className="p02-surface space-y-5 p-4 md:p-6 lg:p-8">
       <header className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-heading-cyan)] bg-[var(--color-surface)] px-5 py-6 text-[var(--color-text-primary)] md:px-8 md:py-8">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
           <div>
@@ -208,7 +211,7 @@ export function LdrAccountIntelligence() {
                 LDR · Account Intelligence
               </span>
             </div>
-            <h1 className="mt-2 text-3xl font-black tracking-[-0.04em] text-[var(--color-heading-cyan)] md:text-4xl">
+            <h1 className="mt-2 text-3xl font-black tracking-[-0.04em] text-title-teal md:text-4xl">
               Empresa real → inteligência → próxima ação
             </h1>
             <p className="mt-3 max-w-3xl text-sm leading-6 text-[var(--color-text-secondary)]">
@@ -242,6 +245,8 @@ export function LdrAccountIntelligence() {
           </div>
         </div>
       </header>
+
+      <DiscoveryTrail current="ldr" />
 
       <form
         onSubmit={submit}
@@ -286,7 +291,7 @@ export function LdrAccountIntelligence() {
       {!account && !error && !loading && (
         <section className="rounded-[var(--radius-card)] border border-dashed border-[var(--color-heading-cyan)] bg-surface p-10 text-center">
           <FileSearch className="mx-auto h-9 w-9 text-brand" />
-          <h2 className="mt-3 text-xl font-black text-[var(--color-heading-cyan)]">
+          <h2 className="mt-3 text-xl font-black text-title-teal">
             Account 360 aguardando uma empresa
           </h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-ink-2">
@@ -308,7 +313,7 @@ export function LdrAccountIntelligence() {
                   <p className="font-mono text-sm font-bold text-ink-2">
                     {formatCnpj(account.identity.cnpj)}
                   </p>
-                  <h2 className="mt-1 text-2xl font-black text-[var(--color-heading-cyan)]">
+                  <h2 className="mt-1 text-2xl font-black text-title-teal">
                     {account.identity.legalName}
                   </h2>
                   <p className="mt-1 text-sm text-ink-2">
@@ -406,7 +411,7 @@ export function LdrAccountIntelligence() {
             <article className="rounded-[var(--radius-card)] border border-[var(--color-heading-cyan)] bg-surface p-5 md:p-6">
               <div className="flex items-center gap-2">
                 <Target className="h-5 w-5 text-brand" />
-                <h3 className="text-lg font-black text-[var(--color-heading-cyan)]">
+                <h3 className="text-lg font-black text-title-teal">
                   Por que essa conta tem esse fit?
                 </h3>
               </div>
@@ -437,7 +442,7 @@ export function LdrAccountIntelligence() {
             >
               <div className="flex items-center gap-2">
                 <Bot className="h-5 w-5" />
-                <h3 className="text-lg font-black">Next Best Action</h3>
+                <h3 className="text-lg font-black text-title-teal">Next Best Action</h3>
               </div>
               <div className="mt-2 text-xs font-black uppercase tracking-[0.16em]">
                 {account.nextBestAction.status}
@@ -456,9 +461,7 @@ export function LdrAccountIntelligence() {
           <section className="rounded-[var(--radius-card)] border border-[var(--color-heading-cyan)] bg-surface p-5 md:p-6">
             <div className="flex items-center gap-2">
               <Database className="h-5 w-5 text-brand" />
-              <h3 className="font-black text-[var(--color-heading-cyan)]">
-                Proveniência e governança
-              </h3>
+              <h3 className="font-black text-title-teal">Proveniência e governança</h3>
             </div>
             <div className="mt-4 grid gap-3 text-xs md:grid-cols-4">
               <div>

@@ -61,7 +61,7 @@ export function BitrixImportLeadCard({
             <div className="w-8 h-8 rounded-xl bg-soft text-brand-ink dark:text-brand flex items-center justify-center shrink-0 font-bold text-xs">
               <Users className="w-4 h-4" />
             </div>
-            <h4 className="font-bold text-ink text-sm truncate">{lead.title}</h4>
+            <h4 className="font-bold text-title-default text-sm truncate">{lead.title}</h4>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-soft text-brand-ink dark:text-brand border border-brand/20 text-[10px] font-bold">
               <Tag className="w-3 h-3" />
               {lead.statusLabel}

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import './p03-titles.css';
 import { Network, Zap, CheckCircle, ShieldAlert, Plus, Search } from 'lucide-react';
 import { CommandCenterHeader } from '../../../components/ui/CommandCenterHeader.js';
 import {
@@ -41,7 +43,7 @@ export function ProcessosVendasHub() {
   );
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
+    <div className="p03-surface flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
       <CommandCenterHeader
         title="Processos de Vendas"
         icon={Network}
@@ -61,7 +63,9 @@ export function ProcessosVendasHub() {
 
       <div className="flex-1 p-6 space-y-6 overflow-y-auto">
         <div>
-          <h2 className="text-xl font-bold">Procedimentos Operacionais Padrão (SOPs)</h2>
+          <h2 className="text-xl font-bold text-title-violet">
+            Procedimentos Operacionais Padrão (SOPs)
+          </h2>
           <p className="text-sm text-[var(--ink-2)]">
             Regras de governança de vendas, SLAs de primeiro toque, políticas de distribuição e
             critérios claros de avanço.

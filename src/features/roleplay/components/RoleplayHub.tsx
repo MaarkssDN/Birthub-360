@@ -1,4 +1,6 @@
 import { motion } from 'framer-motion';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import '../../sales-orchestration/components/p03-titles.css';
 import { AlertTriangle, PhoneCall, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { EmptyState } from '../../../components/ui/EmptyState.js';
@@ -430,7 +432,7 @@ export function RoleplayHub() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-transparent p-4 md:p-8 flex flex-col items-center relative overflow-hidden transition-colors duration-1000">
+    <div className="p03-surface flex-1 overflow-y-auto bg-transparent p-4 md:p-8 flex flex-col items-center relative overflow-hidden transition-colors duration-[var(--dur-base,240ms)]">
       <div className="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-brand/10 blur-[120px] pointer-events-none" />
       <div className="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-brand-2/10 blur-[120px] pointer-events-none" />
 
@@ -438,6 +440,7 @@ export function RoleplayHub() {
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, ease: 'easeOut' }}
           className="bg-surface/70 backdrop-blur-2xl rounded-[3rem] p-8 md:p-12 border border-brand/25 shadow-[0_20px_40px_rgba(0,0,0,0.03)] flex flex-col items-center justify-center text-center gap-5 relative overflow-hidden"
         >
           <div className="absolute inset-0 bg-gradient-to-b from-surface/50 to-transparent pointer-events-none" />
@@ -445,7 +448,7 @@ export function RoleplayHub() {
             <span className="px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border border-brand/30 bg-brand/10 text-brand-ink dark:text-brand shadow-sm">
               {playbookMeta.label}
             </span>
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-brand-ink dark:text-brand tracking-tight flex items-center gap-3">
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-title-violet tracking-tight flex items-center gap-3">
               <PhoneCall className="text-brand" size={40} /> Roleplay
             </h1>
             <p className="text-ink-2 text-base md:text-lg font-medium max-w-xl">
@@ -489,13 +492,16 @@ export function RoleplayHub() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: 'easeOut' }}
             className="bg-surface/90 backdrop-blur-2xl rounded-[3rem] p-10 border border-line shadow-[0_30px_60px_rgba(0,0,0,0.08)] space-y-6"
             role="status"
             aria-live="polite"
           >
             <div className="flex items-center gap-3 text-ink">
               <Sparkles className="w-6 h-6 text-brand animate-pulse" aria-hidden="true" />
-              <h2 className="text-xl font-black tracking-tight">Gerando parecer técnico…</h2>
+              <h2 className="text-xl font-black tracking-tight text-title-violet">
+                Gerando parecer técnico…
+              </h2>
             </div>
             <p className="text-sm text-ink-2">
               A IA está lendo a ligação inteira para avaliar rapport, investigação de dores,

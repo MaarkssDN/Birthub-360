@@ -510,7 +510,7 @@ $status | ConvertTo-Json -Depth 3
               Multi-Agent AI Engine Builder
             </span>
           </div>
-          <h3 className="font-serif text-3xl sm:text-4xl font-medium text-ink mb-4 tracking-tight">
+          <h3 className="font-serif text-3xl sm:text-4xl font-medium text-title-iris mb-4 tracking-tight">
             {playbookMeta.label}{' '}
             <span className="text-brand dark:text-brand-2 font-semibold">
               Fábrica de Superagentes

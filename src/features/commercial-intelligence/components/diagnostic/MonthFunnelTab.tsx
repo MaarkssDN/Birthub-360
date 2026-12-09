@@ -71,12 +71,12 @@ export function MonthFunnelTab({
       </div>
 
       <div className="space-y-4 rounded-card-lg border border-line bg-surface p-6 shadow-card">
-        <h3 className="text-sm font-black text-ink">Funil de Leads — {monthName}</h3>
+        <h3 className="text-sm font-black text-title-teal">Funil de Leads — {monthName}</h3>
         <FunnelBars items={funnelItems} />
       </div>
 
       <div className="space-y-3 rounded-card-lg border border-line bg-surface p-6 shadow-card">
-        <h3 className="text-sm font-black text-ink">Canal das atividades — {monthName}</h3>
+        <h3 className="text-sm font-black text-title-teal">Canal das atividades — {monthName}</h3>
         <ChannelDonut
           data={channelData}
           colorMap={channelHex}
@@ -90,7 +90,7 @@ export function MonthFunnelTab({
       </div>
 
       <div className="space-y-4 rounded-card-lg border border-line bg-surface p-6 shadow-card">
-        <h3 className="text-sm font-black text-ink">
+        <h3 className="text-sm font-black text-title-teal">
           Negócios rastreados a partir de Leads convertidos — {monthName}
         </h3>
         <DealsGrid deals={deals} />

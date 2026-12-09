@@ -591,7 +591,7 @@ export function VisualizerAdminOps({ theme = 'dark' }: { theme?: 'dark' | 'light
             isDark ? 'text-cyan-400' : 'text-cyan-700'
           }`}
         >
-          <Settings className="w-3.5 h-3.5" /> Governança · Admin & Operations
+          <Settings className="w-3.5 h-3.5" /> Governança · Administração
         </span>
         <span
           className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
@@ -784,7 +784,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     num: '01',
     badge: 'PIPELINE 360° & CONTAS UNIFICADAS',
     title: 'Hub Comercial',
-    modalTitle: '01. Hub Comercial',
+    modalTitle: 'Hub Comercial',
     tagline: 'Centralize contas, pipeline e oportunidades em uma visão 360° de cada negociação.',
     commercialDescription:
       'Elimine a fragmentação entre planilhas e sistemas isolados. O Hub Comercial consolida o histórico completo de negociações, decisores envolvidos, estágios de evolução e valores ponderados em uma esteira única e transparente.',
@@ -841,7 +841,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     num: '02',
     badge: 'PROSPECÇÃO B2B & SINAIS DE COMPRA',
     title: 'Inteligência de Mercado',
-    modalTitle: '02. Inteligência de Mercado',
+    modalTitle: 'Inteligência de Mercado',
     tagline:
       'Enriqueça dados B2B, identifique sinais de compra e qualifique decisores com precisão.',
     commercialDescription:
@@ -899,7 +899,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     num: '03',
     badge: 'CADÊNCIA MULTICANAL & NEXT BEST ACTION',
     title: 'Orquestração de Vendas',
-    modalTitle: '03. Orquestração de Vendas',
+    modalTitle: 'Orquestração de Vendas',
     tagline: 'Coordene cadências multicanal, passagem de bastão e a próxima ação de vendas.',
     commercialDescription:
       'Acabe com o improviso nas abordagens. A plataforma orquestra sequências combinadas de e-mail, telefone, WhatsApp e redes profissionais, indicando ao vendedor o passo mais efetivo a cada momento da jornada.',
@@ -951,7 +951,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     num: '04',
     badge: 'TELEMETRIA DO FUNIL & VELOCIDADE',
     title: 'Performance Comercial',
-    modalTitle: '04. Performance Comercial',
+    modalTitle: 'Performance Comercial',
     tagline: 'Acompanhe conversão, velocidade do funil, metas e produtividade da equipe.',
     commercialDescription:
       'Transforme intuição em indicadores matemáticos. Analise a taxa real de passagem entre estágios, meça os dias de permanência em cada fase e acompanhe metas individuais e coletivas em painéis de alta resolução.',
@@ -1008,7 +1008,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     num: '05',
     badge: 'PIPELINE PONDERADO & MODELAGEM ESTATÍSTICA',
     title: 'Previsibilidade Comercial',
-    modalTitle: '05. Previsibilidade Comercial',
+    modalTitle: 'Previsibilidade Comercial',
     tagline: 'Modele probabilidades, pipeline ponderado e cenários baseados no histórico real.',
     commercialDescription:
       'Projeções financeiras confiáveis para tomadas de decisão da diretoria. O motor estatístico do Birth Hub 360 calcula o forecast ponderando taxas históricas de ganho/perda, maturidade do lead e sinais de engajamento.',
@@ -1065,7 +1065,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     num: '06',
     badge: 'COPILOTO DE IA CONTEXTUAL & DIAGNÓSTICO',
     title: 'Inteligência Artificial',
-    modalTitle: '06. Inteligência Artificial',
+    modalTitle: 'Inteligência Artificial',
     tagline: 'Um copiloto conectado aos dados da empresa e ao contexto das negociações.',
     commercialDescription:
       'Uma IA comercial nativa que compreende o contexto único da sua organização. O Copiloto analisa conversas, detecta entraves ocultos, recomenda respostas para objeções difíceis e apoia a preparação para reuniões decisivas.',
@@ -1122,7 +1122,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     num: '07',
     badge: 'ECOSSISTEMA DE APIS & CONECTIVIDADE MULTI-CRM',
     title: 'Automação & Conectividade Multi-CRM',
-    modalTitle: '07. Automação & Conectividade Multi-CRM',
+    modalTitle: 'Automação & Conectividade Multi-CRM',
     tagline: 'Sincronize CRMs, acione gatilhos e integre ferramentas por APIs e webhooks.',
     commercialDescription:
       'Operação comercial sem silos. Conecte o Birth Hub 360 aos conectores em produção (Bitrix24, WhatsApp Official API, VoiceHub e Webhooks/REST APIs) por APIs abertas, com HubSpot, Salesforce e Pipedrive em homologação.',
@@ -1174,7 +1174,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     num: '08',
     badge: 'TELEFONIA EM NUVEM & VOZ COM IA',
     title: 'Engajamento Comercial',
-    modalTitle: '08. Engajamento Comercial',
+    modalTitle: 'Engajamento Comercial',
     tagline: 'Reúna telefonia, interações e histórico de contatos em uma comunicação integrada.',
     commercialDescription:
       'Comunicação direta da tela do CRM sem dispositivos externos. Realize chamadas em nuvem via VoiceHub, obtenha transcrição automática com extração de sentimentos e unifique mensagens oficiais do WhatsApp em uma timeline única.',
@@ -1230,8 +1230,8 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     id: '09',
     num: '09',
     badge: 'GOVERNANÇA & FUNDAÇÃO OPERACIONAL',
-    title: 'Admin & Operations',
-    modalTitle: '09. Admin & Operations',
+    title: 'Administração e Operações',
+    modalTitle: 'Administração e Operações',
     tagline:
       'Camada de administração da plataforma: settings, equipe, acesso por módulo e telemetria.',
     commercialDescription:
@@ -1241,7 +1241,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     themeColor: 'cyan',
     icon: Settings,
     route: '/app/settings',
-    ctaText: 'Abrir Administração',
+    ctaText: 'Abrir Administração e Operações',
     availability: 'Disponível no CRM',
     capabilities: [
       {
@@ -1289,7 +1289,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     num: '10',
     badge: 'FORÇA DE CAMPO & APP ANDROID',
     title: 'Mobile & Field Sales',
-    modalTitle: '10. Mobile & Field Sales',
+    modalTitle: 'Mobile & Field Sales',
     tagline:
       'Vendas em campo com gravação de reuniões, sincronização offline e IA edge no app Android.',
     commercialDescription:
@@ -1347,7 +1347,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     num: '11',
     badge: 'VENDA SOCIAL & COPY ASSISTIDO',
     title: 'Social Selling',
-    modalTitle: '11. Social Selling',
+    modalTitle: 'Social Selling',
     tagline:
       'Abordagens personalizadas por canal com copywriting assistido por IA e persistência de interações.',
     commercialDescription:

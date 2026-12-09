@@ -64,7 +64,7 @@ export function EcosystemInboundEventSimulator() {
   return (
     <div className="bg-surface-2/60 border border-line rounded-xl p-5 space-y-4">
       <div>
-        <h3 className="text-sm font-black uppercase tracking-wider text-ink flex items-center gap-2">
+        <h3 className="text-sm font-black uppercase tracking-wider text-title-iris flex items-center gap-2">
           <BellRing size={16} className="text-[var(--color-heading-pink)]" />
           Barramento Reativo de Eventos & Webhooks (Outlook, Gmail, WhatsApp, Trello, Monday, Teams,
           Zoom...)

@@ -1,3 +1,5 @@
+// Títulos gold/teal P07 (escopo .p07-surface) — ver p07-titles.css (cascata [data-page-accent])
+import '../../automations/components/p07-titles.css';
 import { CheckCircle2, Clock, Layers, ShieldCheck, Table2, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import { useActivePlaybook } from '../../../hooks/useActivePlaybook.js';
@@ -85,7 +87,7 @@ export function BitrixGuideHub() {
   ];
 
   return (
-    <div className="bg-surface/95 backdrop-blur-3xl p-8 rounded-[3rem] border border-line/90 shadow-2xl space-y-6 text-ink">
+    <div className="p07-surface bg-surface/95 backdrop-blur-3xl p-8 rounded-[3rem] border border-line/90 shadow-2xl space-y-6 text-ink">
       <div className="flex items-center justify-between border-b border-line pb-4">
         <div className="flex items-center gap-3">
           <div
@@ -94,7 +96,7 @@ export function BitrixGuideHub() {
             <Layers className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-xl font-black tracking-tight">
+            <h2 className="text-xl font-black tracking-tight text-title-teal">
               {playbookMeta.label} + Bitrix24 Mastery & Boas Práticas CRM
             </h2>
             <p className="text-xs text-ink-2 font-medium">
@@ -163,6 +165,7 @@ export function BitrixGuideHub() {
       </div>
 
       {/* Conteúdo da Aba */}
+      <div key={activeTab} className="bh-module-panel-enter">
       {activeTab === 'practices' && (
         <div className="space-y-4">
           {practices.map((p, idx) => (
@@ -175,7 +178,7 @@ export function BitrixGuideHub() {
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="font-extrabold text-xs text-ink">{p.title}</h4>
+                <h4 className="font-extrabold text-xs text-title-default">{p.title}</h4>
                 <p className="text-sm text-ink-2 mt-1 font-medium leading-[1.7]">{p.detail}</p>
               </div>
             </div>
@@ -224,7 +227,7 @@ export function BitrixGuideHub() {
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="font-extrabold text-xs text-ink">
+              <h4 className="font-extrabold text-xs text-title-default">
                 Regra real de elegibilidade de pipeline (Comercial Inteligente)
               </h4>
               <p className="text-sm text-ink-2 mt-1 font-medium leading-[1.7]">
@@ -327,7 +330,7 @@ export function BitrixGuideHub() {
                 >
                   {t.level} • {t.duration}
                 </span>
-                <h4 className="font-extrabold text-xs text-ink mt-3">{t.title}</h4>
+                <h4 className="font-extrabold text-xs text-title-default mt-3">{t.title}</h4>
               </div>
               <div
                 className="w-full bg-surface-2 text-ink-2 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 border border-line border-dashed"
@@ -340,6 +343,7 @@ export function BitrixGuideHub() {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }

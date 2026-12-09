@@ -33,7 +33,7 @@ function TrendsCard({ data }: { data: HistoricalTrendsReport }) {
 
   return (
     <Card padding="sm">
-      <h3 className="text-sm font-bold text-ink mb-1">Tendências — 6 meses</h3>
+      <h3 className="text-sm font-bold text-title-violet mb-1">Tendências — 6 meses</h3>
       <p className="text-[11px] text-ink-2 mb-3">
         Win Rate, Sales Cycle, Ticket Médio (ganho) e Pipeline Criado por mês. Meses sem amostra
         suficiente aparecem como &ldquo;Não disponível&rdquo;, nunca interpolados.
@@ -235,7 +235,7 @@ export function PerformanceTab({ filter }: { filter: CommercialFilter }) {
 
       {data.revenueConcentration.topClients.length > 0 && (
         <Card padding="sm">
-          <h3 className="text-sm font-bold text-ink mb-1">
+          <h3 className="text-sm font-bold text-title-violet mb-1">
             Concentração de receita — Top 10 clientes
           </h3>
           <p className="text-[11px] text-ink-2 mb-3">

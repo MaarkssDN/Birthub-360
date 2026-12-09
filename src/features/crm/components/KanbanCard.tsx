@@ -167,6 +167,9 @@ export const KanbanCard = React.memo(function KanbanCard({
       )}
 
       {/* biome-ignore lint/a11y/useSemanticElements: elemento é alvo de useDraggable (dnd-kit) */}
+      {/* touch-none (T1, follow-up P01): sem `touch-action: none` o navegador toma o gesto
+          de toque para rolagem e o TouchSensor nunca ativa; a rolagem horizontal do board
+          continua funcionando fora do card (colunas e espaços vazios mantêm o padrão). */}
       <div
         {...attributes}
         {...listeners}
@@ -186,7 +189,7 @@ export const KanbanCard = React.memo(function KanbanCard({
           SoundFX.play('click');
           onClick(lead);
         }}
-        className={`p-4 pb-0 cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg ${
+        className={`p-4 pb-0 cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg touch-none ${
           selectionMode || isSelected ? 'pl-9' : ''
         }`}
       >

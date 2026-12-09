@@ -16,7 +16,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { EntityAttachments } from '../../../components/crm/EntityAttachments.js';
 import { AIEmailGenerator } from '../../../components/ui/AIEmailGenerator.js';
 import { Button } from '../../../components/ui/Button.js';
@@ -228,7 +228,13 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
     }
   }, [loading]);
 
-  useEffect(() => {
+  // T3 (follow-up P01): Escape durante a abertura do drawer era engolido — o listener
+  // é registrado na montagem do drawer, e a abertura passa por uma navegação
+  // (setSearchParams) que pode ainda estar pendente aos 80 ms. useLayoutEffect registra
+  // o listener sincronamente após as mutações do DOM, antes do paint: o mais cedo que o
+  // React garante após a montagem. A segunda camada está no CrmBoard (listener do board
+  // com ref de abertura pendente), que cobre o caso em que o drawer nem montou ainda.
+  useLayoutEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };

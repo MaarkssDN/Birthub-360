@@ -55,7 +55,7 @@ export function SlackConnectionPanel() {
             <span className="text-2xl">💬</span>
           </div>
           <div>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">Slack</h3>
+            <h3 className="text-xl font-bold text-title-default">Slack</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
               Envia notificações/alertas para um canal do Slack via Incoming Webhook ou Bot Token.
             </p>

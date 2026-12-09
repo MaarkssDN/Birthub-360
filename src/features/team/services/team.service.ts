@@ -121,8 +121,20 @@ export async function createTeamMember(input: {
   const tempPassword = generateTempPassword();
   const passwordHash = await hashPassword(tempPassword);
 
+  // R-Q6-3 (causa raiz do 401 no sign-in com tempPassword): o sign-in por e-mail/senha do
+  // better-auth 1.7.14 (`node_modules/better-auth/dist/api/routes/sign-in.mjs`, `signInEmail`)
+  // localiza a conta de credencial com `account.providerId === 'credential' &&
+  // account.accountId === user.id` — o `accountId` TEM que ser o id do usuário, como o
+  // próprio sign-up do better-auth faz (`sign-up.mjs`: `accountId: createdUser.id`). Antes,
+  // aqui era `accountId: email`: a conta existia, o hash scrypt estava correto (round-trip
+  // offline comprovado), mas o `find` do sign-in nunca achava a conta e devolvia 401
+  // INVALID_EMAIL_OR_PASSWORD antes mesmo de verificar a senha. O id é gerado aqui, antes
+  // do create, para manter o `user.create` aninhado (User + Account) atômico.
+  const userId = crypto.randomUUID();
+
   const member = await prisma.user.create({
     data: {
+      id: userId,
       name,
       email,
       role: input.role,
@@ -144,7 +156,10 @@ export async function createTeamMember(input: {
       accounts: {
         create: {
           id: crypto.randomUUID(),
-          accountId: email,
+          // R-Q6-3: `accountId` DEVE ser o id do usuário (não o e-mail) — ver comentário em
+          // createTeamMember: com `accountId: email` o sign-in do better-auth não encontra a
+          // conta de credencial e retorna 401 antes de verificar a senha.
+          accountId: userId,
           providerId: 'credential',
           password: passwordHash,
         },
@@ -192,13 +207,20 @@ export async function resetTeamMemberPassword(
 
   const credentialAccount = await prisma.account.findFirst({
     where: { userId: targetUserId, providerId: 'credential' },
-    select: { id: true },
+    select: { id: true, accountId: true },
   });
 
   if (credentialAccount) {
     await prisma.account.update({
       where: { id: credentialAccount.id },
-      data: { password: passwordHash },
+      // R-Q6-3: repara contas criadas antes da correção com `accountId: email` (que nunca
+      // logavam — 401 no sign-in). Contas já corretas não são tocadas.
+      data: {
+        password: passwordHash,
+        ...(credentialAccount.accountId !== targetUserId
+          ? { accountId: targetUserId }
+          : {}),
+      },
     });
   } else {
     // Conta que só tinha login social (Google/Microsoft) até agora — ganha um método de

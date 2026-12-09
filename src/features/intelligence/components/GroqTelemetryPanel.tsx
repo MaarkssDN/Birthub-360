@@ -127,7 +127,7 @@ export function GroqTelemetryPanel() {
     return (
       <div className="p-8 text-center rounded-2xl border border-line bg-surface-2 space-y-4">
         <AlertCircle className="w-10 h-10 text-danger mx-auto" />
-        <h3 className="text-base font-bold text-ink">Erro ao carregar telemetria da Groq Cloud</h3>
+        <h3 className="text-base font-bold text-title-iris">Erro ao carregar telemetria da Groq Cloud</h3>
         <p className="text-xs text-ink-2 max-w-md mx-auto">{error}</p>
         <Button onClick={handleManualRefresh} variant="outline" size="sm">
           Tentar novamente
@@ -148,7 +148,7 @@ export function GroqTelemetryPanel() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-base font-bold text-ink">Groq Cloud Inference Engine</h2>
+              <h2 className="text-base font-bold text-title-iris">Groq Cloud Inference Engine</h2>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 LPU LPUs Ativas
@@ -339,7 +339,7 @@ export function GroqTelemetryPanel() {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Cpu className="w-4 h-4 text-brand" />
-            <h3 className="text-sm font-bold text-ink">Desempenho por Modelo na Groq Cloud</h3>
+            <h3 className="text-sm font-bold text-title-iris">Desempenho por Modelo na Groq Cloud</h3>
           </div>
           <span className="text-xs text-ink-2">
             Comparativo de TTFT, volume e custo por arquitetura
@@ -394,7 +394,7 @@ export function GroqTelemetryPanel() {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 text-brand" />
-            <h3 className="text-sm font-bold text-ink">
+            <h3 className="text-sm font-bold text-title-iris">
               Histórico de Chamadas Recentes (Live Stream)
             </h3>
           </div>

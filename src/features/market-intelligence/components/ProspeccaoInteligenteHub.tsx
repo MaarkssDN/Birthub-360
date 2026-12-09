@@ -11,6 +11,9 @@ import {
   Building2,
 } from 'lucide-react';
 import { CommandCenterHeader } from '../../../components/ui/CommandCenterHeader.js';
+import { DiscoveryTrail } from './DiscoveryTrail.js';
+// Títulos teal P02 (escopo .p02-surface) — ver p02-titles.css (cascata [data-page-accent])
+import './p02-titles.css';
 import {
   Card,
   CardHeader,
@@ -157,7 +160,7 @@ export function ProspeccaoInteligenteHub() {
     !loading && !error && providers !== null && providers.length > 0 && !anyProviderReady;
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
+    <div className="p02-surface flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
       <CommandCenterHeader
         title="Prospecção Inteligente"
         icon={Search}
@@ -174,30 +177,13 @@ export function ProspeccaoInteligenteHub() {
       />
       <div className="flex-1 p-6 space-y-6 overflow-y-auto">
         <div className="mb-4">
-          <h2 className="text-xl font-bold">Motor de Descoberta de Decisores</h2>
+          <h2 className="text-xl font-bold text-title-teal">Motor de Descoberta de Decisores</h2>
           <p className="text-sm text-[var(--ink-2)]">
             Contatos e empresas do tenant + estado real dos provedores — sem listas ou KPIs
             inventados.
           </p>
-          <div className="mt-3 flex flex-wrap gap-2 text-xs">
-            <Link
-              to="/app/market-intelligence/hub"
-              className="rounded-full border border-[var(--line)] px-3 py-1.5 text-[var(--ink-2)] hover:text-[var(--ink)]"
-            >
-              Radar MI
-            </Link>
-            <Link
-              to="/app/market-intelligence"
-              className="rounded-full border border-[var(--line)] px-3 py-1.5 text-[var(--ink-2)] hover:text-[var(--ink)]"
-            >
-              LDR
-            </Link>
-            <Link
-              to="/app/prospect"
-              className="rounded-full border border-[var(--line)] px-3 py-1.5 text-[var(--ink-2)] hover:text-[var(--ink)]"
-            >
-              Hub de Prospecção
-            </Link>
+          <div className="mt-4">
+            <DiscoveryTrail current="inteligente" />
           </div>
         </div>
 

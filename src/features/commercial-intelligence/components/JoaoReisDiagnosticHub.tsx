@@ -1,3 +1,5 @@
+// Títulos iris/violet/gold/teal P06 (escopo .p06-surface) — ver p06-titles.css (cascata [data-page-accent])
+import '../../intelligence/components/p06-titles.css';
 import type React from 'react';
 import { DailyPlanHub } from './DailyPlanHub.js';
 
@@ -215,13 +217,13 @@ Pilar: Commercial Intelligence & Prospecção Ativa
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="p06-surface space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-black text-ink flex items-center gap-2">
+          <h2 className="text-xl font-black text-title-teal flex items-center gap-2">
             Central de Diagnóstico &amp; Treinamento SDR — João Reis
           </h2>
-          <p className="text-xs text-ink-2">
+          <p className="text-xs text-subtitle-teal">
             Base oficial de inteligência operacional, histórico Bitrix24 e rotina guiada de alta
             performance.
           </p>
@@ -274,6 +276,7 @@ Pilar: Commercial Intelligence & Prospecção Ativa
       </div>
 
       {/* Conteúdo por Aba */}
+      <div key={activeTab} className="bh-module-panel-enter">
       {activeTab === 'daily' && (
         <DailyTab
           todayActivitiesCount={todayActivitiesCount}
@@ -354,6 +357,8 @@ Pilar: Commercial Intelligence & Prospecção Ativa
       {activeTab === 'emcadencia' && <EmCadenciaTab />}
 
       {activeTab === 'diagnostico' && <DiagnosticBottlenecksTab />}
+
+      </div>
 
       {/* Modal de Detalhes / Drill-Down */}
       <Dialog

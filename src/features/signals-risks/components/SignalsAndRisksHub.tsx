@@ -1,3 +1,5 @@
+// Títulos iris/violet/gold/teal P06 (escopo .p06-surface) — ver p06-titles.css (cascata [data-page-accent])
+import '../../intelligence/components/p06-titles.css';
 import { Radio, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -75,7 +77,7 @@ export function SignalsAndRisksHub({ initialView }: SignalsAndRisksHubProps) {
   }, [loadData]);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-transparent">
+    <div className="p06-surface flex-1 overflow-y-auto bg-transparent">
       <div className="bh-page bh-page-stack">
         {/* Cabeçalho Oficial */}
         <PageTitleCard
@@ -127,16 +129,18 @@ export function SignalsAndRisksHub({ initialView }: SignalsAndRisksHubProps) {
         </div>
 
         {/* Conteúdo da Aba Ativa */}
-        {activeView === 'radar' ? (
-          <SignalsRadarTab coverage={coverage} loading={loading} />
-        ) : (
-          <DealRisksTab
-            healthScore={healthScore}
-            overviewAlerts={overviewAlerts}
-            notifications={notifications}
-            onRefresh={loadData}
-          />
-        )}
+        <div key={activeView} className="bh-module-panel-enter">
+          {activeView === 'radar' ? (
+            <SignalsRadarTab coverage={coverage} loading={loading} />
+          ) : (
+            <DealRisksTab
+              healthScore={healthScore}
+              overviewAlerts={overviewAlerts}
+              notifications={notifications}
+              onRefresh={loadData}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

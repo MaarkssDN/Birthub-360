@@ -11,13 +11,8 @@ import {
   Search,
 } from 'lucide-react';
 import { CommandCenterHeader } from '../../../components/ui/CommandCenterHeader.js';
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardDescription,
-} from '../../../components/ui/Card.js';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import './p03-titles.css';
 import { KpiCard } from '../../../components/ui/KpiCard.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Badge } from '../../../components/ui/Badge.js';
@@ -48,7 +43,7 @@ export function PlaybooksHub() {
   });
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
+    <div className="p03-surface flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
       <CommandCenterHeader
         title="Playbooks Comerciais"
         icon={BookOpen}
@@ -69,7 +64,7 @@ export function PlaybooksHub() {
       <div className="flex-1 p-6 space-y-6 overflow-y-auto">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold">Diretório de Playbooks</h2>
+            <h2 className="text-xl font-bold text-title-violet">Diretório de Playbooks</h2>
             <p className="text-sm text-[var(--ink-2)]">
               Padronização de abordagens, réguas operacionais e critérios de avanço por papel
               comercial.
@@ -134,6 +129,7 @@ export function PlaybooksHub() {
               <button
                 key={cat}
                 type="button"
+                aria-pressed={selectedCategory === cat}
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   selectedCategory === cat
@@ -147,11 +143,11 @@ export function PlaybooksHub() {
           </div>
         </div>
 
-        {/* Lista de Playbooks */}
+        {/* Lista de Playbooks — ledger de linhas (uma por playbook) */}
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-pulse">
-            <div className="h-48 bg-[var(--surface-2)] rounded-xl" />
-            <div className="h-48 bg-[var(--surface-2)] rounded-xl" />
+          <div className="flex flex-col gap-4 animate-pulse">
+            <div className="h-24 bg-[var(--surface-2)] rounded-xl" />
+            <div className="h-24 bg-[var(--surface-2)] rounded-xl" />
           </div>
         ) : error ? null : filteredPlaybooks.length === 0 ? (
           <OrchestrationEmptyState
@@ -165,46 +161,28 @@ export function PlaybooksHub() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
             {filteredPlaybooks.map((pb) => (
-              <Card
+              <li
                 key={pb.id}
-                className="flex flex-col justify-between hover:border-[var(--nav-c-blue)]/50 transition-all"
+                className="flex flex-col gap-3 p-4 sm:p-5 sm:flex-row sm:items-start sm:justify-between"
               >
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2 mb-2">
-                        <Badge
-                          variant="default"
-                          className="bg-[var(--nav-c-blue)]/10 text-[var(--nav-c-blue)]"
-                        >
-                          {pb.category}
-                        </Badge>
-                        <Badge variant="outline" className="text-xs">
-                          Público: {pb.targetRole}
-                        </Badge>
-                        <DemoBadge show={isTemplate} />
-                      </div>
-                      <CardTitle className="text-lg">{pb.title}</CardTitle>
-                    </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 mb-2">
                     <Badge
                       variant="default"
-                      className={
-                        pb.status === 'Ativo'
-                          ? 'bg-[var(--nav-c-green)]/10 text-[var(--nav-c-green)]'
-                          : 'bg-[var(--nav-c-gold)]/10 text-[var(--nav-c-gold)]'
-                      }
+                      className="bg-[var(--nav-c-blue)]/10 text-[var(--nav-c-blue)]"
                     >
-                      {pb.status}
+                      {pb.category}
                     </Badge>
+                    <Badge variant="outline" className="text-xs">
+                      Público: {pb.targetRole}
+                    </Badge>
+                    <DemoBadge show={isTemplate} />
                   </div>
-                  <CardDescription className="text-sm mt-2 text-[var(--ink-2)]">
-                    {pb.description}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="border-t border-[var(--line)] pt-4 mt-2">
-                  <div className="flex items-center justify-between text-xs text-[var(--ink-3)] mb-4">
+                  <h3 className="text-lg font-bold text-title-violet">{pb.title}</h3>
+                  <p className="text-sm mt-1 text-[var(--ink-2)]">{pb.description}</p>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--ink-3)] mt-3">
                     <span className="flex items-center gap-1 font-medium text-[var(--ink)]">
                       <CheckCircle2 className="w-4 h-4 text-[var(--nav-c-green)]" />
                       {pb.stagesCount} Etapas Definidas
@@ -217,13 +195,20 @@ export function PlaybooksHub() {
                     </span>
                     <span>Atualizado: {pb.lastUpdated}</span>
                   </div>
+                </div>
+                <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+                  <Badge
+                    variant="default"
+                    className={
+                      pb.status === 'Ativo'
+                        ? 'bg-[var(--nav-c-green)]/10 text-[var(--nav-c-green)]'
+                        : 'bg-[var(--nav-c-gold)]/10 text-[var(--nav-c-gold)]'
+                    }
+                  >
+                    {pb.status}
+                  </Badge>
                   <div className="flex gap-2">
-                    <Button
-                      variant="default"
-                      size="sm"
-                      className="w-full"
-                      onClick={() => navigate('/app/roteiros')}
-                    >
+                    <Button variant="default" size="sm" onClick={() => navigate('/app/roteiros')}>
                       Abrir Roteiros & Checklists
                     </Button>
                     <Button
@@ -236,10 +221,10 @@ export function PlaybooksHub() {
                       <ArrowUpRight className="w-4 h-4" />
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>

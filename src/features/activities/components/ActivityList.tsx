@@ -1,4 +1,6 @@
 import { motion } from 'framer-motion';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import '../../sales-orchestration/components/p03-titles.css';
 import {
   Activity as ActivityIcon,
   AlertCircle,
@@ -335,14 +337,15 @@ export function ActivityList() {
     <motion.div
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
-      className="flex-1 overflow-y-auto bg-transparent p-6 md:p-8"
+      transition={{ duration: 0.24, ease: 'easeOut' }}
+      className="p03-surface flex-1 overflow-y-auto bg-transparent p-6 md:p-8"
     >
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-surface/75 backdrop-blur-xl p-6 rounded-3xl border border-brand/25">
           <div>
-            <h1 className="text-2xl font-black text-brand-ink dark:text-brand tracking-tight">
-              📅 Agenda & Tarefas
+            <h1 className="text-2xl font-black text-title-violet tracking-tight">
+              Agenda & Tarefas
             </h1>
             <p className="text-xs text-ink-2 mt-0.5 font-medium">
               {loading
@@ -467,6 +470,7 @@ export function ActivityList() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
+            transition={{ duration: 0.24, ease: 'easeOut' }}
             className="flex flex-col items-center justify-center py-24 space-y-4 text-ink-2"
           >
             <div className="w-20 h-20 rounded-full bg-surface-2 flex items-center justify-center">
@@ -515,7 +519,7 @@ export function ActivityList() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.03 }}
-                  className={`bg-surface backdrop-blur-2xl rounded-[1.75rem] border border-line shadow-sm hover:shadow-md transition-colors duration-300 p-5 flex flex-col justify-between space-y-3 ${isDone ? 'opacity-60' : ''}`}
+                  className={`bg-surface backdrop-blur-2xl rounded-[1.75rem] border border-line shadow-sm hover:shadow-md transition-colors duration-[var(--dur-base,240ms)] p-5 flex flex-col justify-between space-y-3 ${isDone ? 'opacity-60' : ''}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <span
@@ -621,12 +625,15 @@ export function ActivityList() {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.24, ease: 'easeOut' }}
             className="bg-surface rounded-3xl shadow-2xl border border-line w-full max-w-lg p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-ink-2" />
-                <h3 className="text-base font-black text-ink">Modelos de Follow-up Comercial</h3>
+                <h3 className="text-base font-black text-title-violet">
+                  Modelos de Follow-up Comercial
+                </h3>
               </div>
               <button
                 type="button"
@@ -676,10 +683,11 @@ export function ActivityList() {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.24, ease: 'easeOut' }}
             className="bg-surface rounded-[2.5rem] shadow-2xl border border-line w-full max-w-lg p-8 space-y-5"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-black text-ink">Nova Atividade</h3>
+              <h3 className="text-lg font-black text-title-violet">Nova Atividade</h3>
               <button
                 type="button"
                 onClick={() => {

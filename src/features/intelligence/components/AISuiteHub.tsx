@@ -506,7 +506,7 @@ export function AISuiteHub() {
             </span>
             <span className="text-xs text-ink-3">20 Motores de IA Ativos</span>
           </div>
-          <h1 className="font-display text-2xl font-bold text-ink tracking-tight mt-1.5">
+          <h1 className="font-display text-2xl font-bold text-title-iris tracking-tight mt-1.5">
             Central de Inteligência Artificial — Suíte Completa
           </h1>
           <p className="text-sm text-ink-2 mt-0.5">
@@ -590,7 +590,7 @@ export function AISuiteHub() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-ink truncate group-hover:text-brand transition-colors">
+                      <h3 className="text-sm font-semibold text-title-iris truncate group-hover:text-brand transition-colors">
                         <span className="text-xs font-mono text-ink-3 mr-1.5">#{cap.id}</span>
                         {cap.title}
                       </h3>
@@ -641,7 +641,7 @@ export function AISuiteHub() {
                     <span className="text-xs font-mono font-bold text-ink-3">
                       Motor #{selectedCap.id}
                     </span>
-                    <CardTitle className="text-base font-bold text-ink group-hover/console:text-brand transition-colors">
+                    <CardTitle className="text-base font-bold text-title-iris group-hover/console:text-brand transition-colors">
                       {selectedCap.title}
                     </CardTitle>
                   </div>

@@ -419,8 +419,8 @@ export const MODULE_THEMES: Record<string, ModuleTheme> = {
   m09: {
     id: 'm09',
     code: 'M09',
-    name: 'Admin & Operations',
-    shortName: 'Admin & Operations',
+    name: 'Administração e Operações',
+    shortName: 'Administração e Operações',
     tagline: 'Equipe, acessos, consumo e configurações',
     description:
       'Gestão de usuários, permissões de módulos, consumo de IA, auditoria e ajustes do sistema.',
@@ -558,3 +558,24 @@ export const MODULE_THEMES: Record<string, ModuleTheme> = {
 export function getModuleTheme(id: string): ModuleTheme {
   return MODULE_THEMES[id] ?? MODULE_THEMES.p01;
 }
+/**
+ * Cor de texto AA sobre tinta do primário — R-01 (2026-12-08).
+ *
+ * O primário neon como texto reprova AA no claro (P01 1,65:1, P06 3,68:1
+ * medidos em navegador): no claro usa a variante escura do tema; no
+ * escuro usa o próprio primário (passa sobre o card escuro).
+ *
+ * A variante escura NÃO é duplicada como literal: é o hex já canônico
+ * em `light.badgeText` (classe Tailwind `text-[#...]`), extraído aqui
+ * porque o estilo inline precisa do hex. Duplicar o literal violaria o
+ * ratchet de design-tokens (`scripts/verify-design-tokens.mjs`), que
+ * proíbe hex novos fora de `src/styles`. Todos os 11 `badgeText` claros
+ * são `text-[#RRGGBB]` por construção; o fallback encadeia `accent` e,
+ * em último caso, o primário.
+ */
+export function getModuleTextColor(theme: ModuleTheme, isDark: boolean): string {
+  if (isDark) return theme.primaryColor;
+  const from = (cls: string): string | undefined => /#[0-9a-fA-F]{6}/.exec(cls)?.[0];
+  return from(theme.light.badgeText) ?? from(theme.light.accent) ?? theme.primaryColor;
+}
+

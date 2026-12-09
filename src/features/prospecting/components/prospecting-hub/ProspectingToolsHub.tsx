@@ -138,7 +138,7 @@ export function ProspectingToolsHub() {
           <div className="text-[11px] font-bold uppercase tracking-wider text-[#D97706] dark:text-[#FFC107]">
             Fontes & Conectores
           </div>
-          <h2 className="font-display text-2xl font-bold text-ink tracking-tight mt-0.5">
+          <h2 className="font-display text-2xl font-bold text-title-teal tracking-tight mt-0.5">
             Ferramentas de Prospecção
           </h2>
           <p className="text-sm text-ink-2 mt-1 max-w-2xl">
@@ -170,13 +170,13 @@ export function ProspectingToolsHub() {
               >
                 <div
                   data-accent="blue"
-                  className="bh-platform-card h-full relative overflow-hidden rounded-2xl p-5 flex flex-col justify-between bg-surface border border-line hover:border-line-strong hover:shadow-lg transition-all duration-300"
+                  className="bh-platform-card h-full relative overflow-hidden rounded-2xl p-5 flex flex-col justify-between bg-surface border border-line hover:border-line-strong hover:shadow-lg transition-[border-color,box-shadow] duration-[var(--dur-base,240ms)]"
                 >
                   <div>
                     {/* Header: Icon + Category + Badge */}
                     <div className="flex items-start justify-between gap-2 mb-3">
                       <div
-                        className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110 shadow-sm ${tool.iconBg} ${tool.iconColor}`}
+                        className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-[var(--dur-base,240ms)] group-hover:scale-110 shadow-sm ${tool.iconBg} ${tool.iconColor}`}
                       >
                         <Icon size={18} strokeWidth={2} />
                       </div>
@@ -200,7 +200,7 @@ export function ProspectingToolsHub() {
 
                     {/* Title */}
                     <h3
-                      className={`font-display text-base font-bold text-ink ${tool.textHover} transition-colors tracking-tight`}
+                      className={`font-display text-base font-bold text-title-teal ${tool.textHover} transition-colors tracking-tight`}
                     >
                       {tool.label}
                     </h3>
@@ -216,7 +216,7 @@ export function ProspectingToolsHub() {
                     className={`mt-4 pt-3.5 border-t border-line flex items-center justify-between text-xs font-semibold text-ink-2 ${tool.textHover} transition-colors`}
                   >
                     <span>Acessar ferramenta</span>
-                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-[var(--dur-base,240ms)] group-hover:translate-x-1" />
                   </div>
                 </div>
               </motion.button>

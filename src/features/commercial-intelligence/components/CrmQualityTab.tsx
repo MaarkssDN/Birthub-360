@@ -35,7 +35,7 @@ function DataReadinessCard({ data }: { data: DataReadinessScore }) {
   return (
     <Card padding="sm">
       <div className="flex items-center justify-between mb-1">
-        <h3 className="text-sm font-bold text-ink">Confiabilidade dos Dados</h3>
+        <h3 className="text-sm font-bold text-title-violet">Confiabilidade dos Dados</h3>
         <span
           className={`text-lg font-black [font-variant-numeric:tabular-nums] ${data.classification === 'saudavel' ? 'text-success-active dark:text-success' : data.classification === 'critico' ? 'text-critical' : data.classification === 'atencao' ? 'text-warning-active dark:text-warning' : 'text-ink'}`}
         >
@@ -100,7 +100,7 @@ function BitrixSyncCard({ data }: { data: CrmQualityIndex['bitrixSync'] }) {
 
   return (
     <Card padding="sm">
-      <h3 className="text-sm font-bold text-ink mb-3">
+      <h3 className="text-sm font-bold text-title-violet mb-3">
         Sincronização com Bitrix24 ({data.totalOpen} negócio(s) abertos)
       </h3>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
@@ -243,7 +243,7 @@ export function CrmQualityTab({ filter }: { filter: CommercialFilter }) {
           </div>
 
           <Card padding="sm">
-            <h3 className="text-sm font-bold text-ink mb-3">
+            <h3 className="text-sm font-bold text-title-violet mb-3">
               Completude por campo ({data.evaluatedCount} negócio(s) abertos avaliados)
             </h3>
             <div className="space-y-2">
@@ -272,7 +272,7 @@ export function CrmQualityTab({ filter }: { filter: CommercialFilter }) {
         <Card padding="sm">
           <div className="flex items-center gap-2 mb-1">
             <Zap className="w-4 h-4 text-brand" />
-            <h3 className="text-sm font-bold text-ink">Integração automática com o Bitrix24</h3>
+            <h3 className="text-sm font-bold text-title-violet">Integração automática com o Bitrix24</h3>
           </div>
           <p className="text-xs text-ink-2 mb-1">
             Defina uma regra por pipeline/etapa/vendedor uma única vez — o Atlas verifica a cada 15
@@ -293,7 +293,7 @@ export function CrmQualityTab({ filter }: { filter: CommercialFilter }) {
             ) : (
               <Link2 className="w-4 h-4 text-success-active dark:text-success" />
             )}
-            <h3 className="text-sm font-bold text-ink">Buscar e importar manualmente</h3>
+            <h3 className="text-sm font-bold text-title-violet">Buscar e importar manualmente</h3>
           </div>
           <p className="text-xs text-ink-2 mb-1">
             Para trazer algo pontual sem esperar o próximo ciclo automático, ou negócios fora do

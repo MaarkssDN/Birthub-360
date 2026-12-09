@@ -1,0 +1,70 @@
+/* Títulos P06 — Inteligência Artificial (iris/violet/gold/teal).
+ *
+ * POR QUE ESTE ARQUIVO EXISTE (cascata): `src/styles/official-identity.css`
+ * tem a regra não-layered `[data-page-accent] :is(h1..h6) { color:
+ * var(--title-color-default) }` (especificidade 0,1,1), que vence qualquer
+ * utilitário Tailwind (`@layer utilities`) — camada vence especificidade
+ * quando a regra concorrente não tem layer. É o mesmo motivo do carve-out
+ * `text-cyan-300` da jornada P01 (JORNADA-FASE1.md §2). Este arquivo NÃO
+ * toca `official-identity.css` (dono: Agente 33) — ele reafirma os tokens
+ * canônicos com especificidade (0,2,1), maior que a regra geral, e escopado
+ * a `.p06-surface` (raiz dos destinos P06), sem efeito fora do módulo.
+ * Handoff p06-p07-para-33 pede os carve-outs globais; quando existirem,
+ * este arquivo vira redundante (inofensivo) e pode ser removido.
+ *
+ * Acentos P06 (registry: iris; destinos: iris/violet/gold/teal):
+ * - iris: Hub de IA, Copiloto IA (+ ferramentas do hub)
+ * - violet: Comercial Inteligente
+ * - gold: Sinais & Riscos
+ * - teal: Base de Conhecimento, Diagnóstico SDR
+ * Tokens: --title-color-* e --subtitle-color-* (claro/escuro), pares AA
+ * medidos na fundação (IMPLEMENTACAO-FUNDACAO.md §3.1). `text-title-default`
+ * NÃO precisa de regra: é o que a regra geral já força.
+ */
+
+.p06-surface :is(h1, h2, h3, h4, h5, h6).text-title-iris {
+  color: var(--title-color-iris);
+}
+
+.p06-surface :is(h1, h2, h3, h4, h5, h6).text-title-violet {
+  color: var(--title-color-violet);
+}
+
+.p06-surface :is(h1, h2, h3, h4, h5, h6).text-title-gold {
+  color: var(--title-color-gold);
+}
+
+.p06-surface :is(h1, h2, h3, h4, h5, h6).text-title-teal {
+  color: var(--title-color-teal);
+}
+
+/* Dentro de .bh-platform-card (ex.: Card/CardTitle) a regra de
+ * official-identity.css é (0,2,1) — empate com as regras acima; estas
+ * (0,3,1) vencem sem depender da ordem. */
+.p06-surface .bh-platform-card :is(h1, h2, h3, h4, h5, h6).text-title-iris {
+  color: var(--title-color-iris);
+}
+
+.p06-surface .bh-platform-card :is(h1, h2, h3, h4, h5, h6).text-title-violet {
+  color: var(--title-color-violet);
+}
+
+.p06-surface .bh-platform-card :is(h1, h2, h3, h4, h5, h6).text-title-gold {
+  color: var(--title-color-gold);
+}
+
+.p06-surface .bh-platform-card :is(h1, h2, h3, h4, h5, h6).text-title-teal {
+  color: var(--title-color-teal);
+}
+
+.p06-surface :is(h1, h2, h3, h4, h5, h6).text-subtitle-iris {
+  color: var(--subtitle-color-iris);
+}
+
+.p06-surface :is(h1, h2, h3, h4, h5, h6).text-subtitle-violet {
+  color: var(--subtitle-color-violet);
+}
+
+.p06-surface :is(h1, h2, h3, h4, h5, h6).text-subtitle-teal {
+  color: var(--subtitle-color-teal);
+}

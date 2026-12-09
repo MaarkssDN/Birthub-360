@@ -12,10 +12,12 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Badge } from '../../../components/ui/Badge.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
+import { EASE_OUT_EXPO, MOTION_DURATION } from '../../../lib/motion.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import { toast } from '../../../lib/toast.js';
 import { cn } from '../../../lib/utils.js';
@@ -56,6 +58,7 @@ const SAMPLE_OBJECTIONS = [
 ];
 
 export function WarRoomArenaView() {
+  const reduceMotion = useReducedMotion();
   const fieldId = useId();
   const { currentUser } = useAuth();
   const userName = currentUser?.name || 'Consultor Comercial';
@@ -253,7 +256,14 @@ export function WarRoomArenaView() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    // Entrada da vista: só transform/opacity, 240 ms (token --dur-base),
+    // sem animação com prefers-reduced-motion.
+    <motion.div
+      className="space-y-6 max-w-7xl mx-auto"
+      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT_EXPO }}
+    >
       {/* ── HEADER DA ARENA DE WAR ROOM ───────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-red-950/40 via-surface-elevated to-surface border border-red-500/30 shadow-xl backdrop-blur-xl">
         <div>
@@ -268,7 +278,7 @@ export function WarRoomArenaView() {
               Treinamento & Duelos de Objeção (modo treino local)
             </span>
           </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-ink tracking-tight mt-1 flex items-center gap-2">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-title-default tracking-tight mt-1 flex items-center gap-2">
             Arena Interativa de War Room
             <Flame className="h-6 w-6 text-orange-500 animate-pulse" />
           </h1>
@@ -326,7 +336,7 @@ export function WarRoomArenaView() {
                   1v1 Express
                 </Badge>
               </div>
-              <h3 className="font-display font-bold text-lg text-ink mt-3">Duelo de Objeções</h3>
+              <h3 className="font-display font-bold text-lg text-title-default mt-3">Duelo de Objeções</h3>
               <p className="text-xs text-ink-2 mt-1 leading-relaxed">
                 Rounds cronometrados de 45 segundos contra cenários de objeção de treino.
               </p>
@@ -348,7 +358,7 @@ export function WarRoomArenaView() {
                   <Users className="h-6 w-6" />
                 </span>
               </div>
-              <h3 className="font-display font-bold text-lg text-ink mt-3">Desafio de Equipe</h3>
+              <h3 className="font-display font-bold text-lg text-title-default mt-3">Desafio de Equipe</h3>
               <p className="text-xs text-ink-2 mt-1 leading-relaxed">
                 Modo multiplayer planejado — ainda não disponível. Hoje apenas o duelo 1v1 está
                 operacional.
@@ -367,7 +377,7 @@ export function WarRoomArenaView() {
                   <Crown className="h-6 w-6" />
                 </span>
               </div>
-              <h3 className="font-display font-bold text-lg text-ink mt-3">Torneio Sazonal</h3>
+              <h3 className="font-display font-bold text-lg text-title-default mt-3">Torneio Sazonal</h3>
               <p className="text-xs text-ink-2 mt-1 leading-relaxed">
                 Modo torneio planejado — ainda não disponível. Não há chaveamento nem troféu
                 persistido no perfil.
@@ -378,7 +388,7 @@ export function WarRoomArenaView() {
           {/* Botão de Entrar na Arena */}
           <div className="p-6 rounded-2xl border border-line/70 bg-surface-elevated/60 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="space-y-1">
-              <h4 className="font-display font-bold text-ink text-base">
+              <h4 className="font-display font-bold text-title-default text-base">
                 Pronto para combater as objeções mais duras?
               </h4>
               <p className="text-xs text-ink-2">
@@ -511,7 +521,7 @@ export function WarRoomArenaView() {
                         ✓
                       </span>
                       <div>
-                        <h4 className="font-display font-bold text-base text-ink">
+                        <h4 className="font-display font-bold text-base text-title-default">
                           Nota do Round: {evaluation.compositeScore}/100
                         </h4>
                         <span className="text-xs text-ink-2">
@@ -574,7 +584,7 @@ export function WarRoomArenaView() {
           {/* Coluna Direita: Placar & Informações dos Concorrentes */}
           <div className="space-y-4">
             <Card className="p-5 border-line/70 bg-surface-elevated/80 shadow-md">
-              <h3 className="font-display font-bold text-sm text-ink pb-3 border-b border-line/60 flex items-center gap-2">
+              <h3 className="font-display font-bold text-sm text-title-default pb-3 border-b border-line/60 flex items-center gap-2">
                 <Users className="h-4 w-4 text-brand" /> Participantes do Duelo
               </h3>
 
@@ -618,7 +628,7 @@ export function WarRoomArenaView() {
               {/* Histórico de Rounds Concluídos */}
               {duelHistory.length > 0 && (
                 <div className="mt-5 pt-4 border-t border-line/60">
-                  <h4 className="text-xs font-bold text-ink mb-2">Rounds Deste Duelo</h4>
+                  <h4 className="text-xs font-bold text-title-default mb-2">Rounds Deste Duelo</h4>
                   <div className="space-y-2">
                     {duelHistory.map((r, i) => (
                       <div
@@ -642,11 +652,25 @@ export function WarRoomArenaView() {
         <Card className="p-8 border-brand/50 bg-gradient-to-b from-brand/10 to-surface-elevated text-center space-y-4 max-w-2xl mx-auto shadow-2xl">
           <div className="flex justify-center">
             <span className="p-4 rounded-full bg-amber-500/20 text-amber-500 ring-8 ring-amber-500/10">
-              <Trophy className="h-10 w-10 animate-bounce" />
+              {/*
+                Entrada única do troféu (R-Q6-7): substitui a classe de bounce
+                do Tailwind, sinalizada como `bounce-easing` (advisory) pelo
+                Impeccable. Mesma linguagem de motion do arquivo (framer-motion
+                + EASE_OUT_EXPO + guard de prefers-reduced-motion): chegada
+                autoral delimitada, sem loop infinito nem curva de bounce.
+              */}
+              <motion.span
+                className="flex"
+                initial={reduceMotion ? false : { opacity: 0, scale: 0.6 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: MOTION_DURATION.deliberate, ease: EASE_OUT_EXPO }}
+              >
+                <Trophy className="h-10 w-10" />
+              </motion.span>
             </span>
           </div>
 
-          <h2 className="font-display font-extrabold text-2xl text-ink">
+          <h2 className="font-display font-extrabold text-2xl text-title-default">
             Duelo Concluído com Sucesso!
           </h2>
           <p className="text-sm text-ink-2 max-w-md mx-auto">
@@ -672,6 +696,6 @@ export function WarRoomArenaView() {
           </div>
         </Card>
       )}
-    </div>
+    </motion.div>
   );
 }

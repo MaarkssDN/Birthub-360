@@ -37,7 +37,7 @@ export function EmCadenciaTab() {
       </div>
 
       <div className="space-y-4 rounded-card-lg border border-line bg-surface p-6 shadow-card">
-        <h3 className="text-sm font-black text-ink">
+        <h3 className="text-sm font-black text-title-teal">
           Estoque de Leads em &quot;Em Cadência&quot; ({DIAGNOSTIC_DATA.emCadencia.resumo.total}{' '}
           Leads)
         </h3>

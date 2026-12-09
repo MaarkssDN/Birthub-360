@@ -240,7 +240,7 @@ export function DecisionMakerSearch({
       className={`mt-4 p-4 border rounded-2xl ${light ? 'border-indigo-400/40 bg-surface-2 text-ink' : 'border-indigo-500/20 bg-indigo-500/5'}`}
     >
       <div className="flex items-center justify-between mb-4">
-        <h4 className="font-bold text-sm text-indigo-300 flex items-center gap-2">
+        <h4 className="font-bold text-sm text-title-teal flex items-center gap-2">
           <Users size={16} /> Pesquisa de Decisores (Apollo)
         </h4>
         <button
@@ -278,7 +278,7 @@ export function DecisionMakerSearch({
       </div>
 
       <div className="mb-4 rounded-xl border border-line bg-surface-2 p-3">
-        <h5 className="text-[10px] tracking-wider font-bold uppercase text-indigo-300 mb-2 flex items-center gap-1.5">
+        <h5 className="text-[10px] tracking-wider font-bold uppercase text-title-teal mb-2 flex items-center gap-1.5">
           <Building2 size={13} /> Dados disponíveis da empresa
         </h5>
         <p className="font-bold text-sm text-ink mb-2">{companyName}</p>
@@ -540,7 +540,7 @@ export function DecisionMakerSearch({
 
       {results && (
         <div className="mt-4 border-t border-indigo-100 pt-4">
-          <h5 className="text-[10px] tracking-wider font-bold uppercase text-ink-2 mb-3">
+          <h5 className="text-[10px] tracking-wider font-bold uppercase text-title-teal mb-3">
             Resultados ({results.length})
           </h5>
           {selectedDecisionMaker && selectedLinkedIn && (
@@ -550,7 +550,9 @@ export function DecisionMakerSearch({
                   <p className="text-[9px] uppercase tracking-wider font-bold text-indigo-300 mb-1">
                     Perfil consolidado dentro da ferramenta
                   </p>
-                  <h6 className="font-black text-lg text-ink">{selectedDecisionMaker.name}</h6>
+                  <h6 className="font-black text-lg text-title-teal">
+                    {selectedDecisionMaker.name}
+                  </h6>
                   <p className="text-xs text-ink-2">
                     {selectedDecisionMaker.title || 'Cargo não encontrado'} · {companyName}
                   </p>

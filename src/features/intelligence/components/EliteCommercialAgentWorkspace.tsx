@@ -1,3 +1,5 @@
+// Títulos iris/violet/gold/teal P06 (escopo .p06-surface) — ver p06-titles.css (cascata [data-page-accent])
+import './p06-titles.css';
 import type React from 'react';
 import { useState, useEffect, useCallback } from 'react';
 import { SoundFX } from '../../../lib/soundEffects.js';
@@ -176,7 +178,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
   const { metrics, nextBestAction } = overview;
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 space-y-6 text-[var(--color-text-primary)]">
+    <div className="p06-surface w-full max-w-7xl mx-auto p-4 sm:p-6 space-y-6 text-[var(--color-text-primary)]">
       {/* Barra de Navegação de Modos */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[var(--color-border-subtle)] pb-4">
         <div>
@@ -184,7 +186,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
             <span className="p-1.5 rounded-lg bg-[color-mix(in_srgb,var(--color-heading-success)_10%,var(--color-surface))] text-[var(--color-heading-success)] border border-[var(--color-heading-success)]">
               <Sparkles className="w-5 h-5" />
             </span>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-title-iris">
               Copiloto Comercial de Elite
             </h1>
             <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-[color-mix(in_srgb,var(--color-heading-success)_10%,var(--color-surface))] text-[var(--color-heading-success)] border border-[var(--color-heading-success)]">
@@ -378,7 +380,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
                     O Que Fazer Agora • Prioridade Máxima
                   </span>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-heading-cyan)] mt-1">
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-title-iris mt-1">
                   {nextBestAction.accountName}
                 </h2>
                 <p className="text-sm text-[var(--color-text-secondary)] mt-0.5">
@@ -425,7 +427,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
                       {nextBestAction.windowRecommendation}
                     </span>
                   </div>
-                  <h3 className="text-xl font-bold text-[var(--color-heading-cyan)] mt-2 flex items-center gap-2">
+                  <h3 className="text-xl font-bold text-title-iris mt-2 flex items-center gap-2">
                     {nextBestAction.title}
                   </h3>
                   <div className="mt-3 space-y-1.5">
@@ -477,7 +479,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
               {/* Botões de Ação de 1 Clique */}
               <div className="flex flex-col justify-between gap-4 p-5 rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-heading-cyan)]">
                 <div>
-                  <h4 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h4 className="text-sm font-semibold text-title-default">
                     Execução Direta
                   </h4>
                   <p className="text-sm text-[var(--color-text-secondary)] mt-1">
@@ -566,7 +568,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
 
           {/* LISTA DE CONTAS & MISSÕES RECENTES */}
           <div className="bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] rounded-[var(--radius-card)] p-6">
-            <h3 className="text-base font-bold text-[var(--color-heading-cyan)] mb-4 flex items-center gap-2">
+            <h3 className="text-base font-bold text-title-iris mb-4 flex items-center gap-2">
               <Layers className="w-4 h-4 text-[var(--color-text-secondary)]" /> Outras Contas
               Priorizadas na Fila
             </h3>
@@ -581,7 +583,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
                       {mission.opportunityScore}
                     </div>
                     <div>
-                      <h4 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                      <h4 className="text-sm font-semibold text-title-default">
                         {mission.accountName}
                       </h4>
                       <p className="text-sm text-[var(--color-text-muted)]">
@@ -612,7 +614,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
                 <span className="text-xs font-semibold text-[var(--color-heading-success)] uppercase tracking-wider">
                   Agent Center • Grafo de Execução da Malha
                 </span>
-                <h2 className="text-xl sm:text-2xl font-bold text-[var(--color-heading-cyan)] mt-1">
+                <h2 className="text-xl sm:text-2xl font-bold text-title-iris mt-1">
                   {trace.title}
                 </h2>
               </div>
@@ -752,7 +754,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
             <span className="text-xs font-semibold text-[var(--color-heading-success)] uppercase tracking-wider">
               Arquitetura de Racionalização
             </span>
-            <h2 className="text-xl sm:text-2xl font-bold text-[var(--color-heading-cyan)] mt-1">
+            <h2 className="text-xl sm:text-2xl font-bold text-title-iris mt-1">
               Catálogo de 392 Agentes ➔ 4 Camadas Funcionais
             </h2>
             <p className="text-sm text-[var(--color-text-secondary)] mt-1">

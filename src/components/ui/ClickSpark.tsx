@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import React, { useEffect, useState } from 'react';
 
 interface Spark {
@@ -7,10 +7,16 @@ interface Spark {
   y: number;
 }
 
+// Com prefers-reduced-motion: reduce, nenhum anel é disparado (ver handoff
+// 05→35, A2): o listener global de clique nem é registrado e nada é renderizado.
+// Com no-preference o comportamento é idêntico ao anterior.
 export const ClickSpark: React.FC = () => {
   const [sparks, setSparks] = useState<Spark[]>([]);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
+    if (reduceMotion) return;
+
     const handleClick = (e: MouseEvent) => {
       const newSpark = { id: Date.now(), x: e.clientX, y: e.clientY };
       setSparks((prev) => [...prev, newSpark]);
@@ -22,7 +28,9 @@ export const ClickSpark: React.FC = () => {
 
     window.addEventListener('click', handleClick);
     return () => window.removeEventListener('click', handleClick);
-  }, []);
+  }, [reduceMotion]);
+
+  if (reduceMotion) return null;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[9999] overflow-hidden">

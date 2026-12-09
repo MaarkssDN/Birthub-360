@@ -18,6 +18,8 @@ import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { api } from '../../../lib/api.js';
 import { toast } from '../../../lib/toast.js';
+// Títulos âmbar M09 (escopo .m09-surface) — ver settings/components/m09-titles.css.
+import '../../settings/components/m09-titles.css';
 
 interface TeamMember {
   id: string;
@@ -202,7 +204,7 @@ export function Team() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-transparent font-sans">
+    <div className="m09-surface flex-1 overflow-y-auto bg-transparent font-sans">
       <div className="bh-page">
         <div className="bh-page-stack">
           <PageHeader
@@ -213,7 +215,7 @@ export function Team() {
 
           {/* Formulário de novo usuário */}
           <form onSubmit={handleCreate} className="bh-surface-elevated p-6 rounded-2xl space-y-4">
-            <h2 className="font-black text-sm text-ink flex items-center gap-2">
+            <h2 className="font-black text-sm text-title-amber flex items-center gap-2">
               <UserPlus size={16} className="text-brand" /> Adicionar novo usuário
             </h2>
 
@@ -320,7 +322,7 @@ export function Team() {
           {/* Lista de usuários */}
           <div className="bg-surface/80 rounded-2xl border border-line overflow-hidden">
             <div className="px-6 py-4 border-b border-line space-y-2">
-              <h2 className="font-black text-sm text-ink flex items-center gap-2">
+              <h2 className="font-black text-sm text-title-amber flex items-center gap-2">
                 <Shield size={16} className="text-brand" /> Usuários da organização (
                 {members.length})
               </h2>

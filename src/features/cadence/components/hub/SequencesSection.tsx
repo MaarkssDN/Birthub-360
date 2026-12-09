@@ -89,7 +89,7 @@ export function SequencesSection({ canManage }: { canManage: boolean }) {
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <ListChecks className="w-4 h-4 text-brand" aria-hidden="true" />
-          <h2 className="text-sm font-bold text-ink">Sequências</h2>
+          <h2 className="text-sm font-bold text-title-violet">Sequências</h2>
           {data && data.length > 0 && (
             <span className="text-[11px] font-semibold text-ink-2 bg-surface-2 border border-line rounded-full px-2 py-0.5">
               {data.length}

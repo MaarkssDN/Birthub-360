@@ -121,7 +121,7 @@ describe('PillarDetailModal — Arquitetura dos 8 Pilares Comerciais', () => {
       theme: 'light',
     });
     expect(lightContainer.querySelector('.bg-white\\/98')).toBeInTheDocument();
-    expect(screen.getByText('01. Hub Comercial')).toHaveClass('text-sky-700');
+    expect(screen.getByText('Hub Comercial')).toHaveClass('text-sky-700');
     unmountLight();
   });
 
