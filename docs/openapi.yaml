@@ -8880,8 +8880,8 @@ paths:
                 productId: { type: string, minLength: 1, maxLength: 128, nullable: true }
                 name: { type: string, minLength: 1, maxLength: 180, pattern: '\S' }
                 sku: { type: string, maxLength: 80, nullable: true }
-                quantity: { type: number, minimum: 0.0001, maximum: 1000000000, default: 1 }
-                unitPrice: { type: number, minimum: 0, maximum: 1000000000000 }
+                quantity: { type: number, minimum: 0.0001, maximum: 1000000, default: 1 }
+                unitPrice: { type: number, minimum: 0, maximum: 1000000000 }
                 discountPercent: { type: number, minimum: 0, maximum: 100, default: 0 }
                 taxPercent: { type: number, minimum: 0, maximum: 100, default: 0 }
                 sortOrder: { type: integer, minimum: 0, maximum: 2147483647, default: 0 }

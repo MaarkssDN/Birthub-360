@@ -14,6 +14,9 @@ import { assertDiscountAuthorityWithinTransaction } from './PrismaDiscountAuthor
  * `Lead.amount`), incluindo a trava transacional de alçada de desconto (RN-CRM-02).
  * `PrismaCrm360Repository` delega para cá — nenhum comportamento foi alterado.
  */
+/** Mesmo teto de `leadSchema.amount` (src/lib/zod.ts) e de LeadInput.amount no OpenAPI. */
+const MAX_DEAL_AMOUNT = 1e15;
+
 export class PrismaCrmDealItemsRepository {
   async listProducts(organizationId: string, search?: string): Promise<CrmProduct[]> {
     const products = await prisma.crmProduct.findMany({
@@ -120,9 +123,16 @@ export class PrismaCrmDealItemsRepository {
           where: { organizationId, leadId },
           _sum: { total: true },
         });
+        // Lead.amount é o total do negócio e precisa respeitar o teto do contrato (LeadInput.amount ≤
+        // 1e15): itens somados acima disso gravavam um amount fora do OpenAPI. Lança dentro da
+        // transação → o item não persiste.
+        const newAmount = roundMoney(aggregate._sum.total ?? 0);
+        if (!Number.isFinite(newAmount) || newAmount > MAX_DEAL_AMOUNT) {
+          throw new AppError('O total do negócio excede o limite permitido.', 400);
+        }
         await tx.lead.update({
           where: { id: leadId, organizationId },
-          data: { amount: roundMoney(aggregate._sum.total ?? 0) },
+          data: { amount: newAmount },
         });
 
         return item as unknown as CrmDealItem;

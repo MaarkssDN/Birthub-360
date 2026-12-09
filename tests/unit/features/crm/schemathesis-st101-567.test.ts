@@ -246,3 +246,44 @@ describe('Referência a entidade vinculada inexistente no BODY → 400 (não 404
     await expect(assertActivityLeadInTenant('org-1', 'x')).rejects.toMatchObject({ statusCode: 400 });
   });
 });
+
+describe('POST/PUT /leads — "" em referência vira null (antes: FK violada, 500) e etapa de outro pipeline → 400', () => {
+  it.each(['companyId', 'contactId', 'pipelineId', 'pipelineStageId'])('%s: "" → null', async (f) => {
+    const { leadSchema } = await import('@/lib/zod');
+    expect(leadSchema.parse({ [f]: '' })[f as 'companyId']).toBeNull();
+    expect(leadSchema.partial().parse({})[f as 'companyId']).toBeUndefined();
+    expect(leadSchema.parse({ [f]: 'abc' })[f as 'companyId']).toBe('abc');
+  });
+
+  it('pipelineStageId de outro pipeline que o informado → 400 com a mesma mensagem', async () => {
+    (prismaMock as Record<string, unknown>).crmPipeline = {
+      findFirst: vi.fn().mockResolvedValue({ id: 'p1' }),
+    };
+    (prismaMock as Record<string, unknown>).crmPipelineStage = {
+      findFirst: vi.fn().mockResolvedValue({ id: 's1', pipelineId: 'p-outro' }),
+    };
+    await expect(
+      new PrismaLeadRepository().create('org-1', {
+        status: 'Lead Recebido',
+        pipelineId: 'p1',
+        pipelineStageId: 's1',
+      } as never),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: 'Etapa de pipeline vinculada não encontrada.',
+    });
+  });
+});
+
+describe('crmDealItemSchema — item sozinho nunca passa de 1e15', () => {
+  it('máximos combinados cabem no teto de Lead.amount', async () => {
+    const { crmDealItemSchema } = await import('@/features/crm360/crm360.schema');
+    expect(crmDealItemSchema.safeParse({ name: 'x', quantity: 1e6, unitPrice: 1e9 }).success).toBe(
+      true,
+    );
+    expect(1e6 * 1e9).toBeLessThanOrEqual(1e15);
+    expect(crmDealItemSchema.safeParse({ name: 'x', quantity: 1e6 + 1, unitPrice: 1 }).success).toBe(
+      false,
+    );
+  });
+});

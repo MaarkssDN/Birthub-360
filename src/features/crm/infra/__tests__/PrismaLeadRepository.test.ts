@@ -256,7 +256,7 @@ describe('PrismaLeadRepository — sincronia CRM-011 (status ⇄ pipelineStage)'
     // assertLeadRelationsInTenant valida as FKs explícitas do payload contra o tenant —
     // o findFirst do stage aqui é a checagem de tenancy, não a sincronia CRM-011.
     prismaMock.crmPipeline.findFirst.mockResolvedValue({ id: 'pipeline-custom' });
-    prismaMock.crmPipelineStage.findFirst.mockResolvedValue({ id: 'stage-custom' });
+    prismaMock.crmPipelineStage.findFirst.mockResolvedValue({ id: 'stage-custom', pipelineId: 'pipeline-custom' });
     prismaMock.lead.update.mockResolvedValue({
       id: 'lead-1',
       status: 'Proposta_Enviada',
