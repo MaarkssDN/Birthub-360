@@ -8888,14 +8888,14 @@ paths:
               description: Formato de `crmDealItemSchema` (crm360.schema.ts)
               required: [name, unitPrice]
               properties:
-                productId: { type: string, nullable: true }
+                productId: { type: string, minLength: 1, maxLength: 128, nullable: true }
                 name: { type: string, minLength: 1, maxLength: 180, pattern: '\S' }
                 sku: { type: string, maxLength: 80, nullable: true }
-                quantity: { type: number, exclusiveMinimum: true, minimum: 0, default: 1 }
-                unitPrice: { type: number, minimum: 0 }
+                quantity: { type: number, minimum: 0.0001, maximum: 1000000000, default: 1 }
+                unitPrice: { type: number, minimum: 0, maximum: 1000000000000 }
                 discountPercent: { type: number, minimum: 0, maximum: 100, default: 0 }
                 taxPercent: { type: number, minimum: 0, maximum: 100, default: 0 }
-                sortOrder: { type: integer, minimum: 0, default: 0 }
+                sortOrder: { type: integer, minimum: 0, maximum: 2147483647, default: 0 }
       responses:
         '201':
           description: Adicionado
@@ -10297,12 +10297,13 @@ paths:
               type: object
               required: [contactId]
               properties:
-                contactId: { type: string }
-                channel: { type: string }
-                scope: { type: string }
-                originChannel: { type: string, default: manual }
-                reason: { type: string }
-                evidence: { type: string }
+                contactId: { type: string, minLength: 1, maxLength: 128 }
+                channel: { type: string, enum: [email, whatsapp, voice, global] }
+                scope: { type: string, enum: [email, whatsapp, voice, global] }
+                originChannel:
+                  { type: string, enum: [email, whatsapp, voice, manual, import], default: manual }
+                reason: { type: string, maxLength: 5000 }
+                evidence: { type: string, maxLength: 5000 }
       responses:
         '201':
           description: Opt-out registrado com sucesso
@@ -10312,6 +10313,7 @@ paths:
                 $ref: '#/components/schemas/DataEnvelope'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404': { $ref: '#/components/responses/NotFound' }
         '403':
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -14013,7 +14015,10 @@ paths:
             schema:
               type: object
               properties:
-                leadIds: { type: array, items: { type: string } }
+                leadIds:
+                  type: array
+                  maxItems: 500
+                  items: { type: string, minLength: 1, maxLength: 128 }
       responses:
         '200':
           {
@@ -14873,13 +14878,13 @@ components:
           allOf: [{ $ref: '#/components/schemas/LeadTemperature' }]
           type: string
           nullable: true
-        score: { type: integer, nullable: true }
+        score: { type: integer, minimum: -2147483648, maximum: 2147483647, nullable: true }
         owner: { type: string, nullable: true }
         companyId: { type: string, nullable: true }
         contactId: { type: string, nullable: true }
         funnel: { type: string, enum: [Lead, Negocio] }
         title: { type: string, maxLength: 180, nullable: true }
-        amount: { type: number, minimum: 0, nullable: true }
+        amount: { type: number, minimum: 0, maximum: 1000000000000000, nullable: true }
         currency: { type: string, minLength: 3, maxLength: 3 }
         probability: { type: integer, minimum: 0, maximum: 100, nullable: true }
         expectedCloseAt: { type: string, format: date-time, nullable: true }
@@ -14935,17 +14940,34 @@ components:
         observations: { type: string, nullable: true }
         leadId: { type: string, minLength: 1 }
     ActivityInputPartial:
-      allOf:
-        - $ref: '#/components/schemas/ActivityInput'
-      description: Todos os campos são opcionais em PUT (`.partial()`)
+      type: object
+      description: Todos os campos de ActivityInput são opcionais em PUT (`.partial()` no schema Zod)
+      properties:
+        type: { $ref: '#/components/schemas/ActivityType' }
+        owner: { type: string, minLength: 1 }
+        date: { type: string, format: date }
+        time: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/ActivityStatus' }
+        observations: { type: string, nullable: true }
+        leadId: { type: string, minLength: 1 }
     Activity:
-      allOf:
-        - type: object
-          properties:
-            id: { type: string }
-            organizationId: { type: string }
-            createdAt: { type: string, format: date-time }
-        - $ref: '#/components/schemas/ActivityInput'
+      type: object
+      description: >-
+        Atividade como devolvida pela API: `date` é o instante ISO 8601 (date-time) já normalizado
+        no servidor, mesmo quando o cliente enviou só `YYYY-MM-DD` (ver ActivityInput).
+      properties:
+        id: { type: string }
+        organizationId: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        type: { $ref: '#/components/schemas/ActivityType' }
+        owner: { type: string }
+        date: { type: string, format: date-time }
+        time: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/ActivityStatus' }
+        observations: { type: string, nullable: true }
+        leadId: { type: string }
+        lead: { type: object, nullable: true }
     ActivityResponse:
       type: object
       properties:

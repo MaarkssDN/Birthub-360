@@ -139,6 +139,23 @@ async function loadLatestForecastProbabilityAi(
   return new Map(snapshots.map((snapshot) => [snapshot.leadId, snapshot.forecastProbabilityAi]));
 }
 
+/**
+ * `expectedCloseAt` chega como string (ISO/data simples), "" (campo limpo no formulário) ou null.
+ * "" ia direto ao Prisma como DateTime inválido (500); agora vira `null` (limpa a data) e data
+ * inparseável vira 400.
+ */
+function normalizeExpectedCloseAt(
+  value: Partial<Lead>['expectedCloseAt'],
+): Date | null | undefined {
+  if (value === undefined || value === null || (value as unknown) === '') {
+    return value === undefined ? undefined : null;
+  }
+  const parsed = new Date(value as unknown as string | Date);
+  if (Number.isNaN(parsed.getTime()))
+    throw new AppError('Data de fechamento prevista inválida.', 400);
+  return parsed;
+}
+
 export class PrismaLeadRepository implements LeadRepository {
   async findAllWithFilters(
     organizationId: string,
@@ -223,9 +240,7 @@ export class PrismaLeadRepository implements LeadRepository {
 
   async create(organizationId: string, data: Partial<Lead> & { status: string }): Promise<Lead> {
     await assertLeadRelationsInTenant(organizationId, data);
-    const expectedCloseAt = data.expectedCloseAt
-      ? new Date(data.expectedCloseAt as unknown as string | Date)
-      : data.expectedCloseAt;
+    const expectedCloseAt = normalizeExpectedCloseAt(data.expectedCloseAt);
     const lead = await prisma.lead.create({
       data: {
         ...data,
@@ -270,9 +285,7 @@ export class PrismaLeadRepository implements LeadRepository {
     // o tipo de domínio de Lead.status não bate 1:1 com o LeadStatus "rótulo legível" do zod.
     const statusLabel = data.status as LeadStatus | undefined;
     const isClosingNow = isLeadClosingStatus(statusLabel);
-    const expectedCloseAt = data.expectedCloseAt
-      ? new Date(data.expectedCloseAt as unknown as string | Date)
-      : data.expectedCloseAt;
+    const expectedCloseAt = normalizeExpectedCloseAt(data.expectedCloseAt);
     const prismaStatus = data.status
       ? (toPrismaLeadStatus(
           data.status as LeadStatus,

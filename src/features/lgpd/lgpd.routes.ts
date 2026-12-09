@@ -130,6 +130,29 @@ lgpdRouter.get('/opt-out/:contactId', (req: Request, res: Response, next: NextFu
   })().catch(next);
 });
 
+const OPT_OUT_CHANNELS = ['email', 'whatsapp', 'voice', 'global'];
+const OPT_OUT_ORIGINS = ['email', 'whatsapp', 'voice', 'manual', 'import'];
+
+function validateOptOutBody(b: Record<string, unknown>): string | null {
+  if ((b.contactId as string).length > 128) return 'contactId inválido.';
+  if (b.channel !== undefined && !OPT_OUT_CHANNELS.includes(String(b.channel).toLowerCase())) {
+    return `channel deve ser um de: ${OPT_OUT_CHANNELS.join(', ')}.`;
+  }
+  if (b.scope !== undefined && !OPT_OUT_CHANNELS.includes(b.scope as string)) {
+    return `scope deve ser um de: ${OPT_OUT_CHANNELS.join(', ')}.`;
+  }
+  if (b.originChannel !== undefined && !OPT_OUT_ORIGINS.includes(b.originChannel as string)) {
+    return `originChannel deve ser um de: ${OPT_OUT_ORIGINS.join(', ')}.`;
+  }
+  for (const field of ['reason', 'evidence'] as const) {
+    const v = b[field];
+    if (v !== undefined && (typeof v !== 'string' || v.length > 5000)) {
+      return `${field} deve ser texto de até 5000 caracteres.`;
+    }
+  }
+  return null;
+}
+
 // Registro de Opt-Out Manual / Expresso de Contato
 lgpdRouter.post(
   '/opt-out',
@@ -137,9 +160,23 @@ lgpdRouter.post(
   (req: Request, res: Response, next: NextFunction): void => {
     (async () => {
       const { organizationId, id: actorId } = (req as AuthRequest).user;
-      const { contactId, channel, scope, originChannel, reason, evidence } = req.body;
+      const { contactId, channel, scope, originChannel, reason, evidence } = req.body ?? {};
       if (!contactId || typeof contactId !== 'string') {
         res.status(400).json({ success: false, error: 'contactId é obrigatório.' });
+        return;
+      }
+      // Corpo JSON não é tipado em runtime: scope vazio/desconhecido ou `evidence: {}` chegavam ao
+      // Prisma (enum/String) e viravam 500 — valida na borda.
+      const invalid = validateOptOutBody({
+        contactId,
+        channel,
+        scope,
+        originChannel,
+        reason,
+        evidence,
+      });
+      if (invalid) {
+        res.status(400).json({ success: false, error: invalid });
         return;
       }
 
@@ -148,7 +185,7 @@ lgpdRouter.post(
         contactId,
         channel,
         scope,
-        originChannel: originChannel || 'manual',
+        originChannel: originChannel ?? 'manual',
         reason,
         evidence,
         actorUserId: actorId,

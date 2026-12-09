@@ -1,3 +1,4 @@
+import { AppError } from '../middlewares/errorHandler.js';
 import { logger } from '../../lib/logger.js';
 import { toE164BR } from '../../lib/phone.js';
 import { prisma as defaultPrisma } from '../../lib/prisma.js';
@@ -339,7 +340,9 @@ export async function recordContactOptOut(input: {
       { organizationId: input.organizationId, contactId: input.contactId },
       '[opt-out] Tentativa de registrar opt-out para contato não encontrado ou de outro tenant.',
     );
-    return;
+    // Antes: `return` silencioso e a rota respondia 201 "registrado" sem gravar nada (sucesso falso
+    // em obrigação LGPD). Contato inexistente — ou de outro tenant — é 404.
+    throw new AppError('Contato não encontrado.', 404);
   }
 
   const existingFields = (contact.customFields as Record<string, unknown>) || {};
