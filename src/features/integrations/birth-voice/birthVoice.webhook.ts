@@ -15,6 +15,7 @@ import {
 import { checkOptOutStatus } from '../../../shared/services/optOutCheck.service.js';
 import { resolveCadencePendingVoiceTouch } from '../../cadence/infra/cadenceWebhookResolver.js';
 import { syncActivityToBitrix } from '../bitrix/service/outboundSync.js';
+import { webhookPostOnly } from '../shared/webhookMethodGuard.js';
 import { sendWhatsAppMessage } from '../whatsapp/whatsapp.service.js';
 import {
   buildObservations,
@@ -448,5 +449,6 @@ const router = Router();
 // express.raw porque a assinatura HMAC é calculada sobre os bytes exatos do corpo. Esta rota é
 // montada antes do express.json() global em server.ts.
 router.post('/webhook', express.raw({ type: '*/*', limit: '1mb' }), handleWebhook);
+router.all('/webhook', webhookPostOnly);
 
 export const birthVoiceWebhookRoutes = router;
