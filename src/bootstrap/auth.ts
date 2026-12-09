@@ -69,15 +69,24 @@ function endpointPathMatcher(pattern: string): RegExp {
 /** Métodos declarados pelo Better Auth (`auth.api.*`) para `subPath` (relativo a /api/auth). */
 export function betterAuthAllowedMethods(subPath: string): Set<string> {
   const out = new Set<string>();
-  for (const endpoint of Object.values((auth.api ?? {}) as Record<string, unknown>)) {
-    const { path, options } = endpoint as AuthEndpointLike;
-    if (typeof path !== 'string' || !endpointPathMatcher(path).test(subPath)) continue;
-    const method = options?.method;
-    const declared = Array.isArray(method) ? method : [method];
-    for (const m of declared) {
-      if (m === '*') for (const std of STANDARD_METHODS) out.add(std);
-      else if (typeof m === 'string') out.add(m.toUpperCase());
+  try {
+    for (const endpoint of Object.values((auth.api ?? {}) as Record<string, unknown>)) {
+      const { path, options } = endpoint as AuthEndpointLike;
+      if (typeof path !== 'string' || !endpointPathMatcher(path).test(subPath)) continue;
+      const method = options?.method;
+      const declared = Array.isArray(method) ? method : [method];
+      for (const m of declared) {
+        if (m === '*') for (const std of STANDARD_METHODS) out.add(std);
+        else if (typeof m === 'string') out.add(m.toUpperCase());
+      }
     }
+  } catch (err: unknown) {
+    // Falha aberta (ver methodNotAllowed.ts): introspecção nunca vira 500.
+    logger.warn(
+      { err: err instanceof Error ? { name: err.name, message: err.message } : 'unknown' },
+      'AUTH_METHOD_INTROSPECTION_FAILED',
+    );
+    return new Set<string>();
   }
   return out;
 }
