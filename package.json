@@ -249,6 +249,9 @@
     "dompurify": "^3.5.0",
     "tar": "^8.0.2",
     "uuid": "^14.0.2",
+    "exceljs": {
+      "unzipper": "^0.12.5"
+    },
     "fast-uri": "^3.1.9",
     "@xenova/transformers": {
       "sharp": "^0.35.3"
