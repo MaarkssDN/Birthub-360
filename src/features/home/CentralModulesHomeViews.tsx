@@ -1,9 +1,9 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Smartphone, Workflow } from 'lucide-react';
 import { useMemo, type KeyboardEvent } from 'react';
 import { BirthHubLogo } from '../../components/brand/BirthHubLogo.js';
-import type { ProductModule } from '../../components/layout/moduleRegistry.js';
-import { getModuleTheme } from '../../components/layout/moduleThemes.js';
+import type { ModuleNavItem, ProductModule } from '../../components/layout/moduleRegistry.js';
+import { getModuleTextColor, getModuleTheme } from '../../components/layout/moduleThemes.js';
 
 // Views de layout da Central de Módulos — extraídas de CentralModulesHome.tsx
 // (MEL-25, Agente 23) sem alteração de comportamento. Cada view recebe o mesmo
@@ -17,6 +17,8 @@ interface ProposalProps {
   modules: ProductModule[];
   onNavigate: (module: ProductModule) => void;
   isDark: boolean;
+  /** Navegação direta a um destino do módulo (faixa de entradas dos heróis do Bento). */
+  onNavigateToItem?: (module: ProductModule, item: ModuleNavItem) => void;
 }
 
 // WCAG 2.1.1 (Teclado) e 4.1.2 (Nome/Papel/Valor) — handoff 34→30
@@ -32,7 +34,13 @@ function onModuleCardKeyDown(onActivate: () => void) {
   };
 }
 
-export function BentoEditorialView({ modules, onNavigate, isDark }: ProposalProps) {
+export function BentoEditorialView({ modules, onNavigate, isDark, onNavigateToItem }: ProposalProps) {
+  // R-Q6-1: com `prefers-reduced-motion: reduce`, os cards entram no estado
+  // final imediato (sem a entrada opacity/y de 250 ms). `initial={false}`
+  // monta o motion.div direto no estado `animate`. Com `no-preference`,
+  // nada muda. O `MotionConfig reducedMotion="user"` do App.tsx já zera os
+  // transforms, mas NÃO a opacidade — por isso o guard explícito aqui.
+  const reduceMotion = useReducedMotion();
   // Define o mapeamento de classes bento para dar destaque editorial proporcional
   const getBentoSpan = (id: string) => {
     switch (id) {
@@ -76,7 +84,7 @@ export function BentoEditorialView({ modules, onNavigate, isDark }: ProposalProp
           <motion.div
             key={m.id}
             layout
-            initial={{ opacity: 0, y: 12 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25 }}
             className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border ${
@@ -98,7 +106,7 @@ export function BentoEditorialView({ modules, onNavigate, isDark }: ProposalProp
                   className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-transparent shadow-sm transition-transform duration-300 group-hover:scale-105"
                   style={{
                     backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 16%, transparent)`,
-                    color: theme.primaryColor,
+                    color: getModuleTextColor(theme, isDark),
                     borderColor: `color-mix(in srgb, ${theme.primaryColor} 30%, transparent)`,
                   }}
                 >
@@ -110,7 +118,7 @@ export function BentoEditorialView({ modules, onNavigate, isDark }: ProposalProp
                     className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
                     style={{
                       backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 14%, transparent)`,
-                      color: theme.primaryColor,
+                      color: getModuleTextColor(theme, isDark),
                     }}
                   >
                     {theme.category}
@@ -124,7 +132,7 @@ export function BentoEditorialView({ modules, onNavigate, isDark }: ProposalProp
               </div>
 
               {/* Título Oficial Comercial (sem prefixo técnico) */}
-              <h3 className="font-display text-lg md:text-xl font-bold tracking-tight text-ink group-hover:text-[var(--brand)] transition-colors">
+              <h3 className="font-display text-lg md:text-xl font-bold tracking-tight text-title-default transition-colors">
                 {m.label}
               </h3>
               <p className="mt-1 text-xs md:text-sm text-ink-2 font-medium">{m.tagline}</p>
@@ -144,10 +152,45 @@ export function BentoEditorialView({ modules, onNavigate, isDark }: ProposalProp
                 ))}
               </div>
 
+              {/* Entradas diretas (só nos heróis P01/P06 — Agente 31, jornada P01):
+                  o catálogo facilita a escolha: em vez de um card idêntico aos
+                  demais, o herói expõe os 3 primeiros destinos reais do módulo
+                  como botões. stopPropagation (clique e teclado) impede que o
+                  card-pai também navegue para a home do módulo. */}
+              {isHero && onNavigateToItem && m.items.length > 0 && (
+                <div className="mb-4 flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-2/80">
+                    Entradas diretas
+                  </span>
+                  {m.items.slice(0, 3).map((itemDef) => (
+                    <button
+                      key={`${itemDef.tab}-${itemDef.path ?? ''}`}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onNavigateToItem(m, itemDef);
+                      }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      className="rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-[var(--dur-base)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                      // R-01 (2026-12-08): texto usa getModuleTextColor
+                      // (variante escura no claro), NUNCA o primário neon
+                      // como texto sobre fundo claro (P01 1,65:1, P06 3,68:1).
+                      style={{
+                        color: getModuleTextColor(theme, isDark),
+                        borderColor: `color-mix(in srgb, ${theme.primaryColor} 35%, transparent)`,
+                        backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 8%, transparent)`,
+                      }}
+                    >
+                      {itemDef.label ?? itemDef.tab}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {/* Rodapé e Ação de Entrada */}
               <div className="flex items-center justify-between text-xs font-semibold">
                 <span
-                  style={{ color: theme.primaryColor }}
+                  style={{ color: getModuleTextColor(theme, isDark) }}
                   className="inline-flex items-center gap-1 group-hover:underline"
                 >
                   {isMobileOnly ? (
@@ -179,6 +222,8 @@ export function BentoEditorialView({ modules, onNavigate, isDark }: ProposalProp
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function GridModularView({ modules, onNavigate, isDark }: ProposalProps) {
+  // R-Q6-1: mesmo guard da Bento — entrada de 200 ms some com `reduce`.
+  const reduceMotion = useReducedMotion();
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
       {modules.map((m) => {
@@ -191,7 +236,7 @@ export function GridModularView({ modules, onNavigate, isDark }: ProposalProps) 
           <motion.div
             key={m.id}
             layout
-            initial={{ opacity: 0, scale: 0.98 }}
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.2 }}
             className={`group relative flex flex-col justify-between rounded-2xl border ${
@@ -212,7 +257,7 @@ export function GridModularView({ modules, onNavigate, isDark }: ProposalProps) 
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-transparent shadow-sm"
                   style={{
                     backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 16%, transparent)`,
-                    color: theme.primaryColor,
+                    color: getModuleTextColor(theme, isDark),
                     borderColor: `color-mix(in srgb, ${theme.primaryColor} 30%, transparent)`,
                   }}
                 >
@@ -223,14 +268,14 @@ export function GridModularView({ modules, onNavigate, isDark }: ProposalProps) 
                   className="rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider"
                   style={{
                     backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 14%, transparent)`,
-                    color: theme.primaryColor,
+                    color: getModuleTextColor(theme, isDark),
                   }}
                 >
                   {theme.category.split('&')[0]}
                 </span>
               </div>
 
-              <h3 className="font-display text-base font-bold text-ink group-hover:text-brand transition-colors">
+              <h3 className="font-display text-base font-bold text-title-default transition-colors">
                 {m.label}
               </h3>
               <p className="mt-1 text-xs text-ink-2 font-medium line-clamp-1">{m.tagline}</p>
@@ -252,7 +297,7 @@ export function GridModularView({ modules, onNavigate, isDark }: ProposalProps) 
               </div>
 
               <div
-                style={{ color: theme.primaryColor }}
+                style={{ color: getModuleTextColor(theme, isDark) }}
                 className="flex items-center justify-between text-xs font-semibold"
               >
                 <span>{isMobileOnly ? 'Disponível no Mobile' : 'Entrar no Módulo'}</span>
@@ -317,7 +362,7 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
               <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-brand font-bold">
                 Nó Central Operacional
               </span>
-              <h2 className="font-display text-xl md:text-2xl font-extrabold text-ink">
+              <h2 className="font-display text-xl md:text-2xl font-extrabold text-title-default">
                 Birth Hub 360° — Command Engine
               </h2>
               <p className="text-xs text-ink-2 max-w-xl">
@@ -360,7 +405,7 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
                     style={{ backgroundColor: cluster.color }}
                   />
                   <div>
-                    <h3 className="font-display text-base font-bold text-ink">{cluster.title}</h3>
+                    <h3 className="font-display text-base font-bold text-title-default">{cluster.title}</h3>
                     <p className="text-xs text-ink-2">{cluster.description}</p>
                   </div>
                 </div>
@@ -398,7 +443,7 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
                             className="grid h-9 w-9 shrink-0 place-items-center rounded-lg shadow-sm"
                             style={{
                               backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 16%, transparent)`,
-                              color: theme.primaryColor,
+                              color: getModuleTextColor(theme, isDark),
                             }}
                           >
                             <Icon className="h-4 w-4" aria-hidden="true" />
@@ -407,20 +452,20 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
                             className="rounded px-2 py-0.5 text-[9px] font-bold uppercase"
                             style={{
                               backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 12%, transparent)`,
-                              color: theme.primaryColor,
+                              color: getModuleTextColor(theme, isDark),
                             }}
                           >
                             {m.label.split(' ')[0]}
                           </span>
                         </div>
-                        <h4 className="font-display text-sm font-bold text-ink group-hover:text-brand transition-colors">
+                        <h4 className="font-display text-sm font-bold text-title-default transition-colors">
                           {m.label}
                         </h4>
                         <p className="mt-1 text-[11px] text-ink-2 line-clamp-2">{m.tagline}</p>
                       </div>
 
                       <div
-                        style={{ color: theme.primaryColor }}
+                        style={{ color: getModuleTextColor(theme, isDark) }}
                         className="mt-4 pt-2.5 border-t border-line/40 flex items-center justify-between text-[11px] font-semibold"
                       >
                         <span>{isMobileOnly ? 'App Mobile' : 'Abrir'}</span>
@@ -445,6 +490,8 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalProps) {
+  // R-Q6-1: mesmo guard da Bento — entrada (default 300 ms do framer) some com `reduce`.
+  const reduceMotion = useReducedMotion();
   const stages = useMemo(() => {
     return [
       {
@@ -498,7 +545,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
             <Workflow className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="font-display text-sm font-bold text-ink">
+            <h3 className="font-display text-sm font-bold text-title-default">
               Esteira da Jornada de Vendas — Revenue Flow 360°
             </h3>
             <p className="text-xs text-ink-2">
@@ -531,14 +578,18 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                     {stage.step}
                   </span>
                   <div>
-                    <h4 className="font-display text-base font-bold text-ink">{stage.title}</h4>
+                    <h4 className="font-display text-base font-bold text-title-default">{stage.title}</h4>
                     <p className="text-xs text-ink-2">{stage.subtitle}</p>
                   </div>
                 </div>
                 <span
                   className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full self-start sm:self-auto"
                   style={{
-                    color: stage.color,
+                    // R-01: mesma regra — a cor da etapa é o primário do
+                    // 1º módulo dela, então a variante escura vem dele.
+                    color: isDark
+                      ? stage.color
+                      : getModuleTextColor(getModuleTheme(stage.ids[0]), false),
                     backgroundColor: `color-mix(in srgb, ${stage.color} 12%, transparent)`,
                   }}
                 >
@@ -557,7 +608,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                     <motion.div
                       key={m.id}
                       layout
-                      initial={{ opacity: 0, y: 8 }}
+                      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       onClick={() => onNavigate(m)}
                       role="button"
@@ -577,7 +628,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                             className="grid h-10 w-10 shrink-0 place-items-center rounded-xl shadow-sm transition-transform duration-200 group-hover:scale-105"
                             style={{
                               backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 16%, transparent)`,
-                              color: theme.primaryColor,
+                              color: getModuleTextColor(theme, isDark),
                               borderColor: `color-mix(in srgb, ${theme.primaryColor} 30%, transparent)`,
                             }}
                           >
@@ -588,14 +639,14 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                             className="rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider"
                             style={{
                               backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 12%, transparent)`,
-                              color: theme.primaryColor,
+                              color: getModuleTextColor(theme, isDark),
                             }}
                           >
                             {theme.category.split('&')[0]}
                           </span>
                         </div>
 
-                        <h5 className="font-display text-base font-bold text-ink group-hover:text-brand transition-colors">
+                        <h5 className="font-display text-base font-bold text-title-default transition-colors">
                           {m.label}
                         </h5>
                         <p className="mt-1 text-xs text-ink-2 font-medium line-clamp-1">
@@ -619,7 +670,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                         </div>
 
                         <div
-                          style={{ color: theme.primaryColor }}
+                          style={{ color: getModuleTextColor(theme, isDark) }}
                           className="flex items-center justify-between text-xs font-semibold"
                         >
                           <span>

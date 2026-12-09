@@ -40,5 +40,7 @@ describe('PredictiveScoringNbaService & Qdrant Integration', () => {
     expect(nba).toHaveProperty('actionType');
     expect(nba).toHaveProperty('priority');
     expect(['Alta', 'Média', 'Baixa']).toContain(nba.priority);
+    // R-Q6-4B: o caminho de IA marca a origem honestamente.
+    expect(nba.source).toBe('ai');
   });
 });

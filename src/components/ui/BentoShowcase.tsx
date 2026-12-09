@@ -16,12 +16,12 @@ export function BentoShowcase({ className, ...props }: React.HTMLAttributes<HTML
         <div className="pointer-events-none absolute -top-12 -right-12 w-80 h-80 rounded-full blur-3xl opacity-20 bg-[#00D4FF] group-hover:opacity-35 transition-opacity" />
 
         <div className="relative z-10 mb-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00D4FF]/15 text-[#0369a1] dark:text-[#00D4FF] border border-[#00D4FF]/40 font-mono text-[11px] font-bold uppercase tracking-wider mb-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00D4FF]/15 text-title-default border border-[#00D4FF]/40 font-mono text-[11px] font-bold uppercase tracking-wider mb-3">
             <Bot className="w-3.5 h-3.5 text-[#00D4FF]" />
             <span>Pilar 06 · Inteligência Artificial Autônoma</span>
           </div>
 
-          <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0284c7] dark:text-[#00D4FF] mb-2 tracking-tight">
+          <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-title-default mb-2 tracking-tight">
             Enxame de Agentes IA para Aceleração de Deals
           </h3>
 

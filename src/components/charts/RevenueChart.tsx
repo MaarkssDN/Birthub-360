@@ -112,7 +112,7 @@ const RevenueChartBase: React.FC<RevenueChartProps> = ({
       className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4"
     >
       <header className="flex items-center justify-between mb-4">
-        <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
+        <h3 className="text-base font-semibold text-title-default">{title}</h3>
         <span
           data-testid="revenue-chart-total"
           className="text-sm font-medium text-slate-600 dark:text-slate-300"

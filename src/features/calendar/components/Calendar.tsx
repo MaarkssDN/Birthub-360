@@ -9,6 +9,8 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import '../../sales-orchestration/components/p03-titles.css';
 import {
   AlertTriangle,
   CalendarDays,
@@ -299,7 +301,7 @@ export function Calendar() {
   const monthLabel = reference.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 
   return (
-    <div className="flex-1 overflow-y-auto bg-transparent">
+    <div className="p03-surface flex-1 overflow-y-auto bg-transparent">
       <div className="bh-page">
         <div className="bh-page-stack">
           <PageHeader
@@ -444,7 +446,9 @@ export function Calendar() {
           {!loading && !error && activities.length === 0 && (
             <Card padding="lg" className="text-center border-dashed">
               <CalendarDays className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-              <h3 className="text-lg font-semibold text-ink mb-1">Nenhuma atividade neste mês</h3>
+              <h3 className="text-lg font-semibold text-title-violet mb-1">
+                Nenhuma atividade neste mês
+              </h3>
               <p className="text-sm text-ink-2">
                 As atividades criadas na Agenda e no CRM aparecem aqui automaticamente.
               </p>

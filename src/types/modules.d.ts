@@ -15,6 +15,11 @@ declare module '@dnd-kit/core' {
   export const closestCenter: any;
   export const PointerSensor: any;
   export const KeyboardSensor: any;
+  // T1 (follow-up P01): TouchSensor faltava nesta declaração ambiente — sem ele o
+  // `import { TouchSensor }` do CrmBoard falha no tsc (TS2305), embora o pacote
+  // @dnd-kit/core 6.3.1 o exporte de verdade. Esta declaração tem precedência sobre
+  // os tipos do pacote, então todo sensor novo precisa ser listado aqui.
+  export const TouchSensor: any;
   export const KeyboardCode: any;
   export const useSensor: any;
   export const useSensors: any;

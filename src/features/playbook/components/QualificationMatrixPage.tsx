@@ -12,6 +12,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import '../../sales-orchestration/components/p03-titles.css';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { EmptyState } from '../../../components/ui/EmptyState.js';
@@ -135,7 +137,7 @@ export function QualificationMatrixPage() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-transparent p-6 sm:p-8 font-sans">
+    <div className="p03-surface flex-1 overflow-y-auto bg-transparent p-6 sm:p-8 font-sans">
       <div className="max-w-5xl mx-auto space-y-8">
         <PageTitleCard
           title="Matriz de Qualificação"
@@ -302,7 +304,7 @@ export function QualificationMatrixPage() {
                   </div>
 
                   <div>
-                    <h3 className="font-black text-sm text-ink mb-1">
+                    <h3 className="font-black text-sm text-title-violet mb-1">
                       Pergunta de Diagnóstico ({item.segment})
                     </h3>
                     <p className="text-ink text-sm font-semibold">{item.questionText}</p>

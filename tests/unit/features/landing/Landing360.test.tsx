@@ -222,7 +222,7 @@ describe('Landing360', () => {
     const pillarCard = screen.getByText(/Hub comercial/i);
     fireEvent.click(pillarCard);
 
-    expect(screen.getAllByText(/01\. Hub Comercial/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Hub Comercial/i).length).toBeGreaterThan(0);
     const closeBtn = screen.getByText(/^Fechar$/i);
     fireEvent.click(closeBtn);
 
@@ -729,7 +729,9 @@ describe('Landing360', () => {
     expect(privacyLinks[0]).toHaveAttribute('href', '/privacy');
 
     // Botão de módulo no footer abre o modal editorial.
-    fireEvent.click(screen.getByRole('button', { name: /02\. Inteligência de Mercado/i }));
+    // Nome exato ancorado: o card do pilar tem aria-label
+    // "Inspecionar capacidades: Inteligência de mercado".
+    fireEvent.click(screen.getByRole('button', { name: /^Inteligência de Mercado$/i }));
     expect(container.querySelector('[role="dialog"]')).toBeInTheDocument();
     fireEvent.click(screen.getByText(/^Fechar$/i));
     expect(container.querySelector('[role="dialog"]')).not.toBeInTheDocument();
@@ -752,7 +754,7 @@ describe('Landing360', () => {
       'Inteligência Artificial',
       'Automação & Conectividade',
       'Engajamento Comercial',
-      'Admin & Operations',
+      'Administração e Operações',
       'Mobile & Field Sales',
       'Social Selling',
     ];
@@ -785,10 +787,10 @@ describe('Landing360', () => {
     expect(secondaryCta).toHaveAttribute('href', '#destaques');
 
     expect(container.querySelector('.bh-n1-plate-module')?.textContent).toMatch(
-      /P01 · HUB COMERCIAL/i,
+      /HUB COMERCIAL/i,
     );
     expect(screen.getAllByText(/Oportunidade #1042/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Próxima ação · P06 · Inteligência/i)).toBeInTheDocument();
+    expect(screen.getByText(/Próxima ação · Inteligência Artificial/i)).toBeInTheDocument();
     expect(screen.getByText(/Interface ilustrativa · dados simulados/i)).toBeInTheDocument();
 
     const replayBtn = screen.getByRole('button', { name: /Reproduzir sequência/i });

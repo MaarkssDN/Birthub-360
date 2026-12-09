@@ -55,7 +55,7 @@ export function NewsTool(_props: { configured: boolean }) {
           <div className="w-8 h-8 rounded-lg bg-brand/10 flex items-center justify-center text-brand">
             <Newspaper size={18} />
           </div>
-          <h2 className="font-black text-lg text-ink">Notícias</h2>
+          <h2 className="font-black text-lg text-title-teal">Notícias</h2>
         </div>
         <p className="text-sm leading-[1.7] text-ink-2">
           Menções recentes de imprensa sobre uma empresa via GDELT (índice global de notícias,

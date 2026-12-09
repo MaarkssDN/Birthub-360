@@ -7,6 +7,8 @@ import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { useBrandAccent } from '../../../hooks/useBrandAccent.js';
 import { api } from '../../../lib/api.js';
 import { INK, SINGLE, tooltipStyle } from '../../../shared/constants/chartPalette.js';
+// Títulos âmbar M09 (escopo .m09-surface) — ver settings/components/m09-titles.css.
+import '../../settings/components/m09-titles.css';
 
 interface UsageByModel {
   model: string;
@@ -85,7 +87,7 @@ export function Billing() {
   }));
 
   return (
-    <div className="flex-1 overflow-y-auto bg-transparent p-8">
+    <div className="m09-surface flex-1 overflow-y-auto bg-transparent p-8">
       <div className="max-w-6xl mx-auto space-y-6">
         <PageTitleCard
           title="Consumo de IA"
@@ -161,7 +163,7 @@ export function Billing() {
         {data?.isEmpty && !loading && !error && (
           <Card padding="lg" className="text-center border-dashed">
             <Wallet className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-            <h3 className="text-lg font-semibold text-ink mb-1">
+            <h3 className="text-lg font-semibold text-title-amber mb-1">
               Nenhuma chamada de IA no período
             </h3>
             <p className="text-sm text-ink-2 max-w-md mx-auto">
@@ -203,7 +205,7 @@ export function Billing() {
             )}
 
             <Card padding="sm">
-              <h3 className="text-sm font-bold text-ink mb-3">Custo por dia</h3>
+              <h3 className="text-sm font-bold text-title-amber mb-3">Custo por dia</h3>
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={daily} margin={{ left: 8, right: 8, top: 4, bottom: 4 }}>
                   <CartesianGrid stroke={INK.grid} vertical={false} />
@@ -225,7 +227,7 @@ export function Billing() {
             </Card>
 
             <Card padding="sm">
-              <h3 className="text-sm font-bold text-ink mb-3">Por modelo</h3>
+              <h3 className="text-sm font-bold text-title-amber mb-3">Por modelo</h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
@@ -257,7 +259,7 @@ export function Billing() {
                 funcionalidade do produto gastou o quê (achado do Piloto 022). */}
             {data.byPrompt && data.byPrompt.length > 0 && (
               <Card padding="sm">
-                <h3 className="text-sm font-bold text-ink mb-3">Por funcionalidade (prompt)</h3>
+                <h3 className="text-sm font-bold text-title-amber mb-3">Por funcionalidade (prompt)</h3>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>

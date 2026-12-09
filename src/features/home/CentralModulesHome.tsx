@@ -17,7 +17,11 @@ import {
   HubOrbitalView,
   WorkflowPipelineView,
 } from './CentralModulesHomeViews.js';
-import { PRODUCT_MODULES, type ProductModule } from '../../components/layout/moduleRegistry.js';
+import {
+  PRODUCT_MODULES,
+  type ModuleNavItem,
+  type ProductModule,
+} from '../../components/layout/moduleRegistry.js';
 import { getModuleTheme } from '../../components/layout/moduleThemes.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useOptionalTheme } from '../../contexts/ThemeContext.js';
@@ -118,6 +122,15 @@ export function CentralModulesHome() {
     }
   };
 
+  // Entradas diretas dos heróis do Bento (Agente 31, jornada P01): navega para o
+  // destino real do item (`/app/<path ?? tab>[?query]`), mesma resolução de rota
+  // usada pelo painel do módulo — sem inventar destinos.
+  const handleNavigateToModuleItem = (_module: ProductModule, item: ModuleNavItem) => {
+    SoundFX.play('navigate');
+    const dest = `/app/${item.path ?? item.tab}${item.query ? `?${item.query}` : ''}`;
+    void navigate(dest);
+  };
+
   const firstName = currentUser?.name?.trim().split(/\s+/)[0] || 'Comandante';
 
   return (
@@ -140,7 +153,7 @@ export function CentralModulesHome() {
               <Sparkles className="h-3 w-3" />
               <span>Portal de Entrada · Birth Hub 360°</span>
             </div>
-            <h1 className="font-display text-2xl md:text-3xl lg:text-4xl font-extrabold tracking-tight text-ink">
+            <h1 className="font-display text-2xl md:text-3xl lg:text-4xl font-extrabold tracking-tight text-title-default">
               Olá, {firstName} — Central de Módulos
             </h1>
             <p className="mt-1 text-sm md:text-base text-ink-2 max-w-2xl">
@@ -294,6 +307,7 @@ export function CentralModulesHome() {
           <BentoEditorialView
             modules={filteredModules}
             onNavigate={handleNavigateToModule}
+            onNavigateToItem={handleNavigateToModuleItem}
             isDark={isDark}
           />
         )}

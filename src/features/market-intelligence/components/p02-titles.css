@@ -1,0 +1,30 @@
+/* Títulos P02 — Inteligência de Mercado (teal).
+ *
+ * POR QUE ESTE ARQUIVO EXISTE (cascata): `src/styles/official-identity.css`
+ * tem a regra não-layered `[data-page-accent] :is(h1..h6) { color:
+ * var(--title-color-default) }` (especificidade 0,1,1), que vence qualquer
+ * utilitário Tailwind (`@layer utilities`) — camada vence especificidade
+ * quando a regra concorrente não tem layer. É o mesmo motivo do carve-out
+ * `text-cyan-300` da jornada P01 (JORNADA-FASE1.md §2). Este arquivo NÃO
+ * toca `official-identity.css` (dono: Agente 33) — ele reafirma o token
+ * canônico com especificidade (0,2,1), maior que a regra geral, e escopado
+ * a `.p02-surface` (raiz dos hubs P02), sem efeito fora do módulo.
+ * Handoff p02-p03-para-33 pede o carve-out global; quando ele existir,
+ * este arquivo vira redundante (inofensivo) e pode ser removido.
+ *
+ * Tokens: --title-color-teal (claro/escuro), pares AA medidos na
+ * fundação (IMPLEMENTACAO-FUNDACAO.md §3.1).
+ */
+.p02-surface :is(h1, h2, h3, h4, h5, h6).text-title-teal {
+  color: var(--title-color-teal);
+}
+
+/* Dentro de .bh-platform-card a regra de official-identity.css é (0,2,1) —
+ * empate com a regra acima; esta (0,3,1) vence sem depender da ordem. */
+.p02-surface .bh-platform-card :is(h1, h2, h3, h4, h5, h6).text-title-teal {
+  color: var(--title-color-teal);
+}
+
+.p02-surface :is(h1, h2, h3, h4, h5, h6).text-subtitle-teal {
+  color: var(--subtitle-color-teal);
+}

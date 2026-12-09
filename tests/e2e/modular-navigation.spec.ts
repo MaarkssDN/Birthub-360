@@ -30,7 +30,7 @@ test.describe('Navegação modular — rail e workspaces', () => {
       'Inteligência Artificial',
       'Automação & Conectividade',
       'Engajamento Comercial',
-      'Admin & Operations',
+      'Administração e Operações',
       'Social Selling',
     ]) {
       await expect(rail.getByRole('button', { name: new RegExp(name) })).toBeVisible();

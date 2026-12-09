@@ -96,7 +96,7 @@ const ADAPTIVE_PILLARS = [
     tag: 'PIPELINE 360°',
     kpiPrefix: 'Simulação:',
     kpi: 'R$ 4,2M pipeline',
-    modalTitle: '01. Hub Comercial',
+    modalTitle: 'Hub Comercial',
     modalDesc:
       'Centralização de contas, pipeline comercial unificado e visão 360° de cada oportunidade em negociação com rastreabilidade total.',
   },
@@ -111,7 +111,7 @@ const ADAPTIVE_PILLARS = [
     tag: 'ENRIQUECIMENTO B2B',
     kpiPrefix: 'Simulação:',
     kpi: '96% Match ICP',
-    modalTitle: '02. Inteligência de Mercado',
+    modalTitle: 'Inteligência de Mercado',
     modalDesc:
       'Enriquecimento analítico de dados B2B, mapeamento de contas, identificação de sinais de compra e qualificação preditiva.',
   },
@@ -126,7 +126,7 @@ const ADAPTIVE_PILLARS = [
     tag: 'CADÊNCIA MULTICANAL',
     kpiPrefix: 'Alvo SLA:',
     kpi: '< 15 min',
-    modalTitle: '03. Orquestração de Vendas',
+    modalTitle: 'Orquestração de Vendas',
     modalDesc:
       'Cadências coordenadas entre SDRs e Closers, regras claras de passagem de bastão e direcionamento para a próxima melhor ação.',
   },
@@ -141,7 +141,7 @@ const ADAPTIVE_PILLARS = [
     tag: 'TELEMETRIA & METAS',
     kpiPrefix: 'Simulação:',
     kpi: '+24,8% conversão',
-    modalTitle: '04. Performance Comercial',
+    modalTitle: 'Performance Comercial',
     modalDesc:
       'Telemetria de conversão, velocidade de ciclo entre etapas, metas operacionais e produtividade da equipe com atualização contínua.',
   },
@@ -156,7 +156,7 @@ const ADAPTIVE_PILLARS = [
     tag: 'FORECAST PROBABILÍSTICO',
     kpiPrefix: 'Simulação:',
     kpi: '94,2% acurácia',
-    modalTitle: '05. Previsibilidade Comercial',
+    modalTitle: 'Previsibilidade Comercial',
     modalDesc:
       'Modelagem estatística de probabilidade, análise de pipeline ponderado e projeções de receita embasadas no histórico real.',
   },
@@ -171,7 +171,7 @@ const ADAPTIVE_PILLARS = [
     tag: 'COPILOTO DE NEGOCIAÇÕES',
     kpiPrefix: 'Modo:',
     kpi: 'NBA contextual',
-    modalTitle: '06. Inteligência Artificial',
+    modalTitle: 'Inteligência Artificial',
     modalDesc:
       'Copiloto de negociações contextualizado com dados da organização, diagnóstico de entraves e recomendações acionáveis no contexto da conta.',
   },
@@ -186,7 +186,7 @@ const ADAPTIVE_PILLARS = [
     tag: 'MOTOR DE REGRAS & CONECTORES',
     kpiPrefix: 'Simulação:',
     kpi: 'Fila idempotente',
-    modalTitle: '07. Automação & Conectividade Multi-CRM',
+    modalTitle: 'Automação & Conectividade Multi-CRM',
     modalDesc:
       'Sincronização por APIs abertas e webhooks com conectores em produção (Bitrix24, WhatsApp Official API, VoiceHub e Webhooks/REST); HubSpot, Salesforce e Pipedrive seguem em homologação.',
   },
@@ -201,14 +201,14 @@ const ADAPTIVE_PILLARS = [
     tag: 'VOICEHUB & WHATSAPP',
     kpiPrefix: 'Simulação:',
     kpi: '94% sentimento',
-    modalTitle: '08. Engajamento Comercial',
+    modalTitle: 'Engajamento Comercial',
     modalDesc:
       'Voice Hub com studio visual e supervisão de chamadas, cold call governado, WhatsApp Official API, mesa de tratamento e app Android dedicado.',
   },
   {
     num: '09',
     bentoClass: 'b360-bento-p9',
-    title: 'Admin & operations',
+    title: 'Administração e Operações',
     desc: 'Fundação operacional: settings globais, equipe e papéis, acesso por módulo e feature flags.',
     bg: '/landing/assets/pillar-admin.jpg',
     colorClass: '',
@@ -216,7 +216,7 @@ const ADAPTIVE_PILLARS = [
     tag: 'GOVERNANÇA DA PLATAFORMA',
     kpiPrefix: 'Escopo:',
     kpi: 'Por organização',
-    modalTitle: '09. Admin & Operations',
+    modalTitle: 'Administração e Operações',
     modalDesc:
       'Camada de administração da plataforma: configurações globais, gestão de equipe e papéis, controle de acesso a módulos, feature flags e telemetria de consumo.',
   },
@@ -231,7 +231,7 @@ const ADAPTIVE_PILLARS = [
     tag: 'FORÇA DE CAMPO',
     kpiPrefix: 'Modo:',
     kpi: 'Offline-first',
-    modalTitle: '10. Mobile & Field Sales',
+    modalTitle: 'Mobile & Field Sales',
     modalDesc:
       'FieldMeetingRecorder para registrar reuniões externas, sincronização offline, gravação de áudio e IA edge — o vendedor trabalha fora do escritório com a mesma plataforma via app Android (Capacitor).',
   },
@@ -246,7 +246,7 @@ const ADAPTIVE_PILLARS = [
     tag: 'VENDA SOCIAL',
     kpiPrefix: 'Canais:',
     kpi: 'LinkedIn · WhatsApp',
-    modalTitle: '11. Social Selling',
+    modalTitle: 'Social Selling',
     modalDesc:
       'Geração de abordagens personalizadas, copywriting assistido por IA, abordagem estruturada por canal e persistência de interações — módulo concedido por organização.',
   },
@@ -472,7 +472,7 @@ const COMMAND_MODULES = [
       'Voice Hub com studio visual e supervisão ao vivo, cold call governado por política e scoring, WhatsApp via Chatwoot, mesa de tratamento e página pública de agendamento — com app Android dedicado.',
   },
   {
-    name: 'Admin & Operations',
+    name: 'Administração e Operações',
     ico: '⚙',
     desc: 'Fundação da plataforma',
     modalDesc:
@@ -1278,7 +1278,7 @@ export function Landing360({
                           <div className="b360-pillar-icon">{renderPillarIcon(pillar.num)}</div>
                         )}
                         <h3>
-                          {pillar.num}. {pillar.title}
+                          {pillar.title}
                         </h3>
                         <p>{pillar.desc}</p>
                         <div className="b360-card-foot">
@@ -2304,30 +2304,30 @@ export function Landing360({
                     <button
                       type="button"
                       onClick={() =>
-                        handleOpenModal('01. Hub Comercial', 'Pipeline 360° e contas.', '01')
+                        handleOpenModal('Hub Comercial', 'Pipeline 360° e contas.', '01')
                       }
                     >
-                      01. Pipeline & Contas
+                      Pipeline & Contas
                     </button>
                   </li>
                   <li>
                     <button
                       type="button"
                       onClick={() =>
-                        handleOpenModal('02. Inteligência de Mercado', 'Enriquecimento B2B.', '02')
+                        handleOpenModal('Inteligência de Mercado', 'Enriquecimento B2B.', '02')
                       }
                     >
-                      02. Inteligência de Mercado
+                      Inteligência de Mercado
                     </button>
                   </li>
                   <li>
                     <button
                       type="button"
                       onClick={() =>
-                        handleOpenModal('03. Orquestração de Vendas', 'Cadência e SLAs.', '03')
+                        handleOpenModal('Orquestração de Vendas', 'Cadência e SLAs.', '03')
                       }
                     >
-                      03. Orquestração de Vendas
+                      Orquestração de Vendas
                     </button>
                   </li>
                   <li>
@@ -2335,13 +2335,13 @@ export function Landing360({
                       type="button"
                       onClick={() =>
                         handleOpenModal(
-                          '06. Inteligência Artificial',
+                          'Inteligência Artificial',
                           'Copiloto de negociações.',
                           '06',
                         )
                       }
                     >
-                      06. Copiloto de IA
+                      Copiloto de IA
                     </button>
                   </li>
                 </ul>
@@ -2539,7 +2539,7 @@ export function Landing360({
               {/* Título de Alto Contraste Editorial */}
               <h1 className="font-display text-3xl xl:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-[1.15] mb-4">
                 A infraestrutura definitiva de{' '}
-                <span className="bg-gradient-to-r from-[#00D4FF] via-[#0284C7] to-[#8B5CF6] dark:from-[#00D4FF] dark:via-[#38BDF8] dark:to-[#A78BFA] bg-clip-text text-transparent">
+                <span className="text-[#0369A1] dark:text-[#38BDF8]">
                   Revenue Intelligence
                 </span>
               </h1>

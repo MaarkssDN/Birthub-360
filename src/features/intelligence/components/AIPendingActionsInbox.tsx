@@ -1,3 +1,5 @@
+// Títulos iris/violet/gold/teal P06 (escopo .p06-surface) — ver p06-titles.css (cascata [data-page-accent])
+import './p06-titles.css';
 import {
   AlertCircle,
   Bell,
@@ -410,7 +412,7 @@ export function AIPendingActionsInbox({
   return (
     <section
       aria-labelledby="hitl-inbox-heading"
-      className={`relative w-full rounded-2xl border border-line bg-surface p-4 sm:p-6 shadow-sm ${className}`}
+      className={`p06-surface relative w-full rounded-2xl border border-line bg-surface p-4 sm:p-6 shadow-sm ${className}`}
     >
       {/* Live Region para leitores de tela */}
       <div role="status" aria-live="polite" className="sr-only">
@@ -430,7 +432,7 @@ export function AIPendingActionsInbox({
             <div>
               <h2
                 id="hitl-inbox-heading"
-                className="font-display text-xl sm:text-2xl font-bold tracking-tight text-ink"
+                className="font-display text-xl sm:text-2xl font-bold tracking-tight text-title-iris"
               >
                 Inbox de Aprovação Humana (HITL)
               </h2>
@@ -735,7 +737,7 @@ export function AIPendingActionsInbox({
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ok/10 text-ok border border-ok/20 mb-3">
               <ShieldCheck className="h-6 w-6" aria-hidden="true" />
             </div>
-            <h3 className="font-display text-base sm:text-lg font-bold text-ink">
+            <h3 className="font-display text-base sm:text-lg font-bold text-title-iris">
               Nenhuma ação pendente de aprovação humana
             </h3>
             <p className="mt-1 max-w-md text-xs sm:text-sm text-ink-2 leading-relaxed">
@@ -808,7 +810,7 @@ export function AIPendingActionsInbox({
                         <div>
                           <h3
                             id={`action-title-${action.id}`}
-                            className="font-display text-sm sm:text-base font-bold text-ink leading-tight"
+                            className="font-display text-sm sm:text-base font-bold text-title-iris leading-tight"
                           >
                             {presentation.title}
                           </h3>

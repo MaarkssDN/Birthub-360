@@ -60,7 +60,7 @@ export function AgingTab({ filter }: { filter: CommercialFilter }) {
   return (
     <div className="space-y-6">
       <Card padding="sm">
-        <h3 className="text-sm font-bold text-ink mb-3">
+        <h3 className="text-sm font-bold text-title-violet mb-3">
           Tempo de permanência de oportunidades (desde a criação)
         </h3>
         <div className="space-y-2">
@@ -87,7 +87,7 @@ export function AgingTab({ filter }: { filter: CommercialFilter }) {
       </Card>
 
       <Card padding="sm">
-        <h3 className="text-sm font-bold text-ink mb-1">Tempo de permanência por etapa</h3>
+        <h3 className="text-sm font-bold text-title-violet mb-1">Tempo de permanência por etapa</h3>
         <p className="text-[11px] text-ink-2 mb-3">
           Limiar crítico: {data.criticalThresholdDays} dias na etapa atual.
           {data.trackingSince

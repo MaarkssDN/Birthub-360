@@ -1,4 +1,5 @@
 import { CalendarClock, FileBarChart, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import {
@@ -12,6 +13,7 @@ import { Timeline, type TimelineItem } from '../../../components/ui/Timeline.js'
 import { useActivePlaybook } from '../../../hooks/useActivePlaybook.js';
 import { api } from '../../../lib/api.js';
 import { analyticsDB } from '../../../lib/db.js';
+import { EASE_OUT_EXPO, MOTION_DURATION } from '../../../lib/motion.js';
 import { readSseStream, sseRequestInit } from '../../../lib/sse.js';
 import { analyticsApi, type MonthlyPoint } from '../../analytics/analytics.api.js';
 import { GlowChart } from '../../analytics/components/GlowChart.js';
@@ -31,19 +33,19 @@ function renderReportMarkdown(markdown: string) {
     if (!trimmed) return <div key={idx} className="h-2" />;
     if (trimmed.startsWith('### '))
       return (
-        <h4 key={idx} className="font-black text-ink text-sm mt-4 mb-1">
+        <h4 key={idx} className="font-black text-title-iris text-sm mt-4 mb-1">
           {trimmed.slice(4)}
         </h4>
       );
     if (trimmed.startsWith('## '))
       return (
-        <h3 key={idx} className="font-black text-ink text-base mt-5 mb-2">
+        <h3 key={idx} className="font-black text-title-iris text-base mt-5 mb-2">
           {trimmed.slice(3)}
         </h3>
       );
     if (trimmed.startsWith('# '))
       return (
-        <h2 key={idx} className="font-black text-ink text-lg mt-5 mb-2">
+        <h2 key={idx} className="font-black text-title-iris text-lg mt-5 mb-2">
           {trimmed.slice(2)}
         </h2>
       );
@@ -66,6 +68,7 @@ function renderReportMarkdown(markdown: string) {
 }
 
 export function ReportsHub() {
+  const reduceMotion = useReducedMotion();
   const { playbook } = useActivePlaybook();
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [monthly, setMonthly] = useState<MonthlyPoint[]>([]);
@@ -298,8 +301,14 @@ export function ReportsHub() {
           )}
         </div>
 
-        {/* Relatório Gerado */}
-        <div className="rounded-card border border-brand/15 bg-surface-2 p-5 min-h-[160px]">
+        {/* Relatório Gerado — entrada só transform/opacity, 240 ms (token --dur-base),
+            sem animação com prefers-reduced-motion. */}
+        <motion.div
+          className="rounded-card border border-brand/15 bg-surface-2 p-5 min-h-[160px]"
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT_EXPO }}
+        >
           {report ? (
             <div>
               {reportSavedAt ? (
@@ -330,7 +339,7 @@ export function ReportsHub() {
               </p>
             </div>
           )}
-        </div>
+        </motion.div>
 
         {/* Resumo executivo diário (job agendado às 18h, sem interação do usuário) — só aparece
             quando existe pelo menos um resumo salvo, para não mostrar uma seção vazia a quem

@@ -33,7 +33,7 @@ test.describe('Landing Page Modular E2E', () => {
 
     const dialog = page.locator('[role="dialog"]');
     await expect(dialog).toHaveCount(1);
-    await expect(page.locator('#b360-dialog-title')).toContainText('01. Hub Comercial');
+    await expect(page.locator('#b360-dialog-title')).toContainText('Hub Comercial');
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   });

@@ -1,7 +1,8 @@
 import { chromium, devices } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
 
 const BASE_URL = 'http://localhost:3000';
-const PASSWORD = process.env.QA_TEST_PASSWORD || 'E2eTestPassword123!';
+const PASSWORD = process.env.QA_TEST_PASSWORD || `E2e-${randomBytes(12).toString('base64url')}-!1Aa`;
 const email = `qa-fase4-mobile-${Date.now()}@birthhub360.com.br`;
 
 const MODULES = [

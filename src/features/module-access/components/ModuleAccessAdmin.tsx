@@ -4,6 +4,8 @@ import type { ModuleCatalogEntry } from '../../../config/module-catalog.js';
 import { invalidateModuleAccessCache } from '../../../hooks/useModuleAccess.js';
 import { toast } from '../../../lib/toast.js';
 import { type ModuleAccessMatrixUser, moduleAccessApi } from '../moduleAccess.api.js';
+// Títulos âmbar M09 (escopo .m09-surface) — ver settings/components/m09-titles.css.
+import '../../settings/components/m09-titles.css';
 
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: 'Administrador',
@@ -90,14 +92,14 @@ export function ModuleAccessAdmin() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-transparent p-6 sm:p-8 font-sans">
+    <div className="m09-surface flex-1 overflow-y-auto bg-transparent p-6 sm:p-8 font-sans">
       <div className="max-w-5xl mx-auto space-y-8">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 bg-surface rounded-xl flex items-center justify-center shadow-sm text-brand">
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-3xl font-black text-ink">Acesso a Módulos Executivos</h1>
+            <h1 className="text-3xl font-black text-title-amber">Acesso a Módulos Executivos</h1>
             <p className="text-ink-2 text-sm">
               Conceda ou revogue, por usuário, o acesso a cada módulo do Hub Executivo. Estes
               módulos não aparecem no CRM — só para quem tiver acesso concedido aqui.

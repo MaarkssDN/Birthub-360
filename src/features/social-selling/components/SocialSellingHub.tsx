@@ -1,4 +1,4 @@
-import { Check, Copy, ExternalLink, Layers, Search, Share2, Sparkles, Target } from 'lucide-react';
+import { Check, Copy, ExternalLink, Search, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { ExecutiveHeader } from '../../../components/layout/ExecutiveHeader.js';
 import { BRAND } from '../../../config/brand.js';
@@ -116,50 +116,48 @@ export function SocialSellingHub() {
         onRefresh={() => setIframeKey((k) => k + 1)}
       />
 
-      {/* KPI Cards Bar - Compacted */}
+      {/* Faixa do acervo — números reais do conteúdo presente nesta tela, sem
+          slogans: 5 posts estáticos, 3 ferramentas legadas embutidas por iframe,
+          1 gerador com API real. (Squad 30, expansão M11: a grade anterior de 3
+          cards idênticos trazia valores vagos — "Estratégia Outbound",
+          "Alertas Automáticos" — sem dado real por trás; a navegação para esses
+          destinos já existe nas abas abaixo.) */}
       {!isFullscreen && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-          <div className="p-2.5 bg-surface border border-line rounded-xl flex items-center gap-2.5">
-            <div className="p-1.5 bg-brand/10 text-brand rounded-lg">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[10px] font-semibold text-ink-2">Motor de Vendas</div>
-              <div className="text-xs font-bold text-ink">Estratégia Outbound</div>
-            </div>
-          </div>
-          <div className="p-2.5 bg-surface border border-line rounded-xl flex items-center gap-2.5">
-            <div className="p-1.5 bg-info/10 text-info-active dark:text-info rounded-lg">
-              <Target className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[10px] font-semibold text-ink-2">Pipeline Tracker</div>
-              <div className="text-xs font-bold text-ink">Alertas Automáticos</div>
-            </div>
-          </div>
-          <div className="p-2.5 bg-surface border border-line rounded-xl flex items-center gap-2.5">
-            <div className="p-1.5 bg-success/10 text-success-active dark:text-success rounded-lg">
-              <Layers className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-[10px] font-semibold text-ink-2">Posts LinkedIn</div>
-              <div className="text-xs font-bold text-ink">5 Semanas de Copys</div>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-xl border border-line bg-surface px-4 py-2.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-ink-2">
+            Acervo
+          </span>
+          <span className="text-xs text-ink-2">
+            <span className="font-mono font-bold tabular-nums text-ink">5</span> posts estáticos
+          </span>
+          <span className="text-xs text-ink-2">
+            <span className="font-mono font-bold tabular-nums text-ink">3</span> ferramentas
+            legadas embutidas
+          </span>
+          <span className="text-xs text-ink-2">
+            <span className="font-mono font-bold tabular-nums text-ink">1</span> gerador com IA
+            (API real)
+          </span>
         </div>
       )}
 
       {/* Sub-tab Selector & Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+        <div
+          role="tablist"
+          aria-label="Ferramentas de Social Selling"
+          className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none"
+        >
           {subTabs.map((tab) => (
             <button
               type="button"
               key={tab.id}
+              role="tab"
+              aria-selected={activeSubTab === tab.id}
               onClick={() => setActiveSubTab(tab.id as typeof activeSubTab)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border whitespace-nowrap transition-colors ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border whitespace-nowrap transition-colors duration-[var(--dur-base)] ${
                 activeSubTab === tab.id
-                  ? 'bg-brand/10 border-brand/40 text-brand shadow-sm'
+                  ? 'bg-title-magenta/10 border-title-magenta/40 text-title-magenta shadow-sm'
                   : 'bg-soft/50 border-line text-ink-2 hover:bg-soft hover:text-ink'
               }`}
             >
@@ -184,6 +182,14 @@ export function SocialSellingHub() {
       <div
         className={`flex-1 bg-surface rounded-xl border border-line overflow-hidden shadow-sm flex flex-col ${isFullscreen ? 'h-[calc(100vh-110px)]' : 'min-h-[520px]'}`}
       >
+        {/* Entrada de conteúdo por aba: só opacity, 300 ms (token --animate-fade-in);
+            sem animação com prefers-reduced-motion. O key remonta o conteúdo da aba
+            ativa — mesmo comportamento de antes para os iframes (render condicional). */}
+        <div
+          key={activeSubTab}
+          role="tabpanel"
+          className="flex min-h-0 flex-1 flex-col animate-fade-in motion-reduce:animate-none"
+        >
         {activeSubTab === 'approach' && <ApproachGeneratorCard />}
 
         {activeSubTab === 'motor' && (
@@ -217,7 +223,7 @@ export function SocialSellingHub() {
           <div className="p-6 space-y-6 overflow-y-auto">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <h2 className="text-base font-bold text-ink">
+                <h2 className="text-base font-bold text-title-magenta">
                   Acervo de Posts para LinkedIn (Semanas 1 a 5)
                 </h2>
                 <p className="text-xs text-ink-2">
@@ -271,7 +277,7 @@ export function SocialSellingHub() {
                         )}
                       </button>
                     </div>
-                    <h3 className="text-sm font-bold text-ink">{item.tema}</h3>
+                    <h3 className="text-sm font-bold text-title-magenta">{item.tema}</h3>
                     <p className="text-xs text-ink-2 font-medium">{item.desc}</p>
                     <div className="p-3 bg-surface rounded-xl border border-line/60 text-xs text-ink-2 leading-relaxed italic">
                       &quot;{item.copy}&quot;
@@ -282,6 +288,7 @@ export function SocialSellingHub() {
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

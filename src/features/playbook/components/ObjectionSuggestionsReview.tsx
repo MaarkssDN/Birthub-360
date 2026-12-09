@@ -131,7 +131,7 @@ export function ObjectionSuggestionsReview({
                   </div>
 
                   <div>
-                    <h4 className="font-black text-sm text-ink">
+                    <h4 className="font-black text-sm text-title-violet">
                       &quot;{suggestion.objectionTitle}&quot;
                     </h4>
                     <p className="text-ink-2 text-sm italic">

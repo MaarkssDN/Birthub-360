@@ -32,6 +32,7 @@ export function CallAnalysisReport({
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, ease: 'easeOut' }}
       className="bg-surface/90 backdrop-blur-2xl rounded-[3rem] p-10 border border-line shadow-[0_30px_60px_rgba(0,0,0,0.08)] space-y-10 relative overflow-hidden"
     >
       <div className="absolute top-0 right-0 w-96 h-96 bg-brand/10 rounded-full blur-[80px] pointer-events-none" />
@@ -115,7 +116,7 @@ export function CallAnalysisReport({
 
       {audioBlobUrl && timestamps && timestamps.length > 0 && (
         <div className="bg-surface-2 border border-line p-8 rounded-[2rem] space-y-6 relative z-10">
-          <h3 className="font-black text-xl text-ink tracking-tight mb-4">
+          <h3 className="font-black text-xl text-title-violet tracking-tight mb-4">
             Gravação e Feedback do Gestor
           </h3>
           <audio controls className="w-full h-12" src={audioBlobUrl}>
@@ -123,7 +124,7 @@ export function CallAnalysisReport({
           </audio>
 
           <div className="mt-6 space-y-4 max-h-64 overflow-y-auto pr-2">
-            <h4 className="text-sm font-bold text-ink-2 uppercase tracking-wider mb-2">
+            <h4 className="text-sm font-bold text-title-violet uppercase tracking-wider mb-2">
               Timestamps da Ligação
             </h4>
             {timestamps.map((t, idx) => (
@@ -154,7 +155,9 @@ export function CallAnalysisReport({
 
       {chartData.length > 0 && (
         <div className="bg-surface border border-line p-8 rounded-[2rem] space-y-4 relative z-10">
-          <h3 className="font-black text-xl text-ink tracking-tight">Evolução da Ligação</h3>
+          <h3 className="font-black text-xl text-title-violet tracking-tight">
+            Evolução da Ligação
+          </h3>
           <p className="text-sm text-ink-2">
             Clareza e tratamento de objeções em cada resposta sua, avaliados pela IA em tempo real —
             não uma média, o histórico real desta ligação.

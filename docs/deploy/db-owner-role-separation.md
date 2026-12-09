@@ -88,6 +88,25 @@ Todos os workflows que fazem o bootstrap (`ci.yml`, `endpoint-latency-budget.yml
 ## Dev local
 O `docker-compose.postgres-local.yml` repassa `MIGRATOR_DB_PASSWORD` (padrão `prospector_migrator_pass`). Para migrar localmente com o papel dono, defina `DIRECT_URL` apontando para `prospector_migrator`. Sem ele, a CLI usa `DATABASE_URL` (o app), e a migration falha com `permission denied for schema public`, porque o app não tem mais CREATE. Isso é intencional.
 
+### Recriação de cluster local (fora do docker-compose) — R-10
+Quando o cluster Postgres local é recriado do zero (ex.: reinstalação via `apt` após reinício do runtime, `pg_createcluster` novo), recriar só papéis e bancos **não basta**: as tabelas ainda não existem e, sem o bootstrap, o app não tem grants sobre elas nem as extensões existem. Sintoma típico no boot: `Falha ao sincronizar catálogo de feature flags no boot — permission denied for table FeatureFlag (42501)` (o sync do boot faz upsert como `prospector_app`; sem grant, o Postgres responde 42501 — não é negação de policy RLS, que teria outra mensagem). A migration pode falhar antes, no mesmo motivo: `permission denied to create extension "pg_trgm"` (o papel migrador não tem CREATE no banco).
+
+Ordem obrigatória na recriação (a mesma do rollout, § Rollout em produção):
+1. Criar papéis e banco.
+2. **Rodar o bootstrap como superusuário, antes de qualquer migration** — ele pré-cria as extensões (`vector`, `pg_trgm`) e define os `ALTER DEFAULT PRIVILEGES FOR ROLE prospector_migrator` que fazem as tabelas futuras já nascerem com DML para o app:
+   ```bash
+   PGPASSWORD=<admin> APP_DB_PASSWORD=<senha-app> MIGRATOR_DB_PASSWORD=<senha-migrator> \
+     ./scripts/db/bootstrap-app-role.sh <host> <port> <admin> <db>
+   ```
+   O script é idempotente: pode (e deve) ser re-rodado depois do `migrate deploy` se houver dúvida sobre os grants.
+3. `npx prisma migrate deploy` com `DIRECT_URL` de `prospector_migrator` — **nunca** como superusuário de bootstrap (objetos criados por ele não herdam os defaults do migrator — item C4 em aberto — e o app fica sem grants sobre eles).
+4. Verificar antes de subir o app:
+   ```sql
+   SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tableowner <> 'prospector_migrator';  -- 0
+   SELECT has_table_privilege('prospector_app', 'public."FeatureFlag"', 'SELECT, INSERT, UPDATE, DELETE');  -- t
+   SELECT extname FROM pg_extension WHERE extname IN ('vector', 'pg_trgm');  -- 2 linhas
+   ```
+
 ## Em aberto
 - **C4:** uma migration rodada pelo superusuário de bootstrap cria objetos dele, sem os defaults do migrator. O boot check do 15 não pega esse caso. Sugestão: um passo de CI pós-`migrate deploy` que rode o mesmo inventário de posse (ou reexecute o script).
 - **CONNECT de PUBLIC no banco** foi mantido (ver acima). Revogar é opcional, por ambiente.

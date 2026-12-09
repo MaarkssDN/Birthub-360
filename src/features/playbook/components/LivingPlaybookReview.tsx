@@ -108,7 +108,7 @@ export function LivingPlaybookReview({
                       type="button"
                       onClick={() => handleBroadcast(suggestion)}
                       disabled={isBroadcasting || isBroadcast}
-                      className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-brand-active hover:brightness-110 disabled:opacity-60 text-on-brand transition-all cursor-pointer shrink-0"
+                      className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-brand-active hover:brightness-110 disabled:opacity-60 text-on-brand transition-[filter] duration-[var(--dur-fast,160ms)] cursor-pointer shrink-0"
                     >
                       {isBroadcasting ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -126,7 +126,9 @@ export function LivingPlaybookReview({
                   </div>
 
                   <div>
-                    <h4 className="font-black text-sm text-ink">{suggestion.patternTitle}</h4>
+                    <h4 className="font-black text-sm text-title-violet">
+                      {suggestion.patternTitle}
+                    </h4>
                     <p className="text-ink-2 text-sm">{suggestion.patternDescription}</p>
                   </div>
 

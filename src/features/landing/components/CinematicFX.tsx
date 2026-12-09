@@ -445,14 +445,14 @@ interface GravityNodeState {
 }
 
 const GRAVITY_NODES_DATA = [
-  { label: 'P01 Hub', sublabel: 'Pipeline 360°', color: '#00D4FF' },
-  { label: 'P02 Mercado', sublabel: 'Enriquecimento', color: '#FF2D9B' },
-  { label: 'P03 Orquestração', sublabel: 'SLA < 15m', color: '#FFC107' },
-  { label: 'P04 Performance', sublabel: 'Score & Metas', color: '#00D4FF' },
-  { label: 'P05 Previsão', sublabel: 'Forecast Ponderado', color: '#8B7DFF' },
-  { label: 'P06 Íris IA', sublabel: 'Supervisor Ativo', color: '#8B7DFF' },
-  { label: 'P07 Automação', sublabel: 'Webhooks & Filas', color: '#FFC107' },
-  { label: 'P08 Engajamento', sublabel: 'WhatsApp Cadência', color: '#FF2D9B' },
+  { label: 'Hub', sublabel: 'Pipeline 360°', color: '#00D4FF' },
+  { label: 'Mercado', sublabel: 'Enriquecimento', color: '#FF2D9B' },
+  { label: 'Orquestração', sublabel: 'SLA < 15m', color: '#FFC107' },
+  { label: 'Performance', sublabel: 'Score & Metas', color: '#00D4FF' },
+  { label: 'Previsão', sublabel: 'Forecast Ponderado', color: '#8B7DFF' },
+  { label: 'Íris IA', sublabel: 'Supervisor Ativo', color: '#8B7DFF' },
+  { label: 'Automação', sublabel: 'Webhooks & Filas', color: '#FFC107' },
+  { label: 'Engajamento', sublabel: 'WhatsApp Cadência', color: '#FF2D9B' },
   { label: '24 Agentes IA', sublabel: 'Enxame Paralelo', color: '#8B7DFF' },
   { label: '59 Capacidades', sublabel: 'Catálogo Oficial', color: '#00D4FF' },
   { label: '100% RLS', sublabel: 'Multi-tenant Seguro', color: '#FFC107' },

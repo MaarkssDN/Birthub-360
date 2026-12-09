@@ -93,7 +93,13 @@ export function CompareBar({ label, seriesA, seriesB, format = defaultFormat }: 
           widthPct={widthB}
           format={format}
           fillClassName="bg-brand"
-          labelClassName="text-[#F8F9FF]"
+          // Valor dentro do preenchimento ciano fixo (bg-brand): branco media
+          // ~1,7:1 sobre ciano nos dois temas — ilegível. O preenchimento é
+          // fixo, então o rótulo também é fixo: text-on-brand é o par
+          // validado de texto sobre superfície de marca (ver --color-on-brand
+          // no @theme; ~10:1 sobre ciano). É valor de dado, não título; a
+          // regra de títulos não se aplica aqui.
+          labelClassName="text-on-brand"
         />
       </div>
     </div>

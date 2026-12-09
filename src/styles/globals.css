@@ -386,6 +386,27 @@
   --title-color-pink: #d91b7c;
   --title-color-gold: #b45309;
   --subtitle-color-default: #0369a1;
+  /* Títulos/subtítulos — novos matizes da missão (redesign 2026-12-07, Agente 33).
+     REGRA AMPLIADA: nenhum título/subtítulo preto, branco, quase-preto ou
+     quase-branco em nenhum tema. Claro: matizes escuros saturados; escuro:
+     Neon C02. Pares AA (≥4,5:1, WCAG 2.2) medidos contra a superfície real:
+     claro sobre #FFFFFF/#F4F7FB; escuro sobre #14141A/#0D0D0D/#1F1F28.
+     Claro — azul-petróleo #0e7490 (5,36:1), violeta profundo #6d28d9 (7,10:1),
+     magenta escuro #a21caf (6,32:1), âmbar queimado #92400e (7,09:1),
+     íris #5f56aa (6,18:1 — = color-mix(#8b7dff 65%, #0d0d0d), fórmula canônica).
+     Subtítulo no claro = mesmo matiz do título (padrão de
+     --subtitle-color-default); a diferenciação título/subtítulo é por escala
+     (--text-h1..h6, 5 degraus), peso e tonalidade, não por clarear a cor. */
+  --title-color-teal: #0e7490;
+  --title-color-violet: #6d28d9;
+  --title-color-magenta: #a21caf;
+  --title-color-amber: #92400e;
+  --title-color-iris: #5f56aa;
+  --subtitle-color-teal: #0e7490;
+  --subtitle-color-violet: #6d28d9;
+  --subtitle-color-magenta: #a21caf;
+  --subtitle-color-amber: #92400e;
+  --subtitle-color-iris: #5f56aa;
   --font-brand-display: "Sora", "Inter", system-ui, -apple-system, sans-serif;
   --font-brand-mono: "IBM Plex Mono", ui-monospace, monospace;
   --font-features-rounded: "cv05", "cv11", "ss01";
@@ -394,7 +415,16 @@
 
   /* Motion system tokens — durations e easings canônicos (Design Language v2.0, seção 8).
      Referenciados por .bh-interactive, Framer Motion variants e qualquer transition CSS
-     que precise ser consistente com o sistema de movimento da marca. */
+     que precise ser consistente com o sistema de movimento da marca.
+     CANÔNICO (redesign 2026-12-07): aurora-glass.css, seção L6 — --dur-instant/fast/base/
+     slow/slowest/cinematic (100/160/240/360/500/1200ms) e --ease-standard/enter/exit/
+     out-expo/spring-soft/operational/cinematic. Os --duration-xxx e --ease-xxx abaixo são
+     os nomes legados; aurora-glass.css (importado por último em main.tsx) os
+     redefine como aliases dos canônicos (ex.: --duration-fast 150ms → 160ms,
+     --duration-normal 250ms → 240ms, --duration-slow 350ms → 360ms). Não criar
+     novos valores aqui: estender a L6. Durações de UI 100–500ms; animar só
+     transform/opacity (+clip-path); nunca scale(0); respeitar
+     prefers-reduced-motion (cf. skills animate/review-animations). */
   --duration-instant: 100ms;
   --duration-fast: 150ms;
   --duration-normal: 250ms;
@@ -584,6 +614,22 @@
   --title-color-pink: #ff2d9b;
   --title-color-gold: #ffc107;
   --subtitle-color-default: #70d6ff;
+  /* Novos matizes da missão — escuro: Neon C02 (títulos) e um degrau mais
+     claro do mesmo matiz (subtítulos), sempre coloridos, nunca tão claros
+     que pareçam brancos. AA medido sobre #14141A/#1F1F28:
+     ciano #00d4ff (10,36:1), íris #8b7dff (5,66:1), rosa #ff2d9b (5,33:1),
+     dourado #ffc107 (11,25:1); subtítulos #67e8f9 (12,66:1), #a78bfa (6,74:1),
+     #f472b6 (6,93:1), #fcd34d (12,72:1). */
+  --title-color-teal: #00d4ff;
+  --title-color-violet: #8b7dff;
+  --title-color-magenta: #ff2d9b;
+  --title-color-amber: #ffc107;
+  --title-color-iris: #8b7dff;
+  --subtitle-color-teal: #67e8f9;
+  --subtitle-color-violet: #a78bfa;
+  --subtitle-color-magenta: #f472b6;
+  --subtitle-color-amber: #fcd34d;
+  --subtitle-color-iris: #a78bfa;
   /* Paleta Oficial Neon — Dark Mode (0D0D0D fundo, 14141A cards, 70D6FF texto neon suave — SEM BRANCO OU PRETO) */
   --bg: #0d0d0d;
   --surface: #14141a;
@@ -813,6 +859,25 @@
   --color-overlay: var(--overlay);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
+  /* Utilitários de título/subtítulo por matiz — apontam para os tokens
+     semânticos --title-color-xxx / --subtitle-color-xxx (:root/.dark acima), que
+     reagem a tema. Uso: text-title-teal, text-subtitle-violet etc. Títulos
+     NUNCA usam text-ink/text-white/text-black nem hex arbitrário. */
+  --color-title-default: var(--title-color-default);
+  --color-title-cyan: var(--title-color-cyan);
+  --color-title-pink: var(--title-color-pink);
+  --color-title-gold: var(--title-color-gold);
+  --color-title-teal: var(--title-color-teal);
+  --color-title-violet: var(--title-color-violet);
+  --color-title-magenta: var(--title-color-magenta);
+  --color-title-amber: var(--title-color-amber);
+  --color-title-iris: var(--title-color-iris);
+  --color-subtitle-default: var(--subtitle-color-default);
+  --color-subtitle-teal: var(--subtitle-color-teal);
+  --color-subtitle-violet: var(--subtitle-color-violet);
+  --color-subtitle-magenta: var(--subtitle-color-magenta);
+  --color-subtitle-amber: var(--subtitle-color-amber);
+  --color-subtitle-iris: var(--subtitle-color-iris);
   --color-line: var(--line);
   --color-brand: var(--brand);
   --color-brand-2: var(--brand-2);

@@ -112,7 +112,7 @@ export function DataSubjectRights() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-2 text-title-amber">
           <ShieldAlert className="w-5 h-5 text-brand" />
           Direitos do Titular (LGPD Art. 18)
         </CardTitle>

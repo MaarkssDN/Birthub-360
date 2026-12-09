@@ -72,7 +72,7 @@ export function CrmBoardHeader({
           <span className="w-1.5 h-1.5 rounded-full bg-ok shadow-[0_0_8px_var(--color-ok)] animate-pulse" />
           <span>PIPELINE COMERCIAL REVENUE OS</span>
         </div>
-        <h2 className="flex items-center gap-2.5 font-display text-2xl font-black tracking-tight text-ink">
+        <h2 className="flex items-center gap-2.5 font-display text-2xl font-black tracking-tight text-title-default">
           <Target className="h-5 w-5 text-brand" aria-hidden="true" />
           {funnel === 'Lead' ? 'Leads e pré-vendas' : 'Negócios e fechamento'}
         </h2>

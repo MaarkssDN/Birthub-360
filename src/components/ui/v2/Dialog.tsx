@@ -1,7 +1,11 @@
-import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import * as React from 'react';
 import { cn } from '@/lib/utils';
+
+// Design System unificado: superfície espelha o Dialog V1
+// (aurora-glass-pop + aurora-scrim + tokens --line/--ink/--focus-ring).
+// Dependência de design-v2.css removida. API pública inalterada.
 
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
@@ -15,7 +19,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-modal-backdrop bg-overlay backdrop-blur-sm',
+      'aurora-scrim fixed inset-0 z-50 bg-overlay backdrop-blur-sm',
       'data-[state=open]:animate-in data-[state=closed]:animate-out',
       'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
       className,
@@ -36,11 +40,10 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-modal grid w-[calc(100%-2rem)] max-w-lg',
+        'fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg',
         'max-h-[calc(100dvh-2rem)] translate-x-[-50%] translate-y-[-50%]',
-        'gap-4 overflow-y-auto rounded-xl border border-border-default',
-        'bg-card p-6 text-card-foreground shadow-xl',
-        'duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out',
+        'gap-4 overflow-y-auto rounded-[var(--radius-modal)] border border-line aurora-glass-pop p-6 text-ink',
+        'duration-[var(--dur-base)] data-[state=open]:animate-in data-[state=closed]:animate-out',
         'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
         className,
@@ -50,7 +53,7 @@ const DialogContent = React.forwardRef<
       {children}
       {showClose && (
         <DialogPrimitive.Close
-          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-offwhite-100 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 disabled:pointer-events-none"
+          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-ink-2 transition-colors hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none"
           aria-label="Fechar"
         >
           <X className="h-4 w-4" />
@@ -80,7 +83,10 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('font-display text-lg font-semibold leading-none tracking-tight', className)}
+    className={cn(
+      'font-display text-lg font-semibold leading-none tracking-tight text-ink',
+      className,
+    )}
     {...props}
   />
 ));
@@ -92,7 +98,7 @@ const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn('text-sm text-muted-foreground', className)}
+    className={cn('text-sm text-ink-2', className)}
     {...props}
   />
 ));
@@ -100,13 +106,13 @@ DialogDescription.displayName = DialogPrimitive.Description.displayName;
 
 export {
   Dialog,
-  DialogPortal,
-  DialogOverlay,
   DialogClose,
-  DialogTrigger,
   DialogContent,
-  DialogHeader,
-  DialogFooter,
-  DialogTitle,
   DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
 };

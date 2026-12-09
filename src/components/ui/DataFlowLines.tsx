@@ -1,6 +1,11 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 
 export function DataFlowLines({ className }: { className?: string }) {
+  // Com prefers-reduced-motion: reduce, as linhas nascem no estado final,
+  // sem a animação de entrada (ver handoff 35→33, V3 do T4).
+  // Com no-preference o comportamento é idêntico ao anterior.
+  const reduceMotion = useReducedMotion();
+
   const lines = [
     { x1: 0, y1: 25, x2: 100, y2: 25, delay: 0 },
     { x1: 0, y1: 50, x2: 100, y2: 50, delay: 0.4 },
@@ -23,7 +28,7 @@ export function DataFlowLines({ className }: { className?: string }) {
           y2={l.y2}
           stroke="rgba(22,119,255,0.08)"
           strokeWidth="0.5"
-          initial={{ pathLength: 0, opacity: 0 }}
+          initial={reduceMotion ? false : { pathLength: 0, opacity: 0 }}
           animate={{ pathLength: 1, opacity: 1 }}
           transition={{
             pathLength: { duration: 1.6, delay: l.delay, ease: 'easeOut' },

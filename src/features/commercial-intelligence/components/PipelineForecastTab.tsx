@@ -28,7 +28,7 @@ function BreakdownTable({
 }) {
   return (
     <Card padding="sm">
-      <h3 className="text-sm font-bold text-ink mb-3">{title}</h3>
+      <h3 className="text-sm font-bold text-title-violet mb-3">{title}</h3>
       {rows.length === 0 ? (
         <p className="text-xs text-ink-2">Nenhum registro no período.</p>
       ) : (
@@ -95,7 +95,7 @@ export function PipelineForecastTab({ filter }: { filter: CommercialFilter }) {
   const carryoverBlock = (
     <Card padding="sm">
       <div className="flex items-center gap-2 mb-1">
-        <h3 className="text-sm font-bold text-ink">Pipeline Carryover</h3>
+        <h3 className="text-sm font-bold text-title-violet">Pipeline Carryover</h3>
         <MetricInfo metricKey="carryover" />
       </div>
       <p className="text-[11px] text-ink-2 mb-3">

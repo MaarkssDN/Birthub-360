@@ -1,4 +1,6 @@
 import { motion } from 'framer-motion';
+// Títulos teal P02 (escopo .p02-surface) — ver p02-titles.css (cascata [data-page-accent])
+import '../../market-intelligence/components/p02-titles.css';
 import { Bookmark, Camera, Database, Landmark, Wrench } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { GamificationWidget } from '../../../components/ui/GamificationWidget.js';
@@ -695,11 +697,12 @@ export function ProspectingHub() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-transparent font-sans">
+    <div className="p02-surface flex-1 overflow-y-auto bg-transparent font-sans">
       <div className="bh-page bh-page-stack">
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, ease: 'easeOut' }}
           className="mb-4 space-y-4"
         >
           <PageTitleCard
@@ -726,7 +729,7 @@ export function ProspectingHub() {
               }}
               role="tab"
               aria-selected={tab === 'cnpj'}
-              className={`flex items-center gap-2 whitespace-nowrap rounded-control px-4 py-2 text-sm font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
+              className={`flex items-center gap-2 whitespace-nowrap rounded-control px-4 py-2 text-sm font-semibold transition-[transform,color,background-color,box-shadow] duration-[var(--dur-fast,160ms)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
                 tab === 'cnpj'
                   ? 'bg-brand text-on-brand shadow-glow-brand font-bold scale-[1.02]'
                   : 'text-ink-2 hover:bg-surface-interactive hover:text-ink'
@@ -742,7 +745,7 @@ export function ProspectingHub() {
               }}
               role="tab"
               aria-selected={tab === 'discovery'}
-              className={`flex items-center gap-2 whitespace-nowrap rounded-control px-4 py-2 text-sm font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
+              className={`flex items-center gap-2 whitespace-nowrap rounded-control px-4 py-2 text-sm font-semibold transition-[transform,color,background-color,box-shadow] duration-[var(--dur-fast,160ms)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
                 tab === 'discovery'
                   ? 'bg-brand text-on-brand shadow-glow-brand font-bold scale-[1.02]'
                   : 'text-ink-2 hover:bg-surface-interactive hover:text-ink'
@@ -758,7 +761,7 @@ export function ProspectingHub() {
               }}
               role="tab"
               aria-selected={tab === 'ocr'}
-              className={`flex items-center gap-2 whitespace-nowrap rounded-control px-4 py-2 text-sm font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
+              className={`flex items-center gap-2 whitespace-nowrap rounded-control px-4 py-2 text-sm font-semibold transition-[transform,color,background-color,box-shadow] duration-[var(--dur-fast,160ms)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
                 tab === 'ocr'
                   ? 'bg-brand text-on-brand shadow-glow-brand font-bold scale-[1.02]'
                   : 'text-ink-2 hover:bg-surface-interactive hover:text-ink'
@@ -774,7 +777,7 @@ export function ProspectingHub() {
               }}
               role="tab"
               aria-selected={tab === 'tools'}
-              className={`flex items-center gap-2 whitespace-nowrap rounded-control px-4 py-2 text-sm font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
+              className={`flex items-center gap-2 whitespace-nowrap rounded-control px-4 py-2 text-sm font-semibold transition-[transform,color,background-color,box-shadow] duration-[var(--dur-fast,160ms)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
                 tab === 'tools'
                   ? 'bg-brand text-on-brand shadow-glow-brand font-bold scale-[1.02]'
                   : 'text-ink-2 hover:bg-surface-interactive hover:text-ink'
@@ -790,74 +793,106 @@ export function ProspectingHub() {
               SoundFX.play('focus');
               setIsSavedSearchesOpen(true);
             }}
-            className="flex items-center gap-2 rounded-control border border-line bg-surface-elevated/90 px-4 py-2.5 text-xs font-semibold text-ink shadow-sm transition-all hover:border-brand/40 hover:bg-surface-interactive hover:scale-[1.02] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="flex items-center gap-2 rounded-control border border-line bg-surface-elevated/90 px-4 py-2.5 text-xs font-semibold text-ink shadow-sm transition-[transform,color,background-color,border-color,box-shadow] duration-[var(--dur-fast,160ms)] hover:border-brand/40 hover:bg-surface-interactive hover:scale-[1.02] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <Bookmark size={16} className="text-brand animate-pulse" /> Listas Salvas & Agendamentos
           </button>
         </div>
 
         {tab === 'cnpj' && (
-          <CnpjSearchPanel
-            cnpjInput={cnpjInput}
-            setCnpjInput={setCnpjInput}
-            cnpjLoading={cnpjLoading}
-            cnpjResult={cnpjResult}
-            cnpjError={cnpjError}
-            onLookup={handleCnpjLookup}
-            onSearchWebInstead={searchWebInstead}
-            promotingKey={promotingKey}
-            onPromoteCnpjResult={promoteCnpjResult}
-            promoted={promoted}
-          />
+          <motion.div
+            key="painel-cnpj"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: 'easeOut' }}
+          >
+            <CnpjSearchPanel
+              cnpjInput={cnpjInput}
+              setCnpjInput={setCnpjInput}
+              cnpjLoading={cnpjLoading}
+              cnpjResult={cnpjResult}
+              cnpjError={cnpjError}
+              onLookup={handleCnpjLookup}
+              onSearchWebInstead={searchWebInstead}
+              promotingKey={promotingKey}
+              onPromoteCnpjResult={promoteCnpjResult}
+              promoted={promoted}
+            />
+          </motion.div>
         )}
 
         {tab === 'discovery' && (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
-            <DiscoveryFilterPanel
-              criteria={criteria}
-              setCriteria={setCriteria}
-              activeSegments={activeSegments}
-              activePersonaOptions={activePersonaOptions}
-              cities={cities}
-              showAdvanced={showAdvanced}
-              setShowAdvanced={setShowAdvanced}
-              isSearching={isSearching}
-              discoverError={discoverError}
-              onDiscover={handleDiscover}
-              onInterpret={interpretSearch}
-              isInterpreting={isInterpreting}
-              interpretationMessage={interpretationMessage}
-            />
-            <DiscoveryResultsPanel
-              candidates={candidates}
-              filteredCandidates={filteredCandidates}
-              isSearching={isSearching}
-              searchResult={searchResult}
-              onCancel={() => searchAbort?.abort()}
-              resultFilter={resultFilter}
-              setResultFilter={setResultFilter}
-              apolloError={apolloError}
-              isSavingBatch={isSavingBatch}
-              onSaveAll={saveAllCandidatesAsList}
-              onExport={exportResults}
-              selectedCandidates={selectedCandidates}
-              toggleSelectAll={toggleSelectAll}
-              toggleSelect={toggleSelect}
-              onBulkSave={bulkSave}
-              onBulkEnrich={bulkEnrich}
-              promotingKey={promotingKey}
-              promoted={promoted}
-              onPromoteCandidate={promoteCandidate}
-              onDiscoverMore={() => handleDiscover({ append: true })}
-              rejectingKey={rejectingKey}
-              onRejectCandidate={rejectCandidate}
-            />
-          </div>
+          <motion.div
+            key="painel-discovery"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: 'easeOut' }}
+          >
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
+              <DiscoveryFilterPanel
+                criteria={criteria}
+                setCriteria={setCriteria}
+                activeSegments={activeSegments}
+                activePersonaOptions={activePersonaOptions}
+                cities={cities}
+                showAdvanced={showAdvanced}
+                setShowAdvanced={setShowAdvanced}
+                isSearching={isSearching}
+                discoverError={discoverError}
+                onDiscover={handleDiscover}
+                onInterpret={interpretSearch}
+                isInterpreting={isInterpreting}
+                interpretationMessage={interpretationMessage}
+              />
+              <DiscoveryResultsPanel
+                candidates={candidates}
+                filteredCandidates={filteredCandidates}
+                isSearching={isSearching}
+                searchResult={searchResult}
+                onCancel={() => searchAbort?.abort()}
+                resultFilter={resultFilter}
+                setResultFilter={setResultFilter}
+                apolloError={apolloError}
+                isSavingBatch={isSavingBatch}
+                onSaveAll={saveAllCandidatesAsList}
+                onExport={exportResults}
+                selectedCandidates={selectedCandidates}
+                toggleSelectAll={toggleSelectAll}
+                toggleSelect={toggleSelect}
+                onBulkSave={bulkSave}
+                onBulkEnrich={bulkEnrich}
+                promotingKey={promotingKey}
+                promoted={promoted}
+                onPromoteCandidate={promoteCandidate}
+                onDiscoverMore={() => handleDiscover({ append: true })}
+                rejectingKey={rejectingKey}
+                onRejectCandidate={rejectCandidate}
+              />
+            </div>
+          </motion.div>
         )}
 
-        {tab === 'ocr' && <OcrCapturePanel />}
+        {tab === 'ocr' && (
+          <motion.div
+            key="painel-ocr"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: 'easeOut' }}
+          >
+            <OcrCapturePanel />
+          </motion.div>
+        )}
 
-        {tab === 'tools' && <ProspectingToolsHub />}
+        {tab === 'tools' && (
+          <motion.div
+            key="painel-tools"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: 'easeOut' }}
+          >
+            <ProspectingToolsHub />
+          </motion.div>
+        )}
 
         <SavedSearchesModal
           isOpen={isSavedSearchesOpen}

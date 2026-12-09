@@ -115,7 +115,7 @@ export function DiscoveryResultsPanel({
   return (
     <div className="xl:col-span-8 flex flex-col h-full">
       <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
-        <h2 className="font-display font-bold text-2xl text-ink">✨ Resultados</h2>
+        <h2 className="font-display font-bold text-2xl text-title-teal">Resultados</h2>
         {candidates.length > 0 && (
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -125,7 +125,7 @@ export function DiscoveryResultsPanel({
                 onSaveAll();
               }}
               disabled={isSavingBatch}
-              className="bg-brand text-on-brand px-4 py-2 rounded-xl text-xs font-bold hover:brightness-110 active:scale-95 transition-all shadow-[0_2px_10px_rgba(0,229,255,0.3)] hover:shadow-glow-brand flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="bg-brand text-on-brand px-4 py-2 rounded-xl text-xs font-bold hover:brightness-110 active:scale-95 transition-[transform,box-shadow,filter] duration-[var(--dur-fast,160ms)] shadow-[0_2px_10px_rgba(0,229,255,0.3)] hover:shadow-glow-brand flex items-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               <UserPlus size={14} /> {isSavingBatch ? 'Salvando Lista...' : 'Salvar Lista de Leads'}
             </button>
@@ -138,7 +138,7 @@ export function DiscoveryResultsPanel({
                   csvDelimiter,
                 });
               }}
-              className="bg-emerald-600 text-[#F8F9FF] px-4 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 active:scale-95 transition-all shadow-sm flex items-center gap-2 cursor-pointer"
+              className="bg-emerald-600 text-[#F8F9FF] px-4 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 active:scale-95 transition-[transform,background-color] duration-[var(--dur-fast,160ms)] shadow-sm flex items-center gap-2 cursor-pointer"
             >
               <Database size={14} /> Exportar Excel {exportTarget === 'complete' ? '(3 Abas)' : ''}
             </button>
@@ -150,7 +150,7 @@ export function DiscoveryResultsPanel({
                   csvDelimiter,
                 })
               }
-              className="px-4 py-2 rounded-xl border border-line text-xs text-ink hover:bg-surface-interactive transition-all cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-line text-xs text-ink hover:bg-surface-interactive transition-colors duration-[var(--dur-fast,160ms)] cursor-pointer"
             >
               Exportar CSV
             </button>
@@ -305,7 +305,12 @@ export function DiscoveryResultsPanel({
           </button>
         </div>
       ) : candidates.length > 0 ? (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.24, ease: 'easeOut' }}
+          className="space-y-4"
+        >
           <div className="flex flex-wrap items-center gap-3 bg-surface p-3 rounded-xl border border-line mb-4">
             <input
               type="checkbox"
@@ -332,7 +337,7 @@ export function DiscoveryResultsPanel({
                 onBulkSave();
               }}
               disabled={selectedCandidates.size === 0 || isSavingBatch}
-              className="text-[10px] font-bold bg-surface-2 hover:bg-line text-ink px-3 py-1.5 rounded-lg active:scale-95 transition-all disabled:opacity-50 cursor-pointer shadow-sm"
+              className="text-[10px] font-bold bg-surface-2 hover:bg-line text-ink px-3 py-1.5 rounded-lg active:scale-95 transition-[transform,background-color] duration-[var(--dur-fast,160ms)] disabled:opacity-50 cursor-pointer shadow-sm"
             >
               Salvar em Massa
             </button>
@@ -343,7 +348,7 @@ export function DiscoveryResultsPanel({
                 onBulkEnrich();
               }}
               disabled={selectedCandidates.size === 0 || isSavingBatch}
-              className="text-[10px] font-bold bg-brand text-on-brand px-3 py-1.5 rounded-lg active:scale-95 transition-all disabled:opacity-50 hover:brightness-110 cursor-pointer shadow-sm"
+              className="text-[10px] font-bold bg-brand text-on-brand px-3 py-1.5 rounded-lg active:scale-95 transition-[transform,filter] duration-[var(--dur-fast,160ms)] disabled:opacity-50 hover:brightness-110 cursor-pointer shadow-sm"
             >
               Enriquecer em Massa
             </button>
@@ -386,7 +391,7 @@ export function DiscoveryResultsPanel({
               onDiscoverMore();
             }}
             disabled={isSearching}
-            className="w-full py-3 rounded-xl border border-dashed border-line text-xs font-bold text-ink-2 hover:text-brand hover:border-brand/40 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            className="w-full py-3 rounded-xl border border-dashed border-line text-xs font-bold text-ink-2 hover:text-brand hover:border-brand/40 active:scale-[0.99] transition-[transform,border-color,color] duration-[var(--dur-fast,160ms)] flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
           >
             {isSearching ? <Loader2 className="animate-spin" size={14} /> : <RefreshCw size={14} />}
             Buscar mais resultados (próxima página)
@@ -397,7 +402,7 @@ export function DiscoveryResultsPanel({
           <div className="bg-surface-2 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-5">
             <Search className="text-ink-2" size={32} />
           </div>
-          <h3 className="font-black text-xl text-ink mb-2">🔍 Nenhum lead encontrado</h3>
+          <h3 className="font-black text-xl text-title-teal mb-2">Nenhum lead encontrado</h3>
           <p className="text-sm text-ink-2 text-center max-w-sm">
             Preencha os critérios de ICP ao lado e busque oportunidades reais via OpenStreetMap e
             bases públicas, com Apollo opcional.

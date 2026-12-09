@@ -123,7 +123,7 @@ const PILLARS = [
   },
   {
     id: '09',
-    title: 'Admin & Operations',
+    title: 'Administração e Operações',
     desc: 'Settings, equipe, papéis, acesso e audit trail.',
     icon: Settings,
     color: 'brand' as const,

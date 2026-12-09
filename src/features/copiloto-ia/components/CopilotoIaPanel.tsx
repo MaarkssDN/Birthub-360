@@ -1,3 +1,5 @@
+// Títulos iris/violet/gold/teal P06 (escopo .p06-surface) — ver p06-titles.css (cascata [data-page-accent])
+import '../../intelligence/components/p06-titles.css';
 import { useState } from 'react';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
@@ -49,13 +51,13 @@ export function CopilotoIaPanel({
   return (
     <div
       className={
-        className ?? (embedded ? 'flex h-full flex-col' : 'p-6 space-y-6 max-w-6xl mx-auto')
+        `p06-surface ${className ?? (embedded ? 'flex h-full flex-col' : 'p-6 space-y-6 max-w-6xl mx-auto')}`
       }
     >
       {!embedded && (
         <div>
-          <h1 className="text-2xl font-display font-bold text-ink">Copiloto IA</h1>
-          <p className="text-sm text-ink-2">
+          <h1 className="text-2xl font-display font-bold text-title-iris">Copiloto IA</h1>
+          <p className="text-sm text-subtitle-iris">
             Conversas, reuniões e ligações capturadas pelo Copiloto Comercial IA — resumo, deal
             health, coaching e sugestões de CRM já processados.
           </p>
@@ -83,7 +85,7 @@ export function CopilotoIaPanel({
         ))}
       </nav>
 
-      <div className={embedded ? 'min-h-0 flex-1 overflow-y-auto' : ''}>
+      <div key={tab} className={`${embedded ? 'min-h-0 flex-1 overflow-y-auto' : ''} bh-module-panel-enter`}>
         {tab === 'conversas' && <ConversationsTab leadId={leadId} />}
         {tab === 'configuracoes' && canManage && <BitrixMappingSettingsTab />}
       </div>

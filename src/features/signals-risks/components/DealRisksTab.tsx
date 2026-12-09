@@ -72,7 +72,7 @@ export function DealRisksTab({
               <span className="p-1.5 rounded-lg bg-warning/15 text-warning-active dark:text-warning">
                 <ShieldAlert className="w-5 h-5" />
               </span>
-              <h2 className="text-base font-bold text-ink">
+              <h2 className="text-base font-bold text-title-gold">
                 Detecção Agêntica de Riscos de Negócios
               </h2>
             </div>
@@ -149,7 +149,7 @@ export function DealRisksTab({
             </span>
           </div>
           <div>
-            <h3 className="text-sm font-bold text-ink">Silêncio Prolongado</h3>
+            <h3 className="text-sm font-bold text-title-gold">Silêncio Prolongado</h3>
             <p className="text-xs text-ink-2 mt-1 leading-relaxed">
               Leads em negociação aberta sem nenhuma mensagem ou retorno do tomador de decisão há
               mais de 5 dias úteis.
@@ -177,7 +177,7 @@ export function DealRisksTab({
             </span>
           </div>
           <div>
-            <h3 className="text-sm font-bold text-ink">Mudança de Tom & Frieza</h3>
+            <h3 className="text-sm font-bold text-title-gold">Mudança de Tom & Frieza</h3>
             <p className="text-xs text-ink-2 mt-1 leading-relaxed">
               Detecção semântica de atrito, respostas monossilábicas ou evasivas nas mensagens
               trocadas via WhatsApp.
@@ -203,7 +203,7 @@ export function DealRisksTab({
             </span>
           </div>
           <div>
-            <h3 className="text-sm font-bold text-ink">Concorrente Mencionado</h3>
+            <h3 className="text-sm font-bold text-title-gold">Concorrente Mencionado</h3>
             <p className="text-xs text-ink-2 mt-1 leading-relaxed">
               Identificação de citações a concorrentes diretos da logística durante conversas ou
               trocas de proposta.
@@ -223,7 +223,7 @@ export function DealRisksTab({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <HeartPulse className="w-5 h-5 text-brand" />
-              <h3 className="text-sm font-bold text-ink">Health Score do Pipeline</h3>
+              <h3 className="text-sm font-bold text-title-gold">Health Score do Pipeline</h3>
             </div>
             {overallScore !== null && (
               <span
@@ -278,7 +278,7 @@ export function DealRisksTab({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-warning-active dark:text-warning" />
-              <h3 className="text-sm font-bold text-ink">Alertas Ativos & Ligações Monitoradas</h3>
+              <h3 className="text-sm font-bold text-title-gold">Alertas Ativos & Ligações Monitoradas</h3>
             </div>
             <button
               type="button"

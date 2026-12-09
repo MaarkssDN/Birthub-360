@@ -39,6 +39,8 @@ export interface NextBestActionData {
   recommendedChannel: 'whatsapp' | 'email' | 'phone' | 'meeting';
   urgency: 'baixa' | 'media' | 'alta';
   suggestedMessageTemplate?: string;
+  /** Origem da ação: 'ai' (motor de IA) ou 'deterministic' (regra determinística, sem motor). */
+  source: 'ai' | 'deterministic';
 }
 
 interface PredictiveScoringNbaCardProps {
@@ -89,11 +91,11 @@ export function PredictiveScoringNbaCard({
     setError(null);
     try {
       const [scoreRes, nbaRes] = await Promise.all([
-        api.post<{ success: boolean; data: PredictiveScoreData }>(
+        api.post<PredictiveScoreData>(
           '/api/intelligence/suite/predictive/lead-score',
           { leadId },
         ),
-        api.post<{ success: boolean; data: NextBestActionData }>(
+        api.post<NextBestActionData>(
           '/api/intelligence/suite/predictive/next-best-action',
           {
             leadId,
@@ -105,8 +107,8 @@ export function PredictiveScoringNbaCard({
         ),
       ]);
 
-      setScoreData(scoreRes.data);
-      setNbaData(nbaRes.data);
+      setScoreData(scoreRes);
+      setNbaData(nbaRes);
       return true;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Falha ao carregar inteligência preditiva';
@@ -145,12 +147,30 @@ export function PredictiveScoringNbaCard({
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <h3 className="text-sm font-bold text-white tracking-tight">
+              {/* Título em ciano claro fixo: o card é uma superfície escura FIXA
+                  (fundo escuro nos dois temas) — o policing da fundação reescreve
+                  `text-white` em títulos para o token reativo, que no claro é
+                  ciano escuro e media 2,83:1 sobre este painel (REPROVADO na
+                  captura "antes"). A exceção para títulos ciano-claros fixos
+                  vive em official-identity.css (carve-out text-cyan-300).
+                  Mesmo precedente do VoiceHubView (superfície escura fixa).
+                  Agente 31, jornada P01 — alteração em arquivo do Agente 07,
+                  a confirmar por handoff. */}
+              <h3 className="text-sm font-bold text-cyan-300 tracking-tight">
                 Inteligência Preditiva & Ação Recomendada
               </h3>
-              <Badge variant="holographic" className="text-[10px] py-0 px-1.5">
-                Qdrant + LiteLLM
-              </Badge>
+              {/* Selo honesto de origem (R-Q6-4B): quando a NBA veio do fallback
+                  determinístico, o selo diz isso — sem motor de IA. Com motor,
+                  mantém o selo atual. */}
+              {nbaData?.source === 'deterministic' ? (
+                <Badge variant="warning" className="text-[10px] py-0 px-1.5">
+                  Ação por regra determinística — sem motor de IA
+                </Badge>
+              ) : (
+                <Badge variant="holographic" className="text-[10px] py-0 px-1.5">
+                  Qdrant + LiteLLM
+                </Badge>
+              )}
             </div>
             <p className="text-[11px] text-slate-400">
               Scoring por similaridade vetorial com histórico de ganhos e Next Best Action

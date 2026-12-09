@@ -129,7 +129,10 @@ export function MesaTratamento() {
     <div className="space-y-4">
       <PomodoroWidget />
 
-      <div className="flex gap-1.5 border-b border-line">
+      {/* Abas Fila/Dashboard — semântica de tablist (precedente M10/M11);
+          o conteúdo remonta com animate-fade-in (300 ms, só opacity) a cada
+          troca; sem animação com prefers-reduced-motion. */}
+      <div className="flex gap-1.5 border-b border-line" role="tablist" aria-label="Mesa de Tratamento">
         {[
           { value: 'fila' as const, label: 'Fila' },
           { value: 'dashboard' as const, label: 'Dashboard' },
@@ -137,6 +140,8 @@ export function MesaTratamento() {
           <button
             key={t.value}
             type="button"
+            role="tab"
+            aria-selected={tab === t.value}
             onClick={() => setTab(t.value)}
             className={`border-b-2 px-3 pb-2.5 text-sm font-bold transition-colors duration-200 ${
               tab === t.value
@@ -149,7 +154,9 @@ export function MesaTratamento() {
         ))}
       </div>
 
-      {tab === 'fila' ? renderFila() : <SdrDashboard />}
+      <div key={tab} className="animate-fade-in motion-reduce:animate-none">
+        {tab === 'fila' ? renderFila() : <SdrDashboard />}
+      </div>
     </div>
   );
 }

@@ -1,4 +1,6 @@
-import { GitBranch, Clock, CheckCircle2, Shield, Users } from 'lucide-react';
+import { ChevronRight, GitBranch, Clock, CheckCircle2, Shield, Users } from 'lucide-react';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import './p03-titles.css';
 import { CommandCenterHeader } from '../../../components/ui/CommandCenterHeader.js';
 import {
   Card,
@@ -22,7 +24,7 @@ export function JornadasComerciaisHub() {
   const jornadas = data?.jornadas ?? [];
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
+    <div className="p03-surface flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
       <CommandCenterHeader
         title="Jornadas Comerciais"
         icon={GitBranch}
@@ -42,7 +44,9 @@ export function JornadasComerciaisHub() {
 
       <div className="flex-1 p-6 space-y-6 overflow-y-auto">
         <div>
-          <h2 className="text-xl font-bold">Mapeamento da Jornada do Comprador</h2>
+          <h2 className="text-xl font-bold text-title-violet">
+            Mapeamento da Jornada do Comprador
+          </h2>
           <p className="text-sm text-[var(--ink-2)]">
             Acompanhe o caminho percorrido pelo cliente desde a descoberta inicial até a assinatura
             e kickoff, com SLAs e pontos de atrito controlados.
@@ -116,11 +120,12 @@ export function JornadasComerciaisHub() {
                   {jornadas.map((etapa, idx) => (
                     <div
                       key={etapa.id}
-                      className="relative p-4 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] flex flex-col justify-between"
+                      style={{ animationDelay: `${idx * 60}ms` }}
+                      className="bh-journey-step-enter relative p-4 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] flex flex-col justify-between"
                     >
                       <div>
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-xs font-mono font-bold text-[var(--nav-c-blue)]">
+                          <span className="text-xs font-mono font-bold text-title-violet">
                             PASSO {idx + 1}
                           </span>
                           <span className="text-xs font-semibold text-[var(--nav-c-green)]">
@@ -129,7 +134,9 @@ export function JornadasComerciaisHub() {
                               : `${etapa.conversionRate}% conv.`}
                           </span>
                         </div>
-                        <h4 className="font-semibold text-sm mb-1">{etapa.name}</h4>
+                        <h4 className="font-semibold text-sm mb-1 text-title-violet">
+                          {etapa.name}
+                        </h4>
                         <p className="text-xs text-[var(--ink-3)] mb-3">{etapa.personaStage}</p>
 
                         <div className="space-y-1 mb-4">
@@ -154,6 +161,12 @@ export function JornadasComerciaisHub() {
                         </span>
                         <span>SLA: {etapa.slaHours}h</span>
                       </div>
+                      {idx < jornadas.length - 1 && (
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="absolute -right-3.5 top-1/2 z-10 hidden h-5 w-5 -translate-y-1/2 text-title-violet lg:block"
+                        />
+                      )}
                     </div>
                   ))}
                 </div>

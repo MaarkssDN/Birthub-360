@@ -1,4 +1,6 @@
 import { motion } from 'framer-motion';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import '../../sales-orchestration/components/p03-titles.css';
 import { AlertCircle, Award, BookOpen, Loader2, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useActivePlaybook } from '../../../hooks/useActivePlaybook.js';
@@ -46,14 +48,14 @@ export function TopicTrainingAcademy() {
   };
 
   return (
-    <div className="bg-surface/95 backdrop-blur-3xl p-8 rounded-[3rem] border border-line/90 shadow-2xl space-y-6 text-ink">
+    <div className="p03-surface bg-surface/95 backdrop-blur-3xl p-8 rounded-[3rem] border border-line/90 shadow-2xl space-y-6 text-ink">
       <div className="flex items-center justify-between border-b border-line pb-4">
         <div className="flex items-center gap-3">
           <div className="p-3 rounded-2xl bg-brand/10 text-brand-ink dark:text-brand border border-brand/20">
             <BookOpen className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-xl font-black tracking-tight">
+            <h2 className="text-xl font-black tracking-tight text-title-violet">
               Academia de Treinamento Comercial por Tema
             </h2>
             <p className="text-xs text-ink-2 font-medium">
@@ -118,7 +120,7 @@ export function TopicTrainingAcademy() {
         <div className="mt-8 animate-in fade-in duration-500 relative">
           <div className="bg-surface-2/95 backdrop-blur-md rounded-[3rem] p-16 flex flex-col items-center justify-center border border-line shadow-card">
             <Loader2 className="w-10 h-10 text-brand animate-spin mb-4" />
-            <h3 className="text-ink font-black text-xl tracking-tight">
+            <h3 className="text-title-violet font-black text-xl tracking-tight">
               Processando dados com Inteligência Artificial...
             </h3>
             <p className="text-ink-2 text-sm mt-2 font-medium">
@@ -135,7 +137,7 @@ export function TopicTrainingAcademy() {
           className="space-y-4 pt-2"
         >
           <div className="p-5 rounded-2xl bg-brand/10 border border-brand/20">
-            <h3 className="font-black text-brand-ink dark:text-brand text-base flex items-center gap-2">
+            <h3 className="font-black text-title-violet text-base flex items-center gap-2">
               <Award className="w-5 h-5 text-brand-ink dark:text-brand" /> {trainingModule.title}
             </h3>
             <p className="text-xs text-brand-ink dark:text-brand mt-1">
@@ -153,7 +155,7 @@ export function TopicTrainingAcademy() {
                   <span className="text-[10px] font-black text-brand-ink dark:text-brand bg-brand/10 px-2.5 py-1 rounded-full border border-brand/10">
                     ETAPA {s.step}
                   </span>
-                  <h4 className="font-extrabold text-xs text-ink mt-2">{s.title}</h4>
+                  <h4 className="font-extrabold text-xs text-title-violet mt-2">{s.title}</h4>
                   <p className="text-xs text-ink-2 mt-1 leading-relaxed font-medium">{s.detail}</p>
                 </div>
                 <div className="p-3 rounded-xl bg-warning/10 border border-warning/30 text-[11px] text-warning-active dark:text-warning font-bold">

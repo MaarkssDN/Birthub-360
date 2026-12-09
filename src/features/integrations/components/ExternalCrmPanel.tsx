@@ -491,7 +491,7 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-xl font-bold text-brand-ink dark:text-[#00D4FF] flex items-center gap-2">
+              <h2 className="text-xl font-bold text-title-default flex items-center gap-2">
                 <CompanyBrandIcon name={providerKey} className="w-6 h-6 inline-block" />{' '}
                 {displayName}
               </h2>
@@ -611,7 +611,7 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
         {/* Lista de Conexões Ativas */}
         {loadedOnce && isConnected && (
           <div className="space-y-3">
-            <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+            <h3 className="text-sm font-bold text-title-default flex items-center gap-2">
               <Share2 className="w-4 h-4 text-brand" />
               Conexões Ativas ({connections.length})
             </h3>
@@ -761,7 +761,7 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
               {meta.emoji}
             </div>
             <div className="max-w-md mx-auto space-y-1">
-              <h3 className="text-base font-bold text-ink">
+              <h3 className="text-base font-bold text-title-default">
                 Nenhum portal {displayName} conectado
               </h3>
               <p className="text-xs text-ink-2 leading-relaxed">

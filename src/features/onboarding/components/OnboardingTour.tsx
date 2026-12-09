@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronRight, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { BrandOrb } from '../../../components/ui/BrandOrb.js';
@@ -40,6 +40,13 @@ const steps: TourStep[] = [
 ];
 
 export function OnboardingTour() {
+  // R-Q6-1: com `prefers-reduced-motion: reduce`, o tour surge no estado
+  // final imediato — sem o fade do overlay (300 ms), sem o scale-in do
+  // cartão (spring ~600 ms) e sem a entrada da mensagem do passo (y 20).
+  // O `MotionConfig reducedMotion="user"` não zera opacidade; o spring do
+  // cartão colapsaria só o scale, deixando o fade de ~600 ms. `initial={false}`
+  // monta direto no estado `animate`; `exit` estático evita fade na saída.
+  const reduceMotion = useReducedMotion();
   const [currentStep, setCurrentStep] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
   const { theme } = useTheme();
@@ -103,9 +110,9 @@ export function OnboardingTour() {
       <AnimatePresence>
         {currentStep === 0 && (
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
             className="absolute inset-0 bg-black/50 backdrop-blur-sm pointer-events-auto"
           />
         )}
@@ -113,9 +120,9 @@ export function OnboardingTour() {
 
       <motion.div
         layout
-        initial={{ scale: 0, opacity: 0 }}
+        initial={reduceMotion ? false : { scale: 0, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0, opacity: 0 }}
+        exit={reduceMotion ? { scale: 1, opacity: 1 } : { scale: 0, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 200, damping: 20 }}
         className={`absolute flex flex-col items-center pointer-events-auto ${getPositionClasses(step.position)}`}
       >
@@ -127,7 +134,7 @@ export function OnboardingTour() {
 
         <motion.div
           key={currentStep}
-          initial={{ opacity: 0, y: 20 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className={`backdrop-blur-xl border p-6 rounded-3xl shadow-2xl max-w-sm flex flex-col items-center text-center relative overflow-hidden ${
             theme === 'light'

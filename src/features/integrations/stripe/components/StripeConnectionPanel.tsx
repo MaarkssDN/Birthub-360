@@ -49,7 +49,7 @@ export function StripeConnectionPanel() {
             <span className="text-2xl">💳</span>
           </div>
           <div>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">Stripe</h3>
+            <h3 className="text-xl font-bold text-title-default">Stripe</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
               Cadastro da chave secreta da API do Stripe — cobrança e consulta de pagamento.
             </p>

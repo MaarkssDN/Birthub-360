@@ -1,4 +1,4 @@
-import { AppError } from '../../../shared/middlewares/errorHandler.js';
+import { ActivityError } from './activityError.js';
 
 /**
  * Utilitário de datas civis vs. instantes para Atividades comerciais.
@@ -69,7 +69,7 @@ export function wallTimeInZoneToUtcIso(
 ): string {
   const dateMatch = DATE_ONLY_PATTERN.exec(date.trim());
   if (!dateMatch) {
-    throw new AppError(`Data civil inválida para atividade: "${date}".`, 400);
+    throw new ActivityError(`Data civil inválida para atividade: "${date}".`, 400);
   }
   const [, year, month, day] = dateMatch;
   const y = Number(year);
@@ -78,7 +78,7 @@ export function wallTimeInZoneToUtcIso(
   // Rejeita datas inexistentes (ex.: 2026-02-30) que o regex aceitaria.
   const probe = new Date(Date.UTC(y, mo - 1, d));
   if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) {
-    throw new AppError(`Data civil inexistente no calendário: "${date}".`, 400);
+    throw new ActivityError(`Data civil inexistente no calendário: "${date}".`, 400);
   }
 
   let hour = 0;
@@ -87,13 +87,13 @@ export function wallTimeInZoneToUtcIso(
   if (time != null && String(time).trim() !== '') {
     const timeMatch = TIME_PATTERN.exec(String(time).trim());
     if (!timeMatch) {
-      throw new AppError(`Horário de atividade inválido: "${time}".`, 400);
+      throw new ActivityError(`Horário de atividade inválido: "${time}".`, 400);
     }
     hour = Number(timeMatch[1]);
     minute = Number(timeMatch[2]);
     second = Number(timeMatch[3] ?? '0');
     if (hour > 23 || minute > 59 || second > 59) {
-      throw new AppError(`Horário de atividade fora do intervalo: "${time}".`, 400);
+      throw new ActivityError(`Horário de atividade fora do intervalo: "${time}".`, 400);
     }
   }
 
@@ -107,7 +107,7 @@ export function wallTimeInZoneToUtcIso(
     return new Date(utcMs).toISOString();
   } catch (err) {
     if (err instanceof RangeError) {
-      throw new AppError(`Fuso horário inválido para atividade: "${timeZone}".`, 400);
+      throw new ActivityError(`Fuso horário inválido para atividade: "${timeZone}".`, 400);
     }
     throw err;
   }
@@ -126,7 +126,7 @@ export function parseActivityDate(
 ): Date {
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) {
-      throw new AppError('Data de atividade inválida.', 400);
+      throw new ActivityError('Data de atividade inválida.', 400);
     }
     return value;
   }
@@ -136,7 +136,7 @@ export function parseActivityDate(
   }
   const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) {
-    throw new AppError(`Data de atividade inválida: "${value}".`, 400);
+    throw new ActivityError(`Data de atividade inválida: "${value}".`, 400);
   }
   return parsed;
 }
@@ -178,7 +178,7 @@ export function civilDateInZone(
   timeZone: string = ACTIVITY_DEFAULT_TIME_ZONE,
 ): string {
   if (Number.isNaN(instant.getTime())) {
-    throw new AppError('Instante inválido para conversão de fuso.', 400);
+    throw new ActivityError('Instante inválido para conversão de fuso.', 400);
   }
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
@@ -198,14 +198,14 @@ export function civilDateInZone(
 export function localDateOnlyToIso(dateStr: string): string {
   const match = DATE_ONLY_PATTERN.exec(dateStr.trim());
   if (!match) {
-    throw new AppError(`Data de atividade inválida: "${dateStr}".`, 400);
+    throw new ActivityError(`Data de atividade inválida: "${dateStr}".`, 400);
   }
   const y = Number(match[1]);
   const mo = Number(match[2]);
   const d = Number(match[3]);
   const probe = new Date(Date.UTC(y, mo - 1, d));
   if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) {
-    throw new AppError(`Data civil inexistente no calendário: "${dateStr}".`, 400);
+    throw new ActivityError(`Data civil inexistente no calendário: "${dateStr}".`, 400);
   }
   // new Date(y, m-1, d) constrói meia-noite no fuso local — sem a armadilha UTC do date-only ISO.
   return new Date(y, mo - 1, d).toISOString();

@@ -72,7 +72,7 @@ export function BitrixMappingSettingsTab() {
   return (
     <div className="space-y-6">
       <Card padding="lg">
-        <h3 className="text-sm font-bold text-ink mb-1">Novo mapeamento</h3>
+        <h3 className="text-sm font-bold text-title-iris mb-1">Novo mapeamento</h3>
         <p className="text-xs text-ink-2 mb-4">
           Associa um campo semântico do Copiloto (ex.: <code>orcamento_confirmado</code>) a um
           código real de campo customizado do Bitrix24 (<code>UF_CRM_...</code>) desta organização.

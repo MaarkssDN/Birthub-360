@@ -10,9 +10,11 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/Card.js';
 import { CommandCenterHeader } from '../../../components/ui/CommandCenterHeader.js';
 import { KpiCard } from '../../../components/ui/KpiCard.js';
+import { EASE_OUT_EXPO, MOTION_DURATION } from '../../../lib/motion.js';
 import { PredictabilityEmptyState, PredictabilityStatusBanner } from './PredictabilityNoData.js';
 import {
   formatBRL,
@@ -24,6 +26,7 @@ import {
 // P0 #693 (Agente 02): leitura real via predictabilityApi (Agente 04, PR #697). Sem R$ inventado.
 
 export function ForecastHub() {
+  const reduceMotion = useReducedMotion();
   const [activeTab, setActiveTab] = useState<'standard' | 'predictiveOracle'>('standard');
   const { data, loading, error, noRealData, partial, reload } = usePredictabilityOverview();
   const f = data?.forecast ?? null;
@@ -47,7 +50,14 @@ export function ForecastHub() {
     <div className="flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
       <CommandCenterHeader title="Forecast de Vendas" icon={LineChart} />
 
-      <div className="flex-1 p-6 space-y-6 overflow-y-auto">
+      {/* Entrada da vista: só transform/opacity, 240 ms (token --dur-base),
+          sem animação com prefers-reduced-motion. */}
+      <motion.div
+        className="flex-1 p-6 space-y-6 overflow-y-auto"
+        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT_EXPO }}
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-2">
           <div>
             <p className="text-sm text-[var(--ink-2)]">
@@ -306,7 +316,7 @@ export function ForecastHub() {
                   {/* Bloco 2: Pesos de Probabilidade por Etapa do Funil */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <h4 className="text-sm font-semibold flex items-center gap-2">
+                      <h4 className="text-sm font-semibold flex items-center gap-2 text-title-default">
                         <Layers className="w-4 h-4 text-indigo-400" />
                         Pesos de Probabilidade Base por Etapa do Funil
                       </h4>
@@ -473,7 +483,7 @@ export function ForecastHub() {
             </div>
           </>
         )}
-      </div>
+      </motion.div>
     </div>
   );
 }

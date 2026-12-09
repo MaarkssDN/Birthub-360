@@ -68,7 +68,7 @@ export function RoleplayHistoryPanel({ playbook }: { playbook: PlaybookKey }) {
   if (sessions === null) {
     return (
       <div className="bg-surface/60 border border-line rounded-[2rem] p-6 md:p-8">
-        <h3 className="font-black text-lg text-ink tracking-tight flex items-center gap-2 mb-4">
+        <h3 className="font-black text-lg text-title-violet tracking-tight flex items-center gap-2 mb-4">
           <History className="w-5 h-5 text-brand" /> Ligações Anteriores
         </h3>
         <ListSkeleton items={2} />
@@ -83,9 +83,10 @@ export function RoleplayHistoryPanel({ playbook }: { playbook: PlaybookKey }) {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.24, ease: 'easeOut' }}
         className="bg-surface/60 border border-line rounded-[2rem] p-6 md:p-8 space-y-4"
       >
-        <h3 className="font-black text-lg text-ink tracking-tight flex items-center gap-2">
+        <h3 className="font-black text-lg text-title-violet tracking-tight flex items-center gap-2">
           <History className="w-5 h-5 text-brand" /> Ligações Anteriores
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
