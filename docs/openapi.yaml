@@ -2495,7 +2495,8 @@ paths:
           schema: { type: string, format: date }
         - name: page
           in: query
-          schema: { type: integer }
+          description: Valores ≤ 0 caem na página 1; acima de 1.000.000 → 400
+          schema: { type: integer, maximum: 1000000 }
         - name: limit
           in: query
           schema: { type: integer }

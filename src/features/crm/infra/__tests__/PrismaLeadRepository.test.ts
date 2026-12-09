@@ -285,20 +285,20 @@ describe('PrismaLeadRepository — sincronia CRM-011 (status ⇄ pipelineStage)'
  * `pipelineStageId` chegavam do body via leadSchema e eram gravados por spread sem verificar se
  * pertenciam ao organizationId — vínculo cross-tenant persistia (e vazava PII sob ausência de
  * RLS). Agora cada FK referenciada é validada com findFirst escopado por tenant; id estrangeiro
- * → AppError 404 antes de qualquer escrita.
+ * → AppError 400 antes de qualquer escrita.
  */
 describe('PrismaLeadRepository — validação de tenant das FKs (handoff 01A→04)', () => {
-  it('create(): rejeita companyId de outro tenant com 404, sem gravar', async () => {
+  it('create(): rejeita companyId de outro tenant com 400, sem gravar', async () => {
     prismaMock.company.findFirst.mockResolvedValue(null);
     const repo = new PrismaLeadRepository();
 
     await expect(
       repo.create('org-1', { status: 'Lead Recebido', companyId: 'company-de-outro-tenant' }),
-    ).rejects.toMatchObject({ statusCode: 404 });
+    ).rejects.toMatchObject({ statusCode: 400 });
     expect(prismaMock.lead.create).not.toHaveBeenCalled();
   });
 
-  it('create(): rejeita contactId de outro tenant com 404, sem gravar', async () => {
+  it('create(): rejeita contactId de outro tenant com 400, sem gravar', async () => {
     prismaMock.company.findFirst.mockResolvedValue({ id: 'company-1' });
     prismaMock.contact.findFirst.mockResolvedValue(null);
     const repo = new PrismaLeadRepository();
@@ -309,16 +309,16 @@ describe('PrismaLeadRepository — validação de tenant das FKs (handoff 01A→
         companyId: 'company-1',
         contactId: 'contact-de-outro-tenant',
       }),
-    ).rejects.toMatchObject({ statusCode: 404 });
+    ).rejects.toMatchObject({ statusCode: 400 });
   });
 
-  it('create(): rejeita pipelineStageId cujo pipeline é de outro tenant com 404', async () => {
+  it('create(): rejeita pipelineStageId cujo pipeline é de outro tenant com 400', async () => {
     prismaMock.crmPipelineStage.findFirst.mockResolvedValue(null);
     const repo = new PrismaLeadRepository();
 
     await expect(
       repo.create('org-1', { status: 'Lead Recebido', pipelineStageId: 'stage-estrangeira' }),
-    ).rejects.toMatchObject({ statusCode: 404 });
+    ).rejects.toMatchObject({ statusCode: 400 });
     // A query de validação é escopada pelo tenant do pipeline, nunca pelo id solto.
     expect(prismaMock.crmPipelineStage.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -327,13 +327,13 @@ describe('PrismaLeadRepository — validação de tenant das FKs (handoff 01A→
     );
   });
 
-  it('update(): rejeita companyId estrangeiro com 404 antes do update', async () => {
+  it('update(): rejeita companyId estrangeiro com 400 antes do update', async () => {
     prismaMock.company.findFirst.mockResolvedValue(null);
     const repo = new PrismaLeadRepository();
 
     await expect(
       repo.update('org-1', 'lead-1', { companyId: 'company-de-outro-tenant' }),
-    ).rejects.toMatchObject({ statusCode: 404 });
+    ).rejects.toMatchObject({ statusCode: 400 });
     expect(prismaMock.lead.update).not.toHaveBeenCalled();
   });
 

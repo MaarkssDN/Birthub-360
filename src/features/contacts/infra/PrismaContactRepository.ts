@@ -22,7 +22,7 @@ async function assertContactCompanyInTenant(
     where: { id: companyId, organizationId },
     select: { id: true },
   });
-  if (!found) throw new AppError('Empresa vinculada não encontrada.', 404);
+  if (!found) throw new AppError('Empresa vinculada não encontrada.', 400);
 }
 
 export class PrismaContactRepository implements ContactRepository {

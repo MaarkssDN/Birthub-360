@@ -1,8 +1,11 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { ActivityStatus, ActivityType } from '../../../lib/zod.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import type { ActivityUseCases } from '../application/ActivityUseCases.js';
+
+const MAX_ACTIVITY_PAGE = 1_000_000;
 
 export class ActivityController {
   constructor(private activityUseCases: ActivityUseCases) {}
@@ -26,6 +29,18 @@ export class ActivityController {
 
       const pageNum = page ? Number.parseInt(page, 10) : undefined;
       const limitNum = limit ? Number.parseInt(limit, 10) : undefined;
+      // `page` gigante (ex.: 4,2e21) estourava o `skip` do Prisma (500). Valores ≤ 0 continuam
+      // saneados para o padrão; acima do teto (ou não-inteiro seguro) é erro do cliente → 400.
+      if (
+        pageNum !== undefined &&
+        Number.isFinite(pageNum) &&
+        (!Number.isSafeInteger(pageNum) || pageNum > MAX_ACTIVITY_PAGE)
+      ) {
+        throw new AppError(`page deve ser um inteiro até ${MAX_ACTIVITY_PAGE}.`, 400);
+      }
+      if (limitNum !== undefined && Number.isFinite(limitNum) && !Number.isSafeInteger(limitNum)) {
+        throw new AppError('limit inválido.', 400);
+      }
 
       const result = await this.activityUseCases.findActivitiesPaginated(
         orgId,

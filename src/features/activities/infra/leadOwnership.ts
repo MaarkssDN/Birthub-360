@@ -20,6 +20,6 @@ export async function assertActivityLeadInTenant(
     select: { id: true },
   });
   if (!lead) {
-    throw new AppError('Lead vinculado não encontrado nesta organização.', 404);
+    throw new AppError('Lead vinculado não encontrado nesta organização.', 400);
   }
 }
