@@ -46,8 +46,17 @@ function call(app: express.Express, method: string, path: string) {
   });
 }
 
+/** Middleware estilo Connect (ex.: `vite.middlewares`): `.stack` de {route, handle} SEM `.match`. */
+function connectStyleMiddleware() {
+  const mw: any = (_req: unknown, _res: unknown, next: () => void) => next();
+  mw.stack = [{ route: '', handle: () => undefined }, { route: '/x', handle: () => undefined }];
+  return mw;
+}
+
 function buildApp() {
   const app = express();
+  app.use(connectStyleMiddleware()); // sub-stack sem Layer.match não pode derrubar o varrimento
+  app.use('/assets', Object.assign(() => undefined, { stack: 'Error: stack string' }));
   const leads = express.Router();
   leads.get('/:id', (_req, res) => void res.json({ ok: true }));
   leads.post('/', (_req, res) => void res.status(201).json({ ok: true }));
@@ -134,6 +143,30 @@ describe('405 + Allow para método não declarado (ST204)', () => {
     app.get('/api/x', (_req, res) => void res.end());
     expect([...expressAllowedMethods(app, '/api/x')]).toEqual(['GET']);
     expect(expressAllowedMethods(app, '/api/' + 'a'.repeat(5000)).size).toBe(0);
+  });
+
+  it('regressão: sign-up real (POST declarado) com middleware Connect montado NÃO vira 500', async () => {
+    const r = await call(buildApp(), 'POST', '/api/auth/sign-out');
+    expect(r.status).toBe(200);
+    expect(r.body).toBe('ba-ok');
+    const m = await call(buildApp(), 'QUERY', '/api/auth/sign-out');
+    expect(m.status).toBe(405);
+  });
+
+  it('introspecção que lança falha aberta: devolve conjunto vazio (segue ao handler/404), nunca propaga', () => {
+    const fakeApp: any = {
+      router: {
+        stack: [
+          {
+            match() {
+              throw new Error('boom');
+            },
+          },
+        ],
+      },
+    };
+    expect(expressAllowedMethods(fakeApp, '/api/leads/1').size).toBe(0);
+    expect(expressAllowedMethods({} as any, '/api/leads/1').size).toBe(0);
   });
 
   it('OPTIONS (preflight) nunca vira 405', async () => {
