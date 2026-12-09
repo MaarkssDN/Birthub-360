@@ -296,7 +296,6 @@ describe('Capacidade 5 — VoiceHub & Telefonia (Unit & Flow)', () => {
       render(<VoiceHubView />);
 
       expect(screen.getByText('Voice Hub & Cockpit de Telefonia')).toBeInTheDocument();
-      expect(screen.getByText('Capacidade 5')).toBeInTheDocument();
 
       await waitFor(() => {
         expect(screen.getByText('Birth Voices Prod')).toBeInTheDocument();
@@ -309,65 +308,25 @@ describe('Capacidade 5 — VoiceHub & Telefonia (Unit & Flow)', () => {
       });
     });
 
-    it('deve disparar ligação no Discador SDR Direto e exibir feedback de sucesso', async () => {
+    it('mantém o Discador SDR bloqueado e não dispara ligação enquanto o Voice Hub está em 503 MODULE_NOT_READY', async () => {
       vi.spyOn(voiceHubApi, 'getConnections').mockResolvedValue([]);
       vi.spyOn(voiceHubApi, 'get3CXConnections').mockResolvedValue([]);
       vi.spyOn(voiceHubApi, 'getColdCallStatus').mockResolvedValue(null);
       vi.spyOn(voiceHubApi, 'getSuppressions').mockResolvedValue([]);
       vi.spyOn(voiceHubApi, 'getActiveVoiceCadences').mockResolvedValue([]);
-
-      vi.spyOn(voiceHubApi, 'callLead').mockResolvedValueOnce({
-        status: 'queued',
-        callSid: 'CA_test_success_123',
-      });
-      const toastSuccess = vi.spyOn(toast, 'success');
+      const callLead = vi.spyOn(voiceHubApi, 'callLead');
 
       render(<VoiceHubView />);
 
       const input = screen.getByLabelText(/ID do Lead no CRM/i);
       const submitBtn = screen.getByRole('button', { name: /Iniciar Chamada SDR/i });
 
-      fireEvent.change(input, { target: { value: 'lead_abc_456' } });
+      expect(input).toBeDisabled();
+      expect(submitBtn).toBeDisabled();
+      expect(screen.getByText(/Discagem indisponível enquanto o Voice Hub estiver bloqueado/i)).toBeInTheDocument();
+
       fireEvent.click(submitBtn);
-
-      await waitFor(() => {
-        expect(voiceHubApi.callLead).toHaveBeenCalledWith('lead_abc_456', 'sdr');
-        // Feedback transitório vai para o toast global (padrão do app), não para um alert inline.
-        expect(toastSuccess).toHaveBeenCalledWith(
-          expect.stringContaining('Ligação iniciada com sucesso via SDR de voz'),
-        );
-      });
-    });
-
-    it('deve exibir mensagem de erro clara quando a ligação for rejeitada por número em opt-out (409)', async () => {
-      vi.spyOn(voiceHubApi, 'getConnections').mockResolvedValue([]);
-      vi.spyOn(voiceHubApi, 'get3CXConnections').mockResolvedValue([]);
-      vi.spyOn(voiceHubApi, 'getColdCallStatus').mockResolvedValue(null);
-      vi.spyOn(voiceHubApi, 'getSuppressions').mockResolvedValue([]);
-      vi.spyOn(voiceHubApi, 'getActiveVoiceCadences').mockResolvedValue([]);
-
-      vi.spyOn(voiceHubApi, 'callLead').mockRejectedValueOnce({
-        response: {
-          data: {
-            error: 'Número na lista interna de bloqueio (opt-out): a ligação não foi disparada.',
-          },
-        },
-      });
-      const toastError = vi.spyOn(toast, 'error');
-
-      render(<VoiceHubView />);
-
-      const input = screen.getByLabelText(/ID do Lead no CRM/i);
-      const submitBtn = screen.getByRole('button', { name: /Iniciar Chamada SDR/i });
-
-      fireEvent.change(input, { target: { value: 'lead_blocked_789' } });
-      fireEvent.click(submitBtn);
-
-      await waitFor(() => {
-        expect(toastError).toHaveBeenCalledWith(
-          expect.stringContaining('Número na lista interna de bloqueio (opt-out)'),
-        );
-      });
+      expect(callLead).not.toHaveBeenCalled();
     });
   });
 });

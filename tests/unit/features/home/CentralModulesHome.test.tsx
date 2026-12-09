@@ -41,7 +41,8 @@ describe('CentralModulesHome', () => {
     expect(
       screen.getByRole('button', { name: /Alternativa D: Esteira de Ciclo de Vendas/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Pipeline')).toBeInTheDocument();
+    // 'Pipeline' aparece também como rótulo do botão; o badge é o <span>.
+    expect(screen.getAllByText('Pipeline').some((el) => el.tagName === 'SPAN')).toBe(true);
   });
 
   it('alterna para o layout hub e exibe o status 100% ONLINE do nó central', () => {
