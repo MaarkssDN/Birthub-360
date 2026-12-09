@@ -287,7 +287,7 @@ describe('CinematicFX', () => {
       reduceMotion.current = true;
       render(<B360FloatingGravityNodes />);
       expect(document.querySelector('.b360-gravity-static-grid')).toBeInTheDocument();
-      expect(screen.getByText('P01 Hub')).toBeInTheDocument();
+      expect(screen.getByText('Hub')).toBeInTheDocument();
       expect(screen.getByText('24 Agentes IA')).toBeInTheDocument();
       expect(document.querySelector('canvas')).not.toBeInTheDocument();
     });
