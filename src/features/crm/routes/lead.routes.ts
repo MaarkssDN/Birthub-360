@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { auditAccessMiddleware } from '../../../lib/security/auditLog.middleware.js';
 import { leadSchema } from '../../../lib/zod.js';
 import { container } from '../../../shared/di/container.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { requireLeadOwnership } from '../../../shared/middlewares/requireLeadOwnership.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { validateRequest } from '../../../shared/middlewares/validateRequest.js';
@@ -39,6 +40,13 @@ router.post('/import/bitrix24', managementRoles, (req, res, next) =>
 router.post('/enrich-batch', managementRoles, (req, res, next) =>
   container.resolve<LeadController>('LeadController').enrichBatch(req, res, next),
 );
+// Ids reais são cuid/uuid (< 40 chars). Um `:id` gigante chegava ao Prisma e virava 500; id desse
+// tamanho nunca existe → 404, sem consultar o banco.
+const MAX_ROUTE_ID_LENGTH = 128;
+router.param('id', (_req, _res, next, id: string) => {
+  if (id.length > MAX_ROUTE_ID_LENGTH) return next(new AppError('Lead não encontrado.', 404));
+  next();
+});
 router.get('/:id', (req, res, next) =>
   container.resolve<LeadController>('LeadController').getLeadById(req, res, next),
 );

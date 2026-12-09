@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { logger } from '../../../lib/logger.js';
 import { clampQueryLimit, clampQueryPage } from '../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { automationEngine } from '../../automations/automation.engine.js';
 import type { LeadUseCases } from '../application/LeadUseCases.js';
@@ -184,7 +185,19 @@ export class LeadController {
   enrichBatch = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId: orgId } = (req as AuthRequest).user;
-      const leadIds = Array.isArray(req.body?.leadIds) ? req.body.leadIds : undefined;
+      const rawLeadIds: unknown = req.body?.leadIds;
+      // `leadIds: [{}]` chegava ao `where.id.in` do Prisma e virava 500: só aceita lista (≤ 500)
+      // de ids string não vazios; ausente/`null` mantém o lote padrão do tenant.
+      if (
+        rawLeadIds !== undefined &&
+        rawLeadIds !== null &&
+        (!Array.isArray(rawLeadIds) ||
+          rawLeadIds.length > 500 ||
+          rawLeadIds.some((id) => typeof id !== 'string' || id.length === 0 || id.length > 128))
+      ) {
+        throw new AppError('leadIds deve ser uma lista de até 500 ids de lead.', 400);
+      }
+      const leadIds = Array.isArray(rawLeadIds) ? (rawLeadIds as string[]) : undefined;
       const result = await this.leadUseCases.enqueueBatchEnrichment(orgId, leadIds);
       res.json({ success: true, data: result });
     } catch (error: any) {
