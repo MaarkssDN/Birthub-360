@@ -157,7 +157,12 @@ jobs:
       BETTER_AUTH_URL: http://localhost:3000
       ALLOW_DEV_AUTH_BYPASS: true
       ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
-      AUTH_RATE_LIMIT_MAX: 5000
+      # authLimiter (src/bootstrap/rateLimiters.ts) conta TODO POST sob /api/auth/* — inclusive
+      # sign-out/sign-in/sign-up. A rodada principal esgotava 5000 e o fuzz isolado recebia 429
+      # (run 48357468650: "sign-up falhou (HTTP 429)" e ST103 429 em POST /auth/sign-out), o que
+      # impedia provisionar a sessão própria de cada operação isolada. Mesmo racional dos demais
+      # limiters abaixo: só neste job efêmero; produção mantém o default de src/config/env.ts.
+      AUTH_RATE_LIMIT_MAX: 100000
       # Schemathesis dispara centenas de requests por operação a partir de UM IP;
       # os limiters de teste precisam de teto alto para o fuzz medir contrato, não
       # rate limit (mesmo racional de playwright.config.ts para a suíte E2E).
