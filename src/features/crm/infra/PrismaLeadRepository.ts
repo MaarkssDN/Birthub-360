@@ -90,9 +90,13 @@ async function assertLeadRelationsInTenant(
   if (data.pipelineStageId) {
     const found = await prisma.crmPipelineStage.findFirst({
       where: { id: data.pipelineStageId, pipeline: { organizationId } },
-      select: { id: true },
+      select: { id: true, pipelineId: true },
     });
     if (!found) throw new AppError('Etapa de pipeline vinculada não encontrada.', 400);
+    // Etapa de outro pipeline que o informado: mesma resposta de "não encontrada" (sem distinguir).
+    if (data.pipelineId && found.pipelineId !== data.pipelineId) {
+      throw new AppError('Etapa de pipeline vinculada não encontrada.', 400);
+    }
   }
 }
 
