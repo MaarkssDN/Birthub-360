@@ -6,6 +6,7 @@ import { enrichmentQueue } from '../../../../lib/queue/enrichment.queue.js';
 import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import { BITRIX_FIELD_MAP } from '../bitrixFieldMap.js';
 import { callBitrix, getConnectionWebhookUrl } from './client.js';
+import { normalizeCustomFieldCode } from './customFieldCode.js';
 import { applyInboundCustomFields, resolveEnumMaps } from './customFields.js';
 import { findOwnershipConflict, notifyOwnershipConflict } from './ownershipGuard.js';
 import { type BitrixUserOption, resolveBirthubUserIdByEmail } from './userMapping.js';
@@ -172,11 +173,7 @@ export async function listBitrixDeals(
   }
 
   const filter: Record<string, unknown> = {};
-  const safeCustomFieldCode =
-    typeof filters.customFieldCode === 'string' &&
-    /^UF_CRM_[A-Z0-9_]+$/i.test(filters.customFieldCode)
-      ? filters.customFieldCode.toUpperCase()
-      : null;
+  const safeCustomFieldCode = normalizeCustomFieldCode(filters.customFieldCode);
   if (categoryId) filter.CATEGORY_ID = categoryId;
   if (filters.stageId) filter.STAGE_ID = filters.stageId;
   if (filters.assignedById) filter.ASSIGNED_BY_ID = filters.assignedById;

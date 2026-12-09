@@ -40,6 +40,7 @@ import {
   testBitrixConnection,
 } from './bitrix.service.js';
 import { dailyPlanRoutes } from './dailyPlanRoutes.js';
+import { normalizeCustomFieldCode } from './service/customFieldCode.js';
 import type { ExtractionFileFormat } from './service/extractionFiles.js';
 
 const router = Router();
@@ -180,6 +181,27 @@ router.put(
   },
 );
 
+/**
+ * `?customFieldCode=` opcional (chave do filtro `UF_CRM_*`). Ausente → `{ ok: true }`. Presente e fora
+ * da forma estrita → responde 400 e devolve `{ ok: false }` (nunca vira chave de objeto sem validar).
+ */
+function readCustomFieldCode(
+  req: Request,
+  res: Response,
+): { ok: true; code: string | undefined } | { ok: false } {
+  const raw = req.query.customFieldCode;
+  if (raw === undefined || raw === '') return { ok: true, code: undefined };
+  const code = normalizeCustomFieldCode(raw);
+  if (!code) {
+    res.status(400).json({
+      success: false,
+      error: 'customFieldCode inválido — use o código do campo no formato UF_CRM_XXXX.',
+    });
+    return { ok: false };
+  }
+  return { ok: true, code };
+}
+
 /** `?take=` numérico opcional; valor não-numérico vira undefined (padrão do serviço), nunca NaN na query. */
 function parseTake(raw: unknown): number | undefined {
   if (typeof raw !== 'string' || raw === '') return undefined;
@@ -205,6 +227,8 @@ router.get('/leads', async (req: Request, res: Response, next: NextFunction): Pr
     const { organizationId } = (req as AuthRequest).user;
     const connectionId = requireConnectionId(req, res);
     if (!connectionId) return;
+    const customField = readCustomFieldCode(req, res);
+    if (!customField.ok) return;
     const start = Number(req.query.start) || 0;
     const scope = await resolveScopedAssignedById(
       req,
@@ -228,7 +252,7 @@ router.get('/leads', async (req: Request, res: Response, next: NextFunction): Pr
       search: req.query.search ? String(req.query.search) : undefined,
       statusId: req.query.statusId ? String(req.query.statusId) : undefined,
       assignedById: scope.assignedById,
-      customFieldCode: req.query.customFieldCode ? String(req.query.customFieldCode) : undefined,
+      customFieldCode: customField.code,
       customFieldValue: req.query.customFieldValue ? String(req.query.customFieldValue) : undefined,
     });
     res.json({ success: true, data: result, meta: { restricted: scope.restricted } });
@@ -365,6 +389,8 @@ router.get('/deals', async (req: Request, res: Response, next: NextFunction): Pr
     const { organizationId } = (req as AuthRequest).user;
     const connectionId = requireConnectionId(req, res);
     if (!connectionId) return;
+    const customField = readCustomFieldCode(req, res);
+    if (!customField.ok) return;
     const start = Number(req.query.start) || 0;
     const month = req.query.month ? Number(req.query.month) : undefined;
     const year = req.query.year ? Number(req.query.year) : undefined;
@@ -396,7 +422,7 @@ router.get('/deals', async (req: Request, res: Response, next: NextFunction): Pr
           : undefined,
       year: typeof year === 'number' && Number.isInteger(year) && year > 2000 ? year : undefined,
       search: req.query.search ? String(req.query.search) : undefined,
-      customFieldCode: req.query.customFieldCode ? String(req.query.customFieldCode) : undefined,
+      customFieldCode: customField.code,
       customFieldValue: req.query.customFieldValue ? String(req.query.customFieldValue) : undefined,
     });
     res.json({ success: true, data: result, meta: { restricted: scope.restricted } });

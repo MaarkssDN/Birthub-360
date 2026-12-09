@@ -6,11 +6,12 @@ import { enrichmentQueue } from '../../../../lib/queue/enrichment.queue.js';
 import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import { BITRIX_FIELD_MAP } from '../bitrixFieldMap.js';
 import { callBitrix, getConnectionWebhookUrl, getStatusLabels } from './client.js';
+import { normalizeCustomFieldCode } from './customFieldCode.js';
 import { applyInboundCustomFields, resolveEnumMaps } from './customFields.js';
 import { type BitrixDealStage, getBitrixUsers } from './deals.js';
+import { acquireBitrixSyncLock, releaseBitrixSyncLock } from './idempotentSync.js';
 import { findOwnershipConflict, notifyOwnershipConflict } from './ownershipGuard.js';
 import { resolveBirthubUserIdByEmail } from './userMapping.js';
-import { acquireBitrixSyncLock, releaseBitrixSyncLock } from './idempotentSync.js';
 
 const LEAD_UF_CRM_CODES = BITRIX_FIELD_MAP.map((m) => m.leadCode).filter((c): c is string =>
   Boolean(c),
@@ -97,8 +98,9 @@ export async function listBitrixLeads(
   if (filters.search?.trim()) filter['%TITLE'] = filters.search.trim();
   if (filters.statusId) filter.STATUS_ID = filters.statusId;
   if (filters.assignedById) filter.ASSIGNED_BY_ID = filters.assignedById;
-  if (filters.customFieldCode && filters.customFieldValue?.trim())
-    filter[filters.customFieldCode] = filters.customFieldValue.trim();
+  const customFieldCode = normalizeCustomFieldCode(filters.customFieldCode);
+  if (customFieldCode && filters.customFieldValue?.trim())
+    filter[customFieldCode] = filters.customFieldValue.trim();
 
   const [data, labels] = await Promise.all([
     callBitrix<{ result: BitrixLeadRaw[]; next?: number; total: number }>(
