@@ -8,18 +8,32 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  */
 
 const userFindFirst = vi.fn();
+const userFindUnique = vi.fn();
 const userCount = vi.fn();
+const userCreate = vi.fn();
 const userDelete = vi.fn();
 const userUpdate = vi.fn();
+const accountFindFirst = vi.fn();
+const accountUpdate = vi.fn();
+const sessionDeleteMany = vi.fn();
 
 vi.mock('../../../../src/lib/prisma.js', () => ({
   isInActiveTransaction: () => false,
   prisma: {
     user: {
       findFirst: (...a: unknown[]) => userFindFirst(...a),
+      findUnique: (...a: unknown[]) => userFindUnique(...a),
       count: (...a: unknown[]) => userCount(...a),
+      create: (...a: unknown[]) => userCreate(...a),
       delete: (...a: unknown[]) => userDelete(...a),
       update: (...a: unknown[]) => userUpdate(...a),
+    },
+    account: {
+      findFirst: (...a: unknown[]) => accountFindFirst(...a),
+      update: (...a: unknown[]) => accountUpdate(...a),
+    },
+    session: {
+      deleteMany: (...a: unknown[]) => sessionDeleteMany(...a),
     },
     auditLog: {
       create: vi.fn().mockResolvedValue({}),
@@ -28,6 +42,8 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
 }));
 
 import {
+  createTeamMember,
+  resetTeamMemberPassword,
   deleteTeamMember,
   unlockTeamMember,
   TeamServiceError,
@@ -37,6 +53,66 @@ const ORG = 'org-1';
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+describe('createTeamMember — R-Q6-3 (401 no sign-in com tempPassword)', () => {
+  it('cria a conta de credencial com accountId = id do usuário (não o e-mail)', async () => {
+    // Regressão R-Q6-3: o sign-in do better-auth 1.7.14 só encontra a conta de credencial
+    // quando `accountId === user.id`. Com `accountId: email` (valor antigo) a conta existia
+    // e o hash estava correto, mas o sign-in devolvia 401 antes de verificar a senha.
+    userFindUnique.mockResolvedValue(null);
+    userCreate.mockResolvedValue({ id: 'new-1', email: 'novo@birthhub360.com.br' });
+
+    const { tempPassword } = await createTeamMember({
+      organizationId: ORG,
+      name: 'Novo',
+      email: 'novo@birthhub360.com.br',
+      role: 'VISUALIZADOR',
+    });
+
+    expect(tempPassword).toHaveLength(15);
+    expect(userCreate).toHaveBeenCalledTimes(1);
+    const data = userCreate.mock.calls[0][0].data as {
+      id: string;
+      accounts: { create: { accountId: string; providerId: string } };
+    };
+    expect(data.accounts.create.providerId).toBe('credential');
+    expect(data.accounts.create.accountId).toBe(data.id);
+    expect(data.accounts.create.accountId).not.toBe('novo@birthhub360.com.br');
+  });
+});
+
+describe('resetTeamMemberPassword — R-Q6-3', () => {
+  it('repara accountId legado (e-mail) para o id do usuário ao resetar', async () => {
+    userFindFirst.mockResolvedValue({ id: 'user-1' });
+    accountFindFirst.mockResolvedValue({ id: 'acc-1', accountId: 'user-1@birthhub360.com.br' });
+    accountUpdate.mockResolvedValue({});
+    sessionDeleteMany.mockResolvedValue({});
+    userUpdate.mockResolvedValue({ id: 'user-1' });
+
+    await resetTeamMemberPassword(ORG, 'user-1');
+
+    expect(accountUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'acc-1' },
+        data: expect.objectContaining({ accountId: 'user-1' }),
+      }),
+    );
+  });
+
+  it('não reescreve accountId quando já está correto', async () => {
+    userFindFirst.mockResolvedValue({ id: 'user-1' });
+    accountFindFirst.mockResolvedValue({ id: 'acc-1', accountId: 'user-1' });
+    accountUpdate.mockResolvedValue({});
+    sessionDeleteMany.mockResolvedValue({});
+    userUpdate.mockResolvedValue({ id: 'user-1' });
+
+    await resetTeamMemberPassword(ORG, 'user-1');
+
+    const data = accountUpdate.mock.calls[0][0].data as Record<string, unknown>;
+    expect(data).toHaveProperty('password');
+    expect(data).not.toHaveProperty('accountId');
+  });
 });
 
 describe('deleteTeamMember', () => {

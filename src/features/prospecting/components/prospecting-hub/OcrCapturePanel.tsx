@@ -296,7 +296,7 @@ export function OcrCapturePanel() {
       {/* Header com instruções e atalho Ctrl+V */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl bg-surface border border-line">
         <div>
-          <h2 className="text-base font-bold text-ink flex items-center gap-2">
+          <h2 className="text-base font-bold text-title-teal flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-brand" /> OCR Inteligente de Cartões & Fachadas
           </h2>
           <p className="text-xs text-ink-2 mt-0.5">
@@ -503,7 +503,9 @@ export function OcrCapturePanel() {
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-ink">Dados Identificados pela IA</h3>
+                  <h3 className="text-sm font-black text-title-teal">
+                    Dados Identificados pela IA
+                  </h3>
                   <p className="text-[11px] text-ink-2">
                     Revise ou edite os campos antes de cadastrar no CRM
                   </p>
@@ -751,7 +753,7 @@ export function OcrCapturePanel() {
             <CheckCircle2 className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="font-black text-base text-ink">Lead Cadastrado com Sucesso!</h3>
+            <h3 className="font-black text-base text-title-teal">Lead Cadastrado com Sucesso!</h3>
             <p className="text-xs text-ink-2 mt-1">
               A empresa foi inserida no Pipeline CRM e sincronizada com o Bitrix24.
             </p>

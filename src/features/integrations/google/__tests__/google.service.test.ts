@@ -396,3 +396,56 @@ describe('createCalendarEvent', () => {
     fetchMock.mockRestore();
   });
 });
+
+describe('completeGoogleCallback', () => {
+  async function validState() {
+    const { getGoogleAuthUrl } = await import('../google.service.js');
+    getGoogleAuthUrl(ORG);
+    return generateAuthUrlMock.mock.calls.at(-1)![0].state;
+  }
+
+  it.each([
+    [undefined, undefined],
+    ['code', undefined],
+    [undefined, 'state'],
+    [['a'], 'state'],
+  ])('rejeita (400) sem code/state válidos: code=%j state=%j', async (code, state) => {
+    const { completeGoogleCallback } = await import('../google.service.js');
+
+    await expect(completeGoogleCallback(ORG, code, state)).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(getTokenMock).not.toHaveBeenCalled();
+  });
+
+  it('rejeita state adulterado ou de outra organização, sem trocar o código', async () => {
+    const { completeGoogleCallback } = await import('../google.service.js');
+    const state = await validState();
+
+    await expect(completeGoogleCallback(ORG, 'c1', `${state}x`)).rejects.toThrow(/state inválido/);
+    await expect(completeGoogleCallback('org-outro', 'c1', state)).rejects.toThrow(
+      /state inválido/,
+    );
+    expect(getTokenMock).not.toHaveBeenCalled();
+  });
+
+  it('com code e state válidos troca o código por tokens', async () => {
+    getTokenMock.mockResolvedValue({
+      tokens: {
+        access_token: 'at-1',
+        refresh_token: 'rt-1',
+        scope: 'a',
+        expiry_date: Date.now() + 1000,
+      },
+    });
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ email: 'a@b.com' }), { status: 200 }));
+    const { completeGoogleCallback } = await import('../google.service.js');
+
+    const result = await completeGoogleCallback(ORG, 'c1', await validState());
+
+    expect(result).toEqual({ email: 'a@b.com' });
+    fetchMock.mockRestore();
+  });
+});

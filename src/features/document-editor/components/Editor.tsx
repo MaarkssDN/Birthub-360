@@ -1,4 +1,6 @@
 import { AlertTriangle, FileText, Loader2, RotateCcw, Save, Search } from 'lucide-react';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import '../../sales-orchestration/components/p03-titles.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
@@ -153,7 +155,7 @@ export function Editor() {
   }, [doc]);
 
   return (
-    <div className="flex-1 overflow-hidden bg-transparent p-8 flex flex-col">
+    <div className="p03-surface flex-1 overflow-hidden bg-transparent p-8 flex flex-col">
       <div className="max-w-6xl mx-auto w-full flex flex-col min-h-0 flex-1 gap-6">
         <div className="flex items-center justify-between gap-4 border-b border-line pb-6">
           <div className="flex items-center gap-4">
@@ -163,7 +165,7 @@ export function Editor() {
               <FileText className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-ink">Editor de Documentos</h1>
+              <h1 className="text-3xl font-bold text-title-violet">Editor de Documentos</h1>
               <p className="text-sm text-ink-2">
                 Edita os documentos da Base de Conhecimento e reindexa a busca
               </p>
@@ -205,7 +207,9 @@ export function Editor() {
         {!listError && !loadingList && documents.length === 0 && (
           <Card padding="lg" className="text-center border-dashed">
             <FileText className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-            <h3 className="text-lg font-semibold text-ink mb-1">Nenhum documento para editar</h3>
+            <h3 className="text-lg font-semibold text-title-violet mb-1">
+              Nenhum documento para editar
+            </h3>
             <p className="text-sm text-ink-2">
               Envie um arquivo ou cole um texto na Base de Conhecimento primeiro.
             </p>

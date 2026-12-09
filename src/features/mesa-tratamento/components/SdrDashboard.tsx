@@ -170,7 +170,7 @@ export function SdrDashboard() {
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
             <section className="rounded-card border border-line bg-surface p-4 shadow-card">
-              <h3 className="mb-3 text-xs font-black uppercase tracking-wide text-ink-2">
+              <h3 className="mb-3 text-xs font-black uppercase tracking-wide text-title-default">
                 Evolução diária de atividade
               </h3>
               <div className="h-64 w-full">
@@ -212,7 +212,7 @@ export function SdrDashboard() {
             </section>
 
             <section className="rounded-card border border-line bg-surface p-4 shadow-card">
-              <h3 className="mb-3 text-xs font-black uppercase tracking-wide text-ink-2">
+              <h3 className="mb-3 text-xs font-black uppercase tracking-wide text-title-default">
                 Distribuição dos desfechos
               </h3>
               <div className="h-64 w-full">
@@ -259,7 +259,7 @@ export function SdrDashboard() {
           </div>
 
           <section className="rounded-card border border-line bg-surface p-4 shadow-card">
-            <h3 className="mb-3 text-xs font-black uppercase tracking-wide text-ink-2">
+            <h3 className="mb-3 text-xs font-black uppercase tracking-wide text-title-default">
               Dedicação Pomodoro · minutos de foco por dia
             </h3>
             <div className="h-48 w-full">

@@ -10,6 +10,7 @@ import {
   KeyboardCode,
   KeyboardSensor,
   PointerSensor,
+  TouchSensor,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
@@ -194,6 +195,13 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
   const selectedLeadId = searchParams.get('lead');
   const [activeLead, setActiveLead] = useState<Lead | null>(null);
   const keyboardDragStatusRef = useRef<LeadStatus | null>(null);
+  // T3 (follow-up P01): abertura do drawer pendente. `handleCardClick` grava aqui de forma
+  // síncrona, ANTES de `setSearchParams` — a navegação que abre o drawer é uma transição e
+  // pode ainda não ter commitado quando o usuário pressiona Escape (~80 ms): nesse instante
+  // nem `selectedLeadId` nem a URL refletem a abertura, e o listener do próprio drawer
+  // ainda não existe. O listener de Escape do board (abaixo) lê esta ref e fecha mesmo
+  // nesse caso; a ref é limpa quando o drawer monta ou fecha.
+  const pendingDrawerLeadIdRef = useRef<string | null>(null);
 
   // Multi-seleção e ações em lote
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
@@ -362,6 +370,18 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
         distance: 8,
       },
     }),
+    // T1 (follow-up P01): toque no kanban não movia o card — só PointerSensor +
+    // KeyboardSensor, e sem `touch-action: none` o navegador tomava o gesto para rolagem
+    // (pointercancel) antes do sensor ativar. TouchSensor com delay+tolerance: o toque
+    // precisa segurar ~250 ms para virar drag (um toque rápido continua sendo clique e
+    // abre o drawer), e a tolerância de 5 px absorve o tremor do dedo sem cancelar.
+    // Mouse (distance 8) e teclado seguem como antes.
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 250,
+        tolerance: 5,
+      },
+    }),
     useSensor(KeyboardSensor, {
       coordinateGetter: columnKeyboardCoordinateGetter,
       keyboardCodes: KEYBOARD_DRAG_CODES,
@@ -518,6 +538,9 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
         handleToggleSelect(lead.id);
         return;
       }
+      // Abertura pendente registrada de forma síncrona (ver pendingDrawerLeadIdRef): cobre
+      // o Escape pressionado antes de a navegação commitar — T3 (follow-up P01).
+      pendingDrawerLeadIdRef.current = lead.id;
       // push (padrão do setSearchParams): abrir o drawer entra no histórico do navegador, então
       // Voltar fecha o drawer em vez de sair de /app/crm — ver handleCloseDrawer abaixo, que usa
       // replace ao fechar explicitamente para não empilhar uma entrada de histórico simétrica.
@@ -531,6 +554,7 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
   );
 
   const handleCloseDrawer = useCallback(() => {
+    pendingDrawerLeadIdRef.current = null;
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -540,6 +564,30 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
       { replace: true },
     );
   }, [setSearchParams]);
+
+  // Drawer montou (navegação de abertura commitou): a abertura não está mais pendente.
+  useEffect(() => {
+    if (selectedLeadId) pendingDrawerLeadIdRef.current = null;
+  }, [selectedLeadId]);
+
+  // T3 (follow-up P01): Escape fecha o drawer mesmo durante a abertura. O board já está
+  // montado quando o clique abre o drawer, então este listener existe antes da navegação
+  // — ao contrário do listener do próprio drawer. Fecha quando há `?lead=` na URL viva
+  // OU uma abertura pendente (clique já dado, navegação ainda sem commit). Chamar
+  // handleCloseDrawer quando o drawer já está fechado é no-op (o parâmetro nem existe);
+  // quando o drawer já montou, dispara junto com o listener dele — onClose é idempotente.
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const leadParam = new URLSearchParams(window.location.search).get('lead');
+      if (leadParam || pendingDrawerLeadIdRef.current) {
+        pendingDrawerLeadIdRef.current = null;
+        handleCloseDrawer();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleCloseDrawer]);
 
   // Opera sobre os leads FILTRADOS visíveis, não todos os `leads` carregados — "selecionar todos"
   // com um filtro ativo deve selecionar o que está na tela, não leads escondidos pelo filtro.

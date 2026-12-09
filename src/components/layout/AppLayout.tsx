@@ -490,7 +490,19 @@ export function AppLayout() {
             <Route path="topic_training" element={<TopicTrainingAcademy />} />
             <Route path="bitrix" element={<BitrixGuideHub />} />
             <Route path="reports" element={<ReportsHub />} />
-            <Route path="integrations" element={<Integrations />} />
+            {/* P07 — `requires: 'operations'` no registry (moduleRegistry.ts): o item de navegação
+              já some para quem não é ADMIN/GESTOR (canManageOperations), mas a rota de frontend
+              nunca tinha o mesmo gate — digitar a URL direto renderizava a casca completa da
+              tela real (R-Q6-2 / R-A do parecer G4 do Silas sobre o SHA 6992860d1). Mesmo padrão
+              de usage/team/commercial_intelligence: RequireRole na rota, não só no menu. */}
+            <Route
+              path="integrations"
+              element={
+                <RequireRole allowedRoles={['ADMIN', 'GESTOR']}>
+                  <Integrations />
+                </RequireRole>
+              }
+            />
             <Route path="knowledge" element={<KnowledgeBase />} />
             <Route path="analytics" element={<Analytics />} />
             {/* MEL-31/Onda 4: a segunda declaração de `gamification` (duplicata exata,
@@ -520,7 +532,15 @@ export function AppLayout() {
             <Route path="sdr-diagnostic" element={<JoaoReisDiagnosticHub />} />
             <Route path="calendar" element={<Calendar />} />
             <Route path="notifications" element={<Notifications />} />
-            <Route path="automations" element={<Automations />} />
+            {/* Mesmo gate de `integrations` acima: `requires: 'operations'` no registry. */}
+            <Route
+              path="automations"
+              element={
+                <RequireRole allowedRoles={['ADMIN', 'GESTOR']}>
+                  <Automations />
+                </RequireRole>
+              }
+            />
             {/* /api/usage já exige ADMIN no backend (bootstrap/routes.ts), mas a rota de frontend
               nunca tinha o mesmo gate — digitar a URL direto renderizava a casca da tela real, que
               só falhava com um 403 em inglês cru dentro do card de erro (achado do Piloto 022,

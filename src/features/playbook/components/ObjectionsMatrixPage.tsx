@@ -15,6 +15,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import '../../sales-orchestration/components/p03-titles.css';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { EmptyState } from '../../../components/ui/EmptyState.js';
@@ -181,7 +183,7 @@ export function ObjectionsMatrixPage() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-transparent p-6 sm:p-8 font-sans">
+    <div className="p03-surface flex-1 overflow-y-auto bg-transparent p-6 sm:p-8 font-sans">
       <div className="max-w-5xl mx-auto space-y-8">
         <PageTitleCard
           title="Matriz de Objeções"
@@ -196,7 +198,7 @@ export function ObjectionsMatrixPage() {
                   onClick={handleGenerateWinningPatterns}
                   disabled={generatingPatterns}
                   title="Playbook Vivo: encontra abordagens que converteram melhor a partir de outcomes positivos reais e sugere pro time"
-                  className="flex items-center gap-2 bg-surface-2 hover:bg-line border border-line disabled:opacity-60 text-ink px-4 py-2.5 rounded-2xl font-bold transition-all active:scale-95 cursor-pointer"
+                  className="flex items-center gap-2 bg-surface-2 hover:bg-line border border-line disabled:opacity-60 text-ink px-4 py-2.5 rounded-2xl font-bold transition-[transform,background-color] duration-[var(--dur-fast,160ms)] active:scale-95 cursor-pointer"
                 >
                   {generatingPatterns ? (
                     <Loader2 className="w-5 h-5 animate-spin" />
@@ -365,7 +367,7 @@ export function ObjectionsMatrixPage() {
                   </div>
 
                   <div>
-                    <h3 className="font-black text-sm text-ink mb-1 flex items-center gap-1.5">
+                    <h3 className="font-black text-sm text-title-violet mb-1 flex items-center gap-1.5">
                       {/* amber-500 cru (= mesmo hex de --color-warning) sem par dark:,
                           reintroduzindo o problema de contraste que o design system já resolveu —
                           15 linhas abaixo o mesmo significado semântico ("atenção") já usa o

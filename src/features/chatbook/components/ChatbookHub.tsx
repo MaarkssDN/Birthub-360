@@ -1,4 +1,6 @@
 import { motion } from 'framer-motion';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import '../../sales-orchestration/components/p03-titles.css';
 import { Bot, Database, Globe, Link2, RefreshCw, Send, Sparkles } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { BRAND } from '../../../config/brand.js';
@@ -35,7 +37,7 @@ export function ChatbookHub() {
   }, []);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-transparent p-4 md:p-8 flex flex-col items-center relative overflow-hidden transition-colors duration-1000">
+    <div className="p03-surface flex-1 overflow-y-auto bg-transparent p-4 md:p-8 flex flex-col items-center relative overflow-hidden transition-colors duration-[var(--dur-base,240ms)]">
       <div className="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-brand/10 blur-[120px] pointer-events-none" />
       <div className="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-brand-2/10 blur-[120px] pointer-events-none" />
 
@@ -43,6 +45,7 @@ export function ChatbookHub() {
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, ease: 'easeOut' }}
           className="bg-surface/75 backdrop-blur-2xl rounded-[2.5rem] p-8 border border-brand/25 shadow-[0_20px_40px_rgba(0,0,0,0.03)] flex items-center gap-4 relative overflow-hidden"
         >
           {/* Luz Especular de Fundo 2026 */}
@@ -58,14 +61,14 @@ export function ChatbookHub() {
               className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5"
               title="Motor de IA Ativo"
             >
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 border-2 border-surface" />
             </span>
           </div>
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-black text-brand-ink dark:text-brand tracking-tight">
+              <h1 className="text-2xl font-black text-title-violet tracking-tight">
                 {BRAND.shortName} Copilot
               </h1>
               <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-success/15 text-success-active dark:text-success font-bold border border-success/30 shrink-0 inline-flex items-center gap-1">
@@ -101,7 +104,7 @@ export function ChatbookHub() {
                   setSearchMode('general');
                 }}
                 aria-pressed={searchMode === 'general'}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all active:scale-95 flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg font-bold transition-[transform,background-color,color] duration-[var(--dur-fast,160ms)] active:scale-95 flex items-center gap-1.5 ${
                   searchMode === 'general'
                     ? 'bg-brand-active text-on-brand shadow-sm ring-1 ring-brand/30'
                     : 'text-ink-2 hover:text-ink'
@@ -116,7 +119,7 @@ export function ChatbookHub() {
                   setSearchMode('internal');
                 }}
                 aria-pressed={searchMode === 'internal'}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all active:scale-95 flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg font-bold transition-[transform,background-color,color] duration-[var(--dur-fast,160ms)] active:scale-95 flex items-center gap-1.5 ${
                   searchMode === 'internal'
                     ? 'bg-brand-active text-on-brand shadow-sm ring-1 ring-brand/30'
                     : 'text-ink-2 hover:text-ink'
@@ -134,7 +137,7 @@ export function ChatbookHub() {
                   <Sparkles className="w-6 h-6 animate-pulse" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-ink">
+                  <h3 className="text-sm font-bold text-title-violet">
                     Inicie a conversa comercial inteligente
                   </h3>
                   <p className="text-xs text-ink-2 mt-1 max-w-sm mx-auto">
@@ -155,7 +158,7 @@ export function ChatbookHub() {
                         SoundFX.play('click');
                         setInputQuery(suggestion);
                       }}
-                      className="px-3 py-1.5 text-xs font-medium rounded-full bg-surface-2 border border-line text-ink-2 hover:text-brand hover:border-brand/40 transition-all active:scale-95"
+                      className="px-3 py-1.5 text-xs font-medium rounded-full bg-surface-2 border border-line text-ink-2 hover:text-brand hover:border-brand/40 transition-[transform,border-color,color] duration-[var(--dur-fast,160ms)] active:scale-95"
                     >
                       {suggestion}
                     </button>
@@ -212,13 +215,13 @@ export function ChatbookHub() {
               }
               value={inputQuery}
               onChange={(e) => setInputQuery(e.target.value)}
-              className="flex-1 px-4 py-3 rounded-xl bg-surface-2 text-ink text-sm border border-line focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand/40 transition-all"
+              className="flex-1 px-4 py-3 rounded-xl bg-surface-2 text-ink text-sm border border-line focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand/40 transition-[border-color,box-shadow] duration-[var(--dur-fast,160ms)]"
             />
             <button
               type="submit"
               disabled={isSearching || !inputQuery.trim()}
               aria-label="Enviar mensagem"
-              className="p-3 rounded-xl bg-brand-active text-on-brand font-bold disabled:opacity-50 hover:bg-brand-2 transition-all active:scale-95 shadow-md shadow-brand/20 shrink-0"
+              className="p-3 rounded-xl bg-brand-active text-on-brand font-bold disabled:opacity-50 hover:bg-brand-2 transition-[transform,background-color,box-shadow] duration-[var(--dur-fast,160ms)] active:scale-95 shadow-md shadow-brand/20 shrink-0"
             >
               <Send className="w-5 h-5" />
             </button>

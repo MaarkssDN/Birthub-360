@@ -2,6 +2,8 @@ import confetti from 'canvas-confetti';
 import { Play, Plus, Repeat, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../../components/ui/Button.js';
+// Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
+import '../../sales-orchestration/components/p03-titles.css';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { hasRequiredRole } from '../../../lib/auth/authorization.js';
@@ -40,7 +42,7 @@ export function CadenceHub() {
   const [journeyTemplatesOpen, setJourneyTemplatesOpen] = useState(false);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-bg text-ink p-6 md:p-8 space-y-6">
+    <div className="p03-surface flex-1 overflow-y-auto bg-bg text-ink p-6 md:p-8 space-y-6">
       <div className="max-w-6xl mx-auto space-y-6">
         <PageTitleCard
           title="Cadência & Ciclo de Receita"

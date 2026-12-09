@@ -33,7 +33,44 @@ describe('OrganizationModulesService', () => {
     const view = await service.get(ORG);
     expect(view.configured).toBe(false);
     expect(view.onboardingCompleted).toBe(false);
-    expect(view.activeModules).toEqual(['crm-comercial', 'social-selling', 'hub-inteligencia']);
+    expect(view.activeModules).toEqual([
+      'crm-comercial',
+      'prospeccao-ldr',
+      'cadencias-outbound',
+      'orquestracao-vendas',
+      'propostas-contratos',
+      'agenda-reunioes',
+      'inbox-atendimento',
+      'social-selling',
+      'mobile-field',
+      'ia-copiloto',
+      'enxame-agentes',
+      'criador-agentes',
+      'base-conhecimento',
+      'automacoes',
+      'ecossistema-conectores',
+      'api-webhooks',
+      'analytics-bi',
+      'forecast-metas',
+      'hub-inteligencia',
+      'voz-telefonia',
+      'lgpd-compliance',
+      'customer-success',
+      'financeiro',
+    ]);
+  });
+
+  it('catálogo tem 23 produtos e os dois novos são concedíveis por organização', async () => {
+    const { service } = build();
+    const view = await service.get(ORG);
+    // 21 SKUs do PRODUCT_CATALOG_V1.md + customer-success (22) + financeiro (23).
+    expect(view.modules).toHaveLength(23);
+    expect(view.modules.map((m) => m.key)).toContain('customer-success');
+    expect(view.modules.map((m) => m.key)).toContain('financeiro');
+    const enabled = await service.enable(ORG, ADMIN, 'customer-success');
+    expect(enabled.activeModules).toContain('customer-success');
+    const enabledFinanceiro = await service.enable(ORG, ADMIN, 'financeiro');
+    expect(enabledFinanceiro.activeModules).toContain('financeiro');
   });
 
   it('fluxo do SetupWizard: ativa módulos e conclui onboarding, persistindo', async () => {

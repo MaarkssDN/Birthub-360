@@ -16,7 +16,7 @@ const DrawerOverlay = React.forwardRef<
     ref={ref}
     data-testid="drawer-overlay"
     className={cn(
-      'fixed inset-0 z-50 bg-overlay backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+      'aurora-scrim fixed inset-0 z-50 bg-overlay backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
       className,
     )}
     {...props}
@@ -49,7 +49,7 @@ const DrawerContent = React.forwardRef<
         ref={ref}
         aria-modal="true"
         className={cn(
-          'fixed z-50 gap-4 overflow-y-auto overscroll-contain border-line bg-surface p-6 text-ink shadow-card motion-safe:transition-transform motion-safe:ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-300',
+          'fixed z-50 gap-4 overflow-y-auto overscroll-contain border-line aurora-glass-pop p-6 text-ink shadow-card motion-safe:transition-transform motion-safe:ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-300',
           sideVariants[side],
           className,
         )}

@@ -5,7 +5,11 @@ import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { validateRequest } from '../../../shared/middlewares/validateRequest.js';
 import { searchService } from '../../knowledge/search.service.js';
 import { aiSuite } from '../services/CentralAISuiteService.js';
-import { predictiveScoringNbaService } from '../services/PredictiveScoringNbaService.js';
+import {
+  mapPredictiveLeadScoreToCardData,
+  mapPredictiveNbaToCardData,
+  predictiveScoringNbaService,
+} from '../services/PredictiveScoringNbaService.js';
 import {
   assertPiiExternalConsent,
   PiiConsentRequiredError,
@@ -484,6 +488,13 @@ const predictiveNbaSchema = z.object({
 });
 
 // #21 Predictive Lead Scoring (Qdrant + pgvector)
+// Responde o contrato do card (`PredictiveScoreData`) via
+// `mapPredictiveLeadScoreToCardData` — ponto de enforcement do contrato
+// (R-Q6-4B, outra metade do alinhamento da #22): sem o mapper a rota
+// devolvia o `PredictiveLeadScoreResult` cru, sem `insights`/
+// `finalPredictiveScore`/`temperature`, e o card quebrava em
+// `scoreData.insights.length` ao abrir qualquer drawer de lead
+// (`RQ6-4B-VERIFICACAO-2.md`, §1.2).
 aiSuiteRouter.post(
   '/predictive/lead-score',
   validateRequest(predictiveLeadScoreSchema),
@@ -494,7 +505,7 @@ aiSuiteRouter.post(
         req.body.leadId,
         organizationId,
       );
-      res.json({ success: true, data: result });
+      res.json({ success: true, data: mapPredictiveLeadScoreToCardData(result) });
     } catch (err: any) {
       next(err);
     }
@@ -502,17 +513,22 @@ aiSuiteRouter.post(
 );
 
 // #22 Predictive Next Best Action (LiteLLM + RevOps context)
+// Responde o contrato do card (`NextBestActionData`) via
+// `mapPredictiveNbaToCardData` — ponto de enforcement do contrato (R-Q6-4B):
+// a saída do serviço (`NextBestActionResult` + `source`) é normalizada aqui,
+// então o card nunca recebe `urgency: undefined`.
 aiSuiteRouter.post(
   '/predictive/next-best-action',
   validateRequest(predictiveNbaSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const organizationId = (req as AuthRequest).user.organizationId;
-      const result = await predictiveScoringNbaService.generateNextBestAction({
+      const params = {
         ...req.body,
         organizationId,
-      });
-      res.json({ success: true, data: result });
+      };
+      const result = await predictiveScoringNbaService.generateNextBestAction(params);
+      res.json({ success: true, data: mapPredictiveNbaToCardData(result, params) });
     } catch (err: any) {
       next(err);
     }

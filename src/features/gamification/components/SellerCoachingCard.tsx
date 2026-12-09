@@ -78,6 +78,7 @@ export function SellerCoachingCard() {
       }
     } catch (e: any) {
       SoundFX.play('error');
+      // 409 AI_NOT_CONFIGURED: o ambiente não tem motor de IA — mensagem do servidor, sem fabricar relatório.
       setError(e instanceof Error ? e.message : 'Falha ao gerar o coaching desta semana.');
     } finally {
       setLoading(false);
@@ -96,7 +97,7 @@ export function SellerCoachingCard() {
               <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-ink dark:text-brand">
                 Desenvolvimento comercial · IA 2026
               </p>
-              <h3 className="mt-0.5 text-base font-display font-bold text-ink">
+              <h3 className="mt-0.5 text-base font-display font-bold text-title-default">
                 Coaching Semanal Inteligente
               </h3>
             </div>

@@ -1,15 +1,18 @@
-import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
+import * as React from 'react';
 import { cn } from '@/lib/utils';
 
+// Design System unificado: mesmas classes semânticas do Input V1
+// (aurora-glass-subtle + border-line + focus-ring canônico + variantes de
+// estado mapeadas p/ tokens --danger/--ok). API pública inalterada.
 const inputVariants = cva(
-  'flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+  'bh-official-control aurora-glass-subtle flex h-10 w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink transition-colors placeholder:text-ink-2 file:border-0 file:bg-transparent file:text-sm file:font-medium hover:border-line-strong focus-visible:border-line-strong motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-operational)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60',
   {
     variants: {
       variant: {
-        default: 'border-input',
-        error: 'border-danger-500 focus-visible:ring-danger-500',
-        success: 'border-success-500 focus-visible:ring-success-500',
+        default: '',
+        error: 'border-danger focus-visible:ring-danger',
+        success: 'border-ok focus-visible:ring-ok',
       },
       size: {
         default: 'h-10 px-3 py-2',

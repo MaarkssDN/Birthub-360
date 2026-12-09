@@ -154,7 +154,7 @@ export function SalesMethodologyStudio() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-2xl font-black text-ink tracking-tight">
+                <h2 className="text-2xl font-black text-title-iris tracking-tight">
                   Estúdio de Metodologias de Vendas B2B
                 </h2>
                 {/* bg-emerald-500/20 text-emerald-300 cru (contra bg-surface, tema claro) dava
@@ -255,7 +255,7 @@ export function SalesMethodologyStudio() {
           <div className="flex items-center justify-between pb-3 border-b border-line">
             <div className="flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-brand" />
-              <h3 className="font-bold text-ink text-base">Parâmetros ICP & Persona Target</h3>
+              <h3 className="font-bold text-title-iris text-base">Parâmetros ICP & Persona Target</h3>
             </div>
             <span className="text-[10px] bg-brand/10 text-brand-ink dark:text-brand font-bold px-2 py-0.5 rounded border border-brand/20">
               Rascunho para revisão
@@ -385,7 +385,7 @@ export function SalesMethodologyStudio() {
               <div className="w-16 h-16 rounded-2xl bg-brand/10 flex items-center justify-center text-brand-ink dark:text-brand mb-4">
                 <Lightbulb className="w-8 h-8 animate-pulse" />
               </div>
-              <h3 className="text-xl font-bold text-ink mb-2">
+              <h3 className="text-xl font-bold text-title-iris mb-2">
                 Motor de Engenharia Comercial Pronto
               </h3>
               <p className="text-ink-2 text-xs max-w-md leading-relaxed">
@@ -398,7 +398,7 @@ export function SalesMethodologyStudio() {
           {generating && (
             <div className="glass-panel p-12 rounded-3xl border border-line text-center bg-surface flex flex-col items-center justify-center min-h-[440px]">
               <RefreshCw className="w-10 h-10 text-brand animate-spin mb-4" />
-              <h3 className="text-lg font-bold text-ink mb-1">
+              <h3 className="text-lg font-bold text-title-iris mb-1">
                 Processando Metodologia {activeTab.toUpperCase()}
               </h3>
               <p className="text-xs text-ink-2">
@@ -427,7 +427,7 @@ export function SalesMethodologyStudio() {
                     <Award className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="font-bold text-ink">
+                    <h4 className="font-bold text-title-iris">
                       Roteiro Otimizado para {result.meta.persona}
                     </h4>
                     <p className="text-[11px] text-ink-2">Porte ICP: {result.meta.icpSize}</p>
@@ -518,7 +518,7 @@ export function SalesMethodologyStudio() {
               {result.type === 'aida' && (
                 <div className="glass-panel p-6 rounded-3xl border border-line bg-surface space-y-6">
                   <div className="flex items-center justify-between pb-3 border-b border-line">
-                    <h3 className="font-bold text-ink text-base flex items-center gap-2">
+                    <h3 className="font-bold text-title-iris text-base flex items-center gap-2">
                       <Flame className="w-5 h-5 text-brand" /> Copywriter AIDA Hiper-personalizado
                     </h3>
                     <Button
@@ -575,7 +575,7 @@ export function SalesMethodologyStudio() {
               {result.type === 'meddpicc' && (
                 <div className="glass-panel p-6 rounded-3xl border border-line bg-surface space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-line">
-                    <h3 className="font-bold text-ink text-base flex items-center gap-2">
+                    <h3 className="font-bold text-title-iris text-base flex items-center gap-2">
                       <FileText className="w-5 h-5 text-indigo-500" /> Qualificação Enterprise
                       MEDDPICC
                     </h3>
@@ -651,7 +651,7 @@ export function SalesMethodologyStudio() {
               {result.type === 'challenger' && (
                 <div className="glass-panel p-6 rounded-3xl border border-line bg-surface space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-line">
-                    <h3 className="font-bold text-ink text-base flex items-center gap-2">
+                    <h3 className="font-bold text-title-iris text-base flex items-center gap-2">
                       <Compass className="w-5 h-5 text-amber-500" /> Estratégia Challenger Sale
                       (Teach, Tailor, Take Control)
                     </h3>
@@ -708,7 +708,7 @@ function MeddCard({
         <span className="w-6 h-6 rounded-lg bg-line font-black text-ink flex items-center justify-center text-xs">
           {letter}
         </span>
-        <span className="font-bold text-ink">{title}</span>
+        <span className="font-bold text-title-iris">{title}</span>
       </div>
       <p className="text-ink-2 leading-relaxed text-[11px] font-medium pt-1">{content}</p>
     </div>
@@ -734,7 +734,7 @@ function SpinBlock({
   return (
     <div className={`p-5 rounded-2xl border ${color} space-y-3`}>
       <div className="flex items-center justify-between">
-        <h4 className="font-bold text-ink text-sm flex items-center gap-2">
+        <h4 className="font-bold text-title-iris text-sm flex items-center gap-2">
           {icon} {title}
         </h4>
         <button
@@ -787,7 +787,7 @@ function SnapCard({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Zap className="w-4 h-4 text-amber-400" />
-          <h4 className="font-bold text-ink text-sm">{title}</h4>
+          <h4 className="font-bold text-title-iris text-sm">{title}</h4>
           <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-400/10 text-amber-300 font-bold border border-amber-400/20">
             {subtitle}
           </span>

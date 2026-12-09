@@ -331,7 +331,7 @@ export const PRODUCT_MODULES: ProductModule[] = [
   {
     id: 'm09',
     code: 'M09',
-    label: 'Admin & Operations',
+    label: 'Administração e Operações',
     tagline: 'Equipe, acessos, consumo e configurações',
     icon: asModuleIcon(ShieldCheck),
     accent: 'slate',

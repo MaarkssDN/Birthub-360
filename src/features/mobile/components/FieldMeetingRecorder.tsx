@@ -241,7 +241,7 @@ export function FieldMeetingRecorder({
       {/* Cabeçalho com indicador de conectividade e fila offline */}
       <div className="flex items-center justify-between border-b border-line pb-4">
         <div>
-          <h2 className="text-lg font-semibold text-ink flex items-center gap-2">
+          <h2 className="text-lg font-semibold text-title-teal flex items-center gap-2">
             <Mic className="w-5 h-5 text-indigo-500" />
             Reunião Presencial de Campo
           </h2>

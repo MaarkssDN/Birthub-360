@@ -82,7 +82,7 @@ export function GitHubTool(_props: { configured: boolean }) {
           <div className="w-8 h-8 rounded-lg bg-brand/10 flex items-center justify-center text-brand">
             <Github size={18} />
           </div>
-          <h2 className="font-black text-lg text-ink">GitHub</h2>
+          <h2 className="font-black text-lg text-title-teal">GitHub</h2>
         </div>
         <p className="text-sm leading-[1.7] text-ink-2">
           Busca organizações públicas no GitHub — sinal de maturidade técnica de uma empresa-alvo

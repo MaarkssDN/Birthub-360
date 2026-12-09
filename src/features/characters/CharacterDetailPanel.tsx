@@ -123,7 +123,7 @@ export function CharacterDetailPanel({
         {/* Status operacional */}
         <section aria-label="Estado operacional">
           <div className="flex items-center justify-between mb-2">
-            <h3 className="text-[11px] font-mono uppercase tracking-wide text-white/50">Estado</h3>
+            <h3 className="text-[11px] font-mono uppercase tracking-wide text-cyan-300">Estado</h3>
             <StateBadge state={exec.operationalState} />
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -143,7 +143,7 @@ export function CharacterDetailPanel({
 
         {/* Vínculo runtime */}
         <section aria-label="Vínculo com agente" className="space-y-2">
-          <h3 className="text-[11px] font-mono uppercase tracking-wide text-white/50">
+          <h3 className="text-[11px] font-mono uppercase tracking-wide text-cyan-300">
             Vínculo operacional
           </h3>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] font-mono">
@@ -189,7 +189,7 @@ export function CharacterDetailPanel({
         {/* Capacidades */}
         {entry.runtime.capabilities.length > 0 && (
           <section aria-label="Capacidades">
-            <h3 className="text-[11px] font-mono uppercase tracking-wide text-white/50 mb-2">
+            <h3 className="text-[11px] font-mono uppercase tracking-wide text-cyan-300 mb-2">
               Capacidades
             </h3>
             <div className="flex flex-wrap gap-1.5">
@@ -214,7 +214,7 @@ export function CharacterDetailPanel({
 
         {/* Execução via Supervisor 00 */}
         <section aria-label="Execução de missão" className="space-y-2">
-          <h3 className="text-[11px] font-mono uppercase tracking-wide text-white/50 flex items-center gap-1.5">
+          <h3 className="text-[11px] font-mono uppercase tracking-wide text-cyan-300 flex items-center gap-1.5">
             <Route className="w-3.5 h-3.5" /> Missão via Supervisor 00
           </h3>
 

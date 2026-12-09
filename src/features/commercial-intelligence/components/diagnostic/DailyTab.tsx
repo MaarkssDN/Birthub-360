@@ -52,7 +52,7 @@ export function DailyTab({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Flame className="w-5 h-5 text-brand" />
-              <h3 className="text-sm font-black text-ink">
+              <h3 className="text-sm font-black text-title-teal">
                 Medidor de Pace Diário (Meta 60 toques)
               </h3>
             </div>
@@ -104,7 +104,7 @@ export function DailyTab({
       <div className="p-6 rounded-card-lg border border-line bg-surface shadow-card space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-black text-ink flex items-center gap-2">
+            <h3 className="text-sm font-black text-title-teal flex items-center gap-2">
               <Zap className="w-4 h-4 text-gold" />
               Sprint Launcher de Prospecção &amp; Validador de Registros Bitrix24
             </h3>
@@ -138,7 +138,7 @@ export function DailyTab({
               Fila do Sprint (Lead {sprintLeadIndex + 1} de{' '}
               {DIAGNOSTIC_DATA.emCadencia.topLeads.length})
             </span>
-            <h4 className="text-base font-black text-ink">
+            <h4 className="text-base font-black text-title-default">
               {DIAGNOSTIC_DATA.emCadencia.topLeads[sprintLeadIndex].nome}
             </h4>
             <p className="text-xs text-ink-2">
@@ -179,7 +179,7 @@ export function DailyTab({
       {/* Checklist do Roteiro Diário */}
       <div className="p-6 rounded-card-lg border border-line bg-surface shadow-card space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-black text-ink flex items-center gap-2">
+          <h3 className="text-sm font-black text-title-teal flex items-center gap-2">
             <CheckSquare className="w-4 h-4 text-brand" />
             Roteiro do Dia — Passo a Passo por Bloco de Horário
           </h3>
@@ -225,7 +225,7 @@ export function DailyTab({
                 </div>
 
                 <h4
-                  className={`text-sm font-black ${task.completed ? 'line-through text-ink-2' : 'text-ink'}`}
+                  className={`text-sm font-black ${task.completed ? 'line-through text-ink-2' : 'text-title-default'}`}
                 >
                   {task.title}
                 </h4>
@@ -239,7 +239,7 @@ export function DailyTab({
 
       {/* Bloco de Anotações Diárias */}
       <div className="p-6 rounded-card-lg border border-line bg-surface shadow-card space-y-3">
-        <h3 className="text-sm font-black text-ink flex items-center gap-2">
+        <h3 className="text-sm font-black text-title-teal flex items-center gap-2">
           <FileText className="w-4 h-4 text-brand" />
           Notas &amp; Acompanhamento do Dia — João Reis
         </h3>

@@ -18,6 +18,7 @@ mobileTokenStorage.scrubInsecureLocalStorage();
 
 import './styles/globals.css';
 import './styles/official-identity.css';
+import './styles/aurora-glass.css';
 import { registerSW } from 'virtual:pwa-register';
 
 if (import.meta.env.PROD) {

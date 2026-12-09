@@ -151,3 +151,31 @@ describe('POST /api/integrations/:id/ping', () => {
     expect(res.body.message).toContain('Monday Vendas');
   });
 });
+
+// Schemathesis ST101: valores não-string quebravam `.trim`/`.startsWith` e viravam 500.
+describe('POST /api/integrations/ping — entradas não-string não causam 500', () => {
+  it.each([123, true, { a: 1 }, ['x']])('provider=%j no body → 404, nunca 500', async (provider) => {
+    mockPrisma.externalCrmConnection.findFirst.mockResolvedValue(null);
+    mockPrisma.bitrixConnection.findFirst.mockResolvedValue(null);
+
+    const res = await request(buildApp()).post('/api/integrations/ping').send({ provider });
+
+    expect(res.status).toBe(404);
+  });
+
+  it('slack com config.webhookUrl numérico → 400, nunca 500', async () => {
+    const res = await request(buildApp())
+      .post('/api/integrations/slack/ping')
+      .send({ config: { webhookUrl: 42 } });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('slack com URL válida continua 200 (caminho feliz)', async () => {
+    const res = await request(buildApp())
+      .post('/api/integrations/slack/ping')
+      .send({ webhookUrl: 'https://hooks.slack.com/services/T/B/X' });
+
+    expect(res.status).toBe(200);
+  });
+});

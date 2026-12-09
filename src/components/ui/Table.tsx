@@ -19,7 +19,7 @@ const Table = React.forwardRef<HTMLTableElement, TableProps>(
       aria-label={scrollRegionLabel}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: scroll horizontal precisa ser focável por teclado (axe scrollable-region-focusable, WCAG 2.1.1).
       tabIndex={0}
-      className="relative w-full overflow-auto rounded-2xl border border-line bg-surface shadow-sm"
+      className="aurora-glass relative w-full overflow-auto rounded-2xl border border-line bg-surface shadow-sm"
     >
       <table ref={ref} className={cn('w-full caption-bottom text-sm', className)} {...props} />
     </div>

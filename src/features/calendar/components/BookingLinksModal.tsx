@@ -190,7 +190,7 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
             onSubmit={handleCreate}
             className="bg-surface-2/50 p-5 rounded-2xl border border-line space-y-3.5"
           >
-            <h4 className="text-xs font-black uppercase text-ink-2 flex items-center gap-1.5">
+            <h4 className="text-xs font-black uppercase text-title-violet flex items-center gap-1.5">
               <Plus className="w-4 h-4 text-brand" /> Criar Novo Link de Agendamento
             </h4>
 
@@ -289,7 +289,7 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
 
           {/* Lista de Links Existentes */}
           <div className="space-y-3">
-            <h4 className="text-xs font-black uppercase text-ink-2">Meus Links Ativos</h4>
+            <h4 className="text-xs font-black uppercase text-title-violet">Meus Links Ativos</h4>
 
             {loading ? (
               <div className="py-8 text-center text-ink-2 flex items-center justify-center gap-2">

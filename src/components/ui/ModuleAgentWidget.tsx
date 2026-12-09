@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertCircle, Bot, RotateCcw, Send, Sparkles, Square, X } from 'lucide-react';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import './ModuleAgentWidget.css';
@@ -31,6 +31,11 @@ interface ModuleAgentWidgetProps {
 }
 
 export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
+  // R-Q6-1: com `prefers-reduced-motion: reduce`, o rótulo do agente
+  // ("Estrategista de Metas" no Vanguard) entra no estado final imediato —
+  // a troca hover/role tinha entrada opacity/y de 300 ms (default framer).
+  // O `MotionConfig reducedMotion="user"` não zera opacidade.
+  const reduceMotion = useReducedMotion();
   const [isHovered, setIsHovered] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [pipelineStep, setPipelineStep] = useState<AiReasoningStep>('CONTEXT');
@@ -332,9 +337,9 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
             {isHovered ? (
               <motion.div
                 key="action-hint"
-                initial={{ opacity: 0, y: 5 }}
+                initial={reduceMotion ? false : { opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -5 }}
+                exit={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -5 }}
                 className="flex items-center gap-1 mt-0.5"
               >
                 <Bot className="w-3 h-3 text-ink-2" />
@@ -345,9 +350,9 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
             ) : (
               <motion.div
                 key="role"
-                initial={{ opacity: 0, y: 5 }}
+                initial={reduceMotion ? false : { opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -5 }}
+                exit={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -5 }}
                 className="mt-0.5"
               >
                 <span

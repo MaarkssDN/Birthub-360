@@ -99,7 +99,7 @@ export function ExternalCrmConnectModal({
               {meta.emoji}
             </span>
             <div>
-              <h3 id="crm-modal-title" className="text-lg font-bold text-ink">
+              <h3 id="crm-modal-title" className="text-lg font-bold text-title-default">
                 Conectar {displayName}
               </h3>
               <p className="text-xs text-ink-2">Preencha as credenciais da integração</p>

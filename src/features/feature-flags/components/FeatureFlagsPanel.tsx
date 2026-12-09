@@ -91,7 +91,7 @@ export function FeatureFlagsPanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Feature Flags</CardTitle>
+        <CardTitle className="text-title-amber">Feature Flags</CardTitle>
         <CardDescription>
           Liga/desliga funcionalidades só para esta organização, sem precisar de deploy.
         </CardDescription>

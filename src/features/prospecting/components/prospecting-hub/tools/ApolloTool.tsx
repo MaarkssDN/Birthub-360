@@ -86,7 +86,7 @@ export function ApolloTool({ configured }: { configured: boolean }) {
           <div className="w-8 h-8 rounded-lg bg-brand/10 flex items-center justify-center text-brand-ink dark:text-brand">
             <Building2 size={18} />
           </div>
-          <h2 className="font-black text-lg text-ink">Apollo.io</h2>
+          <h2 className="font-black text-lg text-title-teal">Apollo.io</h2>
         </div>
         <p className="text-sm leading-[1.7] text-ink-2">
           Busca só na Apollo Organization Search — sem Google Places, sem OpenStreetMap.

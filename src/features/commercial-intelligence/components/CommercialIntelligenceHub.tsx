@@ -1,3 +1,5 @@
+// Títulos iris/violet/gold/teal P06 (escopo .p06-surface) — ver p06-titles.css (cascata [data-page-accent])
+import '../../intelligence/components/p06-titles.css';
 import React from 'react';
 import { LineChart, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -155,7 +157,7 @@ export function CommercialIntelligenceHub() {
   }, []);
 
   return (
-    <main className="mx-auto w-full max-w-[92rem] flex-1 space-y-5 overflow-y-auto p-4 md:p-8">
+    <main className="p06-surface mx-auto w-full max-w-[92rem] flex-1 space-y-5 overflow-y-auto p-4 md:p-8">
       <header
         className="relative overflow-hidden rounded-[1.7rem] border border-brand/25 bg-surface/94 p-5 shadow-[0_30px_72px_-48px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.07)] md:p-6 group/header transition-all duration-500 hover:shadow-brand/10"
         onPointerMove={handleMouseMove}
@@ -187,10 +189,10 @@ export function CommercialIntelligenceHub() {
               <p className="text-[10px] font-black uppercase tracking-[0.22em] text-brand-ink dark:text-brand">
                 Revenue Command Center
               </p>
-              <h1 className="mt-1 text-xl font-black tracking-tight text-brand-ink dark:text-brand md:text-2xl">
+              <h1 className="mt-1 text-xl font-black tracking-tight text-title-violet md:text-2xl">
                 Comercial Inteligente
               </h1>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-2">
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-subtitle-violet">
                 Previsibilidade, pipeline, forecast e risco. Do volume aberto para o próximo
                 movimento executivo.
               </p>
@@ -279,7 +281,7 @@ export function CommercialIntelligenceHub() {
         })}
       </nav>
 
-      <div className="min-h-0">
+      <div key={tab} className="min-h-0 bh-module-panel-enter">
         {tab === 'overview' && <ExecutiveOverviewTab filter={filter} />}
         {tab === 'pipeline' && <PipelineForecastTab filter={filter} />}
         {tab === 'performance' && <PerformanceTab filter={filter} />}

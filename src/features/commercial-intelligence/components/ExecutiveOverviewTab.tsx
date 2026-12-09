@@ -62,7 +62,7 @@ function CoverageProtectionTable({
 }) {
   return (
     <Card padding="sm" spotlight>
-      <h3 className="text-sm font-bold text-ink mb-1">Proteção 90 dias</h3>
+      <h3 className="text-sm font-bold text-title-violet mb-1">Proteção 90 dias</h3>
       <p className="text-[11px] text-ink-2 mb-3">
         Pipeline elegível por mês de calendário frente à meta daquele mês — não confundir com
         Pipeline Total.
@@ -246,7 +246,7 @@ export function ExecutiveOverviewTab({ filter }: ExecutiveOverviewTabProps) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-bold text-ink">Cockpit — {overview.period}</h2>
+          <h2 className="text-sm font-bold text-title-violet">Cockpit — {overview.period}</h2>
           <p className="text-[11px] text-ink-2">
             {refreshing
               ? 'Atualizando…'
@@ -546,7 +546,7 @@ export function ExecutiveOverviewTab({ filter }: ExecutiveOverviewTabProps) {
 
       {indicators && Array.isArray(indicators.indicators) && indicators.indicators.length > 0 && (
         <div>
-          <h2 className="text-sm font-bold text-ink px-1 mb-2">
+          <h2 className="text-sm font-bold text-title-violet px-1 mb-2">
             Indicadores Antecedentes — semana atual
           </h2>
           <div className="flex flex-wrap items-stretch gap-2 overflow-x-auto pb-1">

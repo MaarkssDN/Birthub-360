@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireTenant } from '../middlewares/rbac.js';
+import { requireRole, requireTenant } from '../middlewares/rbac.js';
 import { createRateLimiter } from '../middlewares/rateLimit.js';
 import {
   listAgentsHandler,
@@ -13,9 +13,11 @@ const router = express.Router();
 
 router.get('/agents', requireTenant, listAgentsHandler);
 router.get('/agents/:id', requireTenant, getAgentHandler);
-router.post('/agents', requireTenant, createAgentHandler);
-router.put('/agents/:id/config', requireTenant, updateAgentConfigHandler);
-router.delete('/agents/:id', requireTenant, deleteAgentHandler);
+// Escrita em agentes grava `configuration.systemPrompt`, usado como instrução de sistema nas
+// ligações (telephonyService) — só admin; leitura continua aberta a qualquer membro do tenant.
+router.post('/agents', requireTenant, requireRole(['admin']), createAgentHandler);
+router.put('/agents/:id/config', requireTenant, requireRole(['admin']), updateAgentConfigHandler);
+router.delete('/agents/:id', requireTenant, requireRole(['admin']), deleteAgentHandler);
 
 import {
   addKnowledgeDocumentHandler,
@@ -35,14 +37,22 @@ const knowledgeRateLimiter = createRateLimiter('knowledge', 30, 60);
 router.post(
   '/agents/:id/knowledge',
   requireTenant,
+  requireRole(['admin']),
   knowledgeRateLimiter,
   addKnowledgeDocumentHandler,
 );
 router.post(
   '/agents/:id/knowledge/upload',
   requireTenant,
+  requireRole(['admin']),
   knowledgeUploadRateLimiter,
   uploadKnowledgeDocumentHandler,
 );
-router.post('/agents/:id/rag/test', requireTenant, knowledgeRateLimiter, testRagQueryHandler);
+router.post(
+  '/agents/:id/rag/test',
+  requireTenant,
+  requireRole(['admin']),
+  knowledgeRateLimiter,
+  testRagQueryHandler,
+);
 export default router;

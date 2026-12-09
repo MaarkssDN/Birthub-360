@@ -92,7 +92,7 @@ export function LearningProfilePanel() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2 text-title-amber">
             <Sparkles className="w-5 h-5 text-brand" />
             Estilo de IA aprendido com você
           </CardTitle>

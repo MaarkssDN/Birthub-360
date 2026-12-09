@@ -250,6 +250,26 @@
   }
 }
 
+/* Entrada do painel ao trocar de módulo — só transform/opacity, tokens de
+   motion da fundação (Agente 31, jornada P01). A troca de módulo remonta o
+   <nav> (key={module.id} em ModuleNavPanel), então a animação roda uma vez
+   por troca e nunca bloqueia a interação: o painel já está clicável durante
+   os 240 ms. */
+.bh-module-panel-enter {
+  animation: bh-module-panel-enter var(--dur-base, 240ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes bh-module-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   .sidebar-nav-card,
@@ -259,6 +279,10 @@
   }
 
   .bh-sidebar-section-badge-dot {
+    animation: none;
+  }
+
+  .bh-module-panel-enter {
     animation: none;
   }
 }

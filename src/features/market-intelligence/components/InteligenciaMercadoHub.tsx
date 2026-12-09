@@ -11,6 +11,9 @@ import {
   CardTitle,
 } from '../../../components/ui/Card.js';
 import { CommandCenterHeader } from '../../../components/ui/CommandCenterHeader.js';
+import { DiscoveryTrail } from './DiscoveryTrail.js';
+// Títulos teal P02 (escopo .p02-surface) — ver p02-titles.css (cascata [data-page-accent])
+import './p02-titles.css';
 import { EmptyState } from '../../../components/ui/EmptyState.js';
 import { KpiCard } from '../../../components/ui/KpiCard.js';
 import { Skeleton } from '../../../components/ui/Skeleton.js';
@@ -208,7 +211,7 @@ export function InteligenciaMercadoHub() {
     companies.length > 0 ? `${formatInt(companies.length)} na amostra carregada` : 'Sem amostra';
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
+    <div className="p02-surface flex-1 flex flex-col h-full bg-[var(--bg)] text-[var(--ink)]">
       <CommandCenterHeader
         title="Inteligência de Mercado"
         icon={Target}
@@ -225,29 +228,12 @@ export function InteligenciaMercadoHub() {
       />
       <div className="flex-1 p-6 space-y-6 overflow-y-auto">
         <div className="mb-4">
-          <h2 className="text-xl font-bold">Radar de Mercado & ICP</h2>
+          <h2 className="text-xl font-bold text-title-teal">Radar de Mercado & ICP</h2>
           <p className="text-sm text-[var(--ink-2)]">
             Contas e scores vêm do snapshot publicado do catálogo — sem números inventados.
           </p>
-          <div className="mt-3 flex flex-wrap gap-2 text-xs">
-            <Link
-              to="/app/market-intelligence"
-              className="rounded-full border border-[var(--line)] px-3 py-1.5 text-[var(--ink-2)] hover:text-[var(--ink)]"
-            >
-              LDR (CNPJ)
-            </Link>
-            <Link
-              to="/app/prospect/inteligente"
-              className="rounded-full border border-[var(--line)] px-3 py-1.5 text-[var(--ink-2)] hover:text-[var(--ink)]"
-            >
-              Prospecção Inteligente
-            </Link>
-            <Link
-              to="/app/prospect"
-              className="rounded-full border border-[var(--line)] px-3 py-1.5 text-[var(--ink-2)] hover:text-[var(--ink)]"
-            >
-              Hub de Prospecção
-            </Link>
+          <div className="mt-4">
+            <DiscoveryTrail current="radar" />
           </div>
         </div>
 

@@ -35,7 +35,7 @@ export function CnpjSearchPanel({
           <div className="w-8 h-8 rounded-lg bg-brand/10 flex items-center justify-center text-brand-ink dark:text-brand">
             <Landmark size={18} />
           </div>
-          <h2 className="font-black text-xl text-ink">🏛️ Busca Direta</h2>
+          <h2 className="font-black text-xl text-title-teal">Busca Direta</h2>
         </div>
         <p className="text-xs text-ink-2 mb-4">
           Busque via CNPJ na Receita Federal ou crie uma empresa pelo Nome para prospecção.
@@ -88,7 +88,7 @@ export function CnpjSearchPanel({
             <div className="bg-surface-2 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-5">
               <Landmark className="text-ink-2" size={32} />
             </div>
-            <h3 className="font-black text-xl text-ink mb-2">Nenhuma consulta feita</h3>
+            <h3 className="font-black text-xl text-title-teal mb-2">Nenhuma consulta feita</h3>
             <p className="text-sm text-ink-2 text-center max-w-sm">
               Digite um CNPJ para trazer dados cadastrais reais direto da Receita Federal.
             </p>
@@ -121,7 +121,7 @@ export function CnpjSearchPanel({
             return (
               <div className="bg-surface rounded-2xl border border-line shadow-sm p-10 flex flex-col items-center justify-center min-h-[300px]">
                 <AlertTriangle className="text-amber-500 mb-4" size={40} />
-                <h3 className="font-black text-xl text-ink mb-2">{title}</h3>
+                <h3 className="font-black text-xl text-title-teal mb-2">{title}</h3>
                 <p className="text-sm text-ink-2 text-center max-w-sm">{message}</p>
               </div>
             );

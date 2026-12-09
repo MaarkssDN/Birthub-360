@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext.js';
 import { hasRequiredRole } from '../../lib/auth/authorization.js';
 import { SoundFX } from '../../lib/soundEffects.js';
 import { BirthHubLogo } from '../brand/BirthHubLogo.js';
+import { Icon3D } from '../icons/Icon3D.js';
 import { getActiveModuleId, getRailModules, type ProductModule } from './moduleRegistry.js';
 
 interface ModuleRailProps {
@@ -13,7 +14,7 @@ interface ModuleRailProps {
 }
 
 const ITEM_EASE =
-  'motion-safe:transition-all motion-safe:duration-[220ms] motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]';
+  'motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-enter)]';
 
 const RAIL_BUTTON = `relative grid h-11 w-11 place-items-center rounded-[12px] border border-transparent text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${ITEM_EASE}`;
 
@@ -23,13 +24,13 @@ function railAccentClass(accent: PanelAccent, active: boolean): string {
   if (!active) return '';
   switch (accent) {
     case 'cyan':
-      return 'bg-brand/12 text-sky-700 dark:text-brand border-brand/40 shadow-[0_0_14px_color-mix(in_srgb,var(--color-brand)_25%,transparent)]';
+      return 'bg-brand/12 text-neon-cyan border-brand/40 shadow-[0_0_14px_color-mix(in_srgb,var(--color-brand)_25%,transparent)]';
     case 'pink':
-      return 'bg-brand-2/12 text-pink-700 dark:text-brand-2 border-brand-2/40 shadow-[0_0_14px_color-mix(in_srgb,var(--color-brand-2)_25%,transparent)]';
+      return 'bg-brand-2/12 text-neon-pink border-brand-2/40 shadow-[0_0_14px_color-mix(in_srgb,var(--color-brand-2)_25%,transparent)]';
     case 'gold':
-      return 'bg-neon-gold/12 text-amber-700 dark:text-neon-gold border-neon-gold/40 shadow-[0_0_14px_color-mix(in_srgb,var(--color-neon-gold)_25%,transparent)]';
+      return 'bg-neon-gold/12 text-neon-gold border-neon-gold/40 shadow-[0_0_14px_color-mix(in_srgb,var(--color-neon-gold)_25%,transparent)]';
     case 'iris':
-      return 'bg-iris/12 text-violet-700 dark:text-iris border-iris/40 shadow-[0_0_14px_color-mix(in_srgb,var(--color-iris)_25%,transparent)]';
+      return 'bg-iris/12 text-neon-iris border-iris/40 shadow-[0_0_14px_color-mix(in_srgb,var(--color-iris)_25%,transparent)]';
   }
 }
 
@@ -91,7 +92,7 @@ export function ModuleRail({ panelCollapsed, onTogglePanel }: ModuleRailProps) {
   return (
     <nav
       aria-label="Módulos do Birth Hub 360°"
-      className="bh-module-rail relative z-30 flex h-full w-[68px] shrink-0 flex-col items-center gap-1 border-r border-line/80 bg-surface/95 py-3 backdrop-blur-xl dark:bg-bg/95"
+      className="bh-module-rail relative z-30 flex h-full w-[68px] shrink-0 flex-col items-center gap-1 border-r py-3"
     >
       {/* Hub Central — logo */}
       <button
@@ -112,7 +113,7 @@ export function ModuleRail({ panelCollapsed, onTogglePanel }: ModuleRailProps) {
         <BirthHubLogo
           variant="mark"
           animated={false}
-          className="h-6 w-6 drop-shadow-[0_0_10px_rgba(0,212,255,0.5)]"
+          className="h-6 w-6 drop-shadow-[0_0_10px_color-mix(in_srgb,var(--brand)_50%,transparent)]"
         />
       </button>
 
@@ -153,7 +154,9 @@ export function ModuleRail({ panelCollapsed, onTogglePanel }: ModuleRailProps) {
                   className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full ${activeBarClass(accent)}`}
                 />
               )}
-              <Icon isActive={isActive} className="h-5 w-5" aria-hidden="true" />
+              <Icon3D tone={accent} size="sm" active={isActive}>
+                <Icon isActive={isActive} className="h-5 w-5" aria-hidden="true" />
+              </Icon3D>
             </button>
           );
         })}

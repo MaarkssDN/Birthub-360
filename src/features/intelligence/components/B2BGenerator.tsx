@@ -91,7 +91,7 @@ export function B2BGenerator() {
           >
             <BrainCircuit size={32} className={accent.text} />
           </motion.div>
-          <h3 className="font-serif text-3xl font-medium text-ink mb-3 tracking-tight">
+          <h3 className="font-serif text-3xl font-medium text-title-iris mb-3 tracking-tight">
             {playbookMeta.label}{' '}
             <span className="text-brand dark:text-brand-2 font-semibold">
               Simulador Cognitivo B2B
@@ -195,7 +195,7 @@ export function B2BGenerator() {
                 className="bg-surface border border-line rounded-[2.5rem] p-8 shadow-card relative overflow-hidden group"
               >
                 <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 rounded-bl-full -mr-10 -mt-10 transition-transform duration-700 group-hover:scale-150 ease-out"></div>
-                <h4 className="font-black text-2xl text-ink mb-8 flex items-center gap-3 relative z-10">
+                <h4 className="font-black text-2xl text-title-iris mb-8 flex items-center gap-3 relative z-10">
                   <div className="w-12 h-12 rounded-2xl bg-red-500/15 text-red-500 flex items-center justify-center shadow-inner">
                     <AlertCircle size={24} />
                   </div>
@@ -224,7 +224,7 @@ export function B2BGenerator() {
                 className="bg-surface border border-line rounded-[2.5rem] p-8 shadow-card relative overflow-hidden group"
               >
                 <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-bl-full -mr-10 -mt-10 transition-transform duration-700 group-hover:scale-150 ease-out"></div>
-                <h4 className="font-black text-2xl text-ink mb-8 flex items-center gap-3 relative z-10">
+                <h4 className="font-black text-2xl text-title-iris mb-8 flex items-center gap-3 relative z-10">
                   <div className="w-12 h-12 rounded-2xl bg-blue-500/15 text-blue-500 flex items-center justify-center shadow-inner">
                     <MessageSquare size={24} />
                   </div>
@@ -254,7 +254,7 @@ export function B2BGenerator() {
               className="bg-surface border border-line rounded-[2.5rem] p-8 shadow-card relative overflow-hidden group h-fit"
             >
               <div className="absolute top-0 right-0 w-48 h-48 bg-amber-500/10 rounded-bl-full -mr-10 -mt-10 transition-transform duration-700 group-hover:scale-150 ease-out"></div>
-              <h4 className="font-black text-2xl text-ink mb-8 flex items-center gap-3 relative z-10">
+              <h4 className="font-black text-2xl text-title-iris mb-8 flex items-center gap-3 relative z-10">
                 <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center shadow-inner">
                   <ShieldAlert size={24} />
                 </div>

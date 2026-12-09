@@ -14,13 +14,20 @@ export const EASE_IN_OUT_SMOOTH = [0.4, 0, 0.2, 1] as const;
 export const EASE_BOUNCE = [0.22, 1, 0.36, 1] as const; // Replaced bounce with smooth
 export const EASE_SMOOTH = [0.25, 0.1, 0.25, 1] as const;
 
+/**
+ * Durações canônicas — espelham os tokens L6 de `src/styles/aurora-glass.css`
+ * (`--dur-*`). Valores em segundos para o Framer Motion; a fonte de verdade
+ * visual é o CSS. `slow`/`cinematic` não têm equivalente operacional no app
+ * autenticado (L6 limita o operacional a ≤360ms) — uso excepcional apenas.
+ */
 export const MOTION_DURATION = {
-  instant: 0.1, // --duration-instant (100ms)
-  fast: 0.15, // --duration-fast (150ms)
-  base: 0.25, // --duration-normal (250ms)
-  deliberate: 0.35, // --duration-slow (350ms)
-  gentle: 0.6, // no CSS equivalent
-  slow: 0.8, // no CSS equivalent
+  instant: 0.1, // --dur-instant (100ms)
+  fast: 0.16, // --dur-fast (160ms)
+  base: 0.24, // --dur-base (240ms)
+  deliberate: 0.36, // --dur-slow (360ms)
+  gentle: 0.5, // --dur-slowest (500ms)
+  slow: 0.8, // sem equivalente --dur-* (uso excepcional)
+  cinematic: 1.2, // --dur-cinematic (1200ms) — só superfícies Persuade
 } as const;
 
 export const SPRING_SNAPPY = { type: 'spring', stiffness: 420, damping: 32, mass: 0.7 } as const;
@@ -569,5 +576,39 @@ export const tableRowEntrance: Variants = {
     opacity: 1,
     y: 0,
     transition: { duration: 0.2, ease: EASE_PREMIUM },
+  },
+};
+
+/**
+ * -----------------------------------------------------------------------------
+ * MOTION SYSTEM UNIFICADO (L6) — fusão do antigo motion-v2 (D-02)
+ * -----------------------------------------------------------------------------
+ * Estas variantes substituem `motionV2Fade`/`motionV2Reveal` de
+ * `src/lib/motion-v2.ts` (removido): durações via MOTION_DURATION (espelho de
+ * `--dur-*`) e easings via EASE_* (espelho de `--ease-*`). Apenas transform e
+ * opacity; `prefers-reduced-motion` é garantido pelo MotionConfig global
+ * (`reducedMotion="user"`) e pelos guards `useReducedMotion()` dos hooks.
+ */
+
+/** Fade de overlay/backdrop — entrada e saída (ex-`motionV2Fade`). */
+export const overlayFade: Variants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { duration: MOTION_DURATION.base, ease: EASE_PREMIUM },
+  },
+  exit: {
+    opacity: 0,
+    transition: { duration: MOTION_DURATION.fast, ease: EASE_IN_OUT_SMOOTH },
+  },
+};
+
+/** Reveal de seção/página — fade + subida sutil de 8px (ex-`motionV2Reveal`). */
+export const sectionReveal: Variants = {
+  hidden: { opacity: 0, y: 8 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: MOTION_DURATION.deliberate, ease: EASE_OUT_EXPO },
   },
 };

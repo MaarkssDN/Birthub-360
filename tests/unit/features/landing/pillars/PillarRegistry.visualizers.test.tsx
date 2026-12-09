@@ -9,7 +9,7 @@ import {
 
 describe('PillarRegistry — visualizadores 09/10/11', () => {
   it.each([
-    ['VisualizerAdminOps', VisualizerAdminOps, /Governança · Admin & Operations/],
+    ['VisualizerAdminOps', VisualizerAdminOps, /Governança · Administração/],
     ['VisualizerFieldSales', VisualizerFieldSales, /Field|Campo|Vendas/i],
     ['VisualizerSocialSelling', VisualizerSocialSelling, /ApproachGenerator · Shadow Copy/],
   ] as const)('%s renderiza nos temas dark e light', (_name, Comp, expected) => {

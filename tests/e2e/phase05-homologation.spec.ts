@@ -21,7 +21,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       {
         num: '01',
         title: 'Hub comercial',
-        expectedModalTitle: '01. Hub Comercial',
+        expectedModalTitle: 'Hub Comercial',
         badge: 'PIPELINE 360° & CONTAS UNIFICADAS',
         cta: 'Acessar Pipeline no CRM',
         themeColor: 'cyan',
@@ -29,7 +29,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       {
         num: '02',
         title: 'Inteligência de mercado',
-        expectedModalTitle: '02. Inteligência de Mercado',
+        expectedModalTitle: 'Inteligência de Mercado',
         badge: 'PROSPECÇÃO B2B & SINAIS DE COMPRA',
         cta: 'Explorar Inteligência de Mercado',
         themeColor: 'pink',
@@ -37,7 +37,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       {
         num: '03',
         title: 'Orquestração de vendas',
-        expectedModalTitle: '03. Orquestração de Vendas',
+        expectedModalTitle: 'Orquestração de Vendas',
         badge: 'CADÊNCIA MULTICANAL & NEXT BEST ACTION',
         cta: 'Ver Cadências de Vendas',
         themeColor: 'gold',
@@ -45,7 +45,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       {
         num: '04',
         title: 'Performance comercial',
-        expectedModalTitle: '04. Performance Comercial',
+        expectedModalTitle: 'Performance Comercial',
         badge: 'TELEMETRIA DO FUNIL & VELOCIDADE',
         cta: 'Abrir Painel de Analytics',
         themeColor: 'iris',
@@ -53,7 +53,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       {
         num: '05',
         title: 'Previsibilidade comercial',
-        expectedModalTitle: '05. Previsibilidade Comercial',
+        expectedModalTitle: 'Previsibilidade Comercial',
         badge: 'PIPELINE PONDERADO & MODELAGEM ESTATÍSTICA',
         cta: 'Ver Previsão de Receita',
         themeColor: 'cyan',
@@ -61,7 +61,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       {
         num: '06',
         title: 'Inteligência artificial',
-        expectedModalTitle: '06. Inteligência Artificial',
+        expectedModalTitle: 'Inteligência Artificial',
         badge: 'COPILOTO DE IA CONTEXTUAL & DIAGNÓSTICO',
         cta: 'Acessar Hub de Inteligência',
         themeColor: 'pink',
@@ -69,7 +69,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       {
         num: '07',
         title: 'Automação & conectividade',
-        expectedModalTitle: '07. Automação & Conectividade Multi-CRM',
+        expectedModalTitle: 'Automação & Conectividade Multi-CRM',
         badge: 'ECOSSISTEMA DE APIS & CONECTIVIDADE MULTI-CRM',
         cta: 'Ver Central de Automações',
         themeColor: 'gold',
@@ -77,7 +77,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       {
         num: '08',
         title: 'Engajamento comercial',
-        expectedModalTitle: '08. Engajamento Comercial',
+        expectedModalTitle: 'Engajamento Comercial',
         badge: 'TELEFONIA EM NUVEM & VOZ COM IA',
         cta: 'Conhecer o VoiceHub',
         themeColor: 'iris',
@@ -466,7 +466,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
 
       const title = page.locator('#b360-dialog-title');
       await expect(title).toBeVisible();
-      await expect(title).toContainText('06. Inteligência Artificial');
+      await expect(title).toContainText('Inteligência Artificial');
 
       await page.keyboard.press('Escape');
     });

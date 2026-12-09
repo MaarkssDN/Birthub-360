@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireTenant } from '../middlewares/rbac.js';
+import { requireRole, requireTenant } from '../middlewares/rbac.js';
 import { requireAiProviderConsent } from '../middlewares/aiConsent.js';
 import {
   chatHandler,
@@ -16,7 +16,9 @@ import {
 const router = express.Router();
 
 // Chat goes through LLMGateway, which performs its own tenant-scoped consent check and failover.
-router.post('/chat', requireTenant, chatHandler);
+// `req.body.prompt` vira a instrução de sistema (system prompt) do LLM: quem a controla controla o
+// comportamento do agente. Por isso só admin — nunca qualquer membro do tenant (ex.: VISUALIZADOR).
+router.post('/chat', requireTenant, requireRole(['admin']), chatHandler);
 
 // This legacy HTTP TTS endpoint previously returned an empty audio payload with HTTP 200. That
 // made callers believe synthesis succeeded when no TTS provider had run. Fail explicitly until a

@@ -9,12 +9,14 @@ import {
   Target,
   Trophy,
 } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge } from '../../../components/ui/Badge.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { GamificationWidget } from '../../../components/ui/GamificationWidget.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
+import { EASE_OUT_EXPO, MOTION_DURATION } from '../../../lib/motion.js';
 import { cn } from '../../../lib/utils.js';
 import { gamificationApi } from '../api/gamification.api.js';
 import type { LeaderboardPeriod, LeaderboardRanking, SellerScore } from '../domain/Gamification.js';
@@ -22,6 +24,7 @@ import { SellerCoachingCard } from './SellerCoachingCard.js';
 import { WarRoomArenaView } from './WarRoomArenaView.js';
 
 export function GamificationView() {
+  const reduceMotion = useReducedMotion();
   const { currentUser } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState<'leaderboard' | 'warRoom'>('leaderboard');
   const [period, setPeriod] = useState<LeaderboardPeriod>('month');
@@ -74,7 +77,14 @@ export function GamificationView() {
   };
 
   return (
-    <div className="space-y-6 p-4 md:p-6 max-w-7xl mx-auto">
+    // Entrada da vista: só transform/opacity, 240 ms (token --dur-base),
+    // sem animação com prefers-reduced-motion.
+    <motion.div
+      className="space-y-6 p-4 md:p-6 max-w-7xl mx-auto"
+      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: MOTION_DURATION.base, ease: EASE_OUT_EXPO }}
+    >
       {/* Header Executivo & Boas-vindas */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -86,7 +96,7 @@ export function GamificationView() {
               Performance, Conquistas e Ranking
             </span>
           </div>
-          <h1 className="mt-1 font-display text-2xl md:text-3xl font-extrabold text-ink tracking-tight flex items-center gap-2">
+          <h1 className="mt-1 font-display text-2xl md:text-3xl font-extrabold text-title-default tracking-tight flex items-center gap-2">
             Gamificação & Aceleração de Vendas
             <Sparkles className="h-6 w-6 text-brand" />
           </h1>
@@ -159,7 +169,7 @@ export function GamificationView() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-line/60">
                   <div className="flex items-center gap-2">
                     <Medal className="h-5 w-5 text-brand" />
-                    <h2 className="font-display text-base font-bold text-ink">
+                    <h2 className="font-display text-base font-bold text-title-default">
                       Ranking Geral da Equipe
                     </h2>
                   </div>
@@ -318,7 +328,7 @@ export function GamificationView() {
             <div className="space-y-4">
               <Card className="p-5 border-line/70 bg-surface-elevated/70 backdrop-blur-xl">
                 <div className="flex items-center justify-between pb-3 border-b border-line/60">
-                  <h3 className="font-display text-base font-bold text-ink flex items-center gap-2">
+                  <h3 className="font-display text-base font-bold text-title-default flex items-center gap-2">
                     <Target className="h-4 w-4 text-brand" /> Meu Perfil de Performance
                   </h3>
                   <Badge variant="outline" className="font-bold text-[10px]">
@@ -332,7 +342,7 @@ export function GamificationView() {
                     <span className="text-[10px] uppercase font-bold text-brand tracking-wider">
                       Patente Comercial
                     </span>
-                    <h4 className="text-lg font-bold text-ink mt-0.5">
+                    <h4 className="text-lg font-bold text-title-default mt-0.5">
                       {profile?.levelTitle || 'Consultor Trainee'}
                     </h4>
                     <p className="text-xs text-ink-2 mt-1">
@@ -382,7 +392,7 @@ export function GamificationView() {
 
                   {/* Badges Conquistadas */}
                   <div>
-                    <h4 className="text-xs font-bold text-ink mb-2 flex items-center gap-1.5">
+                    <h4 className="text-xs font-bold text-title-default mb-2 flex items-center gap-1.5">
                       <Award className="h-3.5 w-3.5 text-brand" /> Badges & Conquistas Desbloqueadas
                     </h4>
 
@@ -423,6 +433,6 @@ export function GamificationView() {
           </div>
         </>
       )}
-    </div>
+    </motion.div>
   );
 }

@@ -26,7 +26,7 @@ export function IaCoachTab({
       <div className="p-6 rounded-card-lg border border-line bg-surface shadow-card space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-black text-ink flex items-center gap-2">
+            <h3 className="text-sm font-black text-title-teal flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-brand" />
               Gerador de Pitch de 3 Minutos por Segmento
             </h3>
@@ -75,7 +75,7 @@ export function IaCoachTab({
 
       {/* Analisador de Transcrição do Google Meet (IA) */}
       <div className="p-6 rounded-card-lg border border-line bg-surface shadow-card space-y-4">
-        <h3 className="text-sm font-black text-ink flex items-center gap-2">
+        <h3 className="text-sm font-black text-title-teal flex items-center gap-2">
           <Bot className="w-4 h-4 text-brand" />
           Analisador Inteligente de Chamadas (Google Meet / Ata)
         </h3>
@@ -150,7 +150,7 @@ export function IaCoachTab({
 
       {/* Simulador de Objeções (Roleplay) */}
       <div className="p-6 rounded-card-lg border border-line bg-surface shadow-card space-y-4">
-        <h3 className="text-sm font-black text-ink flex items-center gap-2">
+        <h3 className="text-sm font-black text-title-teal flex items-center gap-2">
           <Target className="w-4 h-4 text-brand" />
           Matriz de Quebra de Objeções (Treino do João)
         </h3>

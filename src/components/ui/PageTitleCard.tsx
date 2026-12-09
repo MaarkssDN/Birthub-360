@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '../../lib/utils.js';
 
 export type PageTitleAccent =
@@ -103,7 +103,7 @@ export function PageTitleCard({
     <header
       data-accent={accent === 'brand' ? 'cyan' : accent === 'warning' ? 'gold' : accent}
       className={cn(
-        'bh-platform-card relative flex flex-col gap-4 overflow-hidden rounded-card border border-line bg-surface/95 dark:bg-[#0f172a]/90 backdrop-blur-md p-5 shadow-card border-t border-t-white/20 dark:border-t-white/10 sm:flex-row sm:items-center sm:justify-between',
+        'bh-platform-card relative flex flex-col gap-4 overflow-hidden rounded-card border border-line bg-surface/95 dark:bg-surface-2/90 backdrop-blur-md p-5 shadow-card border-t border-t-white/20 dark:border-t-white/10 sm:flex-row sm:items-center sm:justify-between',
         a.card,
         className,
       )}
@@ -112,11 +112,12 @@ export function PageTitleCard({
         {iconNode && (
           <span
             className={cn(
-              'grid h-10 w-10 shrink-0 place-items-center rounded-full border',
+              'aurora-icon-well grid h-10 w-10 shrink-0 place-items-center rounded-full border',
               accent
                 ? a.chip
                 : 'text-[color:var(--card-accent)] border-[color:var(--card-accent)] bg-surface-elevated',
             )}
+            style={{ '--icon-3d-accent': 'var(--card-accent)' } as CSSProperties}
           >
             {iconNode}
           </span>

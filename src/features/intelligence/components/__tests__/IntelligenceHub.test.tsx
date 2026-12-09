@@ -82,10 +82,25 @@ describe('IntelligenceHub Redesigned', () => {
     const cta = screen.getByRole('button', { name: /Acessar Célula Comercial/i });
     expect(cta).toBeInTheDocument();
     // Regressão do CTA invisível no tema light: o botão deve usar a variante
-    // primária compartilhada (gradiente + text-on-brand), não classes soltas de marca.
-    expect(cta.className).toContain('bg-gradient-to-b');
+    // primária compartilhada do Button, não classes soltas de marca.
+    // R-Q6-6 (2026-12-08): a expectativa antiga (`bg-gradient-to-b` +
+    // `text-on-brand`, sem `bg-brand`) estava certa quando foi escrita
+    // (d2d50cc4f, 2026-11-14) — na época a variante default/primary do Button
+    // era o gradiente `from-[#0369a1] to-[#075985]`. O commit 97c225856
+    // (2026-12-08, versões #614) trocou deliberadamente o canônico para o par
+    // sólido `bg-brand` + `text-on-brand` ("Padrão canônico L1/L2", Button.tsx;
+    // regra em globals.css: `bg-brand` sempre com `text-on-brand`), e o
+    // gradiente antigo usava hex cru, fora da disciplina de tokens. Nenhuma
+    // variante do Button combina hoje gradiente com `text-on-brand`; reverter
+    // o Button ao gradiente quebraria o par canônico em todo o produto. Por
+    // isso a correção é no teste: a nova expectativa fixa o par canônico
+    // sólido + `bh-official-control` (prova de que o CTA vem do Button
+    // compartilhado) e rejeita o gradiente, preservando a intenção original
+    // da regressão — o CTA continua visível no tema light pelo par oficial.
+    expect(cta.className).toContain('bg-brand');
     expect(cta.className).toContain('text-on-brand');
-    expect(cta.className).not.toContain('bg-brand');
+    expect(cta.className).toContain('bh-official-control');
+    expect(cta.className).not.toContain('bg-gradient-to-b');
   });
 
   it('filters tools by category when clicking category tabs', () => {

@@ -32,7 +32,7 @@ export function ThreeCxConnectionCard() {
             <IconWrench className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">PABX Telefonia 3CX</h3>
+            <h3 className="text-xl font-bold text-title-default">PABX Telefonia 3CX</h3>
             <p className="text-sm text-sky-700 dark:text-[#70D6FF] mt-1">
               Cadastro de PABX 3CX e teste de comunicação; recursos avançados dependem da instalação
               3CX conectada e dos webhooks habilitados.

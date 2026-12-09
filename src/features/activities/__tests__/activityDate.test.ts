@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ActivityError } from '../domain/activityError.js';
 import {
   ACTIVITY_DEFAULT_TIME_ZONE,
   civilDayRangeUtc,
@@ -94,5 +95,52 @@ describe('helpers de formulário (<input type="date">)', () => {
 describe('constante de fuso', () => {
   it('default do produto é America/Sao_Paulo', () => {
     expect(ACTIVITY_DEFAULT_TIME_ZONE).toBe('America/Sao_Paulo');
+  });
+});
+
+/**
+ * Regressão R-Q6-5: `activityDate.ts` é importado pelo navegador
+ * (`ActivityList.tsx`) e NÃO pode depender de módulo de servidor. Os erros de
+ * validação daqui são `ActivityError` (classe sem imports de servidor, mesmo
+ * contrato observável do `AppError`: mensagem + `statusCode` 400) — nunca
+ * `AppError` de `src/shared/middlewares/errorHandler.js`, que puxa
+ * `dotenv/config` para o chunk e derruba `/app/activities` com
+ * `TypeError: Cannot read properties of undefined (reading 'reduce')`.
+ */
+describe('contrato de erro (R-Q6-5)', () => {
+  it('validação inválida lança ActivityError com statusCode 400', () => {
+    const err = (() => {
+      try {
+        wallTimeInZoneToUtcIso('2026-02-30', null, 'America/Sao_Paulo');
+      } catch (e) {
+        return e;
+      }
+      return null;
+    })();
+    expect(err).toBeInstanceOf(ActivityError);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as ActivityError).statusCode).toBe(400);
+    expect((err as ActivityError).message).toContain('2026-02-30');
+  });
+
+  it('parseActivityDate inválido também lança ActivityError 400', () => {
+    const err = (() => {
+      try {
+        parseActivityDate('não-é-data');
+      } catch (e) {
+        return e;
+      }
+      return null;
+    })();
+    expect(err).toBeInstanceOf(ActivityError);
+    expect((err as ActivityError).statusCode).toBe(400);
+  });
+
+  it('ActivityError não depende de módulo de servidor', () => {
+    // Guarda estática: se alguém reimportar errorHandler/env aqui, o chunk do
+    // navegador volta a embutir dotenv e /app/activities quebra de novo.
+    expect(ActivityError).toBeDefined();
+    expect(new ActivityError('x').statusCode).toBe(400);
+    expect(new ActivityError('x', 422).statusCode).toBe(422);
   });
 });

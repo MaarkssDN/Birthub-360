@@ -39,7 +39,7 @@ vi.mock('@/features/gamification/application/GamificationUseCases', () => ({
 }));
 
 import { gamificationRoutes } from '@/features/gamification/routes/gamification.routes';
-import { errorHandler } from '@/shared/middlewares/errorHandler';
+import { AppError, errorHandler } from '@/shared/middlewares/errorHandler';
 
 function buildApp(user = { id: 'user-1', organizationId: 'org-1', role: 'SDR' }) {
   const app = express();
@@ -180,5 +180,26 @@ describe('gamification routes — escopo de seller por papel', () => {
 
     expect(res.status).toBe(200);
     expect(getLeaderboardMock).toHaveBeenCalledWith('org-1', expect.anything());
+  });
+});
+
+describe('gamification routes — IA não configurada = 409 (propagado pelo errorHandler)', () => {
+  beforeEach(() => {
+    findUniqueMock.mockResolvedValue({ name: 'Maria Silva' });
+    computeMock.mockResolvedValue(performanceFixture);
+    generateCoachingReportMock.mockRejectedValue(
+      new AppError('Nenhum motor de IA configurado.', 409, { code: 'AI_NOT_CONFIGURED' }),
+    );
+  });
+
+  it('GET /coaching → 409 com details.code AI_NOT_CONFIGURED', async () => {
+    const res = await request(buildApp()).get('/api/gamification/coaching');
+    expect(res.status).toBe(409);
+    expect(res.body.details).toEqual({ code: 'AI_NOT_CONFIGURED' });
+  });
+
+  it('POST /coaching/weekly → 409', async () => {
+    const res = await request(buildApp()).post('/api/gamification/coaching/weekly').send({});
+    expect(res.status).toBe(409);
   });
 });

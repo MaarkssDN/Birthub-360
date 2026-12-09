@@ -1,3 +1,5 @@
+// Títulos gold/teal P07 (escopo .p07-surface) — ver p07-titles.css (cascata [data-page-accent])
+import '../../automations/components/p07-titles.css';
 import { Activity, Copy, KeyRound, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -97,7 +99,7 @@ export function Integrations() {
     // abas horizontal em telas estreitas em vez da sidebar vertical fixa de 256px, que sozinha
     // já não cabia num viewport de ~390px e empurrava o conteúdo pra fora da tela (achado real
     // reportado pelo usuário — sidebar fixa + conteúdo sem min-w-0 nunca encolhiam).
-    <div className="flex-1 overflow-hidden flex flex-col lg:flex-row bg-bg transition-colors duration-300">
+    <div className="p07-surface flex-1 overflow-hidden flex flex-col lg:flex-row bg-bg transition-colors duration-300">
       {/* Sidebar (vertical em lg+, barra de abas horizontal abaixo disso) */}
       <div className="w-full lg:w-64 bg-surface border-b lg:border-b-0 lg:border-r border-line flex flex-col lg:h-full shrink-0">
         <div className="hidden lg:block p-6 border-b border-line bg-surface/80">
@@ -106,7 +108,7 @@ export function Integrations() {
               <IconWrench className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold font-display text-brand-ink dark:text-brand">
+              <h1 className="text-lg font-bold font-display text-title-default">
                 Integrações
               </h1>
               <p className="text-[11px] text-ink-2">Conectores & Webhooks</p>
@@ -258,7 +260,7 @@ export function Integrations() {
                 viewport em vez de manter a largura "natural" do conteúdo e transbordar pra fora da
                 tela (o bug real visto nas screenshots: texto/botões cortados na borda direita). */}
       <div className="flex-1 min-w-0 overflow-y-auto p-4 md:p-8">
-        <div className="max-w-4xl mx-auto">
+        <div key={activeTab} className="max-w-4xl mx-auto bh-module-panel-enter">
           {!canManage && (
             <div className="mb-6 p-3.5 rounded-xl border border-line bg-surface-2 flex items-center gap-2.5 text-xs text-ink-2">
               <ShieldAlert className="w-4 h-4 text-brand shrink-0" />
@@ -276,7 +278,7 @@ export function Integrations() {
                 className={`flex items-center justify-between gap-3 ${status === 'connected' ? 'mb-3' : 'mb-6'}`}
               >
                 <div className="min-w-0">
-                  <h2 className="text-xl font-bold text-brand-ink dark:text-[#00D4FF] flex items-center gap-2.5">
+                  <h2 className="text-xl font-bold text-title-default flex items-center gap-2.5">
                     <WhatsAppIcon className="w-6 h-6 inline-block" /> WhatsApp
                   </h2>
                   <p
@@ -410,7 +412,7 @@ export function Integrations() {
             <Card className="p-8 rounded-2xl">
               <div className="flex items-center justify-between mb-6">
                 <div>
-                  <h2 className="text-xl font-bold text-brand-ink dark:text-[#00D4FF] flex items-center gap-2.5">
+                  <h2 className="text-xl font-bold text-title-default flex items-center gap-2.5">
                     <GoogleIcon className="w-6 h-6 inline-block" /> Google Workspace
                   </h2>
                   <p className="text-sm text-ink-2">
@@ -547,7 +549,7 @@ export function Integrations() {
               <div className="flex items-start justify-between mb-8">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-xl font-bold text-brand-ink dark:text-[#00D4FF] flex items-center gap-2.5">
+                    <h2 className="text-xl font-bold text-title-default flex items-center gap-2.5">
                       <Bitrix24Icon className="w-6 h-6 inline-block" /> Bitrix24
                     </h2>
                     {bitrixConnections.length > 0 && (

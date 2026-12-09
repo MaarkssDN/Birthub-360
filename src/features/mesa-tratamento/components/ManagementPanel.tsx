@@ -92,7 +92,7 @@ export function ManagementPanel({ leadId, connectionId, onActionComplete }: Mana
       <CardHeader>
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-brand" aria-hidden="true" />
-          <CardTitle className="text-sm">Painel de gestão</CardTitle>
+          <CardTitle className="text-sm text-title-default">Painel de gestão</CardTitle>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">

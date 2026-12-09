@@ -36,7 +36,7 @@ function SectionHeader({
       </div>
       <div>
         <div className="flex items-center gap-2">
-          <h3 className="text-sm font-bold text-ink">{title}</h3>
+          <h3 className="text-sm font-bold text-title-violet">{title}</h3>
           <MetricInfo metricKey={metricKey} />
         </div>
         <p className="mt-0.5 max-w-2xl text-[11px] leading-relaxed text-ink-2">{description}</p>

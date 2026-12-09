@@ -74,7 +74,7 @@ export function ApproachGeneratorCard() {
             <Sparkles className="w-4 h-4" />
             Social Selling & IA Consultiva
           </div>
-          <h2 className="text-base font-bold text-ink">Gerador de Abordagens</h2>
+          <h2 className="text-base font-bold text-title-magenta">Gerador de Abordagens</h2>
           <p className="text-xs text-ink-2">
             Crie copys personalizadas baseadas em gatilhos e cargos decisores para LinkedIn,
             WhatsApp e E-mail.
@@ -223,13 +223,15 @@ export function ApproachGeneratorCard() {
       {/* Card de Visualização do Resultado */}
       <div className="lg:col-span-7 bg-surface rounded-2xl border border-line p-5 flex flex-col justify-between shadow-sm">
         {result ? (
-          <div className="space-y-5">
+          // Entrada do resultado: só opacity, 300 ms (token --animate-fade-in);
+          // sem animação com prefers-reduced-motion. Monta junto com o resultado.
+          <div className="space-y-5 animate-fade-in motion-reduce:animate-none">
             <div className="flex items-center justify-between border-b border-line pb-4">
               <div className="space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-ink-2">
                   Abordagem Gerada
                 </span>
-                <h3 className="text-sm font-bold text-ink">{result.headline}</h3>
+                <h3 className="text-sm font-bold text-title-magenta">{result.headline}</h3>
               </div>
 
               <div className="flex items-center gap-2">
@@ -309,7 +311,7 @@ export function ApproachGeneratorCard() {
               <Sparkles className="w-6 h-6" />
             </div>
             <div className="space-y-1 max-w-sm">
-              <h3 className="text-sm font-bold text-ink">Nenhuma abordagem gerada ainda</h3>
+              <h3 className="text-sm font-bold text-title-magenta">Nenhuma abordagem gerada ainda</h3>
               <p className="text-xs text-ink-2">
                 Preencha os dados da empresa-alvo e o perfil do decisor à esquerda para que a IA
                 elabore um roteiro consultivo personalizado.

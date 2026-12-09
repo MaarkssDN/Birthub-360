@@ -51,7 +51,7 @@ export function OmieConnectionPanel() {
             <span className="text-2xl">🧾</span>
           </div>
           <div>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">Omie</h3>
+            <h3 className="text-xl font-bold text-title-default">Omie</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
               Sincronização de clientes com o ERP/financeiro Omie (cadastro de cliente).
             </p>
