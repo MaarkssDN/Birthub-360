@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildUntrustedContext,
+  MAX_UNTRUSTED_FIELDS,
+  MAX_UNTRUSTED_LIST_ITEMS,
+  MAX_UNTRUSTED_TEXT_LENGTH,
   sanitizeLongText,
   sanitizeSystemInstruction,
   UNTRUSTED_FIELD_SYSTEM_NOTICE,
@@ -87,5 +90,56 @@ describe('prompt-isolation', () => {
     const t = Date.now();
     sanitizeLongText('![](http://a'.repeat(50_000));
     expect(Date.now() - t).toBeLessThan(2_000);
+  });
+
+  describe('tetos de iteração (CodeQL: iteração sobre objeto de usuário sem limite)', () => {
+    it('objeto com length falso/gigante não é iterado e vira campo vazio', () => {
+      const fake = { length: Number.MAX_SAFE_INTEGER, 0: 'x' } as unknown as string;
+      const t = Date.now();
+      expect(buildUntrustedContext({ h: fake })).toBe('');
+      expect(sanitizeLongText(fake)).toBe('');
+      expect(sanitizeSystemInstruction(fake)).toBe('');
+      expect(Date.now() - t).toBeLessThan(500);
+    });
+
+    it('array gigante é limitado a MAX_UNTRUSTED_LIST_ITEMS com marcador explícito', () => {
+      const big = new Array<string>(MAX_UNTRUSTED_LIST_ITEMS + 5_000).fill('item');
+      const out = buildUntrustedContext({ lista: big });
+      expect(out).toContain('[TRUNCATED_UNTRUSTED_LIST: 5000 items]');
+      expect(out.match(/item;|item\n/g)!.length).toBe(MAX_UNTRUSTED_LIST_ITEMS);
+    });
+
+    it('array esparso com length enorme é processado em tempo curto', () => {
+      const sparse: string[] = [];
+      sparse.length = 4_000_000_000;
+      const t = Date.now();
+      const out = buildUntrustedContext({ lista: sparse });
+      expect(Date.now() - t).toBeLessThan(1_000);
+      expect(out).toContain('TRUNCATED_UNTRUSTED_LIST');
+    });
+
+    it('texto gigante é limitado a MAX_UNTRUSTED_TEXT_LENGTH com marcador explícito', () => {
+      const out = buildUntrustedContext({ t: 'z'.repeat(MAX_UNTRUSTED_TEXT_LENGTH + 123) });
+      expect(out).toContain('[TRUNCATED_UNTRUSTED_FIELD: 123 chars]');
+    });
+
+    it('limita a quantidade de campos', () => {
+      const fields: Record<string, string> = {};
+      for (let i = 0; i < MAX_UNTRUSTED_FIELDS + 50; i++) fields[`f${i}`] = 'v';
+      expect(buildUntrustedContext(fields).match(/<untrusted_field /g)).toHaveLength(
+        MAX_UNTRUSTED_FIELDS,
+      );
+    });
+
+    it('objeto qualquer no lugar de string/array é ignorado; números continuam aceitos', () => {
+      const out = buildUntrustedContext({
+        obj: { a: 1 } as unknown as string,
+        n: 7,
+        ok: 'texto',
+      });
+      expect(out).not.toContain('name="obj"');
+      expect(out).toContain('name="n"');
+      expect(out).toContain('texto');
+    });
   });
 });
