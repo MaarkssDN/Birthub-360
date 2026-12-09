@@ -77,7 +77,10 @@ import { COMMERCIAL_INTELLIGENCE_ROLES, COPILOTO_IA_ROLES } from '../lib/auth/au
 import { type AuthRequest, authenticateToken } from '../shared/middlewares/authenticateToken.js';
 import { requireTenant } from '../shared/middlewares/authorization.js';
 import { idempotencyKeyMiddleware } from '../shared/middlewares/idempotencyKey.js';
-import { apiNotFoundOrMethodNotAllowed } from '../shared/http/methodNotAllowed.js';
+import {
+  apiNotFoundOrMethodNotAllowed,
+  unsupportedMethodGuard,
+} from '../shared/http/methodNotAllowed.js';
 import { requireRole } from '../shared/middlewares/requireRole.js';
 import { unavailableLegacyModule } from './legacyModuleGate.js';
 
@@ -87,6 +90,8 @@ import { unavailableLegacyModule } from './legacyModuleGate.js';
  * BullBoard, e antes do fallback de frontend — mesma posição do server.ts original.
  */
 export function mountFeatureRoutes(app: Express): void {
+  // 405 para método não suportado (TRACE/QUERY...) ANTES dos gates de autenticação abaixo (ST204).
+  app.use('/api', unsupportedMethodGuard(app));
   // Precisa vir ANTES de '/api/companies': o path de 1 segmento
   // '/api/companies/market-intelligence' colidiria com companyRoutes 'GET /:id' (que trataria
   // "market-intelligence" como um id de empresa) se companyRoutes fosse verificado primeiro. Ver

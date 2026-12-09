@@ -214,6 +214,13 @@ router.post(
         });
         return;
       }
+      // Tipos na borda: valor não-string (número, objeto...) → 400, nunca 500 em `phone.replace`.
+      for (const [field, value] of Object.entries({ contactId, leadId, phone, source })) {
+        if (value !== undefined && value !== null && typeof value !== 'string') {
+          res.status(400).json({ success: false, error: `Campo "${field}" deve ser texto.` });
+          return;
+        }
+      }
       if (!contactId && !leadId && !phone) {
         res.status(400).json({
           success: false,

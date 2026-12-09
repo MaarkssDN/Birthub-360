@@ -1,5 +1,6 @@
 import { prisma } from '../../../lib/prisma.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
+import { optionalTrimmedString } from '../../../shared/http/stringInput.js';
 import type {
   LogSocialInteractionInput,
   LogSocialInteractionResult,
@@ -40,15 +41,15 @@ export class SocialInteractionService {
     organizationId: string,
     input: LogSocialInteractionInput,
   ): Promise<LogSocialInteractionResult> {
-    const leadId = input.leadId?.trim();
+    const leadId = optionalTrimmedString(input.leadId, 'leadId');
     if (!leadId) {
       throw new AppError('leadId é obrigatório para vincular a interação à timeline do CRM.', 400);
     }
 
     const kind: SocialInteractionKind =
       input.kind === 'interaction_received' ? 'interaction_received' : 'approach_sent';
-    const channel = input.channel?.trim() || 'linkedin';
-    const summary = input.summary?.trim();
+    const channel = optionalTrimmedString(input.channel, 'channel') || 'linkedin';
+    const summary = optionalTrimmedString(input.summary, 'summary');
     if (summary && summary.length > MAX_SUMMARY_LENGTH) {
       throw new AppError(
         `Resumo da interação excede o máximo de ${MAX_SUMMARY_LENGTH} caracteres.`,

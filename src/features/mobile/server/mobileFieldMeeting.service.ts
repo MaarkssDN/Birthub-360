@@ -15,6 +15,7 @@ import type { CopilotoTranscriptionQueuePort } from '../../../shared/contracts/c
 import type { LiveCallRiskPort } from '../../../shared/contracts/liveCallRisk.contract.js';
 import { container } from '../../../shared/di/container.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
+import { optionalTrimmedString } from '../../../shared/http/stringInput.js';
 import type { FieldMeetingAudioPayload } from '../offlineSync.service.js';
 
 export interface MobileFieldMeetingSyncResult {
@@ -59,9 +60,12 @@ export class MobileFieldMeetingService {
     userId?: string,
     clientIp?: string,
   ): Promise<MobileFieldMeetingSyncResult> {
-    if (!input.title?.trim()) {
+    if (!optionalTrimmedString(input.title, 'title')) {
       throw new AppError('Título da reunião de campo é obrigatório.', 400);
     }
+    // Tipos validados ANTES de qualquer escrita (valor não-string → 400, nunca 500 tardio).
+    const meetingNotes = optionalTrimmedString(input.meetingNotes, 'meetingNotes');
+    optionalTrimmedString(input.leadId, 'leadId');
 
     if (!input.consentGranted) {
       throw new AppError(
@@ -177,7 +181,7 @@ export class MobileFieldMeetingService {
 
     // 6. Se houver anotações da reunião tomadas em campo, persiste como segmento de transcrição inicial
     let hasNotes = false;
-    if (input.meetingNotes?.trim()) {
+    if (meetingNotes) {
       hasNotes = true;
       await prisma.copilotoTranscriptSegment.create({
         data: {
@@ -185,7 +189,7 @@ export class MobileFieldMeetingService {
           conversationId,
           startMs: 0,
           endMs: durationMs,
-          text: `[Anotações de Campo]: ${input.meetingNotes.trim()}`,
+          text: `[Anotações de Campo]: ${meetingNotes}`,
           speakerLabel: 'Consultor (Campo)',
           confidence: 1.0,
         },
@@ -207,11 +211,11 @@ export class MobileFieldMeetingService {
 
     // 8. Elevação de Inteligência (Capacidade 6 Mobile ➔ Capacidade 1 RevOps):
     // Se o lead foi informado e há anotações de campo, avalia preventivamente riscos imediatos (concorrentes ou objeções)
-    if (input.leadId && input.meetingNotes?.trim()) {
+    if (input.leadId && meetingNotes) {
       try {
         const riskPort = this.getLiveCallRiskPort();
         if (riskPort) {
-          const notesLower = input.meetingNotes.toLowerCase();
+          const notesLower = meetingNotes.toLowerCase();
           const competitorMatches = [
             'concorrente',
             'proposta concorrente',
