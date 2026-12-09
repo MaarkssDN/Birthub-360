@@ -282,6 +282,10 @@ export class CopilotoIaController {
       const body = req.body as Record<string, unknown>;
       const rawSegments = Array.isArray(body.segments) ? body.segments : [body];
       const segments = rawSegments.map((raw) => {
+        // `segments: [null]`/itens não-objeto → 400 (antes: TypeError em `segment.speakerLabel` → 500).
+        if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+          throw new AppError('Cada segmento de transcrição deve ser um objeto.', 400);
+        }
         const segment = raw as Record<string, unknown>;
         return {
           speakerLabel: optionalString(segment, 'speakerLabel'),
