@@ -15,7 +15,7 @@ export const STANDARD_METHODS = [
 interface RouterLayer {
   match(path: string): boolean;
   path?: string;
-  route?: { methods: Record<string, boolean> };
+  route?: { methods: Record<string, boolean>; path?: unknown };
   handle?: { stack?: RouterLayer[] };
 }
 
@@ -33,10 +33,26 @@ function layerMatches(layer: RouterLayer, path: string): boolean {
   return Reflect.apply(layer.match, layer, [path]) === true;
 }
 
+/**
+ * Rotas catch-all (fallback da SPA em mountFrontend: `/{*splat}`, `*`, `/*`) casam com qualquer
+ * caminho `/api/...` e NÃO declaram métodos da API — contá-las faria todo GET parecer "permitido".
+ * Comparação de string; nenhuma regex construída a partir de input.
+ */
+function isCatchAllRoute(routePath: unknown): boolean {
+  return (
+    typeof routePath === 'string' &&
+    (routePath === '*' ||
+      routePath.startsWith('/*') ||
+      routePath.startsWith('/{*') ||
+      routePath.startsWith('{*'))
+  );
+}
+
 /** Recolhe os métodos declarados para `path` percorrendo a pilha do roteador (inclui sub-routers). */
 function collectFromStack(stack: RouterLayer[], path: string, out: Set<string>): void {
   for (const layer of stack) {
     if (!layerMatches(layer, path)) continue;
+    if (layer.route && isCatchAllRoute(layer.route.path)) continue;
     if (layer.route && typeof layer.route.methods === 'object') {
       const { methods } = layer.route;
       if (methods._all) {
