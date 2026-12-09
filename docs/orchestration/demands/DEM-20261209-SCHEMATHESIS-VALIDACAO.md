@@ -3,6 +3,21 @@
 > Ficha parcial: contém SOMENTE o "Registro do Agente 94" (dados do fuzz). A seção do Agente 00,
 > o INDEX e a classificação final ficam com o Agente 00; a triagem por operação é da Zara (21).
 
+## Registro do Agente 00 — Astra
+
+- Status: EM_VALIDAÇÃO (aguarda CI do head do #567 e parecer do Agente 09 no SHA exato).
+- Decisão de escopo (aprovada por Marcelo, 2026-12-09): o #567 fecha 5xx (ST101/ST102), 405 sem `Allow`
+  (ST204) e conformidade de resposta (ST108). ST201/ST202/ST103 (validação frouxa) viram demanda
+  própria, triada pela Zara (21), e não bloqueiam o #567.
+- Evidência local (Schemathesis 4.33.4, servidor real tsx + Postgres 16 + Redis, config e exclusões
+  idênticas às do workflow, `-n 15`, 900 s, head integrado): ST204 = 0; bloqueantes restantes na
+  última rodada = ST101 1, ST108 1, ST302 3, todos tratados depois pelo Agente 40 (`478eac91`).
+  ST202 233, ST201 46 e ST103 48 permanecem como relatório. A última correção do Agente 40 NÃO foi
+  reexecutada no fuzz completo; só o CI confirma.
+- Não executado: suíte de integração (exige Docker, indisponível no ambiente local).
+- Pendências: triagem por operação (Zara 21); reprocessar os números com o artefato mais novo do CI;
+  possível ST302 em crm360 (documents, deal items), sem alteração nesta rodada.
+
 ## Registro do Agente 94 — Tess
 
 ### Contexto e decisão
