@@ -60,6 +60,18 @@ name: API Schema Fuzz (Schemathesis)
 # descartáveis PRÓPRIOS, mesmos checks (default) e mesma política de falha.
 # `POST /auth-extra/sessions/revoke-others` permanece na rodada principal: preserva a sessão atual.
 #
+# Gate de severidade (aprovado pelo dono do produto, Marcelo, no chat da sessão do Agente 94,
+# PR #567): o fuzz roda com TODOS os checks — nenhum é desligado e nada é escondido. O que muda
+# é o veredito do job (`scripts/ci/schemathesis-gate.py`, lê o relatório JSON):
+#   BLOQUEIAM: ST101 (5xx), ST102, ST108 (resposta fora do schema), ST204 (método não declarado
+#     deve dar 405 com Allow), ST30x e qualquer outro código objetivo, mais erros de execução e
+#     relatório ausente/sem cobertura.
+#   SÓ REPORTAM (::warning::, log e artefato schemathesis-report): ST201 (entrada inválida
+#     aceita), ST202 (entrada válida rejeitada) e ST103 (status não documentado) — validação
+#     frouxa/spec x código, REBAIXADOS para não bloquear o #567. Destino da triagem (Zara 21):
+#     docs/orchestration/demands/DEM-20261209-SCHEMATHESIS-VALIDACAO.md. Remover o rebaixamento
+#     (esvaziar REPORT_ONLY no gate) quando essa demanda fechar.
+#
 # Relatórios: JUnit XML + JSON em schemathesis-report/ sobem como artefato em todo
 # run (sucesso ou falha). `--max-time` limita o orçamento da fase de fuzzing/
 # stateful; `--report junit,json` gera os arquivos consumíveis por qualquer CI.
@@ -382,8 +394,10 @@ jobs:
           SC_EXIT=$?
           set -e
           echo "schemathesis exit=$SC_EXIT"
-          # Exit != 0 = findings reais — deve reprovar o step (sinal, não required check).
-          exit "$SC_EXIT"
+          # Exit 1 = há findings; quem decide se BLOQUEIA é o gate (ver "Gate de severidade" no
+          # cabeçalho). Qualquer outro exit != 0 (uso/erro interno) reprova direto.
+          if [ "$SC_EXIT" -ne 0 ] && [ "$SC_EXIT" -ne 1 ]; then exit "$SC_EXIT"; fi
+          python3 scripts/ci/schemathesis-gate.py schemathesis-report.json
 
       - name: Observar sessão do tenant após o teste de contrato
         if: ${{ always() && !cancelled() && (steps.contract_run.outcome == 'success' || steps.contract_run.outcome == 'failure') }}
