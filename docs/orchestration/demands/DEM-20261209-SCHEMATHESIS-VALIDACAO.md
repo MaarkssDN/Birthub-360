@@ -15,6 +15,11 @@
   ST202 233, ST201 46 e ST103 48 permanecem como relatório. A última correção do Agente 40 NÃO foi
   reexecutada no fuzz completo; só o CI confirma.
 - Não executado: suíte de integração (exige Docker, indisponível no ambiente local).
+- Decisão humana (Marcelo, 2026-12-09): Quality Gate do SonarCloud (cobertura em código novo 70% < 80%;
+  duplicação 9,7% > 3%) aceito como DIFERENÇA DOCUMENTADA DE CONFIGURAÇÃO no #567 (opção 2), sem alterar o
+  gate. SonarCloud não é check obrigatório nos rulesets da `main` (main-1/main-2, verificado). Dono: Agente 00;
+  demanda posterior: calibrar o gate ("código novo" por versão), contar cobertura de integração e reduzir
+  duplicação real. Prazo sugerido: 2027-01-08.
 - Pendências: triagem por operação (Zara 21); reprocessar os números com o artefato mais novo do CI;
   possível ST302 em crm360 (documents, deal items), sem alteração nesta rodada.
 
