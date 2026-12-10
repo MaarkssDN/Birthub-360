@@ -83,6 +83,9 @@ export function BentoEditorialView({
         const Icon = m.icon;
         const isMobileOnly = m.availability === 'mobile';
         const isHero = m.id === 'p01' || m.id === 'p06';
+        // Card com botões internos ("Entradas diretas") não pode ser role="button" (axe
+        // nested-interactive): o card segue clicável com o mouse e o rodapé vira um <button>.
+        const hasDirectEntries = Boolean(isHero && onNavigateToItem && m.items.length > 0);
         const themeStyles = isDark ? theme.dark : theme.light;
 
         return (
@@ -100,9 +103,13 @@ export function BentoEditorialView({
               isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
             }`}
             onClick={() => onNavigate(m)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={onModuleCardKeyDown(() => onNavigate(m))}
+            {...(hasDirectEntries
+              ? {}
+              : {
+                  role: 'button',
+                  tabIndex: 0,
+                  onKeyDown: onModuleCardKeyDown(() => onNavigate(m)),
+                })}
           >
             {/* Topo do Card */}
             <div>
@@ -194,22 +201,37 @@ export function BentoEditorialView({
 
               {/* Rodapé e Ação de Entrada */}
               <div className="flex items-center justify-between text-xs font-semibold">
-                <span
-                  style={{ color: getModuleTextColor(theme, isDark) }}
-                  className="inline-flex items-center gap-1 group-hover:underline"
-                >
-                  {isMobileOnly ? (
-                    <span className="inline-flex items-center gap-1.5 text-ink-2">
-                      <Smartphone className="h-3.5 w-3.5" />
-                      Acesso pelo App Capacitor
-                    </span>
-                  ) : (
-                    <>
-                      <span>Acessar Workspace</span>
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                    </>
-                  )}
-                </span>
+                {hasDirectEntries ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onNavigate(m);
+                    }}
+                    style={{ color: getModuleTextColor(theme, isDark) }}
+                    className="inline-flex items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring group-hover:underline"
+                  >
+                    <span>Acessar Workspace</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </button>
+                ) : (
+                  <span
+                    style={{ color: getModuleTextColor(theme, isDark) }}
+                    className="inline-flex items-center gap-1 group-hover:underline"
+                  >
+                    {isMobileOnly ? (
+                      <span className="inline-flex items-center gap-1.5 text-ink-2">
+                        <Smartphone className="h-3.5 w-3.5" />
+                        Acesso pelo App Capacitor
+                      </span>
+                    ) : (
+                      <>
+                        <span>Acessar Workspace</span>
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                      </>
+                    )}
+                  </span>
+                )}
                 <span className="font-mono text-[10px] text-ink-2/50">
                   {m.external ? 'Top-level' : 'Workspace'}
                 </span>

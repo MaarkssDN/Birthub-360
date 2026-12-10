@@ -474,7 +474,9 @@ button:hover > .aurora-icon-well,
 /* --- Redução de branco dentro do shell do produto ------------------------
    Escopo: somente áreas autenticadas ([data-page-accent] no <main>).
    Não afeta landing nem superfícies de marca fora do app. */
-[data-page-accent] .text-white {
+/* Exceção: superfícies sólidas desenhadas para texto branco (bg-ok-solid, *-active) mantêm o branco —
+   o remap dava texto escuro sobre verde sólido (axe: 3,12:1 no botão "Conectar WhatsApp"). */
+[data-page-accent] .text-white:not([class*='bg-ok-solid']):not([class*='-active']) {
   color: var(--color-text-primary);
 }
 [data-page-accent] .text-slate-100 {
