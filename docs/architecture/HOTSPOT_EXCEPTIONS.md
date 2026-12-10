@@ -61,7 +61,7 @@ propósito por estar fora de "## Exceções ativas"):
 ### `src/features/crm/components/LeadDetailDrawer.tsx`
 
 - **Limite excepcional:** 1100 linhas
-- **Dono:** maarkss1 (fora do roster de agentes) — A CONFIRMAR pelo Marcelo (Agente 00 registrou provisoriamente)
+- **Dono:** Agente 41 (Cadu), sob coordenação do 40 (Ravi) — confirmado pelo Marcelo em 2026-12-10
 - **Motivo:** arquivo veio do redesenho #705 já mergeado na `main` (1058 linhas na entrada do #567);
   o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
   tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
@@ -71,7 +71,7 @@ propósito por estar fora de "## Exceções ativas"):
 ### `src/features/landing/components/pillars/PillarRegistry.tsx`
 
 - **Limite excepcional:** 1450 linhas
-- **Dono:** maarkss1 (fora do roster de agentes) — A CONFIRMAR pelo Marcelo (Agente 00 registrou provisoriamente)
+- **Dono:** Agente 36 (Léo) — confirmado pelo Marcelo em 2026-12-10
 - **Motivo:** arquivo veio do redesenho #705 já mergeado na `main` (1403 linhas na entrada do #567);
   o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
   tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
@@ -81,17 +81,17 @@ propósito por estar fora de "## Exceções ativas"):
 ### `src/features/landing/pages/Landing360.tsx`
 
 - **Limite excepcional:** 3300 linhas
-- **Dono:** maarkss1 (fora do roster de agentes) — A CONFIRMAR pelo Marcelo (Agente 00 registrou provisoriamente)
+- **Dono:** Agente 36 (Léo) — confirmado pelo Marcelo em 2026-12-10
 - **Motivo:** arquivo veio do redesenho #705 já mergeado na `main` (3183 linhas na entrada do #567);
   o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
   tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
 - **Registrado em:** 2026-12-09
-- **Reavaliar até:** 2027-01-31
+- **Reavaliar até:** 2027-03-31 (3182 linhas: modularização maior, prazo estendido pelo Marcelo em 2026-12-10)
 
 ### `src/features/landing/pages/Landing360Impeccable.tsx`
 
 - **Limite excepcional:** 1050 linhas
-- **Dono:** maarkss1 (fora do roster de agentes) — A CONFIRMAR pelo Marcelo (Agente 00 registrou provisoriamente)
+- **Dono:** Agente 36 (Léo) — confirmado pelo Marcelo em 2026-12-10
 - **Motivo:** arquivo veio do redesenho #705 já mergeado na `main` (1021 linhas na entrada do #567);
   o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
   tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
