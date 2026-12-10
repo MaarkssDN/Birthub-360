@@ -35,13 +35,15 @@ async function allocateEphemeralPort(): Promise<number> {
 
 const EXPLICIT_BASE_URL = process.env.E2E_BASE_URL?.trim();
 const EXPLICIT_PORT = process.env.PORT?.trim();
-const PORT =
-  EXPLICIT_PORT && EXPLICIT_PORT !== '3000'
-    ? EXPLICIT_PORT
-    : EXPLICIT_BASE_URL
-      ? // E2E_BASE_URL explícita sem PORT: mantém o comportamento anterior (webServer local na 3000).
-        '3000'
-      : String(await allocateEphemeralPort());
+// No CI a porta fica a do job (PORT: 3000 no ci.yml): BETTER_AUTH_URL e ALLOWED_ORIGINS do job
+// apontam para ela, e uma porta efêmera ali quebraria auth/CSRF dos specs. O CI não tem outro
+// worktree disputando a porta, então o isolamento só faz sentido fora dele.
+const USE_EPHEMERAL_PORT =
+  !process.env.CI && !EXPLICIT_BASE_URL && (!EXPLICIT_PORT || EXPLICIT_PORT === '3000');
+const PORT = USE_EPHEMERAL_PORT
+  ? String(await allocateEphemeralPort())
+  : // PORT explícita, ou E2E_BASE_URL sem PORT: mantém o comportamento anterior (3000).
+    EXPLICIT_PORT || '3000';
 // Garante que global-setup.ts (lê process.env.PORT no top-level do próprio módulo) e qualquer
 // helper vejam a porta efêmera — o config é avaliado antes do globalSetup no mesmo processo.
 process.env.PORT = PORT;
@@ -136,6 +138,10 @@ export default defineConfig({
     env: {
       NODE_ENV: process.env.NODE_ENV ?? 'test',
       PORT,
+      // Porta efêmera (só local): BETTER_AUTH_URL e ALLOWED_ORIGINS do .env.test apontam para a
+      // 3000; sem isto o servidor recusaria a origem real do navegador (auth/CSRF). O dotenv-cli
+      // não sobrescreve o que já vem no env, então estes valores valem só para este processo.
+      ...(USE_EPHEMERAL_PORT ? { BETTER_AUTH_URL: BASE_URL, ALLOWED_ORIGINS: BASE_URL } : {}),
       E2E_BITRIX_MOCK: '1',
       E2E_BITRIX_MOCK_PORT: process.env.E2E_BITRIX_MOCK_PORT ?? '4799',
       BITRIX_MIN_INTERVAL_MS: '0',
