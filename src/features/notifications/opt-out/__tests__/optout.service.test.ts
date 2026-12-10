@@ -235,6 +235,162 @@ describe('cancelPendingJobsForOptOut — cobertura de estados e resiliência (Ag
     expect(persisted.leadId).toBeNull();
   });
 
+  it('STOP duplicado (mesmo sujeito+escopo, mensagem distinta) reutiliza o registro — create não é chamado de novo, mas a purga roda', async () => {
+    // Idempotência: dois STOPs do mesmo número não podem empilhar OptOutRecords idênticos.
+    // O segundo pedido reutiliza o registro existente E ainda purga jobs (podem ter sido
+    // enfileirados entre o primeiro e o segundo STOP).
+    const existingRecord = {
+      id: 'optout-existing',
+      organizationId: 'org-1',
+      scope: 'global' as const,
+      leadId: null,
+      email: 'contato@example.com',
+      phoneE164: '+5511987654321',
+      originChannel: 'whatsapp' as const,
+      reason: null,
+      evidence: 'STOP',
+      requestedBy: null,
+      createdAt: new Date('2026-01-01'),
+    };
+    const mockRepo: OptOutRepository = {
+      create: vi.fn(),
+      findMatches: vi.fn().mockResolvedValue([existingRecord]),
+      list: vi.fn().mockResolvedValue([]),
+    };
+    const lateJob = createMockJob('job-enfileirado-depois', {
+      organizationId: 'org-1',
+      number: '5511987654321',
+    });
+    const queue = createMockQueue([lateJob]);
+
+    const outcome = await recordOptOutAndPurgePendingJobs(
+      mockRepo,
+      {
+        organizationId: 'org-1',
+        scope: 'global',
+        originChannel: 'whatsapp',
+        subject: {
+          email: '  CONTATO@example.com ',
+          phoneE164: '5511987654321',
+        },
+        evidence: 'STOP (repetido)',
+      },
+      queue,
+    );
+
+    // Registro reutilizado — nenhum create — mas o job tardio foi purgado mesmo assim.
+    expect(mockRepo.create).not.toHaveBeenCalled();
+    expect(mockRepo.findMatches).toHaveBeenCalledWith('org-1', {
+      leadId: null,
+      email: 'contato@example.com',
+      phoneE164: '+5511987654321',
+    });
+    expect(outcome.record?.id).toBe('optout-existing');
+    expect(lateJob.remove).toHaveBeenCalledOnce();
+    expect(outcome.purgeResult.cancelledJobsCount).toBe(1);
+  });
+
+  it('registro existente com escopo diferente NÃO é reutilizado — opt-out de canal específico continua registrando', async () => {
+    const existingWhatsAppOnly = {
+      id: 'optout-wpp-only',
+      organizationId: 'org-1',
+      scope: 'whatsapp' as const,
+      leadId: null,
+      email: null,
+      phoneE164: '+5511987654321',
+      originChannel: 'whatsapp' as const,
+      reason: null,
+      evidence: null,
+      requestedBy: null,
+      createdAt: new Date(),
+    };
+    const mockRepo: OptOutRepository = {
+      create: vi.fn().mockImplementation((record) =>
+        Promise.resolve({ id: 'optout-new-global', createdAt: new Date(), ...record }),
+      ),
+      findMatches: vi.fn().mockResolvedValue([existingWhatsAppOnly]),
+      list: vi.fn().mockResolvedValue([]),
+    };
+
+    const outcome = await recordOptOutAndPurgePendingJobs(
+      mockRepo,
+      {
+        organizationId: 'org-1',
+        scope: 'global',
+        originChannel: 'manual',
+        subject: { phoneE164: '5511987654321' },
+      },
+      null as any,
+    );
+
+    expect(mockRepo.create).toHaveBeenCalledOnce();
+    expect(outcome.record?.id).toBe('optout-new-global');
+  });
+
+  it('registro existente com conjunto de identificadores DIFERENTE não é reutilizado (não enfraquece o casamento futuro)', async () => {
+    // O registro antigo casa por leadId mas não tem o telefone; reutilizá-lo faria o novo
+    // pedido "herdar" um registro sem phoneE164 — se o lead for removido (SetNull), o
+    // bloqueio por telefone se perderia.
+    const existingByLeadOnly = {
+      id: 'optout-lead-only',
+      organizationId: 'org-1',
+      scope: 'global' as const,
+      leadId: 'lead-9',
+      email: null,
+      phoneE164: null,
+      originChannel: 'whatsapp' as const,
+      reason: null,
+      evidence: null,
+      requestedBy: null,
+      createdAt: new Date(),
+    };
+    const mockRepo: OptOutRepository = {
+      create: vi.fn().mockImplementation((record) =>
+        Promise.resolve({ id: 'optout-new-full', createdAt: new Date(), ...record }),
+      ),
+      findMatches: vi.fn().mockResolvedValue([existingByLeadOnly]),
+      list: vi.fn().mockResolvedValue([]),
+    };
+
+    const outcome = await recordOptOutAndPurgePendingJobs(
+      mockRepo,
+      {
+        organizationId: 'org-1',
+        scope: 'global',
+        originChannel: 'whatsapp',
+        subject: { leadId: 'lead-9', phoneE164: '5511987654321' },
+      },
+      null as any,
+    );
+
+    expect(mockRepo.create).toHaveBeenCalledOnce();
+    expect(outcome.record?.id).toBe('optout-new-full');
+  });
+
+  it('falha no findMatches de deduplicação não impede o registro do opt-out (fail-safe LGPD)', async () => {
+    const mockRepo: OptOutRepository = {
+      create: vi.fn().mockImplementation((record) =>
+        Promise.resolve({ id: 'optout-despite-find-fail', createdAt: new Date(), ...record }),
+      ),
+      findMatches: vi.fn().mockRejectedValue(new Error('db indisponível')),
+      list: vi.fn().mockResolvedValue([]),
+    };
+
+    const outcome = await recordOptOutAndPurgePendingJobs(
+      mockRepo,
+      {
+        organizationId: 'org-1',
+        scope: 'global',
+        originChannel: 'whatsapp',
+        subject: { phoneE164: '5511987654321' },
+      },
+      null as any,
+    );
+
+    expect(mockRepo.create).toHaveBeenCalledOnce();
+    expect(outcome.record?.id).toBe('optout-despite-find-fail');
+  });
+
   it('sujeito sem nenhum identificador: não varre a fila e retorna purga vazia', async () => {
     const mockRepo: OptOutRepository = {
       create: vi.fn(),
