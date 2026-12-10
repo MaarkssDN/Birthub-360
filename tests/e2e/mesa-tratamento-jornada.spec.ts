@@ -157,13 +157,13 @@ test.describe('Mesa de Tratamento — jornada completa com Bitrix mock', () => {
     expect(treatment, 'MesaTratamentoTreatment deve ter sido gravado').toBeTruthy();
 
     // Dashboard reflete o atendimento — mesmo sem Bitrix, a métrica vem do Prisma.
-    await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+    await page.getByRole('tab', { name: 'Dashboard', exact: true }).click();
     const dashResponse = await page.waitForResponse(
       (res) =>
         res.url().includes('/api/mesa-tratamento/dashboard') && res.request().method() === 'GET',
     );
     expect((await dashResponse.json()).data.kpis.totalTratados).toBe(1);
-    await page.getByRole('button', { name: 'Fila', exact: true }).click();
+    await page.getByRole('tab', { name: 'Fila', exact: true }).click();
 
     // ── Painel de gestão (ADMIN) ────────────────────────────────────────────
     await expect(page.getByText('Painel de gestão')).toBeVisible();

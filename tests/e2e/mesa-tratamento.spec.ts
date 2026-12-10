@@ -48,15 +48,15 @@ test.describe('Mesa de Tratamento — organização sem Bitrix conectado', () =>
 
     // Widgets da mesa continuam disponíveis mesmo sem fila (Pomodoro é local + log no fim do ciclo).
     await expect(page.getByRole('button', { name: 'Iniciar foco' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Fila', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Dashboard', exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Fila', exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Dashboard', exact: true })).toBeVisible();
   });
 
   test('aba Dashboard carrega KPIs zerados e a troca de período refaz a chamada com o período certo', async ({
     page,
   }) => {
     await page.goto('/app/mesa-tratamento');
-    await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+    await page.getByRole('tab', { name: 'Dashboard', exact: true }).click();
 
     // KPIs reais do endpoint /api/mesa-tratamento/dashboard — org nova = tudo zerado, mas os
     // cards precisam renderizar (prova que a aba não depende do Bitrix).

@@ -19,7 +19,7 @@ test.describe('Sinais & Riscos — hub', () => {
     await page.goto('/app/signals-risks');
 
     await expect(
-      page.getByRole('heading', { name: 'Sinais & Riscos' }),
+      page.getByRole('main').getByRole('heading', { name: 'Sinais & Riscos' }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'Radar de Sinais' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Riscos de Deals' })).toBeVisible();
@@ -68,7 +68,7 @@ test.describe('Sinais & Riscos — hub', () => {
   }) => {
     await page.goto('/app/signals-risks');
     await expect(
-      page.getByRole('heading', { name: 'Sinais & Riscos' }),
+      page.getByRole('main').getByRole('heading', { name: 'Sinais & Riscos' }),
     ).toBeVisible({ timeout: 15_000 });
 
     const healthScoreResponse = page.waitForResponse(

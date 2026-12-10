@@ -185,7 +185,7 @@ export function ModuleNavPanel({
         {sections.map(([section, items]) => (
           <div key={section || 'default'} className="space-y-1">
             {section && (
-              <p className="px-1 pb-1 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-2/80">
+              <p className="px-1 pb-1 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-2">
                 {section}
               </p>
             )}
@@ -235,7 +235,7 @@ export function ModuleNavPanel({
 
         {showModuleLauncher && (
           <div className="space-y-1">
-            <p className="px-1 pb-1 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-2/80">
+            <p className="px-1 pb-1 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-2">
               Módulos
             </p>
             {PRODUCT_MODULES.map((m) => {
