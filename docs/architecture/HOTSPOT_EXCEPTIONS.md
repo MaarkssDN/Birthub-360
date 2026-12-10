@@ -58,45 +58,15 @@ propósito por estar fora de "## Exceções ativas"):
 - **Registrado em:** 2026-09-23
 - **Reavaliar até:** 2026-12-31 (mesmo checkpoint dos demais itens desta lista)
 
-### `src/features/crm/components/LeadDetailDrawer.tsx`
-
-- **Limite excepcional:** 1100 linhas
-- **Dono:** Agente 41 (Cadu), sob coordenação do 40 (Ravi) — confirmado pelo Marcelo em 2026-12-10
-- **Motivo:** arquivo veio do redesenho #705 já mergeado na `main` (1058 linhas na entrada do #567);
-  o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
-  tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
-- **Registrado em:** 2026-12-09
-- **Reavaliar até:** 2027-01-31
-
-### `src/features/landing/components/pillars/PillarRegistry.tsx`
-
-- **Limite excepcional:** 1450 linhas
-- **Dono:** Agente 36 (Léo) — confirmado pelo Marcelo em 2026-12-10
-- **Motivo:** arquivo veio do redesenho #705 já mergeado na `main` (1403 linhas na entrada do #567);
-  o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
-  tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
-- **Registrado em:** 2026-12-09
-- **Reavaliar até:** 2027-01-31
-
-### `src/features/landing/pages/Landing360.tsx`
-
-- **Limite excepcional:** 3300 linhas
-- **Dono:** Agente 36 (Léo) — confirmado pelo Marcelo em 2026-12-10
-- **Motivo:** arquivo veio do redesenho #705 já mergeado na `main` (3183 linhas na entrada do #567);
-  o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
-  tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
-- **Registrado em:** 2026-12-09
-- **Reavaliar até:** 2027-01-31
-
-### `src/features/landing/pages/Landing360Impeccable.tsx`
-
-- **Limite excepcional:** 1050 linhas
-- **Dono:** Agente 36 (Léo) — confirmado pelo Marcelo em 2026-12-10
-- **Motivo:** arquivo veio do redesenho #705 já mergeado na `main` (1021 linhas na entrada do #567);
-  o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
-  tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
-- **Registrado em:** 2026-12-09
-- **Reavaliar até:** 2027-01-31
+Removidas em 2026-12-10 (DEM-20261210-HOTSPOTS-MODULARIZACAO, branch
+`agente/modularizacao-hotspots-705`): as exceções de
+`src/features/crm/components/LeadDetailDrawer.tsx` (1057 → 537 linhas),
+`src/features/landing/components/pillars/PillarRegistry.tsx` (1402 → 786),
+`src/features/landing/pages/Landing360.tsx` (3182 → 450) e
+`src/features/landing/pages/Landing360Impeccable.tsx` (1020 → 852) — todos abaixo de
+1000 linhas após a modularização mecânica, sem mudança visual ou de comportamento.
+As 4 exceções haviam sido registradas na `main` pelo #567 (2026-12-09) e foram removidas
+neste rebase sobre `ceca45a4`, pois os arquivos já estavam abaixo de 1000 linhas.
 
 ## Débito conhecido, abaixo do limite de falha (sem exceção necessária)
 
@@ -108,7 +78,7 @@ requerem exceção porque não quebram o gate, só ficam registrados aqui para n
 
 - `src/features/market-intelligence/server/accountIntelligence.service.ts` (857 linhas)
 - `src/features/intelligence/components/SwarmDashboard.tsx` (modularizado em 2026-11-10: 933 linhas, meta < 1000 atingida)
-- `src/features/crm/components/LeadDetailDrawer.tsx` (726 linhas)
+- `src/features/crm/components/LeadDetailDrawer.tsx` (modularizado em 2026-12-10: 537 linhas, meta < 1000 atingida — DEM-20261210-HOTSPOTS-MODULARIZACAO)
 - `src/components/CrmBoard.tsx` (modularizado em 2026-11-12: 886 linhas + `CrmBoardToolbar.tsx`; nova extração em 2026-11-15 para `useCrmBoardBatchActions`/`useCrmBoardUrlParams` em `src/hooks/` — 687 linhas, abaixo do limite de aviso)
 
 Se qualquer um desses cruzar 1000 linhas num PR futuro sem uma exceção registrada acima, o gate
