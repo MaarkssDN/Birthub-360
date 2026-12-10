@@ -146,4 +146,47 @@ describe('WebScraperService', () => {
     }
     warn.mockRestore();
   });
+
+  it('não deixa marcação reconstituída nem bloco script com fechamento malformado', () => {
+    const out = service.sanitizeAndTruncateHtml(
+      '<p>ok</p><scr<script>x</script>ipt>alert(1)</scr</script>ipt><script>a</script ><SCRIPT src=x>b',
+    );
+    expect(out).toContain('ok');
+    expect(out).not.toMatch(/[<>]/);
+    expect(out).not.toMatch(/\b(x|a|b)\b/);
+  });
+
+  it('só aceita links sociais com host exato/subdomínio (não substring de URL)', async () => {
+    const html = `<html><body>
+      <a href="https://evil.com/?x=linkedin.com/company/falso">a</a>
+      <a href="https://linkedin.com.evil.com/company/falso">b</a>
+      <a href="https://notinstagram.com/p">c</a>
+      <a href="https://www.linkedin.com/company/real">d</a>
+      <a href="https://instagram.com/real">e</a>
+      <a href="https://x.com/real">f</a></body></html>`;
+    safeFetchMock.mockResolvedValue(htmlResponse(html));
+
+    const r = await service.scrapeWebsite('https://empresa.com.br');
+
+    expect(r.socialLinks.linkedin).toBe('https://www.linkedin.com/company/real');
+    expect(r.socialLinks.instagram).toBe('https://instagram.com/real');
+    expect(r.socialLinks.facebook).toBeUndefined();
+    expect(r.socialLinks.twitter).toBe('https://x.com/real');
+  });
+
+  it('filtra e-mails de example.com e subdomínios, mas não de domínios que só contêm a string', async () => {
+    safeFetchMock.mockResolvedValue(
+      htmlResponse(
+        '<p>a@example.com b@mail.example.com c@notexample.com.br d@real.com.br e@img.png</p>',
+      ),
+    );
+    const r = await service.scrapeWebsite('https://empresa.com.br');
+    expect(r.emails).toEqual(['c@notexample.com.br', 'd@real.com.br']);
+  });
+
+  it('não ecoa a URL (credenciais/CRLF) na mensagem de rejeição SSRF', () => {
+    return expect(
+      service.scrapeWebsite('http://user:segredo@localhost/x?t=1'),
+    ).rejects.toThrow(/^URL rejeitada por política de segurança SSRF: localhost$/);
+  });
 });

@@ -22,6 +22,38 @@ function hostForLog(rawUrl: string): string {
   }
 }
 
+/** Host igual ao domínio ou subdomínio legítimo (fronteira de label) — nunca substring de URL. */
+function hostMatchesDomain(host: string, domain: string): boolean {
+  const h = host.toLowerCase();
+  return h === domain || h.endsWith(`.${domain}`);
+}
+
+/** Parse de link absoluto http(s); relativo/inválido/outros schemes → null. */
+function parseHttpUrl(link: string): URL | null {
+  try {
+    const u = new URL(link);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Primeiro link cujo host casa com um dos domínios (e, se dado, cujo path começa com um prefixo). */
+function findSocialLink(
+  links: string[],
+  domains: string[],
+  pathPrefixes: string[] = [],
+): string | undefined {
+  return links.find((link) => {
+    const u = parseHttpUrl(link);
+    if (!u || !domains.some((d) => hostMatchesDomain(u.hostname, d))) return false;
+    return (
+      pathPrefixes.length === 0 ||
+      pathPrefixes.some((pre) => u.pathname === pre || u.pathname.startsWith(`${pre}/`))
+    );
+  });
+}
+
 /** Timeout do crawler HTTP leve (ms). */
 const SCRAPE_HTTP_TIMEOUT_MS = 8_000;
 /** Timeout de navegação do fallback Playwright (ms) — já existia inline em page.goto. */
@@ -100,15 +132,24 @@ export class WebScraperService {
    * Sanitiza conteúdo HTML para prevenir Prompt Injection e ruídos em LLMs.
    */
   public sanitizeAndTruncateHtml(rawHtml: string, maxLength = 4000): string {
-    let sanitized = rawHtml
-      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, ' ')
-      .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, ' ')
-      .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, ' ')
-      .replace(/<svg\b[^<]*(?:(?!<\/svg>)<[^<]*)*<\/svg>/gi, ' ')
-      .replace(/<nav\b[^<]*(?:(?!<\/nav>)<[^<]*)*<\/nav>/gi, ' ')
-      .replace(/<footer\b[^<]*(?:(?!<\/footer>)<[^<]*)*<\/footer>/gi, ' ');
+    let sanitized = rawHtml;
+    // Blocos inteiros removidos por tag. O fechamento tolera espaços/atributos (`</script >`) e
+    // um bloco sem fechamento é descartado até o fim do documento. Repete até estabilizar para
+    // que remover um bloco não reconstitua outro (`<scr<script></script>ipt>`).
+    const blockTag = /<(script|style|iframe|svg|nav|footer)\b[^>]*>[\s\S]*?(?:<\/\1[^>]*>|$)/gi;
+    let previous: string;
+    do {
+      previous = sanitized;
+      sanitized = sanitized.replace(blockTag, ' ').replace(/<!--[\s\S]*?(?:-->|$)/g, ' ');
+    } while (sanitized !== previous);
 
-    sanitized = sanitized.replace(/<[^>]+>/g, ' ');
+    // Tags restantes: também até estabilizar; sobra de `<`/`>` solto é descartada, então o
+    // resultado nunca contém marcação reconstituída (`<scr<b>ipt>`).
+    do {
+      previous = sanitized;
+      sanitized = sanitized.replace(/<[^<>]*>/g, ' ');
+    } while (sanitized !== previous);
+    sanitized = sanitized.replace(/[<>]/g, ' ');
 
     sanitized = sanitized
       .replace(/[\r\n\t]+/g, ' ')
@@ -125,10 +166,8 @@ export class WebScraperService {
     // Filtra e-mails de extensões de arquivos ou templates
     const cleanEmails = [...new Set(emailMatches)].filter(
       (e) =>
-        !e.endsWith('.png') &&
-        !e.endsWith('.jpg') &&
-        !e.endsWith('.webp') &&
-        !e.includes('example.com'),
+        !/\.(png|jpg|webp)$/i.test(e) &&
+        !hostMatchesDomain(e.slice(e.lastIndexOf('@') + 1), 'example.com'),
     );
 
     const phoneMatches =
@@ -148,7 +187,7 @@ export class WebScraperService {
     options: { forcePlaywright?: boolean } = {},
   ): Promise<ScrapedWebSignals> {
     if (!this.isSafeUrl(targetUrl)) {
-      throw new Error(`URL rejeitada por política de segurança SSRF: ${targetUrl}`);
+      throw new Error(`URL rejeitada por política de segurança SSRF: ${hostForLog(targetUrl)}`);
     }
 
     // Guard real (auditoria-20261115 / handoff 05→15): `isSafeUrl` só olha o hostname literal.
@@ -212,12 +251,10 @@ export class WebScraperService {
           }
 
           const socialLinks = {
-            linkedin: links.find(
-              (l) => l.includes('linkedin.com/company') || l.includes('linkedin.com/in'),
-            ),
-            instagram: links.find((l) => l.includes('instagram.com/')),
-            facebook: links.find((l) => l.includes('facebook.com/')),
-            twitter: links.find((l) => l.includes('twitter.com/') || l.includes('x.com/')),
+            linkedin: findSocialLink(links, ['linkedin.com'], ['/company', '/in']),
+            instagram: findSocialLink(links, ['instagram.com']),
+            facebook: findSocialLink(links, ['facebook.com']),
+            twitter: findSocialLink(links, ['twitter.com', 'x.com']),
           };
 
           const sanitizedTextSnippet = this.sanitizeAndTruncateHtml(html);
