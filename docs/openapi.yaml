@@ -1800,9 +1800,15 @@ paths:
     delete:
       tags: [Companies]
       summary: Remove uma empresa (somente ADMIN/GESTOR)
+      description: >-
+        Soft delete (preenche `deletedAt`/`deletedBy`, com AuditLog), não remoção física. A exclusão
+        é em CASCATA: os contatos e leads (inclusive negócios) da empresa também são removidos de
+        forma lógica e passam a responder `404` em `GET`/`PUT`/`DELETE` — por exemplo, um contato
+        criado com o `companyId` desta empresa deixa de existir para a API logo após esta chamada.
+        As leituras filtram `deletedAt: null` automaticamente.
       responses:
         '204':
-          description: Removida
+          description: Removida (empresa, contatos e leads vinculados, em soft delete)
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
