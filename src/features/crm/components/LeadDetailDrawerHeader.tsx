@@ -42,7 +42,7 @@ export function LeadDetailDrawerHeader({
             <Building2 size={24} />
           </div>
           <div>
-            <h2 id={titleId} className="text-xl font-bold text-ink leading-tight">
+            <h2 id={titleId} className="text-xl font-bold text-title-default leading-tight">
               {company?.tradeName || lead.contact?.name || 'Lead sem nome'}
             </h2>
             <div className="flex items-center gap-2 mt-1">
