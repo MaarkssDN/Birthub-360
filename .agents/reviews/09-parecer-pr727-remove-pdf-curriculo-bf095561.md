@@ -31,7 +31,7 @@ Nenhum achado OBRIGATÓRIO no escopo do PR (remover o arquivo, e só ele).
 Esta remoção **não apaga** o documento do repositório: ele foi adicionado em `3516394b1` (2026-11-28, "docs(gov): consolidar governanca documental…"), que **está na `main`** e é alcançável por **17 branches remotas**, além das refs de PR. Quem clonou, quem tem forks (0 hoje) e os caches do GitHub podem ainda tê-lo. Só uma reescrita de histórico (por exemplo `git filter-repo` + push forçado em todas as refs), a limpeza dos objetos no GitHub (suporte) e a rotação de qualquer clone eliminam a exposição; isso invalida SHAs e PRs abertos e exige decisão e autorização expressa do Marcelo. Este parecer não a recomenda nem a autoriza. Se o Marcelo for o titular do documento e tiver consentido na publicação, a decisão pode ser outra (ele é o único que pode dizer).
 
 ### OPCIONAL / INFO
-- **O-1** `scripts/qa-sweep-mobile.ts:52` usa o nome completo do titular como exemplo de placeholder do formulário (`getByPlaceholder('Ex: Marcelo Nascimento')`). É texto de interface de um script de QA, não o documento, e está fora do escopo deste PR; só registro para a decisão do Marcelo.
+- **O-1** `scripts/qa-sweep-mobile.ts:52` usa o nome completo do titular do documento como exemplo de placeholder do formulário (`getByPlaceholder('Ex: <nome do titular>')`). É texto de interface de um script de QA, não o documento, e está fora do escopo deste PR; só registro para a decisão do Marcelo.
 - **O-2** Para evitar recorrência (B-13), considerar uma regra no `secret scan`/`validate-agent-rules` que barre PDFs e outros binários em `.agents/skills/**`.
 
 ## Decisão
