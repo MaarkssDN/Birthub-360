@@ -1,4 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
+import { sanitizeAuditPayload } from '../../lib/security/auditSanitizer.js';
 
 export type AutomationExecutionStatus = 'success' | 'failed';
 
@@ -87,7 +88,9 @@ export const automationHistoryService = {
         entity: 'Automation',
         entityId: input.automationId,
         tenantId: input.organizationId,
-        details: JSON.stringify(details),
+        // Passa pelo choke point global (maskPiiInText + AUDIT_SENSITIVE_KEY) preservando
+        // os limites de tamanho/profundidade já aplicados em `sanitizeValue`.
+        details: JSON.stringify(sanitizeAuditPayload(details)),
       },
     });
   },

@@ -2,6 +2,7 @@ import { createCipheriv, createHash, randomBytes, scryptSync } from 'node:crypto
 import { requestContext } from '../../lib/async-context.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
+import { sanitizeAuditPayload } from '../../lib/security/auditSanitizer.js';
 import { AppError } from '../middlewares/errorHandler.js';
 
 export interface PortabilityRequest {
@@ -323,16 +324,18 @@ export async function exportDataSubjectDossier(
               entityId: request.contactId,
               actorId: request.requestedByUserId ?? null,
               tenantId: request.organizationId,
-              details: JSON.stringify({
-                exportId,
-                dataSubjectHash,
-                leadsCount: leads.length,
-                whatsAppCount: whatsAppMessages.length,
-                voiceCallsCount: voiceCalls.length,
-                copilotoCount: copilotoConversations.length,
-                encrypted: Boolean(encryptedPackage),
-                exportedAt: dossier.metadata.exportedAt,
-              }),
+              details: JSON.stringify(
+                sanitizeAuditPayload({
+                  exportId,
+                  dataSubjectHash,
+                  leadsCount: leads.length,
+                  whatsAppCount: whatsAppMessages.length,
+                  voiceCallsCount: voiceCalls.length,
+                  copilotoCount: copilotoConversations.length,
+                  encrypted: Boolean(encryptedPackage),
+                  exportedAt: dossier.metadata.exportedAt,
+                }),
+              ),
             },
           });
         } catch (auditErr) {

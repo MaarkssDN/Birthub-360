@@ -1,5 +1,6 @@
 import { LeadFunnel } from '@prisma/client';
 import { prisma } from '../../../lib/prisma.js';
+import { sanitizeAuditPayload } from '../../../lib/security/auditSanitizer.js';
 import type { RebalanceApprovalRecord } from '../../../shared/contracts/predictiveRevenueOracle.contract.js';
 import {
   REBALANCE_APPROVAL_ACTION,
@@ -34,6 +35,14 @@ export class PrismaRebalanceApprovalStore implements RebalanceApprovalStore {
   }
 
   async save(record: RebalanceApprovalRecord, ipAddress?: string): Promise<void> {
+    // Contrato de read-back: `findByRecommendation` desserializa `AuditLog.details` para validar
+    // idempotência (`samePayload` em leadId/fromOwner/toOwner/decision). Sanitizamos apenas o campo
+    // livre `note` (que não compõe `samePayload` e pode conter PII) para não quebrar replay.
+    const sanitizedRecord: RebalanceApprovalRecord =
+      record.note !== undefined
+        ? { ...record, note: sanitizeAuditPayload(record.note) as string }
+        : record;
+
     await prisma.auditLog.create({
       data: {
         action: REBALANCE_APPROVAL_ACTION,
@@ -42,7 +51,7 @@ export class PrismaRebalanceApprovalStore implements RebalanceApprovalStore {
         actorId: record.decidedBy,
         tenantId: record.organizationId,
         ipAddress,
-        details: JSON.stringify(record),
+        details: JSON.stringify(sanitizedRecord),
       },
     });
   }
