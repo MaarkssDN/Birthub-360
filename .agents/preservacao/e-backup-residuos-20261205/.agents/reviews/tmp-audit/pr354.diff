@@ -1,0 +1,1303 @@
+diff --git a/.agents/handoffs/00-para-08-cobertura-testes-modulos.md b/.agents/handoffs/00-para-08-cobertura-testes-modulos.md
+index 88ed8dab9..654ceee6f 100644
+--- a/.agents/handoffs/00-para-08-cobertura-testes-modulos.md
++++ b/.agents/handoffs/00-para-08-cobertura-testes-modulos.md
+@@ -3,7 +3,7 @@
+ De: 00 — Coordenador
+ Para: 08 (QA) + 24 (revisão)
+ Onda: F5
+-Status: em-andamento (entrega parcial — 3 specs E2E criadas em 2026-11-12)
++Status: em-andamento (mesa-tratamento fechada na Onda 4 — ver Resolução abaixo; demais módulos seguem abertos)
+ Prioridade: normal
+ Referência: `docs/architecture/MATRIZ-FUNCIONAL-MODULOS.md` §5 item 5, §7
+ 
+@@ -92,3 +92,41 @@ market-intelligence hub/deck/accounts, social-selling, sales-orchestration,
+ predictability, voice-hub, playbooks/jornadas/processos/roteiros/chatbook/
+ roleplay (só varredura), war-room standalone, automations, team, settings,
+ forecast/metas, copiloto_ia, pending-actions, failover/resilience.
++
++## Resolução Onda 4 (Agente 08, 2026-11-15, branch `agente/08-onda4-qa`)
++
++### Fechado nesta onda
++
++1. **mesa-tratamento** — o maior gap do inventário agora tem cobertura real nos
++   dois níveis:
++   - Unit: `src/features/mesa-tratamento/__tests__/mesaTratamento.dashboard.test.ts`
++     e `mesaTratamento.priority.test.ts` — 16 testes das funções puras de
++     agregação de dashboard e ordenação/score da fila (antes: só
++     `mesa-triage.service.test.ts`).
++   - E2E jornada completa: `tests/e2e/mesa-tratamento-jornada.spec.ts` com o
++     portal Bitrix falso de `tests/e2e/bitrix-mock/` (detalhes e evidências no
++     handoff `00-para-08-mesa-tratamento-e2e-jornada.md`, marcado resolvido).
++     Cobre importação, registro com escrita de volta, gestão e erros.
++
++### Inventário revisado (o quadro original estava desatualizado)
++
++Verificação na branch pós-Onda 3 mostra cobertura parcial já existente onde o
++handoff dizia "0": market-intelligence tem `domain/__tests__/
++accountSignalTaxonomy.test.ts`, `components/__tests__/honestHubs.b06.test.ts`,
++`server/__tests__/actionExecutor.tenancy.test.ts`; social-selling tem
++`server/__tests__/socialInteraction.service.test.ts`. signals-risks ganhou spec
++E2E na entrega parcial anterior (`signals-risks.spec.ts`).
++
++### Ainda sem cobertura dedicada (próximas ondas, honesto)
++
++- market-intelligence: cenários de fallback de provedores, badge
++  FONTE_PARCIAL e ledger de créditos (AC-MKT-001/002/003) — têm testes de
++  taxonomia/tenancy, não dos fluxos de provider.
++- social-selling: jornada E2E e a proibição de scraping/LGPD como critério de
++  aceite executável (o service tem spec unitária, mas não o gate de scraping).
++- sales-orchestration, predictability (só 1 spec antiga), voice-hub,
++  playbooks/jornadas/processos/roteiros/chatbook/roleplay, war-room standalone,
++  automations, team, settings, forecast/metas, copiloto_ia, pending-actions,
++  failover/resilience — sem spec dedicada.
++- Execução local de Playwright segue indisponível neste ambiente (sem
++  Postgres/Redis/Meilisearch/Docker/browsers) — as specs novas precisam do CI.
+diff --git a/.agents/handoffs/00-para-08-mesa-tratamento-e2e-jornada.md b/.agents/handoffs/00-para-08-mesa-tratamento-e2e-jornada.md
+index 40add4bb8..0b93fd989 100644
+--- a/.agents/handoffs/00-para-08-mesa-tratamento-e2e-jornada.md
++++ b/.agents/handoffs/00-para-08-mesa-tratamento-e2e-jornada.md
+@@ -3,7 +3,7 @@
+ De: 00 — Coordenador
+ Para: 08 — QA e Release
+ Onda: W7
+-Status: aberto
++Status: resolvido (spec criada; execução pendente de CI/ambiente com DB+browsers)
+ Prioridade: normal
+ Sprint destino: próxima onda
+ 
+@@ -39,3 +39,67 @@ documentar o gap.
+ 
+ Execução local de Playwright exige browsers + DB — verificar se o ambiente
+ suporta antes de prometer execução local.
++
++## Resolução (Agente 08, Onda 4, 2026-11-15, branch `agente/08-onda4-qa`)
++
++### O que foi entregue
++
++A limitação documentada na entrega parcial anterior ("impossível mockar HTTP de
++saída no processo Express") foi resolvida com uma costura de teste nova, sem
++mockar nenhum módulo do produto:
++
++- `tests/e2e/bitrix-mock/portal.ts` — portal Bitrix24 REST falso (node:http)
++  com semântica real (`crm.lead.list/get/add/update`, `crm.status.list`,
++  `crm.lead.fields`, `user.get`, `crm.timeline.comment.add`,
++  `crm.duplicate.findbycomm`, `crm.activity.add`), estado configurável e log
++  de chamadas inspecionável via `/__control__/*`.
++- `tests/e2e/bitrix-mock/install.ts` — stub de `globalThis.fetch` instalado no
++  processo do servidor Express, ativo só com `E2E_BITRIX_MOCK=1`. Desvia chamadas
++  para `https://203.0.113.10/...` (TEST-NET-3, passa no guard SSRF por ser IP
++  literal não-privado) ao mock local. Usa a costura oficial de teste do
++  `safeFetch` (branch `isGlobalFetchMocked` em `urlGuard.ts`). Efeito colateral
++  assumido e documentado: com a flag ativa, o pinning de DNS do safeFetch fica
++  desligado para TODO o processo de teste — nunca em produção.
++- `tests/e2e/e2e-server.ts` — entrypoint do webServer do Playwright (instala o
++  stub antes de importar `server.ts`). `npm run start:e2e` permanece idêntico.
++- `playwright.config.ts` — webServer agora sobe `e2e-server.ts` com
++  `E2E_BITRIX_MOCK=1`, `E2E_BITRIX_MOCK_PORT=4799`, `BITRIX_MIN_INTERVAL_MS=0`.
++- `tests/e2e/mesa-tratamento-jornada.spec.ts` — 3 cenários:
++  1. **ADMIN jornada feliz**: fila importa leads do Bitrix
++     (`crm.lead.list/get`), card renderiza, `register` grava
++     `MesaTratamentoTreatment` + `crm.timeline.comment.add` + `crm.lead.update`
++     no portal (assertado no log do mock), dashboard reflete KPI, e o painel de
++     gestão executa reassign (`ASSIGNED_BY_ID`), comentário e decide.
++  2. **SDR escopo**: só o lead com `ASSIGNED_BY_ID` do próprio usuário entra na
++     fila (o outro nem é importado), painel de gestão oculto, registro no
++     próprio lead → 200.
++  3. **Erros**: falha definitiva injetada em `crm.lead.update` → register
++     propaga erro, `MesaTratamentoTreatment` NÃO é criado, lead permanece
++     `Lead_Recebido` e `bitrixSyncStatus='failed'` (prova de que Atlas e Bitrix
++     não divergem — comportamento corrigido no Piloto 026); reassign com
++     `bitrixUserId` inexistente → 400.
++
++### Evidências de execução local
++
++- Smoke do portal mock via tsx: `__control__/health` 200, `crm.status.list`
++  responde `{result:[...]}`, wrapper de fetch reescreve o host fake e faz
++  passthrough de hosts reais (verificado com `example.com`).
++- `npx vitest run src/features/mesa-tratamento/` → 20/20 testes (inclui os 16
++  novos de dashboard/priority + 4 de mesa-triage já existentes).
++- `npx tsc --noEmit` → sem erros nos arquivos novos (únicos erros do repo são
++  os 6 pré-existentes de `@capacitor/*` ausentes no node_modules linkado —
++  ambiente, não código).
++- `npx tsx scripts/security/check-rls-coverage.ts` → OK (136 tabelas).
++
++### Pendência honesta
++
++O spec E2E NÃO foi executado de ponta a ponta localmente: este ambiente não tem
++Postgres (5434), Redis, Meilisearch, Docker nem browsers do Playwright — mesma
++limitação já documentada na entrega parcial. O smoke testou o portal mock e o
++wrapper isoladamente; a execução completa (`npx playwright test
++tests/e2e/mesa-tratamento-jornada.spec.ts`) precisa rodar no CI
++(`playwright-ci.yml`) ou em ambiente com `docker compose up` +
++`npx playwright install chromium`. Risco residual: seletores de UI podem
++precisar de ajuste fino na primeira execução real — os testes foram escritos
++contra o JSX atual (`#mesa-outcome`, `#mesa-note`, `#mgmt-reassign`,
++`#mgmt-comment`, `#mgmt-decide`, botões por nome acessível).
+diff --git a/.agents/handoffs/onda-1/15-para-08-rls-coverage-ci.md b/.agents/handoffs/onda-1/15-para-08-rls-coverage-ci.md
+index d0fdbef34..cb6c16aec 100644
+--- a/.agents/handoffs/onda-1/15-para-08-rls-coverage-ci.md
++++ b/.agents/handoffs/onda-1/15-para-08-rls-coverage-ci.md
+@@ -1,7 +1,7 @@
+ De: 15 — Segurança Aplicada
+ Para: 08 — QA e Release
+ Onda: 1 (backlog DEM-20261113-002, item MEL-03)
+-Status: aberto
++Status: resolvido
+ Prioridade: alto
+ Bloqueador-ref: nenhum
+ Sprint destino: Onda 1
+@@ -39,3 +39,16 @@ Adicionar step no job de quality gates do ci.yml, junto dos outros `verify:*`:
+ ## Contexto adicional
+ Allowlist no script cobre `user/session/account/verification` (better-auth,
+ global). Models novos com `organizationId` entram no gate automaticamente.
++
++## Resolução (Agente 08, Onda 4, 2026-11-15, branch `agente/08-onda4-qa`)
++
++- Step `RLS coverage gate` (`npm run verify:rls-coverage`) adicionado ao
++  `.github/workflows/ci.yml`, logo após `verify:openapi-drift` e antes dos
++  testes unitários — junto dos demais gates `verify:*`, sem banco necessário
++  (análise estática de `prisma/schema.prisma` + `prisma/migrations`).
++- Evidência local: `npx tsx scripts/security/check-rls-coverage.ts` →
++  `check-rls-coverage: OK — 136 tabelas tenant-bearing com RLS + policy
++  verificadas (4 allowlist).` (exit 0).
++- Commit: `eb750d1a4` (`ci(08): adiciona gate verify:rls-coverage no pipeline`).
++- Pendente apenas a confirmação do CI verde no PR — o step é determinístico e
++  não depende de serviço externo.
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 360685358..c4060d562 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -233,6 +233,13 @@ jobs:
+       - name: Verificar deriva de OpenAPI
+         run: npm run verify:openapi-drift
+ 
++      # Gate estático de cobertura RLS (DEM-20261113-002 / MEL-03, handoff
++      # onda-1/15-para-08-rls-coverage-ci.md): falha se um model com organizationId/
++      # tenantId não tiver ENABLE ROW LEVEL SECURITY + CREATE POLICY nas migrations.
++      # Análise estática de schema.prisma + prisma/migrations — não precisa de banco.
++      - name: RLS coverage gate
++        run: npm run verify:rls-coverage
++
+       - name: Run Unit Tests
+         run: npm run test:unit -- --coverage
+ 
+diff --git a/playwright.config.ts b/playwright.config.ts
+index 1dc1bc43b..d5ec80b35 100644
+--- a/playwright.config.ts
++++ b/playwright.config.ts
+@@ -79,13 +79,23 @@ export default defineConfig({
+     // `npm run preview` (vite preview) servia só o SPA estático, sem `/api` — nenhum teste que
+     // dependesse de login real podia funcionar. `start:e2e` sobe o servidor Express de verdade
+     // (auth, Prisma/RLS, todas as rotas), igual ao que roda em produção.
+-    command: 'npm run start:e2e',
++    //
++    // O entrypoint é tests/e2e/e2e-server.ts (e não `npm run start:e2e` direto): ele instala
++    // ANTES um stub de fetch que permite exercitar a jornada real da Mesa de Tratamento contra
++    // um portal Bitrix24 falso em 127.0.0.1 (tests/e2e/bitrix-mock/) — só ativo com
++    // E2E_BITRIX_MOCK=1, que só este webServer seta. Sem a variável o servidor se comporta
++    // idêntico ao start:e2e. BITRIX_MIN_INTERVAL_MS=0 desliga o pacing de ~500ms entre chamadas
++    // REST do Bitrix — otimização de teste, sem efeito no que é assertado.
++    command: 'npx dotenv-cli -e .env.test -- tsx tests/e2e/e2e-server.ts',
+     url: `http://localhost:${PORT}/login`,
+     reuseExistingServer: !process.env.CI,
+     timeout: 60_000,
+     env: {
+       NODE_ENV: process.env.NODE_ENV ?? 'test',
+       PORT,
++      E2E_BITRIX_MOCK: '1',
++      E2E_BITRIX_MOCK_PORT: process.env.E2E_BITRIX_MOCK_PORT ?? '4799',
++      BITRIX_MIN_INTERVAL_MS: '0',
+       // O apiLimiter genérico envolve /api/auth antes do authLimiter dedicado. A suíte E2E inteira
+       // faz centenas de GETs de sessão + chamadas de API a partir do mesmo IP do runner e pode
+       // ultrapassar o default de produção (600/15min), mesmo com AUTH_RATE_LIMIT_MAX elevado.
+diff --git a/src/features/mesa-tratamento/__tests__/mesaTratamento.dashboard.test.ts b/src/features/mesa-tratamento/__tests__/mesaTratamento.dashboard.test.ts
+new file mode 100644
+index 000000000..9df708f98
+--- /dev/null
++++ b/src/features/mesa-tratamento/__tests__/mesaTratamento.dashboard.test.ts
+@@ -0,0 +1,130 @@
++import { describe, expect, it } from 'vitest';
++import {
++  buildDailyActivity,
++  buildOutcomeCounts,
++  computeDashboardKpis,
++  periodDayWindow,
++  periodStartDate,
++  type PomodoroRecord,
++  type TreatmentRecord,
++} from '../mesaTratamento.dashboard.js';
++
++/**
++ * Testes das agregações puras do dashboard da Mesa de Tratamento — as mesmas funções que o
++ * endpoint /api/mesa-tratamento/dashboard usa para montar KPIs, gráfico diário e contagem por
++ * desfecho a partir de MesaTratamentoTreatment/PomodoroSession reais.
++ */
++
++function treatment(outcome: string, createdAt: Date = new Date()): TreatmentRecord {
++  return { outcome, createdAt };
++}
++
++function pomodoro(durationMinutes: number, createdAt: Date = new Date()): PomodoroRecord {
++  return { durationMinutes, createdAt };
++}
++
++describe('computeDashboardKpis', () => {
++  it('retorna tudo zerado sem registros', () => {
++    const kpis = computeDashboardKpis([], []);
++    expect(kpis).toEqual({
++      totalTratados: 0,
++      taxaConversaoPercent: 0,
++      taxaDesqualificacaoPercent: 0,
++      totalFocusMinutes: 0,
++      pomodoroCycles: 0,
++    });
++  });
++
++  it('conta reunião agendada/realizada e convertido como conversão, sem_fit/dados_invalidos como desqualificação', () => {
++    const kpis = computeDashboardKpis(
++      [
++        treatment('reuniao_agendada'),
++        treatment('reuniao_realizada'),
++        treatment('convertido'),
++        treatment('sem_fit'),
++        treatment('dados_invalidos'),
++        treatment('contato'),
++        treatment('decidido_pela_gestao'),
++      ],
++      [pomodoro(25), pomodoro(25), pomodoro(15)],
++    );
++    expect(kpis.totalTratados).toBe(7);
++    // (3 conversões de 7) → 43%
++    expect(kpis.taxaConversaoPercent).toBe(43);
++    // (2 desqualificações de 7) → 29%
++    expect(kpis.taxaDesqualificacaoPercent).toBe(29);
++    expect(kpis.totalFocusMinutes).toBe(65);
++    expect(kpis.pomodoroCycles).toBe(3);
++  });
++});
++
++describe('buildDailyActivity', () => {
++  it('semeia a janela inteira com zeros mesmo sem nenhum registro', () => {
++    const points = buildDailyActivity([], [], 7);
++    expect(points).toHaveLength(7);
++    expect(points.every((p) => p.tratados === 0 && p.minutosFoco === 0)).toBe(true);
++    // Ordem cronológica crescente, terminando hoje.
++    expect(points[6].date).toBe(
++      new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
++    );
++  });
++
++  it('agrega tratados/reuniões/oportunidades/desqualificados por dia e minutos de foco do Pomodoro', () => {
++    const now = new Date();
++    const points = buildDailyActivity(
++      [
++        treatment('reuniao_agendada', now),
++        treatment('convertido', now),
++        treatment('sem_fit', now),
++        treatment('contato', now),
++      ],
++      [pomodoro(25, now), pomodoro(10, now)],
++      1,
++    );
++    expect(points).toHaveLength(1);
++    expect(points[0]).toMatchObject({
++      tratados: 4,
++      reunioes: 1,
++      oportunidades: 1,
++      desqualificados: 1,
++      minutosFoco: 35,
++    });
++  });
++
++  it('ignora registros fora da janela de dias', () => {
++    const old = new Date(Date.now() - 30 * 86_400_000);
++    const points = buildDailyActivity([treatment('contato', old)], [], 7);
++    expect(points.reduce((acc, p) => acc + p.tratados, 0)).toBe(0);
++  });
++});
++
++describe('buildOutcomeCounts', () => {
++  it('agrupa contagem por outcome', () => {
++    const counts = buildOutcomeCounts([
++      treatment('contato'),
++      treatment('contato'),
++      treatment('reuniao_agendada'),
++    ]);
++    const map = new Map(counts.map((c) => [c.outcome, c.count]));
++    expect(map.get('contato')).toBe(2);
++    expect(map.get('reuniao_agendada')).toBe(1);
++  });
++});
++
++describe('períodos', () => {
++  it('periodStartDate: today = meia-noite de hoje, 7d/30d = janela móvel, all = null', () => {
++    const now = new Date(2026, 10, 15, 15, 30);
++    const today = periodStartDate('today', now);
++    expect(today).toEqual(new Date(2026, 10, 15, 0, 0, 0, 0));
++    expect(periodStartDate('7d', now)?.getTime()).toBe(now.getTime() - 7 * 86_400_000);
++    expect(periodStartDate('30d', now)?.getTime()).toBe(now.getTime() - 30 * 86_400_000);
++    expect(periodStartDate('all', now)).toBeNull();
++  });
++
++  it('periodDayWindow cobre 1/7/30/90 dias', () => {
++    expect(periodDayWindow('today')).toBe(1);
++    expect(periodDayWindow('7d')).toBe(7);
++    expect(periodDayWindow('30d')).toBe(30);
++    expect(periodDayWindow('all')).toBe(90);
++  });
++});
+diff --git a/src/features/mesa-tratamento/__tests__/mesaTratamento.priority.test.ts b/src/features/mesa-tratamento/__tests__/mesaTratamento.priority.test.ts
+new file mode 100644
+index 000000000..d36a2a32b
+--- /dev/null
++++ b/src/features/mesa-tratamento/__tests__/mesaTratamento.priority.test.ts
+@@ -0,0 +1,92 @@
++import type { Lead } from '@prisma/client';
++import { describe, expect, it } from 'vitest';
++import { computeQueuePriorityScore, rankLeadsForQueue } from '../mesaTratamento.priority.js';
++
++/**
++ * Testes da ordenação e do score de prioridade da fila da Mesa de Tratamento — funções puras
++ * que decidem "qual lead o SDR atende agora". A ordem real vem SEMPRE de rankLeadsForQueue
++ * (etapa → dias sem toque → temperatura); computeQueuePriorityScore é só a explicação
++ * pedagógica em pontos (0-100) mostrada na UI.
++ */
++
++type QueueLead = Pick<Lead, 'status' | 'lastInteraction' | 'temperature'>;
++
++function lead(
++  status: string,
++  lastInteraction: Date | null,
++  temperature: string | null = null,
++): QueueLead {
++  return { status, lastInteraction, temperature } as QueueLead;
++}
++
++describe('rankLeadsForQueue', () => {
++  it('etapa mais urgente vem primeiro, independente dos demais fatores', () => {
++    const reuniao = lead('Reuniao_Agendada', new Date()); // acabou de ser tocado
++    const recebidoAntigo = lead('Lead_Recebido', new Date(Date.now() - 300 * 86_400_000));
++    const ranked = rankLeadsForQueue([recebidoAntigo, reuniao]);
++    expect(ranked[0]).toBe(reuniao);
++  });
++
++  it('na mesma etapa, quem está há mais tempo sem toque vem primeiro; nunca tocado = máxima prioridade', () => {
++    const tocadoAgora = lead('Lead_Recebido', new Date());
++    const tocadoHa30d = lead('Lead_Recebido', new Date(Date.now() - 30 * 86_400_000));
++    const nuncaTocado = lead('Lead_Recebido', null);
++    const ranked = rankLeadsForQueue([tocadoAgora, tocadoHa30d, nuncaTocado]);
++    expect(ranked.map((l) => l.lastInteraction)).toEqual([
++      null,
++      tocadoHa30d.lastInteraction,
++      tocadoAgora.lastInteraction,
++    ]);
++  });
++
++  it('desempata por temperatura: Quente antes de Morno antes de Frio', () => {
++    const mesmoToque = new Date(Date.now() - 10 * 86_400_000);
++    const frio = lead('Lead_Recebido', mesmoToque, 'Frio');
++    const morno = lead('Lead_Recebido', mesmoToque, 'Morno');
++    const quente = lead('Lead_Recebido', mesmoToque, 'Quente');
++    const ranked = rankLeadsForQueue([frio, morno, quente]);
++    expect(ranked).toEqual([quente, morno, frio]);
++  });
++
++  it('não muta o array original', () => {
++    const a = lead('Lead_Recebido', new Date());
++    const b = lead('Reuniao_Agendada', new Date());
++    const input = [a, b];
++    rankLeadsForQueue(input);
++    expect(input).toEqual([a, b]);
++  });
++});
++
++describe('computeQueuePriorityScore', () => {
++  it('lead de reunião agendada quente e nunca tocado atinge o teto da régua', () => {
++    const score = computeQueuePriorityScore(lead('Reuniao_Agendada', null, 'Quente'));
++    // 45 (etapa) + 40 (dias sem toque, cap 120d) + 15 (temperatura) = 100
++    expect(score.score).toBe(100);
++    expect(score.breakdown).toHaveLength(3);
++    expect(score.breakdown.map((b) => b.label)).toEqual([
++      'Etapa do funil',
++      'Dias sem toque',
++      'Temperatura',
++    ]);
++  });
++
++  it('dias sem toque têm teto de 120 — lead esquecido há 10 anos não passa de 40 pontos', () => {
++    const antigo = computeQueuePriorityScore(
++      lead('Lead_Recebido', new Date(Date.now() - 3650 * 86_400_000), 'Frio'),
++    );
++    const diasItem = antigo.breakdown.find((b) => b.label === 'Dias sem toque');
++    expect(diasItem?.points).toBe(40);
++    expect(antigo.score).toBe(5 + 40 + 0);
++  });
++
++  it('status desconhecido zera os pontos de etapa mas mantém os demais fatores', () => {
++    const score = computeQueuePriorityScore(lead('Etapa_Inventada', null, 'Morno'));
++    expect(score.score).toBe(0 + 40 + 8);
++    expect(score.breakdown[0].detail).toContain('Etapa Inventada');
++  });
++
++  it('lead recém-tocado e frio tem score baixo — explica visualmente por que está no fim da fila', () => {
++    const score = computeQueuePriorityScore(lead('Lead_Recebido', new Date(), 'Frio'));
++    expect(score.score).toBeLessThan(20);
++  });
++});
+diff --git a/tests/e2e/bitrix-mock/constants.ts b/tests/e2e/bitrix-mock/constants.ts
+new file mode 100644
+index 000000000..a97e7bbab
+--- /dev/null
++++ b/tests/e2e/bitrix-mock/constants.ts
+@@ -0,0 +1,16 @@
++/**
++ * constants.ts — valores compartilhados do portal Bitrix mock. Sem side effects: importado
++ * tanto pelo processo do servidor Express (install.ts) quanto pelo processo do Playwright
++ * (control.ts/specs).
++ */
++
++/** Host fake do "portal Bitrix24" — TEST-NET-3 (RFC 5737): IP literal público o suficiente
++ *  para passar no guard de SSRF de safeFetch/assertSafeExternalUrl (que só bloqueia
++ *  loopback/privado/reservado), mas nunca roteável — a conexão real nunca acontece porque o
++ *  fetch global é interceptado antes (ver install.ts). */
++export const MOCK_BITRIX_HOST = '203.0.113.10';
++export const MOCK_BITRIX_WEBHOOK_PATH = '/bitrix-mock/rest/1/e2e-token/';
++export const MOCK_BITRIX_WEBHOOK_URL = `https://${MOCK_BITRIX_HOST}${MOCK_BITRIX_WEBHOOK_PATH}`;
++
++/** Porta do control plane + endpoint de dados do portal (bind 127.0.0.1 apenas). */
++export const MOCK_BITRIX_PORT = Number(process.env.E2E_BITRIX_MOCK_PORT ?? '4799');
+diff --git a/tests/e2e/bitrix-mock/control.ts b/tests/e2e/bitrix-mock/control.ts
+new file mode 100644
+index 000000000..dd8098354
+--- /dev/null
++++ b/tests/e2e/bitrix-mock/control.ts
+@@ -0,0 +1,97 @@
++/**
++ * control.ts — cliente do control plane do portal Bitrix mock (portal.ts), usado pelos specs
++ * E2E no processo do Playwright para:
++ *   - semear estado (leads/usuários/status do "portal");
++ *   - injetar falhas por método REST (cenários de erro);
++ *   - inspecionar as chamadas REST que o servidor Atlas realmente fez (prova de que
++ *     crm.timeline.comment.add / crm.lead.update chegaram "ao Bitrix").
++ *
++ * Roda em processo separado do servidor Express — a comunicação é HTTP real contra
++ * 127.0.0.1:E2E_BITRIX_MOCK_PORT (mesma porta configurada em playwright.config.ts).
++ */
++
++import { MOCK_BITRIX_PORT, MOCK_BITRIX_WEBHOOK_URL } from './constants';
++
++export { MOCK_BITRIX_WEBHOOK_URL };
++
++const CONTROL_BASE = `http://127.0.0.1:${MOCK_BITRIX_PORT}/__control__`;
++
++export interface MockBitrixUser {
++  ID: string;
++  NAME?: string;
++  LAST_NAME?: string;
++  EMAIL?: string;
++  ACTIVE?: boolean;
++}
++
++export interface MockBitrixState {
++  leads: Array<Record<string, unknown>>;
++  users: MockBitrixUser[];
++  statuses: Array<{ STATUS_ID: string; NAME: string }>;
++  failures: Record<
++    string,
++    { mode: 'api-error' | 'http-400'; error?: string; error_description?: string }
++  >;
++}
++
++export interface RecordedBitrixCall {
++  seq: number;
++  method: string;
++  params: Record<string, unknown>;
++  at: string;
++}
++
++async function control<T>(path: string, init?: RequestInit): Promise<T> {
++  const res = await fetch(`${CONTROL_BASE}${path}`, init);
++  if (!res.ok) {
++    throw new Error(`bitrix-mock control ${path} → HTTP ${res.status}: ${await res.text()}`);
++  }
++  return (await res.json()) as T;
++}
++
++/** Zera leads/users/falhas e o log de chamadas. Chamar no beforeEach do spec. */
++export async function resetBitrixMock(): Promise<void> {
++  await control('/reset', { method: 'POST' });
++}
++
++/** Substitui o estado do portal (campos omitidos mantêm o valor atual; `failures`, quando
++ *  enviado, substitui o mapa inteiro). */
++export async function setBitrixMockState(state: Partial<MockBitrixState>): Promise<void> {
++  await control('/state', {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    body: JSON.stringify(state),
++  });
++}
++
++/** Chamadas REST recebidas pelo portal, opcionalmente filtradas por método
++ *  (ex.: 'crm.timeline.comment.add'). */
++export async function getBitrixMockRequests(method?: string): Promise<RecordedBitrixCall[]> {
++  const query = method ? `?method=${encodeURIComponent(method)}` : '';
++  const body = await control<{ requests: RecordedBitrixCall[] }>(`/requests${query}`);
++  return body.requests;
++}
++
++/** Fixture mínima de lead "cru" do Bitrix (formato crm.lead.get). `over` mescla por cima. */
++export function mockBitrixLead(over: Record<string, unknown> = {}): Record<string, unknown> {
++  return {
++    ID: '9001',
++    TITLE: 'Transportadora Horizonte Ltda',
++    NAME: 'Marina',
++    LAST_NAME: 'Rocha',
++    COMPANY_TITLE: 'Transportadora Horizonte Ltda',
++    PHONE: [{ VALUE: '+5511999887766', VALUE_TYPE: 'WORK' }],
++    EMAIL: [{ VALUE: 'marina@horizonte.example.com', VALUE_TYPE: 'WORK' }],
++    STATUS_ID: 'NEW',
++    SOURCE_ID: 'WEB',
++    DATE_CREATE: new Date().toISOString(),
++    ASSIGNED_BY_ID: '101',
++    COMMENTS: 'Lead de teste do portal mock',
++    ...over,
++  };
++}
++
++/** O spec persiste MOCK_BITRIX_WEBHOOK_URL numa BitrixConnection via Prisma (helpers.ts já
++ *  roda com bypassRls). NÃO passa por connectBitrix de propósito: aquele fluxo testa a URL
++ *  contra o Bitrix de verdade, impossível aqui — a persistência da conexão em si é o que todo
++ *  o restante do produto consome. */
+diff --git a/tests/e2e/bitrix-mock/install.ts b/tests/e2e/bitrix-mock/install.ts
+new file mode 100644
+index 000000000..4fda66772
+--- /dev/null
++++ b/tests/e2e/bitrix-mock/install.ts
+@@ -0,0 +1,72 @@
++/**
++ * install.ts — costura de teste que permite à suíte E2E exercitar a jornada REAL da Mesa de
++ * Tratamento contra um portal Bitrix24 falso (ver portal.ts), sem mockar nenhum módulo do
++ * produto.
++ *
++ * Como funciona:
++ * 1. Sobe o portal mock em 127.0.0.1:E2E_BITRIX_MOCK_PORT (default 4799) neste processo.
++ * 2. Substitui `globalThis.fetch` por um wrapper que reescreve chamadas destinadas a
++ *    `https://203.0.113.10/...` (TEST-NET-3, RFC 5737 — "público" o suficiente para passar no
++ *    guard de SSRF de safeFetch, mas nunca roteável) para o mock local. Todo o resto do
++ *    tráfego é delegado ao fetch original.
++ *
++ * POR QUE ISTO É SEGURO COMO COSTURA OFICIAL: `safeFetch`
++ * (src/shared/security/urlGuard.ts) já tem um branch explícito de teste — quando detecta que
++ * `globalThis.fetch` é um mock (`_isMockFunction`/`.mock`/`mockRestore`/`getMockName`), ele
++ * delega a chamada ao fetch global em vez do caminho undici com IP pinning. O wrapper abaixo
++ * se apresenta com essas mesmas marcas, então TODO safeFetch do processo passa por ele — e o
++ * wrapper só desvia o host do mock; qualquer outro destino segue para o fetch real.
++ *
++ * Efeito colateral assumido e delimitado: com E2E_BITRIX_MOCK=1, o pinning de DNS do
++ * safeFetch fica desligado para TODO o processo de teste (o branch de mock não pina IP).
++ * Isso só afeta o servidor Express efêmero do Playwright — nunca produção, onde a variável
++ * não existe e este módulo é no-op.
++ *
++ * Ativado SOMENTE quando E2E_BITRIX_MOCK=1 (setado em playwright.config.ts → webServer.env).
++ * Sem a variável, `maybeInstallBitrixMock()` é no-op e o servidor se comporta exatamente como
++ * `npm run start:e2e` sempre se comportou.
++ */
++import { MOCK_BITRIX_HOST, MOCK_BITRIX_PORT, MOCK_BITRIX_WEBHOOK_URL } from './constants';
++import { startBitrixMockPortal } from './portal';
++
++export { MOCK_BITRIX_WEBHOOK_URL };
++
++export function maybeInstallBitrixMock(): void {
++  if (process.env.E2E_BITRIX_MOCK !== '1') return;
++
++  const port = MOCK_BITRIX_PORT;
++  startBitrixMockPortal(port);
++
++  const originalFetch = globalThis.fetch.bind(globalThis);
++  const wrapped = (async (input: unknown, init?: unknown) => {
++    const href =
++      typeof input === 'string'
++        ? input
++        : input instanceof URL
++          ? input.href
++          : ((input as { url?: string } | null | undefined)?.url ?? '');
++    try {
++      const url = new URL(href);
++      if (url.hostname === MOCK_BITRIX_HOST) {
++        return originalFetch(
++          `http://127.0.0.1:${port}${url.pathname}${url.search}`,
++          init as RequestInit | undefined,
++        );
++      }
++    } catch {
++      // href não-URL: cai no passthrough abaixo.
++    }
++    return originalFetch(input as Parameters<typeof fetch>[0], init as RequestInit | undefined);
++  }) as typeof fetch;
++
++  // Marcas que isGlobalFetchMocked (urlGuard.ts) procura — sem elas o safeFetch seguiria o
++  // caminho undici e tentaria TLS de verdade contra o IP fake.
++  Object.assign(wrapped, {
++    _isMockFunction: true,
++    mock: { calls: [] as unknown[] },
++  });
++
++  globalThis.fetch = wrapped;
++}
++
++maybeInstallBitrixMock();
+diff --git a/tests/e2e/bitrix-mock/portal.ts b/tests/e2e/bitrix-mock/portal.ts
+new file mode 100644
+index 000000000..0889718a2
+--- /dev/null
++++ b/tests/e2e/bitrix-mock/portal.ts
+@@ -0,0 +1,288 @@
++/**
++ * portal.ts — portal Bitrix24 falso para a suíte E2E da Mesa de Tratamento.
++ *
++ * Roda DENTRO do processo do servidor Express de teste (ver install.ts /
++ * e2e-server.ts): o fetch stub reescreve as chamadas `safeFetch` destinadas ao
++ * webhook "https://203.0.113.10/..." para `http://127.0.0.1:<porta>/...`, e este
++ * servidor HTTP responde com a semântica REST do Bitrix24 (`POST /<path>/<method>.json`
++ * → `{ result: ... }` ou `{ error, error_description }`).
++ *
++ * Não é um mock de módulo: todo o caminho real continua exercido — Express →
++ * mesaTratamento.routes.ts → bitrix.service.ts → client.ts (callBitrix com retry,
++ * circuit breaker, pacing) → safeFetch → HTTP real → este servidor. O que é
++ * substituído é apenas o SaaS Bitrix24 em si (que exige portal+token reais).
++ *
++ * O teste controla o estado e inspeciona as chamadas recebidas via endpoints
++ * `/__control__/*` (ver control.ts, usado pelo spec no processo do Playwright).
++ */
++import { createServer, type Server } from 'node:http';
++
++export interface MockBitrixUser {
++  ID: string;
++  NAME?: string;
++  LAST_NAME?: string;
++  EMAIL?: string;
++  ACTIVE?: boolean;
++}
++
++export interface MockBitrixFailure {
++  /** 'api-error' → HTTP 200 com `{error, error_description}` (erro definitivo do Bitrix,
++   *  sem retry — mesmo contrato de um filtro/campo inválido). 'http-400' → HTTP 400
++   *  (também definitivo). NÃO usar HTTP 5xx/429 aqui: callBitrix retentaria com backoff
++   *  real de segundos e derrubaria o timeout do teste. */
++  mode: 'api-error' | 'http-400';
++  error?: string;
++  error_description?: string;
++}
++
++export interface MockBitrixState {
++  /** Registros crus no formato de crm.lead.list/crm.lead.get (ID, TITLE, STATUS_ID...). */
++  leads: Array<Record<string, unknown>>;
++  users: MockBitrixUser[];
++  statuses: Array<{ STATUS_ID: string; NAME: string }>;
++  /** Falhas injetadas por método REST exato (ex.: 'crm.lead.update'). */
++  failures: Record<string, MockBitrixFailure>;
++}
++
++export interface RecordedBitrixCall {
++  seq: number;
++  method: string;
++  params: Record<string, unknown>;
++  at: string;
++}
++
++const PAGE_SIZE = 50;
++
++function defaultState(): MockBitrixState {
++  return {
++    leads: [],
++    users: [],
++    statuses: [
++      { STATUS_ID: 'NEW', NAME: 'Novo' },
++      { STATUS_ID: 'IN_PROCESS', NAME: 'Em andamento' },
++      { STATUS_ID: 'CONVERTED', NAME: 'Convertido' },
++    ],
++    failures: {},
++  };
++}
++
++function json(res: import('node:http').ServerResponse, status: number, body: unknown): void {
++  const payload = JSON.stringify(body);
++  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
++  res.end(payload);
++}
++
++function readBody(req: import('node:http').IncomingMessage): Promise<string> {
++  return new Promise((resolve, reject) => {
++    const chunks: Buffer[] = [];
++    req.on('data', (c) => chunks.push(c as Buffer));
++    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
++    req.on('error', reject);
++  });
++}
++
++/**
++ * Sobe o portal mock. Retorna o http.Server (o chamador decide o lifecycle — no nosso caso
++ * ele vive junto do processo do servidor Express de teste).
++ */
++export function startBitrixMockPortal(port: number): Server {
++  let state = defaultState();
++  const requests: RecordedBitrixCall[] = [];
++  let seq = 0;
++  let nextLeadId = 1;
++  let nextCommentId = 1;
++
++  function record(method: string, params: Record<string, unknown>): void {
++    seq += 1;
++    requests.push({ seq, method, params, at: new Date().toISOString() });
++    // Teto simples — a suíte faz dezenas de chamadas, nunca milhares.
++    if (requests.length > 1000) requests.splice(0, requests.length - 1000);
++  }
++
++  function applyListFilter(leads: Array<Record<string, unknown>>, filter: unknown): unknown[] {
++    if (!filter || typeof filter !== 'object') return leads;
++    return leads.filter((lead) => {
++      for (const [key, expected] of Object.entries(filter as Record<string, unknown>)) {
++        if (key === '%TITLE') {
++          const needle = String(expected).toLowerCase();
++          if (!String(lead.TITLE ?? '').toLowerCase().includes(needle)) return false;
++          continue;
++        }
++        // Demais filtros do Bitrix são igualdade exata no campo (STATUS_ID, ASSIGNED_BY_ID,
++        // campos UF_CRM_* etc.) — suficiente para os fixtures dos specs.
++        if (String(lead[key] ?? '') !== String(expected)) return false;
++      }
++      return true;
++    });
++  }
++
++  function handleMethod(method: string, params: Record<string, unknown>): unknown {
++    switch (method) {
++      case 'profile':
++        // testWebhook (connectBitrix/testBitrixConnection) faz GET profile.json e só exige
++        // ausência de `error` no corpo.
++        return { result: { ID: 1, NAME: 'Portal Mock E2E' } };
++
++      case 'crm.status.list':
++        return { result: state.statuses };
++
++      case 'crm.lead.fields':
++      case 'crm.deal.fields':
++      case 'crm.contact.fields':
++      case 'crm.company.fields':
++        // Sem campos UF_CRM_* configurados — resolveEnumMaps/buildOutboundCustomFields lidam
++        // com maps vazios (enums simplesmente não são enviados).
++        return { result: {} };
++
++      case 'user.get':
++        return {
++          result: state.users
++            .filter((u) => u.ACTIVE !== false)
++            .map((u) => ({ ...u })),
++        };
++
++      case 'crm.lead.list': {
++        const filter = params.filter;
++        const filtered = applyListFilter(state.leads, filter);
++        const start = Number(params.start) || 0;
++        const page = filtered.slice(start, start + PAGE_SIZE);
++        const body: Record<string, unknown> = { result: page, total: filtered.length };
++        if (start + PAGE_SIZE < filtered.length) body.next = start + PAGE_SIZE;
++        return body;
++      }
++
++      case 'crm.lead.get': {
++        const id = String((params as { id?: unknown }).id ?? '');
++        const lead = state.leads.find((l) => String(l.ID) === id);
++        if (!lead) {
++          return { error: 'ERROR_NOT_FOUND', error_description: `Lead #${id} não encontrado` };
++        }
++        return { result: lead };
++      }
++
++      case 'crm.lead.add': {
++        const fields = (params.fields ?? {}) as Record<string, unknown>;
++        const id = `mock-lead-${nextLeadId++}`;
++        const lead = { ...fields, ID: id };
++        state.leads.push(lead);
++        return { result: id };
++      }
++
++      case 'crm.lead.update': {
++        const id = String((params as { id?: unknown }).id ?? '');
++        const fields = (params.fields ?? {}) as Record<string, unknown>;
++        const lead = state.leads.find((l) => String(l.ID) === id);
++        if (!lead) {
++          return { error: 'ERROR_NOT_FOUND', error_description: `Lead #${id} não encontrado` };
++        }
++        // Merge real: uma leitura posterior (crm.lead.get/list) reflete a escrita — mesma
++        // semântica do Bitrix, o que permite à suíte provar que o STATUS_ID/ASSIGNED_BY_ID
++        // pedido pelo Atlas foi de fato persistido "no portal".
++        Object.assign(lead, fields);
++        return { result: true };
++      }
++
++      case 'crm.timeline.comment.add':
++        // O comentário fica registrado no log de requests (/__control__/requests) — suficiente
++        // para a asserção "o Atlas comentou na timeline do lead X".
++        return { result: nextCommentId++ };
++
++      case 'crm.duplicate.findbycomm':
++        return { result: { LEAD: [] } };
++
++      case 'crm.activity.add':
++        return { result: 1 };
++
++      default:
++        // Método não implementado falha de forma explícita (erro definitivo → sem retry),
++        // igual a um webhook Bitrix real sem o método/escopo correspondente.
++        return {
++          error: 'ERROR_METHOD_NOT_FOUND',
++          error_description: `Método ${method} não implementado no portal mock E2E`,
++        };
++    }
++  }
++
++  const server = createServer(async (req, res) => {
++    try {
++      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
++      const pathname = url.pathname;
++
++      // ── Control plane (só acessível de dentro da máquina de teste) ──────────
++      if (pathname.startsWith('/__control__/')) {
++        if (req.method === 'GET' && pathname === '/__control__/health') {
++          return json(res, 200, { ok: true });
++        }
++        if (req.method === 'GET' && pathname === '/__control__/requests') {
++          const method = url.searchParams.get('method');
++          const list = method ? requests.filter((r) => r.method === method) : requests;
++          return json(res, 200, { requests: list });
++        }
++        if (req.method === 'GET' && pathname === '/__control__/state') {
++          return json(res, 200, state);
++        }
++        if (req.method === 'POST' && pathname === '/__control__/reset') {
++          state = defaultState();
++          requests.length = 0;
++          seq = 0;
++          return json(res, 200, { ok: true });
++        }
++        if (req.method === 'POST' && pathname === '/__control__/state') {
++          const body = JSON.parse((await readBody(req)) || '{}') as Partial<MockBitrixState>;
++          state = {
++            leads: body.leads ?? state.leads,
++            users: body.users ?? state.users,
++            statuses: body.statuses ?? state.statuses,
++            // `failures` é substituído por inteiro quando enviado — evita resíduo de um
++            // cenário de erro anterior vazando para o próximo teste.
++            failures: body.failures !== undefined ? body.failures : state.failures,
++          };
++          return json(res, 200, { ok: true });
++        }
++        return json(res, 404, { error: 'unknown control endpoint' });
++      }
++
++      // ── Plano de dados: qualquer POST /<qualquer-coisa>/<metodo>.json ────────
++      if (req.method === 'POST' || req.method === 'GET') {
++        const file = pathname.split('/').pop() ?? '';
++        const method = file.endsWith('.json') ? file.slice(0, -'.json'.length) : file;
++        let params: Record<string, unknown> = {};
++        if (req.method === 'POST') {
++          const raw = await readBody(req);
++          if (raw.trim()) {
++            try {
++              params = JSON.parse(raw) as Record<string, unknown>;
++            } catch {
++              return json(res, 400, { error: 'BAD_JSON', error_description: 'body inválido' });
++            }
++          }
++        }
++
++        const failure = state.failures[method];
++        if (failure) {
++          record(method, params);
++          if (failure.mode === 'http-400') {
++            return json(res, 400, {
++              error: failure.error ?? 'ACCESS_DENIED',
++              error_description: failure.error_description ?? 'Falha injetada pelo mock E2E',
++            });
++          }
++          return json(res, 200, {
++            error: failure.error ?? 'ACCESS_DENIED',
++            error_description: failure.error_description ?? 'Falha injetada pelo mock E2E',
++          });
++        }
++
++        record(method, params);
++        return json(res, 200, handleMethod(method, params));
++      }
++
++      return json(res, 404, { error: 'not found' });
++    } catch (err) {
++      json(res, 500, { error: 'MOCK_INTERNAL', error_description: String(err) });
++    }
++  });
++
++  server.listen(port, '127.0.0.1');
++  return server;
++}
+diff --git a/tests/e2e/e2e-server.ts b/tests/e2e/e2e-server.ts
+new file mode 100644
+index 000000000..594f23183
+--- /dev/null
++++ b/tests/e2e/e2e-server.ts
+@@ -0,0 +1,10 @@
++/**
++ * e2e-server.ts — entry point do servidor Express para a suíte Playwright.
++ *
++ * Idêntico a `npm run start:e2e` (tsx server.ts com .env.test), exceto que instala ANTES o
++ * stub de fetch do portal Bitrix mock (install.ts) — no-op a menos que E2E_BITRIX_MOCK=1.
++ * O webServer do playwright.config.ts aponta para este arquivo; `start:e2e` continua
++ * existindo para quem quiser o servidor sem o mock.
++ */
++import './bitrix-mock/install';
++import '../../server';
+diff --git a/tests/e2e/mesa-tratamento-jornada.spec.ts b/tests/e2e/mesa-tratamento-jornada.spec.ts
+new file mode 100644
+index 000000000..c1a550f10
+--- /dev/null
++++ b/tests/e2e/mesa-tratamento-jornada.spec.ts
+@@ -0,0 +1,337 @@
++import { expect, test } from '@playwright/test';
++import { prisma } from '../../src/lib/prisma';
++import { requestContext } from '../../src/lib/async-context';
++import {
++  getBitrixMockRequests,
++  mockBitrixLead,
++  MOCK_BITRIX_WEBHOOK_URL,
++  resetBitrixMock,
++  setBitrixMockState,
++} from './bitrix-mock/control';
++import { setUserRole, signUp, uniqueTestEmail } from './helpers';
++
++/**
++ * Jornada E2E completa da Mesa de Tratamento SDR contra um portal Bitrix24 FALSO real
++ * (tests/e2e/bitrix-mock/): o servidor Express de teste sobe com um stub de fetch que
++ * desvia as chamadas safeFetch do webhook mock para um portal HTTP local — todo o resto do
++ * caminho é o código de produção (rotas → bitrix.service → callBitrix → safeFetch → HTTP).
++ *
++ * O que este spec prova que o spec mesa-tratamento.spec.ts não cobria:
++ *  - importação automática Bitrix → Atlas na montagem da fila (crm.lead.list/get/status/fields/user);
++ *  - registro de resultado com escrita de volta ao Bitrix (crm.timeline.comment.add +
++ *    crm.lead.update) e persistência local (MesaTratamentoTreatment);
++ *  - painel de gestão: reatribuir (ASSIGNED_BY_ID), comentar na timeline, decidir;
++ *  - escopo SDR "só meus leads" (filtro ASSIGNED_BY_ID + owner = User.id);
++ *  - caminhos de erro: falha do Bitrix não grava nada local (sem divergência Atlas×Bitrix).
++ *
++ * Pré-requisito de ambiente: o webServer do playwright.config.ts precisa ter subido o
++ * e2e-server.ts COM E2E_BITRIX_MOCK=1 (é o default do config). Se um servidor já estiver
++ * rodando na PORTA sem o stub (reuseExistingServer local), os testes desta suíte falham —
++ * derrube o processo e rode de novo.
++ */
++
++const ADMIN_BITRIX_USER = { ID: '101', NAME: 'Ana', LAST_NAME: 'Admin', EMAIL: '', ACTIVE: true };
++const SECOND_BITRIX_USER = {
++  ID: '102',
++  NAME: 'Bruno',
++  LAST_NAME: 'Vendedor',
++  EMAIL: 'bruno.vendedor@birthhub360.com.br',
++  ACTIVE: true,
++};
++
++async function organizationIdOf(email: string): Promise<string> {
++  requestContext.enterWith({ bypassRls: true });
++  const user = await prisma.user.findUnique({
++    where: { email },
++    select: { organizationId: true, id: true },
++  });
++  if (!user?.organizationId) throw new Error(`usuário ${email} sem organizationId`);
++  return user.organizationId;
++}
++
++/** Persiste a BitrixConnection do tenant apontando para o portal mock (webhookUrl cifrada
++ *  transparentemente pela extensão Prisma, igual a uma conexão real). */
++async function seedConnection(organizationId: string): Promise<void> {
++  requestContext.enterWith({ bypassRls: true });
++  await prisma.bitrixConnection.create({
++    data: { organizationId, webhookUrl: MOCK_BITRIX_WEBHOOK_URL, label: 'Bitrix Mock E2E' },
++  });
++}
++
++test.describe('Mesa de Tratamento — jornada completa com Bitrix mock', () => {
++  test.beforeEach(async () => {
++    await resetBitrixMock();
++  });
++
++  test('ADMIN: fila importa leads do Bitrix, registra resultado com escrita de volta e usa o painel de gestão', async ({
++    page,
++  }) => {
++    const email = uniqueTestEmail('mesa-e2e-admin');
++    await signUp(page, { email });
++    const organizationId = await organizationIdOf(email);
++
++    await setBitrixMockState({
++      leads: [
++        mockBitrixLead({ ID: '9001', TITLE: 'Transportadora Horizonte Ltda' }),
++        mockBitrixLead({ ID: '9002', TITLE: 'Log Express Cargo', ASSIGNED_BY_ID: '102' }),
++      ],
++      users: [ADMIN_BITRIX_USER, SECOND_BITRIX_USER],
++    });
++    await seedConnection(organizationId);
++
++    // A fila dispara a importação automática: crm.status.list + crm.lead.list +
++    // crm.lead.fields + user.get + crm.lead.get por lead ainda não importado.
++    const queueResponsePromise = page.waitForResponse(
++      (res) => res.url().includes('/api/mesa-tratamento/queue') && res.request().method() === 'GET',
++    );
++    await page.goto('/app/mesa-tratamento');
++    const queueResponse = await queueResponsePromise;
++    expect(queueResponse.status()).toBe(200);
++    const queueBody = await queueResponse.json();
++    expect(queueBody.data.connectionId).toBeTruthy();
++    expect(queueBody.data.queue).toHaveLength(2);
++    const currentLeadId = queueBody.data.current.id as string;
++    expect(queueBody.data.current.title).toBeTruthy();
++
++    // O lead "atual" é escolhido por score de prioridade — descobre o bitrixLeadId real dele
++    // no Atlas para amarrar as asserções do portal mock ao registro certo.
++    requestContext.enterWith({ bypassRls: true });
++    const currentAtlasLead = await prisma.lead.findUnique({
++      where: { id: currentLeadId },
++      select: { bitrixLeadId: true },
++    });
++    const currentBitrixId = currentAtlasLead?.bitrixLeadId;
++    expect(currentBitrixId).toBeTruthy();
++
++    // Prova de que a importação Bitrix→Atlas aconteceu de verdade no portal mock.
++    const getCalls = await getBitrixMockRequests('crm.lead.get');
++    expect(getCalls.map((c) => String((c.params as { id?: string }).id)).sort()).toEqual([
++      '9001',
++      '9002',
++    ]);
++
++    // O lead atual aparece no card com dados vindos do Bitrix (via importação).
++    await expect(page.getByText('Registrar atendimento')).toBeVisible({ timeout: 15_000 });
++
++    // ── Registrar resultado (jornada feliz do SDR) ──────────────────────────
++    await page.locator('#mesa-outcome').selectOption('reuniao_agendada');
++    await page.locator('#mesa-note').fill('Falei com a Marina; pediu proposta até sexta.');
++    const registerResponsePromise = page.waitForResponse(
++      (res) =>
++        res.url().includes('/api/mesa-tratamento/lead/') &&
++        res.url().endsWith('/register') &&
++        res.request().method() === 'POST',
++    );
++    await page.getByRole('button', { name: 'Registrar no Bitrix e liberar próximo' }).click();
++    const registerResponse = await registerResponsePromise;
++    expect(registerResponse.status()).toBe(200);
++    expect((await registerResponse.json()).data.registered).toBe(true);
++
++    // Escrita de volta ao Bitrix: comentário na timeline + update do lead — prova no log
++    // do portal mock, não só no banco.
++    const comments = await getBitrixMockRequests('crm.timeline.comment.add');
++    const registerComment = comments.find(
++      (c) =>
++        (c.params.fields as Record<string, unknown>)?.ENTITY_ID === currentBitrixId &&
++        String((c.params.fields as Record<string, unknown>)?.COMMENT ?? '').includes(
++          'Mesa de Tratamento SDR',
++        ),
++    );
++    expect(registerComment, 'comentário de resultado deve chegar ao Bitrix').toBeTruthy();
++    expect(
++      String((registerComment!.params.fields as Record<string, unknown>).COMMENT),
++    ).toContain('reuniao_agendada');
++
++    const updates = await getBitrixMockRequests('crm.lead.update');
++    expect(updates.some((c) => String(c.params.id) === currentBitrixId)).toBe(true);
++
++    // Persistência local: histórico do desfecho (alimenta o dashboard).
++    const treatment = await prisma.mesaTratamentoTreatment.findFirst({
++      where: { organizationId, leadId: currentLeadId, outcome: 'reuniao_agendada' },
++    });
++    expect(treatment, 'MesaTratamentoTreatment deve ter sido gravado').toBeTruthy();
++
++    // Dashboard reflete o atendimento — mesmo sem Bitrix, a métrica vem do Prisma.
++    await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
++    const dashResponse = await page.waitForResponse(
++      (res) =>
++        res.url().includes('/api/mesa-tratamento/dashboard') && res.request().method() === 'GET',
++    );
++    expect((await dashResponse.json()).data.kpis.totalTratados).toBe(1);
++    await page.getByRole('button', { name: 'Fila', exact: true }).click();
++
++    // ── Painel de gestão (ADMIN) ────────────────────────────────────────────
++    await expect(page.getByText('Painel de gestão')).toBeVisible();
++
++    // Reatribuir: escolhe o usuário 102 do mock e confirma — o backend deve mandar
++    // ASSIGNED_BY_ID=102 ao Bitrix (crm.lead.update) e comentar a reatribuição.
++    await page.locator('#mgmt-reassign').selectOption('102');
++    const reassignResponsePromise = page.waitForResponse(
++      (res) => res.url().includes('/reassign') && res.request().method() === 'POST',
++    );
++    await page.getByRole('button', { name: 'Reatribuir responsável' }).click();
++    const reassignResponse = await reassignResponsePromise;
++    expect(reassignResponse.status()).toBe(200);
++    const reassignUpdates = (await getBitrixMockRequests('crm.lead.update')).filter(
++      (c) => (c.params.fields as Record<string, unknown>)?.ASSIGNED_BY_ID === '102',
++    );
++    expect(reassignUpdates.length, 'crm.lead.update com ASSIGNED_BY_ID=102 esperado').toBeGreaterThan(0);
++
++    // Comentar na timeline sem registrar resultado.
++    await page.locator('#mgmt-comment').fill('Acompanhar de perto — cliente estratégico.');
++    const commentResponsePromise = page.waitForResponse(
++      (res) => res.url().includes('/comment') && res.request().method() === 'POST',
++    );
++    await page.getByRole('button', { name: 'Comentar', exact: true }).click();
++    expect((await commentResponsePromise).status()).toBe(200);
++    const mgmtComments = await getBitrixMockRequests('crm.timeline.comment.add');
++    expect(
++      mgmtComments.some((c) =>
++        String((c.params.fields as Record<string, unknown>)?.COMMENT ?? '').includes(
++          'Acompanhar de perto',
++        ),
++      ),
++    ).toBe(true);
++
++    // Marcar como decidido pela gestão → histórico local com outcome próprio.
++    await page.locator('#mgmt-decide').fill('Revisei com a liderança.');
++    const decideResponsePromise = page.waitForResponse(
++      (res) => res.url().includes('/decide') && res.request().method() === 'POST',
++    );
++    await page.getByRole('button', { name: 'Marcar como decidido' }).click();
++    expect((await decideResponsePromise).status()).toBe(200);
++    const decided = await prisma.mesaTratamentoTreatment.findFirst({
++      where: { organizationId, leadId: currentLeadId, outcome: 'decidido_pela_gestao' },
++    });
++    expect(decided, 'decisão da gestão deve gerar MesaTratamentoTreatment').toBeTruthy();
++  });
++
++  test('SDR: fila restrita aos leads atribuídos a ele no Bitrix e registro permitido no próprio lead', async ({
++    page,
++  }) => {
++    const email = uniqueTestEmail('mesa-e2e-sdr');
++    await signUp(page, { email });
++    await setUserRole(email, 'SDR');
++    // Sessão cacheada no client — reload para o novo papel valer (mesmo padrão do spec RBAC).
++    await page.reload();
++
++    const organizationId = await organizationIdOf(email);
++    await setBitrixMockState({
++      leads: [
++        mockBitrixLead({
++          ID: '9101',
++          TITLE: 'Lead atribuído ao SDR',
++          ASSIGNED_BY_ID: '201',
++        }),
++        mockBitrixLead({
++          ID: '9102',
++          TITLE: 'Lead de outro vendedor',
++          ASSIGNED_BY_ID: '202',
++        }),
++      ],
++      users: [
++        { ID: '201', NAME: 'Carla', LAST_NAME: 'SDR', EMAIL: email, ACTIVE: true },
++        { ID: '202', NAME: 'Diego', LAST_NAME: 'Outro', EMAIL: 'diego@x.com', ACTIVE: true },
++      ],
++    });
++    await seedConnection(organizationId);
++
++    const queueResponsePromise = page.waitForResponse(
++      (res) => res.url().includes('/api/mesa-tratamento/queue') && res.request().method() === 'GET',
++    );
++    await page.goto('/app/mesa-tratamento');
++    const queueBody = await (await queueResponsePromise).json();
++
++    // Escopo "só meus leads": só o lead com ASSIGNED_BY_ID=201 (e-mail = usuário logado) entra.
++    expect(queueBody.data.queue).toHaveLength(1);
++    expect(queueBody.data.queue[0].title).toContain('Lead atribuído ao SDR');
++    expect(queueBody.data.queue[0].title).not.toContain('Lead de outro vendedor');
++    // Painel de gestão NÃO aparece para SDR.
++    await expect(page.getByText('Painel de gestão')).toHaveCount(0);
++
++    const sdrLeadId = queueBody.data.current.id as string;
++
++    // Registro no próprio lead passa pela checagem de posse (lead.owner === userId).
++    const registerResponse = await page.request.post(
++      `/api/mesa-tratamento/lead/${sdrLeadId}/register`,
++      { data: { outcome: 'contato', note: 'SDR registrou contato com o lead dele.' } },
++    );
++    expect(registerResponse.status()).toBe(200);
++
++    // E um lead de OUTRO vendedor não pode ser registrado nem por ID direto — mas aqui o
++    // lead 9102 nem foi importado (não existe no Atlas), então o 404 já prova o isolamento.
++    requestContext.enterWith({ bypassRls: true });
++    const foreignLead = await prisma.lead.findFirst({
++      where: { organizationId, bitrixLeadId: '9102' },
++      select: { id: true },
++    });
++    expect(foreignLead, 'lead de outro vendedor não deve nem ser importado').toBeNull();
++  });
++
++  test('erros: falha do Bitrix no register não grava nada local; reassign com usuário inexistente → 400', async ({
++    page,
++  }) => {
++    const email = uniqueTestEmail('mesa-e2e-errors');
++    await signUp(page, { email });
++    const organizationId = await organizationIdOf(email);
++
++    await setBitrixMockState({
++      leads: [mockBitrixLead({ ID: '9201', TITLE: 'Lead para teste de erro' })],
++      users: [ADMIN_BITRIX_USER, SECOND_BITRIX_USER],
++    });
++    await seedConnection(organizationId);
++
++    // Importa o lead via fluxo real da fila (prova a jornada até aqui).
++    const queueResponsePromise = page.waitForResponse(
++      (res) => res.url().includes('/api/mesa-tratamento/queue') && res.request().method() === 'GET',
++    );
++    await page.goto('/app/mesa-tratamento');
++    const queueBody = await (await queueResponsePromise).json();
++    const leadId = queueBody.data.current.id as string;
++
++    requestContext.enterWith({ bypassRls: true });
++    const treatmentsBefore = await prisma.mesaTratamentoTreatment.count({
++      where: { organizationId, leadId },
++    });
++
++    // Injeta falha definitiva do Bitrix no crm.lead.update — o comentário na timeline passa,
++    // mas a atualização da etapa falha → register deve propagar erro e NÃO gravar nada local.
++    await setBitrixMockState({
++      failures: {
++        'crm.lead.update': {
++          mode: 'api-error',
++          error: 'ACCESS_DENIED',
++          error_description: 'Sem permissão para editar leads (injetado pelo mock)',
++        },
++      },
++    });
++
++    const failedRegister = await page.request.post(
++      `/api/mesa-tratamento/lead/${leadId}/register`,
++      { data: { outcome: 'contato', note: 'Vai falhar no Bitrix de propósito.' } },
++    );
++    expect(failedRegister.status()).toBeGreaterThanOrEqual(400);
++    expect(failedRegister.status()).toBeLessThan(500);
++
++    // Nada foi gravado: sem tratamento, lead continua com status aberto e sem lastInteraction
++    // do atendimento (a escrita local só acontece depois das duas escritas no Bitrix).
++    const treatmentsAfter = await prisma.mesaTratamentoTreatment.count({
++      where: { organizationId, leadId },
++    });
++    expect(treatmentsAfter).toBe(treatmentsBefore);
++    const leadAfter = await prisma.lead.findUnique({
++      where: { id: leadId },
++      select: { status: true, lastInteraction: true, bitrixSyncStatus: true },
++    });
++    expect(leadAfter?.status).toBe('Lead_Recebido');
++    expect(leadAfter?.bitrixSyncStatus).toBe('failed');
++
++    // Reassign com bitrixUserId que não existe no portal → 400 antes de qualquer escrita.
++    await setBitrixMockState({ failures: {} });
++    const badReassign = await page.request.post(
++      `/api/mesa-tratamento/lead/${leadId}/reassign`,
++      { data: { bitrixUserId: '999-inexistente' } },
++    );
++    expect(badReassign.status()).toBe(400);
++  });
++});
