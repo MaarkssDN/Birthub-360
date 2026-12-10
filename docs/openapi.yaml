@@ -5156,16 +5156,10 @@ paths:
     post:
       tags: [Agent]
       summary: Roda o agente de aprendizado contínuo, refletindo sobre ações recentes do usuário
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [userId, organizationId]
-              properties:
-                userId: { type: string }
-                organizationId: { type: string }
+      description: >-
+        Sem corpo: `userId` e `organizationId` vêm SEMPRE da sessão autenticada, nunca do cliente
+        (aceitar o tenant do body vazaria o AuditLog entre organizações). A reflexão nova fica
+        pendente (`pendingApproval: true`) até aprovação em `/agent/swarm/learn/approve`.
       responses:
         '200':
           description: Diretrizes aprendidas
@@ -5176,6 +5170,7 @@ paths:
                 properties:
                   success: { type: boolean }
                   learnedGuidelines: { type: string }
+                  pendingApproval: { type: boolean }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -13931,16 +13926,35 @@ paths:
         envia webhooks de saída). Autenticidade por segredo por conexão
         (`auth.application_token`) comparado em tempo constante — a URL completa, incluindo o id
         da conexão, é a credencial.
+      parameters:
+        - name: x-bitrix-timestamp
+          in: header
+          required: false
+          description: >-
+            Timestamp anti-replay. O servidor também aceita `x-timestamp` ou o campo `ts` do
+            corpo; ausente ou fora da janela → 401.
+          schema: { type: string }
       requestBody:
         required: true
         content:
           application/x-www-form-urlencoded:
-            schema: { type: object }
+            schema:
+              type: object
+              required: [auth]
+              properties:
+                ts: { type: string }
+                auth:
+                  type: object
+                  required: [application_token]
+                  properties:
+                    application_token: { type: string, minLength: 1 }
       responses:
         '200':
           description: Processado
         '401':
-          description: Segredo da conexão (`auth.application_token`) ausente ou inválido, ou timestamp fora da janela
+          description: Timestamp ausente/expirado (anti-replay), `auth.application_token` ausente ou que não confere com o segredo da conexão
+        '404':
+          description: Conexão inexistente, sem eventos de entrada habilitados ou sem webhookSecret (resposta genérica, não confirma se o id existe)
         '400': { $ref: '#/components/responses/BadRequest' }
 
   /integrations/chatwoot/webhook:
