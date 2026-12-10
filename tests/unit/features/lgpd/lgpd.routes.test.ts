@@ -25,6 +25,11 @@ vi.mock('@/lib/audit/audit.service.js', () => ({
   AuditService: { log: (...args: unknown[]) => auditLog(...args) },
 }));
 
+const auditLogFindMany = vi.fn();
+vi.mock('@/lib/prisma.js', () => ({
+  prisma: { auditLog: { findMany: (...args: unknown[]) => auditLogFindMany(...args) } },
+}));
+
 const { lgpdRouter } = await import('@/features/lgpd/lgpd.routes.js');
 
 function buildApp(user: { id: string; organizationId: string; role: string } | null) {
@@ -43,6 +48,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   eraseContact.mockResolvedValue({ anonymized: true });
   exportContactData.mockResolvedValue({ contact: {} });
+  auditLogFindMany.mockResolvedValue([]);
 });
 
 describe('lgpd.routes — tenant vem só do usuário autenticado', () => {
@@ -117,5 +123,41 @@ describe('lgpd.routes — RBAC na exclusão irreversível de titular', () => {
     expect(resAdmin.status).toBe(200);
     expect(resGestor.status).toBe(200);
     expect(exportContactData).toHaveBeenCalledTimes(2);
+  });
+});
+
+// `?limit=-5` chegava como `take: -5` ao Prisma (paginação reversa/erro) e virava HTTP 500. O
+// `limit` passa por clampQueryLimit e mantém o teto histórico de 100 desta rota.
+describe('lgpd.routes — GET /audit-logs sanea ?limit=', () => {
+  const admin = { id: 'u1', organizationId: 'org-real', role: 'ADMIN' };
+
+  it.each([
+    ['negativo', '-5', 50],
+    ['zero', '0', 50],
+    ['não numérico (NaN)', 'abc', 50],
+    ['ausente', undefined, 50],
+    ['válido', '30', 30],
+    ['acima de 100', '999', 100],
+  ])('limit %s (?limit=%s) → take %i', async (_label, raw, expectedTake) => {
+    const app = buildApp(admin);
+    const url = raw === undefined ? '/api/lgpd/audit-logs' : `/api/lgpd/audit-logs?limit=${raw}`;
+
+    const res = await request(app).get(url);
+
+    expect(res.status).toBe(200);
+    expect(auditLogFindMany).toHaveBeenCalledTimes(1);
+    expect(auditLogFindMany.mock.calls[0][0]).toMatchObject({
+      where: { tenantId: 'org-real' },
+      take: expectedTake,
+    });
+  });
+
+  it('bloqueia VISUALIZADOR com 403 sem consultar o banco', async () => {
+    const app = buildApp({ ...admin, role: 'VISUALIZADOR' });
+
+    const res = await request(app).get('/api/lgpd/audit-logs?limit=-5');
+
+    expect(res.status).toBe(403);
+    expect(auditLogFindMany).not.toHaveBeenCalled();
   });
 });
