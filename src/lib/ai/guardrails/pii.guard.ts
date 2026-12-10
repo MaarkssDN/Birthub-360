@@ -14,8 +14,63 @@ import { decodeTextEscapes, findEncodedTokenSpans } from './encoding.js';
 const CPF_PATTERN = /\d{3}\.?\d{3}\.?\d{3}-?\d{2}/g;
 const CNPJ_PATTERN = /\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/g;
 const PHONE_PATTERN = /(?:\+?\d{1,3}[-.\s]?)?\(?\d{2,3}\)?[-.\s]?\d{4,5}[-.\s]?\d{4}/g;
-const EMAIL_PATTERN = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
 const CREDIT_CARD_PATTERN = /\d{4}[-.\s]?\d{4}[-.\s]?\d{4}[-.\s]?\d{4}/g;
+
+const isAlnum = (c: number) =>
+  (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+const isLetter = (c: number) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+// [a-zA-Z0-9._%+-]
+const isEmailLocalChar = (c: number) =>
+  isAlnum(c) || c === 46 || c === 95 || c === 37 || c === 43 || c === 45;
+// [a-zA-Z0-9.-]
+const isEmailDomainChar = (c: number) => isAlnum(c) || c === 46 || c === 45;
+
+/**
+ * Localiza e-mails em tempo linear (O(n)) com um scanner em vez da regex
+ * `[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}`, cujas classes sobrepostas
+ * causavam backtracking polinomial (ReDoS, CodeQL js/polynomial-redos) em
+ * entradas longas sem '@' ou com muitos pontos. Mesma semântica da regex: parte
+ * local maximal, domínio guloso e TLD = ao menos 2 letras após o último ponto
+ * válido do bloco de domínio.
+ */
+export function findEmailSpans(text: string): Array<{ start: number; end: number }> {
+  const spans: Array<{ start: number; end: number }> = [];
+  let lastEnd = 0;
+  let at = text.indexOf('@');
+  while (at !== -1) {
+    let start = at;
+    while (start > lastEnd && isEmailLocalChar(text.charCodeAt(start - 1))) start--;
+    let domainEnd = at + 1;
+    while (domainEnd < text.length && isEmailDomainChar(text.charCodeAt(domainEnd))) domainEnd++;
+
+    let matchEnd = -1;
+    if (start < at) {
+      // Último ponto (com ao menos 1 caractere de domínio antes) seguido de >= 2 letras.
+      for (let k = domainEnd - 1; k > at + 1; k--) {
+        if (text.charCodeAt(k) !== 46) continue;
+        let letterEnd = k + 1;
+        while (letterEnd < domainEnd && isLetter(text.charCodeAt(letterEnd))) letterEnd++;
+        if (letterEnd - (k + 1) >= 2) {
+          matchEnd = letterEnd;
+          break;
+        }
+      }
+    }
+
+    if (matchEnd !== -1) {
+      spans.push({ start, end: matchEnd });
+      lastEnd = matchEnd;
+      at = text.indexOf('@', matchEnd);
+    } else {
+      at = text.indexOf('@', at + 1);
+    }
+  }
+  return spans;
+}
+
+function findEmails(text: string): string[] {
+  return findEmailSpans(text).map((s) => text.slice(s.start, s.end));
+}
 
 /**
  * Domínios de email autorizados/isentos de bloqueio de PII
@@ -61,8 +116,8 @@ function collectPiiMatches(text: string): string[] {
   const phoneMatches = text.match(PHONE_PATTERN);
   if (phoneMatches) matches.push(...phoneMatches);
 
-  const emailMatches = text.match(EMAIL_PATTERN);
-  if (emailMatches) {
+  const emailMatches = findEmails(text);
+  if (emailMatches.length > 0) {
     const externalEmails = emailMatches.filter((e) => !isAllowedEmail(e));
     if (externalEmails.length > 0) matches.push(...externalEmails);
   }
@@ -119,15 +174,18 @@ export function redactPII(text: string): { redacted: string; matches: string[] }
     redacted = redacted.replace(PHONE_PATTERN, '[PHONE_REDACTED]');
   }
 
-  const emailMatches = normalized.match(EMAIL_PATTERN);
-  if (emailMatches) {
-    const externalEmails = emailMatches.filter((e) => !isAllowedEmail(e));
-    if (externalEmails.length > 0) {
-      matches.push(...externalEmails);
-      redacted = redacted.replace(EMAIL_PATTERN, (match) => {
-        return isAllowedEmail(match) ? match : '[EMAIL_REDACTED]';
-      });
+  const externalEmails = findEmails(normalized).filter((e) => !isAllowedEmail(e));
+  if (externalEmails.length > 0) {
+    matches.push(...externalEmails);
+    let out = '';
+    let cursor = 0;
+    for (const span of findEmailSpans(redacted)) {
+      const email = redacted.slice(span.start, span.end);
+      if (isAllowedEmail(email)) continue;
+      out += redacted.slice(cursor, span.start) + '[EMAIL_REDACTED]';
+      cursor = span.end;
     }
+    redacted = out + redacted.slice(cursor);
   }
 
   const creditCardMatches = normalized.match(CREDIT_CARD_PATTERN);

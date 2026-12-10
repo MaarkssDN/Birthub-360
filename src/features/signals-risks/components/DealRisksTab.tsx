@@ -278,7 +278,9 @@ export function DealRisksTab({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-warning-active dark:text-warning" />
-              <h3 className="text-sm font-bold text-title-gold">Alertas Ativos & Ligações Monitoradas</h3>
+              <h3 className="text-sm font-bold text-title-gold">
+                Alertas Ativos & Ligações Monitoradas
+              </h3>
             </div>
             <button
               type="button"

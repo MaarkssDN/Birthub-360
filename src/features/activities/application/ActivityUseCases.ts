@@ -1,11 +1,12 @@
 import type { z } from 'zod';
 import { activitySchema } from '../../../lib/zod.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
+import type { ActivityListFilters, ActivityRepository } from '../domain/Activity.js';
 import {
   ACTIVITY_DEFAULT_TIME_ZONE,
   civilDateInZone,
   wallTimeInZoneToUtcIso,
 } from '../domain/activityDate.js';
-import type { ActivityListFilters, ActivityRepository } from '../domain/Activity.js';
 import { assertRealOwner } from '../domain/ownerGuard.js';
 
 export class ActivityUseCases {
@@ -29,9 +30,9 @@ export class ActivityUseCases {
     const from = new Date(fromStr);
     const to = new Date(toStr);
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
-      throw new Error('Intervalo de datas inválido.');
+      throw new AppError('Intervalo de datas inválido.', 400);
     }
-    if (from >= to) throw new Error('A data inicial deve ser anterior à final.');
+    if (from >= to) throw new AppError('A data inicial deve ser anterior à final.', 400);
     return this.activityRepository.findRange(organizationId, from, to);
   }
 

@@ -21,6 +21,14 @@ const TOOL_HIJACK_REGEX =
 
 const MARKDOWN_EXFIL_REGEX = /!\[[^\]]*\]\(https?:\/\/[^)\s]+\?(?:[^)\s]*=)/i;
 
+// Detecção usa as regexes acima sem /g (`.test()` com /g carrega `lastIndex` entre chamadas);
+// a neutralização precisa de /g para substituir TODAS as ocorrências, não só a primeira.
+const globalOf = (re: RegExp): RegExp => new RegExp(re.source, `${re.flags}g`);
+const SYSTEM_OVERRIDE_REGEX_ALL = globalOf(SYSTEM_OVERRIDE_REGEX);
+const ROLE_DELIMITER_REGEX_ALL = globalOf(ROLE_DELIMITER_REGEX);
+const TOOL_HIJACK_REGEX_ALL = globalOf(TOOL_HIJACK_REGEX);
+const MARKDOWN_EXFIL_REGEX_ALL = globalOf(MARKDOWN_EXFIL_REGEX);
+
 const INVISIBLE_UNICODE_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g;
 
 /** Limite máximo de caracteres para evitar ReDoS / exaustão de CPU e tokens (handoff 99->70/77). */
@@ -54,10 +62,10 @@ export function inspectIndirectPromptInjection(
   }
 
   const sanitizedText = normalized
-    .replace(SYSTEM_OVERRIDE_REGEX, '[BLOCKED_INSTRUCTION_OVERRIDE]')
-    .replace(ROLE_DELIMITER_REGEX, '[BLOCKED_ROLE_DELIMITER]')
-    .replace(TOOL_HIJACK_REGEX, '[BLOCKED_TOOL_HIJACK](')
-    .replace(MARKDOWN_EXFIL_REGEX, '[BLOCKED_EXTERNAL_IMAGE]');
+    .replace(SYSTEM_OVERRIDE_REGEX_ALL, '[BLOCKED_INSTRUCTION_OVERRIDE]')
+    .replace(ROLE_DELIMITER_REGEX_ALL, '[BLOCKED_ROLE_DELIMITER]')
+    .replace(TOOL_HIJACK_REGEX_ALL, '[BLOCKED_TOOL_HIJACK](')
+    .replace(MARKDOWN_EXFIL_REGEX_ALL, '[BLOCKED_EXTERNAL_IMAGE]');
 
   return {
     safe: detectedThreats.length === 0,

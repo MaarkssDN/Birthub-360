@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
  * Prova, contra Postgres e Redis reais, que `runDailyFollowUpScan` (job diário de follow-up de
@@ -51,6 +51,7 @@ vi.mock('@whiskeysockets/baileys', () => ({
 import { prisma } from '../../src/lib/prisma';
 import { requestContext } from '../../src/lib/async-context';
 import { initWhatsApp } from '../../src/features/integrations/whatsapp/whatsapp.service';
+import { recordWhatsAppOptIn } from '../../src/features/integrations/whatsapp/whatsappConsent.service';
 import { runDailyFollowUpScan } from '../../src/features/crm/jobs/followUp.worker';
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -110,6 +111,10 @@ async function seedEligibleLead(
         customFields: overrides.customFields as never,
       },
     });
+    // PEND-135: o follow-up diário agora exige consentimento opt-in do titular
+    // (requireOptInConsent em sendWhatsAppMessage) — o seed registra o grant para os cenários
+    // de envio seguirem representando "titular que consentiu".
+    await recordWhatsAppOptIn(orgId, { leadId: lead.id, source: 'test_seed' });
     return { company, contact, lead };
   });
 }
@@ -132,6 +137,16 @@ afterEach(async () => {
   createdOrgIds.length = 0;
   vi.clearAllMocks();
   socketHandlers.clear();
+});
+
+// A janela comercial W1 (enforceBusinessWindow) usa o relógio real; fixa o Date em horário comercial
+// (segunda 12:00 BRT) para o teste não depender da hora em que roda. Timers reais p/ DB/Redis.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-08-03T15:00:00Z'));
+});
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 describe('runDailyFollowUpScan — job real de follow-up de WhatsApp (Postgres + Redis reais)', () => {

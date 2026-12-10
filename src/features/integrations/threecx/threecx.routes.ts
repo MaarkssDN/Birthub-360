@@ -6,10 +6,11 @@ import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import {
   claimWebhookDelivery,
-  webhookDeliveryFingerprint,
   validateWebhookTimestamp,
+  webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
-import { isValidSignature } from '../birth-voice/birthVoice.helpers.js';
+import { isUnparsedEmptyBody, isValidSignature } from '../birth-voice/birthVoice.helpers.js';
+import { webhookPostOnly } from '../shared/webhookMethodGuard.js';
 import {
   connect3CX,
   disconnect3CX,
@@ -32,6 +33,16 @@ threecxWebhookRouter.post(
   '/',
   express.raw({ type: '*/*', limit: '256kb' }),
   async (req: Request, res: Response) => {
+    // Sem assinatura não há o que validar, com ou sem segredo configurado: 401 antes de qualquer
+    // verificação de configuração. Evita responder 5xx (e revelar o estado de configuração) a
+    // quem nem tentou assinar o corpo; o 503 fica restrito a uma entrega assinada que não temos
+    // como verificar.
+    const signature = req.header('x-3cx-signature');
+    if (!signature) {
+      res.status(401).json({ success: false, error: 'Assinatura ausente.' });
+      return;
+    }
+
     const secret = env.THREECX_WEBHOOK_SECRET;
     if (!secret) {
       // Fail-closed: sem segredo não há como distinguir o PABX do cliente de qualquer um que
@@ -44,6 +55,11 @@ threecxWebhookRouter.post(
 
     const rawBody = req.body;
     if (!Buffer.isBuffer(rawBody)) {
+      if (isUnparsedEmptyBody(rawBody)) {
+        // express.raw não produz Buffer sem corpo/Content-Type: erro do chamador, não da rota.
+        res.status(400).json({ success: false, error: 'Corpo ausente.' });
+        return;
+      }
       logger.error(
         'Webhook do 3CX sem corpo bruto — a rota precisa ser montada antes do express.json().',
       );
@@ -51,7 +67,6 @@ threecxWebhookRouter.post(
       return;
     }
 
-    const signature = req.header('x-3cx-signature');
     if (!isValidSignature(rawBody, signature, secret)) {
       logger.warn('Webhook do 3CX com assinatura inválida — descartado.');
       res.status(401).json({ success: false, error: 'Assinatura inválida.' });
@@ -91,6 +106,8 @@ threecxWebhookRouter.post(
     }
   },
 );
+
+threecxWebhookRouter.all('/', webhookPostOnly);
 
 // Rotas protegidas (exigem autenticação e tenant)
 router.get('/connections', async (req: Request, res: Response, next: NextFunction) => {

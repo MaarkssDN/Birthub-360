@@ -2,6 +2,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { cleanAndParseJson, getAiModel, logAiUsage, withRetry } from '../../../lib/ai/gateway.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { redactAndTrackPiiLeak } from '../../intelligence/services/guardrails.service.js';
 import { notificationService } from '../../notifications/notification.service.js';
 import type { CommercialIntelligenceUseCases } from '../application/CommercialIntelligenceUseCases.js';
@@ -466,6 +467,11 @@ export class CommercialIntelligenceAiService {
         { err: error, toolKey },
         'CommercialIntelligenceAiService: falha ao invocar modelo de IA',
       );
+      // Preserva o status de erros tipados (IA não configurada 409, consentimento 403, provedores
+      // indisponíveis 503): mascarar tudo como Error genérico virava 500 (Schemathesis ST101).
+      if (error instanceof AppError) {
+        throw new AppError(errorPrefix, error.statusCode);
+      }
       throw new Error(errorPrefix, { cause: error });
     }
     const latencyMs = Date.now() - startTime;

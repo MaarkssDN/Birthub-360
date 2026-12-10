@@ -30,9 +30,47 @@ name: API Schema Fuzz (Schemathesis)
 # O job provisiona um usuário descartável via POST /api/auth/sign-up/email +
 # sign-in/email (better-auth, mesmo fluxo dos specs E2E em tests/e2e/helpers.ts)
 # e injeta o cookie de sessão + Origin (exigido pelo csrfGuard em mutações —
-# ver src/bootstrap/security.ts e playwright.config.ts) via `schemathesis run -H`.
+# ver src/bootstrap/security.ts e playwright.config.ts) via `schemathesis run -H`; o cookie de sessão
+# entra pela auth OpenAPI-aware do Schemathesis (ver "Estabilidade da sessão e autenticação" abaixo).
 # O cookie vai para GITHUB_ENV (não para outputs/log) e a resposta de sign-up NÃO é
 # impressa (conteria Set-Cookie).
+#
+# Estabilidade da sessão e autenticação (Agente 94, PR #567) — duas causas distintas:
+#
+# (1) Cookie fixo via `-H 'Cookie: ...'` SOBRESCREVE o cookie que o Schemathesis remove/invalida
+#     de propósito nos casos negativos, então a API aceitava requisições "sem credencial" (na
+#     verdade com a sessão válida reinjetada) e o check ST201 acusava ~274 falsos positivos
+#     ("Missing better-auth.session_token at cookie" com resposta 2xx/204). Agora a sessão entra
+#     pela autenticação OpenAPI-aware do Schemathesis (`scripts/ci/schemathesis-fuzz.toml`,
+#     esquema `sessionCookie`, valor via env ST_SESSION_VALUE), que NÃO reaplica a credencial nos
+#     casos em que ela foi negada. Nenhum check foi desligado; ST201 segue ativo.
+# (2) Sessão que morre no meio da rodada ("Authentication failed: 282/287 operations returned
+#     only 401/403"). Evidência (run 47889451296, job 146875380888): o fuzz recebe o id do próprio
+#     usuário (ADMIN) e `POST /team/{id}/reset-password` respondeu 200 para ele — o serviço
+#     permite auto-reset e apaga TODAS as sessões do alvo (team.service.ts resetTeamMemberPassword),
+#     então o resto só recebia 401. `PUT /team/{memberId}/role` permite rebaixar a si mesmo (só
+#     403 depois). Sign-out e DELETE de sessão também derrubam/alteram a sessão.
+# Operações excluídas da rodada principal (únicas; nada mais é excluído):
+#   - POST /auth/sign-out
+#   - DELETE /auth-extra/sessions/{id}
+#   - POST /team/{id}/reset-password
+#   - PUT /team/{memberId}/role
+# Cobertura delas: step "Fuzz isolado das operações que destroem/degradam sessão"
+# (`scripts/ci/schemathesis-isolated-ops.sh`): UMA operação por vez, cada uma com usuário/sessão
+# descartáveis PRÓPRIOS, mesmos checks (default) e mesma política de falha.
+# `POST /auth-extra/sessions/revoke-others` permanece na rodada principal: preserva a sessão atual.
+#
+# Gate de severidade (aprovado pelo dono do produto, Marcelo, no chat da sessão do Agente 94,
+# PR #567): o fuzz roda com TODOS os checks — nenhum é desligado e nada é escondido. O que muda
+# é o veredito do job (`scripts/ci/schemathesis-gate.py`, lê o relatório JSON):
+#   BLOQUEIAM: ST101 (5xx), ST102, ST108 (resposta fora do schema), ST204 (método não declarado
+#     deve dar 405 com Allow), ST30x e qualquer outro código objetivo, mais erros de execução e
+#     relatório ausente/sem cobertura.
+#   SÓ REPORTAM (::warning::, log e artefato schemathesis-report): ST201 (entrada inválida
+#     aceita), ST202 (entrada válida rejeitada) e ST103 (status não documentado) — validação
+#     frouxa/spec x código, REBAIXADOS para não bloquear o #567. Destino da triagem (Zara 21):
+#     docs/orchestration/demands/DEM-20261209-SCHEMATHESIS-VALIDACAO.md. Remover o rebaixamento
+#     (esvaziar REPORT_ONLY no gate) quando essa demanda fechar.
 #
 # Relatórios: JUnit XML + JSON em schemathesis-report/ sobem como artefato em todo
 # run (sucesso ou falha). `--max-time` limita o orçamento da fase de fuzzing/
@@ -131,7 +169,12 @@ jobs:
       BETTER_AUTH_URL: http://localhost:3000
       ALLOW_DEV_AUTH_BYPASS: true
       ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
-      AUTH_RATE_LIMIT_MAX: 5000
+      # authLimiter (src/bootstrap/rateLimiters.ts) conta TODO POST sob /api/auth/* — inclusive
+      # sign-out/sign-in/sign-up. A rodada principal esgotava 5000 e o fuzz isolado recebia 429
+      # (run 48357468650: "sign-up falhou (HTTP 429)" e ST103 429 em POST /auth/sign-out), o que
+      # impedia provisionar a sessão própria de cada operação isolada. Mesmo racional dos demais
+      # limiters abaixo: só neste job efêmero; produção mantém o default de src/config/env.ts.
+      AUTH_RATE_LIMIT_MAX: 100000
       # Schemathesis dispara centenas de requests por operação a partir de UM IP;
       # os limiters de teste precisam de teto alto para o fuzz medir contrato, não
       # rate limit (mesmo racional de playwright.config.ts para a suíte E2E).
@@ -276,6 +319,28 @@ jobs:
           SESSION_JSON=$(curl -sS "$BASE_URL/api/auth/get-session" -H "Cookie: $COOKIE_HEADER")
           echo "$SESSION_JSON" | grep -q "$TEST_EMAIL" || { echo "::error::sessão não validada"; exit 1; }
 
+          # Confirma o acesso ao tenant da fixture antes do teste de contrato.
+          # Sem redirect, proxy, configuração curl externa ou log de corpo/cookie.
+          if [[ "$API_BASE_URL" != http://127.0.0.1:3000/api ||
+                "$COOKIE_HEADER" == *$'\r'* || "$COOKIE_HEADER" == *$'\n'* ]]; then
+            echo "::error::Fixture ou destino inválido no preflight de tenant" >&2
+            exit 1
+          fi
+          if ! TENANT_STATUS=$(printf 'Cookie: %s\n' "$COOKIE_HEADER" |
+            curl -q --noproxy '*' --silent --max-time 10 --output /dev/null \
+              --write-out '%{http_code}' --header @- --header 'Accept: application/json' \
+              "$API_BASE_URL/organization-modules"); then
+            echo "::error::Falha de transporte no preflight de tenant" >&2
+            exit 1
+          fi
+          case "$TENANT_STATUS" in
+            200) echo "Tenant preflight: HTTP 200" ;;
+            401|403|[1-5][0-9][0-9])
+              echo "::error::Tenant preflight: HTTP $TENANT_STATUS" >&2
+              exit 1 ;;
+            *) echo "::error::Status inválido no preflight de tenant" >&2; exit 1 ;;
+          esac
+
           # O cookie é credencial de sessão descartável de banco efêmero — vai para
           # GITHUB_ENV (não para outputs/log) para não vazar em sumário de run.
           echo "SESSION_COOKIE=$COOKIE_HEADER" >> "$GITHUB_ENV"
@@ -289,6 +354,7 @@ jobs:
           .venv-schemathesis/bin/schemathesis --version
 
       - name: Rodar Schemathesis contra docs/openapi.yaml
+        id: contract_run
         env:
           # Smoke em PR (poucos exemplos, orçamento curto); deep em schedule/dispatch.
           PR_MODE: ${{ github.event_name == 'pull_request' }}
@@ -306,11 +372,19 @@ jobs:
             echo "Modo DEEP (schedule/dispatch): -n $MAX_EXAMPLES --max-time $MAX_TIME"
           fi
           set +e
-          .venv-schemathesis/bin/schemathesis run docs/openapi.yaml \
+          # Valor do cookie de sessão para a auth OpenAPI-aware (scripts/ci/schemathesis-fuzz.toml).
+          ST_SESSION_VALUE=$(printf '%s' "$SESSION_COOKIE" | sed -n 's/.*session_token=\([^;]*\).*/\1/p')
+          [ -n "$ST_SESSION_VALUE" ] || { echo "::error::valor do cookie de sessão não extraído"; exit 1; }
+          echo "::add-mask::$ST_SESSION_VALUE"
+          export ST_SESSION_VALUE
+          .venv-schemathesis/bin/schemathesis --config-file scripts/ci/schemathesis-fuzz.toml run docs/openapi.yaml \
             -u "${API_BASE_URL}" \
-            -H "Cookie: $SESSION_COOKIE" \
             -H "Origin: http://127.0.0.1:3000" \
             -H "Referer: http://127.0.0.1:3000/" \
+            --exclude-path /auth/sign-out \
+            --exclude-path '/auth-extra/sessions/{id}' \
+            --exclude-path '/team/{id}/reset-password' \
+            --exclude-path '/team/{memberId}/role' \
             --report junit,json \
             --report-junit-path schemathesis-junit.xml \
             --report-json-path schemathesis-report.json \
@@ -320,8 +394,40 @@ jobs:
           SC_EXIT=$?
           set -e
           echo "schemathesis exit=$SC_EXIT"
-          # Exit != 0 = findings reais — deve reprovar o step (sinal, não required check).
-          exit "$SC_EXIT"
+          # Exit 1 = há findings; quem decide se BLOQUEIA é o gate (ver "Gate de severidade" no
+          # cabeçalho). Qualquer outro exit != 0 (uso/erro interno) reprova direto.
+          if [ "$SC_EXIT" -ne 0 ] && [ "$SC_EXIT" -ne 1 ]; then exit "$SC_EXIT"; fi
+          python3 scripts/ci/schemathesis-gate.py schemathesis-report.json
+
+      - name: Observar sessão do tenant após o teste de contrato
+        if: ${{ always() && !cancelled() && (steps.contract_run.outcome == 'success' || steps.contract_run.outcome == 'failure') }}
+        continue-on-error: true
+        run: |
+          # Diagnóstico não bloqueante: nunca muda o veredito do teste de contrato.
+          if [[ "${API_BASE_URL:-}" != http://127.0.0.1:3000/api ||
+                -z "${SESSION_COOKIE:-}" ||
+                "$SESSION_COOKIE" == *$'\r'* || "$SESSION_COOKIE" == *$'\n'* ]]; then
+            echo 'Tenant postflight: status=indisponível media=indisponível'
+            exit 0
+          fi
+          if ! telemetry=$(printf 'Cookie: %s\n' "$SESSION_COOKIE" |
+            curl -q --noproxy '*' --silent --max-time 5 --output /dev/null \
+              --header @- --write-out '%{http_code}\n%{content_type}' \
+              "$API_BASE_URL/organization-modules" 2>/dev/null); then
+            echo 'Tenant postflight: status=transporte_indisponível media=indisponível'
+            exit 0
+          fi
+          status=${telemetry%%$'\n'*}
+          media=${telemetry#*$'\n'}
+          media=${media%%;*}
+          [[ "$status" =~ ^[1-5][0-9]{2}$ ]] || status=indisponível
+          case "${media,,}" in
+            application/json|application/*+json) media=json ;;
+            text/html) media=html ;;
+            ''|"$status") media=indisponível ;;
+            *) media=outro ;;
+          esac
+          printf 'Tenant postflight: status=%s media=%s\n' "$status" "$media"
 
       - name: Verificar cobertura efetiva (operations.tested > 0)
         if: always()
@@ -349,6 +455,18 @@ jobs:
               sys.exit(1)
           print(f"Cobertura efetiva confirmada: {tested} operações testadas, {generated} casos gerados.")
           PY
+
+      - name: Fuzz isolado das operações que destroem/degradam sessão (usuário próprio por operação)
+        # Cobre o que a rodada principal exclui, uma operação por vez, cada uma com seu usuário e
+        # cookie descartáveis (sign-out não mata a sessão da operação seguinte). Checks default;
+        # exit != 0 em qualquer operação reprova o step.
+        if: ${{ always() && !cancelled() && steps.session.outcome == 'success' }}
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          RUN_TAG: ${{ github.run_id }}-${{ github.run_attempt }}
+          EXAMPLES: ${{ github.event_name == 'pull_request' && '15' || '50' }}
+          MAX_TIME: '300'
+        run: bash scripts/ci/schemathesis-isolated-ops.sh
 
       - name: Controle negativo — base URL sem /api DEVE falhar (somente PR)
         if: github.event_name == 'pull_request'
@@ -400,6 +518,7 @@ jobs:
             echo "- Spec: \`docs/openapi.yaml\`"
             echo "- Alvo: \`${API_BASE_URL}\` (app de teste efêmero, rotas sob /api)"
             echo "- Autenticação: sessão better-auth de usuário descartável + Origin (csrfGuard)"
+            echo "- Excluídas da rodada principal (destroem/degradam a sessão): POST /auth/sign-out, DELETE /auth-extra/sessions/{id}, POST /team/{id}/reset-password, PUT /team/{memberId}/role; cobertas em step isolado, um usuário por operação"
             echo "- Modo: \`${{ github.event_name }}\` (PR=smoke 15 exemplos/900s; schedule+dispatch=deep 50+/3600s)"
             echo "- Este job NÃO é required check. O gate bloqueante de contrato continua sendo"
             echo "  \`verify:openapi-drift\` no ci.yml. Findings deste run devem ser triados"

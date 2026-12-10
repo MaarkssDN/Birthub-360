@@ -38,12 +38,21 @@ describe('BaseAgent — trava de consentimento LGPD (BDR/Closer/CRM)', () => {
     const buildSpy = vi.spyOn(fallbackUtil, 'buildModelWithFallback');
     const agent = new BDRAgent();
 
-    const result = await requestContext.run({ tenantId: 'org-sem-consentimento' }, () =>
-      agent.run('Dados do lead/empresa para prospecção outbound.'),
-    );
+    const error = await requestContext
+      .run({ tenantId: 'org-sem-consentimento' }, () =>
+        agent.run('Dados do lead/empresa para prospecção outbound.'),
+      )
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
 
-    expect(result.error).toContain('org-sem-consentimento');
-    expect(new PiiConsentRequiredError('org-sem-consentimento').message).toBe(result.error);
+    // Recusa por falta de base legal propaga (403) em vez de virar 200 com { error }.
+    expect(error).toBeInstanceOf(PiiConsentRequiredError);
+    expect((error as PiiConsentRequiredError).statusCode).toBe(403);
+    expect((error as Error).message).toBe(
+      new PiiConsentRequiredError('org-sem-consentimento').message,
+    );
     expect(buildSpy).not.toHaveBeenCalled();
   }, 15_000);
 
@@ -52,20 +61,24 @@ describe('BaseAgent — trava de consentimento LGPD (BDR/Closer/CRM)', () => {
     const getModelSpy = vi.spyOn(gateway, 'getAiModel');
     const agent = new CRMAgent();
 
-    const result = await requestContext.run({ tenantId: 'org-sem-consentimento' }, () =>
-      agent.run('Estado atual do deal para diagnóstico.'),
-    );
-
-    expect(result.error).toContain('org-sem-consentimento');
+    await expect(
+      requestContext.run({ tenantId: 'org-sem-consentimento' }, () =>
+        agent.run('Estado atual do deal para diagnóstico.'),
+      ),
+    ).rejects.toMatchObject({
+      name: 'PiiConsentRequiredError',
+      statusCode: 403,
+      message: expect.stringContaining('org-sem-consentimento'),
+    });
     expect(getModelSpy).not.toHaveBeenCalled();
   }, 15_000);
 
   it('sem organizationId no contexto (fora de requisição autenticada), também bloqueia', async () => {
     const agent = new BDRAgent();
 
-    const result = await agent.run('Dados do lead/empresa para prospecção outbound.');
-
-    expect(result.error).toBeDefined();
+    await expect(
+      agent.run('Dados do lead/empresa para prospecção outbound.'),
+    ).rejects.toBeInstanceOf(PiiConsentRequiredError);
   });
 
   it('a trava grava a falha em AgentMemory (status Failed), para o mesmo padrão de auditoria já usado por SDR/Ops', async () => {
@@ -73,9 +86,11 @@ describe('BaseAgent — trava de consentimento LGPD (BDR/Closer/CRM)', () => {
     const recordSpy = vi.spyOn(agentMemoryStore, 'recordAgentFailure').mockResolvedValue(undefined);
     const agent = new CRMAgent();
 
-    await requestContext.run({ tenantId: 'org-sem-consentimento' }, () =>
-      agent.run('Estado atual do deal para diagnóstico.', 'session-consent-audit'),
-    );
+    await expect(
+      requestContext.run({ tenantId: 'org-sem-consentimento' }, () =>
+        agent.run('Estado atual do deal para diagnóstico.', 'session-consent-audit'),
+      ),
+    ).rejects.toBeInstanceOf(PiiConsentRequiredError);
 
     expect(recordSpy).toHaveBeenCalledWith({
       sessionId: 'session-consent-audit',

@@ -26,6 +26,10 @@ import { useAuth } from '../../../contexts/AuthContext.js';
 import { useActivePlaybook } from '../../../hooks/useActivePlaybook.js';
 import { useActiveRecord } from '../../../hooks/useActiveRecord.js';
 import { api } from '../../../lib/api.js';
+import {
+  ENRICHMENT_PROCESSING_MESSAGE,
+  isEnrichmentProcessing,
+} from '../../../lib/enrichmentResponse.js';
 import { LEAD_STATUS_EMOJI as STATUS_EMOJI } from '../../../lib/enumMap.js';
 import { drawerSlideRight, modalBackdropMotion } from '../../../lib/motion.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
@@ -313,11 +317,15 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
         `/api/leads/${lead.id}/enrich`,
         {},
       );
+      onChanged();
+      if (isEnrichmentProcessing(result)) {
+        toast.info(ENRICHMENT_PROCESSING_MESSAGE);
+        return;
+      }
       const updatedLead = result.lead || result.data?.lead;
       if (updatedLead) {
         setLead(updatedLead);
       }
-      onChanged();
       SoundFX.play('success');
       toast.success('Lead enriquecido com sucesso!');
     } catch {

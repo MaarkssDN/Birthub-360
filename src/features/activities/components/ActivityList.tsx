@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 // Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
-import '../../sales-orchestration/components/p03-titles.css';
+import '../../../styles/page-accents/p03-titles.css';
 import {
   Activity as ActivityIcon,
   AlertCircle,
@@ -38,7 +38,7 @@ import type { PaletteIntent } from '../../../lib/paletteIntent.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import { toast } from '../../../lib/toast.js';
 import type { Activity, Lead } from '../../../types/index.js';
-import { localDateOnlyToIso, toLocalDateInputValue } from '../domain/activityDate.js';
+import { localDateOnlyToIso, toLocalDateInputValue } from '../domain/activityFormDate.js';
 
 const TYPE_ICONS: Record<string, React.JSX.Element> = {
   ligação: <Phone className="w-4 h-4" />,

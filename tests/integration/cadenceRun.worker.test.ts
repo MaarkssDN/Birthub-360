@@ -57,6 +57,7 @@ import { requestContext } from '../../src/lib/async-context';
 import { recordOptOut } from '../../src/features/cadence/application/optOutService';
 import { prismaOptOutRepository } from '../../src/features/cadence/infra/PrismaOptOutRepository';
 import { initWhatsApp } from '../../src/features/integrations/whatsapp/whatsapp.service';
+import { recordWhatsAppOptIn } from '../../src/features/integrations/whatsapp/whatsappConsent.service';
 import { scanAndAdvanceCadenceRuns } from '../../src/features/cadence/jobs/cadenceRun.worker';
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -109,6 +110,11 @@ async function seedLeadWithWhatsApp(orgId: string, phone: string) {
     const lead = await prisma.lead.create({
       data: { companyId: company.id, contactId: contact.id, organizationId: orgId },
     });
+    // PEND-135: o dispatcher de cadência agora exige consentimento opt-in do titular
+    // (requireOptInConsent) — o seed registra o grant para os cenários de envio seguirem
+    // representando "titular que consentiu". O teste de opt-out continua válido porque a
+    // checagem de opt-out roda ANTES da de consentimento em sendWhatsAppMessage.
+    await recordWhatsAppOptIn(orgId, { leadId: lead.id, source: 'test_seed' });
     return { company, contact, lead };
   });
 }
@@ -161,6 +167,16 @@ afterEach(async () => {
   vi.clearAllMocks();
   redisStore.clear();
   socketHandlers.clear();
+});
+
+// A janela comercial W1 (enforceBusinessWindow) usa o relógio real; fixa o Date em horário comercial
+// (NOW = segunda 09:00 BRT) para o teste não depender da hora em que roda. Timers reais p/ DB/Redis.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 describe('scanAndAdvanceCadenceRuns — runtime real de cadência (CYC-008/onda-19, Postgres + Redis reais)', () => {

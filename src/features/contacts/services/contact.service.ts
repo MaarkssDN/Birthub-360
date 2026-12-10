@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { contactSearchIndexClauses } from '../../../lib/crypto/piiIndex.js';
 import { prisma } from '../../../lib/prisma.js';
 import { contactSchema } from '../../../lib/zod.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { enrichCompany } from '../../prospecting/services/enrichment.service.js';
 
 export class ContactService {
@@ -64,7 +65,7 @@ export class ContactService {
     if (data.birthDate) updateData.birthDate = new Date(data.birthDate);
     // Ensure contact belongs to org
     const existing = await prisma.contact.findFirst({ where: { id, organizationId } });
-    if (!existing) throw new Error('Contact not found');
+    if (!existing) throw new AppError('Contact not found', 404);
 
     // organizationId também no `where` do update em si (mesmo padrão de PrismaLeadRepository)
     // — hardening, não corrige falha explorável (pré-check acima + RLS já bloqueiam).
@@ -76,14 +77,14 @@ export class ContactService {
 
   async delete(organizationId: string, id: string) {
     const existing = await prisma.contact.findFirst({ where: { id, organizationId } });
-    if (!existing) throw new Error('Contact not found');
+    if (!existing) throw new AppError('Contact not found', 404);
     return prisma.contact.delete({ where: { id, organizationId } });
   }
 
   /** Enriquece a empresa vinculada ao contato (Receita Federal + Google Negócios + Apollo) e retorna o contato atualizado. */
   async enrich(organizationId: string, id: string) {
     const contact = await prisma.contact.findFirst({ where: { id, organizationId } });
-    if (!contact) throw new Error('Contact not found');
+    if (!contact) throw new AppError('Contact not found', 404);
     if (!contact.companyId)
       throw new Error('Contato sem empresa vinculada — não é possível enriquecer');
 

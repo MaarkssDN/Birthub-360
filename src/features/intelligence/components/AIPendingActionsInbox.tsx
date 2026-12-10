@@ -186,29 +186,10 @@ export function AIPendingActionsInbox({
     try {
       setLoading(true);
       setError(null);
-      let items: AIPendingActionItem[] = [];
+      const res = await api.get<AIPendingActionItem[]>('/api/intelligence/pending');
+      const items: AIPendingActionItem[] = Array.isArray(res) ? res : [];
 
-      try {
-        // 1. Tenta endpoint primário da célula comercial (HITL)
-        const res = await api.get<
-          { success?: boolean; data?: AIPendingActionItem[] } | AIPendingActionItem[]
-        >('/api/agent/commercial-cell/pending-actions');
-        if (Array.isArray(res)) {
-          items = res;
-        } else if (res && Array.isArray((res as any).data)) {
-          items = (res as any).data;
-        }
-      } catch {
-        // 2. Fallback resiliente para o endpoint canônico de inteligência
-        try {
-          const fallbackRes = await api.get<AIPendingActionItem[]>('/api/intelligence/pending');
-          items = Array.isArray(fallbackRes) ? fallbackRes : [];
-        } catch (innerErr: any) {
-          throw new Error(innerErr?.message || 'Falha ao buscar ações de IA no servidor.');
-        }
-      }
-
-      setActions(Array.isArray(items) ? items : []);
+      setActions(items);
     } catch (err: any) {
       setError(err?.message || 'Erro ao carregar lista de ações pendentes.');
       clientLogger.error({ err }, 'Error fetching pending AI actions in inbox');
@@ -231,12 +212,9 @@ export function AIPendingActionsInbox({
   const handleApprove = async (action: AIPendingActionItem) => {
     setProcessingId(action.id);
     try {
-      let result: { execution?: { sent: boolean; reason?: string } } = {};
-      try {
-        result = await api.post(`/api/agent/commercial-cell/pending-actions/${action.id}/approve`);
-      } catch {
-        result = await api.post(`/api/intelligence/pending/${action.id}/approve`);
-      }
+      const result = await api.post<{ execution?: { sent: boolean; reason?: string } }>(
+        `/api/intelligence/pending/${action.id}/approve`,
+      );
 
       // Se falhou envio de e-mail e estiver no navegador, abre cliente local com prefill seguro
       if (result?.execution && !result.execution.sent && action.action === 'send_email') {
@@ -269,11 +247,7 @@ export function AIPendingActionsInbox({
   const handleReject = async (action: AIPendingActionItem) => {
     setProcessingId(action.id);
     try {
-      try {
-        await api.post(`/api/agent/commercial-cell/pending-actions/${action.id}/reject`);
-      } catch {
-        await api.delete(`/api/intelligence/pending/${action.id}`);
-      }
+      await api.delete(`/api/intelligence/pending/${action.id}`);
 
       setActions((prev) => prev.filter((item) => item.id !== action.id));
       setSelectedIds((prev) => {
@@ -303,11 +277,7 @@ export function AIPendingActionsInbox({
       const action = actions.find((a) => a.id === id);
       if (!action) continue;
       try {
-        try {
-          await api.post(`/api/agent/commercial-cell/pending-actions/${id}/approve`);
-        } catch {
-          await api.post(`/api/intelligence/pending/${id}/approve`);
-        }
+        await api.post(`/api/intelligence/pending/${id}/approve`);
         successCount++;
         onActionProcessed?.(id, 'approved');
       } catch (err) {
@@ -331,11 +301,7 @@ export function AIPendingActionsInbox({
       const action = actions.find((a) => a.id === id);
       if (!action) continue;
       try {
-        try {
-          await api.post(`/api/agent/commercial-cell/pending-actions/${id}/reject`);
-        } catch {
-          await api.delete(`/api/intelligence/pending/${id}`);
-        }
+        await api.delete(`/api/intelligence/pending/${id}`);
         successCount++;
         onActionProcessed?.(id, 'rejected');
       } catch (err) {

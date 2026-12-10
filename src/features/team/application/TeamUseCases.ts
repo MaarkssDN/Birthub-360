@@ -4,6 +4,8 @@
  */
 
 import { AuditService } from '../../../lib/audit/audit.service.js';
+import { isKnownRole } from '../../../lib/auth/authorization.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import {
   type ITeamRepository,
   type TeamMember,
@@ -41,10 +43,13 @@ export class TeamUseCases {
     email: string,
     role: TeamRole,
   ): Promise<MemberInvite> {
+    if (!isKnownRole(role as string)) {
+      throw new AppError('Papel (role) inválido', 400);
+    }
     const normalizedEmail = email.trim().toLowerCase();
     const existing = await this.teamRepository.findByEmail(normalizedEmail, organizationId);
     if (existing) {
-      throw new Error('Usuário já é membro desta organização');
+      throw new AppError('Usuário já é membro desta organização', 409);
     }
 
     const token = crypto.randomUUID();
@@ -69,15 +74,21 @@ export class TeamUseCases {
     newRole: TeamRole,
     actor?: TeamAuditActor,
   ): Promise<TeamMember> {
+    if (!isKnownRole(newRole as string)) {
+      throw new AppError('Papel (role) inválido', 400);
+    }
     const member = await this.teamRepository.findById(targetMemberId, organizationId);
     if (!member) {
-      throw new Error('Membro não encontrado nesta organização');
+      throw new AppError('Membro não encontrado nesta organização', 404);
     }
 
     if (member.role === TeamRole.OWNER && newRole !== TeamRole.OWNER) {
       const ownerCount = await this.teamRepository.countOwners(organizationId);
       if (ownerCount <= 1) {
-        throw new Error('Não é permitido rebaixar o único proprietário (OWNER) da organização');
+        throw new AppError(
+          'Não é permitido rebaixar o único proprietário (OWNER) da organização',
+          409,
+        );
       }
     }
 
@@ -103,13 +114,16 @@ export class TeamUseCases {
   async removeMember(organizationId: string, targetMemberId: string): Promise<void> {
     const member = await this.teamRepository.findById(targetMemberId, organizationId);
     if (!member) {
-      throw new Error('Membro não encontrado nesta organização');
+      throw new AppError('Membro não encontrado nesta organização', 404);
     }
 
     if (member.role === TeamRole.OWNER) {
       const ownerCount = await this.teamRepository.countOwners(organizationId);
       if (ownerCount <= 1) {
-        throw new Error('Não é possível remover o único proprietário (OWNER) da organização');
+        throw new AppError(
+          'Não é possível remover o único proprietário (OWNER) da organização',
+          409,
+        );
       }
     }
 

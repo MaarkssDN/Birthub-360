@@ -1,10 +1,12 @@
 import express, { type Request, type Response, Router } from 'express';
 import { env } from '../../../config/env.js';
 import { logger } from '../../../lib/logger.js';
+import { readRawWebhookBody } from '../../../shared/http/rawWebhookBody.js';
 import {
   claimWebhookDelivery,
   webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
+import { webhookPostOnly } from '../shared/webhookMethodGuard.js';
 import { type ChatwootWebhookEvent, isValidChatwootSignature } from './chatwoot.helpers.js';
 
 /**
@@ -20,12 +22,14 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
     // Fail-closed: mesmo padrão de todo webhook de entrada deste projeto (ver birthVoice.webhook.ts)
     // — sem segredo não há como distinguir o Chatwoot de qualquer um que descubra esta URL.
     logger.error('Webhook do Chatwoot recebido, mas CHATWOOT_WEBHOOK_SECRET não está configurado.');
-    res.status(503).json({ success: false, error: 'Webhook não configurado.' });
+    // 401 (não 5xx): sem segredo a entrega é, por definição, não autenticável; o erro de
+    // configuração fica visível no log acima, sem expor stack nem estado do servidor ao chamador.
+    res.status(401).json({ success: false, error: 'Assinatura inválida.' });
     return;
   }
 
-  const rawBody = req.body;
-  if (!Buffer.isBuffer(rawBody)) {
+  const rawBody = readRawWebhookBody(req);
+  if (!rawBody) {
     logger.error(
       'Webhook do Chatwoot sem corpo bruto — a rota precisa ser montada antes do express.json().',
     );
@@ -79,5 +83,6 @@ const router = Router();
 // express.raw porque a assinatura HMAC é calculada sobre os bytes exatos do corpo (junto com o
 // timestamp). Esta rota é montada antes do express.json() global em src/bootstrap/webhooks.ts.
 router.post('/webhook', express.raw({ type: '*/*', limit: '1mb' }), handleWebhook);
+router.all('/webhook', webhookPostOnly);
 
 export const chatwootWebhookRoutes = router;

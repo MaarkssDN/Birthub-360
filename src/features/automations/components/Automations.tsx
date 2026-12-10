@@ -1,7 +1,7 @@
 /* eslint-disable jsx-a11y/no-autofocus -- modal aberto por ação do usuário, ver comentário no local de uso */
 
 // Títulos gold/teal P07 (escopo .p07-surface) — ver p07-titles.css (cascata [data-page-accent])
-import './p07-titles.css';
+import '../../../styles/page-accents/p07-titles.css';
 
 import {
   AlertTriangle,
@@ -595,7 +595,9 @@ export function Automations() {
           {!loading && !error && items.length === 0 && (
             <div className="bg-surface-elevated/80 backdrop-blur-md border border-line border-dashed shadow-card rounded-card p-8 text-center">
               <Zap className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-              <h3 className="text-lg font-semibold text-title-gold mb-1">Nenhuma automação ainda</h3>
+              <h3 className="text-lg font-semibold text-title-gold mb-1">
+                Nenhuma automação ainda
+              </h3>
               <p className="text-sm text-ink-2 max-w-md mx-auto mb-5">
                 Regras disparam sozinhas quando um lead é criado, muda de etapa ou uma atividade é
                 concluída — avisando a equipe ou agendando o follow-up.

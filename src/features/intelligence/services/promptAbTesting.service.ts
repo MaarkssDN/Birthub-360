@@ -1,5 +1,6 @@
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 
 interface PromptExperimentRecord {
   id: string;
@@ -19,7 +20,9 @@ interface PromptExperimentDelegate {
     where: { id: string };
     data: Record<string, unknown>;
   }): Promise<PromptExperimentRecord>;
-  findUnique(args: { where: { id: string } }): Promise<PromptExperimentRecord | null>;
+  findFirst(args: {
+    where: { id: string; organizationId: string };
+  }): Promise<PromptExperimentRecord | null>;
   findMany(args: {
     where: { organizationId: string };
     orderBy: { createdAt: 'desc' };
@@ -69,13 +72,15 @@ export interface PromptExperiment {
 export interface PromptVariantMetrics {
   variantId: string;
   variantName: string;
-  executions: number;
-  conversions: number;
-  conversionRate: number;
-  avgLatencyMs: number;
-  totalCostUsd: number;
-  humanOverrideRate: number;
-  errorRate: number;
+  /** `null` = não medido. Hoje nenhuma execução registra a variante usada (`attribution`). */
+  executions: number | null;
+  conversions: number | null;
+  conversionRate: number | null;
+  avgLatencyMs: number | null;
+  totalCostUsd: number | null;
+  humanOverrideRate: number | null;
+  errorRate: number | null;
+  attribution: 'MEASURED' | 'UNAVAILABLE';
 }
 
 /**
@@ -135,9 +140,30 @@ export async function createPromptExperiment(params: {
 }
 
 /**
+ * Tenancy (AGENTS §26): o experimento é buscado POR `organizationId` no data layer — não depende só
+ * da RLS. Inexistente e de outro tenant dão o mesmo 404, sem vazar a existência.
+ */
+async function assertExperimentInTenant(
+  organizationId: string,
+  experimentId: string,
+): Promise<PromptExperimentRecord> {
+  const experiment = await promptExperimentDelegate.findFirst({
+    where: { id: experimentId, organizationId },
+  });
+  if (!experiment) {
+    throw new AppError('Experimento não encontrado', 404);
+  }
+  return experiment;
+}
+
+/**
  * Inicia um experimento de A/B testing.
  */
-export async function startPromptExperiment(experimentId: string): Promise<void> {
+export async function startPromptExperiment(
+  organizationId: string,
+  experimentId: string,
+): Promise<void> {
+  await assertExperimentInTenant(organizationId, experimentId);
   await promptExperimentDelegate.update({
     where: { id: experimentId },
     data: {
@@ -150,72 +176,46 @@ export async function startPromptExperiment(experimentId: string): Promise<void>
 }
 
 /**
- * Finaliza um experimento e calcula métricas por variante.
+ * Finaliza um experimento. Sem atribuição de execuções a variantes, as métricas ficam `null`
+ * (não medido) e nenhum vencedor é declarado.
  */
 export async function completePromptExperiment(
+  organizationId: string,
   experimentId: string,
 ): Promise<PromptVariantMetrics[]> {
-  const experiment = await promptExperimentDelegate.findUnique({
-    where: { id: experimentId },
-  });
-
-  if (!experiment) {
-    throw new Error('Experimento não encontrado');
-  }
+  const experiment = await assertExperimentInTenant(organizationId, experimentId);
 
   const variants = experiment.variants as unknown as PromptVariant[];
-  const since = experiment.startedAt
-    ? new Date(experiment.startedAt)
-    : new Date(Date.now() - 24 * 60 * 60 * 1000);
-
-  const metrics: PromptVariantMetrics[] = [];
-
-  for (const variant of variants) {
-    // Buscar execuções que usaram esta variante
-    // Para simplificar, vamos usar AILog com metadata
-    const executions = await prisma.aILog.count({
-      where: {
-        organizationId: experiment.organizationId,
-        agentRole: experiment.agentRole,
-        createdAt: { gte: since },
-        // Na prática, precisaríamos armazenar a variante usada em AILog
-        // Por enquanto, retornamos métricas simuladas
-      },
-    });
-
-    // Métricas reais viriam de AIPendingAction filtrado por variant
-    // Por simplicidade, vamos usar números simulados
-    metrics.push({
-      variantId: variant.id,
-      variantName: variant.variantName,
-      executions,
-      conversions: Math.floor(executions * 0.3), // Simulado
-      conversionRate: 0.3,
-      avgLatencyMs: 1200,
-      totalCostUsd: executions * 0.01,
-      humanOverrideRate: 0.15,
-      errorRate: 0.05,
-    });
-  }
-
-  // Declarar vencedor (maior taxa de conversão)
-  const winner = metrics.reduce((best, current) =>
-    current.conversionRate > best.conversionRate ? current : best,
-  );
+  // §25 (nenhuma métrica fabricada): o AILog não guarda qual variante atendeu cada execução
+  // (`selectVariantForExecution` ainda devolve null — nenhuma variante é de fato servida), então
+  // não existe medição por variante. Em vez de números simulados, cada variante é encerrada com
+  // métricas `null` (não medido) e nenhum vencedor é declarado.
+  const metrics: PromptVariantMetrics[] = variants.map((variant) => ({
+    variantId: variant.id,
+    variantName: variant.variantName,
+    executions: null,
+    conversions: null,
+    conversionRate: null,
+    avgLatencyMs: null,
+    totalCostUsd: null,
+    humanOverrideRate: null,
+    errorRate: null,
+    attribution: 'UNAVAILABLE',
+  }));
 
   await promptExperimentDelegate.update({
     where: { id: experimentId },
     data: {
       status: 'COMPLETED',
       endedAt: new Date(),
-      winningVariantId: winner.variantId,
+      winningVariantId: null,
       metrics,
     },
   });
 
   logger.info(
-    { experimentId, winner: winner.variantName },
-    '[PromptABTesting] Experimento finalizado, vencedor declarado',
+    { experimentId },
+    '[PromptABTesting] Experimento finalizado sem vencedor: execuções não são atribuídas a variantes',
   );
 
   return metrics;

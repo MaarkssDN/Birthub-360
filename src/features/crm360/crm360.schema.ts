@@ -20,14 +20,14 @@ export const crmProductSchema = z.object({
 });
 
 export const crmDealItemSchema = z.object({
-  productId: z.string().optional().nullable(),
+  productId: z.string().min(1).max(128).optional().nullable(),
   name: z.string().trim().min(1).max(180),
   sku: z.string().trim().max(80).optional().nullable(),
-  quantity: z.number().finite().positive().default(1),
-  unitPrice: z.number().finite().min(0),
+  quantity: z.number().finite().min(0.0001).max(1e6).default(1),
+  unitPrice: z.number().finite().min(0).max(1e9),
   discountPercent: percentage.default(0),
   taxPercent: percentage.default(0),
-  sortOrder: z.number().int().min(0).default(0),
+  sortOrder: z.number().int().min(0).max(2147483647).default(0),
 });
 
 export const commercialLineItemSchema = z.object({

@@ -71,28 +71,32 @@ async function assertLeadRelationsInTenant(
       where: { id: data.companyId, organizationId },
       select: { id: true },
     });
-    if (!found) throw new AppError('Empresa vinculada não encontrada.', 404);
+    if (!found) throw new AppError('Empresa vinculada não encontrada.', 400);
   }
   if (data.contactId) {
     const found = await prisma.contact.findFirst({
       where: { id: data.contactId, organizationId },
       select: { id: true },
     });
-    if (!found) throw new AppError('Contato vinculado não encontrado.', 404);
+    if (!found) throw new AppError('Contato vinculado não encontrado.', 400);
   }
   if (data.pipelineId) {
     const found = await prisma.crmPipeline.findFirst({
       where: { id: data.pipelineId, organizationId },
       select: { id: true },
     });
-    if (!found) throw new AppError('Pipeline vinculado não encontrado.', 404);
+    if (!found) throw new AppError('Pipeline vinculado não encontrado.', 400);
   }
   if (data.pipelineStageId) {
     const found = await prisma.crmPipelineStage.findFirst({
       where: { id: data.pipelineStageId, pipeline: { organizationId } },
-      select: { id: true },
+      select: { id: true, pipelineId: true },
     });
-    if (!found) throw new AppError('Etapa de pipeline vinculada não encontrada.', 404);
+    if (!found) throw new AppError('Etapa de pipeline vinculada não encontrada.', 400);
+    // Etapa de outro pipeline que o informado: mesma resposta de "não encontrada" (sem distinguir).
+    if (data.pipelineId && found.pipelineId !== data.pipelineId) {
+      throw new AppError('Etapa de pipeline vinculada não encontrada.', 400);
+    }
   }
 }
 
@@ -137,6 +141,23 @@ async function loadLatestForecastProbabilityAi(
     select: { leadId: true, forecastProbabilityAi: true },
   });
   return new Map(snapshots.map((snapshot) => [snapshot.leadId, snapshot.forecastProbabilityAi]));
+}
+
+/**
+ * `expectedCloseAt` chega como string (ISO/data simples), "" (campo limpo no formulário) ou null.
+ * "" ia direto ao Prisma como DateTime inválido (500); agora vira `null` (limpa a data) e data
+ * inparseável vira 400.
+ */
+function normalizeExpectedCloseAt(
+  value: Partial<Lead>['expectedCloseAt'],
+): Date | null | undefined {
+  if (value === undefined || value === null || (value as unknown) === '') {
+    return value === undefined ? undefined : null;
+  }
+  const parsed = new Date(value as unknown as string | Date);
+  if (Number.isNaN(parsed.getTime()))
+    throw new AppError('Data de fechamento prevista inválida.', 400);
+  return parsed;
 }
 
 export class PrismaLeadRepository implements LeadRepository {
@@ -223,9 +244,7 @@ export class PrismaLeadRepository implements LeadRepository {
 
   async create(organizationId: string, data: Partial<Lead> & { status: string }): Promise<Lead> {
     await assertLeadRelationsInTenant(organizationId, data);
-    const expectedCloseAt = data.expectedCloseAt
-      ? new Date(data.expectedCloseAt as unknown as string | Date)
-      : data.expectedCloseAt;
+    const expectedCloseAt = normalizeExpectedCloseAt(data.expectedCloseAt);
     const lead = await prisma.lead.create({
       data: {
         ...data,
@@ -270,9 +289,7 @@ export class PrismaLeadRepository implements LeadRepository {
     // o tipo de domínio de Lead.status não bate 1:1 com o LeadStatus "rótulo legível" do zod.
     const statusLabel = data.status as LeadStatus | undefined;
     const isClosingNow = isLeadClosingStatus(statusLabel);
-    const expectedCloseAt = data.expectedCloseAt
-      ? new Date(data.expectedCloseAt as unknown as string | Date)
-      : data.expectedCloseAt;
+    const expectedCloseAt = normalizeExpectedCloseAt(data.expectedCloseAt);
     const prismaStatus = data.status
       ? (toPrismaLeadStatus(
           data.status as LeadStatus,
@@ -383,7 +400,7 @@ export class PrismaLeadRepository implements LeadRepository {
     // Busca o status atual para compor a mensagem de timeline, e valida a existência + tenant
     // numa única query. Se não encontrar, lança Error que o errorHandler converte em 404.
     const currentLead = await prisma.lead.findFirst({ where: { id, organizationId } });
-    if (!currentLead) throw new Error('Lead not found');
+    if (!currentLead) throw new AppError('Lead not found', 404);
 
     const previousStatusLabel = fromPrismaLeadStatus(currentLead.status);
     // closedAt: setado só nesta transição (não é @updatedAt) — analytics.service.ts depende
@@ -473,9 +490,9 @@ export class PrismaLeadRepository implements LeadRepository {
         data: { deletedAt: new Date() },
       })
       .catch((err) => {
-        // Prisma lança P2025 quando o registro não existe — propagamos como erro simples
-        // para o errorHandler mapear para 404.
-        if (err?.code === 'P2025') throw new Error('Lead not found');
+        // Prisma lança P2025 quando o registro não existe (ou está isolado por RLS/organizationId)
+        // — propagamos como AppError(404) para o errorHandler responder 404 explícito.
+        if (err?.code === 'P2025') throw new AppError('Lead not found', 404);
         throw err;
       });
     return lead as unknown as Lead;

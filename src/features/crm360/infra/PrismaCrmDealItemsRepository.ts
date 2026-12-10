@@ -14,6 +14,9 @@ import { assertDiscountAuthorityWithinTransaction } from './PrismaDiscountAuthor
  * `Lead.amount`), incluindo a trava transacional de alçada de desconto (RN-CRM-02).
  * `PrismaCrm360Repository` delega para cá — nenhum comportamento foi alterado.
  */
+/** Mesmo teto de `leadSchema.amount` (src/lib/zod.ts) e de LeadInput.amount no OpenAPI. */
+const MAX_DEAL_AMOUNT = 1e15;
+
 export class PrismaCrmDealItemsRepository {
   async listProducts(organizationId: string, search?: string): Promise<CrmProduct[]> {
     const products = await prisma.crmProduct.findMany({
@@ -89,6 +92,14 @@ export class PrismaCrmDealItemsRepository {
         // `include: { product: true }` devolvia o produto estrangeiro na resposta. O `leadId` já
         // é coberto pelo `tx.lead.update({ where: { id, organizationId } })` abaixo (P2025
         // reverte a transação inteira), mas o produto não tinha nenhuma checagem.
+        // Lead inexistente/de outra organização: sem esta checagem o `create` abaixo violava a FK
+        // (P2003 → 500) antes de o `lead.update` poder responder 404. Filtro por tenant mantido.
+        const lead = await tx.lead.findFirst({
+          where: { id: leadId, organizationId },
+          select: { id: true },
+        });
+        if (!lead) throw new AppError('Negócio não encontrado.', 404);
+
         if (calculated.productId) {
           const product = await tx.crmProduct.findFirst({
             where: { id: calculated.productId, organizationId },
@@ -112,9 +123,16 @@ export class PrismaCrmDealItemsRepository {
           where: { organizationId, leadId },
           _sum: { total: true },
         });
+        // Lead.amount é o total do negócio e precisa respeitar o teto do contrato (LeadInput.amount ≤
+        // 1e15): itens somados acima disso gravavam um amount fora do OpenAPI. Lança dentro da
+        // transação → o item não persiste.
+        const newAmount = roundMoney(aggregate._sum.total ?? 0);
+        if (!Number.isFinite(newAmount) || newAmount > MAX_DEAL_AMOUNT) {
+          throw new AppError('O total do negócio excede o limite permitido.', 400);
+        }
         await tx.lead.update({
           where: { id: leadId, organizationId },
-          data: { amount: roundMoney(aggregate._sum.total ?? 0) },
+          data: { amount: newAmount },
         });
 
         return item as unknown as CrmDealItem;

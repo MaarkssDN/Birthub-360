@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../../lib/prisma.js';
+import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import type {
   ObjectionMatrixItem,
   ObjectionMatrixItemRepository,
@@ -55,7 +56,7 @@ export class PrismaObjectionMatrixRepository implements ObjectionMatrixItemRepos
     data: Partial<ObjectionMatrixItem>,
   ): Promise<ObjectionMatrixItem> {
     const existing = await prisma.objectionMatrixItem.findFirst({ where: { id, organizationId } });
-    if (!existing) throw new Error('Objeção não encontrada');
+    if (!existing) throw new AppError('Objeção não encontrada', 404);
     const updated = await prisma.objectionMatrixItem.update({
       where: { id },
       data: data as Prisma.ObjectionMatrixItemUncheckedUpdateInput,
@@ -65,7 +66,7 @@ export class PrismaObjectionMatrixRepository implements ObjectionMatrixItemRepos
 
   async delete(organizationId: string, id: string): Promise<ObjectionMatrixItem> {
     const existing = await prisma.objectionMatrixItem.findFirst({ where: { id, organizationId } });
-    if (!existing) throw new Error('Objeção não encontrada');
+    if (!existing) throw new AppError('Objeção não encontrada', 404);
     const deleted = await prisma.objectionMatrixItem.delete({ where: { id } });
     return deleted as unknown as ObjectionMatrixItem;
   }

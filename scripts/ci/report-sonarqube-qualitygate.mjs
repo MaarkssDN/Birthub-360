@@ -40,7 +40,7 @@ const COMPARATOR_SYMBOLS = {
  * Parses key=value pairs from .scannerwork/report-task.txt
  */
 export function parseReportTask(content) {
-  const result = {};
+  const result = Object.create(null);
   const lines = content.split(/\r?\n/);
   for (const rawLine of lines) {
     const line = rawLine.trim();
@@ -58,26 +58,76 @@ export function parseReportTask(content) {
 }
 
 export function formatValue(metricKey, rawValue) {
-  if (rawValue === undefined || rawValue === null || rawValue === '') {
-    return 'N/A';
-  }
+  const value =
+    typeof rawValue === 'number'
+      ? rawValue
+      : typeof rawValue === 'string' && rawValue.length <= 32 && /^-?\d+(?:\.\d+)?$/.test(rawValue)
+        ? Number(rawValue)
+        : NaN;
+  if (!Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER) return 'N/A';
   if (metricKey.endsWith('_rating')) {
-    const letter = RATING_MAP[String(rawValue)] ?? rawValue;
-    return `${rawValue} (${letter})`;
+    const letter = RATING_MAP[value];
+    return letter ? `${value} (${letter})` : 'N/A';
   }
   if (
     metricKey.includes('coverage') ||
     metricKey.includes('density') ||
     metricKey.includes('reviewed')
   ) {
-    const num = Number.parseFloat(rawValue);
-    return Number.isFinite(num) ? `${num.toFixed(1)}%` : rawValue;
+    return value >= 0 && value <= 100 ? `${value.toFixed(1)}%` : 'N/A';
   }
-  return String(rawValue);
+  return String(value);
 }
 
 function formatComparator(comparator) {
-  return COMPARATOR_SYMBOLS[comparator] ?? comparator ?? '';
+  return typeof comparator === 'string' && Object.hasOwn(COMPARATOR_SYMBOLS, comparator)
+    ? COMPARATOR_SYMBOLS[comparator]
+    : '';
+}
+
+function trustedSonarBase(value) {
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+    throw new Error('INVALID_SONAR_HOST');
+  }
+  return url.href.replace(/\/+$/, '');
+}
+
+function sonarUrl(base, endpoint, parameters) {
+  const url = new URL(`${base}/${endpoint}`);
+  url.search = new URLSearchParams(parameters).toString();
+  return url;
+}
+
+function validOpaqueId(value) {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 128 &&
+    !/[^A-Za-z0-9_-]/.test(value)
+  );
+}
+
+function scannerTaskForReport(report, base, projectKey, prNumber, branch) {
+  if (report.projectKey !== projectKey || !validOpaqueId(report.ceTaskId)) return null;
+  try {
+    if (trustedSonarBase(report.serverUrl) !== base) return null;
+    const dashboard = new URL(report.dashboardUrl);
+    const hostnameAndPath = `${dashboard.origin}${dashboard.pathname}`;
+    if (
+      dashboard.username ||
+      dashboard.password ||
+      hostnameAndPath !== `${base}/dashboard` ||
+      dashboard.searchParams.get('id') !== projectKey ||
+      (dashboard.searchParams.get('pullRequest') ?? '') !== prNumber ||
+      (branch && (dashboard.searchParams.get('branch') ?? '') !== branch)
+    ) {
+      return null;
+    }
+    return report.ceTaskId;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -116,11 +166,8 @@ async function fetchWithAuth(url, token) {
     const basicAuth = Buffer.from(`${token}:`).toString('base64');
     headers.Authorization = `Basic ${basicAuth}`;
   }
-  const response = await fetch(url, { headers });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`HTTP ${response.status} ${response.statusText} from ${url}: ${text}`);
-  }
+  const response = await fetch(url, { headers, redirect: 'error' });
+  if (!response.ok) throw new Error('SONAR_HTTP_ERROR');
   return response.json();
 }
 
@@ -129,39 +176,62 @@ async function fetchWithAuth(url, token) {
  */
 export async function reportQualityGate(options = {}) {
   const token = (options.token ?? process.env.SONAR_TOKEN ?? '').trim();
-  const hostUrl = (
-    options.hostUrl ??
-    process.env.SONAR_HOST_URL ??
-    'https://sonarcloud.io'
-  ).replace(/\/+$/, '');
-  const defaultProjectKey = (
+  let serverUrl;
+  try {
+    serverUrl = trustedSonarBase(
+      options.hostUrl ?? process.env.SONAR_HOST_URL ?? 'https://sonarcloud.io',
+    );
+  } catch {
+    return { ok: false, error: 'INVALID_SONAR_HOST' };
+  }
+  const projectKey = (
     options.projectKey ??
     process.env.SONAR_PROJECT_KEY ??
-    'MarksNN_Birthub-360'
+    'MaarkssDN_Birthub-360'
   ).trim();
+  if (!projectKey || projectKey.length > 200 || /[^A-Za-z0-9_.:-]/.test(projectKey)) {
+    return { ok: false, error: 'INVALID_SONAR_PROJECT' };
+  }
   const prNumber = (options.prNumber ?? process.env.PR_NUMBER ?? '').trim();
-  const branch = (options.branch ?? process.env.GITHUB_BRANCH ?? '').trim();
+  if (prNumber && (prNumber.length > 16 || /[^0-9]/.test(prNumber))) {
+    return { ok: false, error: 'INVALID_SONAR_PR' };
+  }
+  const configuredBranch = (options.branch ?? process.env.GITHUB_BRANCH ?? '').trim();
+  const branch =
+    !prNumber && configuredBranch !== 'main' && configuredBranch !== 'master'
+      ? configuredBranch
+      : '';
+  const target = prNumber ? { pullRequest: prNumber } : branch ? { branch } : {};
+  const dashboardUrl = sonarUrl(serverUrl, 'dashboard', { id: projectKey, ...target }).href;
+
+  // Persist only locally constructed navigation. The API metrics remain in the
+  // job log and workflow annotations, not in the Markdown file.
+  const stepSummaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (stepSummaryPath) {
+    try {
+      fs.appendFileSync(
+        stepSummaryPath,
+        '## Diagnóstico do SonarQube Quality Gate\n\n' +
+          'O resultado e as métricas estão no log desta etapa e nas anotações da execução.\n\n' +
+          `[Ver painel do Sonar](<${dashboardUrl}>)\n\n`,
+        'utf8',
+      );
+    } catch {
+      console.warn('[AVISO] Falha ao escrever GITHUB_STEP_SUMMARY.');
+    }
+  }
 
   const reportTaskPath =
     options.reportTaskPath ?? path.resolve(process.cwd(), '.scannerwork/report-task.txt');
 
-  let serverUrl = hostUrl;
-  let projectKey = defaultProjectKey;
-  let dashboardUrl = null;
   let ceTaskId = null;
   let analysisId = null;
 
-  if (fs.existsSync(reportTaskPath)) {
-    try {
-      const content = fs.readFileSync(reportTaskPath, 'utf8');
-      const report = parseReportTask(content);
-      if (report.serverUrl) serverUrl = report.serverUrl.replace(/\/+$/, '');
-      if (report.projectKey) projectKey = report.projectKey;
-      if (report.dashboardUrl) dashboardUrl = report.dashboardUrl;
-      if (report.ceTaskId) ceTaskId = report.ceTaskId;
-    } catch (err) {
-      console.warn(`[AVISO] Falha ao ler .scannerwork/report-task.txt: ${err.message}`);
-    }
+  try {
+    const report = parseReportTask(fs.readFileSync(reportTaskPath, 'utf8'));
+    ceTaskId = scannerTaskForReport(report, serverUrl, projectKey, prNumber, branch);
+  } catch (err) {
+    if (err?.code !== 'ENOENT') console.warn('[AVISO] Falha ao ler report-task.txt.');
   }
 
   if (!token) {
@@ -171,50 +241,44 @@ export async function reportQualityGate(options = {}) {
     return { ok: false, error: 'SONAR_TOKEN_MISSING' };
   }
 
-  // 1. Resolve analysisId from ceTaskId if available
   if (ceTaskId) {
     try {
-      const taskUrl = `${serverUrl}/api/ce/task?id=${encodeURIComponent(ceTaskId)}`;
-      const taskData = await fetchWithAuth(taskUrl, token);
-      if (taskData?.task?.analysisId) {
-        analysisId = taskData.task.analysisId;
+      const taskUrl = sonarUrl(serverUrl, 'api/ce/task', { id: ceTaskId });
+      const { task } = await fetchWithAuth(taskUrl, token);
+      if (
+        task?.componentKey === projectKey &&
+        validOpaqueId(task.analysisId) &&
+        (prNumber ? String(task.pullRequest) === prNumber : !task.pullRequest) &&
+        (!branch || task.branch === branch)
+      ) {
+        analysisId = task.analysisId;
       }
-    } catch (err) {
-      console.warn(
-        `[AVISO] Não foi possível obter análise a partir da task ${ceTaskId}: ${err.message}`,
-      );
+    } catch {
+      console.warn('[AVISO] Não foi possível vincular a análise da tarefa do scanner.');
     }
   }
 
-  // 2. Fetch quality gate status
-  let qgUrl;
-  if (analysisId) {
-    qgUrl = `${serverUrl}/api/qualitygates/project_status?analysisId=${encodeURIComponent(analysisId)}`;
-  } else {
-    qgUrl = `${serverUrl}/api/qualitygates/project_status?projectKey=${encodeURIComponent(projectKey)}`;
-    if (prNumber) {
-      qgUrl += `&pullRequest=${encodeURIComponent(prNumber)}`;
-    } else if (branch && branch !== 'main' && branch !== 'master') {
-      qgUrl += `&branch=${encodeURIComponent(branch)}`;
-    }
-  }
-
+  const qgUrl = sonarUrl(
+    serverUrl,
+    'api/qualitygates/project_status',
+    analysisId ? { analysisId } : { projectKey, ...target },
+  );
   let statusData;
   try {
     statusData = await fetchWithAuth(qgUrl, token);
-  } catch (err) {
-    console.error(`[ERRO] Falha ao consultar status do Quality Gate no Sonar: ${err.message}`);
-    return { ok: false, error: err.message };
+  } catch {
+    console.error('[ERRO] Falha ao consultar status do Quality Gate no Sonar.');
+    return { ok: false, error: 'SONAR_STATUS_REQUEST_FAILED' };
   }
 
   const projectStatus = statusData?.projectStatus;
-  if (!projectStatus) {
+  if (!projectStatus || !['OK', 'WARN', 'ERROR', 'NONE'].includes(projectStatus.status)) {
     console.error('[ERRO] Resposta inesperada do SonarQube (ausência de projectStatus).');
     return { ok: false, error: 'INVALID_RESPONSE' };
   }
 
   const overallStatus = projectStatus.status; // 'OK', 'WARN', 'ERROR'
-  const conditions = projectStatus.conditions || [];
+  const conditions = Array.isArray(projectStatus.conditions) ? projectStatus.conditions : [];
 
   console.log('====================================================');
   console.log(' BIRTHUB 360 — DIAGNÓSTICO DO QUALITY GATE SONAR   ');
@@ -232,18 +296,23 @@ export async function reportQualityGate(options = {}) {
   const passedConditions = [];
 
   for (const c of conditions) {
+    if (!c || !['OK', 'WARN', 'ERROR', 'NO_VALUE'].includes(c.status)) continue;
+    const metricKey =
+      typeof c.metricKey === 'string' && Object.hasOwn(METRIC_LABELS, c.metricKey)
+        ? c.metricKey
+        : 'unknown_metric';
     const isError = c.status === 'ERROR';
     const isWarn = c.status === 'WARN';
-    const label = METRIC_LABELS[c.metricKey] || c.metricKey;
-    const actual = formatValue(c.metricKey, c.actualValue);
+    const label = METRIC_LABELS[metricKey] ?? 'Métrica não reconhecida';
+    const actual = formatValue(metricKey, c.actualValue);
     const rawThreshold = c.errorThreshold ?? c.warningThreshold;
     const comparator = formatComparator(c.comparator);
-    const threshold = formatValue(c.metricKey, rawThreshold);
-    const acceptance = formatAcceptance(c.comparator, c.metricKey, rawThreshold);
-    const failureRule = formatFailureRule(c.comparator, c.metricKey, rawThreshold);
+    const threshold = formatValue(metricKey, rawThreshold);
+    const acceptance = formatAcceptance(c.comparator, metricKey, rawThreshold);
+    const failureRule = formatFailureRule(c.comparator, metricKey, rawThreshold);
 
     const conditionItem = {
-      metricKey: c.metricKey,
+      metricKey,
       label,
       status: c.status,
       actual,
@@ -281,29 +350,6 @@ export async function reportQualityGate(options = {}) {
     console.log('\n✅ CONDIÇÕES APROVADAS:');
     for (const c of passedConditions) {
       console.log(`  ✔ [OK] ${c.label}: ${c.actual} (aceitável ${c.acceptance})`);
-    }
-  }
-
-  // Gera GitHub Actions Step Summary se GITHUB_STEP_SUMMARY estiver disponível
-  const stepSummaryPath = process.env.GITHUB_STEP_SUMMARY;
-  if (stepSummaryPath) {
-    try {
-      let md = `## 📊 Diagnóstico do SonarQube Quality Gate\n\n`;
-      md += `**Status Global:** ${overallStatus === 'OK' ? '✅ **APROVADO**' : '❌ **REPROVADO**'}\n\n`;
-      if (dashboardUrl) {
-        md += `🔗 [Ver painel completo no SonarCloud](${dashboardUrl})\n\n`;
-      }
-      md += `| Métrica | Status | Valor Atual | Aceitável | Falha quando |\n`;
-      md += `| :--- | :---: | :---: | :---: | :---: |\n`;
-
-      for (const c of [...failedConditions, ...passedConditions]) {
-        const icon = c.isError ? '❌ ERROR' : c.isWarn ? '⚠️ WARN' : '✅ OK';
-        md += `| **${c.label}**<br>(\`${c.metricKey}\`) | ${icon} | **${c.actual}** | ${c.acceptance} | ${c.failureRule} |\n`;
-      }
-      md += `\n`;
-      fs.appendFileSync(stepSummaryPath, md, 'utf8');
-    } catch (err) {
-      console.warn(`[AVISO] Falha ao escrever GITHUB_STEP_SUMMARY: ${err.message}`);
     }
   }
 

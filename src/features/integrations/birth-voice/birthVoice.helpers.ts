@@ -367,6 +367,16 @@ export function detectRecordingConsentFromRawTranscript(
  * Precisa ser o corpo bruto: `JSON.parse` seguido de `JSON.stringify` pode reordenar chaves e
  * produzir uma string diferente da que foi assinada, e aí nenhuma assinatura legítima confere.
  */
+export function isUnparsedEmptyBody(body: unknown): boolean {
+  // express.raw deixa req.body = {} quando a requisição não traz corpo/Content-Type; objeto com
+  // chaves indica que um parser JSON global rodou antes (rota mal montada, erro nosso).
+  return (
+    body === undefined ||
+    body === null ||
+    (typeof body === 'object' && Object.keys(body as object).length === 0)
+  );
+}
+
 export function isValidSignature(
   rawBody: Buffer,
   receivedSignature: string | undefined,

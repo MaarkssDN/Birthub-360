@@ -3,6 +3,13 @@ import type { Express } from 'express';
 import { requestContext } from '../lib/async-context.js';
 import { auth } from '../lib/auth.js';
 import { logger } from '../lib/logger.js';
+import {
+  STANDARD_METHODS,
+  expressAllowedMethods,
+  fullPath,
+  respondIfMethodNotAllowed,
+  toAllowHeader,
+} from '../shared/http/methodNotAllowed.js';
 
 /**
  * Monta o handler do Better Auth em /api/auth. As tabelas Organization/user/session/account/
@@ -14,6 +21,77 @@ import { logger } from '../lib/logger.js';
  * identidade do Better Auth). O isolamento de dados de negócio (companies, leads, etc.) continua
  * real: essas rotas passam por authenticateToken, que só concede tenantId real da sessão.
  */
+/** Hostname DNS com ao menos um ponto e TLD alfabético — mesma regra de docs/openapi.yaml. */
+const HOSTNAME_RE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+/** Domínios cujo login corporativo é Microsoft Entra ID (host exato ou subdomínio). */
+const MICROSOFT_SSO_DOMAINS = [
+  'microsoft.com',
+  'onmicrosoft.com',
+  'outlook.com',
+  'live.com',
+  'hotmail.com',
+] as const;
+
+/**
+ * Extrai um hostname puro de "empresa.com.br" ou "user@empresa.com.br". Faz parse com `new URL`
+ * e exige que o host parseado seja idêntico à entrada: qualquer path, query, porta, userinfo ou
+ * barra (ex.: `evil.com/?x=outlook.com`) faz a entrada ser rejeitada (null).
+ */
+function parseCorporateDomain(input: string): string | null {
+  const candidate = input.includes('@') ? input.slice(input.lastIndexOf('@') + 1) : input;
+  if (!HOSTNAME_RE.test(candidate)) return null;
+  try {
+    const { hostname } = new URL(`https://${candidate}`);
+    return hostname === candidate ? hostname : null;
+  } catch {
+    return null;
+  }
+}
+
+function isMicrosoftDomain(host: string): boolean {
+  return MICROSOFT_SSO_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+interface AuthEndpointLike {
+  path?: unknown;
+  options?: { method?: unknown };
+}
+
+/** Converte `/callback/:id` do Better Auth em regex (segmentos `:param` casam qualquer valor). */
+function endpointPathMatcher(pattern: string): RegExp {
+  const escaped = pattern
+    .split('/')
+    .map((seg) => (seg.startsWith(':') ? '[^/]+' : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    .join('/');
+  return new RegExp(`^${escaped}/?$`);
+}
+
+/** Métodos declarados pelo Better Auth (`auth.api.*`) para `subPath` (relativo a /api/auth). */
+export function betterAuthAllowedMethods(subPath: string): Set<string> {
+  const out = new Set<string>();
+  try {
+    for (const endpoint of Object.values((auth.api ?? {}) as Record<string, unknown>)) {
+      const { path, options } = endpoint as AuthEndpointLike;
+      if (typeof path !== 'string' || !endpointPathMatcher(path).test(subPath)) continue;
+      const method = options?.method;
+      const declared = Array.isArray(method) ? method : [method];
+      for (const m of declared) {
+        if (m === '*') for (const std of STANDARD_METHODS) out.add(std);
+        else if (typeof m === 'string') out.add(m.toUpperCase());
+      }
+    }
+  } catch (err: unknown) {
+    // Falha aberta (ver methodNotAllowed.ts): introspecção nunca vira 500.
+    logger.warn(
+      { err: err instanceof Error ? { name: err.name, message: err.message } : 'unknown' },
+      'AUTH_METHOD_INTROSPECTION_FAILED',
+    );
+    return new Set<string>();
+  }
+  return out;
+}
+
 export function mountAuthHandler(app: Express): void {
   // Endpoints declarados de SSO Corporativo — audita provedores reais e evita simulação fictícia
   app.get('/api/auth/sso-providers', (_req, res) => {
@@ -47,8 +125,8 @@ export function mountAuthHandler(app: Express): void {
       return;
     }
 
-    const domain = trimmed.includes('@') ? trimmed.split('@')[1] : trimmed;
-    if (!domain?.includes('.') || domain.length < 4) {
+    const domain = parseCorporateDomain(trimmed);
+    if (!domain) {
       res.status(400).json({
         success: false,
         error: 'Domínio corporativo inválido. Formato esperado: suaempresa.com.br.',
@@ -63,19 +141,12 @@ export function mountAuthHandler(app: Express): void {
       process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET,
     );
 
-    const isMicrosoftDomain =
-      domain.endsWith('microsoft.com') ||
-      domain.endsWith('onmicrosoft.com') ||
-      domain.endsWith('outlook.com') ||
-      domain.endsWith('live.com') ||
-      domain.endsWith('hotmail.com');
-
-    const provider = isMicrosoftDomain ? 'microsoft' : 'google';
+    const provider = isMicrosoftDomain(domain) ? 'microsoft' : 'google';
     const isConfigured = provider === 'microsoft' ? microsoftConfigured : googleConfigured;
     const providerName = provider === 'microsoft' ? 'Microsoft Entra ID' : 'Google Workspace';
 
     if (!isConfigured) {
-      res.status(503).json({
+      res.status(409).json({
         success: false,
         code: 'SSO_NOT_CONFIGURED',
         provider,
@@ -99,6 +170,33 @@ export function mountAuthHandler(app: Express): void {
   // CORREÇÃO: app.all captura todos os métodos HTTP, incluindo CONNECT e TRACE.
   // app.use é mais correto aqui: deixa o Better Auth decidir quais métodos aceita.
   app.use('/api/auth', (req, res) => {
+    // TRACE/CONNECT nunca são suportados pelo Better Auth e derrubavam o handler em 500 (fuzz
+    // Schemathesis, PR #567): devolvem 405 explícito, com `Allow`, sem tocar no handler de auth.
+    if (req.method === 'TRACE' || req.method === 'CONNECT') {
+      res.setHeader('Allow', 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.status(405).json({ success: false, error: 'Método não permitido.' });
+      return;
+    }
+    // Método não declarado numa rota existente (QUERY /auth/sign-out, DELETE /auth/sso-providers...):
+    // 405 + Allow em vez do 404 do Better Auth (ST204). Rota inexistente segue para o handler (404).
+    const allowed = new Set([
+      ...betterAuthAllowedMethods(req.path),
+      ...expressAllowedMethods(app, fullPath(req)),
+    ]);
+    if (respondIfMethodNotAllowed(req, res, allowed)) return;
+    // O próprio Better Auth pode recusar com 405 um método que declara (ex.: POST /get-session) e
+    // sem `Allow` (RFC 9110 §15.5.6 exige). Completa o cabeçalho na resposta, sem alterar o corpo.
+    if (allowed.size > 0) {
+      const refused = req.method;
+      const originalWriteHead = res.writeHead.bind(res) as (...args: unknown[]) => typeof res;
+      res.writeHead = ((...args: unknown[]) => {
+        if (res.statusCode === 405 && !res.getHeader('Allow')) {
+          const others = [...allowed].filter((m) => m !== refused);
+          if (others.length > 0) res.setHeader('Allow', toAllowHeader(others));
+        }
+        return originalWriteHead(...args);
+      }) as typeof res.writeHead;
+    }
     requestContext.run({ bypassRls: true }, async () => {
       try {
         await authHandler(req, res);

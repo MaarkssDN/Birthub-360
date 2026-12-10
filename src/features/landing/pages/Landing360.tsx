@@ -1277,9 +1277,7 @@ export function Landing360({
                         {['01', '04', '06', '08', '09', '10', '11'].includes(pillar.num) && (
                           <div className="b360-pillar-icon">{renderPillarIcon(pillar.num)}</div>
                         )}
-                        <h3>
-                          {pillar.title}
-                        </h3>
+                        <h3>{pillar.title}</h3>
                         <p>{pillar.desc}</p>
                         <div className="b360-card-foot">
                           <span className="b360-card-kpi">
@@ -2334,11 +2332,7 @@ export function Landing360({
                     <button
                       type="button"
                       onClick={() =>
-                        handleOpenModal(
-                          'Inteligência Artificial',
-                          'Copiloto de negociações.',
-                          '06',
-                        )
+                        handleOpenModal('Inteligência Artificial', 'Copiloto de negociações.', '06')
                       }
                     >
                       Copiloto de IA
@@ -2539,9 +2533,7 @@ export function Landing360({
               {/* Título de Alto Contraste Editorial */}
               <h1 className="font-display text-3xl xl:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-[1.15] mb-4">
                 A infraestrutura definitiva de{' '}
-                <span className="text-[#0369A1] dark:text-[#38BDF8]">
-                  Revenue Intelligence
-                </span>
+                <span className="text-[#0369A1] dark:text-[#38BDF8]">Revenue Intelligence</span>
               </h1>
 
               <p className="font-sans text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-8">

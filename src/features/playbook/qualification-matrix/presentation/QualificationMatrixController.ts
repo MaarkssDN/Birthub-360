@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { clampQueryPage } from '../../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../../shared/middlewares/authenticateToken.js';
 import type { QualificationMatrixUseCases } from '../application/QualificationMatrixUseCases.js';
@@ -10,7 +11,7 @@ export class QualificationMatrixController {
     try {
       const { organizationId: orgId } = (req as AuthRequest).user;
       const brand = typeof req.query.brand === 'string' ? req.query.brand : undefined;
-      const page = parseInt(req.query.page as string, 10) || 1;
+      const page = clampQueryPage(req.query.page);
       const limit = parseInt(req.query.limit as string, 10) || 200;
       const result = await this.useCases.findItems(orgId, brand, page, limit);
       res.json({ success: true, data: result.data, meta: result.meta });

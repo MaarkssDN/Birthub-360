@@ -1,5 +1,5 @@
 import { DynamicStructuredTool } from '@langchain/core/tools';
-import * as ExcelJS from 'exceljs';
+import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { getTenantId } from '../../../lib/context.js';
 import { integrationSettingsRepository } from '../../../lib/integrations/integrationSettings.repository.js';

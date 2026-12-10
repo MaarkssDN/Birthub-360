@@ -124,19 +124,17 @@ export function SocialSellingHub() {
           destinos já existe nas abas abaixo.) */}
       {!isFullscreen && (
         <div className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-xl border border-line bg-surface px-4 py-2.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-ink-2">
-            Acervo
-          </span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-ink-2">Acervo</span>
           <span className="text-xs text-ink-2">
             <span className="font-mono font-bold tabular-nums text-ink">5</span> posts estáticos
           </span>
           <span className="text-xs text-ink-2">
-            <span className="font-mono font-bold tabular-nums text-ink">3</span> ferramentas
-            legadas embutidas
+            <span className="font-mono font-bold tabular-nums text-ink">3</span> ferramentas legadas
+            embutidas
           </span>
           <span className="text-xs text-ink-2">
-            <span className="font-mono font-bold tabular-nums text-ink">1</span> gerador com IA
-            (API real)
+            <span className="font-mono font-bold tabular-nums text-ink">1</span> gerador com IA (API
+            real)
           </span>
         </div>
       )}
@@ -190,104 +188,104 @@ export function SocialSellingHub() {
           role="tabpanel"
           className="flex min-h-0 flex-1 flex-col animate-fade-in motion-reduce:animate-none"
         >
-        {activeSubTab === 'approach' && <ApproachGeneratorCard />}
+          {activeSubTab === 'approach' && <ApproachGeneratorCard />}
 
-        {activeSubTab === 'motor' && (
-          <iframe
-            key={`motor-${iframeKey}`}
-            src="/tools/social-selling/Motor de Social Selling.html"
-            className="w-full h-full min-h-[520px] border-none"
-            title="Motor de Social Selling"
-          />
-        )}
+          {activeSubTab === 'motor' && (
+            <iframe
+              key={`motor-${iframeKey}`}
+              src="/tools/social-selling/Motor de Social Selling.html"
+              className="w-full h-full min-h-[520px] border-none"
+              title="Motor de Social Selling"
+            />
+          )}
 
-        {activeSubTab === 'pipeline' && (
-          <iframe
-            key={`pipeline-${iframeKey}`}
-            src="/tools/social-selling/Pipeline Tracker.html"
-            className="w-full h-full min-h-[650px] border-none"
-            title="Pipeline Tracker"
-          />
-        )}
+          {activeSubTab === 'pipeline' && (
+            <iframe
+              key={`pipeline-${iframeKey}`}
+              src="/tools/social-selling/Pipeline Tracker.html"
+              className="w-full h-full min-h-[650px] border-none"
+              title="Pipeline Tracker"
+            />
+          )}
 
-        {activeSubTab === 'linkedin' && (
-          <iframe
-            key={`linkedin-${iframeKey}`}
-            src="/tools/social-selling/Kit Campanha LinkedIn.html"
-            className="w-full h-full min-h-[650px] border-none"
-            title="Birth Hub 360 Kit Campanha LinkedIn"
-          />
-        )}
+          {activeSubTab === 'linkedin' && (
+            <iframe
+              key={`linkedin-${iframeKey}`}
+              src="/tools/social-selling/Kit Campanha LinkedIn.html"
+              className="w-full h-full min-h-[650px] border-none"
+              title="Birth Hub 360 Kit Campanha LinkedIn"
+            />
+          )}
 
-        {activeSubTab === 'posts' && (
-          <div className="p-6 space-y-6 overflow-y-auto">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-base font-bold text-title-magenta">
-                  Acervo de Posts para LinkedIn (Semanas 1 a 5)
-                </h2>
-                <p className="text-xs text-ink-2">
-                  Textos estratégicos e copys prontas para publicação e engajamento comercial —{' '}
-                  {BRAND.shortName}.
-                </p>
+          {activeSubTab === 'posts' && (
+            <div className="p-6 space-y-6 overflow-y-auto">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-base font-bold text-title-magenta">
+                    Acervo de Posts para LinkedIn (Semanas 1 a 5)
+                  </h2>
+                  <p className="text-xs text-ink-2">
+                    Textos estratégicos e copys prontas para publicação e engajamento comercial —{' '}
+                    {BRAND.shortName}.
+                  </p>
+                </div>
+
+                {/* Quick Search Bar */}
+                <div className="relative w-full md:w-72">
+                  <Search className="w-4 h-4 text-ink-2 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    placeholder="Buscar por palavra-chave..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 text-xs bg-soft/50 border border-line rounded-xl text-ink focus:outline-none focus:border-brand"
+                  />
+                </div>
               </div>
 
-              {/* Quick Search Bar */}
-              <div className="relative w-full md:w-72">
-                <Search className="w-4 h-4 text-ink-2 absolute left-3 top-2.5" />
-                <input
-                  type="text"
-                  placeholder="Buscar por palavra-chave..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 text-xs bg-soft/50 border border-line rounded-xl text-ink focus:outline-none focus:border-brand"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredPosts.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="p-5 bg-soft/30 rounded-2xl border border-line space-y-3 flex flex-col justify-between hover:border-brand/30 transition-colors"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-brand/10 text-brand border border-brand/20">
-                        {item.semana}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyCopy(item.copy, idx)}
-                        className="px-2.5 py-1 text-xs font-medium bg-soft text-ink hover:bg-line rounded-lg border border-line flex items-center gap-1.5 transition-colors"
-                        title="Copiar texto para publicação no LinkedIn"
-                      >
-                        {copiedPostIndex === idx ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-success-active dark:text-success" />
-                            <span className="text-success-active dark:text-success font-bold">
-                              Copiado!
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            Copiar Copy
-                          </>
-                        )}
-                      </button>
-                    </div>
-                    <h3 className="text-sm font-bold text-title-magenta">{item.tema}</h3>
-                    <p className="text-xs text-ink-2 font-medium">{item.desc}</p>
-                    <div className="p-3 bg-surface rounded-xl border border-line/60 text-xs text-ink-2 leading-relaxed italic">
-                      &quot;{item.copy}&quot;
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredPosts.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="p-5 bg-soft/30 rounded-2xl border border-line space-y-3 flex flex-col justify-between hover:border-brand/30 transition-colors"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-brand/10 text-brand border border-brand/20">
+                          {item.semana}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCopy(item.copy, idx)}
+                          className="px-2.5 py-1 text-xs font-medium bg-soft text-ink hover:bg-line rounded-lg border border-line flex items-center gap-1.5 transition-colors"
+                          title="Copiar texto para publicação no LinkedIn"
+                        >
+                          {copiedPostIndex === idx ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-success-active dark:text-success" />
+                              <span className="text-success-active dark:text-success font-bold">
+                                Copiado!
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              Copiar Copy
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <h3 className="text-sm font-bold text-title-magenta">{item.tema}</h3>
+                      <p className="text-xs text-ink-2 font-medium">{item.desc}</p>
+                      <div className="p-3 bg-surface rounded-xl border border-line/60 text-xs text-ink-2 leading-relaxed italic">
+                        &quot;{item.copy}&quot;
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
         </div>
       </div>
     </div>

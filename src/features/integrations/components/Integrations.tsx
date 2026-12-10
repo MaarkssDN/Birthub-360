@@ -1,5 +1,5 @@
 // Títulos gold/teal P07 (escopo .p07-surface) — ver p07-titles.css (cascata [data-page-accent])
-import '../../automations/components/p07-titles.css';
+import '../../../styles/page-accents/p07-titles.css';
 import { Activity, Copy, KeyRound, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -108,9 +108,7 @@ export function Integrations() {
               <IconWrench className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold font-display text-title-default">
-                Integrações
-              </h1>
+              <h1 className="text-lg font-bold font-display text-title-default">Integrações</h1>
               <p className="text-[11px] text-ink-2">Conectores & Webhooks</p>
             </div>
           </div>

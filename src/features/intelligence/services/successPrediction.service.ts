@@ -1,5 +1,5 @@
-import { prisma } from '../../../lib/prisma.js';
 import { logger } from '../../../lib/logger.js';
+import { prisma } from '../../../lib/prisma.js';
 
 /**
  * Predição de Sucesso - Modelo que prevê probabilidade de sucesso antes de executar.
@@ -115,7 +115,7 @@ export async function predictMissionSuccess(context: MissionContext): Promise<Su
  */
 async function getHistoricalMissionData(
   context: MissionContext,
-): Promise<{ total: number; successful: number; avgCost: number; avgLatency: number }> {
+): Promise<{ total: number; successful: number | null; avgCost: number; avgLatency: number }> {
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000); // 30 dias
 
   const logs = await prisma.aILog.findMany({
@@ -125,15 +125,16 @@ async function getHistoricalMissionData(
       createdAt: { gte: since },
     },
     select: {
-      success: true,
-      costUsd: true,
+      cost: true,
       latencyMs: true,
     },
   });
 
   const total = logs.length;
-  const successful = logs.filter((l) => l.success).length;
-  const avgCost = total > 0 ? logs.reduce((sum, l) => sum + (l.costUsd || 0), 0) / total : 0;
+  // AILog só registra chamadas concluídas (sem coluna de sucesso/erro): resultado das execuções
+  // não é medido — `null`, nunca 100% fabricado (§25). Os ajustes por taxa histórica são pulados.
+  const successful = null;
+  const avgCost = total > 0 ? logs.reduce((sum, l) => sum + (l.cost || 0), 0) / total : 0;
   const avgLatency = total > 0 ? logs.reduce((sum, l) => sum + (l.latencyMs || 0), 0) / total : 0;
 
   return { total, successful, avgCost, avgLatency };
@@ -144,7 +145,7 @@ async function getHistoricalMissionData(
  */
 function analyzeFactors(
   context: MissionContext,
-  historical: { total: number; successful: number; avgCost: number; avgLatency: number },
+  historical: { total: number; successful: number | null; avgCost: number; avgLatency: number },
 ): PredictionFactor[] {
   const factors: PredictionFactor[] = [];
 
@@ -236,7 +237,7 @@ function analyzeFactors(
   }
 
   // Histórico do agente
-  if (historical.total > 10) {
+  if (historical.total > 10 && historical.successful !== null) {
     const successRate = historical.successful / historical.total;
     if (successRate > 0.8) {
       factors.push({
@@ -264,7 +265,7 @@ function analyzeFactors(
 function calculateConversionProbability(
   context: MissionContext,
   factors: PredictionFactor[],
-  historical: { total: number; successful: number; avgCost: number; avgLatency: number },
+  historical: { total: number; successful: number | null; avgCost: number; avgLatency: number },
 ): number {
   let probability = 0.5; // Base
 
@@ -277,7 +278,7 @@ function calculateConversionProbability(
   }
 
   // Ajustar com histórico se disponível
-  if (historical.total > 10) {
+  if (historical.total > 10 && historical.successful !== null) {
     const historicalRate = historical.successful / historical.total;
     probability = (probability + historicalRate) / 2;
   }
@@ -291,7 +292,7 @@ function calculateConversionProbability(
 function calculateErrorProbability(
   context: MissionContext,
   factors: PredictionFactor[],
-  historical: { total: number; successful: number; avgCost: number; avgLatency: number },
+  historical: { total: number; successful: number | null; avgCost: number; avgLatency: number },
 ): number {
   let probability = 0.1; // Base
 
@@ -303,7 +304,7 @@ function calculateErrorProbability(
   }
 
   // Ajustar com histórico
-  if (historical.total > 10) {
+  if (historical.total > 10 && historical.successful !== null) {
     const errorRate = 1 - historical.successful / historical.total;
     probability = (probability + errorRate) / 2;
   }
@@ -317,7 +318,7 @@ function calculateErrorProbability(
 function calculateOverrideProbability(
   context: MissionContext,
   factors: PredictionFactor[],
-  historical: { total: number; successful: number; avgCost: number; avgLatency: number },
+  historical: { total: number; successful: number | null; avgCost: number; avgLatency: number },
 ): number {
   let probability = 0.15; // Base
 
@@ -336,7 +337,7 @@ function calculateOverrideProbability(
  */
 function estimateCost(
   context: MissionContext,
-  historical: { total: number; successful: number; avgCost: number; avgLatency: number },
+  historical: { total: number; successful: number | null; avgCost: number; avgLatency: number },
 ): number {
   if (historical.total > 0) {
     return historical.avgCost;
@@ -360,7 +361,7 @@ function estimateCost(
  */
 function estimateLatency(
   context: MissionContext,
-  historical: { total: number; successful: number; avgCost: number; avgLatency: number },
+  historical: { total: number; successful: number | null; avgCost: number; avgLatency: number },
 ): number {
   if (historical.total > 0) {
     return historical.avgLatency;
@@ -384,7 +385,7 @@ function estimateLatency(
  */
 function calculatePredictionConfidence(historical: {
   total: number;
-  successful: number;
+  successful: number | null;
   avgCost: number;
   avgLatency: number;
 }): number {

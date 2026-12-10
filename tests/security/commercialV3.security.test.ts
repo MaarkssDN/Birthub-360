@@ -411,6 +411,22 @@ describe('Suíte de Segurança, RBAC, Multi-Tenancy e RedTeam V3.1 (Issue #143)'
       expect(res.body.code).toBe('VALIDATION_ERROR');
       expect(res.body.error).toContain('SkillId não pertence ao agente');
     });
+
+    it('POST /dispatch com skill de outro agente devolve 400 (AppError tipado), nunca 500', async () => {
+      const app = buildSecurityApp({ id: 'u-1', organizationId: 'org-test', role: 'SDR' });
+
+      const res = await request(app)
+        .post('/api/agent/commercial-v3/dispatch')
+        .send({
+          agentId: 'icp',
+          skillIds: ['comercial.supervisor.entender-linguagem-natural'],
+          mission: 'Qualificar lead',
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error).toContain('SkillId não pertence ao agente');
+    });
   });
 
   // =========================================================================

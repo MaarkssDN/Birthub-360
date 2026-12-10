@@ -1,5 +1,6 @@
 import { runWithContext } from '../../../lib/context.js';
 import { logger } from '../../../lib/logger.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { churnAnalysisTool, proposalTool } from '../tools/advancedCommercialTools.js';
 import { forecastTool, pipelineManagementTool } from '../tools/commercialTools.js';
 import { companyDiscoveryTool } from '../tools/companyDiscoveryTool.js';
@@ -197,7 +198,7 @@ export async function runEcosystemPlaybook(
   const startTime = Date.now();
   const descriptor = ECOSYSTEM_PLAYBOOKS.find((p) => p.id === playbookId);
   if (!descriptor) {
-    throw new Error(`Playbook desconhecido: ${playbookId}`);
+    throw new AppError(`Playbook desconhecido: ${playbookId}`, 404);
   }
 
   return runWithContext({ organizationId, userId }, async () => {

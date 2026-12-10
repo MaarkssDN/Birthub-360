@@ -22,11 +22,12 @@ export class SavedViewService {
     userId: string,
     input: { name?: string; funnel?: string; filters?: SavedViewFilters },
   ): Promise<SavedViewEntity> {
-    const name = input.name?.trim();
+    // Corpo JSON não é tipado em runtime: `{"name": {}}` chegava a `.trim()` e virava 500.
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
     if (!name) {
       throw new AppError('Nome da view é obrigatório.', 400);
     }
-    if (!input.funnel || !VALID_FUNNELS.has(input.funnel)) {
+    if (typeof input.funnel !== 'string' || !VALID_FUNNELS.has(input.funnel)) {
       throw new AppError('Funil inválido — use "Lead" ou "Negocio".', 400);
     }
 
@@ -35,7 +36,10 @@ export class SavedViewService {
       userId,
       name,
       funnel: input.funnel,
-      filters: input.filters ?? {},
+      filters:
+        input.filters && typeof input.filters === 'object' && !Array.isArray(input.filters)
+          ? input.filters
+          : {},
     });
   }
 

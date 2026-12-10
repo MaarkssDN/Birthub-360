@@ -16,6 +16,29 @@ export {
   escapeHtmlChars,
 };
 
+/**
+ * Referência (FK) opcional vinda de formulário: "" significa "sem vínculo". Sem normalizar, a
+ * string vazia chegava ao Prisma como id e violava a FK (500). `undefined` segue "não enviado".
+ */
+function optionalRef() {
+  return z
+    .string()
+    .max(128)
+    .optional()
+    .nullable()
+    .transform((v) => (v === '' ? null : v));
+}
+
+/**
+ * String de data que o servidor consegue converter em `Date` (ou vazia = "sem data").
+ * `z.string()` puro deixava passar "aaaa…", que chegava ao Prisma como `Invalid Date` e virava 500.
+ */
+function parseableDateString() {
+  return z.string().refine((value) => value === '' || !Number.isNaN(new Date(value).getTime()), {
+    message: 'Data inválida',
+  });
+}
+
 // ─── Enums de Domínio ───────────────────────────────────────────────────────
 // Ao invés de strings livres, definimos os valores aceitos explicitamente.
 // Isso garante que o backend rejeite valores inválidos e o TS alerte em
@@ -87,8 +110,9 @@ export const companySchema = z.object({
   segment: z.string().optional().nullable(),
   cnae: z.string().optional().nullable(),
   size: z.string().optional().nullable(),
-  employeeCount: z.number().int().optional().nullable(),
-  estimatedRevenue: z.number().optional().nullable(),
+  // Limites do tipo da coluna (Int32 / faixa segura de moeda): fora disso o Prisma lançava 500.
+  employeeCount: z.number().int().min(0).max(2147483647).optional().nullable(),
+  estimatedRevenue: z.number().min(0).max(1e15).optional().nullable(),
   website: z.string().optional().nullable(),
   linkedin: z.string().optional().nullable(),
   instagram: z.string().optional().nullable(),
@@ -111,7 +135,7 @@ export const contactSchema = z.object({
   whatsapp: z.string().optional().nullable(),
   email: z.string().email('E-mail inválido').optional().nullable().or(z.literal('')),
   linkedin: z.string().optional().nullable(),
-  birthDate: z.string().optional().nullable(),
+  birthDate: parseableDateString().optional().nullable(),
   observations: sanitizedOptionalString(),
   status: z.enum(CONTACT_STATUS).default('Ativo'),
   companyId: z.string(),
@@ -123,18 +147,18 @@ export const leadSchema = z.object({
   source: z.string().optional().nullable(),
   channel: z.string().optional().nullable(),
   temperature: z.enum(LEAD_TEMPERATURE).optional().nullable(),
-  score: z.number().int().optional().nullable(),
+  score: z.number().int().min(-2147483648).max(2147483647).optional().nullable(),
   owner: z.string().optional().nullable(),
-  companyId: z.string().optional().nullable(),
-  contactId: z.string().optional().nullable(),
+  companyId: optionalRef(),
+  contactId: optionalRef(),
   funnel: z.enum(['Lead', 'Negocio']).optional(),
   title: z.string().max(180).optional().nullable(),
-  amount: z.number().min(0).optional().nullable(),
+  amount: z.number().min(0).max(1e15).optional().nullable(),
   currency: z.string().length(3).optional(),
   probability: z.number().int().min(0).max(100).optional().nullable(),
-  expectedCloseAt: z.string().optional().nullable(),
-  pipelineId: z.string().optional().nullable(),
-  pipelineStageId: z.string().optional().nullable(),
+  expectedCloseAt: parseableDateString().optional().nullable(),
+  pipelineId: optionalRef(),
+  pipelineStageId: optionalRef(),
   customFields: z.record(z.string(), z.unknown()).optional().nullable(),
   // PIC (Perfil de Cliente Ideal) do Playbook de Pré-Vendas Atlas — setado manualmente pelo SDR/AM.
   pic: z.enum(['PIC1_Expansao', 'PIC2_Risco', 'PIC3_Transicao']).optional().nullable(),
@@ -149,7 +173,7 @@ export const activitySchema = z.object({
   time: z.string().optional().nullable(),
   status: z.enum(ACTIVITY_STATUS).default('Pendente'),
   observations: z.string().optional().nullable(),
-  leadId: z.string(),
+  leadId: z.string().min(1, 'Lead é obrigatório'),
 });
 
 export const noteSchema = z.object({

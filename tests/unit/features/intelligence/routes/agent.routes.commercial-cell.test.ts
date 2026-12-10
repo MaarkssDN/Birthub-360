@@ -90,6 +90,7 @@ import { agentRoutes } from '@/features/intelligence/routes/agent.routes';
 import { COMMERCIAL_AGENT_REGISTRY } from '@/features/intelligence/agents/commercialAgentRegistry';
 import { container } from '@/shared/di/container';
 import { errorHandler } from '@/shared/middlewares/errorHandler';
+import { PiiConsentRequiredError } from '@/shared/services/aiPiiConsent.service';
 
 // ─── Fakes do motor real (mesmo shape dos serviços registrados em src/shared/di/setup.ts) ─────────
 
@@ -563,5 +564,40 @@ describe('POST /api/agent/commercial-cell/bitrix-guardian/run', () => {
     expect(contexto).toContain('NENHUMA conexão ativa');
     expect(contexto).toContain('Taxa de vínculo: não disponível');
     expect(contexto).toContain('Última importação bem-sucedida: nenhuma registrada');
+  });
+});
+
+describe('commercial-cell/*/run — consentimento LGPD e validação do mês (Schemathesis #567)', () => {
+  it('agente recusado por falta de base legal LGPD vira 403 (não 200 com {error})', async () => {
+    ldrRun.mockRejectedValue(new PiiConsentRequiredError('org-1'));
+
+    const res = await request(buildApp('org-1'))
+      .post('/api/agent/commercial-cell/ldr-intelligence/run')
+      .send({ accountId: 'acc-1' });
+
+    expect(res.status).toBe(403);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error).toMatch(/Consentimento\/base legal LGPD/);
+  });
+
+  it.each(['0000-01', '0299-09', '0300-01', '299-09', '3000-01', '2026-13', '2026-1'])(
+    'mês inválido %s devolve 400 sem chamar o serviço nem o agente',
+    async (month) => {
+      const res = await request(buildApp())
+        .post('/api/agent/commercial-cell/coordinator-commercial/run')
+        .send({ month });
+
+      expect(res.status).toBe(400);
+      expect(coordinatorRun).not.toHaveBeenCalled();
+    },
+  );
+
+  it('mês válido 1900-01 e 2026-12 continuam aceitos pelo schema', async () => {
+    for (const month of ['1900-01', '2026-12']) {
+      const res = await request(buildApp())
+        .post('/api/agent/commercial-cell/coordinator-commercial/run')
+        .send({ month });
+      expect(res.status).not.toBe(400);
+    }
   });
 });

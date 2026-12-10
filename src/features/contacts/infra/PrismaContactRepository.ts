@@ -17,12 +17,12 @@ async function assertContactCompanyInTenant(
   organizationId: string,
   companyId?: string | null,
 ): Promise<void> {
-  if (!companyId) return;
+  if (companyId === null || companyId === undefined) return;
   const found = await prisma.company.findFirst({
     where: { id: companyId, organizationId },
     select: { id: true },
   });
-  if (!found) throw new AppError('Empresa vinculada não encontrada.', 404);
+  if (!found) throw new AppError('Empresa vinculada não encontrada.', 400);
 }
 
 export class PrismaContactRepository implements ContactRepository {
@@ -95,7 +95,7 @@ export class PrismaContactRepository implements ContactRepository {
       select: { id: true },
     });
     if (!company) {
-      throw new Error('Company not found for this organization');
+      throw new AppError('Company not found for this organization', 404);
     }
   }
 
@@ -123,7 +123,7 @@ export class PrismaContactRepository implements ContactRepository {
     if (data.birthDate) updateData.birthDate = new Date(data.birthDate);
 
     const existing = await prisma.contact.findFirst({ where: { id, organizationId } });
-    if (!existing) throw new Error('Contact not found');
+    if (!existing) throw new AppError('Contact not found', 404);
     // Só valida quando o payload toca companyId — update sem o campo não pode falhar por uma
     // empresa que já estava vinculada antes (legada ou criada por outro fluxo).
     if (data.companyId !== undefined) {
@@ -138,7 +138,7 @@ export class PrismaContactRepository implements ContactRepository {
 
   async delete(organizationId: string, id: string): Promise<Contact> {
     const existing = await prisma.contact.findFirst({ where: { id, organizationId } });
-    if (!existing) throw new Error('Contact not found');
+    if (!existing) throw new AppError('Contact not found', 404);
     return prisma.contact.delete({ where: { id } });
   }
 }

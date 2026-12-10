@@ -63,7 +63,9 @@ test.describe('Navegação modular — rail e workspaces', () => {
     await dismissTour(page);
 
     await expect(page).toHaveURL(/view=decisores/);
-    await expect(page.getByRole('heading', { name: 'Decisores', exact: true })).toBeVisible();
+    await expect(
+      page.locator('#main-content').getByRole('heading', { name: 'Contatos & Decisores' }),
+    ).toBeVisible();
   });
 
   test('Copiloto IA e Chatbook abrem simultaneamente sobre o CRM', async ({ page }) => {

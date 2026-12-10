@@ -78,6 +78,7 @@ export function SellerCoachingCard() {
       }
     } catch (e: any) {
       SoundFX.play('error');
+      // 409 AI_NOT_CONFIGURED: o ambiente não tem motor de IA — mensagem do servidor, sem fabricar relatório.
       setError(e instanceof Error ? e.message : 'Falha ao gerar o coaching desta semana.');
     } finally {
       setLoading(false);

@@ -255,7 +255,9 @@ export function SalesMethodologyStudio() {
           <div className="flex items-center justify-between pb-3 border-b border-line">
             <div className="flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-brand" />
-              <h3 className="font-bold text-title-iris text-base">Parâmetros ICP & Persona Target</h3>
+              <h3 className="font-bold text-title-iris text-base">
+                Parâmetros ICP & Persona Target
+              </h3>
             </div>
             <span className="text-[10px] bg-brand/10 text-brand-ink dark:text-brand font-bold px-2 py-0.5 rounded border border-brand/20">
               Rascunho para revisão

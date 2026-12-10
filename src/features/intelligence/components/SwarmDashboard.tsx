@@ -464,7 +464,9 @@ export function SwarmDashboard() {
             <Zap size={24} fill="currentColor" />
           </div>
           <div>
-            <h2 className="text-xl text-title-iris font-black tracking-tight">{SWARM_BRAND} Swarm</h2>
+            <h2 className="text-xl text-title-iris font-black tracking-tight">
+              {SWARM_BRAND} Swarm
+            </h2>
             <p className="text-ink-2 text-sm mt-0.5 font-medium">
               Orquestração Autônoma de Agentes Comerciais
             </p>

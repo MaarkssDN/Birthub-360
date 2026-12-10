@@ -3,7 +3,7 @@
 **Origem:** Conversa Devin Desktop — redesign da landing page Birth Hub 360° + consolidação operacional V2.0 + auditoria de worktrees
 **Responsável:** Devin (agente interativo, escopo UX/Design + coordenação pontual)
 **Data:** 2026-11-20
-**Status:** Parcial — entregas principais mergeadas; consolidação incremental em curso; decisões humanas pendentes
+**Status:** Obsoleto (snapshot de sessão encerrada em 2026-11-20) — reconciliado 2026-11-28 (T04): entregas da landing mergeadas; decisões humanas remanescentes absorvidas por ESTADO_ATUAL/planos de deliberação posteriores
 
 ---
 

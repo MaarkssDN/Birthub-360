@@ -19,9 +19,10 @@ export interface AgentHealthMetrics {
   organizationId: string;
   windowMinutes: number;
   totalExecutions: number;
-  successfulExecutions: number;
-  failedExecutions: number;
-  errorRate: number;
+  /** `null` = não medido: o AILog não registra falhas. */
+  successfulExecutions: number | null;
+  failedExecutions: number | null;
+  errorRate: number | null;
   avgLatencyMs: number;
   p95LatencyMs: number;
   humanOverrides: number;
@@ -75,16 +76,17 @@ export async function calculateAgentHealthMetrics(
       createdAt: { gte: since },
     },
     select: {
-      success: true,
       latencyMs: true,
-      costUsd: true,
+      cost: true,
     },
   });
 
   const totalExecutions = logs.length;
-  const successfulExecutions = logs.filter((l) => l.success).length;
-  const failedExecutions = totalExecutions - successfulExecutions;
-  const errorRate = totalExecutions > 0 ? failedExecutions / totalExecutions : 0;
+  // AILog só registra chamadas concluídas (sem coluna de sucesso/erro): taxa de sucesso/erro não é
+  // mensurável — `null` (não medido), nunca 100%/0% fabricado (§25).
+  const successfulExecutions = null;
+  const failedExecutions = null;
+  const errorRate = null;
 
   const latencies = logs.map((l) => l.latencyMs || 0).filter((l) => l > 0);
   const avgLatencyMs =
@@ -110,7 +112,7 @@ export async function calculateAgentHealthMetrics(
   const humanOverrides = pendingActions.filter((a) => a.discardedAt !== null).length;
   const humanOverrideRate = pendingActions.length > 0 ? humanOverrides / pendingActions.length : 0;
 
-  const totalCostUsd = logs.reduce((sum, l) => sum + (l.costUsd || 0), 0);
+  const totalCostUsd = logs.reduce((sum, l) => sum + (l.cost || 0), 0);
   const avgCostUsd = totalExecutions > 0 ? totalCostUsd / totalExecutions : 0;
 
   return {
@@ -176,7 +178,7 @@ function shouldCreateAlert(
   ProactiveAlert,
   'id' | 'acknowledged' | 'acknowledgedBy' | 'acknowledgedAt' | 'createdAt'
 > | null {
-  const getValue = (metric: AlertThreshold['metric']): number => {
+  const getValue = (metric: AlertThreshold['metric']): number | null => {
     switch (metric) {
       case 'errorRate':
         return metrics.errorRate;
@@ -190,6 +192,8 @@ function shouldCreateAlert(
   };
 
   const currentValue = getValue(threshold.metric);
+  // Métrica não medida (ex.: errorRate) nunca dispara alerta.
+  if (currentValue === null) return null;
   const shouldAlert = evaluateThreshold(currentValue, threshold);
 
   if (!shouldAlert) return null;

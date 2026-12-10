@@ -10,7 +10,132 @@
 import { logger } from '../../../../lib/logger.js';
 import { assertSafeExternalUrl, safeFetch } from '../../../../shared/security/urlGuard.js';
 
-/** Timeout do crawler HTTP leve (ms). */
+/**
+ * Reduz uma URL ao host para uso em logs: sem credenciais, path/query (podem conter PII/tokens) e
+ * sem caracteres de controle (log injection, CWE-117). URL inválida vira marcador fixo.
+ */
+function hostForLog(rawUrl: string): string {
+  try {
+    return new URL(rawUrl).hostname.replace(/[^\w.-]/g, '_');
+  } catch {
+    return 'invalid-url';
+  }
+}
+
+/**
+ * Confere se um href aponta para um dos hosts dados, com path sob um dos prefixos.
+ * Resolve URLs sem esquema (`linkedin.com/...`, `//linkedin.com/...`) e rejeita
+ * esquemas não-http(s). Comparação por host exato/subdomínio + prefixo de path
+ * sobre a URL já parseada — nunca substring do href cru (CodeQL
+ * js/incomplete-url-substring-sanitization: `includes('linkedin.com/company')`
+ * aceitaria `https://evil.com/?linkedin.com/company` ou `https://linkedin.com.evil.com/`).
+ */
+export function isSocialLink(href: string, hosts: string[], pathPrefixes: string[]): boolean {
+  const trimmed = href.trim();
+  if (!trimmed || /\s/.test(trimmed)) return false;
+  let candidate = trimmed;
+  if (candidate.startsWith('//')) {
+    candidate = `https:${candidate}`;
+  } else if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(candidate)) {
+    candidate = `https://${candidate.replace(/^\/+/, '')}`;
+  }
+  let url: URL;
+  try {
+    url = new URL(candidate);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  const host = url.hostname.toLowerCase();
+  if (!hosts.some((h) => host === h || host.endsWith(`.${h}`))) return false;
+  const path = url.pathname.toLowerCase();
+  return pathPrefixes.some((p) => path.startsWith(p));
+}
+
+/**
+ * Remove blocos <script>/<style>/<iframe>/<svg>/<nav>/<footer> (com conteúdo) e
+ * todas as demais tags, devolvendo só texto — sem regex sobre HTML (CodeQL
+ * js/bad-html-filtering-regexp: regex não é parser — um `>` dentro de atributo ou
+ * uma tag malformada furava o filtro). Scanner com estado: dentro de tag, aspas
+ * protegem `>`; blocos perigosos são pulados até a tag de fechamento correspondente
+ * (sem fechamento, o resto é descartado — fail-closed).
+ */
+export function stripHtmlToText(rawHtml: string): string {
+  const BLOCK_TAGS = new Set(['script', 'style', 'iframe', 'svg', 'nav', 'footer']);
+  const out: string[] = [];
+  const n = rawHtml.length;
+  const isTagChar = (ch: string): boolean =>
+    (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9');
+  // Avança `i` até depois do '>' que fecha a tag que começa em `start` (aspas protegem '>').
+  const skipTag = (start: number): number => {
+    let j = start + 1;
+    let quote: string | null = null;
+    while (j < n) {
+      const ch = rawHtml[j];
+      if (quote !== null) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '>') {
+        return j + 1;
+      }
+      j++;
+    }
+    return n;
+  };
+  // Nome da tag que começa em `start` ('<' já localizado), em minúsculas, sem '/' inicial.
+  const tagNameAt = (start: number): string => {
+    let j = start + 1;
+    if (rawHtml[j] === '/') j++;
+    const nameStart = j;
+    while (j < n && isTagChar(rawHtml[j])) j++;
+    return rawHtml.slice(nameStart, j).toLowerCase();
+  };
+  let i = 0;
+  while (i < n) {
+    const lt = rawHtml.indexOf('<', i);
+    if (lt === -1) {
+      out.push(rawHtml.slice(i));
+      break;
+    }
+    out.push(rawHtml.slice(i, lt));
+    // Comentários e declarações (<!-- ... -->, <!DOCTYPE>, <?xml ?>) NÃO têm sintaxe de
+    // atributo: uma aspa solta ("it's") não pode abrir "string" e engolir o resto da página.
+    if (rawHtml[lt + 1] === '!' || rawHtml[lt + 1] === '?') {
+      const isComment = rawHtml.startsWith('<!--', lt);
+      const endMarker = isComment ? '-->' : '>';
+      const end = rawHtml.indexOf(endMarker, isComment ? lt + 4 : lt + 1);
+      out.push(' ');
+      i = end === -1 ? n : end + endMarker.length; // sem fechamento: descarta o resto (fail-closed)
+      continue;
+    }
+    const name = tagNameAt(lt);
+    const isClose = rawHtml[lt + 1] === '/';
+    if (!isClose && BLOCK_TAGS.has(name)) {
+      // Pula o bloco inteiro até a tag de fechamento correspondente.
+      const closeTag = `</${name}`;
+      let k = skipTag(lt);
+      while (k < n) {
+        const next = rawHtml.indexOf('<', k);
+        if (next === -1) {
+          k = n;
+          break;
+        }
+        if (rawHtml.slice(next, next + closeTag.length).toLowerCase() === closeTag) {
+          k = skipTag(next);
+          break;
+        }
+        k = next + 1;
+      }
+      out.push(' ');
+      i = k;
+    } else {
+      out.push(' ');
+      i = skipTag(lt);
+    }
+  }
+  return out.join('');
+}
 const SCRAPE_HTTP_TIMEOUT_MS = 8_000;
 /** Timeout de navegação do fallback Playwright (ms) — já existia inline em page.goto. */
 const SCRAPE_BROWSER_TIMEOUT_MS = 12_000;
@@ -88,17 +213,9 @@ export class WebScraperService {
    * Sanitiza conteúdo HTML para prevenir Prompt Injection e ruídos em LLMs.
    */
   public sanitizeAndTruncateHtml(rawHtml: string, maxLength = 4000): string {
-    let sanitized = rawHtml
-      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, ' ')
-      .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, ' ')
-      .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, ' ')
-      .replace(/<svg\b[^<]*(?:(?!<\/svg>)<[^<]*)*<\/svg>/gi, ' ')
-      .replace(/<nav\b[^<]*(?:(?!<\/nav>)<[^<]*)*<\/nav>/gi, ' ')
-      .replace(/<footer\b[^<]*(?:(?!<\/footer>)<[^<]*)*<\/footer>/gi, ' ');
-
-    sanitized = sanitized.replace(/<[^>]+>/g, ' ');
-
-    sanitized = sanitized
+    // stripHtmlToText (scanner, sem regex sobre HTML) remove blocos perigosos e tags;
+    // os regex abaixo operam só sobre TEXTO já sem tags (colapso de whitespace).
+    const sanitized = stripHtmlToText(rawHtml)
       .replace(/[\r\n\t]+/g, ' ')
       .replace(/\s{2,}/g, ' ')
       .trim();
@@ -110,14 +227,14 @@ export class WebScraperService {
    */
   private extractContacts(text: string): { emails: string[]; phones: string[] } {
     const emailMatches = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
-    // Filtra e-mails de extensões de arquivos ou templates
-    const cleanEmails = [...new Set(emailMatches)].filter(
-      (e) =>
-        !e.endsWith('.png') &&
-        !e.endsWith('.jpg') &&
-        !e.endsWith('.webp') &&
-        !e.includes('example.com'),
-    );
+    // Filtra e-mails de extensões de arquivos ou templates. Domínio exato (CodeQL
+    // js/incomplete-url-substring-sanitization): `includes('example.com')` aceitaria
+    // `foo@example.com.evil.com` e rejeitaria `foo@example.com.br` (domínio real).
+    const cleanEmails = [...new Set(emailMatches)].filter((e) => {
+      if (e.endsWith('.png') || e.endsWith('.jpg') || e.endsWith('.webp')) return false;
+      const domain = e.split('@')[1]?.toLowerCase() ?? '';
+      return domain !== 'example.com' && !domain.endsWith('.example.com');
+    });
 
     const phoneMatches =
       text.match(/(?:\+?55\s?)?(?:\(?\d{2}\)?\s?)?(?:9?\d{4}[-\s]?\d{4})/g) || [];
@@ -200,12 +317,10 @@ export class WebScraperService {
           }
 
           const socialLinks = {
-            linkedin: links.find(
-              (l) => l.includes('linkedin.com/company') || l.includes('linkedin.com/in'),
-            ),
-            instagram: links.find((l) => l.includes('instagram.com/')),
-            facebook: links.find((l) => l.includes('facebook.com/')),
-            twitter: links.find((l) => l.includes('twitter.com/') || l.includes('x.com/')),
+            linkedin: links.find((l) => isSocialLink(l, ['linkedin.com'], ['/company/', '/in/'])),
+            instagram: links.find((l) => isSocialLink(l, ['instagram.com'], ['/'])),
+            facebook: links.find((l) => isSocialLink(l, ['facebook.com'], ['/'])),
+            twitter: links.find((l) => isSocialLink(l, ['twitter.com', 'x.com'], ['/'])),
           };
 
           const sanitizedTextSnippet = this.sanitizeAndTruncateHtml(html);
@@ -224,7 +339,10 @@ export class WebScraperService {
           };
         }
       } catch (err) {
-        logger.warn({ err }, `[WebScraperService] Erro no crawler leve HTTP para ${targetUrl}`);
+        logger.warn(
+          { err, host: hostForLog(targetUrl) },
+          '[WebScraperService] Erro no crawler leve HTTP',
+        );
       }
     }
 
@@ -294,8 +412,8 @@ export class WebScraperService {
       }
     } catch (browserErr) {
       logger.warn(
-        { err: browserErr },
-        `[WebScraperService] Playwright fallback falhou ou indisponível para ${targetUrl}`,
+        { err: browserErr, host: hostForLog(targetUrl) },
+        '[WebScraperService] Playwright fallback falhou ou indisponível',
       );
     }
 

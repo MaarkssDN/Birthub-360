@@ -578,4 +578,3 @@ export function getModuleTextColor(theme: ModuleTheme, isDark: boolean): string 
   const from = (cls: string): string | undefined => /#[0-9a-fA-F]{6}/.exec(cls)?.[0];
   return from(theme.light.badgeText) ?? from(theme.light.accent) ?? theme.primaryColor;
 }
-

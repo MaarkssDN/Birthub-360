@@ -83,6 +83,10 @@ const h = vi.hoisted(() => {
         },
       },
       lead: {
+        async findFirst(args: { where: { id: string; organizationId: string } }) {
+          const lead = state.leads.get(args.where.id);
+          return lead && lead.organizationId === args.where.organizationId ? { id: lead.id } : null;
+        },
         async update(args: {
           where: { id: string; organizationId: string };
           data: { amount?: number };
@@ -198,5 +202,15 @@ describe('RN-CRM-02 — alçada de desconto em addDealItem (itens de negócio)',
       repo.addDealItem(ORG, LEAD, itemInput({ discountPercent: 8 }), 'user-closer'),
     ).rejects.toMatchObject({ statusCode: 403 });
     expect(h.state.items).toHaveLength(0);
+  });
+});
+
+describe('teto de Lead.amount (LeadInput.amount ≤ 1e15) ao somar itens (ST108)', () => {
+  it('soma acima de 1e15 → 400 (a transação reverte o item) e Lead.amount não passa do teto', async () => {
+    await repo.addDealItem(ORG, LEAD, itemInput({ quantity: 1e6, unitPrice: 9e8 }), 'user-admin');
+    await expect(
+      repo.addDealItem(ORG, LEAD, itemInput({ quantity: 1e6, unitPrice: 9e8 }), 'user-admin'),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(h.state.leads.get(LEAD)?.amount).toBe(9e14);
   });
 });

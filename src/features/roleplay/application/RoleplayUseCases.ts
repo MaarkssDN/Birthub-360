@@ -1,5 +1,6 @@
 import type { RoleplayPlaybookPort } from '../../../shared/contracts/roleplayPlaybook.contract.js';
 import { container } from '../../../shared/di/container.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type {
   RoleplayFeedback,
   RoleplayMessage,
@@ -45,7 +46,7 @@ export class RoleplayUseCases {
   }> {
     const persona = await this.repository.getPersonaById(personaId);
     if (!persona) {
-      throw new Error(`Persona não encontrada: ${personaId}`);
+      throw new AppError(`Persona não encontrada: ${personaId}`, 404);
     }
 
     const session = await this.repository.createSession({ organizationId, userId, personaId });
@@ -69,11 +70,11 @@ export class RoleplayUseCases {
     userText: string,
   ): Promise<{ response: string; turnCount: number }> {
     const session = await this.repository.getSession(organizationId, sessionId);
-    if (!session) throw new Error('Sessão não encontrada');
-    if (session.status === 'COMPLETED') throw new Error('Sessão já concluída');
+    if (!session) throw new AppError('Sessão não encontrada', 404);
+    if (session.status === 'COMPLETED') throw new AppError('Sessão já concluída', 409);
 
     const persona = await this.repository.getPersonaById(session.personaId);
-    if (!persona) throw new Error('Persona não encontrada');
+    if (!persona) throw new AppError('Persona não encontrada', 404);
 
     const userMsg: RoleplayMessage = {
       id: `msg-${Date.now()}`,
@@ -145,10 +146,10 @@ export class RoleplayUseCases {
 
   async evaluateSession(organizationId: string, sessionId: string): Promise<RoleplayFeedback> {
     const session = await this.repository.getSession(organizationId, sessionId);
-    if (!session) throw new Error('Sessão não encontrada');
+    if (!session) throw new AppError('Sessão não encontrada', 404);
 
     const persona = await this.repository.getPersonaById(session.personaId);
-    if (!persona) throw new Error('Persona não encontrada');
+    if (!persona) throw new AppError('Persona não encontrada', 404);
 
     const personaDifficulty =
       persona.difficulty === 'AVANCADO'

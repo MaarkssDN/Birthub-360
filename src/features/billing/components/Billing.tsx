@@ -8,7 +8,7 @@ import { useBrandAccent } from '../../../hooks/useBrandAccent.js';
 import { api } from '../../../lib/api.js';
 import { INK, SINGLE, tooltipStyle } from '../../../shared/constants/chartPalette.js';
 // Títulos âmbar M09 (escopo .m09-surface) — ver settings/components/m09-titles.css.
-import '../../settings/components/m09-titles.css';
+import '../../../styles/page-accents/m09-titles.css';
 
 interface UsageByModel {
   model: string;
@@ -259,7 +259,9 @@ export function Billing() {
                 funcionalidade do produto gastou o quê (achado do Piloto 022). */}
             {data.byPrompt && data.byPrompt.length > 0 && (
               <Card padding="sm">
-                <h3 className="text-sm font-bold text-title-amber mb-3">Por funcionalidade (prompt)</h3>
+                <h3 className="text-sm font-bold text-title-amber mb-3">
+                  Por funcionalidade (prompt)
+                </h3>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>

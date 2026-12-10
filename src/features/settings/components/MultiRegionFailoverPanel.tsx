@@ -3,7 +3,7 @@ import { Badge } from '../../../components/ui/Badge.js';
 import { Card } from '../../../components/ui/Card.js';
 import { cn } from '../../../lib/utils.js';
 // Títulos âmbar M09 (escopo .m09-surface) — ver m09-titles.css (cascata [data-page-accent]).
-import './m09-titles.css';
+import '../../../styles/page-accents/m09-titles.css';
 import type {
   RegionIdentifier,
   RegionTelemetry,

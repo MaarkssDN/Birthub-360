@@ -3,15 +3,19 @@ import type { Prisma } from '@prisma/client';
 import { AuditService } from '../../../../lib/audit/audit.service.js';
 import { logger } from '../../../../lib/logger.js';
 import { prisma } from '../../../../lib/prisma.js';
-import { computeBackoffDelayMs, sleep } from '../../../../shared/http/retryWithBackoff.js';
 import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import { BITRIX_FIELD_MAP_VERSION } from '../bitrixFieldMap.js';
 import {
   BitrixCallAbortedError,
   BitrixDefinitiveError,
-  callBitrix,
   getConnectionWebhookUrl,
 } from './client.js';
+import {
+  applyCheckpoint,
+  type ExtractionEntityProgress,
+  findEntityCheckpoint,
+  type StoredExtractionFilters,
+} from './extractionCheckpoint.js';
 import {
   ALL_EXTRACTION_ENTITIES,
   type BitrixExtractionEntity,
@@ -19,15 +23,24 @@ import {
   isExtractionEntity,
 } from './extractionEntities.js';
 import {
-  buildXlsxWorkbook,
   deleteExtractionRunFiles,
-  type ExtractionEntityDataset,
   type ExtractionFileFormat,
   readExtractionFile,
-  toCsv,
-  toJson,
   writeExtractionFile,
 } from './extractionFiles.js';
+import {
+  extractEntityPages,
+  PAGE_SAFETY_CAP,
+  waitExtractionRetryBackoff,
+} from './extractionPagination.js';
+import {
+  buildXlsxWorkbookFromSpools,
+  deleteExtractionSpool,
+  openEntitySpoolWriter,
+  type SpooledDatasetMeta,
+  writeCsvFromSpool,
+  writeJsonFromSpools,
+} from './extractionSpool.js';
 import {
   type BitrixExtractionPeriod,
   EXTRACTION_PERIODS,
@@ -40,6 +53,11 @@ import {
   bitrixExtractionPartialTotal,
   bitrixExtractionRetriesTotal,
 } from './metrics.js';
+
+// Re-export para compatibilidade: testes e consumidores existentes importam
+// `__setExtractionRetryDelayForTests` de `./extraction.js` — a implementação (e o estado de
+// delay/sleep injetável compartilhado com o retry por página) vive em `extractionPagination.ts`.
+export { __setExtractionRetryDelayForTests } from './extractionPagination.js';
 
 // ── Serviço real de Extrações Bitrix (Onda 7, Agente 06/06A) ───────────────────────────────────
 //
@@ -81,37 +99,6 @@ export interface CreateExtractionRunInput {
   };
 }
 
-interface StoredExtractionFilters {
-  period: BitrixExtractionPeriod;
-  customFrom?: string;
-  customTo?: string;
-  categoryId?: string;
-  stageId?: string;
-  assignedById?: string;
-  search?: string;
-}
-
-interface ExtractionEntityProgress {
-  entity: BitrixExtractionEntity;
-  status: 'pending' | 'running' | 'done' | 'error';
-  processed: number;
-  pagesScanned: number;
-  pagesExhausted: boolean;
-  error?: string;
-  /**
-   * Checkpoint incremental (Onda 41, gap de auditoria "full-scan sem cursor persistido") — ISO
-   * de `spec.dateField` (limite superior efetivamente usado nesta execução) gravado só quando a
-   * entidade termina com `pagesExhausted: true` e sem cancelamento. Uma extração futura para a
-   * MESMA conexão+entidade+preset de período lê este valor (ver `findEntityCheckpoint`) e
-   * começa dali em vez de reprocessar o período inteiro de novo. Nunca gravado/lido para
-   * `period: 'custom'` — período explícito do usuário sempre roda o intervalo pedido, sem
-   * checkpoint (requisito 3 do handoff).
-   */
-  checkpointTo?: string;
-  /** Presente só quando esta execução de fato retomou de um checkpoint anterior — valor ISO usado como `from` efetivo. Ausente = full-scan do período pedido (primeira vez, ou checkpoint não encontrado/aplicável). */
-  resumedFrom?: string;
-}
-
 interface ExtractionFileMeta {
   format: ExtractionFileFormat;
   /** `null` = arquivo consolidado (todas as entidades, ver JSON/XLSX abaixo). CSV é sempre por entidade. */
@@ -120,12 +107,6 @@ interface ExtractionFileMeta {
   sizeBytes: number;
   generatedAt: string;
 }
-
-// Proteção contra loop infinito (item obrigatório da spec de extração) — 500 páginas de 50
-// registros = até 25.000 registros por entidade numa única execução. Não é um teto de produto
-// (uma organização grande pode ter mais que isso), é uma rede de segurança: se atingido,
-// `pagesExhausted: false` fica registrado no progresso em vez de a extração rodar para sempre.
-const PAGE_SAFETY_CAP = 500;
 
 function resolveSelect(
   entity: BitrixExtractionEntity,
@@ -166,221 +147,6 @@ function buildFilter(
     filter.STATUS_ID = filters.stageId;
   }
   return filter;
-}
-
-interface BitrixListResponse {
-  result: Record<string, unknown>[];
-  next?: number;
-  total?: number;
-}
-
-/**
- * Quantas execuções recentes (mesma conexão, status terminal com dado utilizável) são inspecionadas
- * em busca de um checkpoint compatível. Um número pequeno é suficiente — o checkpoint que importa é
- * sempre o mais recente que bateu period+entidade; ir além disso só custaria uma leitura maior sem
- * ganho real (o histórico completo já está disponível via /extractions para auditoria manual).
- */
-const CHECKPOINT_LOOKBACK = 10;
-
-/**
- * Checkpoint incremental real (Onda 41) — antes desta mudança, `BitrixConnection.lastImportedAt`
- * existia no schema e era LIDO (`PrismaCommercialIntelligenceRepository`, métrica "última
- * sincronização") mas nunca ESCRITO por nenhum código deste repositório: puro metadado
- * informativo, não um cursor de verdade, e mesmo que fosse, é uma única data por CONEXÃO — não dá
- * pra representar 6 entidades com progresso independente (lead ≠ deal ≠ user...) num único campo.
- * Por isso o checkpoint fica em `BitrixExtractionRun.progress` (Json já existente, sem migration
- * nova), por conexão+entidade+preset de período.
- *
- * Só retoma de uma extração anterior BEM-SUCEDIDA (`status` completed/completed_partial — parcial
- * ainda conta se a ENTIDADE específica dentro dela esgotou o portal, mesmo que outra entidade da
- * mesma corrida tenha batido no teto de página) com o MESMO preset de período (`filters.period`
- * idêntico). `period: 'custom'` nunca participa — nem como origem nem como destino do lookup —
- * porque é sempre um pedido explícito do usuário (ex.: "últimos 7 dias" apontando para um intervalo
- * específico), e sobrepor isso com um cursor de uma execução anterior violaria exatamente o
- * requisito 3 do handoff (nunca sobrepor período explícito).
- */
-async function findEntityCheckpoint(
-  organizationId: string,
-  connectionId: string,
-  entity: BitrixExtractionEntity,
-  period: BitrixExtractionPeriod,
-  excludeRunId: string,
-): Promise<Date | null> {
-  if (period === 'custom') return null;
-  if (!EXTRACTION_ENTITY_SPECS[entity].dateField) return null; // ex.: user — sem campo de data, sem cursor possível
-
-  let candidates: Array<{ id: string; filters: unknown; progress: unknown }>;
-  try {
-    // `await` antes de qualquer encadeamento — se o mock/driver devolver `undefined` em vez de
-    // uma Promise (comum em teste unitário sem stub explícito para esta chamada), encadear
-    // `.catch` diretamente no retorno quebraria com "Cannot read properties of undefined".
-    const rows = await prisma.bitrixExtractionRun.findMany({
-      where: {
-        id: { not: excludeRunId },
-        organizationId,
-        connectionId,
-        status: { in: ['completed', 'completed_partial'] },
-        entities: { has: entity },
-      },
-      orderBy: { completedAt: 'desc' },
-      take: CHECKPOINT_LOOKBACK,
-      select: { id: true, filters: true, progress: true },
-    });
-    candidates = rows ?? [];
-  } catch (err: any) {
-    logger.warn(
-      { err, organizationId, connectionId, entity },
-      '[bitrix] Falha ao buscar checkpoint incremental anterior — seguindo com full-scan do período pedido',
-    );
-    return null;
-  }
-
-  for (const candidate of candidates) {
-    const candidateFilters = candidate.filters as Partial<StoredExtractionFilters> | null;
-    if (!candidateFilters || candidateFilters.period !== period) continue;
-
-    const progress = (candidate.progress as { entities?: ExtractionEntityProgress[] } | null)
-      ?.entities;
-    const entry = progress?.find((p) => p.entity === entity);
-    if (entry?.status !== 'done' || !entry.pagesExhausted || !entry.checkpointTo) continue;
-
-    const cursor = new Date(entry.checkpointTo);
-    if (!Number.isNaN(cursor.getTime())) return cursor;
-  }
-  return null;
-}
-
-/**
- * Combina o período pedido (`base`) com o checkpoint encontrado: nunca começa ANTES do início
- * natural do preset pedido (ex.: um checkpoint de 10 dias atrás não faz "last7days" olhar além dos
- * 7 dias — o preset continua sendo o teto de alcance), só evita reprocessar o que já foi coberto por
- * uma execução anterior dentro dessa janela. `base: null` (preset "all") vira uma janela
- * `[checkpoint, anchorTo]` — a extração completa "all" original continua intacta, mas a PRÓXIMA
- * repetição do mesmo preset "all" passa a ser incremental de verdade.
- */
-function applyCheckpoint(
-  base: PeriodRange | null,
-  checkpoint: Date | null,
-  anchorTo: Date,
-): PeriodRange | null {
-  if (!checkpoint) return base;
-  const to = base?.to ?? anchorTo;
-  const from = base && base.from.getTime() > checkpoint.getTime() ? base.from : checkpoint;
-  return { from, to };
-}
-
-let extractionBackoffDelayFn = (attempt: number) => computeBackoffDelayMs(attempt, 200, 2000);
-let extractionSleepFn = sleep;
-
-/** Configura atraso de retentativa para testes unitários — permite eliminar waits reais. */
-export function __setExtractionRetryDelayForTests(
-  delayFn?: (attempt: number) => number,
-  sleepFn?: (ms: number) => Promise<void>,
-) {
-  extractionBackoffDelayFn =
-    delayFn ?? ((attempt: number) => computeBackoffDelayMs(attempt, 200, 2000));
-  extractionSleepFn = sleepFn ?? sleep;
-}
-
-const MAX_PAGE_RETRIES = 3;
-
-async function extractEntityPages(
-  organizationId: string,
-  webhookUrl: string,
-  entity: BitrixExtractionEntity,
-  filter: Record<string, unknown>,
-  select: string[] | undefined,
-  correlationId: string,
-  onPage: (processedSoFar: number) => Promise<boolean>,
-  signal?: AbortSignal,
-): Promise<{
-  rows: Record<string, unknown>[];
-  pagesScanned: number;
-  pagesExhausted: boolean;
-  cancelled: boolean;
-}> {
-  const method = EXTRACTION_ENTITY_SPECS[entity].listMethod;
-  const rows: Record<string, unknown>[] = [];
-  let start = 0;
-  let pagesScanned = 0;
-  let pagesExhausted = false;
-  let cancelled = false;
-
-  while (pagesScanned < PAGE_SAFETY_CAP) {
-    // Cancelamento cooperativo (TAREFA-SANEAMENTO-046): abort entre páginas encerra sem nova
-    // chamada de rede — o signal também é propagado a cada `callBitrix` abaixo.
-    if (signal?.aborted) throw new BitrixCallAbortedError();
-    const params: Record<string, unknown> = { filter, start };
-    if (select) params.select = select;
-    if (entity !== 'user') params.order = { ID: 'ASC' }; // ordem estável — evita pular/duplicar registro se algo for criado/alterado entre páginas
-
-    let data: BitrixListResponse | null = null;
-    let pageAttempt = 1;
-
-    while (pageAttempt <= MAX_PAGE_RETRIES) {
-      try {
-        data = await callBitrix<BitrixListResponse>(webhookUrl, method, params, {
-          correlationId,
-          signal,
-        });
-        break;
-      } catch (err: any) {
-        // Cancelamento cooperativo propaga imediatamente — nunca retentado como falha transitória.
-        if (err instanceof BitrixCallAbortedError) throw err;
-        // Erro definitivo (401/403/filtro inválido) propaga imediatamente sem retentar
-        if (
-          err instanceof BitrixDefinitiveError ||
-          err?.statusCode === 401 ||
-          err?.statusCode === 403 ||
-          err?.statusCode === 400
-        ) {
-          throw err;
-        }
-
-        if (pageAttempt >= MAX_PAGE_RETRIES) {
-          logger.error(
-            { correlationId, entity, start, pageAttempt, maxPageAttempts: MAX_PAGE_RETRIES, err },
-            '[bitrix] Retentativas de página esgotadas na extração',
-          );
-          throw err;
-        }
-
-        const delay = extractionBackoffDelayFn(pageAttempt);
-        logger.warn(
-          {
-            correlationId,
-            entity,
-            start,
-            pageAttempt,
-            maxPageAttempts: MAX_PAGE_RETRIES,
-            delayMs: delay,
-          },
-          '[bitrix] Falha transitória ao buscar página da extração — retentando com backoff',
-        );
-        bitrixExtractionRetriesTotal.inc({ tenant: organizationId, entity });
-        await extractionSleepFn(delay);
-        pageAttempt++;
-      }
-    }
-
-    if (!data) {
-      throw new AppError(`Falha ao obter dados da página start=${start} do Bitrix24.`, 502);
-    }
-
-    rows.push(...data.result);
-    pagesScanned++;
-
-    cancelled = await onPage(rows.length);
-    if (cancelled) break;
-
-    if (data.next == null || data.result.length === 0) {
-      pagesExhausted = true;
-      break;
-    }
-    start = data.next;
-  }
-
-  return { rows, pagesScanned, pagesExhausted, cancelled };
 }
 
 async function isCancelled(organizationId: string, runId: string): Promise<boolean> {
@@ -442,44 +208,41 @@ async function failRun(
 async function generateFiles(
   organizationId: string,
   runId: string,
-  datasets: ExtractionEntityDataset[],
+  datasets: SpooledDatasetMeta[],
 ): Promise<ExtractionFileMeta[]> {
   const files: ExtractionFileMeta[] = [];
   const now = new Date().toISOString();
 
+  // ONDA-022/P1-03 item 5: CSV/JSON são gerados em STREAMING a partir dos spools em disco —
+  // o conteúdo nunca é montado inteiro em heap. XLSX continua O(n) por natureza do formato
+  // (limitação documentada em extractionSpool.ts).
   for (const dataset of datasets) {
-    const filename = `${dataset.entity}.csv`;
-    const { sizeBytes } = await writeExtractionFile(
+    const { sizeBytes } = await writeCsvFromSpool(
       organizationId,
       runId,
-      filename,
-      toCsv(dataset.rows),
+      dataset.entity,
+      dataset.spoolPath,
     );
-    files.push({ format: 'csv', entity: dataset.entity, filename, sizeBytes, generatedAt: now });
+    files.push({
+      format: 'csv',
+      entity: dataset.entity,
+      filename: `${dataset.entity}.csv`,
+      sizeBytes,
+      generatedAt: now,
+    });
   }
 
-  const jsonPayload = {
-    generatedAt: now,
-    entities: datasets.map((d) => ({ entity: d.entity, label: d.label, count: d.rows.length })),
-    data: Object.fromEntries(datasets.map((d) => [d.entity, d.rows])),
-  };
-  const jsonFilename = 'extraction.json';
-  const jsonMeta = await writeExtractionFile(
-    organizationId,
-    runId,
-    jsonFilename,
-    toJson(jsonPayload),
-  );
+  const jsonMeta = await writeJsonFromSpools(organizationId, runId, now, datasets);
   files.push({
     format: 'json',
     entity: null,
-    filename: jsonFilename,
+    filename: 'extraction.json',
     sizeBytes: jsonMeta.sizeBytes,
     generatedAt: now,
   });
 
   const xlsxFilename = 'extraction.xlsx';
-  const xlsxBuffer = await buildXlsxWorkbook(datasets);
+  const xlsxBuffer = await buildXlsxWorkbookFromSpools(datasets);
   const xlsxMeta = await writeExtractionFile(organizationId, runId, xlsxFilename, xlsxBuffer);
   files.push({
     format: 'xlsx',
@@ -488,6 +251,13 @@ async function generateFiles(
     sizeBytes: xlsxMeta.sizeBytes,
     generatedAt: now,
   });
+
+  // Spools cumpriram o papel — remove o diretório intermediário para não duplicar o volume
+  // em disco (os arquivos finais já estão gerados; em caso de falha acima, os spools ficam
+  // para diagnóstico e o purge por retenção remove o runDir inteiro).
+  await deleteExtractionSpool(organizationId, runId).catch((err) =>
+    logger.warn({ err, organizationId, runId }, '[bitrix] Falha ao remover spools da extração'),
+  );
 
   return files;
 }
@@ -548,7 +318,9 @@ export async function executeExtractionRun(organizationId: string, runId: string
   // impede que uma página/entidade seguinte seja sequer requisitada depois do cancelamento.
   const runAbortController = new AbortController();
 
-  const datasets: ExtractionEntityDataset[] = [];
+  // ONDA-022/P1-03 item 5: datasets não retêm mais linhas em memória — cada entidade grava um
+  // spool JSONL em disco durante a paginação e só metadados (contagem/caminho) ficam em heap.
+  const spooledDatasets: SpooledDatasetMeta[] = [];
   const countByEntity: Record<string, number> = {};
   const progressEntities: ExtractionEntityProgress[] = entities.map((entity) => ({
     entity,
@@ -604,8 +376,12 @@ export async function executeExtractionRun(organizationId: string, runId: string
     const maxEntityAttempts = 2;
 
     while (entityAttempt <= maxEntityAttempts && !entitySuccess) {
+      // Spool por tentativa: reaberto com 'w' a cada retentativa — uma nova tentativa recomeça
+      // a paginação do zero, então o conteúdo da tentativa anterior é descartado (nunca
+      // duplica registros). Em cancelamento/falha definitiva o spool parcial é removido.
+      const spool = await openEntitySpoolWriter(organizationId, runId, entity);
       try {
-        const { rows, pagesScanned, pagesExhausted, cancelled } = await extractEntityPages(
+        const { totalRows, pagesScanned, pagesExhausted, cancelled } = await extractEntityPages(
           organizationId,
           webhookUrl,
           entity,
@@ -626,15 +402,27 @@ export async function executeExtractionRun(organizationId: string, runId: string
             return cancelled;
           },
           runAbortController.signal,
+          (pageRows) => spool.append(pageRows),
         );
 
         entry.pagesScanned = pagesScanned;
         entry.pagesExhausted = pagesExhausted;
-        entry.processed = rows.length;
+        entry.processed = totalRows;
         entry.status = cancelled ? 'pending' : 'done';
-        countByEntity[entity] = rows.length;
-        totalCount += rows.length;
-        datasets.push({ entity, label: EXTRACTION_ENTITY_SPECS[entity].label, rows });
+        countByEntity[entity] = totalRows;
+        totalCount += totalRows;
+        if (cancelled) {
+          // Run cancelado — o spool parcial não alimenta nenhum arquivo; remove do disco.
+          await spool.discard();
+        } else {
+          const closed = await spool.close();
+          spooledDatasets.push({
+            entity,
+            label: EXTRACTION_ENTITY_SPECS[entity].label,
+            rowCount: closed.rowCount,
+            spoolPath: closed.spoolPath,
+          });
+        }
 
         // Só avança o checkpoint quando a entidade de fato esgotou o portal sem cancelamento —
         // uma entidade que bateu no teto de segurança (`pagesExhausted: false`) ainda tem
@@ -661,6 +449,7 @@ export async function executeExtractionRun(organizationId: string, runId: string
         }
         entitySuccess = true;
       } catch (err: any) {
+        await spool.discard().catch(() => undefined);
         // Cancelamento cooperativo (TAREFA-SANEAMENTO-046): o signal abortou porque a linha já
         // está 'cancelled' (gravado por cancelExtractionRun) — não é falha da extração. Mesmo
         // desfecho do cancelamento detectado entre páginas: nenhum arquivo gerado, histórico
@@ -693,7 +482,7 @@ export async function executeExtractionRun(organizationId: string, runId: string
           '[bitrix] Falha transitória na entidade durante extração — retentando entidade inteira com backoff',
         );
         bitrixExtractionRetriesTotal.inc({ tenant: organizationId, entity });
-        await extractionSleepFn(extractionBackoffDelayFn(entityAttempt));
+        await waitExtractionRetryBackoff(entityAttempt);
         entityAttempt++;
       }
     }
@@ -721,7 +510,7 @@ export async function executeExtractionRun(organizationId: string, runId: string
       : null;
 
   try {
-    const files = await generateFiles(organizationId, runId, datasets);
+    const files = await generateFiles(organizationId, runId, spooledDatasets);
     await prisma.bitrixExtractionRun.update({
       where: { id: runId },
       data: {

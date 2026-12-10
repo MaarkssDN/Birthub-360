@@ -62,6 +62,8 @@ describe('POST /api/whatsapp/send — opt-out gating (CYC-001/onda-18)', () => {
     expect(command).toMatchObject({ type: 'send', number: '11999998888', text: 'Olá' });
     expect(command.context?.skipOptOutCheck).not.toBe(true);
     expect(command).not.toHaveProperty('context.skipOptOutCheck', true);
+    expect(command.context?.enforceBusinessWindow).not.toBe(true);
+    expect(command).not.toHaveProperty('context.enforceBusinessWindow', true);
   });
 
   it('400 quando number/text estão ausentes, sem enfileirar nada', async () => {
@@ -69,5 +71,36 @@ describe('POST /api/whatsapp/send — opt-out gating (CYC-001/onda-18)', () => {
 
     expect(res.status).toBe(400);
     expect(enqueueWhatsAppCommandMock).not.toHaveBeenCalled();
+  });
+});
+
+// Schemathesis ST101: sem ENABLE_QUEUES/REDIS_URL o enqueue lançava Error genérico → 500 com stack.
+describe('POST /api/whatsapp/connect e /disconnect — broker indisponível', () => {
+  const brokerDown = () =>
+    new Error('WhatsApp command broker unavailable: ENABLE_QUEUES=true e REDIS_URL são obrigatórios.');
+
+  it.each(['connect', 'disconnect'])('%s: 202 quando o broker está disponível', async (action) => {
+    const res = await request(buildApp('ADMIN')).post(`/api/whatsapp/${action}`);
+
+    expect(res.status).toBe(202);
+    expect(enqueueWhatsAppCommandMock.mock.calls[0][0]).toMatchObject({ type: action });
+  });
+
+  it.each(['connect', 'disconnect'])('%s: 409 (não 500) quando o broker está indisponível', async (action) => {
+    enqueueWhatsAppCommandMock.mockRejectedValueOnce(brokerDown());
+
+    const res = await request(buildApp('ADMIN')).post(`/api/whatsapp/${action}`);
+
+    expect(res.status).toBe(409);
+    expect(res.body.success).toBe(false);
+    expect(JSON.stringify(res.body)).not.toContain('at ');
+  });
+
+  it('connect: erro inesperado do broker continua sendo 500 (não é mascarado como 409)', async () => {
+    enqueueWhatsAppCommandMock.mockRejectedValueOnce(new Error('redis exploded'));
+
+    const res = await request(buildApp('ADMIN')).post('/api/whatsapp/connect');
+
+    expect(res.status).toBe(500);
   });
 });

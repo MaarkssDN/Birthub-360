@@ -319,3 +319,71 @@ describe('POST /api/mesa-tratamento/lead/:id/decide — painel de gestão', () =
     expect(bitrixServiceMock.postCommentToBitrix).not.toHaveBeenCalled();
   });
 });
+
+// Regressão Schemathesis ST101 (PR #567): `{"note": {}}` chegava a `.trim()` e virava 500.
+describe('corpos com tipos inválidos → 400 (nunca 500)', () => {
+  const gestor = () => buildApp('GESTOR', 'user-gestor-1');
+
+  it('register: note não-string → 400, sem tocar no Bitrix', async () => {
+    const response = await request(gestor())
+      .post('/api/mesa-tratamento/lead/lead-1/register')
+      .send({ outcome: 'contato', note: {}, bitrixStatusId: '', nextActionWhen: '2000-01-01T00:00:00Z' });
+
+    expect(response.status).toBe(400);
+    expect(bitrixServiceMock.postCommentToBitrix).not.toHaveBeenCalled();
+  });
+
+  it('register: outcome fora do enum → 400', async () => {
+    const response = await request(gestor())
+      .post('/api/mesa-tratamento/lead/lead-1/register')
+      .send({ outcome: 'inventado', note: 'ok' });
+
+    expect(response.status).toBe(400);
+    expect(prismaMock.lead.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('register: nextActionWhen inválida → 400 (antes virava Invalid Date no Prisma)', async () => {
+    const response = await request(gestor())
+      .post('/api/mesa-tratamento/lead/lead-1/register')
+      .send({ outcome: 'contato', note: 'ok', nextActionWhen: 'nao-e-data' });
+
+    expect(response.status).toBe(400);
+    expect(bitrixServiceMock.postCommentToBitrix).not.toHaveBeenCalled();
+  });
+
+  it('register: desqualificação com lossReasonId não-string → 400', async () => {
+    const response = await request(gestor())
+      .post('/api/mesa-tratamento/lead/lead-1/register')
+      .send({ outcome: 'sem_fit', note: 'ok', lossReasonId: {} });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('reassign: bitrixUserId não-string → 400', async () => {
+    const response = await request(gestor())
+      .post('/api/mesa-tratamento/lead/lead-1/reassign')
+      .send({ bitrixUserId: {} });
+
+    expect(response.status).toBe(400);
+    expect(bitrixServiceMock.exportLeadToBitrixNow).not.toHaveBeenCalled();
+  });
+
+  it('comment: comment não-string → 400', async () => {
+    const response = await request(gestor())
+      .post('/api/mesa-tratamento/lead/lead-1/comment')
+      .send({ comment: {} });
+
+    expect(response.status).toBe(400);
+    expect(bitrixServiceMock.postCommentToBitrix).not.toHaveBeenCalled();
+  });
+
+  it('decide: note não-string não derruba a rota (comentário Bitrix sem texto extra)', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({ id: 'lead-1', bitrixLeadId: '999' });
+
+    const response = await request(gestor())
+      .post('/api/mesa-tratamento/lead/lead-1/decide')
+      .send({ note: {} });
+
+    expect(response.status).toBe(200);
+  });
+});

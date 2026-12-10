@@ -9,6 +9,17 @@ import {
 } from '../../../src/lib/zodSanitizer.js';
 
 describe('Agente 21 (Zara) - Sanitização Estrita em Schemas Zod', () => {
+  it('stripHtmlTags resiste a fechamento com atributos, reconstrução de tag e entrada hostil', () => {
+    expect(stripHtmlTags('a<script>x</script foo="1">b')).toBe('ab');
+    expect(stripHtmlTags('a<SCRIPT>x</SCRIPT\t\n bar>b')).toBe('ab');
+    expect(stripHtmlTags('a<scr<script></script>ipt>alert(1)</script>b')).not.toMatch(/<\s*script/i);
+    expect(stripHtmlTags('a<style>.x{}</style>b')).toBe('ab');
+    const hostile = '<script'.repeat(20000);
+    const startedAt = Date.now();
+    stripHtmlTags(hostile);
+    expect(Date.now() - startedAt).toBeLessThan(2000);
+  });
+
   it('stripHtmlTags deve remover tags script, style e tags html normais', () => {
     const malicious =
       '  <script>alert("xss")</script><b>Empresa</b> Ltda<style>body{color:red}</style>  ';

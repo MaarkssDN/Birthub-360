@@ -178,4 +178,47 @@ describe('VoiceCommandExecutorService (B-07 Elimination)', () => {
       }),
     );
   });
+
+  it('should reject TRANSFER_CALL in simulation mode without claiming execution (B-07)', async () => {
+    const command: VoiceCommandRequest = {
+      id: 'cmd-transfer-sim',
+      sessionId,
+      organizationId,
+      leadId,
+      type: 'TRANSFER_CALL',
+      parameters: {
+        targetExtension: '202',
+        simulation: true,
+      },
+      timestamp: new Date(),
+    };
+
+    const result = await voiceCommandExecutorService.executeCommand(command);
+
+    expect(result.executed).toBe(false);
+    expect(result.verified).toBe(false);
+    expect(result.simulated).toBe(true);
+    expect(result.error).toBe('EXECUTOR_SIMULATION_NOT_ALLOWED');
+  });
+
+  it('should fail-closed on TRANSFER_CALL when no real SIP executor is connected (B-07)', async () => {
+    const command: VoiceCommandRequest = {
+      id: 'cmd-transfer-real',
+      sessionId,
+      organizationId,
+      leadId,
+      type: 'TRANSFER_CALL',
+      parameters: {
+        targetExtension: '202',
+      },
+      timestamp: new Date(),
+    };
+
+    const result = await voiceCommandExecutorService.executeCommand(command);
+
+    expect(result.executed).toBe(false);
+    expect(result.verified).toBe(false);
+    expect(result.simulated).toBe(true);
+    expect(result.error).toBe('TRANSFER_CALL_EXECUTOR_NOT_CONNECTED');
+  });
 });

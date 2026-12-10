@@ -213,7 +213,9 @@ export function WinLossAnalysis() {
         {loading && (
           <Card padding="lg" className="text-center">
             <Loader2 className="w-10 h-10 mx-auto mb-4 animate-spin text-iris" />
-            <h3 className="text-base font-semibold text-title-default mb-2">IA analisando os dados…</h3>
+            <h3 className="text-base font-semibold text-title-default mb-2">
+              IA analisando os dados…
+            </h3>
             <p className="text-sm text-ink-2">
               Processando transcrições de WhatsApp, timelines de atividades e histórico de leads
               fechados desta semana.

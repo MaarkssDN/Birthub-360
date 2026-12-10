@@ -56,6 +56,7 @@ export const litellmProvider: ProviderAdapter = {
         params.agentContext,
         params.timeoutMs,
         true, // LiteLLM usa user/metadata para atribuir a chamada ao agente que a originou.
+        { tools: params.tools, toolChoice: params.toolChoice },
       ),
     );
   },

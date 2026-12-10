@@ -9,11 +9,12 @@ import {
   toPrismaActivityType,
 } from '../../../lib/enumMap.js';
 import { logger } from '../../../lib/logger.js';
-import { prisma } from '../../../lib/prisma.js';
+import { prisma, runInTransaction } from '../../../lib/prisma.js';
 import { type ActivityStatus, type ActivityType, activitySchema } from '../../../lib/zod.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { automationEngine } from '../../automations/automation.engine.js';
-import { civilDayRangeUtc, parseActivityDate } from '../domain/activityDate.js';
 import type { ActivityListFilters } from '../domain/Activity.js';
+import { civilDayRangeUtc, parseActivityDate } from '../domain/activityDate.js';
 import { assertRealOwner } from '../domain/ownerGuard.js';
 import { assertActivityLeadInTenant } from '../infra/leadOwnership.js';
 
@@ -115,9 +116,9 @@ export class ActivityService {
     const from = new Date(fromStr);
     const to = new Date(toStr);
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
-      throw new Error('Intervalo de datas inválido.');
+      throw new AppError('Intervalo de datas inválido.', 400);
     }
-    if (from >= to) throw new Error('A data inicial deve ser anterior à final.');
+    if (from >= to) throw new AppError('A data inicial deve ser anterior à final.', 400);
 
     const activities = await prisma.activity.findMany({
       where: { organizationId, deletedAt: null, date: { gte: from, lt: to } },
@@ -133,24 +134,35 @@ export class ActivityService {
     // Mesmo guard do repositório: leadId cross-tenant/soft-deletado não pode ser gravado.
     await assertActivityLeadInTenant(organizationId, validated.leadId);
     const activityDate = parseActivityDate(validated.date);
-    const activity = await prisma.activity.create({
-      data: {
-        ...validated,
-        type: toPrismaActivityType(validated.type) as unknown as Prisma.ActivityCreateInput['type'],
-        status: toPrismaActivityStatus(
-          validated.status,
-        ) as unknown as Prisma.ActivityCreateInput['status'],
-        organizationId,
-        date: activityDate,
+    // Activity + TimelineEvent na mesma transação (runInTransaction — parecer 15 #40 L1, B1 do
+    // despacho-09): antes eram awaits soltos — se o timeline falhasse, a Activity ficava gravada
+    // sem evento. Sem `prisma.$transaction` no client global (escapa do tx/RLS).
+    const activity = await runInTransaction(
+      async (tx) => {
+        const created = await tx.activity.create({
+          data: {
+            ...validated,
+            type: toPrismaActivityType(
+              validated.type,
+            ) as unknown as Prisma.ActivityCreateInput['type'],
+            status: toPrismaActivityStatus(
+              validated.status,
+            ) as unknown as Prisma.ActivityCreateInput['status'],
+            organizationId,
+            date: activityDate,
+          },
+        });
+        await tx.timelineEvent.create({
+          data: {
+            type: 'activity',
+            description: `Atividade '${validated.type}' agendada para ${activityDate.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`,
+            leadId: validated.leadId,
+          },
+        });
+        return created;
       },
-    });
-    await prisma.timelineEvent.create({
-      data: {
-        type: 'activity',
-        description: `Atividade '${validated.type}' agendada para ${activityDate.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`,
-        leadId: validated.leadId,
-      },
-    });
+      { organizationId },
+    );
     return serializeActivity(activity);
   }
 
@@ -159,7 +171,7 @@ export class ActivityService {
     const currentActivity = await prisma.activity.findFirst({
       where: { id, organizationId, deletedAt: null },
     });
-    if (!currentActivity) throw new Error('Activity not found');
+    if (!currentActivity) throw new AppError('Activity not found', 404);
     if (data.owner) assertRealOwner(data.owner);
     if (data.leadId) await assertActivityLeadInTenant(organizationId, data.leadId);
 
@@ -176,20 +188,31 @@ export class ActivityService {
 
     // organizationId também no `where` do update em si (mesmo padrão de PrismaLeadRepository)
     // — hardening, não corrige falha explorável (pré-check acima + RLS já bloqueiam).
-    const activity = await prisma.activity.update({
-      where: { id, organizationId },
-      data: updateData,
-    });
+    const statusChanged = !!data.status && updateData.status !== currentActivity.status;
+    // Update + TimelineEvent (quando o status muda) na mesma transação (runInTransaction — B1 do
+    // despacho-09). Antes o update ja estava gravado quando o timeline falhava, deixando status
+    // novo sem evento. `prisma.$transaction` no client global é proibido (escapa do tx/RLS).
+    const activity = await runInTransaction(
+      async (tx) => {
+        const updated = await tx.activity.update({
+          where: { id, organizationId },
+          data: updateData,
+        });
+        if (statusChanged) {
+          await tx.timelineEvent.create({
+            data: {
+              type: 'activity',
+              description: `Status da atividade '${fromPrismaActivityType(currentActivity.type)}' alterado para '${data.status}'`,
+              leadId: currentActivity.leadId,
+            },
+          });
+        }
+        return updated;
+      },
+      { organizationId },
+    );
 
-    if (data.status && updateData.status !== currentActivity.status) {
-      await prisma.timelineEvent.create({
-        data: {
-          type: 'activity',
-          description: `Status da atividade '${fromPrismaActivityType(currentActivity.type)}' alterado para '${data.status}'`,
-          leadId: currentActivity.leadId,
-        },
-      });
-
+    if (statusChanged) {
       // Gatilho de automação. Sem await: automação é efeito colateral e não pode atrasar nem
       // derrubar a conclusão da atividade em si. Achado real (auditoria de release-readiness,
       // error-resilience): o catch engolia qualquer falha real do motor de automação (ex.: regra
@@ -225,7 +248,7 @@ export class ActivityService {
     const existing = await prisma.activity.findFirst({
       where: { id, organizationId, deletedAt: null },
     });
-    if (!existing) throw new Error('Activity not found');
+    if (!existing) throw new AppError('Activity not found', 404);
     return prisma.activity.update({
       where: { id },
       data: { deletedAt: new Date() },

@@ -111,7 +111,7 @@ router.delete('/sessions/:id', async (req: Request, res: Response, next: NextFun
     const id = String(sessionId);
     const currentId = await currentSessionId(req);
     if (id === currentId) {
-      res.status(400).json({ success: false, error: 'Use sign-out para encerrar a sessão atual.' });
+      res.status(409).json({ success: false, error: 'Use sign-out para encerrar a sessão atual.' });
       return;
     }
     const deleted = await requestContext.run({ bypassRls: true }, () =>

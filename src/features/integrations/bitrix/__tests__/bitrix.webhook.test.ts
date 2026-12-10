@@ -96,10 +96,10 @@ beforeEach(() => {
  * caminho nunca dispara push de volta ao Bitrix (o que fecharia um loop).
  */
 describe('POST /webhook/:connectionId', () => {
-  it('rejeita com 400 quando auth.application_token está ausente', async () => {
+  it('rejeita com 401 (não autenticável, nunca 400) quando auth.application_token está ausente', async () => {
     const app = await buildApp();
     const res = await request(app).post('/webhook/conn-1').send('event=ONCRMLEADUPDATE');
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(401);
     expect(prismaMock.bitrixConnection.findUnique).not.toHaveBeenCalled();
   });
 

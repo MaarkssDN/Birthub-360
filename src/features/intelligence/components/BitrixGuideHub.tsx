@@ -1,5 +1,5 @@
 // Títulos gold/teal P07 (escopo .p07-surface) — ver p07-titles.css (cascata [data-page-accent])
-import '../../automations/components/p07-titles.css';
+import '../../../styles/page-accents/p07-titles.css';
 import { CheckCircle2, Clock, Layers, ShieldCheck, Table2, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import { useActivePlaybook } from '../../../hooks/useActivePlaybook.js';
@@ -166,183 +166,183 @@ export function BitrixGuideHub() {
 
       {/* Conteúdo da Aba */}
       <div key={activeTab} className="bh-module-panel-enter">
-      {activeTab === 'practices' && (
-        <div className="space-y-4">
-          {practices.map((p, idx) => (
-            <div
-              key={idx}
-              data-accent="blue"
-              className="bh-platform-card p-5 flex items-start gap-4"
-            >
-              <div className="p-2.5 rounded-xl bg-emerald-100 text-emerald-700 shrink-0">
-                <CheckCircle2 className="w-5 h-5" />
+        {activeTab === 'practices' && (
+          <div className="space-y-4">
+            {practices.map((p, idx) => (
+              <div
+                key={idx}
+                data-accent="blue"
+                className="bh-platform-card p-5 flex items-start gap-4"
+              >
+                <div className="p-2.5 rounded-xl bg-emerald-100 text-emerald-700 shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-xs text-title-default">{p.title}</h4>
+                  <p className="text-sm text-ink-2 mt-1 font-medium leading-[1.7]">{p.detail}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {activeTab === 'pipeline' && (
+          <div className="space-y-5">
+            <div>
+              <h3 className="text-[11px] font-black text-ink-2 uppercase tracking-wide mb-2 flex items-center gap-2">
+                <Workflow className="w-3.5 h-3.5" /> Funil Lead (Qualificação)
+              </h3>
+              <ol className="flex flex-wrap gap-2">
+                {LEAD_FUNNEL_STAGES.map((stage, idx) => (
+                  <li
+                    key={stage}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-2 border border-line text-xs font-bold text-ink"
+                  >
+                    <span className={`${accent.text} font-black`}>{idx + 1}.</span> {stage}
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div>
+              <h3 className="text-[11px] font-black text-ink-2 uppercase tracking-wide mb-2 flex items-center gap-2">
+                <Workflow className="w-3.5 h-3.5" /> Funil Negócio (Fechamento)
+              </h3>
+              <ol className="flex flex-wrap gap-2">
+                {DEAL_FUNNEL_STAGES.map((stage, idx) => (
+                  <li
+                    key={stage}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-2 border border-line text-xs font-bold text-ink"
+                  >
+                    <span className={`${accent.text} font-black`}>{idx + 1}.</span> {stage}
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div data-accent="blue" className="bh-platform-card p-5 flex items-start gap-4">
+              <div
+                className={`p-2.5 rounded-xl shrink-0 ${accent.bgSoft} ${accent.text} border ${accent.borderSoft}`}
+              >
+                <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="font-extrabold text-xs text-title-default">{p.title}</h4>
-                <p className="text-sm text-ink-2 mt-1 font-medium leading-[1.7]">{p.detail}</p>
+                <h4 className="font-extrabold text-xs text-title-default">
+                  Regra real de elegibilidade de pipeline (Comercial Inteligente)
+                </h4>
+                <p className="text-sm text-ink-2 mt-1 font-medium leading-[1.7]">
+                  Um negócio só entra no forecast do Comercial Inteligente quando, no Bitrix24, ele
+                  tem: negócio aberto (não ganho/perdido), valor preenchido (maior que zero), data
+                  prevista de fechamento, responsável definido e próxima ação registrada — e quando
+                  o tempo na etapa atual não ultrapassa o limite de aging crítico (
+                  {STAGE_AGING_CRITICAL_DAYS} dias). Negócio fora desses critérios some do forecast
+                  até ser corrigido, mas continua visível no funil normalmente.
+                </p>
+                <p className="text-[10px] text-ink-2 mt-2 font-medium opacity-80">
+                  Hoje não existe SLA configurado por etapa individual (só este limite único de
+                  aging) — se isso for necessário, é uma configuração de produto ainda pendente, não
+                  algo já em vigor.
+                </p>
               </div>
             </div>
-          ))}
-        </div>
-      )}
-
-      {activeTab === 'pipeline' && (
-        <div className="space-y-5">
-          <div>
-            <h3 className="text-[11px] font-black text-ink-2 uppercase tracking-wide mb-2 flex items-center gap-2">
-              <Workflow className="w-3.5 h-3.5" /> Funil Lead (Qualificação)
-            </h3>
-            <ol className="flex flex-wrap gap-2">
-              {LEAD_FUNNEL_STAGES.map((stage, idx) => (
-                <li
-                  key={stage}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-2 border border-line text-xs font-bold text-ink"
-                >
-                  <span className={`${accent.text} font-black`}>{idx + 1}.</span> {stage}
-                </li>
-              ))}
-            </ol>
           </div>
+        )}
 
-          <div>
-            <h3 className="text-[11px] font-black text-ink-2 uppercase tracking-wide mb-2 flex items-center gap-2">
-              <Workflow className="w-3.5 h-3.5" /> Funil Negócio (Fechamento)
-            </h3>
-            <ol className="flex flex-wrap gap-2">
-              {DEAL_FUNNEL_STAGES.map((stage, idx) => (
-                <li
-                  key={stage}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-2 border border-line text-xs font-bold text-ink"
-                >
-                  <span className={`${accent.text} font-black`}>{idx + 1}.</span> {stage}
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          <div data-accent="blue" className="bh-platform-card p-5 flex items-start gap-4">
-            <div
-              className={`p-2.5 rounded-xl shrink-0 ${accent.bgSoft} ${accent.text} border ${accent.borderSoft}`}
-            >
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="font-extrabold text-xs text-title-default">
-                Regra real de elegibilidade de pipeline (Comercial Inteligente)
-              </h4>
-              <p className="text-sm text-ink-2 mt-1 font-medium leading-[1.7]">
-                Um negócio só entra no forecast do Comercial Inteligente quando, no Bitrix24, ele
-                tem: negócio aberto (não ganho/perdido), valor preenchido (maior que zero), data
-                prevista de fechamento, responsável definido e próxima ação registrada — e quando o
-                tempo na etapa atual não ultrapassa o limite de aging crítico (
-                {STAGE_AGING_CRITICAL_DAYS} dias). Negócio fora desses critérios some do forecast
-                até ser corrigido, mas continua visível no funil normalmente.
-              </p>
-              <p className="text-[10px] text-ink-2 mt-2 font-medium opacity-80">
-                Hoje não existe SLA configurado por etapa individual (só este limite único de aging)
-                — se isso for necessário, é uma configuração de produto ainda pendente, não algo já
-                em vigor.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'field_mapping' && (
-        <div className="space-y-3">
-          <p className="text-xs text-ink-2 font-medium leading-relaxed">
-            Mapeamento real usado pela sincronização automática com o Bitrix24 (mesmos códigos
-            consumidos em produção pela importação/exportação de Leads e Negócios) — não é uma lista
-            ilustrativa.
-          </p>
-          <div className="overflow-x-auto rounded-2xl border border-line">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="bg-surface-2 text-ink-2 text-left">
-                  <th scope="col" className="px-3 py-2 font-black">
-                    Campo
-                  </th>
-                  <th scope="col" className="px-3 py-2 font-black">
-                    Tipo
-                  </th>
-                  <th scope="col" className="px-3 py-2 font-black">
-                    Onde mora
-                  </th>
-                  <th scope="col" className="px-3 py-2 font-black">
-                    Código no Lead
-                  </th>
-                  <th scope="col" className="px-3 py-2 font-black">
-                    Código no Negócio
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {BITRIX_FIELD_MAP.map((field) => (
-                  <tr key={field.label} className="border-t border-line">
-                    <td className="px-3 py-2 font-bold text-ink whitespace-nowrap">
-                      {field.label}
-                    </td>
-                    <td className="px-3 py-2 text-ink-2">
-                      {FIELD_TYPE_LABEL[field.type] ?? field.type}
-                    </td>
-                    <td className="px-3 py-2 text-ink-2 whitespace-nowrap">
-                      {FIELD_TARGET_LABEL[field.target.kind] ?? field.target.kind}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-[10px] text-ink-2">
-                      {field.leadCode ?? '—'}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-[10px] text-ink-2">
-                      {field.dealCode ?? '—'}
-                    </td>
+        {activeTab === 'field_mapping' && (
+          <div className="space-y-3">
+            <p className="text-xs text-ink-2 font-medium leading-relaxed">
+              Mapeamento real usado pela sincronização automática com o Bitrix24 (mesmos códigos
+              consumidos em produção pela importação/exportação de Leads e Negócios) — não é uma
+              lista ilustrativa.
+            </p>
+            <div className="overflow-x-auto rounded-2xl border border-line">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-surface-2 text-ink-2 text-left">
+                    <th scope="col" className="px-3 py-2 font-black">
+                      Campo
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-black">
+                      Tipo
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-black">
+                      Onde mora
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-black">
+                      Código no Lead
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-black">
+                      Código no Negócio
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {BITRIX_FIELD_MAP.map((field) => (
+                    <tr key={field.label} className="border-t border-line">
+                      <td className="px-3 py-2 font-bold text-ink whitespace-nowrap">
+                        {field.label}
+                      </td>
+                      <td className="px-3 py-2 text-ink-2">
+                        {FIELD_TYPE_LABEL[field.type] ?? field.type}
+                      </td>
+                      <td className="px-3 py-2 text-ink-2 whitespace-nowrap">
+                        {FIELD_TARGET_LABEL[field.target.kind] ?? field.target.kind}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-[10px] text-ink-2">
+                        {field.leadCode ?? '—'}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-[10px] text-ink-2">
+                        {field.dealCode ?? '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex items-center gap-2 text-[10px] text-ink-2 font-medium opacity-80">
+              <Table2 className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                Se um campo custom for reconfigurado no admin do Bitrix24, este mapa precisa ser
+                atualizado manualmente pela equipe de Integrações — os códigos não são descobertos
+                automaticamente por nome.
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-2 text-[10px] text-ink-2 font-medium opacity-80">
-            <Table2 className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              Se um campo custom for reconfigurado no admin do Bitrix24, este mapa precisa ser
-              atualizado manualmente pela equipe de Integrações — os códigos não são descobertos
-              automaticamente por nome.
-            </span>
-          </div>
-        </div>
-      )}
+        )}
 
-      {activeTab === 'tutorials' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Estes vídeos ainda não existem — o roteiro (título, duração e nível estimados) está
+        {activeTab === 'tutorials' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Estes vídeos ainda não existem — o roteiro (título, duração e nível estimados) está
               pronto, mas gravar/publicar cada um é trabalho pendente de outro time. Antes disto,
               o card tinha um botão "Assistir Tutorial" que não tocava nada (nenhum vídeo estava
               linkado). Preservamos o roteiro (conteúdo real, não decorativo — CLAUDE.md seção 6)
               e trocamos só o CTA por um estado honesto de "em produção", sem fingir um play que
               não funciona. */}
-          {tutorials.map((t, idx) => (
-            <div
-              key={idx}
-              data-accent="blue"
-              className="bh-platform-card p-5 space-y-3 flex flex-col justify-between"
-            >
-              <div>
-                <span
-                  className={`text-[10px] font-black ${accent.text} ${accent.bgSofter} px-2.5 py-1 rounded-full border ${accent.borderSoft}`}
-                >
-                  {t.level} • {t.duration}
-                </span>
-                <h4 className="font-extrabold text-xs text-title-default mt-3">{t.title}</h4>
-              </div>
+            {tutorials.map((t, idx) => (
               <div
-                className="w-full bg-surface-2 text-ink-2 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 border border-line border-dashed"
-                role="note"
-                aria-label={`${t.title} — vídeo em produção, ainda não disponível`}
+                key={idx}
+                data-accent="blue"
+                className="bh-platform-card p-5 space-y-3 flex flex-col justify-between"
               >
-                <Clock className="w-3.5 h-3.5" /> <span>Em produção — em breve</span>
+                <div>
+                  <span
+                    className={`text-[10px] font-black ${accent.text} ${accent.bgSofter} px-2.5 py-1 rounded-full border ${accent.borderSoft}`}
+                  >
+                    {t.level} • {t.duration}
+                  </span>
+                  <h4 className="font-extrabold text-xs text-title-default mt-3">{t.title}</h4>
+                </div>
+                <div
+                  className="w-full bg-surface-2 text-ink-2 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 border border-line border-dashed"
+                  role="note"
+                  aria-label={`${t.title} — vídeo em produção, ainda não disponível`}
+                >
+                  <Clock className="w-3.5 h-3.5" /> <span>Em produção — em breve</span>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

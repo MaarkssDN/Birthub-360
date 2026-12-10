@@ -23,3 +23,13 @@ export function clampQueryLimit(rawLimit: unknown): number {
   const withDefault = Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_QUERY_LIMIT;
   return Math.min(withDefault, MAX_QUERY_LIMIT);
 }
+
+/** Teto de página: `skip = (page - 1) * limit` precisa caber no inteiro do Prisma/Postgres. */
+const MAX_QUERY_PAGE = 100_000;
+
+/** Saneia `?page=`: ausente, não numérico, ≤ 0 (ex.: `-656`) ou gigante → página válida (1..teto). */
+export function clampQueryPage(rawPage: unknown): number {
+  const parsed = typeof rawPage === 'string' ? parseInt(rawPage, 10) : NaN;
+  if (!Number.isFinite(parsed) || parsed < 1) return 1;
+  return Math.min(parsed, MAX_QUERY_PAGE);
+}

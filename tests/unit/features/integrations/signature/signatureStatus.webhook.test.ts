@@ -86,12 +86,19 @@ afterEach(() => {
 });
 
 describe('POST /api/webhooks/signature/webhook', () => {
-  it('responde 503 (fail-closed) quando SIGNATURE_INBOUND_WEBHOOK_SECRET não está configurado', async () => {
+  it('responde 401 (fail-closed, nunca 5xx) quando SIGNATURE_INBOUND_WEBHOOK_SECRET não está configurado', async () => {
     mockEnv.SIGNATURE_INBOUND_WEBHOOK_SECRET = undefined;
 
     const res = await post(statusPayload());
 
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(401);
+    expect(updateStatus).not.toHaveBeenCalled();
+  });
+
+  it('responde 401 (não 500) quando a requisição chega sem corpo nem Content-Type', async () => {
+    const res = await request(buildApp()).post('/api/webhooks/signature/webhook');
+
+    expect(res.status).toBe(401);
     expect(updateStatus).not.toHaveBeenCalled();
   });
 

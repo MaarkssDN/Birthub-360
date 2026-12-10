@@ -393,11 +393,19 @@ router.get('/audit-logs', async (req: Request, res: Response, next: NextFunction
   }
 });
 
+// Janela em dias dos relatórios de uso/custo: `parseInt` sem limite gerava `Invalid Date` (Prisma 500)
+// ou intervalo fora do suportado pelo Postgres (22009) com `days` gigante.
+const daysWindowQuerySchema = z.object({
+  days: z.coerce.number().int().min(1).max(365).default(30),
+});
+
 // Heatmap de Uso dos Agentes
 router.get('/usage-heatmap', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { organizationId } = (req as AuthRequest).user;
-    const days = parseInt((req.query.days as string) || '30', 10);
+    // Express 5: `req.query` é getter — o valor coagido não persiste, então o parse é feito aqui
+    // (ZodError → 400 pelo errorHandler).
+    const { days } = daysWindowQuerySchema.parse(req.query);
     const { generateAgentUsageHeatmap } = await import('../services/agentUsageHeatmap.service.js');
     const heatmap = await generateAgentUsageHeatmap(organizationId, days);
     res.json({ success: true, data: heatmap });
@@ -410,7 +418,9 @@ router.get('/usage-heatmap', async (req: Request, res: Response, next: NextFunct
 router.get('/cost-analysis', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { organizationId } = (req as AuthRequest).user;
-    const days = parseInt((req.query.days as string) || '30', 10);
+    // Express 5: `req.query` é getter — o valor coagido não persiste, então o parse é feito aqui
+    // (ZodError → 400 pelo errorHandler).
+    const { days } = daysWindowQuerySchema.parse(req.query);
     const { analyzeAgentCosts } = await import('../services/agentCostAnalysis.service.js');
     const analysis = await analyzeAgentCosts(organizationId, days);
     res.json({ success: true, data: analysis });
@@ -490,7 +500,7 @@ router.use('/commercial-v3', commercialV3Routes);
 router.use(universalEcosystemRoutes);
 
 const learningRollbackSchema = z.object({
-  targetVersion: z.number().int().min(1),
+  targetVersion: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
 });
 
 router.post(
@@ -513,8 +523,15 @@ router.post(
 );
 
 const learningDecisionSchema = z.object({
-  targetVersion: z.number().int().min(1),
+  targetVersion: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
 });
+
+/** Versão inexistente → 404; papel insuficiente → 403; estado incompatível (já aprovada/rejeitada) → 409. */
+function learningDecisionFailureStatus(reason: string): 403 | 404 | 409 {
+  if (/não encontrada/.test(reason)) return 404;
+  if (reason.startsWith('Só ')) return 403;
+  return 409;
+}
 
 // Item 103 da constituição de produto — gate de aprovação humana para o único ponto do produto
 // onde uma reflexão de IA mudava comportamento real de agente sozinha (ver `learning.agent.ts`).
@@ -534,7 +551,9 @@ router.post(
         userRole: role,
       });
       if (!result.success) {
-        res.status(400).json({ success: false, error: result.reason });
+        res
+          .status(learningDecisionFailureStatus(result.reason ?? ''))
+          .json({ success: false, error: result.reason });
         return;
       }
       res.json({ success: true, data: result });
@@ -557,7 +576,9 @@ router.post(
         userRole: role,
       });
       if (!result.success) {
-        res.status(400).json({ success: false, error: result.reason });
+        res
+          .status(learningDecisionFailureStatus(result.reason ?? ''))
+          .json({ success: false, error: result.reason });
         return;
       }
       res.json({ success: true, data: result });

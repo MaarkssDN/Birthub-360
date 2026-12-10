@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { clampQueryLimit } from '../../../shared/http/queryLimit.js';
+import { clampQueryLimit, clampQueryPage } from '../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import type { ContactUseCases } from '../application/ContactUseCases.js';
@@ -10,7 +10,7 @@ export class ContactController {
   getContacts = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId: orgId } = (req as AuthRequest).user;
-      const page = parseInt(req.query.page as string, 10) || 1;
+      const page = clampQueryPage(req.query.page);
       const limit = clampQueryLimit(req.query.limit);
       // `req.query.q` pode chegar como array (`?q=a&q=b`) ou objeto (`?q[x]=y`), não só
       // string — `as string | undefined` só engana o TypeScript, não o runtime. Sem checar o
@@ -85,6 +85,10 @@ export class ContactController {
         orgId,
         routeParam(req.params.id, 'id'),
       );
+      if ('pending' in result) {
+        res.status(202).json({ success: true, data: { status: 'processing' } });
+        return;
+      }
       res.json({ success: true, data: result });
     } catch (error: any) {
       next(error);

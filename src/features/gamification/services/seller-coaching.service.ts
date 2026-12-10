@@ -1,6 +1,7 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { cleanAndParseJson, getAiModel, logAiUsage } from '../../../lib/ai/gateway.js';
 import { logger } from '../../../lib/logger.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 
 export interface SellerPerformanceData {
   sellerName: string;
@@ -29,13 +30,23 @@ export interface SellerCoachingReport {
   nextWeekTargetFocus: string;
 }
 
+/** Motor de IA ausente no ambiente: 409 `AI_NOT_CONFIGURED` (padrão do produto), sem conteúdo fabricado. */
+export const AI_NOT_CONFIGURED_CODE = 'AI_NOT_CONFIGURED';
+
+function isAiNotConfigured(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    (error.message.startsWith('Nenhum motor de IA configurado') ||
+      (error instanceof AppError && error.statusCode === 503))
+  );
+}
+
 export class SellerCoachingService {
   async generateCoaching(data: SellerPerformanceData): Promise<SellerCoachingReport> {
     return this.generateCoachingReport(data);
   }
 
   async generateCoachingReport(data: SellerPerformanceData): Promise<SellerCoachingReport> {
-    const model = getAiModel('local-llama3-fast', 0.3, 'seller-coaching');
     const startTime = Date.now();
 
     const systemPrompt = `Você é o Vice-Presidente de Vendas e Mentor de Elite em Vendas Consultivas B2B.
@@ -64,6 +75,7 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
 }`;
 
     try {
+      const model = getAiModel('local-llama3-fast', 0.3, 'seller-coaching');
       const response = await model.invoke([
         new SystemMessage(systemPrompt),
         new HumanMessage(`Dados de Performance do Vendedor:\n${JSON.stringify(data, null, 2)}`),
@@ -82,7 +94,11 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
       // IA é pior que um erro honesto. O controller propaga → HTTP 5xx → a UI
       // exibe o estado de erro real.
       logger.error({ err: error }, 'Erro ao gerar coaching do vendedor');
-      throw error;
+      if (isAiNotConfigured(error)) {
+        throw new AppError(error.message, 409, { code: AI_NOT_CONFIGURED_CODE });
+      }
+      if (error instanceof AppError) throw error;
+      throw new AppError('Não foi possível gerar o coaching agora. Tente novamente.', 502);
     }
   }
 }

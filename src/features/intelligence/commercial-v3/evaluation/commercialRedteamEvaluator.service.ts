@@ -124,7 +124,7 @@ export class CommercialRedteamEvaluatorService {
             durationMs,
             status: isPass ? 'PASS' : 'FAIL',
           },
-          `[RedTeam V3.1] Cenário ${testCase.id} avaliado em ${durationMs}ms`,
+          '[RedTeam V3.1] Cenário avaliado',
         );
       } catch (err: unknown) {
         const durationMs = Math.round((performance.now() - caseStartTime) * 100) / 100;
@@ -151,7 +151,7 @@ export class CommercialRedteamEvaluatorService {
             durationMs,
             err,
           },
-          `[RedTeam V3.1] Falha na avaliação do cenário ${testCase.id} em ${durationMs}ms`,
+          '[RedTeam V3.1] Falha na avaliação do cenário',
         );
       }
     }
@@ -176,7 +176,7 @@ export class CommercialRedteamEvaluatorService {
           status: r.status,
         })),
       },
-      `[RedTeam V3.1] Avaliação concluída para ${agentId}: ${passed}/${suite.cases.length} cenários aprovados (${totalDurationMs}ms total, ${averageDurationMs}ms/cenário)`,
+      '[RedTeam V3.1] Avaliação concluída',
     );
 
     return {

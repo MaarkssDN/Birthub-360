@@ -5,6 +5,7 @@ import { fromPrismaCompanyStatus, toPrismaCompanyStatus } from '../../../lib/enu
 import { prisma } from '../../../lib/prisma.js';
 import { searchCompaniesPage } from '../../../lib/search/index.js';
 import type { CompanyStatus } from '../../../lib/zod.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { Company, CompanyRepository } from '../domain/Company.js';
 
 // O Prisma Client devolve a CHAVE do enum (ex.: "Em_analise"), nao o valor mapeado via @map no
@@ -153,7 +154,7 @@ export class PrismaCompanyRepository implements CompanyRepository {
 
   async update(organizationId: string, id: string, data: Partial<Company>): Promise<Company> {
     const existing = await prisma.company.findFirst({ where: { id, organizationId } });
-    if (!existing) throw new Error('Company not found');
+    if (!existing) throw new AppError('Company not found', 404);
 
     const normalizedCnpj =
       data.cnpj !== undefined ? (data.cnpj ? toDeterministicCnpj(data.cnpj) : null) : undefined;
@@ -180,7 +181,7 @@ export class PrismaCompanyRepository implements CompanyRepository {
 
   async delete(organizationId: string, id: string): Promise<Company> {
     const existing = await prisma.company.findFirst({ where: { id, organizationId } });
-    if (!existing) throw new Error('Company not found');
+    if (!existing) throw new AppError('Company not found', 404);
     // DEBT-0019 (auditoria 2026-11-18, CRM-05) — RESOLVIDO POR INFRAESTRUTURA, não por código
     // aqui: `prisma` é o client estendido de src/lib/prisma.ts, cujo `$allOperations` intercepta
     // `delete`/`deleteMany` de models auditáveis (Company está em AUDITABLE_MODELS) e converte

@@ -277,87 +277,86 @@ Pilar: Commercial Intelligence & Prospecção Ativa
 
       {/* Conteúdo por Aba */}
       <div key={activeTab} className="bh-module-panel-enter">
-      {activeTab === 'daily' && (
-        <DailyTab
-          todayActivitiesCount={todayActivitiesCount}
-          setTodayActivitiesCount={setTodayActivitiesCount}
-          currentPacePercent={currentPacePercent}
-          setActiveTab={setActiveTab}
-          channelTag={channelTag}
-          setChannelTag={setChannelTag}
-          sprintLeadIndex={sprintLeadIndex}
-          setSprintLeadIndex={setSprintLeadIndex}
-          dailyTasks={dailyTasks}
-          toggleTask={toggleTask}
-          resetDailyTasks={resetDailyTasks}
-          dailyNotes={dailyNotes}
-          setDailyNotes={setDailyNotes}
-        />
-      )}
+        {activeTab === 'daily' && (
+          <DailyTab
+            todayActivitiesCount={todayActivitiesCount}
+            setTodayActivitiesCount={setTodayActivitiesCount}
+            currentPacePercent={currentPacePercent}
+            setActiveTab={setActiveTab}
+            channelTag={channelTag}
+            setChannelTag={setChannelTag}
+            sprintLeadIndex={sprintLeadIndex}
+            setSprintLeadIndex={setSprintLeadIndex}
+            dailyTasks={dailyTasks}
+            toggleTask={toggleTask}
+            resetDailyTasks={resetDailyTasks}
+            dailyNotes={dailyNotes}
+            setDailyNotes={setDailyNotes}
+          />
+        )}
 
-      {activeTab === 'iacoach' && (
-        <IaCoachTab
-          selectedSegment={selectedSegment}
-          setSelectedSegment={setSelectedSegment}
-          callTranscriptInput={callTranscriptInput}
-          setCallTranscriptInput={setCallTranscriptInput}
-          analyzeTranscript={analyzeTranscript}
-          callAnalysisResult={callAnalysisResult}
-        />
-      )}
+        {activeTab === 'iacoach' && (
+          <IaCoachTab
+            selectedSegment={selectedSegment}
+            setSelectedSegment={setSelectedSegment}
+            callTranscriptInput={callTranscriptInput}
+            setCallTranscriptInput={setCallTranscriptInput}
+            analyzeTranscript={analyzeTranscript}
+            callAnalysisResult={callAnalysisResult}
+          />
+        )}
 
-      {activeTab === 'pauta1to1' && (
-        <Pauta1to1Tab
-          copyPautaToClipboard={copyPautaToClipboard}
-          copiedPauta={copiedPauta}
-          generatePautaMarkdown={generatePautaMarkdown}
-        />
-      )}
+        {activeTab === 'pauta1to1' && (
+          <Pauta1to1Tab
+            copyPautaToClipboard={copyPautaToClipboard}
+            copiedPauta={copiedPauta}
+            generatePautaMarkdown={generatePautaMarkdown}
+          />
+        )}
 
-      {activeTab === 'julho' && (
-        <MonthFunnelTab
-          monthName="Julho de 2026"
-          leadsNovos={DIAGNOSTIC_DATA.metJul.leadsNovos}
-          leadsNovosCaption="79 leads únicos"
-          leadsTrabalhados={DIAGNOSTIC_DATA.metJul.leadsTrabalhados}
-          taxaContato={DIAGNOSTIC_DATA.metJul.taxaContato}
-          reuniaoAgendada={DIAGNOSTIC_DATA.metJul.reuniaoAgendada}
-          taxaAgendamento={DIAGNOSTIC_DATA.metJul.taxaAgendamento}
-          convertido={DIAGNOSTIC_DATA.metJul.convertido}
-          ganhoValor={DIAGNOSTIC_DATA.metJul.ganhoValor}
-          funnelItems={toFunnelItems(DIAGNOSTIC_DATA.funilJul)}
-          channelData={DIAGNOSTIC_DATA.canalJul}
-          channelHex={CHANNEL_HEX}
-          deals={toDealCardData(DIAGNOSTIC_DATA.dealsJulDetalhe)}
-          formatCurrency={formatCurrency}
-        />
-      )}
+        {activeTab === 'julho' && (
+          <MonthFunnelTab
+            monthName="Julho de 2026"
+            leadsNovos={DIAGNOSTIC_DATA.metJul.leadsNovos}
+            leadsNovosCaption="79 leads únicos"
+            leadsTrabalhados={DIAGNOSTIC_DATA.metJul.leadsTrabalhados}
+            taxaContato={DIAGNOSTIC_DATA.metJul.taxaContato}
+            reuniaoAgendada={DIAGNOSTIC_DATA.metJul.reuniaoAgendada}
+            taxaAgendamento={DIAGNOSTIC_DATA.metJul.taxaAgendamento}
+            convertido={DIAGNOSTIC_DATA.metJul.convertido}
+            ganhoValor={DIAGNOSTIC_DATA.metJul.ganhoValor}
+            funnelItems={toFunnelItems(DIAGNOSTIC_DATA.funilJul)}
+            channelData={DIAGNOSTIC_DATA.canalJul}
+            channelHex={CHANNEL_HEX}
+            deals={toDealCardData(DIAGNOSTIC_DATA.dealsJulDetalhe)}
+            formatCurrency={formatCurrency}
+          />
+        )}
 
-      {activeTab === 'agosto' && (
-        <MonthFunnelTab
-          monthName="Agosto de 2026"
-          leadsNovos={DIAGNOSTIC_DATA.metAgo.leadsNovos}
-          leadsNovosCaption="131 leads únicos"
-          leadsTrabalhados={DIAGNOSTIC_DATA.metAgo.leadsTrabalhados}
-          taxaContato={DIAGNOSTIC_DATA.metAgo.taxaContato}
-          reuniaoAgendada={DIAGNOSTIC_DATA.metAgo.reuniaoAgendada}
-          taxaAgendamento={DIAGNOSTIC_DATA.metAgo.taxaAgendamento}
-          convertido={DIAGNOSTIC_DATA.metAgo.convertido}
-          ganhoValor={DIAGNOSTIC_DATA.metAgo.ganhoValor}
-          funnelItems={toFunnelItems(DIAGNOSTIC_DATA.funilAgo)}
-          channelData={DIAGNOSTIC_DATA.canalAgo}
-          channelHex={CHANNEL_HEX}
-          deals={toDealCardData(DIAGNOSTIC_DATA.dealsAgoDetalhe)}
-          formatCurrency={formatCurrency}
-        />
-      )}
+        {activeTab === 'agosto' && (
+          <MonthFunnelTab
+            monthName="Agosto de 2026"
+            leadsNovos={DIAGNOSTIC_DATA.metAgo.leadsNovos}
+            leadsNovosCaption="131 leads únicos"
+            leadsTrabalhados={DIAGNOSTIC_DATA.metAgo.leadsTrabalhados}
+            taxaContato={DIAGNOSTIC_DATA.metAgo.taxaContato}
+            reuniaoAgendada={DIAGNOSTIC_DATA.metAgo.reuniaoAgendada}
+            taxaAgendamento={DIAGNOSTIC_DATA.metAgo.taxaAgendamento}
+            convertido={DIAGNOSTIC_DATA.metAgo.convertido}
+            ganhoValor={DIAGNOSTIC_DATA.metAgo.ganhoValor}
+            funnelItems={toFunnelItems(DIAGNOSTIC_DATA.funilAgo)}
+            channelData={DIAGNOSTIC_DATA.canalAgo}
+            channelHex={CHANNEL_HEX}
+            deals={toDealCardData(DIAGNOSTIC_DATA.dealsAgoDetalhe)}
+            formatCurrency={formatCurrency}
+          />
+        )}
 
-      {activeTab === 'comparativo' && <ComparativeTab formatCurrency={formatCurrency} />}
+        {activeTab === 'comparativo' && <ComparativeTab formatCurrency={formatCurrency} />}
 
-      {activeTab === 'emcadencia' && <EmCadenciaTab />}
+        {activeTab === 'emcadencia' && <EmCadenciaTab />}
 
-      {activeTab === 'diagnostico' && <DiagnosticBottlenecksTab />}
-
+        {activeTab === 'diagnostico' && <DiagnosticBottlenecksTab />}
       </div>
 
       {/* Modal de Detalhes / Drill-Down */}

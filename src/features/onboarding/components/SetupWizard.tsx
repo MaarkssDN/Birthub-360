@@ -152,7 +152,9 @@ export function SetupWizard() {
                     soundHover
                     soundClick
                     className={`cursor-pointer transition-all border relative active:scale-95 group/mod ${mod.alwaysActive || mod.status === 'coming_soon' ? 'opacity-70 pointer-events-none' : ''} ${selectedModules.has(mod.key) || mod.alwaysActive ? 'border-brand shadow-[0_8px_32px_-12px_rgba(212,175,55,0.4)]' : 'border-line hover:border-brand/40'}`}
-                    onClick={() => !mod.alwaysActive && mod.status !== 'coming_soon' && toggleModule(mod.key)}
+                    onClick={() =>
+                      !mod.alwaysActive && mod.status !== 'coming_soon' && toggleModule(mod.key)
+                    }
                   >
                     <div
                       className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-brand/40 to-transparent opacity-0 group-hover/mod:opacity-100 transition-opacity duration-700 z-20"

@@ -58,8 +58,8 @@ jobs:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
           # allow-ghsas espelha "## Waivers ativos" de docs/security/AUDIT_WAIVERS.md.
-          # 2026-11-24 (triagem POS4, Agente 99): nenhum waiver ativo — lista esvaziada;
-          # novos waivers exigem registro em AUDIT_WAIVERS.md e espelho aqui.
+          # 2026-12-01 (ONDA-045/PEND-178, Agente 99): nenhum waiver ativo — lista
+          # esvaziada; novos waivers exigem registro em AUDIT_WAIVERS.md e espelho aqui.
           allow-ghsas: ''
 
   trivy-scan:
@@ -345,6 +345,10 @@ jobs:
 
       - name: Run Build
         if: ${{ !cancelled() }}
+        # Vite derives import.meta.env.DEV from NODE_ENV, even for vite build.
+        # Compile the deployed variant; the smoke/E2E runtime keeps NODE_ENV=test.
+        env:
+          NODE_ENV: production
         run: npm run build
 
       - name: Smoke test do build de produção (/health/live, /health/ready, /health/version)
@@ -375,6 +379,11 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Ligar stub determinístico do LLM da Comercial V3.1 (só E2E)
+        # ONDA-018: sem `if:`, o default `success()` pulava este step após qualquer
+        # falha em step anterior — enquanto "Run E2E Tests" (`!cancelled()`) rodava
+        # mesmo assim. Resultado: E2E sem COMMERCIAL_V3_LLM_STUB chamava o LLM real
+        # e POSTs /dispatch//evaluate-redteam estouravam 60s (flake ~50% dos runs).
+        if: ${{ !cancelled() }}
         run: echo "COMMERCIAL_V3_LLM_STUB=true" >> .env.test
 
       - name: Run E2E Tests

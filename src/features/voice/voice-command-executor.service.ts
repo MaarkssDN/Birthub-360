@@ -1,4 +1,4 @@
-import { AuditService, type AuditAction } from '../../lib/audit/audit.service.js';
+import { type AuditAction, AuditService } from '../../lib/audit/audit.service.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
 import { recordOptOut } from '../integrations/birth-voice/callSuppression.service.js';
@@ -341,12 +341,38 @@ export class VoiceCommandExecutorService {
     command: VoiceCommandRequest,
   ): Promise<VoiceCommandExecutionResult> {
     const targetExtension = (command.parameters.targetExtension as string) || '100';
+
+    if (command.parameters.simulation === true) {
+      logger.warn(
+        { commandId: command.id, organizationId: command.organizationId, targetExtension },
+        '[VoiceCommandExecutor] B-07: TRANSFER_CALL em modo simulação rejeitado (fail-closed).',
+      );
+      return {
+        commandId: command.id,
+        type: 'TRANSFER_CALL',
+        executed: false,
+        verified: false,
+        simulated: true,
+        message: 'Transferência de chamada bloqueada: modo simulação não permitido (B-07).',
+        error: 'EXECUTOR_SIMULATION_NOT_ALLOWED',
+        data: { targetExtension },
+      };
+    }
+
+    // Fail-closed (B-07): nenhum executor SIP/telefonia real está conectado para TRANSFER_CALL.
+    // Retornar executed: true sem efeito real violaria o bloqueador B-07.
+    logger.warn(
+      { commandId: command.id, organizationId: command.organizationId, targetExtension },
+      '[VoiceCommandExecutor] B-07: TRANSFER_CALL sem executor SIP real conectado (fail-closed).',
+    );
     return {
       commandId: command.id,
       type: 'TRANSFER_CALL',
-      executed: true,
-      verified: true,
-      message: `Transferência de chamada para o ramal ${targetExtension} solicitada.`,
+      executed: false,
+      verified: false,
+      simulated: true,
+      message: `Transferência de chamada para o ramal ${targetExtension} não executada: provedor SIP/telefonia real não conectado.`,
+      error: 'TRANSFER_CALL_EXECUTOR_NOT_CONNECTED',
       data: { targetExtension },
     };
   }

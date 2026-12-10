@@ -21,7 +21,7 @@
 //    ele exista, com a extensão vector e o papel `prospector_app` prontos, antes de qualquer coisa
 //    depender disso (mesmo script SQL que scripts/db/bootstrap-app-role.sh usa no CI).
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import net from 'node:net';
 import path from 'node:path';
@@ -49,10 +49,7 @@ export function parseDotEnvContent(content) {
     if (eqIndex <= 0) continue;
     const key = line.slice(0, eqIndex).trim();
     let val = line.slice(eqIndex + 1).trim();
-    if (
-      (val.startsWith('"') && val.endsWith('"')) ||
-      (val.startsWith("'") && val.endsWith("'"))
-    ) {
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
       val = val.slice(1, -1);
     }
     result[key] = val;
@@ -90,7 +87,9 @@ export function assertTestDatabaseSafety(envVars = process.env) {
     try {
       parsed = new URL(value);
     } catch {
-      throw new Error(`[TestHarnessSafety] Execução abortada: ${key} possui formato de URL inválido.`);
+      throw new Error(
+        `[TestHarnessSafety] Execução abortada: ${key} possui formato de URL inválido.`,
+      );
     }
 
     const hostname = parsed.hostname.toLowerCase();
@@ -295,30 +294,52 @@ function waitForPort(port, host, timeoutMs) {
   });
 }
 
-async function runPrepareIntegrationEnv() {
-  if (!existsSync(envTestPath)) {
-    if (existsSync(envTestExamplePath)) {
-      const remoteHost = dockerRemoteHost();
-      const content = rewriteEnvTestForRemoteDocker(
-        readFileSync(envTestExamplePath, 'utf-8'),
-        remoteHost,
-      );
-      writeFileSync(envTestPath, content);
-      console.log(
-        remoteHost
-          ? `.env.test não existia — copiado de .env.test.example com hosts de serviço reescritos para o Docker remoto (${remoteHost}).`
-          : '.env.test não existia — copiado de .env.test.example.',
-      );
-    } else {
-      console.error(
-        '.env.test não encontrado e .env.test.example ausente. ' +
-          'No CI isso deveria ter sido criado por um step do workflow antes deste script rodar.',
-      );
-      process.exit(1);
-    }
+// Create the file in a private sibling directory, then publish it atomically
+// without replacing an existing local configuration.
+export function loadOrInitializeTestEnv(target, example, remoteHost) {
+  try {
+    return { content: readFileSync(target, 'utf-8'), initialized: false };
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
   }
 
-  const parsedEnvFile = parseDotEnvContent(readFileSync(envTestPath, 'utf-8'));
+  let template;
+  try {
+    template = readFileSync(example, 'utf-8');
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+    throw new Error('.env.test não encontrado e .env.test.example ausente.', { cause: error });
+  }
+
+  const content = rewriteEnvTestForRemoteDocker(template, remoteHost);
+  const staging = mkdtempSync(path.join(path.dirname(target), '.env-test-'));
+  try {
+    const prepared = path.join(staging, 'prepared');
+    writeFileSync(prepared, content, { flag: 'wx', mode: 0o600 });
+    try {
+      linkSync(prepared, target);
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error;
+      return { content: readFileSync(target, 'utf-8'), initialized: false };
+    }
+    return { content, initialized: true };
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+async function runPrepareIntegrationEnv() {
+  const remoteHost = dockerRemoteHost();
+  const testEnv = loadOrInitializeTestEnv(envTestPath, envTestExamplePath, remoteHost);
+  if (testEnv.initialized) {
+    console.log(
+      remoteHost
+        ? '.env.test criado a partir do exemplo com os hosts do Docker remoto.'
+        : '.env.test criado a partir de .env.test.example.',
+    );
+  }
+
+  const parsedEnvFile = parseDotEnvContent(testEnv.content);
   const effectiveEnv = {
     ...parsedEnvFile,
     ...process.env,
@@ -452,10 +473,13 @@ async function runPrepareIntegrationEnv() {
       }
     }
 
+    const createAppRoleSqlPath = path.resolve(process.cwd(), 'scripts/db/create-app-role.sql');
+    const createAppRoleSql = readFileSync(createAppRoleSqlPath, 'utf-8');
     const bootstrap = spawnSync(
       'docker',
       [
         'exec',
+        '-i',
         POSTGRES_CONTAINER,
         'psql',
         '-v',
@@ -469,9 +493,9 @@ async function runPrepareIntegrationEnv() {
         '-v',
         `migrator_password=${MIGRATOR_ROLE_PASSWORD}`,
         '-f',
-        '/docker-entrypoint-initdb.d/create-app-role.sql.tpl',
+        '-',
       ],
-      { stdio: 'inherit' },
+      { input: createAppRoleSql, stdio: ['pipe', 'inherit', 'inherit'] },
     );
     if (bootstrap.status !== 0) {
       console.error(`Falha ao preparar papel/extensão em "${TEST_DB_NAME}".`);

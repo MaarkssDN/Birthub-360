@@ -3,7 +3,7 @@
 **Origem:** Conversa Antigravity `b3dfe396-a186-44e6-b164-72c32320e45f`  
 **Responsável:** Agente 00 — Coordenador Global (Despacho Paralelo e Auditoria)  
 **Data:** 2026-11-20  
-**Status:** Parcial (Despacho paralelo e auditoria 100% concluídos; 9 de 10 PRs mergeados na main remota; PR #386 aberto aguardando merge final)
+**Status:** Obsoleto (snapshot de coordenação de 2026-11-20; 9/10 PRs mergeados na época) — reconciliado 2026-11-28 (T04): PR #386 e demais merges resolvidos em rodadas posteriores; estado vigente em `.agents/ESTADO_ATUAL.md`
 
 ---
 

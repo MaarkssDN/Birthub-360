@@ -1,10 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-const script = resolve(process.cwd(), 'scripts/db/backup-encrypted.sh');
+const script = resolve(process.cwd(), 'scripts/db/backup-encrypted.sh').replace(/\\/g, '/');
+const GIT_BASH_WIN = 'C:\\Program Files\\Git\\bin\\bash.exe';
+const bashBin =
+  process.platform === 'win32' && existsSync(GIT_BASH_WIN) ? GIT_BASH_WIN : 'bash';
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
@@ -22,16 +25,30 @@ function fakeOpenssl(body: string): string {
   return dir;
 }
 
+function toBashPath(p: string): string {
+  if (process.platform !== 'win32') return p;
+  return p.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d: string) => `/${d.toLowerCase()}`);
+}
+
 function runVerify(extraPath?: string) {
   const backupDir = makeTempDir();
-  const result = spawnSync('bash', [script, '--verify-crypto'], {
+  // Provide only the fixture inputs and trusted tool locations. Invoke the
+  // script directly with argv so the shell never interprets an assembled command.
+  const env: NodeJS.ProcessEnv = {
+    BACKUP_DIR: toBashPath(backupDir),
+    BACKUP_VERIFY_KEY: 'unit-test-only-key',
+    ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot } : {}),
+    PATH: [
+      ...(extraPath ? [extraPath] : []),
+      ...(process.platform === 'win32'
+        ? [join(GIT_BASH_WIN, '..', '..', 'usr', 'bin'), join(GIT_BASH_WIN, '..')]
+        : ['/usr/local/bin', '/usr/bin', '/bin']),
+    ].join(delimiter),
+  };
+
+  const result = spawnSync(bashBin, [toBashPath(script), '--verify-crypto'], {
     encoding: 'utf8',
-    env: {
-      ...process.env,
-      BACKUP_DIR: backupDir,
-      BACKUP_VERIFY_KEY: 'unit-test-only-key',
-      PATH: extraPath ? `${extraPath}:${process.env.PATH ?? ''}` : process.env.PATH,
-    },
+    env,
   });
   return { ...result, backupDir };
 }

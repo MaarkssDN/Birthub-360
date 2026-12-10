@@ -176,13 +176,14 @@ export function Landing360V2() {
 
           <ul className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {PILLARS.map(({ icon: Icon, title, description }, i) => (
-              <Reveal key={title}>
-                <li
-                  className={cn(
-                    'group h-full rounded-xl border border-white/10 bg-navy-800 p-6',
-                    'transition-colors duration-200 hover:border-gold-500/40',
-                  )}
-                >
+              <li
+                key={title}
+                className={cn(
+                  'group h-full rounded-xl border border-white/10 bg-navy-800 p-6',
+                  'transition-colors duration-200 hover:border-gold-500/40',
+                )}
+              >
+                <Reveal className="h-full">
                   <div className="grid h-10 w-10 place-items-center rounded-lg border border-gold-500/25 bg-gold-500/10 text-gold-400">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </div>
@@ -191,8 +192,8 @@ export function Landing360V2() {
                   <span className="sr-only">
                     Item {i + 1} de {PILLARS.length}
                   </span>
-                </li>
-              </Reveal>
+                </Reveal>
+              </li>
             ))}
           </ul>
         </div>
@@ -219,7 +220,7 @@ export function Landing360V2() {
 
       {/* ===================== FOOTER ===================== */}
       <footer className="border-t border-white/5">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 text-sm text-white0 sm:flex-row">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 text-sm text-slate-400 sm:flex-row">
           <span>© {new Date().getFullYear()} Birth Hub 360°</span>
           <nav aria-label="Rodapé" className="flex gap-6">
             <a href="/privacy" className="hover:text-slate-300">

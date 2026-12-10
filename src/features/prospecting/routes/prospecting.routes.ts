@@ -72,6 +72,29 @@ const ocrUpload = multer({
   limits: { fileSize: 8 * 1024 * 1024 },
 });
 
+/**
+ * Erros de parsing do multer/busboy (multipart sem boundary, campo inesperado, arquivo grande
+ * demais) são erro do PEDIDO: viram 4xx em vez de 500 (fuzz Schemathesis, PR #567).
+ */
+function ocrUploadSingle(req: Request, res: Response, next: NextFunction): void {
+  ocrUpload.single('image')(req, res, (err: unknown) => {
+    if (!err) {
+      next();
+      return;
+    }
+    if (err instanceof multer.MulterError) {
+      const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+      res.status(tooLarge ? 413 : 400).json({ success: false, error: err.message });
+      return;
+    }
+    if (err instanceof Error && err.message.startsWith('Multipart:')) {
+      res.status(400).json({ success: false, error: 'Corpo multipart/form-data inválido.' });
+      return;
+    }
+    next(err);
+  });
+}
+
 // Revalida o login técnico da Apollo por API key sem consumir créditos.
 router.post(
   '/apollo/reconnect',
@@ -200,7 +223,7 @@ router.post(
 router.post(
   '/ocr',
   requireRole(['ADMIN', 'GESTOR', 'CLOSER', 'SDR']),
-  ocrUpload.single('image'),
+  ocrUploadSingle,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       if (!req.file) {

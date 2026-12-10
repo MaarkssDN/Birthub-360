@@ -1,8 +1,9 @@
 import type { LeadFunnel } from '@prisma/client';
 import type { NextFunction, Request, Response } from 'express';
 import { logger } from '../../../lib/logger.js';
-import { clampQueryLimit } from '../../../shared/http/queryLimit.js';
+import { clampQueryLimit, clampQueryPage } from '../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { automationEngine } from '../../automations/automation.engine.js';
 import type { LeadUseCases } from '../application/LeadUseCases.js';
@@ -27,7 +28,7 @@ export class LeadController {
   getLeads = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId: orgId } = (req as AuthRequest).user;
-      const page = parseInt(req.query.page as string, 10) || 1;
+      const page = clampQueryPage(req.query.page);
       const limit = clampQueryLimit(req.query.limit);
       const requestedFunnel = req.query.funnel;
       const funnel: LeadFunnel | undefined =
@@ -127,6 +128,10 @@ export class LeadController {
     try {
       const { organizationId: orgId } = (req as AuthRequest).user;
       const result = await this.leadUseCases.enrichLead(orgId, routeParam(req.params.id, 'id'));
+      if ('pending' in result) {
+        res.status(202).json({ success: true, data: { status: 'processing' } });
+        return;
+      }
       res.json({ success: true, data: result });
     } catch (error: any) {
       next(error);
@@ -184,7 +189,19 @@ export class LeadController {
   enrichBatch = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId: orgId } = (req as AuthRequest).user;
-      const leadIds = Array.isArray(req.body?.leadIds) ? req.body.leadIds : undefined;
+      const rawLeadIds: unknown = req.body?.leadIds;
+      // `leadIds: [{}]` chegava ao `where.id.in` do Prisma e virava 500: só aceita lista (≤ 500)
+      // de ids string não vazios; ausente/`null` mantém o lote padrão do tenant.
+      if (
+        rawLeadIds !== undefined &&
+        rawLeadIds !== null &&
+        (!Array.isArray(rawLeadIds) ||
+          rawLeadIds.length > 500 ||
+          rawLeadIds.some((id) => typeof id !== 'string' || id.length === 0 || id.length > 128))
+      ) {
+        throw new AppError('leadIds deve ser uma lista de até 500 ids de lead.', 400);
+      }
+      const leadIds = Array.isArray(rawLeadIds) ? (rawLeadIds as string[]) : undefined;
       const result = await this.leadUseCases.enqueueBatchEnrichment(orgId, leadIds);
       res.json({ success: true, data: result });
     } catch (error: any) {
@@ -232,6 +249,12 @@ export class LeadController {
         res
           .status(400)
           .json({ success: false, error: 'leadIds é obrigatório e deve conter ao menos um id.' });
+        return;
+      }
+      if (leadIds.some((id) => typeof id !== 'string' || id.length === 0)) {
+        res
+          .status(400)
+          .json({ success: false, error: 'leadIds deve conter apenas ids (texto não vazio).' });
         return;
       }
       if (!updates || typeof updates !== 'object') {

@@ -1,4 +1,4 @@
-import * as ExcelJS from 'exceljs';
+import ExcelJS from 'exceljs';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
 import { hasRequiredRole } from '../../../lib/auth/authorization.js';

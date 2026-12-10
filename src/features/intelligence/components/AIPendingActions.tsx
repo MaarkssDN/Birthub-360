@@ -5,6 +5,7 @@ import {
   Check,
   Mail,
   MessageCircle,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   ThumbsDown,
@@ -38,6 +39,8 @@ interface PendingAction {
   confidence?: number | null;
   createdAt?: string;
   executedAt?: string | null;
+  executionError?: string | null;
+  attempts?: number;
 }
 
 interface ActionPresentation {
@@ -95,6 +98,8 @@ export function AIPendingActions() {
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const [awaitingOutcome, setAwaitingOutcome] = useState<PendingAction[]>([]);
+  const [failedActions, setFailedActions] = useState<PendingAction[]>([]);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
   const [outcomeNotes, setOutcomeNotes] = useState<Record<string, string>>({});
   const [recordingOutcomeId, setRecordingOutcomeId] = useState<string | null>(null);
 
@@ -120,10 +125,41 @@ export function AIPendingActions() {
     }
   }, []);
 
+  const fetchFailedActions = useCallback(async () => {
+    try {
+      const response = await api.get<{ actions: PendingAction[] }>(
+        '/api/intelligence/pending/failed',
+      );
+      setFailedActions(response.actions || []);
+    } catch (error: any) {
+      clientLogger.error({ err: error }, 'Error fetching failed AI actions');
+    }
+  }, []);
+
   useEffect(() => {
     void fetchActions();
     void fetchAwaitingOutcome();
-  }, [fetchActions, fetchAwaitingOutcome]);
+    void fetchFailedActions();
+  }, [fetchActions, fetchAwaitingOutcome, fetchFailedActions]);
+
+  const handleRetryAction = async (id: string) => {
+    setRetryingId(id);
+    try {
+      const result = await api.post<{ execution: { sent: boolean; reason?: string } }>(
+        `/api/intelligence/pending/${id}/retry`,
+      );
+      if (result.execution.sent) {
+        setFailedActions((previous) => previous.filter((item) => item.id !== id));
+        void fetchAwaitingOutcome();
+      } else {
+        void fetchFailedActions();
+      }
+    } catch (error: any) {
+      clientLogger.error({ err: error }, 'Error retrying AI action');
+    } finally {
+      setRetryingId(null);
+    }
+  };
 
   const handleRecordOutcome = async (id: string, status: 'POSITIVE' | 'NEGATIVE' | 'NEUTRAL') => {
     setRecordingOutcomeId(id);
@@ -252,6 +288,52 @@ export function AIPendingActions() {
     </div>
   );
 
+  const failedSection = failedActions.length > 0 && (
+    <div className="space-y-3">
+      <div>
+        <h3 className="text-base font-semibold text-ink">
+          Ações aprovadas com falha na execução ({failedActions.length})
+        </h3>
+        <p className="text-xs text-ink-2">
+          Ações já aprovadas que falharam por erro transitório — reexecute após corrigir a
+          integração.
+        </p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {failedActions.map((action) => {
+          const presentation = presentationFor(action);
+          const busy = retryingId === action.id;
+          return (
+            <article
+              key={action.id}
+              className="bg-surface rounded-lg border border-amber-500/40 shadow-sm flex flex-col justify-between p-4 gap-3"
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center text-sm font-medium text-ink">
+                  {presentation.icon}
+                  <span>{presentation.title}</span>
+                </div>
+                <p className="text-xs text-amber-700 dark:text-amber-300">
+                  {action.executionError || 'Falha transitória durante execução.'}
+                  {typeof action.attempts === 'number' ? ` (${action.attempts} tentativa(s))` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleRetryAction(action.id)}
+                className="flex items-center justify-center gap-1.5 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 disabled:opacity-60 text-amber-800 dark:text-amber-200 py-1.5 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {busy ? 'Reexecutando...' : 'Reexecutar'}
+              </button>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   if (loading) return <div className="p-4 text-ink-2">Carregando ações da IA...</div>;
 
   if (actions.length === 0) {
@@ -266,6 +348,7 @@ export function AIPendingActions() {
             O piloto automático segue monitorando o funil em segundo plano.
           </p>
         </div>
+        {failedSection}
         {outcomeSection}
       </div>
     );
@@ -423,6 +506,7 @@ export function AIPendingActions() {
           })}
         </div>
       </div>
+      {failedSection}
       {outcomeSection}
     </div>
   );

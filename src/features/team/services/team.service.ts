@@ -77,12 +77,18 @@ export async function listAssignableOwners(organizationId: string): Promise<Assi
   });
 }
 
-function generateTempPassword(): string {
+export function generateTempPassword(): string {
   // 12 caracteres alfanuméricos legíveis (sem 0/O/1/l pra evitar confusão ao digitar).
   const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-  const bytes = randomBytes(12);
+  // Amostragem por rejeição (CodeQL js/biased-random-numbers): `byte % 58` viesa a
+  // distribuição porque 256 não é múltiplo de 58 (resíduos 0–23 teriam 5/256 em vez de
+  // 4/256). Descarta bytes >= 232 (maior múltiplo de 58 abaixo de 256) e repõe.
+  const limit = Math.floor(256 / alphabet.length) * alphabet.length; // 232
   let pw = '';
-  for (let i = 0; i < 12; i++) pw += alphabet[bytes[i] % alphabet.length];
+  while (pw.length < 12) {
+    const byte = randomBytes(1)[0];
+    if (byte < limit) pw += alphabet[byte % alphabet.length];
+  }
   return `${pw}!A1`; // garante símbolo/maiúscula/dígito para qualquer política de senha
 }
 
@@ -102,10 +108,14 @@ export async function createTeamMember(input: {
   role: string;
   actor?: TeamAuditActor;
 }): Promise<{ member: TeamMember; tempPassword: string }> {
+  // Corpo JSON não é tipado em runtime: sem corpo/campo não-string o `.trim()` abaixo virava 500.
+  if (typeof input.name !== 'string' || !input.name.trim()) {
+    throw new TeamServiceError('Nome é obrigatório.');
+  }
+  if (typeof input.email !== 'string') throw new TeamServiceError('Informe um e-mail válido.');
   const email = input.email.trim().toLowerCase();
   const name = input.name.trim();
 
-  if (!name) throw new TeamServiceError('Nome é obrigatório.');
   if (!isAuthorizedLoginEmail(email)) {
     throw new TeamServiceError('Informe um e-mail válido.');
   }
@@ -217,9 +227,7 @@ export async function resetTeamMemberPassword(
       // logavam — 401 no sign-in). Contas já corretas não são tocadas.
       data: {
         password: passwordHash,
-        ...(credentialAccount.accountId !== targetUserId
-          ? { accountId: targetUserId }
-          : {}),
+        ...(credentialAccount.accountId !== targetUserId ? { accountId: targetUserId } : {}),
       },
     });
   } else {

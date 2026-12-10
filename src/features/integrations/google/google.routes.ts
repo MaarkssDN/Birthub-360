@@ -2,14 +2,13 @@ import { type NextFunction, type Request, type Response, Router } from 'express'
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import {
+  completeGoogleCallback,
   disconnectGoogle,
   GoogleNotConfiguredError,
   GoogleNotConnectedError,
   getGoogleAuthUrl,
   getGoogleStatus,
   getUpcomingCalendarEvents,
-  processGoogleCallback,
-  verifyState,
 } from './google.service.js';
 
 const router = Router();
@@ -22,7 +21,9 @@ router.get('/auth-url', (req: Request, res: Response, next: NextFunction): void 
     res.json({ success: true, data: { url } });
   } catch (error: any) {
     if (error instanceof GoogleNotConfiguredError) {
-      res.status(503).json({ success: false, error: error.message });
+      // 409 (não 5xx): OAuth do Google não configurado neste ambiente é estado do servidor que
+      // conflita com a ação pedida; documentado em docs/openapi.yaml (Conflict).
+      res.status(409).json({ success: false, error: error.message });
       return;
     }
     next(error);
@@ -40,17 +41,9 @@ router.get('/callback', async (req: Request, res: Response): Promise<void> => {
   };
 
   try {
-    const { code, state } = req.query;
-    if (!code || typeof code !== 'string' || !state || typeof state !== 'string') {
-      redirectBack('error', 'Parâmetros ausentes no retorno do Google.');
-      return;
-    }
-    if (!verifyState(state, organizationId)) {
-      redirectBack('error', 'Não foi possível validar o retorno do Google (state inválido).');
-      return;
-    }
-
-    await processGoogleCallback(organizationId, code);
+    // Validação de code/state (incl. a prova HMAC do state) vive no serviço: a rota não decide
+    // nada com base em entrada do usuário (CodeQL js/user-controlled-bypass).
+    await completeGoogleCallback(organizationId, req.query.code, req.query.state);
     redirectBack('connected');
   } catch (error: any) {
     redirectBack(

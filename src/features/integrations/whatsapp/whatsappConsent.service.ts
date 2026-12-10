@@ -1,0 +1,309 @@
+import { logger } from '../../../lib/logger.js';
+import { toE164BR } from '../../../lib/phone.js';
+
+/**
+ * PEND-135 (cluster pós-ONDA-022, 56-Luna/55-Ícaro): consentimento OPT-IN de WhatsApp.
+ *
+ * Até aqui o canal operava só em modelo opt-out (STOP/SAIR + `OptOutRecord` + janela comercial).
+ * A coluna `Contact.aiProcessingConsent` existia no schema sem nenhum caller — este serviço é o
+ * caller que faltava, mas para a finalidade correta: consentimento do TITULAR para receber
+ * mensagens WhatsApp iniciadas pela empresa (opt-in), distinto do opt-out (supressão) e do
+ * consentimento de processamento por IA externa (`aiProcessingConsent`, gate por organização em
+ * `shared/services/aiPiiConsent.service.ts`).
+ *
+ * Onde o estado vive: `Contact.customFields.whatsappOptIn` (JSON — NÃO exige migration; mesmo
+ * padrão dos flags `optOut`/`optOutWhatsApp` já usados por `optOutCheck.service.ts`). A prova
+ * auditável append-only vai para a cadeia de consentimento (`consentAuditChain`,
+ * `lib/security/consentChainService`), como já faz `publicLead.service.ts` — falha da cadeia
+ * NUNCA apaga a prova operacional, mas fica visível no log.
+ *
+ * Regra de bloqueio: envios automatizados/proativos (cadência, follow-up diário, fallback de
+ * voz, ações de IA) passam `requireOptInConsent: true` no contexto de `sendWhatsAppMessage` e
+ * são bloqueados sem consentimento ativo. Envios manuais pela rota `/send` (operador humano
+ * autenticado) não carregam a flag — a política de opt-in para esse caminho é decisão humana
+ * pendente (ver relatório PEND-135).
+ */
+
+export const WHATSAPP_OPT_IN_TERMS_VERSION = 'wa-optin-v1';
+/** purpose da cadeia de auditoria — precisa casar /^[A-Z][A-Z0-9_]{1,63}$/ (consentAuditChain). */
+const WHATSAPP_OPT_IN_CHAIN_PURPOSE = 'WHATSAPP_OPT_IN';
+
+const CUSTOM_FIELDS_KEY = 'whatsappOptIn';
+
+export interface WhatsAppConsentSubject {
+  contactId?: string | null;
+  leadId?: string | null;
+  phoneE164?: string | null;
+}
+
+export interface RecordWhatsAppOptInInput extends WhatsAppConsentSubject {
+  /** Como o consentimento foi obtido (ex.: 'manual_record', 'landing_form', 'verbal_confirmed'). */
+  source?: string | null;
+  grantedByUserId?: string | null;
+}
+
+export interface WhatsAppConsentResult {
+  recorded: boolean;
+  contactId: string | null;
+  reason?: 'contact_not_found' | 'already_recorded' | 'not_found';
+}
+
+interface StoredOptIn {
+  grantedAt?: unknown;
+  source?: unknown;
+  termsVersion?: unknown;
+  grantedByUserId?: unknown;
+  revokedAt?: unknown;
+}
+
+function readOptIn(customFields: unknown): StoredOptIn | null {
+  if (!customFields || typeof customFields !== 'object') return null;
+  const value = (customFields as Record<string, unknown>)[CUSTOM_FIELDS_KEY];
+  if (!value || typeof value !== 'object') return null;
+  return value as StoredOptIn;
+}
+
+/** Consentimento ativo = grant registrado e nunca revogado. */
+export function isWhatsAppOptInActive(customFields: unknown): boolean {
+  const record = readOptIn(customFields);
+  if (!record || typeof record.grantedAt !== 'string' || !record.grantedAt) return false;
+  return typeof record.revokedAt !== 'string' || !record.revokedAt;
+}
+
+/**
+ * Resolve o Contact do titular a partir do que o caller tem em mãos. Ordem: contactId explícito
+ * → leadId (lead.contactId) → telefone (mesmo matcher cego dos últimos dígitos usado para casar
+ * mensagens inbound, `findContactByPhone`). Tudo sempre com `organizationId` no WHERE — nunca
+ * resolve contato de outro tenant.
+ */
+async function resolveContactId(
+  organizationId: string,
+  subject: WhatsAppConsentSubject,
+): Promise<string | null> {
+  // Import dinâmico de propósito: `lib/prisma` instancia Pool/valida env no module load e este
+  // módulo é importado por `whatsapp.service.ts`, carregado por testes de unidade que não
+  // exercitam estes caminhos — mesmo padrão do import dinâmico em `whatsapp.service.ts`.
+  const { prisma } = await import('../../../lib/prisma.js');
+
+  if (subject.contactId) {
+    const contact = await prisma.contact.findFirst({
+      where: { id: subject.contactId, organizationId },
+      select: { id: true },
+    });
+    if (contact) return contact.id;
+  }
+
+  if (subject.leadId) {
+    const lead = await prisma.lead.findFirst({
+      where: { id: subject.leadId, organizationId },
+      select: { contactId: true },
+    });
+    if (lead?.contactId) return lead.contactId;
+  }
+
+  const phone = subject.phoneE164 ? toE164BR(subject.phoneE164) : null;
+  if (phone) {
+    // Import dinâmico pelo mesmo motivo acima (e evita ciclo estático whatsappMessage ↔ consent).
+    const { findContactByPhone } = await import('./whatsappContactLookup.js');
+    const found = await findContactByPhone(organizationId, phone);
+    if (found) return found.id;
+  }
+
+  return null;
+}
+
+/**
+ * Checagem de envio (chamado por `sendWhatsAppMessage` quando `requireOptInConsent` está ativo).
+ * Fail-closed: sem contato resolvível ou sem grant ativo, devolve `false` — o caller bloqueia.
+ */
+export async function hasWhatsAppOptIn(
+  organizationId: string,
+  subject: WhatsAppConsentSubject,
+): Promise<boolean> {
+  const contactId = await resolveContactId(organizationId, subject);
+  if (!contactId) return false;
+
+  const { prisma } = await import('../../../lib/prisma.js');
+  const contact = await prisma.contact.findFirst({
+    where: { id: contactId, organizationId },
+    select: { customFields: true },
+  });
+  return isWhatsAppOptInActive(contact?.customFields);
+}
+
+/** subjectRef estável para a cadeia de auditoria — nunca PII em claro (o tokenizer faz HMAC). */
+function chainSubjectRef(subject: WhatsAppConsentSubject, contactId: string): string {
+  const phone = subject.phoneE164 ? toE164BR(subject.phoneE164) : null;
+  return phone ?? `contact:${contactId}`;
+}
+
+async function appendConsentAudit(
+  kind: 'grant' | 'revoke',
+  organizationId: string,
+  subjectRef: string,
+  meta: { source?: string | null; contactId: string },
+): Promise<void> {
+  try {
+    const { consentAuditChain } = await import('../../../lib/security/consentChainFactory.js');
+    if (kind === 'grant') {
+      await consentAuditChain.recordConsent({
+        organizationId,
+        subjectRef,
+        purpose: WHATSAPP_OPT_IN_CHAIN_PURPOSE,
+        termsVersion: WHATSAPP_OPT_IN_TERMS_VERSION,
+        detail: JSON.stringify({ source: meta.source ?? null }),
+      });
+    } else {
+      await consentAuditChain.revokeConsent(
+        organizationId,
+        subjectRef,
+        'TITULAR_REQUEST',
+        undefined,
+        { detail: JSON.stringify({ contactId: meta.contactId }) },
+      );
+    }
+  } catch (error: any) {
+    // A prova operacional (customFields) já foi gravada — falha da cadeia é visível, não fatal
+    // (mesmo contrato de publicLead.service.ts).
+    logger.error(
+      { err: error, organizationId, event: `whatsapp_optin_chain_${kind}_failed` },
+      'Consent audit chain append failed for WhatsApp opt-in',
+    );
+  }
+}
+
+/**
+ * Registra o opt-in do titular para mensagens WhatsApp iniciadas pela empresa. Idempotente:
+ * re-gravar com consentimento já ativo só atualiza metadados (grantedAt/source) — não duplica
+ * prova nem quebra a cadeia com eventos CONSENT redundantes.
+ */
+export async function recordWhatsAppOptIn(
+  organizationId: string,
+  input: RecordWhatsAppOptInInput,
+): Promise<WhatsAppConsentResult> {
+  const contactId = await resolveContactId(organizationId, input);
+  if (!contactId) {
+    logger.warn(
+      { organizationId, hasLeadId: Boolean(input.leadId), hasPhone: Boolean(input.phoneE164) },
+      '[whatsapp-consent] Opt-in não registrado: nenhum contato resolvido no tenant.',
+    );
+    return { recorded: false, contactId: null, reason: 'contact_not_found' };
+  }
+
+  const { prisma } = await import('../../../lib/prisma.js');
+  const contact = await prisma.contact.findFirst({
+    where: { id: contactId, organizationId },
+    select: { customFields: true },
+  });
+  if (!contact) {
+    return { recorded: false, contactId: null, reason: 'contact_not_found' };
+  }
+
+  const existing = (contact.customFields as Record<string, unknown> | null) ?? {};
+  const now = new Date().toISOString();
+
+  await prisma.contact.update({
+    where: { id: contactId },
+    data: {
+      customFields: {
+        ...existing,
+        [CUSTOM_FIELDS_KEY]: {
+          grantedAt: now,
+          source: input.source ?? 'manual_record',
+          termsVersion: WHATSAPP_OPT_IN_TERMS_VERSION,
+          grantedByUserId: input.grantedByUserId ?? null,
+          // Re-grant após revogação limpa o revokedAt — consentimento volta a ficar ativo.
+          revokedAt: null,
+        },
+      },
+    },
+  });
+
+  // Só anexa evento CONSENT na cadeia quando NÃO havia grant ativo antes — evita ruído de
+  // auditoria em re-gravações idempotentes (a revogação posterior continua registrada).
+  if (!isWhatsAppOptInActive(contact.customFields)) {
+    await appendConsentAudit('grant', organizationId, chainSubjectRef(input, contactId), {
+      source: input.source,
+      contactId,
+    });
+  } else {
+    logger.info(
+      { organizationId, contactId },
+      '[whatsapp-consent] Opt-in já estava ativo — customFields atualizado sem novo evento na cadeia.',
+    );
+  }
+
+  logger.info(
+    {
+      organizationId,
+      contactId,
+      hasLeadId: Boolean(input.leadId),
+      hasPhone: Boolean(input.phoneE164),
+    },
+    '[whatsapp-consent] Opt-in de WhatsApp registrado para o titular.',
+  );
+  return { recorded: true, contactId };
+}
+
+/**
+ * Revoga o opt-in (art. 8º §5º / art. 18, IX). Mantém `grantedAt`/`source` para prova — só marca
+ * `revokedAt`. Usado pelo caminho de opt-out (STOP/SAIR em `whatsappMessage.service.ts`) e pela
+ * rota `/consent` com action=revoked. Devolve `recorded:false` quando não há consentimento ativo
+ * (nada a revogar — não é erro).
+ */
+export async function revokeWhatsAppOptIn(
+  organizationId: string,
+  subject: WhatsAppConsentSubject,
+): Promise<WhatsAppConsentResult> {
+  const contactId = await resolveContactId(organizationId, subject);
+  if (!contactId) {
+    return { recorded: false, contactId: null, reason: 'contact_not_found' };
+  }
+
+  const { prisma } = await import('../../../lib/prisma.js');
+  const contact = await prisma.contact.findFirst({
+    where: { id: contactId, organizationId },
+    select: { customFields: true },
+  });
+  if (!contact) {
+    return { recorded: false, contactId: null, reason: 'contact_not_found' };
+  }
+
+  if (!isWhatsAppOptInActive(contact.customFields)) {
+    return { recorded: false, contactId, reason: 'not_found' };
+  }
+
+  const existing = (contact.customFields as Record<string, unknown> | null) ?? {};
+  const previous = readOptIn(contact.customFields) ?? {};
+  await prisma.contact.update({
+    where: { id: contactId },
+    data: {
+      customFields: {
+        ...existing,
+        [CUSTOM_FIELDS_KEY]: {
+          // Campos tipados (não spread do StoredOptIn cru, que é `unknown`) — InputJsonValue
+          // do Prisma exige valores JSON concretos.
+          grantedAt: typeof previous.grantedAt === 'string' ? previous.grantedAt : null,
+          source: typeof previous.source === 'string' ? previous.source : null,
+          termsVersion:
+            typeof previous.termsVersion === 'string'
+              ? previous.termsVersion
+              : WHATSAPP_OPT_IN_TERMS_VERSION,
+          grantedByUserId:
+            typeof previous.grantedByUserId === 'string' ? previous.grantedByUserId : null,
+          revokedAt: new Date().toISOString(),
+        },
+      },
+    },
+  });
+
+  await appendConsentAudit('revoke', organizationId, chainSubjectRef(subject, contactId), {
+    contactId,
+  });
+
+  logger.info(
+    { organizationId, contactId, hasLeadId: Boolean(subject.leadId) },
+    '[whatsapp-consent] Opt-in de WhatsApp revogado para o titular.',
+  );
+  return { recorded: true, contactId };
+}

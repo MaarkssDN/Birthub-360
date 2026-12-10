@@ -59,10 +59,7 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
     const el = mainRef.current;
     if (!el) return;
     if (typeof window === 'undefined') return;
-    window.sessionStorage.setItem(
-      `@birthhub:scroll:${pathname}`,
-      String(Math.round(el.scrollTop)),
-    );
+    window.sessionStorage.setItem(`@birthhub:scroll:${pathname}`, String(Math.round(el.scrollTop)));
   };
   const handleMainScroll = () => {
     userScrolledRef.current = true;

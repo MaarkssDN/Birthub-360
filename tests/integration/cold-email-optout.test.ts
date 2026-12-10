@@ -205,7 +205,11 @@ describe('cold-email.service.ts x opt-out unificado (Postgres real)', () => {
 
     const row = await asOrg(ORG_ID, () =>
       prisma.emailMessage.findFirst({
-        where: { organizationId: ORG_ID, toEmail: 'persist@empresa-cliente.com.br' },
+        // toEmail/subject/body são cifrados em repouso (ONDA-022): busca pela chave estável.
+        where: {
+          organizationId: ORG_ID,
+          providerMessageId: 'cold-email:campaign-persist-1:persist@empresa-cliente.com.br',
+        },
       }),
     );
     expect(row).toMatchObject({

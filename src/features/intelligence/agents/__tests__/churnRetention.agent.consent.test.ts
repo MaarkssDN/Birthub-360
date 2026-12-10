@@ -26,12 +26,21 @@ describe('ChurnRetentionAgent.run — trava de consentimento LGPD (BaseAgent)', 
     const getModelSpy = vi.spyOn(gateway, 'getAiModel');
     const agent = new ChurnRetentionAgent();
 
-    const result = await requestContext.run({ tenantId: 'org-sem-consentimento' }, () =>
-      agent.run('Resultado de churn já calculado para a conta X.'),
-    );
+    const error = await requestContext
+      .run({ tenantId: 'org-sem-consentimento' }, () =>
+        agent.run('Resultado de churn já calculado para a conta X.'),
+      )
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
 
-    expect(result.error).toContain('org-sem-consentimento');
-    expect(new PiiConsentRequiredError('org-sem-consentimento').message).toBe(result.error);
+    // Recusa por falta de base legal propaga (403) em vez de virar 200 com { error }.
+    expect(error).toBeInstanceOf(PiiConsentRequiredError);
+    expect((error as PiiConsentRequiredError).statusCode).toBe(403);
+    expect((error as Error).message).toBe(
+      new PiiConsentRequiredError('org-sem-consentimento').message,
+    );
     expect(getModelSpy).not.toHaveBeenCalled();
   }, 15_000);
 
@@ -40,9 +49,11 @@ describe('ChurnRetentionAgent.run — trava de consentimento LGPD (BaseAgent)', 
     const recordSpy = vi.spyOn(agentMemoryStore, 'recordAgentFailure').mockResolvedValue(undefined);
     const agent = new ChurnRetentionAgent();
 
-    await requestContext.run({ tenantId: 'org-sem-consentimento' }, () =>
-      agent.run('Resultado de churn já calculado para a conta X.', 'session-churn-consent-audit'),
-    );
+    await expect(
+      requestContext.run({ tenantId: 'org-sem-consentimento' }, () =>
+        agent.run('Resultado de churn já calculado para a conta X.', 'session-churn-consent-audit'),
+      ),
+    ).rejects.toBeInstanceOf(PiiConsentRequiredError);
 
     expect(recordSpy).toHaveBeenCalledWith({
       sessionId: 'session-churn-consent-audit',

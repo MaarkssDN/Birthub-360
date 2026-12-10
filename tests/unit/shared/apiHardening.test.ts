@@ -58,11 +58,27 @@ describe('API Hardening & Defensive Middlewares (Fase 2.3)', () => {
 
   describe('sanitizeRequest', () => {
     it('strips dangerous __proto__ and prototype keys', () => {
-      const payload = JSON.parse('{"name":"test","__proto__":{"polluted":"yes"},"nested":{"constructor":"hack"}}');
+      const payload = JSON.parse(
+        '{"name":"test","__proto__":{"polluted":"yes"},"nested":{"constructor":"hack"}}',
+      );
       const clean = sanitizeValue(payload);
 
       expect(clean).toEqual({ name: 'test', nested: {} });
       expect((Object.prototype as any).polluted).toBeUndefined();
+    });
+
+    it('materializa chaves normais como propriedades próprias e preserva arrays/aninhados', () => {
+      const clean = sanitizeValue({ a: 1, list: [{ b: 'x\0y' }], nested: { c: null } });
+      expect(clean).toEqual({ a: 1, list: [{ b: 'xy' }], nested: { c: null } });
+    });
+
+    it('drops forbidden keys at any depth (incl. arrays) without touching Object.prototype', () => {
+      const clean = sanitizeValue(
+        JSON.parse('{"list":[{"__proto__":{"x":1},"prototype":2,"ok":true}]}'),
+      ) as any;
+      expect(clean).toEqual({ list: [{ ok: true }] });
+      expect(Object.getPrototypeOf(clean.list[0])).toBe(Object.prototype);
+      expect(({} as any).x).toBeUndefined();
     });
 
     it('strips null-byte characters from string inputs', () => {
@@ -73,8 +89,8 @@ describe('API Hardening & Defensive Middlewares (Fase 2.3)', () => {
 
     it('sanitizes req.body, req.query and req.params in middleware', () => {
       const req: any = {
-        body: { title: 'Valid\0Title', __proto__: { admin: true } },
-        query: { search: 'query\0attack' },
+        body: { title: 'ValidTitle', __proto__: { admin: true } },
+        query: { search: 'queryattack' },
         params: { id: 'clean-id' },
       };
       const res: any = {};
@@ -86,6 +102,61 @@ describe('API Hardening & Defensive Middlewares (Fase 2.3)', () => {
       expect(req.query.search).toBe('queryattack');
       expect(req.params.id).toBe('clean-id');
     });
+
+    it.each([
+      ['NUL em valor do body', { body: { a: 'x\0y' }, query: {}, url: '/api/x' }],
+      ['NUL em chave do body', { body: JSON.parse('{"a\\u0000b":1}'), query: {}, url: '/api/x' }],
+      ['surrogate solto em valor', { body: { a: ['ok', '\ud800'] }, query: {}, url: '/api/x' }],
+      [
+        'surrogate solto em chave aninhada',
+        { body: { n: { ['\udc00k']: 1 } }, query: {}, url: '/api/x' },
+      ],
+      ['NUL na query', { body: {}, query: { action: '\0' }, url: '/api/x?action=%00' }],
+      ['%00 no path param', { body: {}, query: {}, url: '/api/leads/%00' }],
+    ])('rejeita com 400: %s', (_name, input) => {
+      const req: any = { ...input, originalUrl: input.url, params: {} };
+      const next = vi.fn();
+      sanitizeRequest(req, {} as any, next);
+      const err = next.mock.calls[0]?.[0];
+      expect(err?.statusCode).toBe(400);
+    });
+
+    it('aceita texto válido (acentos, emoji = par surrogate válido, %20) e profundidade razoável', () => {
+      const req: any = {
+        body: { nome: 'João 😀', lista: [{ a: 'ç' }] },
+        query: { q: 'a b' },
+        params: {},
+        originalUrl: '/api/leads/abc%20def?q=a%20b',
+      };
+      const next = vi.fn();
+      sanitizeRequest(req, {} as any, next);
+      expect(next).toHaveBeenCalledWith();
+    });
+
+    it('limita profundidade (aninhamento hostil → 400, sem estouro de pilha)', () => {
+      let deep: any = {};
+      const root = deep;
+      for (let i = 0; i < 500; i += 1) deep = deep.n = {};
+      const req: any = { body: root, query: {}, params: {}, originalUrl: '/api/x' };
+      const next = vi.fn();
+      sanitizeRequest(req, {} as any, next);
+      expect(next.mock.calls[0]?.[0]?.statusCode).toBe(400);
+    });
+
+    it('defaults req.body to {} when undefined (Express 5)', () => {
+      const req: any = { body: undefined, query: {}, params: {} };
+      sanitizeRequest(req, {} as any, vi.fn());
+      expect(req.body).toEqual({});
+    });
+
+    it('sanitiza req.query in-place removendo chaves proibidas', () => {
+      const query = JSON.parse('{"q":"ab","__proto__":{"p":1},"constructor":"x"}');
+      const req: any = { body: {}, query, params: {} };
+      sanitizeRequest(req, {} as any, vi.fn());
+      expect(req.query).toBe(query);
+      expect(Object.keys(req.query)).toEqual(['q']);
+      expect(req.query.q).toBe('ab');
+    });
   });
 
   describe('TenantRateLimiter', () => {
@@ -96,7 +167,9 @@ describe('API Hardening & Defensive Middlewares (Fase 2.3)', () => {
       const req: any = { ip: '127.0.0.1', path: '/api/resource' };
       const headers: Record<string, any> = {};
       const res: any = {
-        setHeader: (k: string, v: any) => { headers[k] = v; },
+        setHeader: (k: string, v: any) => {
+          headers[k] = v;
+        },
         status: vi.fn().mockReturnThis(),
         json: vi.fn(),
       };
@@ -118,7 +191,7 @@ describe('API Hardening & Defensive Middlewares (Fase 2.3)', () => {
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({
           error: expect.objectContaining({ code: 'RATE_LIMIT_EXCEEDED' }),
-        })
+        }),
       );
     });
   });

@@ -2,7 +2,8 @@ export type AIProvider = 'ollama' | 'groq' | 'gemini';
 
 export interface AIConfig {
   provider: AIProvider;
-  ollamaUrl: string;
+  /** @deprecated Legacy compatibility field. The server ignores request-provided destinations. */
+  ollamaUrl?: string;
   ollamaModel: string;
   groqApiKey: string;
   groqModel: string;

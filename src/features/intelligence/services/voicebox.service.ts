@@ -1,4 +1,5 @@
 import { fetchWithTimeout } from '../../../lib/http.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 
 // AUDITORIA (27/08/2026): infraestrutura pronta, sem consumidor ativo hoje.
 //
@@ -28,8 +29,9 @@ const VOICEBOX_PROFILE_ID = process.env.VOICEBOX_PROFILE_ID;
 
 export async function synthesizeSpeech(text: string, language = 'pt'): Promise<Buffer> {
   if (!VOICEBOX_PROFILE_ID) {
-    throw new Error(
+    throw new AppError(
       'VOICEBOX_PROFILE_ID não configurado — crie um voice profile no Voicebox (http://127.0.0.1:17493) e defina a env var.',
+      409,
     );
   }
 
@@ -56,7 +58,7 @@ export async function synthesizeSpeech(text: string, language = 'pt'): Promise<B
 
   if (!response.ok) {
     const detail = await response.text().catch(() => response.statusText);
-    throw new Error(`Voicebox retornou ${response.status}: ${detail}`);
+    throw new AppError(`Voicebox retornou ${response.status}: ${detail}`, 502);
   }
 
   const arrayBuffer = await response.arrayBuffer();

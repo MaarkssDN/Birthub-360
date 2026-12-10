@@ -22,5 +22,5 @@ Registrado pelo Agente 00 com decisão direta do usuário (produto). Fecha as re
 
 ## D4 — LEAD_CAPTURE_EMAIL
 
-- **Estado**: documentado em `.env.example:282` (`LEAD_CAPTURE_EMAIL=marcelinmark@gmail.com`) e referenciado no OpenAPI. A rota `/api/public/lead-capture` responde 503 honesto sem a variável.
+- **Estado**: documentado em `.env.example:282` (`LEAD_CAPTURE_EMAIL=marcelo@birthub360.online`) e referenciado no OpenAPI. A rota `/api/public/lead-capture` responde 503 honesto sem a variável.
 - **Pendente**: confirmação de que a variável está configurada no ambiente de deploy real + lead de teste ponta a ponta — dono Agente 10/00 no checklist de deploy.

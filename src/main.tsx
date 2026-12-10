@@ -3,11 +3,19 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.js';
-import { initSentry } from './lib/monitoring/sentry.js';
 import { initPostHogClient } from './lib/analytics/posthog-client.js';
+import { initSentry } from './lib/monitoring/sentry.js';
+import { mobileTokenStorage } from './mobile/security/storage.js';
 
 initSentry(false);
 initPostHogClient();
+
+// PEND-186 (Agente 88): remove no bootstrap qualquer credencial legada em texto claro
+// deixada no localStorage por builds antigos do app ('token', 'jwt', 'authToken', ...).
+// Hoje nada escreve essas chaves (auth = cookie better-auth), mas uma chave residual
+// de sessão anterior continuaria legível pelo WebView sem este purge.
+mobileTokenStorage.scrubInsecureLocalStorage();
+
 import './styles/globals.css';
 import './styles/official-identity.css';
 import './styles/aurora-glass.css';

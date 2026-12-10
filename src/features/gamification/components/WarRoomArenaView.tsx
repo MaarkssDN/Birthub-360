@@ -336,7 +336,9 @@ export function WarRoomArenaView() {
                   1v1 Express
                 </Badge>
               </div>
-              <h3 className="font-display font-bold text-lg text-title-default mt-3">Duelo de Objeções</h3>
+              <h3 className="font-display font-bold text-lg text-title-default mt-3">
+                Duelo de Objeções
+              </h3>
               <p className="text-xs text-ink-2 mt-1 leading-relaxed">
                 Rounds cronometrados de 45 segundos contra cenários de objeção de treino.
               </p>
@@ -358,7 +360,9 @@ export function WarRoomArenaView() {
                   <Users className="h-6 w-6" />
                 </span>
               </div>
-              <h3 className="font-display font-bold text-lg text-title-default mt-3">Desafio de Equipe</h3>
+              <h3 className="font-display font-bold text-lg text-title-default mt-3">
+                Desafio de Equipe
+              </h3>
               <p className="text-xs text-ink-2 mt-1 leading-relaxed">
                 Modo multiplayer planejado — ainda não disponível. Hoje apenas o duelo 1v1 está
                 operacional.
@@ -377,7 +381,9 @@ export function WarRoomArenaView() {
                   <Crown className="h-6 w-6" />
                 </span>
               </div>
-              <h3 className="font-display font-bold text-lg text-title-default mt-3">Torneio Sazonal</h3>
+              <h3 className="font-display font-bold text-lg text-title-default mt-3">
+                Torneio Sazonal
+              </h3>
               <p className="text-xs text-ink-2 mt-1 leading-relaxed">
                 Modo torneio planejado — ainda não disponível. Não há chaveamento nem troféu
                 persistido no perfil.

@@ -91,6 +91,15 @@ describe('POST /webhook/:connectionId', () => {
     expect(res.status).toBe(404);
   });
 
+  it('rejeita com 401 (não 500) quando a requisição chega sem corpo nem Content-Type', async () => {
+    prismaMock.stripeConnection.findUnique.mockResolvedValue(CONNECTION);
+    const app = await buildApp();
+
+    const res = await request(app).post('/webhook/conn-1');
+
+    expect(res.status).toBe(401);
+  });
+
   it('rejeita com 401 quando a assinatura não bate com o segredo salvo da conexão', async () => {
     prismaMock.stripeConnection.findUnique.mockResolvedValue(CONNECTION);
     const app = await buildApp();

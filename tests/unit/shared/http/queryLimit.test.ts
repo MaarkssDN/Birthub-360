@@ -35,3 +35,19 @@ describe('clampQueryLimit', () => {
     expect(clampQueryLimit(String(MAX_QUERY_LIMIT))).toBe(MAX_QUERY_LIMIT);
   });
 });
+
+import { clampQueryPage } from '../../../../src/shared/http/queryLimit';
+
+describe('clampQueryPage — paginação negativa/inválida não chega ao Prisma (skip negativo = 500)', () => {
+  it.each([
+    ['-656', 1],
+    ['0', 1],
+    ['abc', 1],
+    [undefined, 1],
+    [['2', '3'], 1],
+    ['3', 3],
+    ['99999999999', 100000],
+  ])('%j → %i', (raw, expected) => {
+    expect(clampQueryPage(raw)).toBe(expected);
+  });
+});

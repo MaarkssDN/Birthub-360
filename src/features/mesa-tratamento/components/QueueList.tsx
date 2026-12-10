@@ -20,7 +20,9 @@ export function QueueList({ queue }: QueueListProps) {
   return (
     <Card padding="sm" className="sticky top-4">
       <CardHeader>
-        <CardTitle className="text-sm text-title-default">Fila sequencial ({queue.length})</CardTitle>
+        <CardTitle className="text-sm text-title-default">
+          Fila sequencial ({queue.length})
+        </CardTitle>
       </CardHeader>
       <div className="flex flex-col gap-2 max-h-[70vh] overflow-y-auto pr-1">
         {queue.length === 0 && (

@@ -27,13 +27,27 @@ afterEach(() => {
 });
 
 describe('PrismaContactRepository — validação de tenant de companyId (DEBT-0018)', () => {
-  it('create: rejeita companyId de outra organização com 404 e não grava', async () => {
+  it('create: rejeita companyId de outra organização com 400 e não grava', async () => {
     prismaMock.company.findFirst.mockResolvedValue(null);
     const repo = new PrismaContactRepository();
 
     await expect(
       repo.create('org-1', { name: 'Fulano', companyId: 'company-de-outra-org' } as never),
-    ).rejects.toMatchObject({ statusCode: 404 });
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(prismaMock.contact.create).not.toHaveBeenCalled();
+  });
+
+  it('create: companyId vazio ("") é consultado e rejeitado com 400 — antes violava a FK (500)', async () => {
+    prismaMock.company.findFirst.mockResolvedValue(null);
+    const repo = new PrismaContactRepository();
+
+    await expect(
+      repo.create('org-1', { name: 'Fulano', companyId: '' } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
+      where: { id: '', organizationId: 'org-1' },
+      select: { id: true },
+    });
     expect(prismaMock.contact.create).not.toHaveBeenCalled();
   });
 
@@ -51,14 +65,14 @@ describe('PrismaContactRepository — validação de tenant de companyId (DEBT-0
     expect(prismaMock.contact.create).toHaveBeenCalled();
   });
 
-  it('update: rejeita troca para companyId de outra organização', async () => {
+  it('update: rejeita troca para companyId de outra organização (400, referência inválida no body)', async () => {
     prismaMock.contact.findFirst.mockResolvedValue({ id: 'ct1', organizationId: 'org-1' });
     prismaMock.company.findFirst.mockResolvedValue(null);
     const repo = new PrismaContactRepository();
 
     await expect(
       repo.update('org-1', 'ct1', { companyId: 'company-alheia' } as never),
-    ).rejects.toMatchObject({ statusCode: 404 });
+    ).rejects.toMatchObject({ statusCode: 400 });
     expect(prismaMock.contact.update).not.toHaveBeenCalled();
   });
 

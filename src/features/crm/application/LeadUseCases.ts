@@ -6,6 +6,10 @@ import { logger } from '../../../lib/logger.js';
 import type { LeadStatus } from '../../../lib/zod.js';
 import { leadSchema } from '../../../lib/zod.js';
 import { BaseUseCases } from '../../../shared/application/BaseUseCases.js';
+import {
+  ENRICHMENT_SYNC_BUDGET_MS,
+  raceWithTimeout,
+} from '../../../shared/application/raceWithTimeout.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { enrichCompany } from '../../prospecting/services/enrichment.service.js';
 import type { Lead, LeadRepository } from '../domain/Lead.js';
@@ -320,37 +324,45 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     if (!lead.companyId)
       throw new AppError('Lead sem empresa vinculada — não é possível enriquecer', 400);
 
-    const company = lead.company as LeadCompanyRelation | undefined;
-    const result = await enrichCompany(organizationId, lead.companyId, {
-      cnpj: company?.cnpj || undefined,
-      segmentKeywords: company?.segment ? [company.segment] : undefined,
-      fleetSizeHint: company?.size || undefined,
-    });
-
-    // Note: Timeline events should ideally be emitted as domain events.
-    // We simulate the previous behavior by extending the repository update to accept timeline inputs if supported,
-    // or for now, we just update the core attributes. The timeline update is managed by the Infrastructure repository method if we added it,
-    // but since we want to remove Prisma from Application, we update via repository.
-    await this.repository.update?.(organizationId, id, {
-      score: result.fit.score,
-      temperature: result.fit.temperature,
-      // Assuming the repository handles timelines or we emit an event.
-    });
-
-    try {
-      const { sseService } = await import('../../notifications/sse.service.js');
-      sseService.notifyCompanyEnriched(organizationId, lead.companyId, {
-        fit: result.fit,
-        message: `Lead "${lead.title || company?.tradeName || id}" enriquecido individualmente!`,
+    const companyId = lead.companyId;
+    const run = async () => {
+      const company = lead.company as LeadCompanyRelation | undefined;
+      const result = await enrichCompany(organizationId, companyId, {
+        cnpj: company?.cnpj || undefined,
+        segmentKeywords: company?.segment ? [company.segment] : undefined,
+        fleetSizeHint: company?.size || undefined,
       });
-    } catch {
-      // SSE é best-effort
-    }
 
-    // Since we removed prisma import, we rely on the repository to fetch the updated lead.
-    const finalLead = await this.repository.findById?.(organizationId, id);
+      // Note: Timeline events should ideally be emitted as domain events.
+      // We simulate the previous behavior by extending the repository update to accept timeline inputs if supported,
+      // or for now, we just update the core attributes. The timeline update is managed by the Infrastructure repository method if we added it,
+      // but since we want to remove Prisma from Application, we update via repository.
+      await this.repository.update?.(organizationId, id, {
+        score: result.fit.score,
+        temperature: result.fit.temperature,
+        // Assuming the repository handles timelines or we emit an event.
+      });
 
-    return { lead: finalLead, fit: result.fit, enrichment: result };
+      try {
+        const { sseService } = await import('../../notifications/sse.service.js');
+        sseService.notifyCompanyEnriched(organizationId, companyId, {
+          fit: result.fit,
+          message: `Lead "${lead.title || company?.tradeName || id}" enriquecido individualmente!`,
+        });
+      } catch {
+        // SSE é best-effort
+      }
+
+      // Since we removed prisma import, we rely on the repository to fetch the updated lead.
+      const finalLead = await this.repository.findById?.(organizationId, id);
+
+      return { lead: finalLead, fit: result.fit, enrichment: result };
+    };
+    const outcome = await raceWithTimeout(run(), ENRICHMENT_SYNC_BUDGET_MS, (error) =>
+      logger.error({ err: error, leadId: id }, 'enrichLead tardio falhou'),
+    );
+    // Provedores externos lentos: responde 202 (processando) e deixa o enriquecimento terminar.
+    return outcome.timedOut ? { pending: true as const } : outcome.value;
   }
 
   async exportLeadsCsv(organizationId: string): Promise<string> {

@@ -82,6 +82,25 @@ function sanitizeStatusCode(statusCode: unknown): number {
     : 500;
 }
 
+const PG_INPUT_DATA_SQLSTATES = ['22021', '22P05', '22P02', '22008'] as const;
+
+/** Erro do Prisma cujo SQLSTATE de origem é uma rejeição de dado de entrada (ver uso no handler). */
+function isPostgresInputDataError(err: unknown): boolean {
+  if (
+    !(
+      err instanceof Prisma.PrismaClientKnownRequestError ||
+      err instanceof Prisma.PrismaClientUnknownRequestError
+    )
+  ) {
+    return false;
+  }
+  const meta = (err as { meta?: { code?: unknown } }).meta;
+  const sqlstate = typeof meta?.code === 'string' ? meta.code : undefined;
+  if (sqlstate && (PG_INPUT_DATA_SQLSTATES as readonly string[]).includes(sqlstate)) return true;
+  const message = err.message ?? '';
+  return PG_INPUT_DATA_SQLSTATES.some((code) => message.includes(code));
+}
+
 function isRestrictedEnvironment(): boolean {
   const nodeEnv = (process.env.NODE_ENV || env.NODE_ENV || '').toLowerCase();
   const appEnv = (process.env.APP_ENV || '').toLowerCase();
@@ -243,6 +262,14 @@ export const errorHandler = (
     sendError(req, res, status, clientSafeMessage(err, status), {
       details: clientSafeDetails(err, status),
     });
+    return;
+  }
+
+  // Rede de segurança: o Postgres recusou o DADO (NUL 22021, escape Unicode inválido 22P05,
+  // sintaxe de entrada inválida 22P02, data/hora fora do intervalo 22008) — erro do pedido, não do servidor. A mensagem do banco NÃO
+  // é devolvida (pode citar tabela/coluna/valor).
+  if (isPostgresInputDataError(err)) {
+    sendError(req, res, 400, 'Dados inválidos na requisição.', { code: 'VALIDATION_ERROR' });
     return;
   }
 

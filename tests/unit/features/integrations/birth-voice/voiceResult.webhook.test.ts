@@ -144,6 +144,22 @@ describe('POST /api/webhooks/voice-result', () => {
     expect(leadFindFirst).not.toHaveBeenCalled();
   });
 
+  it('responde 401 (e não 503) sem o header de segredo mesmo com o segredo não configurado', async () => {
+    mockEnv.BIRTHHUB360_WEBHOOK_SECRET = undefined;
+
+    const res = await request(buildApp()).post('/api/webhooks/voice-result').send(blandPayload());
+
+    expect(res.status).toBe(401);
+    expect(leadFindFirst).not.toHaveBeenCalled();
+  });
+
+  it('responde 401 para POST sem corpo e sem header de segredo', async () => {
+    const res = await request(buildApp()).post('/api/webhooks/voice-result');
+
+    expect(res.status).toBe(401);
+    expect(leadFindFirst).not.toHaveBeenCalled();
+  });
+
   it('responde 401 com segredo errado, sem tocar o banco', async () => {
     const res = await request(buildApp())
       .post('/api/webhooks/voice-result')
@@ -349,6 +365,8 @@ describe('POST /api/webhooks/voice-result', () => {
         'org-1',
         '+5511988776655',
         expect.stringContaining('não conseguimos falar'),
+        undefined,
+        { leadId: 'lead-1', requireOptInConsent: true },
       );
     });
 
@@ -362,6 +380,8 @@ describe('POST /api/webhooks/voice-result', () => {
         'org-1',
         '+5511988776655',
         expect.stringContaining('Obrigado por conversar'),
+        undefined,
+        { leadId: 'lead-1', requireOptInConsent: true },
       );
     });
 
