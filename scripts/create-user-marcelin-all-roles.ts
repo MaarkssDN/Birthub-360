@@ -5,10 +5,13 @@ import 'dotenv/config';
 import { JOB_ROLE_CATALOG, type JobRoleCode } from '../src/config/job-role-catalog.js';
 
 const { Pool } = pg;
-const databaseUrl = process.env.DATABASE_URL || 'postgresql://postgres@localhost:5434/prospectordb';
+const databaseUrl = process.env.DATABASE_URL;
 
 async function main() {
-  console.log('Connecting to database:', databaseUrl);
+  if (!databaseUrl) {
+    throw new Error('DATABASE_URL is not set.');
+  }
+
   const pool = new Pool({ connectionString: databaseUrl });
   const client = await pool.connect();
 
@@ -18,12 +21,17 @@ async function main() {
 
     const email = 'marcelo@birthub360.online';
     const name = 'Marcelin Mark';
-    const rawPassword = process.env.ADMIN_INITIAL_PASSWORD || 'Admin@360';
+    const rawPassword = process.env.ADMIN_INITIAL_PASSWORD;
+    if (!rawPassword) {
+      throw new Error('ADMIN_INITIAL_PASSWORD is not set.');
+    }
     const passwordHash = await hashPassword(rawPassword);
 
     // 1. Garantir Organizacao
     let orgId: string;
-    const orgRes = await client.query('SELECT id FROM "Organization" WHERE name = $1 LIMIT 1', ['Birth Hub 360']);
+    const orgRes = await client.query('SELECT id FROM "Organization" WHERE name = $1 LIMIT 1', [
+      'Birth Hub 360',
+    ]);
     if (orgRes.rows.length > 0) {
       orgId = orgRes.rows[0].id;
     } else {
@@ -39,20 +47,35 @@ async function main() {
     console.log('Semeando cargos canônicos...');
     const jobRoleMap = new Map<string, string>();
     for (const catalogRole of JOB_ROLE_CATALOG) {
-      const existingJr = await client.query('SELECT id FROM "JobRole" WHERE code = $1', [catalogRole.code]);
+      const existingJr = await client.query('SELECT id FROM "JobRole" WHERE code = $1', [
+        catalogRole.code,
+      ]);
       let jrId: string;
       if (existingJr.rows.length > 0) {
         jrId = existingJr.rows[0].id;
         await client.query(
           'UPDATE "JobRole" SET name = $1, description = $2, department = $3, level = $4, "isActive" = TRUE, "updatedAt" = NOW() WHERE id = $5',
-          [catalogRole.name, catalogRole.description, catalogRole.department, catalogRole.level, jrId]
+          [
+            catalogRole.name,
+            catalogRole.description,
+            catalogRole.department,
+            catalogRole.level,
+            jrId,
+          ],
         );
       } else {
         jrId = randomUUID();
         await client.query(
           `INSERT INTO "JobRole" (id, code, name, description, department, level, "isSystem", "isActive", "createdAt", "updatedAt")
            VALUES ($1, $2, $3, $4, $5, $6, TRUE, TRUE, NOW(), NOW())`,
-          [jrId, catalogRole.code, catalogRole.name, catalogRole.description, catalogRole.department, catalogRole.level]
+          [
+            jrId,
+            catalogRole.code,
+            catalogRole.name,
+            catalogRole.description,
+            catalogRole.department,
+            catalogRole.level,
+          ],
         );
       }
       jobRoleMap.set(catalogRole.code, jrId);
@@ -68,7 +91,7 @@ async function main() {
         `UPDATE "user"
          SET name = $1, role = 'ADMIN', "organizationId" = $2, "emailVerified" = TRUE, "mustChangePassword" = FALSE, "updatedAt" = NOW()
          WHERE id = $3`,
-        [name, orgId, userId]
+        [name, orgId, userId],
       );
       console.log(`[OK] Usuário atualizado: ${email} (ID: ${userId})`);
     } else {
@@ -76,7 +99,7 @@ async function main() {
       await client.query(
         `INSERT INTO "user" (id, name, email, "emailVerified", role, "organizationId", "mustChangePassword", "createdAt", "updatedAt")
          VALUES ($1, $2, $3, TRUE, 'ADMIN', $4, FALSE, NOW(), NOW())`,
-        [userId, name, email, orgId]
+        [userId, name, email, orgId],
       );
       console.log(`[OK] Usuário criado: ${email} (ID: ${userId})`);
     }
@@ -84,21 +107,21 @@ async function main() {
     // 4. Configurar conta de autenticação (Better Auth)
     const accountRes = await client.query(
       'SELECT id FROM "account" WHERE "userId" = $1 AND "providerId" = $2',
-      [userId, 'credential']
+      [userId, 'credential'],
     );
 
     if (accountRes.rows.length === 0) {
       await client.query(
         `INSERT INTO "account" (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt")
          VALUES ($1, $2, 'credential', $3, $4, NOW(), NOW())`,
-        [randomUUID(), userId, userId, passwordHash]
+        [randomUUID(), userId, userId, passwordHash],
       );
       console.log('[OK] Credencial de acesso (Better Auth) criada.');
     } else {
-      await client.query(
-        'UPDATE "account" SET password = $1, "updatedAt" = NOW() WHERE id = $2',
-        [passwordHash, accountRes.rows[0].id]
-      );
+      await client.query('UPDATE "account" SET password = $1, "updatedAt" = NOW() WHERE id = $2', [
+        passwordHash,
+        accountRes.rows[0].id,
+      ]);
       console.log('[OK] Senha de acesso atualizada.');
     }
 
@@ -110,35 +133,37 @@ async function main() {
       const isPrimary = code === 'DIRETOR_COMERCIAL';
       const existingUjr = await client.query(
         'SELECT id FROM "UserJobRole" WHERE "userId" = $1 AND "jobRoleId" = $2',
-        [userId, jrId]
+        [userId, jrId],
       );
 
       if (existingUjr.rows.length > 0) {
         await client.query(
           'UPDATE "UserJobRole" SET "isPrimary" = $1, "isActive" = TRUE, "organizationId" = $2 WHERE id = $3',
-          [isPrimary, orgId, existingUjr.rows[0].id]
+          [isPrimary, orgId, existingUjr.rows[0].id],
         );
       } else {
         await client.query(
           `INSERT INTO "UserJobRole" (id, "organizationId", "userId", "jobRoleId", "isPrimary", "isActive", "assignedAt")
            VALUES ($1, $2, $3, $4, $5, TRUE, NOW())`,
-          [randomUUID(), orgId, userId, jrId, isPrimary]
+          [randomUUID(), orgId, userId, jrId, isPrimary],
         );
       }
-      console.log(`  - Cargo atribuído: ${code} ${isPrimary ? '(Cargo Principal - CEO / Diretor)' : ''}`);
+      console.log(
+        `  - Cargo atribuído: ${code} ${isPrimary ? '(Cargo Principal - CEO / Diretor)' : ''}`,
+      );
     }
 
     // 6. Conceder permissão de módulos
     const moduleKey = 'social-selling';
     const existingGrant = await client.query(
       'SELECT id FROM "ModuleAccessGrant" WHERE "userId" = $1 AND "moduleKey" = $2',
-      [userId, moduleKey]
+      [userId, moduleKey],
     );
     if (existingGrant.rows.length === 0) {
       await client.query(
         `INSERT INTO "ModuleAccessGrant" (id, "organizationId", "userId", "moduleKey", "grantedByUserId", "createdAt")
          VALUES ($1, $2, $3, $4, $5, NOW())`,
-        [randomUUID(), orgId, userId, moduleKey, userId]
+        [randomUUID(), orgId, userId, moduleKey, userId],
       );
     }
     console.log(`[OK] Módulo concedido: ${moduleKey}`);
@@ -150,7 +175,7 @@ async function main() {
     console.log('\n======================================================');
     console.log('USUÁRIO MASTER CRIADO COM SUCESSO:');
     console.log(`E-mail:   ${email}`);
-    console.log(`Senha:    ${rawPassword}`);
+    console.log('Senha:    a definida em ADMIN_INITIAL_PASSWORD (não é impressa)');
     console.log(`Papel:    ADMIN (Dono da Plataforma)`);
     console.log(`Cargo:    DIRETOR_COMERCIAL (CEO/Executivo - Principal)`);
     console.log(`Cargos:   Todos os 12 cargos da plataforma vinculados e ativos`);
