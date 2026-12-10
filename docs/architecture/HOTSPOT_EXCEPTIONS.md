@@ -86,7 +86,7 @@ propósito por estar fora de "## Exceções ativas"):
   o gate de arquitetura passou a rodar de fato no #567 (antes era barrado pelo Trivy) e acusou o
   tamanho pré-existente. Modularizar é refatoração visual ampla, fora do escopo do #567.
 - **Registrado em:** 2026-12-09
-- **Reavaliar até:** 2027-03-31 (3182 linhas: modularização maior, prazo estendido pelo Marcelo em 2026-12-10)
+- **Reavaliar até:** 2027-01-31
 
 ### `src/features/landing/pages/Landing360Impeccable.tsx`
 
