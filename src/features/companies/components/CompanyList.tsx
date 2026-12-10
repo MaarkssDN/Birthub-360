@@ -16,10 +16,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { ContextualTip } from '../../../components/ui/ContextualTip.js';
 import { EmptyState } from '../../../components/ui/EmptyState.js';
+import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { Pagination } from '../../../components/ui/Pagination.js';
 import { type TechToolInfo, TechToolLogo } from '../../../components/ui/TechToolLogo.js';
 import { ToolTechPopover } from '../../../components/ui/ToolTechPopover.js';
@@ -28,6 +28,10 @@ import { useCompanies } from '../../../hooks/useDatabase.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
 import { formatCnpj } from '../../../lib/cnpj.js';
 import { companiesDB } from '../../../lib/db.js';
+import {
+  ENRICHMENT_PROCESSING_MESSAGE,
+  isEnrichmentProcessing,
+} from '../../../lib/enrichmentResponse.js';
 import type { PaletteIntent } from '../../../lib/paletteIntent.js';
 import { toast } from '../../../lib/toast.js';
 import type { Company } from '../../../types/index.js';
@@ -115,9 +119,13 @@ export function CompanyList() {
   const handleEnrich = async (id: string) => {
     setEnrichingId(id);
     try {
-      await companiesDB.enrich(id);
+      const result = await companiesDB.enrich(id);
       await refetch();
-      toast.success('Empresa enriquecida com sucesso.');
+      if (isEnrichmentProcessing(result)) {
+        toast.info(ENRICHMENT_PROCESSING_MESSAGE);
+      } else {
+        toast.success('Empresa enriquecida com sucesso.');
+      }
     } catch (error: any) {
       clientLogger.error({ err: error }, 'Error enriching company');
       toast.error(error instanceof Error ? error.message : 'Falha ao enriquecer a empresa.');

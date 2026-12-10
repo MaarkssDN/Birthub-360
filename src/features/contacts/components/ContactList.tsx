@@ -20,14 +20,18 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { EmptyState } from '../../../components/ui/EmptyState.js';
-import { LinkedinIcon as Linkedin } from '../../../components/ui/icons/LinkedinIcon.js';
 import { Input } from '../../../components/ui/Input.js';
-import { Pagination } from '../../../components/ui/Pagination.js';
+import { LinkedinIcon as Linkedin } from '../../../components/ui/icons/LinkedinIcon.js';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
+import { Pagination } from '../../../components/ui/Pagination.js';
 import { type ColumnDef, VirtualTable } from '../../../components/ui/VirtualTable.js';
 import { useContacts } from '../../../hooks/useDatabase.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
 import { contactsDB } from '../../../lib/db.js';
+import {
+  ENRICHMENT_PROCESSING_MESSAGE,
+  isEnrichmentProcessing,
+} from '../../../lib/enrichmentResponse.js';
 import type { PaletteIntent } from '../../../lib/paletteIntent.js';
 import { toast } from '../../../lib/toast.js';
 import { getWhatsAppLink } from '../../../shared/utils/contact-links.js';
@@ -132,9 +136,13 @@ export function ContactList() {
     async (id: string) => {
       setEnrichingId(id);
       try {
-        await contactsDB.enrich(id);
+        const result = await contactsDB.enrich(id);
         await refetch();
-        toast.success('Contato enriquecido com sucesso.');
+        if (isEnrichmentProcessing(result)) {
+          toast.info(ENRICHMENT_PROCESSING_MESSAGE);
+        } else {
+          toast.success('Contato enriquecido com sucesso.');
+        }
       } catch (error: any) {
         clientLogger.error({ err: error }, 'Error enriching contact');
         toast.error(error instanceof Error ? error.message : 'Falha ao enriquecer o contato.');

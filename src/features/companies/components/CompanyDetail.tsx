@@ -30,6 +30,10 @@ import { useActiveRecord } from '../../../hooks/useActiveRecord.js';
 import { api } from '../../../lib/api.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
 import { formatCnpj } from '../../../lib/cnpj.js';
+import {
+  ENRICHMENT_PROCESSING_MESSAGE,
+  isEnrichmentProcessing,
+} from '../../../lib/enrichmentResponse.js';
 import { toast } from '../../../lib/toast.js';
 import type { Company } from '../../../types/index.js';
 
@@ -86,9 +90,15 @@ export function CompanyDetail({ companyId, onBack }: CompanyDetailProps) {
     try {
       // Mesma cadeia de chamadas externas do enriquecimento de lead (CNPJ, domínio/e-mail,
       // Google Places, icebreaker por IA) — precisa de mais que os 15s padrão do api client.
-      await api.post(`/api/companies/${companyId}/enrich`, undefined, { timeoutMs: 60_000 });
+      const result = await api.post(`/api/companies/${companyId}/enrich`, undefined, {
+        timeoutMs: 60_000,
+      });
       await fetchCompany();
-      toast.success('Empresa enriquecida com sucesso.');
+      if (isEnrichmentProcessing(result)) {
+        toast.info(ENRICHMENT_PROCESSING_MESSAGE);
+      } else {
+        toast.success('Empresa enriquecida com sucesso.');
+      }
     } catch (error: any) {
       clientLogger.error({ err: error }, 'Error enriching company');
       toast.error(error instanceof Error ? error.message : 'Falha ao enriquecer a empresa.');

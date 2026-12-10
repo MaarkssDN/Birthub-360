@@ -30,7 +30,7 @@ function hostForLog(rawUrl: string): string {
  * js/incomplete-url-substring-sanitization: `includes('linkedin.com/company')`
  * aceitaria `https://evil.com/?linkedin.com/company` ou `https://linkedin.com.evil.com/`).
  */
-function isSocialLink(href: string, hosts: string[], pathPrefixes: string[]): boolean {
+export function isSocialLink(href: string, hosts: string[], pathPrefixes: string[]): boolean {
   const trimmed = href.trim();
   if (!trimmed || /\s/.test(trimmed)) return false;
   let candidate = trimmed;
@@ -60,7 +60,7 @@ function isSocialLink(href: string, hosts: string[], pathPrefixes: string[]): bo
  * protegem `>`; blocos perigosos são pulados até a tag de fechamento correspondente
  * (sem fechamento, o resto é descartado — fail-closed).
  */
-function stripHtmlToText(rawHtml: string): string {
+export function stripHtmlToText(rawHtml: string): string {
   const BLOCK_TAGS = new Set(['script', 'style', 'iframe', 'svg', 'nav', 'footer']);
   const out: string[] = [];
   const n = rawHtml.length;
@@ -99,6 +99,16 @@ function stripHtmlToText(rawHtml: string): string {
       break;
     }
     out.push(rawHtml.slice(i, lt));
+    // Comentários e declarações (<!-- ... -->, <!DOCTYPE>, <?xml ?>) NÃO têm sintaxe de
+    // atributo: uma aspa solta ("it's") não pode abrir "string" e engolir o resto da página.
+    if (rawHtml[lt + 1] === '!' || rawHtml[lt + 1] === '?') {
+      const isComment = rawHtml.startsWith('<!--', lt);
+      const endMarker = isComment ? '-->' : '>';
+      const end = rawHtml.indexOf(endMarker, isComment ? lt + 4 : lt + 1);
+      out.push(' ');
+      i = end === -1 ? n : end + endMarker.length; // sem fechamento: descarta o resto (fail-closed)
+      continue;
+    }
     const name = tagNameAt(lt);
     const isClose = rawHtml[lt + 1] === '/';
     if (!isClose && BLOCK_TAGS.has(name)) {

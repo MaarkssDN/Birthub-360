@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
 import { clientLogger } from '../lib/clientLogger.js';
+import {
+  ENRICHMENT_PROCESSING_MESSAGE,
+  isEnrichmentProcessing,
+} from '../lib/enrichmentResponse.js';
 import { toast } from '../lib/toast.js';
 import type { Lead } from '../types/index.js';
 
@@ -78,9 +82,15 @@ export function useCrmBoardController(funnel: 'Lead' | 'Negocio') {
   const handleCardEnrich = useCallback(
     async (leadId: string) => {
       try {
-        await api.post(`/api/leads/${leadId}/enrich`, undefined, { timeoutMs: 60_000 });
+        const result = await api.post(`/api/leads/${leadId}/enrich`, undefined, {
+          timeoutMs: 60_000,
+        });
         await fetchLeads();
-        toast.success('Lead enriquecido com sucesso.');
+        if (isEnrichmentProcessing(result)) {
+          toast.info(ENRICHMENT_PROCESSING_MESSAGE);
+        } else {
+          toast.success('Lead enriquecido com sucesso.');
+        }
       } catch (error: any) {
         clientLogger.error({ err: error }, 'Error enriching lead');
         toast.error(error instanceof Error ? error.message : 'Falha ao enriquecer o lead.');

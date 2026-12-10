@@ -77,7 +77,7 @@ export async function listAssignableOwners(organizationId: string): Promise<Assi
   });
 }
 
-function generateTempPassword(): string {
+export function generateTempPassword(): string {
   // 12 caracteres alfanuméricos legíveis (sem 0/O/1/l pra evitar confusão ao digitar).
   const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
   // Amostragem por rejeição (CodeQL js/biased-random-numbers): `byte % 58` viesa a
