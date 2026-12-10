@@ -154,6 +154,7 @@ export function CompanyList() {
     setIsBulkProcessing(true);
     const targets = companies.filter((c) => selectedIds.has(c.id));
     let succeeded = 0;
+    let processing = 0;
     let skipped = 0;
     let failed = 0;
     try {
@@ -163,8 +164,11 @@ export function CompanyList() {
           continue;
         }
         try {
-          await companiesDB.enrich(company.id);
-          succeeded += 1;
+          const result = await companiesDB.enrich(company.id);
+          // 202 {status:'processing'}: o enriquecimento continua no servidor, os dados ainda não
+          // mudaram — não conta como "enriquecida".
+          if (isEnrichmentProcessing(result)) processing += 1;
+          else succeeded += 1;
         } catch (error: any) {
           clientLogger.error({ err: error }, `Error enriching company ${company.id}`);
           failed += 1;
@@ -172,6 +176,7 @@ export function CompanyList() {
       }
       await refetch();
       const parts = [`${succeeded} enriquecida${succeeded === 1 ? '' : 's'}`];
+      if (processing > 0) parts.push(`${processing} em andamento (atualiza em instantes)`);
       if (failed > 0) parts.push(`${failed} falhou/falharam`);
       if (skipped > 0) parts.push(`${skipped} sem CNPJ (ignorada${skipped === 1 ? '' : 's'})`);
       const message = `${parts.join(', ')}.`;
