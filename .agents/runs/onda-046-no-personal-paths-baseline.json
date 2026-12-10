@@ -1,0 +1,11 @@
+{
+  "generatedBy": "validate-no-personal-paths",
+  "files": {
+    ".agents/skills/electron-playwright/evals/one-app-instance-shared-by-four-tests/task.md": 2,
+    ".agents/skills/failure-injection-test-author/SKILL.md": 1,
+    ".agents/skills/github-actions-test-jobs/evals/windows-crash-that-ci-has-never-once-reproduced/task.md": 3,
+    ".agents/skills/golden-file-conventions/evals/volatile-baseline/task.md": 1,
+    ".agents/skills/playwright-snapshots/evals/macbook-baselines-red-on-every-ci-run/task.md": 7,
+    "docs/orchestration/handoffs-verificacao/_pendentes36.json": 2
+  }
+}

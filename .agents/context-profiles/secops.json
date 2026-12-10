@@ -1,0 +1,1 @@
+{ "id": "secops", "version": 1, "extends": "lean@1", "mode": "advisory", "loadGroups": ["security-appsec", "privacy-compliance"], "note": "Guardrails em modo advisory; nenhum bloqueio novo sem autorização humana (DEL-V3-02)." }

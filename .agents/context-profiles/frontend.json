@@ -1,0 +1,1 @@
+{ "id": "frontend", "version": 1, "extends": "lean@1", "mode": "advisory", "loadGroups": ["ui-design", "a11y", "e2e-browser", "mobile-desktop-games"], "note": "Carregue sob demanda apenas os SKILL.md dos grupos casados com a tarefa." }
