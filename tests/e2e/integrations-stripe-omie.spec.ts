@@ -81,7 +81,7 @@ test.describe('Integrações — Stripe/Omie (BILLING-008)', () => {
     expect(connectCalled).toBe(false);
   });
 
-  test('SDR não vê "Integrações" no menu, mas acesso direto por URL mostra os painéis em modo somente leitura', async ({
+  test('SDR não vê "Integrações" no menu e o acesso direto por URL mostra "Acesso restrito"', async ({
     page,
   }) => {
     const email = uniqueTestEmail('billing008-sdr');
@@ -91,22 +91,12 @@ test.describe('Integrações — Stripe/Omie (BILLING-008)', () => {
 
     await expect(page.getByRole('button', { name: /Integrações/ })).toHaveCount(0);
 
-    // Mesmo comportamento real do backend (GET /connections aberto a qualquer papel do tenant) —
-    // a rota de frontend não bloqueia o acesso direto, só o menu não oferece o atalho.
+    // A rota /app/integrations é protegida por RequireRole (ADMIN/GESTOR): o SDR que digita a URL
+    // vê o estado "Acesso restrito" e nenhum painel de conexão. (O GET /connections do backend
+    // continua aberto a qualquer papel do tenant — o bloqueio é da rota de frontend.)
     await page.goto('/app/integrations');
-    await page.getByRole('button', { name: 'Stripe' }).click();
-
-    const connectStripeButton = page.getByRole('button', { name: 'Conectar Stripe' });
-    await expect(connectStripeButton).toBeVisible();
-    await expect(connectStripeButton).toBeDisabled();
-    await expect(connectStripeButton).toHaveAttribute(
-      'title',
-      'Requer permissão de Gestor ou Administrador',
-    );
-
-    await page.getByRole('button', { name: 'Omie' }).click();
-    const connectOmieButton = page.getByRole('button', { name: 'Conectar Omie' });
-    await expect(connectOmieButton).toBeVisible();
-    await expect(connectOmieButton).toBeDisabled();
+    await expect(page.getByRole('heading', { name: 'Acesso restrito' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stripe' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Omie' })).toHaveCount(0);
   });
 });

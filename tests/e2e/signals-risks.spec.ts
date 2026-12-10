@@ -21,8 +21,8 @@ test.describe('Sinais & Riscos — hub', () => {
     await expect(
       page.getByRole('main').getByRole('heading', { name: 'Sinais & Riscos' }),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('button', { name: 'Radar de Sinais' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Riscos de Deals' })).toBeVisible();
+    await expect(page.locator('#main-content').getByRole('button', { name: 'Radar de Sinais' })).toBeVisible();
+    await expect(page.locator('#main-content').getByRole('button', { name: 'Riscos de Deals' })).toBeVisible();
 
     // Métricas de cobertura vêm do endpoint real — org sem sinais mostra 0 + a `reason` que o
     // backend devolve (dataQualityReport.service.ts retorna o código
@@ -40,7 +40,7 @@ test.describe('Sinais & Riscos — hub', () => {
   }) => {
     await page.goto('/app/signals-risks');
 
-    await page.getByRole('button', { name: 'Riscos de Deals' }).click();
+    await page.locator('#main-content').getByRole('button', { name: 'Riscos de Deals' }).click();
     // A troca de aba é navegação real (handleSelectView → navigate), não só estado local.
     await expect(page).toHaveURL(/\/app\/signals-risks\/deal-risks/);
 
