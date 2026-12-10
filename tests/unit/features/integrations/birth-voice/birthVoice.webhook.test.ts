@@ -136,7 +136,7 @@ const leadFixture = {
   id: 'lead-1',
   owner: 'Ana',
   customFields: {},
-  contact: { whatsapp: null, phone: '+5511988776655' },
+  contact: { whatsapp: null, phone: '+5511900000002' },
   company: { phones: [] },
 };
 
@@ -392,7 +392,7 @@ describe('POST /api/integrations/birth-voice/webhook', () => {
 
       expect(sendWhatsAppMessageMock).toHaveBeenCalledWith(
         'org-1',
-        '+5511988776655',
+        '+5511900000002',
         expect.stringContaining('não conseguimos falar'),
         undefined,
         { leadId: 'lead-1', requireOptInConsent: true },

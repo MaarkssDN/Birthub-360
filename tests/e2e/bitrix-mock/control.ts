@@ -80,7 +80,7 @@ export function mockBitrixLead(over: Record<string, unknown> = {}): Record<strin
     NAME: 'Marina',
     LAST_NAME: 'Rocha',
     COMPANY_TITLE: 'Transportadora Horizonte Ltda',
-    PHONE: [{ VALUE: '+5511999887766', VALUE_TYPE: 'WORK' }],
+    PHONE: [{ VALUE: '+5511900000001', VALUE_TYPE: 'WORK' }],
     EMAIL: [{ VALUE: 'marina@horizonte.example.com', VALUE_TYPE: 'WORK' }],
     STATUS_ID: 'NEW',
     SOURCE_ID: 'WEB',

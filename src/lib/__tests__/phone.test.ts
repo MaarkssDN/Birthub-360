@@ -7,7 +7,7 @@ describe('toE164BR', () => {
   });
 
   it('normaliza fixo de 8 dígitos', () => {
-    expect(toE164BR('11 3216-5498')).toBe('+551132165498');
+    expect(toE164BR('11 3000-0000')).toBe('+551130000000');
   });
 
   it('mantém número que já vem com código do país', () => {
@@ -23,7 +23,7 @@ describe('toE164BR', () => {
   // é DDD + celular, não código do país + número.
   it('não confunde o DDD 55 com o código do país', () => {
     expect(toE164BR('55 98765-4321')).toBe('+5555987654321');
-    expect(toE164BR('55 3216-5498')).toBe('+555532165498');
+    expect(toE164BR('55 3000-0000')).toBe('+555530000000');
   });
 
   it('devolve null para o que não é telefone discável', () => {

@@ -4,7 +4,10 @@
  * chaves sensíveis no payload de AuditLog.details antes do JSON.stringify.
  */
 import { describe, expect, it } from 'vitest';
+import { fakeCpf } from '../../../helpers/fakeCpf.js';
 import { sanitizeAuditPayload } from '../../../../src/lib/security/auditSanitizer.js';
+
+const FAKE_CPF = fakeCpf(); // FAKE: CPF sintético
 
 describe('sanitizeAuditPayload', () => {
   it('mascara PII em strings preservando a estrutura JSON', () => {
@@ -70,12 +73,12 @@ describe('sanitizeAuditPayload', () => {
     class ContactLike {
       name = 'Bruno';
       email = 'bruno.pessoa@example.com';
-      cpf = '987.654.321-00';
+      cpf = FAKE_CPF;
     }
     const out = sanitizeAuditPayload({ afterState: new ContactLike() }) as any;
     const serialized = JSON.stringify(out);
     expect(serialized).not.toContain('bruno.pessoa@example.com');
-    expect(serialized).not.toContain('987.654.321-00');
+    expect(serialized).not.toContain(FAKE_CPF);
     expect(out.afterState.email).toBe('[EMAIL_OCULTO]');
     expect(out.afterState.cpf).toBe('[CPF_OCULTO]');
     expect(out.afterState.name).toBe('Bruno');

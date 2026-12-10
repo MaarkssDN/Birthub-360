@@ -189,7 +189,7 @@ describe('runDailyFollowUpScan — job real de follow-up de WhatsApp (Postgres +
 
   it('lead fora do status elegível (ex.: já qualificado/fechado) não é varrido nem mensageado', async () => {
     const org = await createTestOrg();
-    const { lead } = await seedEligibleLead(org, '11966665555', { status: 'Reuniao_Agendada' });
+    const { lead } = await seedEligibleLead(org, '11900000000', { status: 'Reuniao_Agendada' });
     await connectFakeSession(org);
 
     await runDailyFollowUpScan();

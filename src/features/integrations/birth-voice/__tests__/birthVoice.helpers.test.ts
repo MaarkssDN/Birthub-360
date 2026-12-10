@@ -338,13 +338,13 @@ describe('detectRecordingConsentFromRawTranscript', () => {
 
 describe('pickCallablePhone', () => {
   it('prefere o telefone do contato ao da empresa', () => {
-    const result = pickCallablePhone({ phone: '(11) 98765-4321' }, { phones: ['(11) 3216-5498'] });
+    const result = pickCallablePhone({ phone: '(11) 98765-4321' }, { phones: ['(11) 3000-0000'] });
     expect(result).toBe('+5511987654321');
   });
 
   it('cai para o telefone da empresa quando o contato não tem número discável', () => {
-    const result = pickCallablePhone({ phone: '123' }, { phones: ['(11) 3216-5498'] });
-    expect(result).toBe('+551132165498');
+    const result = pickCallablePhone({ phone: '123' }, { phones: ['(11) 3000-0000'] });
+    expect(result).toBe('+551130000000');
   });
 
   it('devolve null quando nenhum número é discável, em vez de inventar um', () => {

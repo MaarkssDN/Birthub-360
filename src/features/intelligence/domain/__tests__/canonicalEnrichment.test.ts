@@ -133,7 +133,7 @@ describe('canonicalEnrichment domain service', () => {
           name: 'Renata Vasconcelos',
           role: 'Diretora de Operações',
           email: 'renata@nortecargas.com.br',
-          phone: '+55 92 98123-4567',
+          phone: '+55 92 90000-0000',
         },
         activities: [
           { id: 'act-1', status: 'Pendente', type: 'Reunião' },

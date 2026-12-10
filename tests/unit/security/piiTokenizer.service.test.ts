@@ -27,7 +27,7 @@ describe('PiiTokenizerService Unit Tests', () => {
   });
 
   it('should reconstitute original values in detokenize when authorized in same session', () => {
-    const rawText = 'Enviar proposta para contato@cliente.com.br no telefone (21) 99887-6655.';
+    const rawText = 'Enviar proposta para contato@cliente.com.br no telefone (21) 90000-0000.';
     const { tokenizedText, sessionId } = tokenizer.tokenize('org-tenant-1', rawText);
 
     // Simula a IA respondendo usando os mesmos tokens
@@ -36,7 +36,7 @@ describe('PiiTokenizerService Unit Tests', () => {
     const restored = tokenizer.detokenize('org-tenant-1', sessionId, aiResponse);
 
     expect(restored).toContain('contato@cliente.com.br');
-    expect(restored).toContain('(21) 99887-6655');
+    expect(restored).toContain('(21) 90000-0000');
     expect(restored).not.toContain('[EMAIL_TOKEN_');
   });
 
