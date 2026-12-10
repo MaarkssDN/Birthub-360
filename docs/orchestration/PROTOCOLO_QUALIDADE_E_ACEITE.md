@@ -1,7 +1,7 @@
 # PROTOCOLO PERMANENTE DE EXECUÇÃO, QUALIDADE E ACEITE
 ## Governança de Homologação, Testes, Evidências e Revisão Independente
 **Projeto:** Birth Hub 360°  
-**Autoridade:** AGENTS.md §2, §28, §30, §32 · Agente 00 (Coordenação) & Agente 24 (Revisão Independente)  
+**Autoridade:** AGENTS.md §2, §28, §30, §32 · Agente 00 (Coordenação) & Agente 09 — Silas (Revisão Independente)  
 **Aplicação:** Obrigatório para todas as missões e demandas multiagente.
 
 ---
@@ -13,7 +13,7 @@ Toda conclusão exige:
 1. Critérios objetivos e verificáveis definidos a priori.
 2. Evidências de execução real (comandos executados e suas saídas autênticas).
 3. Testes progressivos e revalidação de regressões após correções.
-4. Parecer formal e fundamentado do **Agente 24 (Revisão Independente)** emitido sobre a revisão exata submetida.
+4. Parecer formal e fundamentado do **Agente 09 — Silas (Revisão Independente)** emitido sobre a revisão exata submetida.
 
 ---
 
@@ -38,7 +38,7 @@ Toda demanda ou sub-missão deve percorrer estritamente as seguintes fases:
            ↓
 [8. REVALIDAR]
            ↓
-[9. REVISAR (Agente 24)]
+[9. REVISAR (Agente 09 — Silas)]
            ↓
 [10. ENTREGAR]
 ```
@@ -78,12 +78,12 @@ Toda demanda ou sub-missão deve percorrer estritamente as seguintes fases:
 8. **REVALIDAR**:
    - Ao corrigir qualquer defeito, reexecutar imediatamente todos os testes afetados para garantir ausência de regressões.
 
-9. **REVISAR (Agente 24)**:
-   - Encaminhar a entrega ao Agente 24 para auditoria independente.
+9. **REVISAR (Agente 09 — Silas)**:
+   - Encaminhar a entrega ao Agente 09 — Silas para auditoria independente.
    - O autor nunca aprova a própria entrega.
 
 10. **ENTREGAR**:
-    - Consolidação da ficha da demanda, diários dos agentes e parecer aprovado do Agente 24.
+    - Consolidação da ficha da demanda, diários dos agentes e parecer aprovado do Agente 09 — Silas.
     - Notificação formal de conclusão ao usuário e atualização do `demands/INDEX.md`.
 
 ---
@@ -95,17 +95,17 @@ Para eliminar ambiguidade e impedir aprovações subjetivas ou bloqueios indevid
 | Categoria | Definição | Impacto no Aceite |
 |---|---|---|
 | **OBRIGATÓRIO** | Requisito explícito da demanda, preceito de governança (AGENTS.md), segurança, tenancy, LGPD, integridade de dados ou gate de CI quebrado. | **Bloqueia conclusão** até correção e revalidação comprovada. |
-| **OPCIONAL** | Melhoria de estilo, refatoração de oportunidade, otimização não crítica ou feature futura que não constava no aceite original. | **Não bloqueia.** Não deve ser motivo de reprovação pelo Agente 24 nem transformar o escopo. Registrado como recomendação. |
+| **OPCIONAL** | Melhoria de estilo, refatoração de oportunidade, otimização não crítica ou feature futura que não constava no aceite original. | **Não bloqueia.** Não deve ser motivo de reprovação pelo Agente 09 — Silas nem transformar o escopo. Registrado como recomendação. |
 | **DECISÃO HUMANA** | Escolha arquitetural, estética, comercial ou de negócio reservada exclusivamente ao usuário/proprietário do produto. | **Não bloqueia tecnicamente.** Deve ser sinalizada de forma explícita e isolada, sem ser classificada falsamente como defeito. |
 | **BLOQUEIO REAL** | Impedimento técnico intransponível (falta de credencial externa, ferramenta de terceiros fora do ar, limite de infraestrutura física). | **Sinalizado formalmente.** Deve registrar: causa raiz comprovada, evidência observada, responsável pelo desbloqueio e plano de contingência. |
 
 ---
 
-## 4. Auditoria Obrigatória do Agente 24 (Revisão Independente)
+## 4. Auditoria Obrigatória do Agente 09 — Silas (Revisão Independente)
 
-O Agente 24 atua como quality gate autônomo e independente do autor da alteração:
+O Agente 09 — Silas atua como quality gate autônomo e independente do autor da alteração:
 
-### Roteiro de Auditoria do Agente 24:
+### Roteiro de Auditoria do Agente 09 — Silas:
 1. **Verificação de Escopo:** O diff contém apenas linhas relacionadas à missão? Houve refatoração oportunista?
 2. **Propriedade de Arquivos:** Algum arquivo com dono exclusivo (AGENTS.md §15) foi alterado sem autorização/handoff?
 3. **Princípios P1–P4:** Simplicidade observada? Ausência de complexidade especulativa?
@@ -130,6 +130,6 @@ Uma demanda somente atinge o status **`CONCLUÍDA`** quando:
 - [ ] Typecheck (`npx tsc --noEmit`) e Linting verdes.
 - [ ] Gates da área alterada validados.
 - [ ] Correções revalidadas com sucesso.
-- [ ] Parecer `APROVADO` do Agente 24 registrado em `.agents/reviews/`.
+- [ ] Parecer `APROVADO` do Agente 09 — Silas registrado em `.agents/reviews/`.
 - [ ] Ficha da demanda em `docs/orchestration/demands/DEM-*.md` assinada pelos agentes participantes.
 - [ ] `docs/orchestration/demands/INDEX.md` atualizado pelo Agente 00.
