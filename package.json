@@ -204,7 +204,7 @@
     "react": "^19.3.0",
     "react-aria": "^3.52.1",
     "react-dom": "^19.3.0",
-    "react-hook-form": "^7.88.0",
+    "react-hook-form": "^7.93.0",
     "react-router-dom": "^7.18.7",
     "recharts": "^3.10.1",
     "rxdb": "^17.5.0",
