@@ -2,6 +2,7 @@ import { toNodeHandler } from 'better-auth/node';
 import type { Express } from 'express';
 import { requestContext } from '../lib/async-context.js';
 import { auth } from '../lib/auth.js';
+import { checkAuthMailerAtBoot } from '../lib/auth/mailer-alert.js';
 import { logger } from '../lib/logger.js';
 import {
   STANDARD_METHODS,
@@ -93,6 +94,10 @@ export function betterAuthAllowedMethods(subPath: string): Set<string> {
 }
 
 export function mountAuthHandler(app: Express): void {
+  // DEM-20261211-012 (c): produção sem SMTP_HOST sai como `error` no boot (alerta), porque reset
+  // de senha e verificação de e-mail falham em silêncio para o usuário (resposta neutra).
+  checkAuthMailerAtBoot({ smtpHost: process.env.SMTP_HOST, nodeEnv: process.env.NODE_ENV }, logger);
+
   // Endpoints declarados de SSO Corporativo — audita provedores reais e evita simulação fictícia
   app.get('/api/auth/sso-providers', (_req, res) => {
     const google = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);

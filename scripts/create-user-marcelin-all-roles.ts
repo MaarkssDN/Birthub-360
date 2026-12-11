@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { hashPassword } from 'better-auth/crypto';
 import pg from 'pg';
+import { hashPasswordArgon2id } from '../src/lib/auth/password-hash.js';
 import 'dotenv/config';
 import { JOB_ROLE_CATALOG, type JobRoleCode } from '../src/config/job-role-catalog.js';
 
@@ -25,7 +25,7 @@ async function main() {
     if (!rawPassword) {
       throw new Error('ADMIN_INITIAL_PASSWORD is not set.');
     }
-    const passwordHash = await hashPassword(rawPassword);
+    const passwordHash = await hashPasswordArgon2id(rawPassword);
 
     // 1. Garantir Organizacao
     let orgId: string;

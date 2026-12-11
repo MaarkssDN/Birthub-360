@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { hashPassword } from 'better-auth/crypto';
 import pg from 'pg';
+import { hashPasswordArgon2id } from '../src/lib/auth/password-hash.js';
 
 const { Pool } = pg;
 const emergencyPassword = process.env.EMERGENCY_RESET_ALL_PASSWORDS_PASSWORD?.trim();
@@ -48,7 +48,7 @@ async function main() {
   const client = await pool.connect();
 
   try {
-    const passwordHash = await hashPassword(emergencyPassword);
+    const passwordHash = await hashPasswordArgon2id(emergencyPassword);
 
     await client.query('BEGIN');
     // As policies RLS do projeto usam app.bypass_rls para operações globais controladas.
