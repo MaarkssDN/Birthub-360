@@ -476,9 +476,7 @@ export async function getWhatsAppStatus(organizationId: string) {
         session.status = 'connecting';
         // QR vigente vem do espelho no Redis (webhook QRCODE_UPDATED / init), como no Baileys.
         try {
-          const raw = await cacheConnection.get(
-            `${WHATSAPP_STATUS_KEY_PREFIX}:${organizationId}`,
-          );
+          const raw = await cacheConnection.get(`${WHATSAPP_STATUS_KEY_PREFIX}:${organizationId}`);
           session.currentQr = raw ? (JSON.parse(raw).qr ?? null) : session.currentQr;
         } catch {
           // mantém o QR local; status não pode cair por falha de leitura do espelho

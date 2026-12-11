@@ -121,9 +121,7 @@ export class EvolutionApiClient {
       throw new EvolutionApiError(
         502,
         timedOut ? 'EVOLUTION_TIMEOUT' : 'EVOLUTION_UNREACHABLE',
-        timedOut
-          ? 'Evolution API não respondeu dentro do timeout.'
-          : 'Evolution API inacessível.',
+        timedOut ? 'Evolution API não respondeu dentro do timeout.' : 'Evolution API inacessível.',
       );
     } finally {
       clearTimeout(timer);
@@ -182,9 +180,7 @@ export class EvolutionApiClient {
   }
 
   /** Conecta a instância e devolve o QR (base64/data URL como a Evolution entregar) ou pairing code. */
-  async connect(
-    instanceName: string,
-  ): Promise<{ qr: string | null; pairingCode: string | null }> {
+  async connect(instanceName: string): Promise<{ qr: string | null; pairingCode: string | null }> {
     const payload = asRecord(
       await this.request('GET', `/instance/connect/${encodeURIComponent(instanceName)}`),
     );

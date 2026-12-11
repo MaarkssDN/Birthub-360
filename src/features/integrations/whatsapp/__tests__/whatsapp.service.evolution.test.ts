@@ -6,14 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * e o envio só é sucesso com confirmação do cliente. Fetch/HTTP real: nenhum (cliente mockado).
  */
 
+const cacheGetMock = vi.fn(async () => null as string | null);
+const cacheSetMock = vi.fn(async () => 'OK');
 vi.mock('../../../../../src/lib/queue/redis.js', () => ({
   queuesEnabled: false,
   isDedicatedWorkerProcess: true,
   redisConfigured: false,
   connection: {},
   cacheConnection: {
-    get: vi.fn(async () => null),
-    set: vi.fn(async () => 'OK'),
+    get: (...args: unknown[]) => cacheGetMock(...(args as [])),
+    set: (...args: unknown[]) => cacheSetMock(...(args as [])),
     keys: vi.fn(async () => []),
     del: vi.fn(async () => 0),
   },
@@ -78,24 +80,38 @@ const evolutionClientMock = {
   connectionState: vi.fn().mockResolvedValue('open'),
   whatsappNumbers: vi
     .fn()
-    .mockResolvedValue([{ number: '5511900000000', exists: true, jid: '5511900000000@s.whatsapp.net' }]),
+    .mockResolvedValue([
+      { number: '5511900000000', exists: true, jid: '5511900000000@s.whatsapp.net' },
+    ]),
   sendPresence: vi.fn().mockResolvedValue(undefined),
   sendText: vi.fn().mockResolvedValue({ messageId: 'MSG-1' }),
   logout: vi.fn().mockResolvedValue(undefined),
   deleteInstance: vi.fn().mockResolvedValue(undefined),
 };
-vi.mock('../../../../../src/lib/integrations/whatsapp/evolution.client.js', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
-  return {
-    ...actual,
-    isEvolutionTransportEnabled: () => true,
-    evolutionClientFromEnv: () => evolutionClientMock,
-  };
-});
-
-const { initWhatsApp, sendWhatsAppMessage, getWhatsAppStatus, logoutWhatsApp } = await import(
-  '../../../../../src/features/integrations/whatsapp/whatsapp.service'
+const evolutionClientFromEnvMock = vi.fn(() => evolutionClientMock as unknown);
+vi.mock(
+  '../../../../../src/lib/integrations/whatsapp/evolution.client.js',
+  async (importOriginal) => {
+    const actual = await importOriginal<Record<string, unknown>>();
+    return {
+      ...actual,
+      isEvolutionTransportEnabled: () => true,
+      evolutionClientFromEnv: () => evolutionClientFromEnvMock(),
+    };
+  },
 );
+
+const {
+  initWhatsApp,
+  sendWhatsAppMessage,
+  getWhatsAppStatus,
+  logoutWhatsApp,
+  recordEvolutionWhatsAppStatus,
+} = await import('../../../../../src/features/integrations/whatsapp/whatsapp.service');
+const { EvolutionApiError } = await import(
+  '../../../../../src/lib/integrations/whatsapp/evolution.client.js'
+);
+const { circuitGuard } = await import('../../../../../src/lib/circuitGuard.js');
 
 const ORG = 'org-evolution-1';
 
@@ -106,6 +122,10 @@ const WEBHOOK_ENV = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  circuitGuard.reset();
+  evolutionClientFromEnvMock.mockReturnValue(evolutionClientMock);
+  cacheGetMock.mockResolvedValue(null);
+  cacheSetMock.mockResolvedValue('OK');
   process.env.EVOLUTION_WEBHOOK_URL = WEBHOOK_ENV.EVOLUTION_WEBHOOK_URL;
   process.env.EVOLUTION_WEBHOOK_SECRET = WEBHOOK_ENV.EVOLUTION_WEBHOOK_SECRET;
   evolutionClientMock.setWebhook.mockResolvedValue(undefined);
@@ -127,6 +147,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+  circuitGuard.reset();
   delete process.env.EVOLUTION_WEBHOOK_URL;
   delete process.env.EVOLUTION_WEBHOOK_SECRET;
 });
@@ -229,5 +250,147 @@ describe('whatsapp.service — transporte Evolution', () => {
       url: WEBHOOK_ENV.EVOLUTION_WEBHOOK_URL,
       secret: 'rotated-secret',
     });
+  });
+
+  it('recordEvolutionWhatsAppStatus espelha connecting+QR e limpa o QR ao conectar', async () => {
+    await recordEvolutionWhatsAppStatus(ORG, 'connecting', 'data:image/png;base64,QR1');
+    expect(cacheSetMock).toHaveBeenCalledWith(
+      `whatsapp:session-status:${ORG}`,
+      JSON.stringify({ status: 'connecting', qr: 'data:image/png;base64,QR1' }),
+      'EX',
+      60 * 60 * 24,
+    );
+    await recordEvolutionWhatsAppStatus(ORG, 'connected', 'data:image/png;base64,QR1');
+    expect(cacheSetMock).toHaveBeenLastCalledWith(
+      `whatsapp:session-status:${ORG}`,
+      JSON.stringify({ status: 'connected', qr: null }),
+      'EX',
+      60 * 60 * 24,
+    );
+  });
+
+  it('status connecting lê o QR vigente do espelho no Redis; close = disconnected sem QR', async () => {
+    cacheGetMock.mockResolvedValue(
+      JSON.stringify({ status: 'connecting', qr: 'data:image/png;base64,ESPELHO' }),
+    );
+    evolutionClientMock.connectionState.mockResolvedValue('connecting');
+    await expect(getWhatsAppStatus(ORG)).resolves.toEqual({
+      status: 'connecting',
+      qr: 'data:image/png;base64,ESPELHO',
+    });
+
+    evolutionClientMock.connectionState.mockResolvedValue('close');
+    await expect(getWhatsAppStatus(ORG)).resolves.toEqual({ status: 'disconnected', qr: null });
+  });
+
+  it('status com Evolution inacessível devolve último estado conhecido, nunca connected inventado', async () => {
+    await recordEvolutionWhatsAppStatus(ORG, 'connecting', 'data:image/png;base64,QR2');
+    evolutionClientMock.connectionState.mockRejectedValue(
+      new EvolutionApiError(502, 'EVOLUTION_TIMEOUT', 'timeout'),
+    );
+    await expect(getWhatsAppStatus(ORG)).resolves.toEqual({
+      status: 'connecting',
+      qr: 'data:image/png;base64,QR2',
+    });
+  });
+
+  it('sem EVOLUTION_API_URL/API_KEY (cliente null): init 503 e status disconnected', async () => {
+    evolutionClientFromEnvMock.mockReturnValue(null);
+    await expect(initWhatsApp(ORG)).rejects.toMatchObject({ statusCode: 503 });
+    await expect(getWhatsAppStatus(ORG)).resolves.toEqual({ status: 'disconnected', qr: null });
+    expect(evolutionClientMock.createInstance).not.toHaveBeenCalled();
+  });
+
+  it('init com circuit breaker aberto = 503 fail-fast sem chamar a Evolution', async () => {
+    circuitGuard.recordFailure('whatsapp', new Error('falha 1'));
+    circuitGuard.recordFailure('whatsapp', new Error('falha 2'));
+    circuitGuard.recordFailure('whatsapp', new Error('falha 3'));
+    await expect(initWhatsApp(ORG)).rejects.toMatchObject({ statusCode: 503 });
+    expect(evolutionClientMock.createInstance).not.toHaveBeenCalled();
+  });
+
+  it('init com erro 500 da Evolution = 502 mapeado e sessão disconnected', async () => {
+    evolutionClientMock.createInstance.mockRejectedValue(
+      new EvolutionApiError(500, 'EVOLUTION_HTTP_ERROR', 'Evolution API respondeu HTTP 500.'),
+    );
+    await expect(initWhatsApp(ORG)).rejects.toMatchObject({ statusCode: 502 });
+    evolutionClientMock.connectionState.mockResolvedValue('close');
+    await expect(getWhatsAppStatus(ORG)).resolves.toEqual({ status: 'disconnected', qr: null });
+  });
+
+  it.each([
+    ['instância inexistente na verificação (404)', 'connectionState', 404, 409],
+    ['número rejeitado na verificação (422)', 'whatsappNumbers', 422, 422],
+    ['falha genérica na verificação (500)', 'whatsappNumbers', 500, 502],
+    ['falha no envio (500)', 'sendText', 500, 502],
+  ])('envio Evolution: %s vira HTTP %s do domínio', async (_label, method, upstream, expected) => {
+    const org = `${ORG}-${method}-${upstream}`;
+    evolutionClientMock[method as keyof typeof evolutionClientMock].mockRejectedValue(
+      new EvolutionApiError(
+        upstream,
+        'EVOLUTION_HTTP_ERROR',
+        `Evolution API respondeu HTTP ${upstream}.`,
+      ),
+    );
+    await expect(
+      sendWhatsAppMessage(org, '11900000000', 'oi', undefined, { fromWorker: true }),
+    ).rejects.toMatchObject({ statusCode: expected });
+  });
+
+  it('envio Evolution: erro não-Evolution na verificação vira 502 sem vazar detalhe', async () => {
+    evolutionClientMock.whatsappNumbers.mockRejectedValue(new Error('socket hang up 11900000000'));
+    const err = await sendWhatsAppMessage(`${ORG}-erro-generico`, '11900000000', 'oi', undefined, {
+      fromWorker: true,
+    }).catch((e) => e);
+    expect(err).toMatchObject({ statusCode: 502 });
+    expect(err.message).not.toContain('11900000000');
+    expect(evolutionClientMock.sendText).not.toHaveBeenCalled();
+  });
+
+  it('envio Evolution: circuit breaker aberto = 503 fail-fast sem chamar a Evolution', async () => {
+    circuitGuard.recordFailure('whatsapp', new Error('falha 1'));
+    circuitGuard.recordFailure('whatsapp', new Error('falha 2'));
+    circuitGuard.recordFailure('whatsapp', new Error('falha 3'));
+    await expect(
+      sendWhatsAppMessage(`${ORG}-circuito`, '11900000000', 'oi', undefined, { fromWorker: true }),
+    ).rejects.toMatchObject({ statusCode: 503 });
+    expect(evolutionClientMock.connectionState).not.toHaveBeenCalled();
+    expect(evolutionClientMock.sendText).not.toHaveBeenCalled();
+  });
+
+  it('envio Evolution: circuito abre entre verificação e envio = 503, sem retry de envio', async () => {
+    // Presença é o último passo antes do envio: abrir o circuito nela prova o fail-fast
+    // do sendText (o sucesso da verificação resetaria as falhas via recordSuccess).
+    evolutionClientMock.sendPresence.mockImplementation(async () => {
+      circuitGuard.recordFailure('whatsapp', new Error('falha 1'));
+      circuitGuard.recordFailure('whatsapp', new Error('falha 2'));
+      circuitGuard.recordFailure('whatsapp', new Error('falha 3'));
+    });
+    await expect(
+      sendWhatsAppMessage(`${ORG}-circuito-envio`, '11900000000', 'oi', undefined, {
+        fromWorker: true,
+      }),
+    ).rejects.toMatchObject({ statusCode: 503 });
+    expect(evolutionClientMock.sendText).not.toHaveBeenCalled();
+  });
+
+  it('falha de presença (cosmética) não impede o envio Evolution', async () => {
+    evolutionClientMock.sendPresence.mockRejectedValue(new Error('presença falhou'));
+    await expect(
+      sendWhatsAppMessage(`${ORG}-presenca`, '11900000000', 'oi', undefined, { fromWorker: true }),
+    ).resolves.toBe(true);
+    expect(evolutionClientMock.sendText).toHaveBeenCalledTimes(1);
+  });
+
+  it('logout Evolution: instância inexistente (404) já é desconectado; outro erro é visível (502)', async () => {
+    evolutionClientMock.logout.mockRejectedValue(
+      new EvolutionApiError(404, 'EVOLUTION_HTTP_ERROR', 'Evolution API respondeu HTTP 404.'),
+    );
+    await expect(logoutWhatsApp(ORG)).resolves.toBeUndefined();
+
+    evolutionClientMock.logout.mockRejectedValue(
+      new EvolutionApiError(500, 'EVOLUTION_HTTP_ERROR', 'Evolution API respondeu HTTP 500.'),
+    );
+    await expect(logoutWhatsApp(ORG)).rejects.toMatchObject({ statusCode: 502 });
   });
 });

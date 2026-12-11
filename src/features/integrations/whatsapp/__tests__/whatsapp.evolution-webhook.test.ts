@@ -215,4 +215,52 @@ describe('POST /api/whatsapp/evolution/webhook', () => {
     expect(res.status).toBe(400);
     expect(persistMock).not.toHaveBeenCalled();
   });
+
+  it('CONNECTION_UPDATE connecting/close espelham status sem QR', async () => {
+    const app = buildApp();
+    for (const [state, expected] of [
+      ['connecting', 'connecting'],
+      ['close', 'disconnected'],
+    ] as const) {
+      const res = await request(app)
+        .post('/api/whatsapp/evolution/webhook')
+        .set('x-evolution-webhook-secret', SECRET)
+        .send({ event: 'CONNECTION_UPDATE', instance: `bh-${ORG}`, data: { state } });
+      expect(res.status).toBe(200);
+      expect(recordStatusMock).toHaveBeenCalledWith(ORG, expected, null);
+    }
+    expect(persistMock).not.toHaveBeenCalled();
+  });
+
+  it('mensagem sem texto extraível persiste com body null; outbound usa fromMe', async () => {
+    const res = await request(buildApp())
+      .post('/api/whatsapp/evolution/webhook')
+      .set('x-evolution-webhook-secret', SECRET)
+      .send({
+        event: 'MESSAGES_UPSERT',
+        instance: `bh-${ORG}`,
+        data: {
+          key: { id: 'MSG-SEM-TEXTO', remoteJid: '5511900000000@s.whatsapp.net', fromMe: true },
+          message: { stickerMessage: {} },
+        },
+      });
+    expect(res.status).toBe(200);
+    expect(persistMock).toHaveBeenCalledWith({
+      organizationId: ORG,
+      waMessageId: 'MSG-SEM-TEXTO',
+      direction: 'outbound',
+      remoteJid: '5511900000000@s.whatsapp.net',
+      body: null,
+    });
+  });
+
+  it('falha na persistência vai para o error handler (next), não vira 200 silencioso', async () => {
+    persistMock.mockRejectedValue(new Error('banco indisponível'));
+    const res = await request(buildApp())
+      .post('/api/whatsapp/evolution/webhook')
+      .set('x-evolution-webhook-secret', SECRET)
+      .send(messagePayload);
+    expect(res.status).toBe(500);
+    expect(res.body.success).toBe(false);
+  });
 });

@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   EvolutionApiClient,
   EvolutionApiError,
+  evolutionClientFromEnv,
   evolutionInstanceName,
+  isEvolutionTransportEnabled,
   organizationIdFromEvolutionInstance,
 } from '../evolution.client.js';
 
@@ -29,7 +31,9 @@ function clientWith(fetchFn: typeof fetch, timeoutMs = 15_000) {
 
 describe('evolution.client', () => {
   it('createInstance envia apikey, integração Baileys e webhook com segredo em header', async () => {
-    const fetchFn = vi.fn(async () => jsonResponse(201, { instance: { instanceName: 'bh-org-1' } }));
+    const fetchFn = vi.fn(async () =>
+      jsonResponse(201, { instance: { instanceName: 'bh-org-1' } }),
+    );
     const client = clientWith(fetchFn as unknown as typeof fetch);
 
     const result = await client.createInstance('bh-org-1', {
@@ -70,11 +74,14 @@ describe('evolution.client', () => {
     expect(body.webhook.events).toEqual(['MESSAGES_UPSERT', 'CONNECTION_UPDATE', 'QRCODE_UPDATED']);
   });
 
-  it.each([403, 409])('createInstance trata HTTP %s (já existe) como created=false', async (status) => {
-    const fetchFn = vi.fn(async () => jsonResponse(status, { error: 'already exists' }));
-    const client = clientWith(fetchFn as unknown as typeof fetch);
-    await expect(client.createInstance('bh-org-1')).resolves.toEqual({ created: false });
-  });
+  it.each([403, 409])(
+    'createInstance trata HTTP %s (já existe) como created=false',
+    async (status) => {
+      const fetchFn = vi.fn(async () => jsonResponse(status, { error: 'already exists' }));
+      const client = clientWith(fetchFn as unknown as typeof fetch);
+      await expect(client.createInstance('bh-org-1')).resolves.toEqual({ created: false });
+    },
+  );
 
   it('connect normaliza QR base64 e pairing code', async () => {
     const fetchFn = vi.fn(async () =>
@@ -89,12 +96,16 @@ describe('evolution.client', () => {
 
   it('connectionState normaliza open/connecting/close e rejeita estado desconhecido', async () => {
     const ok = clientWith(
-      vi.fn(async () => jsonResponse(200, { instance: { state: 'open' } })) as unknown as typeof fetch,
+      vi.fn(async () =>
+        jsonResponse(200, { instance: { state: 'open' } }),
+      ) as unknown as typeof fetch,
     );
     await expect(ok.connectionState('bh-org-1')).resolves.toBe('open');
 
     const bad = clientWith(
-      vi.fn(async () => jsonResponse(200, { instance: { state: 'banana' } })) as unknown as typeof fetch,
+      vi.fn(async () =>
+        jsonResponse(200, { instance: { state: 'banana' } }),
+      ) as unknown as typeof fetch,
     );
     await expect(bad.connectionState('bh-org-1')).rejects.toMatchObject({
       name: 'EvolutionApiError',
@@ -106,7 +117,9 @@ describe('evolution.client', () => {
   it('whatsappNumbers mapeia exists/jid e rejeita resposta não-array', async () => {
     const client = clientWith(
       vi.fn(async () =>
-        jsonResponse(200, [{ number: '5511900000000', exists: true, jid: '5511900000000@s.whatsapp.net' }]),
+        jsonResponse(200, [
+          { number: '5511900000000', exists: true, jid: '5511900000000@s.whatsapp.net' },
+        ]),
       ) as unknown as typeof fetch,
     );
     await expect(client.whatsappNumbers('bh-org-1', ['5511900000000'])).resolves.toEqual([
@@ -188,5 +201,50 @@ describe('evolution.client', () => {
     expect(organizationIdFromEvolutionInstance('bh-')).toBeNull();
     expect(organizationIdFromEvolutionInstance(42)).toBeNull();
     expect(organizationIdFromEvolutionInstance(undefined)).toBeNull();
+  });
+
+  it('createInstance propaga erro que não é "já existe" (500 não vira created=false)', async () => {
+    const client = clientWith(
+      vi.fn(async () => jsonResponse(500, { error: 'boom' })) as unknown as typeof fetch,
+    );
+    await expect(client.createInstance('bh-org-1')).rejects.toMatchObject({
+      name: 'EvolutionApiError',
+      status: 500,
+    });
+  });
+
+  it('sendPresence posta composing no endpoint da instância', async () => {
+    const fetchFn = vi.fn(async () => jsonResponse(201, { ok: true }));
+    const client = clientWith(fetchFn as unknown as typeof fetch);
+    await client.sendPresence('bh-org-1', '5511900000000');
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('http://evolution-api:8080/chat/sendPresence/bh-org-1');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({
+      number: '5511900000000',
+      presence: 'composing',
+    });
+  });
+
+  it('evolutionClientFromEnv: null sem URL/chave, cliente com ambas; flag só com evolution', () => {
+    const saved = { ...process.env };
+    try {
+      delete process.env.EVOLUTION_API_URL;
+      delete process.env.EVOLUTION_API_KEY;
+      expect(evolutionClientFromEnv()).toBeNull();
+      process.env.EVOLUTION_API_URL = 'http://evolution-api:8080';
+      expect(evolutionClientFromEnv()).toBeNull();
+      process.env.EVOLUTION_API_KEY = 'test-api-key';
+      expect(evolutionClientFromEnv()).toBeInstanceOf(EvolutionApiClient);
+
+      delete process.env.WHATSAPP_TRANSPORT;
+      expect(isEvolutionTransportEnabled()).toBe(false);
+      process.env.WHATSAPP_TRANSPORT = 'baileys';
+      expect(isEvolutionTransportEnabled()).toBe(false);
+      process.env.WHATSAPP_TRANSPORT = ' Evolution ';
+      expect(isEvolutionTransportEnabled()).toBe(true);
+    } finally {
+      process.env = saved;
+    }
   });
 });
