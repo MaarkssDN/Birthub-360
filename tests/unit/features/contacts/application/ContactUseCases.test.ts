@@ -50,3 +50,37 @@ describe('ContactUseCases.enrichContact', () => {
     });
   });
 });
+
+describe('ContactUseCases.findContacts', () => {
+  it('repassa busca, paginação e ordenação ao repositório e devolve o resultado', async () => {
+    const page = { data: [{ id: 'contact-1' }], meta: { total: 1, page: 2, limit: 20 } };
+    const findAllWithFilters = vi.fn().mockResolvedValue(page);
+    const useCases = new ContactUseCases(makeRepository({ findAllWithFilters }));
+
+    const result = await useCases.findContacts('org-1', 'ana', 2, 20, {
+      field: 'name',
+      direction: 'asc',
+    });
+
+    expect(findAllWithFilters).toHaveBeenCalledWith('org-1', 'ana', 2, 20, {
+      field: 'name',
+      direction: 'asc',
+    });
+    expect(result).toBe(page);
+  });
+
+  it('sem busca/paginação/ordenação repassa undefined (default do repositório)', async () => {
+    const findAllWithFilters = vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } });
+    const useCases = new ContactUseCases(makeRepository({ findAllWithFilters }));
+
+    await useCases.findContacts('org-1');
+
+    expect(findAllWithFilters).toHaveBeenCalledWith(
+      'org-1',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    );
+  });
+});
