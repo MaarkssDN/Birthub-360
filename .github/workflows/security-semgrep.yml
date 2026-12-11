@@ -25,7 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
-      image: semgrep/semgrep:latest
+      # Pin intencional (missão CI todo verde, 2026-12-11): regra nova upstream não
+      # avermelha sem mudança no repo; atualizar a versão é PR revisado.
+      image: semgrep/semgrep:1.189.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Semgrep scan (bloqueante)
