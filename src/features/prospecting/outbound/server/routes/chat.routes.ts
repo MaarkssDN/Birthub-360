@@ -101,7 +101,7 @@ chatRouter.post('/chat', heavyAiLimiter, requireAuth, async (req: Request, res: 
     }
 
     // Call AI Engine (LLaMA3 Ollama / Groq / Gemini)
-    const result = await chatWithLLaMA3(history.slice(-8, -1), message, config);
+    const result = await chatWithLLaMA3(history.slice(-8, -1), message, config, company);
 
     // Save assistant response to SQLite
     const botMsgId = `cmsg-a-${Date.now()}`;
