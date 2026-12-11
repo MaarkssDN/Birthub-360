@@ -3,6 +3,7 @@ import { MailerNotConfiguredError, sendEmail } from '../../../lib/email/mailer.j
 import { integrationSettingsRepository } from '../../../lib/integrations/integrationSettings.repository.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { sanitizeAuditPayload } from '../../../lib/security/auditSanitizer.js';
 import type { ActivityType } from '../../../lib/zod.js';
 import { container } from '../../../shared/di/container.js';
 import { activityService } from '../../activities/services/activity.service.js';
@@ -342,13 +343,15 @@ export async function recordHumanDecisionFeedback(params: {
           decision === 'APPROVE' ? 'AI_PENDING_ACTION_APPROVED' : 'AI_PENDING_ACTION_REJECTED',
         entity: 'AIPendingAction',
         entityId: actionId,
-        details: JSON.stringify({
-          actionType,
-          leadId: leadId ?? null,
-          decision,
-          rationale: rationale ?? null,
-          timestamp: new Date().toISOString(),
-        }),
+        details: JSON.stringify(
+          sanitizeAuditPayload({
+            actionType,
+            leadId: leadId ?? null,
+            decision,
+            rationale: rationale ?? null,
+            timestamp: new Date().toISOString(),
+          }),
+        ),
       },
     });
 

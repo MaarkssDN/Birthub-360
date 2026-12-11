@@ -6,6 +6,7 @@ import { contactEmailIndex } from '../../lib/crypto/piiIndex.js';
 import { decryptField, encryptField } from '../../lib/crypto/secretFields.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
+import { sanitizeAuditPayload } from '../../lib/security/auditSanitizer.js';
 import { consentAuditChain } from '../../lib/security/consentChainFactory.js';
 import { MailerNotConfiguredError, sendEmail } from '../../lib/email/mailer.js';
 import { lgpdService } from './lgpd.service.js';
@@ -105,7 +106,9 @@ async function auditDsr(
         entity: 'DataSubjectRequest',
         entityId: protocol,
         tenantId: organizationId,
-        details: JSON.stringify({ rightType, ...(hash ? { subjectHash: hash } : {}) }),
+        details: JSON.stringify(
+          sanitizeAuditPayload({ rightType, ...(hash ? { subjectHash: hash } : {}) }),
+        ),
       },
     });
   } catch (err) {

@@ -86,4 +86,27 @@ describe('recordHumanDecisionFeedback', () => {
     ).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalled();
   });
+
+  it('sanitiza PII (e-mail, CPF, telefone) em rationale antes de gravar AuditLog.details', async () => {
+    auditCreate.mockResolvedValueOnce({});
+    reflectAndLearn.mockResolvedValueOnce('ok');
+    await recordHumanDecisionFeedback({
+      organizationId: 'org-1',
+      actorId: 'user-1',
+      actionId: 'act-5',
+      decision: 'APPROVE',
+      actionType: 'send_email',
+      rationale: 'Aprovado para titular@example.com CPF 123.456.789-09 tel (11) 98765-4321',
+      leadId: 'lead-5',
+    });
+    const data = auditCreate.mock.calls[0][0].data;
+    expect(data.details).not.toContain('titular@example.com');
+    expect(data.details).not.toContain('123.456.789-09');
+    expect(data.details).not.toContain('98765-4321');
+    const parsed = JSON.parse(data.details);
+    expect(parsed.rationale).toContain('[EMAIL_OCULTO]');
+    expect(parsed.rationale).toContain('[CPF_OCULTO]');
+    expect(parsed.rationale).toContain('[TELEFONE_OCULTO]');
+    expect(parsed.leadId).toBe('lead-5');
+  });
 });
