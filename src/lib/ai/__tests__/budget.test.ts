@@ -43,15 +43,23 @@ vi.mock('../../queue/redis.js', () => ({
 // cobre para o caminho global). `vi.hoisted` garante que `mockEnv` exista antes do factory de
 // `vi.mock` rodar (vi.mock é hoisted para o topo do arquivo, acima de qualquer `const` comum).
 const { mockEnv } = vi.hoisted(() => ({
-  mockEnv: { AI_MONTHLY_BUDGET_USD: undefined as number | undefined },
+  mockEnv: {
+    AI_MONTHLY_BUDGET_USD: undefined as number | undefined,
+    AI_DEFAULT_MONTHLY_BUDGET_USD: undefined as number | undefined,
+    AI_DEFAULT_ORG_MONTHLY_BUDGET_USD: undefined as number | undefined,
+  },
 }));
 vi.mock('../../../config/env.js', () => ({ env: mockEnv }));
 
 import { requestContext } from '../../async-context.js';
 import {
+  __resetAiBudgetCacheForTests,
   __resetOrgAiBudgetCacheForTests,
+  AiBudgetExceededError,
   AiOrgBudgetExceededError,
   assertAiBudgetNotExceeded,
+  FALLBACK_GLOBAL_MONTHLY_BUDGET_USD,
+  FALLBACK_ORG_MONTHLY_BUDGET_USD,
 } from '../budget.js';
 
 function mockOrgBudget(byOrgId: Record<string, number | null>): void {
@@ -78,6 +86,8 @@ describe('assertAiBudgetNotExceeded — teto por organização (DEC-09)', () => 
     aggregateMock.mockReset();
     findUniqueMock.mockReset();
     mockEnv.AI_MONTHLY_BUDGET_USD = undefined;
+    mockEnv.AI_DEFAULT_MONTHLY_BUDGET_USD = undefined;
+    mockEnv.AI_DEFAULT_ORG_MONTHLY_BUDGET_USD = undefined;
   });
 
   afterEach(() => {
@@ -112,11 +122,48 @@ describe('assertAiBudgetNotExceeded — teto por organização (DEC-09)', () => 
     expect(error.message).toContain('Orçamento mensal de IA desta organização foi atingido');
   });
 
-  it('organização sem teto configurado (monthlyAiBudgetUsd null) nunca bloqueia, mesmo com gasto alto', async () => {
+  it('organização com teto NULO usa o teto padrão (nunca "sem limite"): abaixo do padrão passa', async () => {
     mockOrgBudget({ 'org-sem-teto': null });
-    mockOrgMonthCost({ 'org-sem-teto': 999_999 });
+    mockOrgMonthCost({ 'org-sem-teto': FALLBACK_ORG_MONTHLY_BUDGET_USD - 1 });
 
     await expect(runAs('org-sem-teto', () => assertAiBudgetNotExceeded())).resolves.toBeUndefined();
+  });
+
+  it('organização com teto NULO é bloqueada ao atingir o teto padrão, com erro observável 429', async () => {
+    mockOrgBudget({ 'org-sem-teto': null });
+    mockOrgMonthCost({ 'org-sem-teto': FALLBACK_ORG_MONTHLY_BUDGET_USD });
+
+    const error = await runAs('org-sem-teto', () => assertAiBudgetNotExceeded()).catch((e) => e);
+
+    expect(error).toBeInstanceOf(AiOrgBudgetExceededError);
+    expect(error.statusCode).toBe(429);
+    expect(error.budgetUsd).toBe(FALLBACK_ORG_MONTHLY_BUDGET_USD);
+  });
+
+  it('o padrão por organização é configurável por env (AI_DEFAULT_ORG_MONTHLY_BUDGET_USD)', async () => {
+    mockEnv.AI_DEFAULT_ORG_MONTHLY_BUDGET_USD = 5;
+    mockOrgBudget({ 'org-sem-teto': null });
+    mockOrgMonthCost({ 'org-sem-teto': 5 });
+
+    await expect(runAs('org-sem-teto', () => assertAiBudgetNotExceeded())).rejects.toBeInstanceOf(
+      AiOrgBudgetExceededError,
+    );
+  });
+
+  it('teto explícito da organização prevalece sobre o padrão', async () => {
+    mockOrgBudget({ 'org-grande': 100_000 });
+    mockOrgMonthCost({ 'org-grande': FALLBACK_ORG_MONTHLY_BUDGET_USD * 10 });
+
+    await expect(runAs('org-grande', () => assertAiBudgetNotExceeded())).resolves.toBeUndefined();
+  });
+
+  it('falha ao ler o teto da organização aplica o padrão (não vira "sem limite")', async () => {
+    findUniqueMock.mockRejectedValue(new Error('db down'));
+    mockOrgMonthCost({ 'org-x': FALLBACK_ORG_MONTHLY_BUDGET_USD });
+
+    await expect(runAs('org-x', () => assertAiBudgetNotExceeded())).rejects.toBeInstanceOf(
+      AiOrgBudgetExceededError,
+    );
   });
 
   it('sem organização conhecida no requestContext (worker/script), nunca bloqueia e nem consulta o banco', async () => {
@@ -178,5 +225,49 @@ describe('assertAiBudgetNotExceeded — teto por organização (DEC-09)', () => 
         where: { id: 'org-consulta' },
       }),
     );
+  });
+});
+
+describe('assertAiBudgetNotExceeded — teto GLOBAL com padrão seguro', () => {
+  beforeEach(() => {
+    __resetOrgAiBudgetCacheForTests();
+    aggregateMock.mockReset();
+    findUniqueMock.mockReset();
+    mockEnv.AI_MONTHLY_BUDGET_USD = undefined;
+    mockEnv.AI_DEFAULT_MONTHLY_BUDGET_USD = undefined;
+    mockEnv.AI_DEFAULT_ORG_MONTHLY_BUDGET_USD = undefined;
+  });
+
+  // Sem organização no contexto só a checagem global roda; o aggregate global não filtra por org.
+  function mockGlobalCost(cost: number): void {
+    aggregateMock.mockResolvedValue({ _sum: { cost } });
+  }
+
+  it('sem AI_MONTHLY_BUDGET_USD aplica o padrão global: abaixo passa, no padrão bloqueia (429)', async () => {
+    mockGlobalCost(FALLBACK_GLOBAL_MONTHLY_BUDGET_USD - 1);
+    await expect(assertAiBudgetNotExceeded()).resolves.toBeUndefined();
+
+    await __resetAiBudgetCacheForTests();
+    mockGlobalCost(FALLBACK_GLOBAL_MONTHLY_BUDGET_USD);
+    const error = await assertAiBudgetNotExceeded().catch((e) => e);
+    expect(error).toBeInstanceOf(AiBudgetExceededError);
+    expect(error.statusCode).toBe(429);
+    expect(error.budgetUsd).toBe(FALLBACK_GLOBAL_MONTHLY_BUDGET_USD);
+  });
+
+  it('AI_MONTHLY_BUDGET_USD explícita prevalece sobre o padrão', async () => {
+    mockEnv.AI_MONTHLY_BUDGET_USD = 50;
+    await __resetAiBudgetCacheForTests();
+    mockGlobalCost(50);
+
+    await expect(assertAiBudgetNotExceeded()).rejects.toBeInstanceOf(AiBudgetExceededError);
+  });
+
+  it('o padrão global é configurável por env (AI_DEFAULT_MONTHLY_BUDGET_USD)', async () => {
+    mockEnv.AI_DEFAULT_MONTHLY_BUDGET_USD = 20;
+    await __resetAiBudgetCacheForTests();
+    mockGlobalCost(20);
+
+    await expect(assertAiBudgetNotExceeded()).rejects.toBeInstanceOf(AiBudgetExceededError);
   });
 });
