@@ -157,4 +157,67 @@ describe('DataTable (piloto TanStack Table — Onda 0B)', () => {
     expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('status')).toHaveTextContent('Carregando');
   });
+
+  it('sem meta.label usa header string ou id da coluna e aplica alinhamento/largura', () => {
+    const fallbackColumns: DataTableColumnDef<Row>[] = [
+      {
+        id: 'name',
+        accessorKey: 'name',
+        header: 'Nome',
+        meta: { align: 'center', width: 120 },
+      },
+      {
+        id: 'score',
+        accessorFn: (row) => row.name.length,
+        header: () => 'Pontos',
+        meta: { align: 'right', width: '8rem' },
+      },
+      {
+        id: 'extra',
+        accessorFn: (row) => row.company,
+        header: () => 'Extra',
+      },
+    ];
+    render(
+      React.createElement(DataTable<Row>, {
+        data: rows,
+        columns: fallbackColumns,
+        getRowId: (row: Row) => row.id,
+        sorting: [],
+        onSortingChange: () => {},
+        caption: 'Contatos',
+      }),
+    );
+
+    // Sem meta.label: header string vira o nome acessível; header função cai no id.
+    expect(screen.getByRole('button', { name: 'Ordenar por Nome' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ordenar por score' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ordenar por extra' })).toBeInTheDocument();
+    const nomeHeader = screen.getByRole('columnheader', { name: /Nome/ });
+    expect(nomeHeader).toHaveClass('text-center');
+    expect(nomeHeader).toHaveStyle({ width: '120px' });
+    const scoreHeader = screen.getByRole('columnheader', { name: /Pontos/ });
+    expect(scoreHeader).toHaveClass('text-right');
+    expect(scoreHeader).toHaveStyle({ width: '8rem' });
+    // Coluna alinhada à direita inverte o botão para o ícone ficar junto à borda.
+    expect(screen.getByRole('button', { name: 'Ordenar por score' })).toHaveClass(
+      'flex-row-reverse',
+    );
+  });
+
+  it('sem dados e sem emptyState mostra a mensagem padrão, sem tabela', () => {
+    render(
+      React.createElement(DataTable<Row>, {
+        data: [],
+        columns,
+        getRowId: (row: Row) => row.id,
+        sorting: [],
+        onSortingChange: () => {},
+        caption: 'Contatos',
+      }),
+    );
+
+    expect(screen.getByText('Nenhum registro encontrado.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
 });
