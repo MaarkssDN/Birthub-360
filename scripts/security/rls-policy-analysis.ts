@@ -114,3 +114,41 @@ export function tenantTableViolations(state: TableRlsState | undefined): string[
   }
   return out;
 }
+
+/**
+ * Catálogos globais (sem organizationId/tenantId): leitura global é intencional, mas ESCRITA não
+ * pode ser `true` — senão qualquer tenant (papel de app) altera o catálogo de todos (DEM-20261211-006a).
+ */
+export const GLOBAL_CATALOG_TABLES = [
+  'JobRole',
+  'AgentDefinition',
+  'AgentVersion',
+  'RoleAgentGrant',
+  'CapabilityDefinition',
+  'AgentCapabilityGrant',
+  'RoleCapabilityGrant',
+  'Plan',
+  'Integration',
+] as const;
+
+/**
+ * Achados ABERTOS conhecidos (policy de escrita `(true)` ainda vigente). Fonte: handoff 13→12
+ * `.agents/handoffs/onda-dem-20261211/13-para-12-catalog-write-policy.md`. Quando a migration da Vera 12
+ * entrar, o gate passa a exigir que esta lista seja esvaziada (tabela corrigida + listada = falha).
+ */
+export const KNOWN_OPEN_CATALOG_WRITE_FINDINGS: readonly string[] = [...GLOBAL_CATALOG_TABLES];
+
+export function catalogWriteViolations(state: TableRlsState | undefined): string[] {
+  if (!state) return ['sem RLS'];
+  const out: string[] = [];
+  if (!state.enabled) out.push('sem ENABLE ROW LEVEL SECURITY');
+  if (!state.forced) out.push('sem FORCE ROW LEVEL SECURITY');
+  for (const p of state.policies.values()) {
+    if (p.command === 'SELECT') continue;
+    if (p.using === null && p.withCheck === null) continue;
+    if (isTrue(p.using) || isTrue(p.withCheck)) {
+      out.push(`policy "${p.name}" (FOR ${p.command}) permite escrita por qualquer papel: USING/WITH CHECK (true)`);
+    }
+  }
+  return out;
+}
