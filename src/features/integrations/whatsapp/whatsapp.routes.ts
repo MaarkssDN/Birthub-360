@@ -1,13 +1,18 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { type NextFunction, type Request, type Response, Router } from 'express';
+import { z } from 'zod';
+import { requestContext } from '../../../lib/async-context.js';
+import { organizationIdFromEvolutionInstance } from '../../../lib/integrations/whatsapp/evolution.client.js';
+import { logger } from '../../../lib/logger.js';
 import { toE164BR } from '../../../lib/phone.js';
 import { prisma } from '../../../lib/prisma.js';
 import { enqueueWhatsAppCommand } from '../../../lib/queue/whatsappCommand.queue.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
-import { getWhatsAppStatus } from './whatsapp.service.js';
+import { getWhatsAppStatus, recordEvolutionWhatsAppStatus } from './whatsapp.service.js';
 import { recordWhatsAppOptIn, revokeWhatsAppOptIn } from './whatsappConsent.service.js';
-import { listConversations } from './whatsappMessage.service.js';
+import { listConversations, persistWhatsAppMessage } from './whatsappMessage.service.js';
 
 const router = Router();
 const managementRoles = requireRole(['ADMIN', 'GESTOR']);
@@ -253,6 +258,154 @@ router.post(
       }
 
       res.json({ success: true, data: result });
+    } catch (error: any) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * Webhook de entrada da Evolution API 2.3.8 (Blueprint 45 Onda 1, Agente 56).
+ *
+ * Montado em `src/bootstrap/routes.ts` ANTES do mount autenticado de `/api/whatsapp`:
+ * quem chama é o container da Evolution (rede interna/loopback), não um usuário. A
+ * autenticação é o segredo compartilhado em header (`x-evolution-webhook-secret`,
+ * configurado na criação da instância), comparado em tempo constante; sem segredo
+ * configurado no servidor, responde 503 e nada é escrito. O tenant é resolvido da
+ * instância (`bh-<organizationId>`) e validado contra organização existente ANTES de
+ * qualquer escrita. Mensagem entra só por `persistWhatsAppMessage` — o mesmo caminho do
+ * Baileys, incluindo STOP/SAIR → opt-out + purga de fila + revogação de opt-in (69 Eli).
+ * Replay é idempotente pela unicidade `organizationId+waMessageId` da persistência.
+ * Corpo/telefone nunca são logados aqui.
+ */
+const evolutionWebhookSchema = z.object({
+  event: z.string().min(1).max(64),
+  instance: z.string().min(1).max(160),
+  data: z.unknown().optional(),
+});
+
+const EVOLUTION_WEBHOOK_EVENTS = new Set([
+  'MESSAGES_UPSERT',
+  'CONNECTION_UPDATE',
+  'QRCODE_UPDATED',
+]);
+
+function evolutionWebhookSecretMatches(provided: string | undefined): boolean {
+  const expected = process.env.EVOLUTION_WEBHOOK_SECRET?.trim();
+  if (!expected || !provided) return false;
+  // Hash dos dois lados: timingSafeEqual exige buffers do mesmo tamanho e o comprimento
+  // do segredo não vaza pelo tempo de comparação.
+  const a = createHash('sha256').update(provided).digest();
+  const b = createHash('sha256').update(expected).digest();
+  return timingSafeEqual(a, b);
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function evolutionMessageText(data: Record<string, unknown>): string | null {
+  const message = asRecord(data.message);
+  if (!message) return null;
+  const extended = asRecord(message.extendedTextMessage);
+  const image = asRecord(message.imageMessage);
+  const video = asRecord(message.videoMessage);
+  for (const candidate of [message.conversation, extended?.text, image?.caption, video?.caption]) {
+    if (typeof candidate === 'string' && candidate.length > 0) return candidate;
+  }
+  return null;
+}
+
+export const evolutionWebhookRoutes = Router();
+
+evolutionWebhookRoutes.post(
+  '/evolution/webhook',
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!process.env.EVOLUTION_WEBHOOK_SECRET?.trim()) {
+        res.status(503).json({ success: false, error: 'Webhook Evolution não configurado.' });
+        return;
+      }
+      if (!evolutionWebhookSecretMatches(req.header('x-evolution-webhook-secret'))) {
+        res.status(401).json({ success: false, error: 'Não autorizado.' });
+        return;
+      }
+
+      const parsed = evolutionWebhookSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ success: false, error: 'Payload inválido.' });
+        return;
+      }
+      const event = parsed.data.event.toUpperCase().replace(/\./g, '_');
+      if (!EVOLUTION_WEBHOOK_EVENTS.has(event)) {
+        // Evento fora da allowlist: aceito e ignorado, sem escrita.
+        res.json({ success: true, data: { ignored: true } });
+        return;
+      }
+
+      const organizationId = organizationIdFromEvolutionInstance(parsed.data.instance);
+      if (!organizationId) {
+        res.status(400).json({ success: false, error: 'Instância inválida.' });
+        return;
+      }
+      const organization = await prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { id: true },
+      });
+      if (!organization) {
+        // Não revela se a organização existe para quem não conhece o segredo — aqui o
+        // segredo já foi validado, então 404 é só diagnóstico operacional.
+        res.status(404).json({ success: false, error: 'Organização não encontrada.' });
+        return;
+      }
+
+      const data = asRecord(parsed.data.data) ?? {};
+
+      if (event === 'CONNECTION_UPDATE') {
+        const state = typeof data.state === 'string' ? data.state : null;
+        if (state === 'open') {
+          await recordEvolutionWhatsAppStatus(organizationId, 'connected', null);
+        } else if (state === 'connecting') {
+          await recordEvolutionWhatsAppStatus(organizationId, 'connecting', null);
+        } else if (state === 'close') {
+          await recordEvolutionWhatsAppStatus(organizationId, 'disconnected', null);
+        }
+        res.json({ success: true, data: { handled: event } });
+        return;
+      }
+
+      if (event === 'QRCODE_UPDATED') {
+        const qrcode = asRecord(data.qrcode);
+        const qr =
+          (typeof data.base64 === 'string' && data.base64) ||
+          (typeof qrcode?.base64 === 'string' && qrcode.base64) ||
+          null;
+        await recordEvolutionWhatsAppStatus(organizationId, 'connecting', qr);
+        res.json({ success: true, data: { handled: event } });
+        return;
+      }
+
+      // MESSAGES_UPSERT
+      const key = asRecord(data.key);
+      const waMessageId = typeof key?.id === 'string' ? key.id : null;
+      const remoteJid = typeof key?.remoteJid === 'string' ? key.remoteJid : null;
+      if (!waMessageId || !remoteJid) {
+        res.status(400).json({ success: false, error: 'Payload de mensagem inválido.' });
+        return;
+      }
+      await requestContext.run({ tenantId: organizationId }, () =>
+        persistWhatsAppMessage({
+          organizationId,
+          waMessageId,
+          direction: key?.fromMe === true ? 'outbound' : 'inbound',
+          remoteJid,
+          body: evolutionMessageText(data),
+        }),
+      );
+      logger.info({ organizationId, event }, '[whatsapp] Webhook Evolution processado');
+      res.json({ success: true, data: { handled: event } });
     } catch (error: any) {
       next(error);
     }

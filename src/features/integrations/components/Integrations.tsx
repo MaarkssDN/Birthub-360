@@ -28,6 +28,7 @@ import { VoiceHubConnectionPanel } from '../birth-voice/components/VoiceHubConne
 import { OmieConnectionPanel } from '../omie/components/OmieConnectionPanel.js';
 import { SlackConnectionPanel } from '../slack/components/SlackConnectionPanel.js';
 import { StripeConnectionPanel } from '../stripe/components/StripeConnectionPanel.js';
+import { EvolutionUsageNotice } from '../whatsapp/components/EvolutionUsageNotice.js';
 import { WhatsAppWebPanel } from '../whatsapp/components/WhatsAppWebPanel.js';
 import { BitrixExtractionPanel } from './BitrixExtractionPanel.js';
 import { BitrixImportPanel } from './BitrixImportPanel.js';
@@ -325,6 +326,9 @@ export function Integrations() {
                     não há garantia de persistência após hibernação/restart.
                   </p>
                 </IntegrationTruthBox>
+                {/* Aviso de uso exigido pelo LICENSE da Evolution API 2.3.8 (condição b) —
+                    requisito do lote Blueprint 45 Onda 1, não remover. */}
+                <EvolutionUsageNotice />
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <span

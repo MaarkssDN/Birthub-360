@@ -35,7 +35,10 @@ import { externalCrmRoutes } from '../features/integrations/shared/externalCrm.r
 import { slackRoutes } from '../features/integrations/slack/slack.routes.js';
 import { stripeRoutes } from '../features/integrations/stripe/stripe.routes.js';
 import { threecxRoutes } from '../features/integrations/threecx/threecx.routes.js';
-import { whatsappRoutes } from '../features/integrations/whatsapp/whatsapp.routes.js';
+import {
+  evolutionWebhookRoutes,
+  whatsappRoutes,
+} from '../features/integrations/whatsapp/whatsapp.routes.js';
 import { agentRoutes } from '../features/intelligence/routes/agent.routes.js';
 import { commercialAgentRoutes } from '../features/intelligence/routes/commercial-agent.routes.js';
 import { intelligenceRoutes } from '../features/intelligence/routes/intelligence.routes.js';
@@ -220,6 +223,11 @@ export function mountFeatureRoutes(app: Express): void {
   );
   // Coaching semanal por IA (Piloto 007) — cada vendedor só gera o próprio, sem restrição de papel.
   app.use('/api/gamification', authenticateToken, requireTenant, gamificationRoutes);
+  // Webhook da Evolution API (Blueprint 45 Onda 1): quem chama é o container da Evolution
+  // (rede interna), sem sessão de usuário — autenticação própria por segredo em header +
+  // validação de tenant no handler. Montado ANTES do mount autenticado abaixo; só expõe
+  // POST /api/whatsapp/evolution/webhook.
+  app.use('/api/whatsapp', evolutionWebhookRoutes);
   app.use('/api/whatsapp', authenticateToken, requireTenant, whatsappRoutes);
   app.use('/api/integrations/birth-voice', authenticateToken, requireTenant, birthVoiceRoutes);
   app.use('/api/integrations/3cx', authenticateToken, requireTenant, threecxRoutes);
