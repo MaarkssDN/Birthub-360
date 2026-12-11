@@ -1989,6 +1989,14 @@ paths:
         - name: limit
           in: query
           schema: { type: integer, default: 50 }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [name, seniority, createdAt] }
+          description: Campo de ordenação (allowlist; inválido cai no default createdAt desc)
+        - name: dir
+          in: query
+          schema: { type: string, enum: [asc, desc] }
+          description: Direção da ordenação (obrigatório junto de sort)
       responses:
         '200':
           description: OK

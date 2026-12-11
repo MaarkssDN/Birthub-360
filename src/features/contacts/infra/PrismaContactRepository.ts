@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { contactSearchIndexClauses } from '../../../lib/crypto/piiIndex.js';
 import { prisma } from '../../../lib/prisma.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
-import type { Contact, ContactRepository } from '../domain/Contact.js';
+import type { Contact, ContactRepository, ContactSort } from '../domain/Contact.js';
 
 /**
  * Tenancy defense-in-depth (DEBT-0018, auditoria 2026-11-18 CRM-04): `contactSchema.companyId`
@@ -25,12 +25,33 @@ async function assertContactCompanyInTenant(
   if (!found) throw new AppError('Empresa vinculada não encontrada.', 400);
 }
 
+const CONTACT_SORT_FIELDS = ['name', 'seniority', 'createdAt'] as const;
+
+function contactOrderBy(sort?: ContactSort): Prisma.ContactOrderByWithRelationInput[] {
+  if (
+    sort &&
+    (CONTACT_SORT_FIELDS as readonly string[]).includes(sort.field) &&
+    (sort.direction === 'asc' || sort.direction === 'desc')
+  ) {
+    // seniority é anulável: sem nulls explícito o Postgres põe nulos no topo em
+    // desc (NULL é "maior" que qualquer valor) — contato sem seniority lideraria
+    // a lista decrescente. Nulos sempre no fim, nas duas direções (R2 do G4).
+    // name/createdAt são obrigatórios no schema, sem caso de nulo.
+    if (sort.field === 'seniority') {
+      return [{ seniority: { sort: sort.direction, nulls: 'last' } }, { id: 'asc' }];
+    }
+    return [{ [sort.field]: sort.direction }, { id: 'asc' }];
+  }
+  return [{ createdAt: 'desc' }, { id: 'asc' }];
+}
+
 export class PrismaContactRepository implements ContactRepository {
   async findAllWithFilters(
     organizationId: string,
     query?: string,
     page: number = 1,
     limit: number = 50,
+    sort?: ContactSort,
   ): Promise<{ data: Contact[]; meta: unknown }> {
     const where: Prisma.ContactWhereInput = { organizationId };
     if (query) {
@@ -58,7 +79,11 @@ export class PrismaContactRepository implements ContactRepository {
         skip,
         take: limit,
         include: { company: true },
-        orderBy: { createdAt: 'desc' },
+        // Ordenação server-side com allowlist fechada (Blueprint 45 Onda 0B): campo/direção
+        // fora da lista caem no default atual (createdAt desc); nunca interpolar entrada do
+        // usuário em orderBy. Desempate estável por id para a paginação não repetir/pular
+        // linhas entre páginas. Tenancy (where.organizationId) intocada.
+        orderBy: contactOrderBy(sort),
       }),
       prisma.contact.count({ where }),
     ]);

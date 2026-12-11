@@ -13,9 +13,12 @@ const prismaMock = {
   },
   contact: {
     findFirst: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
   },
+  $transaction: vi.fn(async (operations: Promise<unknown>[]) => Promise.all(operations)),
 };
 
 vi.mock('../../../../lib/prisma', () => ({ prisma: prismaMock }));
@@ -97,4 +100,94 @@ describe('PrismaContactRepository — validação de tenant de companyId (DEBT-0
     expect(prismaMock.company.findFirst).not.toHaveBeenCalled();
     expect(prismaMock.contact.update).toHaveBeenCalled();
   });
+});
+
+describe('PrismaContactRepository.findAllWithFilters — ordenação server-side (Onda 0B)', () => {
+  function primeList() {
+    prismaMock.contact.findMany.mockResolvedValue([]);
+    prismaMock.contact.count.mockResolvedValue(0);
+  }
+
+  it('sem sort: mantém o default atual (createdAt desc) com desempate por id e tenancy', async () => {
+    primeList();
+    const repo = new PrismaContactRepository();
+
+    await repo.findAllWithFilters('org-1', undefined, 1, 20);
+
+    expect(prismaMock.contact.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-1' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      }),
+    );
+  });
+
+  it('sort válido da allowlist vira orderBy com desempate estável', async () => {
+    primeList();
+    const repo = new PrismaContactRepository();
+
+    await repo.findAllWithFilters('org-1', undefined, 2, 20, {
+      field: 'name',
+      direction: 'asc',
+    });
+
+    expect(prismaMock.contact.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-1' },
+        skip: 20,
+        take: 20,
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      }),
+    );
+  });
+
+  it('sort fora da allowlist (runtime) cai no default, sem interpolar entrada', async () => {
+    primeList();
+    const repo = new PrismaContactRepository();
+
+    await repo.findAllWithFilters('org-1', undefined, 1, 20, {
+      field: 'email',
+      direction: 'asc',
+    } as never);
+
+    expect(prismaMock.contact.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] }),
+    );
+  });
+
+  it('direção inválida (runtime) cai no default', async () => {
+    primeList();
+    const repo = new PrismaContactRepository();
+
+    await repo.findAllWithFilters('org-1', undefined, 1, 20, {
+      field: 'seniority',
+      direction: 'sideways',
+    } as never);
+
+    expect(prismaMock.contact.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] }),
+    );
+  });
+});
+
+describe('PrismaContactRepository — nulos de seniority sempre no fim (R2 do G4)', () => {
+  it.each(['asc', 'desc'] as const)(
+    'seniority %s usa nulls last (Postgres poria nulos no topo em desc)',
+    async (direction) => {
+      prismaMock.contact.findMany.mockResolvedValue([]);
+      prismaMock.contact.count.mockResolvedValue(0);
+      const repo = new PrismaContactRepository();
+
+      await repo.findAllWithFilters('org-1', undefined, 1, 20, {
+        field: 'seniority',
+        direction,
+      });
+
+      expect(prismaMock.contact.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [{ seniority: { sort: direction, nulls: 'last' } }, { id: 'asc' }],
+        }),
+      );
+    },
+  );
 });
