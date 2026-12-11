@@ -14,8 +14,8 @@ export class TeamController {
 
   async getMembers(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const organizationId =
-        (req as AuthRequest).user?.organizationId || (req.query.organizationId as string);
+      // Tenant vem só da sessão autenticada — nunca de query/body (o cliente não escolhe tenant).
+      const organizationId = (req as AuthRequest).user?.organizationId;
       if (!organizationId) {
         res.status(400).json({ success: false, error: 'Contexto de organizacao obrigatorio' });
         return;
@@ -29,8 +29,11 @@ export class TeamController {
 
   async inviteMember(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const organizationId =
-        (req as AuthRequest).user?.organizationId || (req.body ?? {}).organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
+      if (!organizationId) {
+        res.status(400).json({ success: false, error: 'Contexto de organizacao obrigatorio' });
+        return;
+      }
       const invitedBy = (req as AuthRequest).user?.id || 'system';
       const { email, role } = req.body ?? {};
 
@@ -53,9 +56,14 @@ export class TeamController {
 
   async updateRole(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const organizationId = (req as AuthRequest).user?.organizationId || req.body.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
       const { memberId } = req.params;
       const { role } = req.body ?? {};
+
+      if (!organizationId) {
+        res.status(400).json({ success: false, error: 'Contexto de organizacao obrigatorio' });
+        return;
+      }
 
       if (!memberId || typeof role !== 'string' || !role) {
         res
@@ -81,10 +89,13 @@ export class TeamController {
 
   async removeMember(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const organizationId =
-        (req as AuthRequest).user?.organizationId || (req.query.organizationId as string);
+      const organizationId = (req as AuthRequest).user?.organizationId;
       const { memberId } = req.params;
 
+      if (!organizationId) {
+        res.status(400).json({ success: false, error: 'Contexto de organizacao obrigatorio' });
+        return;
+      }
       if (!memberId) {
         res.status(400).json({ success: false, error: 'ID do membro obrigatorio' });
         return;
