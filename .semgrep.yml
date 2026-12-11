@@ -1,0 +1,133 @@
+# Regras próprias do Birthub 360 — Onda 0A Semgrep PR-B (modo relatório)
+# Dono: Agente 99 Vito. Revisor de tenancy: Agente 13 Nilo (revisão 2026-12-11:
+# APROVADO COM RESSALVAS só para modo relatório; allowlist definitiva e PR-C
+# bloqueados até decisão do Marcelo).
+# Caminho canônico: requireTenant injeta Prisma escopado; getTenantPrisma(organizationId)
+# força organizationId e contexto RLS (src/lib/tenant-prisma.ts). Estas regras existem para
+# apontar desvios desse caminho.
+# Severidade: ERROR = padrão sem uso legítimo conhecido fora das exclusões nomeadas;
+# WARNING = inventário/calibração com uso legítimo majoritário. No PR-B nenhuma bloqueia
+# (step de relatório no workflow); promoção a bloqueante é o PR-C, regra a regra.
+# Exclusão nova exige categoria nomeada + motivo neste arquivo + revisão do 13.
+# Supressão genérica (blanket) é proibida.
+rules:
+  - id: birthub.no-raw-prisma-outside-tenant-layer
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Instanciar um PrismaClient próprio contorna o singleton com interceptors de tenant/RLS
+      (src/lib/prisma.ts). Importe o singleton ou use getTenantPrisma(organizationId) /
+      o Prisma injetado por requireTenant. Calibração PR-B (2026-12-11): importar o
+      singleton é a norma da arquitetura (294 ocorrências) — a regra mira só a instanciação.
+      Dúvida de tenancy: handoff ao Agente 13 Nilo.
+    metadata:
+      owner: 99-vito
+      reviewer: 13-nilo
+      category: security
+      subcategory: [tenancy]
+    pattern: new PrismaClient(...)
+    paths:
+      exclude:
+        # Único dono do mecanismo: é aqui que o singleton nasce.
+        - src/lib/prisma.ts
+        # Seed baseline nomeado (handoff 14 Bia: migrar p/ singleton ou registrar exceção).
+        - scripts/seed.ts
+
+  - id: birthub.no-bypass-rls-outside-allowlist
+    languages: [typescript]
+    # WARNING na calibração: inventário de 55 ocorrências em src/ (2026-12-11, padrão AST),
+    # maioria legítima (auth pré-tenant, workers cross-tenant, webhooks resolvendo tenant).
+    # Promoção exige allowlist definitiva por categoria — decisão do Marcelo pendente.
+    severity: WARNING
+    message: >-
+      bypass de RLS fora dos arquivos donos do mecanismo quebra o isolamento multi-tenant.
+      Se o caso é legítimo (job administrativo governado), registre a exclusão por categoria
+      nomeada com motivo neste arquivo e peça revisão do Agente 13 Nilo — nunca em silêncio.
+    metadata:
+      owner: 99-vito
+      reviewer: 13-nilo
+      category: security
+      subcategory: [tenancy]
+    pattern-either:
+      - pattern: |
+          $CTX.run({ ..., bypassRls: true, ... }, ...)
+      - pattern: |
+          $CTX.enterWith({ ..., bypassRls: true, ... })
+    paths:
+      exclude:
+        - src/lib/tenant-prisma.ts
+        - src/lib/prisma.ts
+        - src/lib/prisma-interceptors.ts
+        - src/lib/async-context.ts
+        # Categorias nomeadas de scripts fora do request path (sem blanket scripts/**):
+        # auditoria/backfill/coverage de RLS e credenciais (donos 13/98).
+        - scripts/security/**
+        # Administração de identidade emergencial/manual (dono 96/98, execução humana).
+        - scripts/emergency-*.ts
+        - scripts/reset-*.ts
+        - scripts/create-user-*.ts
+        - scripts/set-admin*.ts
+        # Seeds baseline/demo (dono 14).
+        - scripts/seed*.ts
+
+  - id: birthub.no-organization-id-from-request
+    languages: [typescript]
+    severity: WARNING
+    message: >-
+      organizationId lido da requisição (body/query) permite ao cliente escolher o tenant.
+      O tenant vem da sessão autenticada via requireTenant, nunca do payload.
+      Dúvida de tenancy: handoff ao Agente 13 Nilo.
+    metadata:
+      owner: 99-vito
+      reviewer: 13-nilo
+      category: security
+      subcategory: [tenancy]
+    pattern-either:
+      - pattern: $REQ.body.organizationId
+      - pattern: $REQ.body?.organizationId
+      - pattern: $REQ.body["organizationId"]
+      - pattern: ($REQ.body ?? {}).organizationId
+      - pattern: $REQ.query.organizationId
+      - pattern: $REQ.query?.organizationId
+      - pattern: $REQ.query["organizationId"]
+      - pattern: ($REQ.query ?? {}).organizationId
+      - pattern: |
+          const { ..., organizationId, ... } = $REQ.body;
+      - pattern: |
+          const { ..., organizationId: $ALIAS, ... } = $REQ.body;
+      - pattern: |
+          const { ..., organizationId, ... } = $REQ.query;
+      - pattern: |
+          const { ..., organizationId: $ALIAS, ... } = $REQ.query;
+      - pattern: |
+          const { ..., organizationId, ... } = $REQ.body ?? {};
+      - pattern: |
+          const { ..., organizationId: $ALIAS, ... } = $REQ.body ?? {};
+
+  - id: birthub.no-raw-unsafe-query
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      $queryRawUnsafe/$executeRawUnsafe monta SQL sem parametrização: abre injeção e pode
+      contornar o RLS. Use $queryRaw/$executeRaw com template parametrizado ou o client
+      escopado por tenant. Exceção só com motivo registrado e revisão do Agente 13 Nilo.
+    metadata:
+      owner: 99-vito
+      reviewer: 13-nilo
+      category: security
+      subcategory: [tenancy, injection]
+    pattern-either:
+      - pattern: $CLIENT.$queryRawUnsafe(...)
+      - pattern: $CLIENT.$executeRawUnsafe(...)
+      # Chamada genérica $queryRawUnsafe<T>(...) não casa padrão AST no Semgrep TS
+      # (verificado 1.189.0); regex ancorada + exclusão da declaração de interface.
+      - patterns:
+          - pattern-regex: "(await|return|=)\\s+[\\w.]+\\.\\$(query|execute)RawUnsafe\\s*<"
+    paths:
+      exclude:
+        # Dono do mecanismo: set_config de app.current_tenant_id/app.bypass_rls parametrizado.
+        - src/lib/prisma.ts
+        # SQL parametrizado ($1..$n) com organizationId obrigatório e runAsTenant;
+        # interpolação só do nome constante da tabela. Confirmado na revisão do 13
+        # apenas para modo relatório; allowlist definitiva segue pendente.
+        - src/lib/queue/outbox/prismaOutbox.repository.ts
