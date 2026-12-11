@@ -224,9 +224,10 @@ jobs:
             exit 1
           fi
 
+      # Bloqueante (missão CI todo verde, 2026-12-11): typecheck medido verde localmente
+      # na base d09b9885; continue-on-error removido.
       - name: Run Type Check
         run: npm run typecheck
-        continue-on-error: true
 
       - name: Verificar governança e parecer independente (Agente 09 — Silas)
         run: npm run verify:governance-reviews
