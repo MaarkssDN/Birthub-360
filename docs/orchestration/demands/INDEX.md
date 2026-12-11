@@ -35,6 +35,9 @@
 | 00 | esta sessão (Orquestrador) | ativa |
 | 18 | local_519bd6a6-3fea-41bf-811b-e9145523e32d | ativa, ack confirmado |
 | demais | não criadas (criação sob demanda) | — |
-- **DEM-20261209-SCHEMATHESIS-VALIDACAO**: EM_VALIDAÇÃO — PR #567; 5xx/ST204/ST108 fechados localmente, ST201/ST202/ST103 rebaixados a relatório por decisão do Marcelo, triagem por operação com a Zara (21).
+- **DEM-20261209-SCHEMATHESIS-VALIDACAO**: EM_VALIDAÇÃO — PR #567; 5xx/ST204/ST108 fechados localmente, ST201/ST202/ST103 rebaixados a relatório por decisão do Marcelo, triagem por operação com a Zara (21). **#567 mergeado em `main` (`ceca45a4`, 2026-12-10)**; a triagem segue em DEM-20261210-SCHEMATHESIS-TRIAGEM.
 - **DEM-20261209-SONAR-GATE**: PLANEJADA — pós-merge do #567; calibrar "código novo" por versão, contar cobertura de integração e reduzir duplicação (dono 00, prazo 2027-01-08).
 - **DEM-20261210-HOTSPOTS-MODULARIZACAO**: EM_ANDAMENTO — branch `agente/modularizacao-hotspots-705` (base `a0a2d57d`), em paralelo ao #567; modularizar 4 hotspots do #705 (donos 36 e 41); execução concluída (537/786/450/852), gates estáticos consolidados verdes, test:unit em andamento, E2E pendente; PR só entra após o merge do #567.
+- **DEM-20261210-SCHEMATHESIS-TRIAGEM**: PLANEJADA — pós-merge do #567; triagem por operação de ST201/ST202/ST103 (dono 21 Zara).
+- **DEM-20261210-PARECER09-OPCIONAIS**: PLANEJADA — pós-merge do #567; itens opcionais dos pareceres do Silas (distribuídos por dono).
+- **DEM-20261210-BACKLOG-POS-567**: PLANEJADA — pós-merge do #567; pendências fora do escopo do #567 (donos propostos, a confirmar).
