@@ -35,6 +35,11 @@ describe('pii-recognizers-br — detecção', () => {
     );
   });
 
+  it('gatilho de nome é case-insensitive sem modificador inline', () => {
+    const spans = detectPiiBr('CLIENTE: Mariana Silva relatou o problema');
+    expect(spans.map((s) => s.entity)).toContain('PERSON');
+  });
+
   it('detecta CNPJ, Pix EVP com contexto e preserva UUID interno', () => {
     const uuid = '123e4567-e12b-42d1-a456-426655440000';
     expect(detectPiiBr(`empresa CNPJ ${CNPJ}`).map((s) => s.entity)).toContain('BR_CNPJ');

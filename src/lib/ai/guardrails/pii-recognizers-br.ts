@@ -179,14 +179,12 @@ const RECOGNIZERS: Recognizer[] = [
   {
     entity: 'BR_CEP',
     pattern: /\b\d{5}-\d{3}\b/g,
-    score: (text, m) =>
-      hasContext(text, m.index, ['cep', 'endereço', 'endereco']) ? 0.85 : 0.6,
+    score: (text, m) => (hasContext(text, m.index, ['cep', 'endereço', 'endereco']) ? 0.85 : 0.6),
   },
   {
     entity: 'BR_PLATE',
     pattern: /\b[A-Z]{3}\d[A-Z]\d{2}\b|\b[A-Z]{3}-\d{4}\b/g,
-    score: (text, m) =>
-      hasContext(text, m.index, ['placa', 'veículo', 'veiculo']) ? 0.9 : 0.55,
+    score: (text, m) => (hasContext(text, m.index, ['placa', 'veículo', 'veiculo']) ? 0.9 : 0.55),
   },
   {
     entity: 'DATE_OF_BIRTH',
@@ -198,19 +196,39 @@ const RECOGNIZERS: Recognizer[] = [
 
 const NOME_CAP =
   '[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]+(?:\\s+(?:de|da|do|das|dos|e)\\s+[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]+|\\s+[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]+){1,4}';
-const NOME_LOW =
-  '[a-zà-öø-ÿ]+(?:\\s+(?:de|da|do|das|dos)\\s+[a-zà-öø-ÿ]+|\\s+[a-zà-öø-ÿ]+){1,3}';
-const GATILHO =
-  '(?:cliente|contato|lead qualificado|motorista|contratante|cadastro|atendimento|aberto por|prezado\\(a\\)|senhor|senhora|sr\\.|sra\\.|dr\\.|dra\\.|nome completo\\?\\s*cliente)\\s*:?\\s*';
+const NOME_LOW = '[a-zà-öø-ÿ]+(?:\\s+(?:de|da|do|das|dos)\\s+[a-zà-öø-ÿ]+|\\s+[a-zà-öø-ÿ]+){1,3}';
+// JS não suporta modificador inline de caixa: o gatilho é case-insensitive
+// por classes de caracteres, mantendo NOME_CAP sensível à caixa.
+const GATILHOS = [
+  'cliente',
+  'contato',
+  'lead qualificado',
+  'motorista',
+  'contratante',
+  'cadastro',
+  'atendimento',
+  'aberto por',
+  'prezado(a)',
+  'senhor',
+  'senhora',
+  'sr.',
+  'sra.',
+  'dr.',
+  'dra.',
+];
+const GATILHO = `(?:${GATILHOS.map((g) =>
+  g
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`)
+    .replace(/ /g, '\\s+'),
+).join('|')})\\s*:?\\s*`;
 const PERSON_PATTERNS: Array<{ pattern: RegExp; score: number }> = [
-  { pattern: new RegExp(`(?i:${GATILHO})(${NOME_CAP})`, 'g'), score: 0.8 },
+  { pattern: new RegExp(`${GATILHO}(${NOME_CAP})`, 'g'), score: 0.8 },
   { pattern: new RegExp(`(?:aqui é|cliente:)\\s*(${NOME_LOW})`, 'g'), score: 0.7 },
   { pattern: new RegExp(`(?:^|\\n)(${NOME_CAP})\\n`, 'g'), score: 0.75 },
 ];
-const ADDRESS_PATTERN =
-  /\b(?:rua|avenida|av\.|travessa|alameda|estrada|rodovia)\s+[^.\n]{3,110}/gi;
-const PERSON_STOP_TAIL =
-  /\s+(?:relatou|pediu|informou|chegou|sócio|relatando|atendente|cliente)\b/;
+const ADDRESS_PATTERN = /\b(?:rua|avenida|av\.|travessa|alameda|estrada|rodovia)\s+[^.\n]{3,110}/gi;
+const PERSON_STOP_TAIL = /\s+(?:relatou|pediu|informou|chegou|sócio|relatando|atendente|cliente)\b/;
 const PERSON_STOP_HEAD = new Set([
   'rua',
   'avenida',
@@ -230,10 +248,7 @@ function detectRaw(text: string, threshold: number): PiiSpan[] {
       const score = rec.score(text, m);
       if (score >= threshold) {
         let entity = rec.entity;
-        if (
-          entity === 'PHONE_BR' &&
-          hasContext(text, m.index, ['chave pix', 'pix'], 30)
-        ) {
+        if (entity === 'PHONE_BR' && hasContext(text, m.index, ['chave pix', 'pix'], 30)) {
           entity = 'PIX_KEY';
         }
         spans.push({ start: m.index, end: m.index + m[0].length, entity, score });
@@ -261,9 +276,7 @@ function detectRaw(text: string, threshold: number): PiiSpan[] {
   // sem isto, a prioridade do CEP bloquearia o span ADDRESS inteiro.
   const enderecos = spans.filter((s) => s.entity === 'ADDRESS');
   const filtrados = spans.filter(
-    (s) =>
-      s.entity !== 'BR_CEP' ||
-      !enderecos.some((a) => a.start <= s.start && s.end <= a.end),
+    (s) => s.entity !== 'BR_CEP' || !enderecos.some((a) => a.start <= s.start && s.end <= a.end),
   );
   return resolveOverlaps(filtrados);
 }
