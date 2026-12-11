@@ -115,7 +115,7 @@ const commandModule = ([name, ico, desc, modalDesc]: CommandModuleRow): CommandM
 });
 
 // 11 MÓDULOS ADAPTATIVOS (8 Pilares Centrais + 3 Complementares — BENTO GRID REFINADO)
-// prettier-ignore
+// biome-ignore format: entradas em uma linha para não repetir a estrutura (duplicação Sonar)
 export const ADAPTIVE_PILLARS = [
   adaptivePillar(['01', 'b360-bento-p1', 'Hub comercial', 'Centralize contas, pipeline e oportunidades em uma visão 360° de cada negociação.', '/landing/assets/pillar-hub.jpg', '', '#00D4FF', 'PIPELINE 360°', 'Simulação:', 'R$ 4,2M pipeline', 'Hub Comercial', 'Centralização de contas, pipeline comercial unificado e visão 360° de cada oportunidade em negociação com rastreabilidade total.']),
   adaptivePillar(['02', 'b360-bento-p2', 'Inteligência de mercado', 'Enriqueça dados B2B, identifique sinais de compra e qualifique decisores com precisão.', '/landing/assets/pillar-market.jpg', 'b360-c-pink', '#FF2D9B', 'ENRIQUECIMENTO B2B', 'Simulação:', '96% Match ICP', 'Inteligência de Mercado', 'Enriquecimento analítico de dados B2B, mapeamento de contas, identificação de sinais de compra e qualificação preditiva.']),
@@ -131,7 +131,7 @@ export const ADAPTIVE_PILLARS = [
 ];
 
 // ECOSSISTEMA DE INTEGRAÇÕES OFICIAIS
-// prettier-ignore
+// biome-ignore format: entradas em uma linha para não repetir a estrutura (duplicação Sonar)
 export const ADAPTIVE_INTEGRATIONS = [
   adaptiveIntegration(['Bitrix24', 'Sincronização bidirecional de leads, contatos, negócios e etapas de funil.', '/landing/assets/bitrix24.svg', 'active' as const, 'Em Produção']),
   adaptiveIntegration(['WhatsApp Oficial API', 'Conversas oficiais registradas na linha do tempo com opt-in auditável.', '/landing/assets/whatsapp.svg', 'active' as const, 'Em Produção']),
@@ -239,7 +239,7 @@ export function renderPillarVisual(num: string) {
 }
 
 // MÓDULOS DO COMMAND CENTER SANDBOX (11 MÓDULOS OFICIAIS DA PLATAFORMA)
-// prettier-ignore
+// biome-ignore format: entradas em uma linha para não repetir a estrutura (duplicação Sonar)
 export const COMMAND_MODULES = [
   commandModule(['Hub Comercial', '▦', 'Pipeline e contas 360°', 'Núcleo operacional: pipeline kanban, gestão de negócios, propostas e cadastro unificado de contas e decisores — a base de dados sobre a qual todos os outros módulos operam.']),
   commandModule(['Inteligência de Mercado', '◎', 'Prospecção multi-fonte', 'Motor de prospecção multi-fonte: consulta CNPJ, Apollo, Hunter, Google Places, LinkedIn e mais; enriquece contas com dados societários e monta um dossiê 360° antes da abordagem.']),
