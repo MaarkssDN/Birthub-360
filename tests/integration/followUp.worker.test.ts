@@ -190,7 +190,7 @@ describe('runDailyFollowUpScan — job real de follow-up de WhatsApp (Postgres +
 
   it('OptOutRecord ativo do WhatsApp (motor oficial) → nunca recebe mensagem, mesmo sem flag em customFields', async () => {
     const org = await createTestOrg();
-    const { lead } = await seedEligibleLead(org, '11966665555');
+    const { lead } = await seedEligibleLead(org, '11900000001');
     await asOrg(org, () =>
       prisma.optOutRecord.create({
         data: {
@@ -212,8 +212,8 @@ describe('runDailyFollowUpScan — job real de follow-up de WhatsApp (Postgres +
   it('acesso cruzado: lead da org A apontando para contato da org B não envia nada', async () => {
     const orgA = await createTestOrg();
     const orgB = await createTestOrg();
-    const { lead: leadA } = await seedEligibleLead(orgA, '11944443333');
-    const { contact: contactB } = await seedEligibleLead(orgB, '11922221111');
+    const { lead: leadA } = await seedEligibleLead(orgA, '11900000002');
+    const { contact: contactB } = await seedEligibleLead(orgB, '11900000003');
     await connectFakeSession(orgA);
     // Força a referência cruzada (dado corrompido): o lead de A passa a apontar o contato de B.
     await asOrg(orgA, () =>
