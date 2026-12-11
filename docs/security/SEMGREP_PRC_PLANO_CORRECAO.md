@@ -1,0 +1,40 @@
+# Semgrep PR-C — plano de correção do inventário (baseline + gradual)
+
+Decisão do Marcelo (2026-12-11): regras próprias bloqueantes só para achado novo
+(baseline fechado no workflow: `base.sha` do PR, `before` no push, merge-base com
+`origin/main` no dispatch — nunca a ponta da main) + supressão pontual gradual.
+Baseline não é anistia: este plano tem dono e prazo por categoria, contados do merge
+do PR-C. Revisão mensal do inventário: Agente 99 (Vito) + Agente 13 (Nilo); contagem
+que não cair no prazo volta ao Agente 00 como bloqueio, não como renovação automática.
+
+Inventário na calibração (2026-12-11, escopo do workflow): 54 achados =
+42 bypass (41 em `src/` + `scripts/tmp-verify-user.ts`), 6 unsafe, 6 organizationId
+(correção do Nilo no PR #761, zera após merge), 0 prisma.
+
+## Política de supressão
+`nosemgrep` pontual **só** para falso positivo comprovado ou exceção aprovada pelo
+13+99, sempre com categoria+model+motivo+dono na linha. Achado verdadeiro se corrige
+ou entra neste plano — nunca se suprime. Exclusão por pasta (blanket) proibida.
+
+## Plano por categoria
+| Categoria | Sites | Dono | Prazo (pós-merge PR-C) | Destino |
+|---|---|---|---|---|
+| F. Script temporário que escreve sob bypass (`scripts/tmp-verify-user.ts`) | 1 | 99 + 14 | 7 dias | Remover o script |
+| E. Repositórios/rotas pontuais (signature, crm360, booking×2) | 4 | 13 + donos | 30 dias | Revisar um a um contra `BYPASS_RLS_ALLOWED_MODELS`; supressão pontual aprovada ou correção |
+| Unsafe: DbHandle legado outbound (`db.ts:33/45`) | 2 | 43 (Amon) + 13 | 30 dias p/ decidir, 60 p/ executar | Migrar p/ runInTransaction ou allowlist nomeada com prazo |
+| Unsafe: dbRoleCheck SQL constante (`:78/84`) + scripts (preflight, seed-video) | 4 | 90/13, 14 | 30 dias | Allowlist nomeada com motivo ou correção pontual |
+| A. Auth pré-tenant/sessão | 10 | 96/97 + 13 | 60 dias | Supressão pontual aprovada por site ou helper governado único |
+| C. Webhooks/integrações resolvendo tenant | 7 | 50 (Atlas) + 13 | 60 dias | Idem, por integração |
+| D. Bootstrap/infra | 5 | 90 + 13 | 60 dias | Idem |
+| B. Workers/jobs cross-tenant | 15 | donos dos jobs + 23/13 | 90 dias | Helper governado de varredura cross-tenant (revisão do Nilo antes de virar padrão) ou supressão pontual aprovada |
+| organizationId da requisição | 6→0 | 13 | merge do #761 | Regra já ERROR; baseline protege o existente até o merge |
+| ai-voice-load-server (fora do escopo, 4 sites) | — | 60 + 99 | junto do PR-C | Exclusão explícita nomeada em `.semgrepignore` (ferramenta de carga, não produto); entra na revisão mensal com a condição de **nunca ser deployado** |
+
+## Pré-condições de publicação do PR-C
+1. ~~PR #757 (regras) e PR #755 (pin `semgrep/semgrep:1.189.0`) mergeados~~ — cumprido
+   em 2026-12-11 (merges 13f44187 e 7d638b97); lote rebaseado sobre a main atual.
+   Nota: baseline em `workflow_dispatch` rodando na própria main é vácuo (merge-base =
+   HEAD) — o gate vale em PR e push; dispatch é só conferência manual.
+3. G4 do Silas no SHA exato deste lote + revisão do Nilo nas exclusões.
+4. Required check `Semgrep SAST` nas settings só depois do merge (ação humana),
+   quando o `continue-on-error` já tiver saído.
