@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { contactSearchIndexClauses } from '../../../lib/crypto/piiIndex.js';
-import { prisma } from '../../../lib/prisma.js';
+import { prisma, runInTransaction } from '../../../lib/prisma.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { Contact, ContactRepository, ContactSort } from '../domain/Contact.js';
 
@@ -72,21 +72,25 @@ export class PrismaContactRepository implements ContactRepository {
 
     const skip = (page - 1) * limit;
 
-    // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
-    const [data, total] = await prisma.$transaction([
-      prisma.contact.findMany({
-        where,
-        skip,
-        take: limit,
-        include: { company: true },
-        // Ordenação server-side com allowlist fechada (Blueprint 45 Onda 0B): campo/direção
-        // fora da lista caem no default atual (createdAt desc); nunca interpolar entrada do
-        // usuário em orderBy. Desempate estável por id para a paginação não repetir/pular
-        // linhas entre páginas. Tenancy (where.organizationId) intocada.
-        orderBy: contactOrderBy(sort),
-      }),
-      prisma.contact.count({ where }),
-    ]);
+    const [data, total] = await runInTransaction(
+      async (tx) => {
+        return Promise.all([
+          tx.contact.findMany({
+            where,
+            skip,
+            take: limit,
+            include: { company: true },
+            // Ordenação server-side com allowlist fechada (Blueprint 45 Onda 0B): campo/direção
+            // fora da lista caem no default atual (createdAt desc); nunca interpolar entrada do
+            // usuário em orderBy. Desempate estável por id para a paginação não repetir/pular
+            // linhas entre páginas. Tenancy (where.organizationId) intocada.
+            orderBy: contactOrderBy(sort),
+          }),
+          tx.contact.count({ where }),
+        ]);
+      },
+      { organizationId },
+    );
 
     return {
       data: data as unknown as Contact[],
