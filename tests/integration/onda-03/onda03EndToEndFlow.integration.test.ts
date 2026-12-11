@@ -41,7 +41,7 @@ describe('Onda 03 — Teste de Homologação E2E da Jornada de Autonomia Comerci
       leadId: 'lead-corp-100',
       leadName: 'Fernanda Diretora de Operações',
       companyName: 'TransGlobal Logística S/A',
-      phoneNumber: '+5511999887766',
+      phoneNumber: '+5511900000001',
       sellerId: 'user-closer-ana',
       sellerEmail: 'ana.closer@birthhub.com',
       callGoal: 'Modernização de frotas e automação de roteirização',
@@ -62,7 +62,7 @@ describe('Onda 03 — Teste de Homologação E2E da Jornada de Autonomia Comerci
         cadenceId: 'default-b2b-cadence',
         leadId: 'lead-corp-100',
         contactEmail: 'fernanda@transglobal.com.br',
-        contactPhone: '+5511999887766',
+        contactPhone: '+5511900000001',
       });
 
       expect(enrolled.status).toBe('active');

@@ -137,7 +137,7 @@ describe('WhatsAppMessage — isolamento de tenant (integração real, RLS real)
     );
     const contactA = await withTenant(ORG_A, async () =>
       prisma.contact.create({
-        data: { name: 'Contato A2', phone: '+5511999880003', companyId: companyA.id },
+        data: { name: 'Contato A2', phone: '+5511900000003', companyId: companyA.id },
       }),
     );
     const leadA = await withTenant(ORG_A, async () =>
@@ -156,7 +156,7 @@ describe('WhatsAppMessage — isolamento de tenant (integração real, RLS real)
           organizationId: ORG_A,
           waMessageId: `wa-tenant-a2-${suffix}`,
           direction: 'inbound',
-          phoneE164: '+5511999880003',
+          phoneE164: '+5511900000003',
           body: 'Mensagem sensível de A, item 2',
           contactId: contactA.id,
           leadId: leadA.id,

@@ -105,7 +105,7 @@ const VALID_HEADERS = { 'x-birthhub360-webhook-secret': 'segredo-de-teste' };
 function blandPayload(overrides: Record<string, unknown> = {}) {
   return {
     call_id: 'call-123',
-    phone_number: '+55 11 98877-6655',
+    phone_number: '+55 11 90000-0002',
     summary: 'Cliente interessado',
     concatenated_transcript: 'Conversa completa aqui',
     recording_url: 'https://example.com/rec.mp3',
@@ -121,7 +121,7 @@ beforeEach(() => {
     id: 'lead-1',
     organizationId: 'org-1',
     customFields: {},
-    contact: { phone: '+5511988776655', whatsapp: null },
+    contact: { phone: '+5511900000002', whatsapp: null },
   });
   noteFindFirst.mockResolvedValue(null);
 });
@@ -363,7 +363,7 @@ describe('POST /api/webhooks/voice-result', () => {
 
       expect(sendWhatsAppMessage).toHaveBeenCalledWith(
         'org-1',
-        '+5511988776655',
+        '+5511900000002',
         expect.stringContaining('não conseguimos falar'),
         undefined,
         { leadId: 'lead-1', requireOptInConsent: true },
@@ -378,7 +378,7 @@ describe('POST /api/webhooks/voice-result', () => {
 
       expect(sendWhatsAppMessage).toHaveBeenCalledWith(
         'org-1',
-        '+5511988776655',
+        '+5511900000002',
         expect.stringContaining('Obrigado por conversar'),
         undefined,
         { leadId: 'lead-1', requireOptInConsent: true },
@@ -390,7 +390,7 @@ describe('POST /api/webhooks/voice-result', () => {
         id: 'lead-1',
         organizationId: 'org-1',
         customFields: { optOutWhatsApp: true },
-        contact: { phone: '+5511988776655', whatsapp: null },
+        contact: { phone: '+5511900000002', whatsapp: null },
       });
 
       await request(buildApp())

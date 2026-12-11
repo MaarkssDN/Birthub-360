@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fakeCpf } from '../../../../../tests/helpers/fakeCpf.js';
+
+const FAKE_CPF = fakeCpf(); // FAKE: CPF sintético (DV válido, não pertence a pessoa)
 
 /**
  * Regressão de um bug P0 real: antes desta correção, tanto a falha da IA quanto uma saída da IA
@@ -53,7 +56,7 @@ describe('LgpdSanitizerService — fail-closed', () => {
   it('quando a IA devolve PII residual detectável mesmo com formato válido, marca para revisão em vez de aceitar', async () => {
     mockModelResponse(
       JSON.stringify({
-        sanitizedText: 'Texto com um CPF que a IA esqueceu de mascarar: 987.654.321-00',
+        sanitizedText: `Texto com um CPF que a IA esqueceu de mascarar: ${FAKE_CPF}`,
         detectedPersonalDataTypes: ['CPF'],
         redactionCount: 1,
         complianceScore: 100,
@@ -62,13 +65,13 @@ describe('LgpdSanitizerService — fail-closed', () => {
 
     const service = new LgpdSanitizerService();
     const result = await service.sanitizeText({
-      rawText: 'Texto qualquer contendo CPF 987.654.321-00',
+      rawText: `Texto qualquer contendo CPF ${FAKE_CPF}`,
       maskLevel: 'estrito',
     });
 
     expect(result.requiresManualReview).toBe(true);
     expect(result.complianceScore).toBe(0);
-    expect(result.sanitizedText).not.toContain('987.654.321-00');
+    expect(result.sanitizedText).not.toContain(FAKE_CPF);
   });
 
   it('quando a IA devolve um formato inválido (fora do schema), marca para revisão em vez de propagar lixo', async () => {

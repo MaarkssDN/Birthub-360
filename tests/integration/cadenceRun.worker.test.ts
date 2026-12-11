@@ -242,7 +242,7 @@ describe('scanAndAdvanceCadenceRuns — runtime real de cadência (CYC-008/onda-
 
   it('CadenceSequence.touches malformado encerra o run como failed/policy-guardrail (CYC-002) — não fica preso em Active para sempre', async () => {
     const org = await createTestOrg();
-    const { lead } = await seedLeadWithWhatsApp(org, '11966665555');
+    const { lead } = await seedLeadWithWhatsApp(org, '11900000000');
     const { run } = await seedActiveRun(org, lead.id, [
       { order: 1, channel: 'sms-invalido', delayHoursFromPrevious: 0 },
     ]);

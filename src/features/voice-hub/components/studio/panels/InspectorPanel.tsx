@@ -336,7 +336,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                     <input
                       id={newVarValId}
                       type="text"
-                      placeholder="12345678909"
+                      placeholder="Ex.: valor da variável"
                       value={newVarVal}
                       onChange={(e) => setNewVarVal(e.target.value)}
                       className="w-full text-xs p-1.5 bg-black/20 border border-white/10 rounded mt-0.5 focus:bg-white/10 outline-none text-gray-200"
