@@ -96,8 +96,10 @@ function ocrUploadSingle(req: Request, res: Response, next: NextFunction): void 
 }
 
 // Revalida o login técnico da Apollo por API key sem consumir créditos.
+// Diagnóstico administrativo da integração (mesmo piso de /providers/test): ADMIN/GESTOR.
 router.post(
   '/apollo/reconnect',
+  requireRole(['ADMIN', 'GESTOR']),
   async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const status = await checkApolloConnection();
