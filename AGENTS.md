@@ -533,7 +533,7 @@ scripts/security/check-rls-coverage.ts
 → Agente 13 (Nilo)
 
 src/lib/queue/**, src/workers/**
-→ Agente 16 (Cora) — idêntico ao `src/lib/queue/AGENTS.md` local
+→ Agente 16 (Cora)
 
 src/features/billing/**
 → Agente 26 (Dália)
