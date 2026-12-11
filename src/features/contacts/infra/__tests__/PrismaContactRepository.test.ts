@@ -21,7 +21,12 @@ const prismaMock = {
   $transaction: vi.fn(async (operations: Promise<unknown>[]) => Promise.all(operations)),
 };
 
-vi.mock('../../../../lib/prisma', () => ({ prisma: prismaMock }));
+vi.mock('../../../../lib/prisma', () => ({
+  prisma: prismaMock,
+  // findAllWithFilters roda em runInTransaction: o mock executa o callback com um tx
+  // que delega aos mesmos mocks de model.
+  runInTransaction: vi.fn((fn: (tx: typeof prismaMock) => unknown) => fn(prismaMock)),
+}));
 
 const { PrismaContactRepository } = await import('../PrismaContactRepository.js');
 
