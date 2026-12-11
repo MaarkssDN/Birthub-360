@@ -109,7 +109,7 @@ Este guia cobre os procedimentos objetivos de operação, diagnósticos, observa
      - `pg_pool_waiting_requests` (deve ser 0; > 0 por 2min dispara o alerta `DbPoolSaturated`)
 3. **Disponibilidade do Redis (quando profile `queues` ativo)**:
    ```bash
-   docker exec birthhub_redis redis-cli -a "$REDIS_PASSWORD" ping
+   docker exec birthhub_redis valkey-cli -a "$REDIS_PASSWORD" ping
    # Resposta esperada: PONG
    ```
 

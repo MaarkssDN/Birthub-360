@@ -177,7 +177,7 @@ services:
       DATABASE_PORT: 5432
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-prospector_redis_pass}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}
     ports:
       - '8089:8088'
     volumes:
@@ -223,7 +223,7 @@ services:
       DATABASE_PORT: 5432
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-prospector_redis_pass}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}
     volumes:
       - birthhub_superset_data:/app/superset_home
     depends_on:
@@ -268,7 +268,7 @@ services:
       ENCRYPTION_KEY: ${INFISICAL_ENCRYPTION_KEY:?defina INFISICAL_ENCRYPTION_KEY no .env}
       AUTH_SECRET: ${INFISICAL_AUTH_SECRET:?defina INFISICAL_AUTH_SECRET no .env}
       DB_CONNECTION_URI: postgresql://${POSTGRES_USER:-prospector}:${APP_DB_PASSWORD:-prospector_app_pass}@postgres:5432/infisical
-      REDIS_URL: redis://:${REDIS_PASSWORD:-prospector_redis_pass}@redis:6379
+      REDIS_URL: redis://:${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}@redis:6379
       SITE_URL: http://localhost:8200
       TELEMETRY_ENABLED: 'false'
     ports:
@@ -340,7 +340,7 @@ services:
       POSTGRES_DATABASE: chatwoot
       POSTGRES_USERNAME: ${POSTGRES_USER:-prospector}
       POSTGRES_PASSWORD: ${APP_DB_PASSWORD:-prospector_app_pass}
-      REDIS_URL: redis://:${REDIS_PASSWORD:-prospector_redis_pass}@redis:6379
+      REDIS_URL: redis://:${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}@redis:6379
       RAILS_ENV: production
       NODE_ENV: production
     ports:
@@ -412,7 +412,7 @@ services:
     environment:
       DJANGO_SETTINGS_MODULE: plane.settings.production
       DATABASE_URL: postgresql://${POSTGRES_USER:-prospector}:${APP_DB_PASSWORD:-prospector_app_pass}@postgres:5432/plane
-      REDIS_URL: redis://:${REDIS_PASSWORD:-prospector_redis_pass}@redis:6379
+      REDIS_URL: redis://:${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}@redis:6379
       SECRET_KEY: ${PLANE_SECRET_KEY:?defina PLANE_SECRET_KEY no .env}
       WEB_URL: http://localhost:3004
     ports:

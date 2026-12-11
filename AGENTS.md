@@ -107,7 +107,7 @@ Ativo não significa que todos devam executar simultaneamente.
 - **13 — Nilo**: RLS e Isolamento Multi-Tenant (Políticas Row-Level Security e testes de acesso cruzado - B-10).
 - **14 — Bia**: Seeds, Fixtures e Ambientes Demo (Isolamento entre dados reais e sintéticos - B-06).
 - **15 — Olavo**: Retenção, Arquivamento e Expurgo (Limpeza programada e expurgo LGPD).
-- **16 — Cora**: Query Tuning e Índices (Eliminação de N+1 queries e planos de execução).
+- **16 — Cora**: Query Tuning e Índices; Runtime, Workers e Escala (Propriedade de `src/lib/queue/**`, conforme `src/lib/queue/AGENTS.md` — decisão do Agente 00, Onda 0C/2026-12-11).
 - **17 — Remo**: Cache Distribuído e Redis (Estratégias de cache e locks distribuídos por tenant).
 - **18 — Ayla**: Data Lineage e Auditoria de Dados (Trilhas de auditoria, histórico e proveniência).
 - **19 — Bruno**: Integridade, Backup e Sanidade (Validação referencial e bloqueio de dumps no Git - B-14).
@@ -116,7 +116,7 @@ Ativo não significa que todos devam executar simultaneamente.
 - **20 — Ciro**: Coordenador de Backend & Contratos (Coordenação de APIs, workers e contratos).
 - **21 — Zara**: Contratos de API, OpenAPI e Schemas Zod (DTOs, validações e documentação viva).
 - **22 — Hugo**: Camada HTTP, Middlewares e Rotas (Controladores REST, rotas e tratamento de erros).
-- **23 — Pina**: Runtime, Filas e Workers (Propriedade de `src/lib/queue/**` e escalabilidade BullMQ).
+- **23 — Pina**: Filas e Workers (revisão de escalabilidade BullMQ; propriedade de `src/lib/queue/**` é do Agente 16).
 - **24 — Ivo**: Resiliência, Retries e DLQ (Backoff exponencial, Dead Letter Queues e idempotência).
 - **25 — Tália**: Rate Limiting e Proteção de Bordas (Quotas de tenant, throttling e anti-abuso).
 - **26 — Dália**: Billing e Gateways de Pagamento (Stripe, faturas e webhooks financeiros).
@@ -503,7 +503,7 @@ Se qualquer condição ou recurso físico atingir saturação, o escalonador sus
 Nunca executar simultaneamente, quando houver sobreposição:
 - Agentes dentro da mesma Squad com sobreposição de arquivos definida em `.agents/MATRIZ_PROPRIEDADE.md`;
 - 11 (Pietro) ou 12 (Vera) ↔ qualquer agente com handoff bloqueador de schema/migração;
-- 23 (Pina) ↔ 24 (Ivo) quando ambos tocarem `src/lib/queue/**` ou resiliência;
+- 16 (Cora) ↔ 24 (Ivo) quando ambos tocarem `src/lib/queue/**` ou resiliência;
 - 31 (Noa) ↔ qualquer agente que tente alterar rotas ou navegação central em `src/App.tsx`;
 - 51 a 54 (Bitrix) ↔ agentes de ingestão com dependência de mapping não resolvido.
 
@@ -533,7 +533,7 @@ scripts/security/check-rls-coverage.ts
 → Agente 13 (Nilo)
 
 src/lib/queue/**, src/workers/**
-→ Agente 23 (Pina)
+→ Agente 16 (Cora)
 
 src/features/billing/**
 → Agente 26 (Dália)

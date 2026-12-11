@@ -69,7 +69,10 @@ describe('docker-compose.yml — hardening da stack local (Agente 93)', () => {
   it('imagens de terceiros relevantes estão pinadas por digest ou semver', () => {
     expect(compose).toContain('elestio/minio:latest@sha256:');
     expect(compose).toContain('ghcr.io/berriai/litellm:main-stable@sha256:');
-    expect(compose).toContain('redis:7-alpine@sha256:');
+    expect(compose).toContain('valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f');
+    // Senha do Valkey sem default commitado: segredo por ambiente, fail-closed.
+    expect(compose).toContain('REDIS_PASSWORD:?');
+    expect(compose).not.toContain('REDIS_PASSWORD:-');
     expect(compose).toContain('getmeili/meilisearch:v1.6@sha256:');
     expect(compose).toContain('ollama/ollama:0.40.18');
     expect(compose).toContain('alpine:3.21');

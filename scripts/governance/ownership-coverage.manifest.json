@@ -28,9 +28,9 @@
     },
     {
       "scope": "src/lib/queue/**, src/workers/**",
-      "owner": "Agente 23 (Pina)",
+      "owner": "Agente 16 (Cora)",
       "coverage": "review",
-      "justification": "Dentro do grafo do depcruise, mas nenhuma regra forbidden modela propriedade de arquivo (o cruiser verifica fronteiras de importação, não autoria); filas e workers; slot exclusivo 23/24 (AGENTS.md §14); proteção real: revisão de diff contra .agents/MATRIZ_PROPRIEDADE.md e handoff do dono (AGENTS.md §15/§16)."
+      "justification": "Dentro do grafo do depcruise, mas nenhuma regra forbidden modela propriedade de arquivo (o cruiser verifica fronteiras de importação, não autoria); filas e workers; dono Agente 16 (Cora), idêntico ao src/lib/queue/AGENTS.md local, com Agente 23 (Pina) em revisão de filas/BullMQ; slot exclusivo 16/24 (AGENTS.md §14); proteção real: revisão de diff contra .agents/MATRIZ_PROPRIEDADE.md e handoff do dono (AGENTS.md §15/§16)."
     },
     {
       "scope": "src/features/billing/**",
