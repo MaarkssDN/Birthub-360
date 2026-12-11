@@ -7,6 +7,7 @@
 // são upsert por chave natural (code / code / par jobRoleId+agentDefinitionId).
 //
 // Uso: npx tsx scripts/seed-multi-cargo.ts
+import { assertProductionGuard } from './lib/prodGuard.js';
 import { JOB_ROLE_CATALOG, type JobRoleCode } from '../src/config/job-role-catalog.js';
 import { seedCanonicalJobRoles } from '../src/features/job-roles/services/jobRole.service.js';
 import {
@@ -112,7 +113,10 @@ export async function runMultiCargoSeed(): Promise<void> {
 // rodaria (e desconectaria o Prisma client compartilhado) como efeito colateral do import.
 const isDirectExecution = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
 if (isDirectExecution) {
-  runMultiCargoSeed()
+  // Guarda só no caminho de execução direta (CLI): runMultiCargoSeed() exportada é usada por testes.
+  Promise.resolve()
+    .then(() => assertProductionGuard('seed-multi-cargo'))
+    .then(() => runMultiCargoSeed())
     .catch((error) => {
       console.error('Falha no seed da Fundação Multi-Cargo:', error);
       process.exitCode = 1;

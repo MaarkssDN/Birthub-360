@@ -1,8 +1,12 @@
+import { randomBytes } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcrypt';
+import { assertProductionGuard } from './lib/prodGuard.js';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  assertProductionGuard('seed');
   console.log('Starting baseline seed...');
 
   const org = await prisma.organization.upsert({
@@ -22,9 +26,10 @@ async function main() {
   if (!existingUser) {
     await prisma.user.create({
       data: {
-        name: 'System Admin',
+        name: '[DEMO-SYNTHETIC] System Admin',
         email: adminEmail,
-        passwordHash: '$2b$10$eImiTXuWVxfM37uY4JANjQ==', // This is just a dummy hash for the seed
+        // Senha aleatória, nunca impressa nem persistida em claro: a conta só é utilizável após reset de senha.
+        passwordHash: await bcrypt.hash(randomBytes(32).toString('hex'), 10),
         role: 'ADMIN',
         organizationId: org.id,
       },

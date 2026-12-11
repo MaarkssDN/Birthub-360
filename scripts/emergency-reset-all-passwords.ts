@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import pg from 'pg';
+import { assertProductionGuard } from './lib/prodGuard.js';
 
 const { Pool } = pg;
 const emergencyPassword = process.env.EMERGENCY_RESET_ALL_PASSWORDS_PASSWORD?.trim();
@@ -12,6 +13,7 @@ type CredentialRow = { id: string };
 const CONFIRMATION_FLAG = '--confirm-global-password-reset';
 
 async function main() {
+  assertProductionGuard('emergency-reset-all-passwords');
   if (!emergencyPassword) {
     console.log('Emergency password reset disabled.');
     return;
