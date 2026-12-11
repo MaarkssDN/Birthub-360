@@ -115,9 +115,10 @@ describe('required CI checks propagate failures', () => {
     expect(ci.jobs.build.needs).not.toContain('visual-baselines');
     const weekly = workflow('security-trivy').jobs['trivy-fs-scan'];
     expect(weekly.if).toBe("github.event_name != 'pull_request'");
+    // Missão CI todo verde (2026-12-11): scan semanal bloqueante, sem continue-on-error.
     expect(
       findStep(weekly.steps, 'Rodar Trivy (fs scan, HIGH/CRITICAL)')['continue-on-error'],
-    ).toBe(true);
+    ).not.toBe(true);
   });
 
   it('uploads the actual visual snapshot names and uses matching CI services', () => {
