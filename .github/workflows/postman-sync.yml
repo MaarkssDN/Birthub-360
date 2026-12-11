@@ -32,7 +32,18 @@ jobs:
           api-key: ${{ secrets.POSTMAN_API_KEY }}
           command: postman workspace push --yes --verbose
       - name: Retry Push workspace after transient Postman Gateway error
+        id: push_attempt_2
+        continue-on-error: true
         if: steps.push_attempt_1.outcome == 'failure'
+        uses: postmanlabs/postman-cli-action@f4cd5fda93190809fff5a5ea6a9a5c5d3d8ef1e8 # v1.0.0
+        with:
+          api-key: ${{ secrets.POSTMAN_API_KEY }}
+          command: postman workspace push --yes --verbose
+      - name: Backoff antes da última tentativa (gateway Postman)
+        if: steps.push_attempt_2.outcome == 'failure'
+        run: sleep 120
+      - name: Final retry Push workspace (fail-closed)
+        if: steps.push_attempt_2.outcome == 'failure'
         uses: postmanlabs/postman-cli-action@f4cd5fda93190809fff5a5ea6a9a5c5d3d8ef1e8 # v1.0.0
         with:
           api-key: ${{ secrets.POSTMAN_API_KEY }}
