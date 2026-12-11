@@ -259,6 +259,16 @@ export const auth = betterAuth({
     // (senha errada, usuário inexistente), ou a sessão/usuário criados quando teve sucesso —
     // mesmo mecanismo que `getEndpointResponse` do próprio better-auth usa internamente.
     after: createAuthMiddleware(async (ctx) => {
+      // DEM-20261211-005: troca de senha bem-sucedida libera a flag mustChangePassword (único
+      // caminho que a limpa — o campo é input:false). Falha na troca (senha atual errada etc.)
+      // chega aqui como APIError e NÃO libera.
+      if (ctx.path === '/change-password') {
+        const userId = ctx.context.session?.user?.id ?? ctx.context.newSession?.user?.id;
+        if (userId && !isAPIError(ctx.context.returned)) {
+          await prisma.user.update({ where: { id: userId }, data: { mustChangePassword: false } });
+        }
+        return;
+      }
       if (ctx.path !== '/sign-in/email') return;
       const email = typeof ctx.body?.email === 'string' ? ctx.body.email.toLowerCase() : null;
       if (!email) return;
@@ -342,11 +352,13 @@ export const auth = betterAuth({
         required: false,
         input: false,
       },
-      // O próprio usuário PODE limpar essa flag (input: true, padrão) — é exatamente
-      // o que a tela de troca de senha obrigatória faz depois de uma troca bem-sucedida.
+      // DEM-20261211-005: input:false — o usuário NÃO limpa a própria flag via updateUser (antes,
+      // era input:true e bastava um curl para pular a troca obrigatória). Só é zerada pelo hook
+      // `after` de /change-password abaixo, depois de a senha realmente mudar.
       mustChangePassword: {
         type: 'boolean',
         defaultValue: false,
+        input: false,
       },
       lockedUntil: {
         type: 'date',
