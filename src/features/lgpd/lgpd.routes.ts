@@ -1,5 +1,6 @@
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { AuditService } from '../../lib/audit/audit.service.js';
+import { clampQueryLimit } from '../../shared/http/queryLimit.js';
 import { routeParam } from '../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
 import { requireRole } from '../../shared/middlewares/requireRole.js';
@@ -94,7 +95,7 @@ lgpdRouter.get(
   (req: Request, res: Response, next: NextFunction): void => {
     (async () => {
       const { organizationId } = (req as AuthRequest).user;
-      const limit = Math.min(Number(req.query.limit) || 50, 100);
+      const limit = Math.min(clampQueryLimit(req.query.limit), 100);
       const { prisma } = await import('../../lib/prisma.js');
 
       const logs = await prisma.auditLog.findMany({
