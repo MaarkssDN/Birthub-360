@@ -7,7 +7,7 @@
 //
 // Modelo de isolamento (duas camadas, nunca compartilhar banco de escrita):
 //   1. CONTAINER por (squad, slot): projeto compose `bht-s<NN>s<slot>` com seu
-//      próprio Postgres (pgvector/pgvector:pg17) e Redis (redis:7-alpine) em
+//      próprio Postgres (pgvector/pgvector:pg17) e Valkey (valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f) em
 //      portas dedicadas — PG 55400+squad*10+slot, Redis 56400+idem.
 //   2. BANCO por consumidor (scope): `<scope>_prospectordb_test` dentro do
 //      Postgres do slot — scopes diferentes no mesmo slot compartilham a
@@ -31,6 +31,7 @@
 // scripts/test/prepare-integration-env.js (mesma fonte, sem duplicar SQL).
 
 import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -54,7 +55,7 @@ const CREDS = {
   APP_DB_PASSWORD: process.env.APP_DB_PASSWORD || 'prospector_app_pass',
   MIGRATOR_DB_PASSWORD:
     process.env.MIGRATOR_DB_PASSWORD || 'prospector_migrator_pass',
-  REDIS_PASSWORD: process.env.REDIS_PASSWORD || 'prospector_redis_pass',
+  REDIS_PASSWORD: process.env.REDIS_PASSWORD || randomBytes(24).toString('hex'), // segredo por ambiente, sem default commitado
 };
 
 // ── Argumentos ──────────────────────────────────────────────────────────────
@@ -495,7 +496,7 @@ async function cmdHealth(cfg) {
   requireDocker();
   const pg = run('docker', ['exec', `${cfg.project}_postgres`, 'pg_isready', '-U', CREDS.POSTGRES_USER, '-d', 'postgres'], { capture: true });
   console.log(`[envctl] pg_isready: ${pg.status === 0 ? 'OK' : (pg.stderr || pg.stdout || 'falhou').trim()}`);
-  const rd = run('docker', ['exec', `${cfg.project}_redis`, 'redis-cli', '-a', CREDS.REDIS_PASSWORD, 'ping'], { capture: true });
+  const rd = run('docker', ['exec', `${cfg.project}_redis`, 'valkey-cli', '-a', CREDS.REDIS_PASSWORD, 'ping'], { capture: true });
   console.log(`[envctl] redis PING: ${(rd.stdout || '').trim() || (rd.stderr || 'falhou').trim()}`);
   await waitForPort(cfg.pgPort, cfg.host, 10000).then(() => console.log('[envctl] porta PG publicada: OK')).catch(() => console.log('[envctl] porta PG publicada: FALHOU'));
   await waitForPort(cfg.redisPort, cfg.host, 10000).then(() => console.log('[envctl] porta Redis publicada: OK')).catch(() => console.log('[envctl] porta Redis publicada: FALHOU'));

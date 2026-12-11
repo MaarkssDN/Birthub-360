@@ -40,9 +40,9 @@
 1. **Finalidade:** Filas assíncronas de enriquecimento/extração/IA, circuit breakers distribuídos do AI Gateway e rate limiting.
 2. **Variáveis Exigidas:** `REDIS_URL`, `ENABLE_QUEUES`, `ENABLE_EMBEDDED_WORKERS`, `WORKER_HEALTH_PORT`.
 3. **Onde Configurar:** `.env`, `.env.test` e `docker-compose.yml`.
-4. **Dependência de IP/Domínio/Credencial:** Porta local `6379` (`redis://:prospector_redis_pass@localhost:6379`).
+4. **Dependência de IP/Domínio/Credencial:** Porta local `6379` (`redis://:<REDIS_PASSWORD>@localhost:6379`).
 5. **Procedimento de Reautenticação:** Atualizar senha na URL `REDIS_URL` e no serviço `redis` do `docker-compose.yml`.
-6. **Teste Não Destrutivo:** `npm run local:doctor` e `docker exec birthhub_redis redis-cli -a prospector_redis_pass ping`.
+6. **Teste Não Destrutivo:** `npm run local:doctor` e `docker exec birthhub_redis valkey-cli -a "$REDIS_PASSWORD" ping`.
 7. **Riscos da Migração:** Jobs em trânsito no Redis antigo caso a migração ocorra com workers ativos (mitigado: nenhuma fila estava ativa no momento do backup).
 
 #### C. Meilisearch / Typesense (Busca Textual) e Qdrant (Vetores Auxiliares)

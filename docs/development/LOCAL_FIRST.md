@@ -59,7 +59,7 @@ STORAGE_SECRET_ACCESS_KEY=birthhub_minio_dev_only
 4. Para Redis local, quando as filas forem necessárias:
 
 ```env
-REDIS_URL=redis://:prospector_redis_pass@localhost:6379
+REDIS_URL=redis://:<REDIS_PASSWORD>@localhost:6379
 ENABLE_QUEUES=true
 ```
 

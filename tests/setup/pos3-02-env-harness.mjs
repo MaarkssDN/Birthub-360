@@ -5,7 +5,7 @@
 // dá esse path ao Agente 02 (scripts/test/** não tem dono nominal na matriz).
 //
 // Sobe o stack dedicado tests/setup/docker-compose.pos3-02-test.yml
-// (Postgres :5434 + Redis :6379 + Meilisearch :7701, tudo prefixado pos3_02_),
+// (Postgres :5434 + Valkey :6379 + Meilisearch :7701, tudo prefixado pos3_02_),
 // provisiona o banco de teste (papéis app/migrator + extensões via
 // create-app-role.sql.tpl), gera .env.test, roda `prisma migrate deploy`,
 // SÓ DEPOIS semeia o baseline de compliance (as tabelas precisam existir),
@@ -40,6 +40,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -71,7 +72,7 @@ const MIGRATOR_ROLE_PASSWORD =
   process.env.MIGRATOR_ROLE_PASSWORD ||
   process.env.MIGRATOR_DB_PASSWORD ||
   'prospector_migrator_pass';
-const REDIS_PASSWORD = process.env.REDIS_PASSWORD || 'prospector_redis_pass';
+const REDIS_PASSWORD = process.env.REDIS_PASSWORD || randomBytes(24).toString('hex'); // segredo por ambiente
 
 const DEFAULT_TEST_FILES = [
   'tests/integration/cadenceRun.worker.test.ts',

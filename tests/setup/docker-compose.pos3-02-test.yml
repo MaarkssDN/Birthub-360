@@ -9,10 +9,10 @@
 #   - volumes:   pos3_02_pgdata / pos3_02_redisdata / pos3_02_meilidata
 #   - banco de teste dedicado: prospectordb_pos3_02_test (criado pelo bootstrap script,
 #     NUNCA o prospectordb de dev)
-#   - Redis DB index 2 no .env.test gerado (o index 1 fica livre para a stack compartilhada)
+#   - Valkey DB index 2 no .env.test gerado (o index 1 fica livre para a stack compartilhada)
 #
 # Portas públicas são as mesmas esperadas pelas suítes (.env.test.example):
-#   Postgres 127.0.0.1:5434 · Redis 127.0.0.1:6379 · Meilisearch 127.0.0.1:7701
+#   Postgres 127.0.0.1:5434 · Valkey 127.0.0.1:6379 · Meilisearch 127.0.0.1:7701
 #
 # ⚠️ Conflito de porta: se a stack compartilhada (docker-compose.yml +
 # docker-compose.postgres-local.yml, containers birthhub_*) já estiver de pé, estes serviços
@@ -34,7 +34,7 @@ name: pos3-02-env-harness
 services:
   postgres:
     # pgvector/pgvector:pg17 com digest pinado (manifest list, consultado no Docker Hub em
-    # 2026-11-26) — mesma disciplina do Redis/Meilisearch abaixo. ATENÇÃO: esta imagem NÃO
+    # 2026-11-26) — mesma disciplina do Valkey/Meilisearch abaixo. ATENÇÃO: esta imagem NÃO
     # inclui PostGIS. As migrations do repo só exigem `vector` e `pg_trgm` (verificado em
     # prisma/migrations — nenhum uso de postgis/geography/geometry), então o initdb de
     # scripts/db/02-enable-extensions.sql (que criaria postgis) foi deliberadamente NÃO
@@ -79,9 +79,9 @@ services:
 
   redis:
     # Digest pinado idêntico ao docker-compose.yml (mesma tag móvel `7-alpine`, sha256 fixo).
-    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    image: valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
     container_name: pos3_02_redis
-    command: redis-server --requirepass ${REDIS_PASSWORD:-prospector_redis_pass}
+    command: valkey-server --requirepass ${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}
     ports:
       - '127.0.0.1:6379:6379'
     volumes:
@@ -91,7 +91,7 @@ services:
     restart: 'no'
     healthcheck:
       test:
-        ['CMD-SHELL', 'redis-cli -a ${REDIS_PASSWORD:-prospector_redis_pass} ping | grep -q PONG']
+        ['CMD-SHELL', 'valkey-cli -a ${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env} ping | grep -q PONG']
       interval: 5s
       timeout: 5s
       retries: 12
