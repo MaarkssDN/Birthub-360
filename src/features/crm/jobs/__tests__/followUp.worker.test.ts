@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { sendWhatsAppMessageMock, leadFindManyMock, leadUpdateMock, contactFindFirstMock, checkOptOutMock } =
-  vi.hoisted(() => ({
-    sendWhatsAppMessageMock: vi.fn(),
-    leadFindManyMock: vi.fn(),
-    leadUpdateMock: vi.fn(),
-    contactFindFirstMock: vi.fn(),
-    checkOptOutMock: vi.fn(),
-  }));
+const {
+  sendWhatsAppMessageMock,
+  leadFindManyMock,
+  leadUpdateMock,
+  contactFindFirstMock,
+  checkOptOutMock,
+} = vi.hoisted(() => ({
+  sendWhatsAppMessageMock: vi.fn(),
+  leadFindManyMock: vi.fn(),
+  leadUpdateMock: vi.fn(),
+  contactFindFirstMock: vi.fn(),
+  checkOptOutMock: vi.fn(),
+}));
 
 vi.mock('../../../integrations/whatsapp/whatsapp.service.js', () => ({
   sendWhatsAppMessage: (...args: unknown[]) => sendWhatsAppMessageMock(...args),
@@ -136,9 +141,8 @@ describe('runDailyFollowUpScan — opt-out oficial (LGPD B-13) e isolamento de t
 
   it('acesso cruzado: contato de OUTRA organização não resolve telefone nem envia', async () => {
     // O filtro explícito por organização faz o contato estrangeiro não ser encontrado.
-    contactFindFirstMock.mockImplementation(
-      async (args: { where: { organizationId: string } }) =>
-        args.where.organizationId === 'org-OUTRA' ? { id: 'contact-1', whatsapp: '+55119' } : null,
+    contactFindFirstMock.mockImplementation(async (args: { where: { organizationId: string } }) =>
+      args.where.organizationId === 'org-OUTRA' ? { id: 'contact-1', whatsapp: '+55119' } : null,
     );
 
     const result = await runDailyFollowUpScan();

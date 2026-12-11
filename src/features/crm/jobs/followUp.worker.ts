@@ -34,7 +34,11 @@ export const FOLLOWUP_QUEUE_NAME = 'whatsapp-followup-queue';
  * cada lead (dentro do próprio `requestContext.run({ tenantId })`, RLS real de tenant, sem
  * bypass) — `Lead` segue sendo a única leitura cross-tenant sob bypass, exatamente como antes.
  */
-export async function runDailyFollowUpScan(): Promise<{ eligible: number; sentCount: number; skippedOptOut: number }> {
+export async function runDailyFollowUpScan(): Promise<{
+  eligible: number;
+  sentCount: number;
+  skippedOptOut: number;
+}> {
   logger.info('Iniciando job de follow-up diário do WhatsApp');
 
   const oneDayAgo = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000);
