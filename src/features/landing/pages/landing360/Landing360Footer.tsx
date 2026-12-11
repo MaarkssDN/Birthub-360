@@ -25,11 +25,7 @@ interface AbExperimentDockProps {
 function AbExperimentDock({ abVariant, handleSwitchAbVariant }: AbExperimentDockProps) {
   return (
     <div className="flex items-center justify-center py-3 border-t border-slate-800/60 mb-4">
-      <div
-        className="b360-ab-pill-dock"
-        role="group"
-        aria-label="Controle de Experimento A/B"
-      >
+      <div className="b360-ab-pill-dock" role="group" aria-label="Controle de Experimento A/B">
         <span className="font-mono text-[10px]">🧪 Experimento A/B:</span>
         <button
           type="button"
@@ -192,8 +188,8 @@ export function Landing360Footer({
               </ul>
             </div>
           </div>
-        <AbExperimentDock abVariant={abVariant} handleSwitchAbVariant={handleSwitchAbVariant} />
-        <AbExperimentDock abVariant={abVariant} handleSwitchAbVariant={handleSwitchAbVariant} />
+          <AbExperimentDock abVariant={abVariant} handleSwitchAbVariant={handleSwitchAbVariant} />
+          <AbExperimentDock abVariant={abVariant} handleSwitchAbVariant={handleSwitchAbVariant} />
 
           <div className="b360-footer-bottom">
             <span>© 2026 Birth Hub 360° · Todos os direitos reservados.</span>
