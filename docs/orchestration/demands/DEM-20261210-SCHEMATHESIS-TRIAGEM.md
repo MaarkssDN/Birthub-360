@@ -14,8 +14,8 @@ corrigindo o contrato (`docs/openapi.yaml`) ou o comportamento do endpoint confo
 critério do gate (5xx, ST204, ST108, ST302 e erros de execução seguem bloqueantes) e mudanças de produto.
 
 Números observados no SHA auditado `76d25448` (um run; variam com a semente do fuzzer): ST202 "request válido
-rejeitado" 218 casos em 215 operações; ST201 "request inválido aceito" 41 casos em 41 operações; ST103 "status não
-documentado" 27 casos em 26 operações. O Silas verificou que nenhum ST201 é de autenticação.
+rejeitado" 233 casos em 225 operações; ST201 "request inválido aceito" 44 casos em 44 operações; ST103 "status não
+documentado" 33 casos em 31 operações. O Silas verificou que nenhum ST201 é de autenticação.
 
 ## 2. Critérios de aceite
 
@@ -28,7 +28,7 @@ documentado" 27 casos em 26 operações. O Silas verificou que nenhum ST201 é d
 
 ### 2.2 Opcionais
 
-- Reduzir as 43 operações (em sua maioria `{id}`) que só recebem 401/403 no fuzz e ficam sem cobertura autenticada; a causa não foi estabelecida (O-3 do parecer do Silas). Hipótese a verificar: o fuzzer não encontra um recurso existente para o `{id}`.
+- Reduzir as 43 operações (em sua maioria `{id}`) que só recebem 401/403 no fuzz no SHA `76d25448` — no SHA mergeado `68c197cd` o fuzz registrou 21 — e ficam sem cobertura autenticada; a causa não foi estabelecida (O-3 do parecer do Silas). Hipótese a verificar: o fuzzer não encontra um recurso existente para o `{id}`.
 - Investigar ST302 em `POST /contacts` → `DELETE /contacts/{id}`: apareceu em um único run (`2cf5bf21`). O fuzzer apagou a empresa antes do contato, e o soft delete em cascata de `contacts` ao apagar a empresa (DEBT-0019) devolve 404 ao apagar o contato. Não ocorreu nos SHAs aprovados. Decidir se o fuzzer deve excluir essa combinação ou se a cascata deve ser documentada no contrato.
 
 ### 2.3 Decisões humanas
