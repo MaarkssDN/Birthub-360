@@ -6,6 +6,7 @@ import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
 import { SCHEDULER_SCAN_DEFAULTS } from '../../../lib/queue/queueDefaults.js';
 import { connection } from '../../../lib/queue/redis.js';
+import { checkOptOutStatus } from '../../../shared/services/optOutCheck.service.js';
 import { sendWhatsAppMessage } from '../../integrations/whatsapp/whatsapp.service.js';
 
 export const FOLLOWUP_QUEUE_NAME = 'whatsapp-followup-queue';
@@ -33,7 +34,7 @@ export const FOLLOWUP_QUEUE_NAME = 'whatsapp-followup-queue';
  * cada lead (dentro do próprio `requestContext.run({ tenantId })`, RLS real de tenant, sem
  * bypass) — `Lead` segue sendo a única leitura cross-tenant sob bypass, exatamente como antes.
  */
-export async function runDailyFollowUpScan(): Promise<{ eligible: number; sentCount: number }> {
+export async function runDailyFollowUpScan(): Promise<{ eligible: number; sentCount: number; skippedOptOut: number }> {
   logger.info('Iniciando job de follow-up diário do WhatsApp');
 
   const oneDayAgo = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000);
@@ -41,6 +42,8 @@ export async function runDailyFollowUpScan(): Promise<{ eligible: number; sentCo
   const leadsToFollowUp = await requestContext.run({ bypassRls: true }, () =>
     prisma.lead.findMany({
       where: {
+        // Lead excluído (soft delete) nunca recebe contato automático.
+        deletedAt: null,
         status: { in: ['Lead_Recebido', 'Qualificacao_SDR'] },
         lastInteraction: {
           lte: oneDayAgo,
@@ -50,15 +53,33 @@ export async function runDailyFollowUpScan(): Promise<{ eligible: number; sentCo
   );
 
   let sentCount = 0;
+  let skippedOptOut = 0;
   for (const lead of leadsToFollowUp) {
-    const customFields = (lead.customFields as Record<string, unknown>) || {};
-    if (customFields.optOutWhatsApp) continue;
     if (!lead.contactId || !lead.organizationId) continue;
     const { contactId, organizationId } = lead;
 
     try {
       await requestContext.run({ tenantId: organizationId }, async () => {
-        const contact = await prisma.contact.findUnique({ where: { id: contactId } });
+        // Motor OFICIAL de opt-out (B-13/§27), o mesmo da cadência: contato anonimizado/excluído,
+        // flags do contato e dos leads vinculados e `OptOutRecord` (leadId/e-mail/telefone), tudo
+        // com filtro por organização. Fail-closed: contato ausente neste tenant também bloqueia.
+        // O `sendWhatsAppMessage` ainda repete a checagem por OptOutRecord no momento do envio
+        // (defesa em profundidade, inclusive no consumer da fila).
+        const optOut = await checkOptOutStatus(contactId, 'whatsapp', organizationId);
+        if (optOut.blocked) {
+          skippedOptOut++;
+          logger.info(
+            { leadId: lead.id, organizationId, code: optOut.code, matchedBy: optOut.matchedBy },
+            'Follow-up de WhatsApp não enviado: opt-out/supressão do titular.',
+          );
+          return;
+        }
+
+        // Filtro de tenant EXPLÍCITO além da RLS: um lead cujo contactId aponte para contato de
+        // outra organização nunca resolve telefone.
+        const contact = await prisma.contact.findFirst({
+          where: { id: contactId, organizationId, deletedAt: null },
+        });
         const phone = contact?.whatsapp || contact?.phone;
         if (!phone) return;
 
@@ -80,7 +101,7 @@ export async function runDailyFollowUpScan(): Promise<{ eligible: number; sentCo
         );
 
         await prisma.lead.update({
-          where: { id: lead.id },
+          where: { id: lead.id, organizationId },
           data: {
             lastInteraction: new Date(),
           },
@@ -94,10 +115,10 @@ export async function runDailyFollowUpScan(): Promise<{ eligible: number; sentCo
   }
 
   logger.info(
-    { eligible: leadsToFollowUp.length, sentCount },
+    { eligible: leadsToFollowUp.length, sentCount, skippedOptOut },
     'Follow-up diário do WhatsApp concluído.',
   );
-  return { eligible: leadsToFollowUp.length, sentCount };
+  return { eligible: leadsToFollowUp.length, sentCount, skippedOptOut };
 }
 
 export function createFollowUpWorker() {

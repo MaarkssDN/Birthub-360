@@ -125,6 +125,7 @@ afterEach(async () => {
     // src/lib/prisma.ts) — ITEM-02 fechou a RLS dessas tabelas pra bypass. Limpa por tenant.
     for (const org of createdOrgIds) {
       await asOrg(org, async () => {
+        await prisma.optOutRecord.deleteMany({ where: { organizationId: org } });
         await prisma.lead.deleteMany({ where: { organizationId: org } });
         await prisma.contact.deleteMany({ where: { organizationId: org } });
         await prisma.company.deleteMany({ where: { organizationId: org } });
@@ -181,6 +182,45 @@ describe('runDailyFollowUpScan — job real de follow-up de WhatsApp (Postgres +
     const org = await createTestOrg();
     await seedEligibleLead(org, '11977776666', { customFields: { optOutWhatsApp: true } });
     await connectFakeSession(org);
+
+    await runDailyFollowUpScan();
+
+    expect(mockSocket.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('OptOutRecord ativo do WhatsApp (motor oficial) → nunca recebe mensagem, mesmo sem flag em customFields', async () => {
+    const org = await createTestOrg();
+    const { lead } = await seedEligibleLead(org, '11966665555');
+    await asOrg(org, () =>
+      prisma.optOutRecord.create({
+        data: {
+          organizationId: org,
+          scope: 'WhatsApp',
+          leadId: lead.id,
+          originChannel: 'manual',
+        },
+      }),
+    );
+    await connectFakeSession(org);
+
+    const result = await runDailyFollowUpScan();
+
+    expect(mockSocket.sendMessage).not.toHaveBeenCalled();
+    expect(result.skippedOptOut).toBeGreaterThanOrEqual(1);
+  });
+
+  it('acesso cruzado: lead da org A apontando para contato da org B não envia nada', async () => {
+    const orgA = await createTestOrg();
+    const orgB = await createTestOrg();
+    const { lead: leadA } = await seedEligibleLead(orgA, '11944443333');
+    const { contact: contactB } = await seedEligibleLead(orgB, '11922221111');
+    await connectFakeSession(orgA);
+    // Força a referência cruzada (dado corrompido): o lead de A passa a apontar o contato de B.
+    await asOrg(orgA, () =>
+      prisma.lead
+        .update({ where: { id: leadA.id }, data: { contactId: contactB.id } })
+        .catch(() => undefined),
+    );
 
     await runDailyFollowUpScan();
 
