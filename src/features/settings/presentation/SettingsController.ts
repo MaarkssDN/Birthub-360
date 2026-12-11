@@ -12,8 +12,8 @@ export class SettingsController {
 
   async getSettings(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const organizationId =
-        (req as AuthRequest).user?.organizationId || (req.query.organizationId as string);
+      // Tenant vem só da sessão autenticada — nunca de query/body (o cliente não escolhe tenant).
+      const organizationId = (req as AuthRequest).user?.organizationId;
       if (!organizationId) {
         res.status(400).json({ success: false, error: 'Contexto de organizacao obrigatorio' });
         return;
@@ -27,7 +27,7 @@ export class SettingsController {
 
   async updateSettings(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const organizationId = (req as AuthRequest).user?.organizationId || req.body.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
       if (!organizationId) {
         res.status(400).json({ success: false, error: 'Contexto de organizacao obrigatorio' });
         return;
