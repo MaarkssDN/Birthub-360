@@ -1771,10 +1771,10 @@ model Prompt {
   history   Json
   approved  Boolean  @default(false)
 
-  // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
-  // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos.
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  // DEM-20261211-010: obrigatório. Todos os caminhos de escrita (PrismaPromptRepository,
+  // scriptAndPromptTool) exigem o tenant; a migration deve abortar se restarem linhas órfãs.
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1841,6 +1841,9 @@ model AgentMemory {
   updatedAt    DateTime          @updatedAt
 
   contactId      String?
+  /// DEM-20261211-010: vínculo estruturado com o lead (sem FK, como contactId) para localizar e apagar
+  /// a memória do titular (LGPD art. 18) sem varrer o JSON `messages`.
+  leadId         String?
 
   // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
   // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos. Como
@@ -1858,6 +1861,7 @@ model AgentMemory {
   @@unique([sessionId, agentType, organizationId])
   @@index([organizationId])
   @@index([organizationId, contactId])
+  @@index([organizationId, leadId])
 }
 
 enum AgentMemoryStatus {
@@ -1881,6 +1885,11 @@ model AILog {
   /// anteriores a esta coluna e chamadas de infraestrutura sem agente identificável não têm como
   /// ser atribuídos retroativamente. Mesmo conjunto de valores de `AIPendingAction.agentRole`.
   agentRole      String?
+  /// DEM-20261211-010: resultado da chamada. Linhas anteriores à coluna só existem porque a chamada
+  /// concluiu (falhas não eram registradas), então `true` é o valor real delas, não um chute.
+  success        Boolean       @default(true)
+  /// Código curto e sem PII da falha (ex.: 'timeout', 'rate_limited', 'provider_error'); nulo em sucesso.
+  errorCode      String?
   createdAt      DateTime      @default(now())
 
   @@index([organizationId, createdAt])
@@ -3298,8 +3307,9 @@ model AIPendingAction {
   outcomeNotes      String?
   outcomeMeasuredAt DateTime?
   outcomeMeasuredBy String?
-  organizationId    String?
-  organization      Organization?          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// DEM-20261211-010: obrigatório — todos os produtores (agentes, tools, scheduler) já gravam o tenant.
+  organizationId    String
+  organization      Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdAt         DateTime               @default(now())
   updatedAt         DateTime               @updatedAt
 
