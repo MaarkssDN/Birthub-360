@@ -57,6 +57,7 @@ import { accountIntelligenceRoutes } from '../features/market-intelligence/serve
 import { marketIntelligenceCompanyRoutes } from '../features/market-intelligence/server/marketIntelligenceCompany.routes.js';
 import { mesaTratamentoRoutes } from '../features/mesa-tratamento/routes/mesaTratamento.routes.js';
 import { mobileFieldMeetingRoutes } from '../features/mobile/server/mobileFieldMeeting.routes.js';
+import { requireModuleAccess } from '../features/module-access/middlewares/requireModuleAccess.js';
 import { moduleAccessRoutes } from '../features/module-access/routes/moduleAccess.routes.js';
 import { noteRoutes } from '../features/notes/routes/note.routes.js';
 import { notificationRoutes } from '../features/notifications/notification.routes.js';
@@ -291,7 +292,15 @@ export function mountFeatureRoutes(app: Express): void {
   // (requireRole dentro do router).
   app.use('/api/market-intelligence', authenticateToken, requireTenant, accountIntelligenceRoutes);
   app.use('/api/sales-orchestration', authenticateToken, requireTenant, salesOrchestrationRoutes);
-  app.use('/api/social-selling', authenticateToken, requireTenant, socialSellingRoutes);
+  // Módulo controlado por concessão individual (ModuleAccessGrant, DEM-20261211-009): o frontend
+  // já escondia a tela via RequireModuleAccess, mas a API aceitava qualquer usuário do tenant.
+  app.use(
+    '/api/social-selling',
+    authenticateToken,
+    requireTenant,
+    requireModuleAccess('social-selling'),
+    socialSellingRoutes,
+  );
   app.use(
     '/api/mobile',
     authenticateToken,
