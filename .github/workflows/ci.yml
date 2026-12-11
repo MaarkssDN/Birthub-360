@@ -142,6 +142,18 @@ jobs:
           --health-start-period 30s
           --health-retries 12
 
+      # Mailpit (Blueprint 45, Onda 0A): captura SMTP só para os specs E2E de
+      # verificação/reset. SMTP_* entra apenas no step "Run E2E Tests"
+      # (decisão do Marcelo: SMTP só no E2E), nunca no job inteiro.
+      # Mesma imagem pinada de tests/helpers/mailpitTestcontainer.ts.
+      mailpit:
+        image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+        env:
+          MP_MAX_MESSAGES: "500"
+        ports:
+          - 1025:1025
+          - 8025:8025
+
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://prospector_app:ci_app_test_pass@localhost:5434/prospectordb_test?schema=public
@@ -388,6 +400,14 @@ jobs:
 
       - name: Run E2E Tests
         if: ${{ !cancelled() }}
+        # SMTP só neste step (decisão do Marcelo): o servidor E2E envia para o
+        # Mailpit; integração/unitários seguem com o mailer inerte/mockado.
+        env:
+          SMTP_HOST: localhost
+          SMTP_PORT: "1025"
+          SMTP_SECURE: "false"
+          SMTP_FROM: no-reply@example.test
+          MAILPIT_URL: http://127.0.0.1:8025
         run: npm run test:e2e
 
       - name: Upload Playwright report
