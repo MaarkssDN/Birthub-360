@@ -72,6 +72,14 @@ name: API Schema Fuzz (Schemathesis)
 #     docs/orchestration/demands/DEM-20261209-SCHEMATHESIS-VALIDACAO.md. Remover o rebaixamento
 #     (esvaziar REPORT_ONLY no gate) quando essa demanda fechar.
 #
+# Exceção ST302 (decisão do dono do produto via Agente 00, handoff
+# .agents/handoffs/onda-49/21-para-94-st302-company-delete-cascade.md, DEBT-0019): ST302
+# ("Created resource not found") só REPORTA nas sequências que passam por
+# `DELETE /api/companies/{id}` (soft delete em cascata de contatos/leads — o 404 do contato é o
+# comportamento documentado, não defeito). O gate lê o JUnit para ver os `curl` de cada caso; ST302
+# em qualquer outra sequência, ST302 sem JUnit legível, e todo o resto (ST101/5xx, ST102, ST108,
+# ST204...) continuam BLOQUEANDO.
+#
 # Relatórios: JUnit XML + JSON em schemathesis-report/ sobem como artefato em todo
 # run (sucesso ou falha). `--max-time` limita o orçamento da fase de fuzzing/
 # stateful; `--report junit,json` gera os arquivos consumíveis por qualquer CI.
@@ -397,7 +405,7 @@ jobs:
           # Exit 1 = há findings; quem decide se BLOQUEIA é o gate (ver "Gate de severidade" no
           # cabeçalho). Qualquer outro exit != 0 (uso/erro interno) reprova direto.
           if [ "$SC_EXIT" -ne 0 ] && [ "$SC_EXIT" -ne 1 ]; then exit "$SC_EXIT"; fi
-          python3 scripts/ci/schemathesis-gate.py schemathesis-report.json
+          python3 scripts/ci/schemathesis-gate.py --junit schemathesis-junit.xml schemathesis-report.json
 
       - name: Observar sessão do tenant após o teste de contrato
         if: ${{ always() && !cancelled() && (steps.contract_run.outcome == 'success' || steps.contract_run.outcome == 'failure') }}
