@@ -40,7 +40,11 @@ import { universalMeetingsTool } from '../../../src/features/intelligence/tools/
 import { universalMessagingTool } from '../../../src/features/intelligence/tools/universalMessagingTool.js';
 import { universalNotificationsTool } from '../../../src/features/intelligence/tools/universalNotificationsTool.js';
 import { universalOfficeDocsTool } from '../../../src/features/intelligence/tools/universalOfficeDocsTool.js';
-import { universalTasksAndNotesTool } from '../../../src/features/intelligence/tools/universalTasksAndNotesTool.js';
+import {
+  runApprovedTasksAndNotes,
+  universalTasksAndNotesSchema,
+  universalTasksAndNotesTool,
+} from '../../../src/features/intelligence/tools/universalTasksAndNotesTool.js';
 import { requestContext } from '../../../src/lib/async-context.js';
 import { encryptField } from '../../../src/lib/crypto/secretFields.js';
 import { fetchWithTimeout } from '../../../src/lib/http.js';
@@ -63,6 +67,12 @@ const hostOf = (u: unknown) => {
 };
 const ORG = 'org-tools-15';
 const inTenant = <T>(fn: () => Promise<T>) => requestContext.run({ tenantId: ORG }, fn);
+/**
+ * DEM-20261211-011: `create_task`/`create_note` pela ferramenta só PROPÕEM (AIPendingAction); o uso
+ * real das credenciais acontece na execução aprovada — é esse caminho que estes casos exercitam.
+ */
+const approvedWrite = (input: Record<string, unknown>) =>
+  inTenant(() => runApprovedTasksAndNotes(ORG, universalTasksAndNotesSchema.parse(input)));
 
 type RawRows = Record<string, Record<string, string>>;
 /** Linhas cruas por settingKey; cada valor secreto já vem CIFRADO (enc:v1:...). */
@@ -202,13 +212,11 @@ describe('universalTasksAndNotesTool', () => {
     });
     prismaMock.activity.create.mockResolvedValue({ id: 'act-1' } as never);
     fetchMock.mockResolvedValue(okResponse({ id: 'card-1', shortUrl: 'https://trello.com/c/x' }));
-    const out = await inTenant(() =>
-      universalTasksAndNotesTool.invoke({
-        action: 'create_task',
-        platform: 'trello',
-        title: 'Follow-up',
-      }),
-    );
+    const out = await approvedWrite({
+      action: 'create_task',
+      platform: 'trello',
+      title: 'Follow-up',
+    });
     const calledUrls = [...fetchMock.mock.calls, ...fetchWithTimeoutMock.mock.calls].map((c) =>
       String(c[0]),
     );
@@ -433,9 +441,7 @@ describe('falha fechada: credencial ILEGÍVEL ≠ não configurada (sem fallback
   it('create_task clickup com apiKey ilegível: configured false (não usa masked)', async () => {
     seedSettings({ 'integration.clickup': { apiKey: unreadable('pk_clickup_tenant') } });
     prismaMock.activity.create.mockResolvedValue({ id: 'act-1' } as never);
-    const out = await inTenant(() =>
-      universalTasksAndNotesTool.invoke({ action: 'create_task', platform: 'clickup', title: 'X' }),
-    );
+    const out = await approvedWrite({ action: 'create_task', platform: 'clickup', title: 'X' });
     expect(JSON.parse(out as string).externalSync.clickup).toMatchObject({
       configured: false,
       status: 'reconfiguration_required',
@@ -451,9 +457,7 @@ describe('falha fechada: credencial ILEGÍVEL ≠ não configurada (sem fallback
       },
     });
     prismaMock.activity.create.mockResolvedValue({ id: 'act-1' } as never);
-    const out = await inTenant(() =>
-      universalTasksAndNotesTool.invoke({ action: 'create_task', platform: 'trello', title: 'X' }),
-    );
+    const out = await approvedWrite({ action: 'create_task', platform: 'trello', title: 'X' });
     expect(fetchMock.mock.calls.map((c) => hostOf(c[0]))).not.toContain('api.trello.com');
     expect(JSON.parse(out as string).externalSync.trello.status).toBe('reconfiguration_required');
     expectNoSecret(out, 'trello-key-ok-000000');

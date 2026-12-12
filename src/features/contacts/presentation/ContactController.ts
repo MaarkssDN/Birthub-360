@@ -3,6 +3,22 @@ import { clampQueryLimit, clampQueryPage } from '../../../shared/http/queryLimit
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import type { ContactUseCases } from '../application/ContactUseCases.js';
+import type { ContactSort, ContactSortField } from '../domain/Contact.js';
+
+const CONTACT_SORT_FIELDS: readonly ContactSortField[] = ['name', 'seniority', 'createdAt'];
+
+/**
+ * Parse de `sort`/`dir` com allowlist fechada (Blueprint 45 Onda 0B). Qualquer valor
+ * não-string (array/objeto via `?sort[]=x`), campo fora da lista ou direção inválida
+ * ignora a ordenação inteira e cai no default do repositório (createdAt desc) —
+ * entrada do usuário nunca é interpolada em `orderBy`.
+ */
+export function parseContactSort(sort: unknown, dir: unknown): ContactSort | undefined {
+  if (typeof sort !== 'string' || typeof dir !== 'string') return undefined;
+  if (!CONTACT_SORT_FIELDS.includes(sort as ContactSortField)) return undefined;
+  if (dir !== 'asc' && dir !== 'desc') return undefined;
+  return { field: sort as ContactSortField, direction: dir };
+}
 
 export class ContactController {
   constructor(private contactUseCases: ContactUseCases) {}
@@ -20,7 +36,8 @@ export class ContactController {
       // through parameter tampering"). Mesmo padrão já usado em outros controllers deste
       // projeto (ex.: Crm360Controller.ts) para qualquer `req.query` de busca livre.
       const query = typeof req.query.q === 'string' ? req.query.q : undefined;
-      const result = await this.contactUseCases.findContacts(orgId, query, page, limit);
+      const sort = parseContactSort(req.query.sort, req.query.dir);
+      const result = await this.contactUseCases.findContacts(orgId, query, page, limit, sort);
       res.json({ success: true, data: result.data, meta: result.meta });
     } catch (error: any) {
       next(error);
