@@ -1,7 +1,7 @@
 - De: 11 (Pietro)
 - Para: 12 (Vera)
 - Onda: DEM-20261211-010 (correção autorizada dentro do freeze: LGPD/tenancy)
-- Status: aberto
+- Status: em-andamento (migrações A e B escritas pelo 11 no PR #774; falta revisão da 12 e a pré-checagem humana da B)
 - Prioridade: bloqueador (deploy sem migração quebra o client gerado, B-05)
 - Bloqueador-ref: B-05, B-10, B-13
 - Sprint destino: imediato
@@ -14,6 +14,10 @@ deve ter timestamp POSTERIOR (sugestão `20261211230000_orgid_notnull_ailog_succ
 
 ## Arquivo(s) envolvido(s)
 `prisma/schema.prisma` (meu), `prisma/migrations/**` (seu).
+
+## Evidência
+Parecer do Agente 09 (Silas) sobre `55e8bad6`: `prisma migrate diff --from-schema <main> --to-schema <PR>`
+gera exatamente os 4 `ALTER TABLE` + o `CREATE INDEX` abaixo; BLOQUEADO por falta de migração (B-1/O-1).
 
 ## Alteração necessária (SQL esperado — idempotente, expand antes de contract)
 Migração A (expand, segura sempre):
@@ -67,3 +71,25 @@ banco efêmero após aplicar A+B; teste do aborto da B com uma linha NULL sinté
 
 ## Contexto adicional
 Nada foi aplicado em banco real. Exclusão mútua §14: você só começa após este handoff (feito).
+
+## Resolução parcial (11, rodada 2 — 12/12/2026)
+Atendendo o parecer do 09 (B-1 e O-2), o 11 escreveu as duas migrações no lugar da 12, a pedido do Marcelo,
+separadas em expand e contract para a A poder entrar sem depender da pré-checagem:
+- `prisma/migrations/20261211230000_dem010_ailog_success_agentmemory_leadid_expand/migration.sql` (A, aditiva).
+- `prisma/migrations/20261211230100_dem010_prompt_aipendingaction_orgid_not_null_guarded/migration.sql` (B, contract
+  guardado em duas camadas: contagem com `RAISE EXCEPTION` e `SET NOT NULL` dentro de bloco que captura
+  `not_null_violation`, porque sob FORCE RLS a contagem do dono comum volta 0 mesmo com órfãos).
+
+Evidência (Postgres 16.15 + pgvector EFÊMERO no sandbox do agente; nada em homologação/produção):
+- `prisma migrate deploy` de todas as 166 migrações num banco vazio: OK; `verify:migration-drift`
+  (`--from-config-datasource --to-schema`) e `--from-migrations --to-schema`: "No difference detected", exit 0.
+- Banco com as migrações da main + 1 `AILog`, 1 `AgentMemory` e 1 `Prompt` com `organizationId` NULL:
+  `migrate deploy` aplica a A (dados preservados, `AILog.success = true`, `leadId` NULL) e aborta a B com a
+  mensagem DEM-20261211-010 (P0001); coluna continua nula, órfão intacto.
+- Mesma B rodada como dono não superuser e sem BYPASSRLS (contagem vê 0): a segunda camada aborta com a
+  mensagem de ação; nada muda.
+- Recuperação: órfão resolvido, `prisma migrate resolve --rolled-back <B>`, novo `migrate deploy`: OK, sem deriva.
+- A e B reexecutadas sobre banco já migrado: no-op (idempotentes).
+
+Pendente: (1) revisão da 12 (dona de `prisma/migrations/**`); (2) pré-checagem B-2 do parecer, por quem tem
+acesso ao banco com papel dono/BYPASSRLS — se houver órfão, decisão do Marcelo (reatribuir ou expurgar) antes da B.
