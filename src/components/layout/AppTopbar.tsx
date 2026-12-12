@@ -259,7 +259,7 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           )}
         </motion.button>
 
-        <motion.div
+        <div
           role="img"
           aria-label={`Avatar de ${currentUser?.name || 'Usuário'}`}
           className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full font-sans text-xs sm:text-sm font-semibold text-[color:var(--color-text-primary)] border border-[color:var(--color-brand-accent)]"
@@ -268,7 +268,7 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           data-testid="topbar-avatar"
         >
           {userInitial}
-        </motion.div>
+        </div>
 
         <motion.button
           type="button"

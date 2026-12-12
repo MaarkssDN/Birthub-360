@@ -145,7 +145,7 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
             ref={mainRef}
             onScroll={handleMainScroll}
             tabIndex={-1}
-            className="bh-app-canvas relative flex-1 overflow-y-auto pb-24 outline-none"
+            className="bh-app-canvas relative flex-1 overflow-y-auto outline-none"
             data-module={activeModuleId}
             data-accent={domainAccent}
             data-page-accent={domainAccent}

@@ -135,7 +135,7 @@ Nota: a Onda 01 falava em 37 ocorrências de branco sobre marca; minha contagem 
 - Nenhuma tela renderizada depois das mudanças; **não existem screenshots de depois**. Truncamento da busca, título
   mobile, filtros do CRM e efeito do `pb-24` foram avaliados só pelo código.
 - Contraste em pixel (claro e escuro), inclusive `text-on-brand` e `amber-800` sobre `amber-500/20`.
-- Efeito do `pb-24` em telas de altura total (kanban com rolagem interna): risco baixo, não observado.
+- Efeito do `pb-24` em telas de altura total (kanban com rolagem interna): não verificado na época; o `pb-24` do `<main>` foi revertido depois do parecer do 09 por duplicar a folga do kanban.
 - Gestos de toque (arrastar no kanban em Android/Capacitor).
 - `test:e2e`, `test:visual` e `test:integration`: NÃO EXECUTADOS em nenhuma onda (Chromium bloqueado).
 - Typecheck, lint e suítes unitárias amplas: declarados nos registros das Ondas 02–05, não reexecutados nesta reavaliação.
@@ -148,3 +148,11 @@ Nota: a Onda 01 falava em 37 ocorrências de branco sobre marca; minha contagem 
 4. **[P2] `/impeccable colorize`** — reduzir `moduleThemes.ts` à paleta do Design Language e atacar paleta crua/hex por módulo.
 5. **[P2] `/impeccable animate`** — `motion-safe:` ou remoção nos loops listados, começando por `SyncIndicator.tsx:228` (aparece em todas as telas).
 6. **[P2] `/impeccable polish`** — conjunto de ícones para temperatura/BANT e saída dos emojis da gaveta do lead.
+
+## Depois do parecer do 09 (BLOQUEADO)
+- `MainLayout.tsx`: `pb-24` do `<main>` revertido. O kanban é `h-full` e já reserva `pb-24` próprio
+  (`CrmBoard.tsx:710`); com os dois, a tela do CRM ganhava ~96px de rolagem vazia. A folga contra os
+  botões flutuantes continua só no painel de módulos (`ModuleNavPanel.tsx`).
+- `AppTopbar.tsx`: avatar virou `<div>` comum (o `motion.div` ficou sem animação na Onda 04).
+- Handoffs abertos: `.agents/handoffs/impeccable-para-31-33-40-redesign-ciencia.md` e
+  `.agents/handoffs/impeccable-para-05-94-e2e-visual-redesign.md`.
