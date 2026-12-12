@@ -111,7 +111,29 @@ export async function getMonthCostUsd(): Promise<number> {
   return fresh;
 }
 
-export class AiBudgetExceededError extends Error {
+/**
+ * Tetos PADRÃO (USD/mês) quando nada foi configurado — o gateway nunca opera "sem limite".
+ * Configuráveis por `AI_DEFAULT_MONTHLY_BUDGET_USD` (global) e `AI_DEFAULT_ORG_MONTHLY_BUDGET_USD`
+ * (por organização, quando `Organization.monthlyAiBudgetUsd` é nulo). Em execução normal o schema
+ * zod de `env.ts` já dá `default` a essas duas variáveis, então estas constantes NUNCA são usadas em
+ * produção: só valem quando o módulo `env` é simulado sem elas (testes unitários).
+ */
+export const FALLBACK_GLOBAL_MONTHLY_BUDGET_USD = 1000;
+export const FALLBACK_ORG_MONTHLY_BUDGET_USD = 100;
+
+function effectiveGlobalBudgetUsd(): number {
+  return (
+    env.AI_MONTHLY_BUDGET_USD ??
+    env.AI_DEFAULT_MONTHLY_BUDGET_USD ??
+    FALLBACK_GLOBAL_MONTHLY_BUDGET_USD
+  );
+}
+
+function defaultOrgBudgetUsd(): number {
+  return env.AI_DEFAULT_ORG_MONTHLY_BUDGET_USD ?? FALLBACK_ORG_MONTHLY_BUDGET_USD;
+}
+
+export class AiBudgetExceededError extends AppError {
   constructor(
     public readonly monthCostUsd: number,
     public readonly budgetUsd: number,
@@ -119,7 +141,8 @@ export class AiBudgetExceededError extends Error {
     super(
       `Orçamento mensal de IA excedido (US$ ${monthCostUsd.toFixed(2)} de US$ ${budgetUsd.toFixed(2)}). ` +
         'Novas chamadas de IA estão bloqueadas até o início do próximo mês ou até o teto ' +
-        '(AI_MONTHLY_BUDGET_USD) ser aumentado.',
+        'da plataforma ser aumentado pelo administrador.',
+      429,
     );
     this.name = 'AiBudgetExceededError';
   }
@@ -133,8 +156,9 @@ export class AiBudgetExceededError extends Error {
 // sendo checado), então RLS comum já restringe a leitura sem precisar de bypass nenhum: mesmo
 // padrão já usado por `UsageUseCases.summary()` (src/features/billing/application/UsageUseCases.ts).
 //
-// Qualquer erro de leitura (Postgres indisponível) é tratado como "sem teto configurado" —
-// fail-OPEN nesse erro, nunca um teto implícito.
+// Teto nulo (`monthlyAiBudgetUsd` não configurado) OU erro na leitura do teto (Postgres
+// indisponível) aplicam o teto PADRÃO por organização (`AI_DEFAULT_ORG_MONTHLY_BUDGET_USD`) —
+// desde DEM-20261211-002 o gateway nunca opera "sem limite".
 
 const ORG_CACHE_KEY_PREFIX = 'ai-gateway:budget:org:';
 const ORG_CACHE_TTL_SECONDS = 60;
@@ -214,21 +238,22 @@ async function getOrgMonthCostUsd(organizationId: string): Promise<number> {
 }
 
 /**
- * Teto mensal de IA configurado para UMA organização. `null`/ausente = sem teto (nunca bloqueia).
+ * Teto mensal de IA de UMA organização: o configurado (`monthlyAiBudgetUsd`) ou, se nulo/ausente ou
+ * se a leitura falhar, o teto PADRÃO por organização — nunca "sem limite".
  */
-async function getOrgAiBudgetUsd(organizationId: string): Promise<number | null> {
+async function getOrgAiBudgetUsd(organizationId: string): Promise<number> {
   try {
     const org = await prisma.organization.findUnique({
       where: { id: organizationId },
       select: { monthlyAiBudgetUsd: true },
     });
-    return org?.monthlyAiBudgetUsd ?? null;
+    return org?.monthlyAiBudgetUsd ?? defaultOrgBudgetUsd();
   } catch (err: any) {
     logger.warn(
       { err, organizationId },
-      '[AI Budget] Falha ao ler o teto mensal de IA da organização — tratando como sem teto configurado',
+      '[AI Budget] Falha ao ler o teto mensal de IA da organização — aplicando o teto padrão por organização',
     );
-    return null;
+    return defaultOrgBudgetUsd();
   }
 }
 
@@ -255,20 +280,18 @@ export class AiOrgBudgetExceededError extends AppError {
  * gateway/streaming.ts, base.agent.ts::runWithTools) ganham a checagem por organização
  * automaticamente, sem precisar tocar em nenhum deles.
  *
- * Fail-OPEN (nunca bloqueia) quando: (a) não há organização conhecida no `requestContext` —
+ * Sem checagem por organização só quando não há organização conhecida no `requestContext` —
  * chamada de worker/script sem tenant, mesmo tratamento que `AILog.organizationId` nulo já recebe
- * hoje; ou (b) a organização não tem teto configurado (`monthlyAiBudgetUsd` nulo — nullable
- * significa SEM LIMITE, nunca um teto implícito de US$0). Fail-CLOSED (bloqueia) só quando um teto
- * real está configurado E foi atingido/excedido — essa é a decisão de segurança/produto registrada
- * no handoff (`.agents/handoffs/onda-42/03-para-00-campo-orcamento-organization.md`) para
- * confirmação.
+ * hoje (essas chamadas continuam sujeitas ao teto GLOBAL). Organização sem teto configurado
+ * (`monthlyAiBudgetUsd` nulo) NÃO significa mais "sem limite": aplica o teto padrão por
+ * organização (`AI_DEFAULT_ORG_MONTHLY_BUDGET_USD`, DEM-20261211-002). Bloqueia (429) quando o
+ * custo do mês atinge/excede o teto efetivo — explícito ou padrão.
  */
 async function assertOrgAiBudgetNotExceeded(): Promise<void> {
   const organizationId = requestContext.getStore()?.tenantId;
   if (!organizationId) return;
 
   const budgetUsd = await getOrgAiBudgetUsd(organizationId);
-  if (budgetUsd === null) return;
 
   const monthCostUsd = await getOrgMonthCostUsd(organizationId);
   if (monthCostUsd >= budgetUsd) {
@@ -282,16 +305,16 @@ async function assertOrgAiBudgetNotExceeded(): Promise<void> {
  * (gateway.ts) e `BaseAgent.runWithTools()` (base.agent.ts), os dois caminhos reais de saída para
  * um provedor (ver docs/AI-SWARM-GOVERNANCE-AUDIT.md, AI-011). Verifica primeiro o teto POR
  * ORGANIZAÇÃO (mais específico, acionável pelo próprio tenant) e só depois o teto GLOBAL de
- * plataforma. Sem `AI_MONTHLY_BUDGET_USD` configurada, a parte global é sempre um no-op — mesmo
- * comportamento "sem teto" que a métrica passiva já tinha, não inventa um teto implícito.
+ * plataforma. Sem `AI_MONTHLY_BUDGET_USD` configurada, a parte global aplica o teto padrão
+ * `AI_DEFAULT_MONTHLY_BUDGET_USD` (DEM-20261211-002) — nunca "sem limite".
  */
 export async function assertAiBudgetNotExceeded(): Promise<void> {
   await assertOrgAiBudgetNotExceeded();
 
-  if (env.AI_MONTHLY_BUDGET_USD === undefined) return;
+  const budgetUsd = effectiveGlobalBudgetUsd();
   const monthCostUsd = await getMonthCostUsd();
-  if (monthCostUsd >= env.AI_MONTHLY_BUDGET_USD) {
+  if (monthCostUsd >= budgetUsd) {
     recordAiBudgetBlocked();
-    throw new AiBudgetExceededError(monthCostUsd, env.AI_MONTHLY_BUDGET_USD);
+    throw new AiBudgetExceededError(monthCostUsd, budgetUsd);
   }
 }
