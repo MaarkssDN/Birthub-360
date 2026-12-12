@@ -44,10 +44,12 @@ jobs:
           path: semgrep-results.sarif
           retention-days: 30
           if-no-files-found: warn
-# Regras próprias de tenancy (.semgrep.yml, dono 99, revisão 13) BLOQUEANTES SÓ P/ O NOVO
+      # Regras próprias de tenancy (.semgrep.yml, dono 99, revisão 13) BLOQUEANTES SÓ P/ O NOVO
       # (PR-C, decisão do Marcelo 2026-12-11: baseline + supressão gradual). Baseline fechado:
-      # pull_request = base.sha do PR; push = before; workflow_dispatch = merge-base com
-      # origin/main. Nunca a ponta da main. Achado pré-existente no baseline não avermelha;
+      # pull_request/dispatch = merge-base HEAD x origin/main (NÃO base.sha: o checkout do PR
+      # é o merge commit com a main atual, e base.sha velho conta achado da main nova como
+      # novo — CI do #785 head ee42a526, bypass do #746); push = before. Nunca a ponta da
+      # main. Achado pré-existente no baseline não avermelha;
       # achado novo avermelha (--error). Inventário e plano de redução com dono/prazo em
       # docs/security/SEMGREP_PRC_PLANO_CORRECAO.md — baseline sem prazo viraria anistia.
       # Pré-condição de publicação: imagem pinada (PR #755 da Tess) mergeada antes.
@@ -61,10 +63,13 @@ jobs:
         id: semgrep_custom
         if: always()
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
-          baseline="$BASE_SHA"
-          if [ -z "$baseline" ] || [ "$baseline" = "0000000000000000000000000000000000000000" ]; then
+          if [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            baseline="$BEFORE_SHA"
+          else
+            git fetch origin main
             baseline="$(git merge-base HEAD origin/main)"
           fi
           echo "Baseline das regras próprias: $baseline"
