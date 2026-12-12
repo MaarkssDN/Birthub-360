@@ -21,12 +21,14 @@ describe('Swarm Tático — Eixo 11 (Account Detective, Promise Guardian, Devil 
       expect(dossier.companyName).toBe('AgroLog Soluções em Transporte');
       expect(dossier.summary).toBeDefined();
       expect(dossier.verifiedFacts.length).toBeGreaterThan(0);
-      expect(dossier.recentSignals.length).toBeGreaterThan(0);
+      // Sem notícias informadas não há sinal recente: o agente não inventa "monitoramento contínuo".
+      expect(dossier.recentSignals).toEqual([]);
       expect(dossier.commercialRisks.length).toBeGreaterThan(0);
       expect(dossier.painHypotheses.length).toBeGreaterThan(0);
       expect(dossier.painHypotheses[0].isHypothesisOnly).toBe(true);
       expect(dossier.recommendedDiscoveryQuestions.length).toBeGreaterThan(0);
-      expect(dossier.sourcesAndConfidence.overallConfidence).toBe('high');
+      // Fatos vêm só do cadastro do CRM: no máximo 'medium', nunca 'high' sem fonte externa validada.
+      expect(dossier.sourcesAndConfidence.overallConfidence).toBe('medium');
     });
   });
 
