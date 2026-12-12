@@ -7,6 +7,11 @@ dotenv.config();
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 async function main() {
+  const password = process.env.ADMIN_INITIAL_PASSWORD;
+  if (!password) {
+    console.error('Defina ADMIN_INITIAL_PASSWORD antes de rodar este script.');
+    process.exit(1);
+  }
   const client = await pool.connect();
   await client.query(`SELECT set_config('app.bypass_rls', 'on', FALSE);`);
 
@@ -25,7 +30,7 @@ async function main() {
     [orgId, 'Admin Org ' + Date.now()]
   );
 
-  const hash = await hashPassword('00000000');
+  const hash = await hashPassword(password);
   const userId = randomUUID();
 
   await client.query(

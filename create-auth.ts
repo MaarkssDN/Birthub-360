@@ -6,6 +6,11 @@ dotenv.config();
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 async function main() {
+  const password = process.env.ADMIN_INITIAL_PASSWORD;
+  if (!password) {
+    console.error('Defina ADMIN_INITIAL_PASSWORD antes de rodar este script.');
+    process.exit(1);
+  }
   const client = await pool.connect();
   
   try {
@@ -27,7 +32,7 @@ async function main() {
     const res = await auth.api.signUpEmail({
       body: {
         email: 'marcelo@birthub360.online',
-        password: '00000000',
+        password,
         name: 'Marcelin Mark',
       }
     });

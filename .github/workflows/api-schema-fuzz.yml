@@ -91,6 +91,12 @@ on:
       - 'server.ts'
       - 'src/bootstrap/**'
       - 'src/features/**/routes/**'
+      # Rotas que vivem fora de uma pasta routes/ (ex.: src/features/lgpd/lgpd.routes.ts,
+      # dsrRequest.routes.ts) não casavam com o filtro acima, então PRs nelas não rodavam
+      # o fuzz (parecer do Silas no #741). O módulo LGPD inteiro entra porque os services
+      # dele respondem direto às rotas públicas do canal DSR.
+      - 'src/features/**/*.routes.ts'
+      - 'src/features/lgpd/**'
       - 'src/shared/**'
       - 'src/config/**'
       - 'prisma/schema.prisma'
@@ -195,6 +201,13 @@ jobs:
       PUBLIC_LEAD_RATE_LIMIT_MAX: 100000
       PUBLIC_BOOKING_RATE_LIMIT_MAX: 100000
       PLATFORM_OPERATOR_TOKEN: ci-test-operator-token-not-for-production
+      # Canais públicos sem sessão (DSR da LGPD e captura de lead da landing) resolvem o tenant
+      # por LANDING_LEAD_ORGANIZATION_ID. Sem a variável eles respondem 503 "unavailable" de
+      # propósito (canal não configurado), e o fuzz da main bloqueava por ST101 em
+      # GET /public/data-subject-requests/status/{statusToken} e POST /public/data-subject-requests
+      # (job 149519151956). O app de teste passa a subir configurado como em produção; a
+      # organização é criada no step "Provisionar organização dos canais públicos".
+      LANDING_LEAD_ORGANIZATION_ID: ci-fuzz-landing-org
       APP_BASE_URL: http://127.0.0.1:3000
       API_BASE_URL: http://127.0.0.1:3000/api
 
@@ -252,6 +265,7 @@ jobs:
           PUBLIC_LEAD_RATE_LIMIT_MAX=$PUBLIC_LEAD_RATE_LIMIT_MAX
           PUBLIC_BOOKING_RATE_LIMIT_MAX=$PUBLIC_BOOKING_RATE_LIMIT_MAX
           PLATFORM_OPERATOR_TOKEN=$PLATFORM_OPERATOR_TOKEN
+          LANDING_LEAD_ORGANIZATION_ID=$LANDING_LEAD_ORGANIZATION_ID
           BOOTSTRAP_SUPERUSER_URL=postgresql://prospector:prospector_test_pass@localhost:5434/prospectordb_test
           EOF
 
@@ -264,6 +278,19 @@ jobs:
           APP_DB_PASSWORD: ci_app_test_pass
           MIGRATOR_DB_PASSWORD: ci_migrator_test_pass
         run: bash scripts/db/bootstrap-app-role.sh localhost 5434 prospector prospectordb_test
+
+      - name: Provisionar organização dos canais públicos (LANDING_LEAD_ORGANIZATION_ID)
+        env:
+          PGPASSWORD: prospector_test_pass
+        run: |
+          # Como superusuário (o papel da app é só DML e sujeito a RLS). Idempotente.
+          psql -v ON_ERROR_STOP=1 -h localhost -p 5434 -U prospector -d prospectordb_test \
+            -v org_id="$LANDING_LEAD_ORGANIZATION_ID" <<'SQL'
+          INSERT INTO "Organization" (id, name, "updatedAt")
+          VALUES (:'org_id', 'CI Fuzz Landing Org', now())
+          ON CONFLICT (id) DO NOTHING;
+          SELECT id FROM "Organization" WHERE id = :'org_id';
+          SQL
 
       - name: Subir app de teste (tsx server.ts, mesmo entrypoint do E2E)
         run: |

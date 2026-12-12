@@ -2,6 +2,7 @@ import { DynamicStructuredTool } from '@langchain/core/tools';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { getTenantId } from '../../../lib/context.js';
+import { toSafeSheetName } from '../../../lib/excelSheetName.js';
 import { integrationSettingsRepository } from '../../../lib/integrations/integrationSettings.repository.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
@@ -108,7 +109,7 @@ export const universalOfficeDocsTool = new DynamicStructuredTool({
         const workbook = new ExcelJS.Workbook();
         workbook.creator = 'BirthHub 360 Swarm AI';
         workbook.created = new Date();
-        const sheet = workbook.addWorksheet(title.slice(0, 31) || 'Dados');
+        const sheet = workbook.addWorksheet(toSafeSheetName(title));
         sheet.addRow(headers);
         sheet.getRow(1).font = { bold: true };
         for (const r of rows) {
