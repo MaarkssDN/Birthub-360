@@ -61,7 +61,7 @@ import { requestContext } from '../../../../lib/async-context.js';
 import { copywriterTool } from '../../tools/copywriterTool.js';
 import { updateLeadQualificationTool } from '../../tools/crmTools.js';
 import { universalTasksAndNotesTool } from '../../tools/universalTasksAndNotesTool.js';
-import { executeAction } from '../aiPendingAction.service.js';
+import { executeAction, executeAndRecord } from '../aiPendingAction.service.js';
 
 const ORG = 'org-a';
 const inTenant = <T>(fn: () => Promise<T>, tenantId: string = ORG) =>
@@ -128,6 +128,45 @@ describe('update_lead_qualification (escrita de risco: score/status do funil)', 
     expect(String(out)).toMatch(/^Erro/);
   });
 
+  it('P2002 sem a linha existente (corrida com expurgo): erro, nunca sucesso falso', async () => {
+    m.pendingCreate.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }));
+    m.pendingFindUnique.mockResolvedValue(null);
+    const out = await inTenant(() => updateLeadQualificationTool.invoke(args));
+    expect(String(out)).toBe('Erro ao registrar a proposta de qualificação: unique');
+    expect(m.pendingFindUnique.mock.calls[0][0].where).toEqual({
+      organizationId_idempotencyKey: {
+        organizationId: ORG,
+        idempotencyKey: m.pendingCreate.mock.calls[0][0].data.idempotencyKey,
+      },
+    });
+  });
+
+  it('falha não-Error ao registrar a proposta vira texto', async () => {
+    m.pendingCreate.mockRejectedValue('conexão perdida');
+    const out = await inTenant(() => updateLeadQualificationTool.invoke(args));
+    expect(String(out)).toBe('Erro ao registrar a proposta de qualificação: conexão perdida');
+  });
+
+  it('exceção ao conferir o lead: erro de proposta e nada registrado', async () => {
+    m.leadFindFirst.mockRejectedValue(new Error('timeout'));
+    const out = await inTenant(() => updateLeadQualificationTool.invoke(args));
+    expect(String(out)).toBe('Erro ao propor qualificação: timeout');
+    expect(m.pendingCreate).not.toHaveBeenCalled();
+  });
+
+  it('exceção não-Error ao conferir o lead vira texto', async () => {
+    m.leadFindFirst.mockRejectedValue('falhou');
+    const out = await inTenant(() => updateLeadQualificationTool.invoke(args));
+    expect(String(out)).toBe('Erro ao propor qualificação: falhou');
+  });
+
+  it('a chave de idempotência inclui ação, hash do payload e janela de 30 min', async () => {
+    await inTenant(() => updateLeadQualificationTool.invoke(args));
+    expect(m.pendingCreate.mock.calls[0][0].data.idempotencyKey).toMatch(
+      /^swarm:update_lead_qualification:[0-9a-f]{32}:\d+$/,
+    );
+  });
+
   it('executor aprovado: grava score/status filtrando pela organização da ação', async () => {
     const result = await executeAction({
       id: 'pa-1',
@@ -154,10 +193,58 @@ describe('update_lead_qualification (escrita de risco: score/status do funil)', 
     expect(result).toEqual({ sent: false, reason: 'target_not_found' });
   });
 
+  it('executeAndRecord: alvo sumido registra erro legível e não marca como executada', async () => {
+    m.leadUpdateMany.mockResolvedValue({ count: 0 });
+    m.pendingUpdate.mockResolvedValue({});
+    const result = await executeAndRecord({
+      id: 'pa-1',
+      action: 'update_lead_qualification',
+      organizationId: ORG,
+      payload: args,
+    });
+    expect(result).toEqual({ sent: false, reason: 'target_not_found' });
+    const call = m.pendingUpdate.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'pa-1' });
+    expect(call.data.executed).toBeUndefined();
+    expect(call.data.executionError).toBe(
+      'Registro alvo (lead, empresa ou contato) não existe mais nesta organização — nada foi gravado.',
+    );
+  });
+
+  it('executeAndRecord: qualificação aprovada marca a ação como executada', async () => {
+    m.pendingUpdate.mockResolvedValue({});
+    const result = await executeAndRecord({
+      id: 'pa-1',
+      action: 'update_lead_qualification',
+      organizationId: ORG,
+      payload: args,
+    });
+    expect(result).toEqual({ sent: true });
+    expect(m.pendingUpdate.mock.calls[0][0].data).toMatchObject({
+      executed: true,
+      executionError: null,
+    });
+  });
+
+  it('executor: status mapeado para o enum Prisma na gravação aprovada', async () => {
+    await executeAction({
+      id: 'pa-1',
+      action: 'update_lead_qualification',
+      organizationId: ORG,
+      payload: { ...args, status: 'Lead_Desqualificado' },
+    });
+    expect(m.leadUpdateMany.mock.calls[0][0].data.status).toBe('Lead_Desqualificado');
+  });
+
   it.each([
     ['score fora de 0..100', { ...args, score: 150 }],
     ['status desconhecido', { ...args, status: 'Ganho' }],
     ['sem summary', { ...args, summary: '' }],
+    ['score negativo', { ...args, score: -1 }],
+    ['score não numérico', { ...args, score: '80' }],
+    ['score infinito', { ...args, score: Number.POSITIVE_INFINITY }],
+    ['sem leadId', { ...args, leadId: '' }],
+    ['sem status', { ...args, status: undefined }],
   ])('executor: payload inválido (%s) → unsupported_action sem gravar', async (_c, payload) => {
     const result = await executeAction({
       id: 'pa-1',
@@ -205,6 +292,32 @@ describe('save_prompt (escrita de risco: Prompt aprovado reutilizado por agentes
       tags: ['cold_call_script', 'swarm-generated'],
     });
     expect(data.history[0].content).toBe('Roteiro aprovado.');
+  });
+
+  it('executor: tags ausentes viram lista vazia e textos são aparados', async () => {
+    const result = await executeAction({
+      id: 'pa-2',
+      action: 'save_prompt',
+      organizationId: ORG,
+      payload: { name: '  Pitch  ', category: ' pitch ', content: 'Texto' },
+    });
+    expect(result).toEqual({ sent: true });
+    expect(m.promptCreate.mock.calls[0][0].data).toMatchObject({
+      name: 'Pitch',
+      category: 'pitch',
+      tags: [],
+    });
+  });
+
+  it('executor: ação sem organização → unsupported_action, nenhum Prompt criado', async () => {
+    const result = await executeAction({
+      id: 'pa-2',
+      action: 'save_prompt',
+      organizationId: null,
+      payload: { name: 'X', category: 'pitch', content: 'Texto' },
+    } as never);
+    expect(result).toEqual({ sent: false, reason: 'unsupported_action' });
+    expect(m.promptCreate).not.toHaveBeenCalled();
   });
 
   it('executor: sem conteúdo → unsupported_action, nenhum Prompt criado', async () => {
@@ -305,6 +418,53 @@ describe('universal_tasks_and_notes (escrita de risco: CRM + plataformas externa
     });
     expect(result).toEqual({ sent: false, reason: 'target_not_found' });
     expect(m.noteCreate).not.toHaveBeenCalled();
+  });
+
+  it('executor: ação sem organização → unsupported_action e nada gravado', async () => {
+    const result = await executeAction({
+      id: 'pa-3',
+      action: 'universal_tasks_and_notes',
+      organizationId: null,
+      payload: { action: 'create_note', leadId: 'lead-1', description: 'Nota' },
+    } as never);
+    expect(result).toEqual({ sent: false, reason: 'unsupported_action' });
+    expect(m.leadFindFirst).not.toHaveBeenCalled();
+    expect(m.noteCreate).not.toHaveBeenCalled();
+  });
+
+  it('executor: payload fora do schema → unsupported_action', async () => {
+    const result = await executeAction({
+      id: 'pa-3',
+      action: 'universal_tasks_and_notes',
+      organizationId: ORG,
+      payload: { action: 'delete_all' },
+    });
+    expect(result).toEqual({ sent: false, reason: 'unsupported_action' });
+  });
+
+  it('executor: falha na gravação aprovada → send_failed (sem sucesso falso)', async () => {
+    m.noteCreate.mockRejectedValue(new Error('db down'));
+    const result = await executeAction({
+      id: 'pa-3',
+      action: 'universal_tasks_and_notes',
+      organizationId: ORG,
+      payload: { action: 'create_note', leadId: 'lead-1', description: 'Nota' },
+    });
+    expect(result).toEqual({ sent: false, reason: 'send_failed' });
+  });
+
+  it('executor aprovado: create_task interna grava a Activity na organização da ação', async () => {
+    const result = await executeAction({
+      id: 'pa-4',
+      action: 'universal_tasks_and_notes',
+      organizationId: ORG,
+      payload: { action: 'create_task', platform: 'internal', leadId: 'lead-1', title: 'Ligar' },
+    });
+    expect(result).toEqual({ sent: true });
+    expect(m.activityCreate.mock.calls[0][0].data).toMatchObject({
+      organizationId: ORG,
+      leadId: 'lead-1',
+    });
   });
 
   it('executor: leitura (list_tasks) não é ação aprovável → unsupported_action', async () => {
