@@ -20,6 +20,10 @@ vi.mock('../providers/vllm.provider.js', () => ({
 vi.mock('../providers/openrouter.provider.js', () => ({
   openrouterProvider: { name: 'openrouter', isConfigured: () => false },
 }));
+vi.mock('../providers/cloudflare.provider.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../providers/cloudflare.provider.js')>()),
+  cloudflareProvider: { name: 'cloudflare', isConfigured: () => false },
+}));
 vi.mock('../providers/litellm.provider.js', () => ({
   litellmProvider: { name: 'litellm', isConfigured: () => false },
 }));

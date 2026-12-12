@@ -9,16 +9,17 @@ import { generateTextOutput } from '../../../lib/ai/gateway.js';
 import { getTenantId } from '../../../lib/context.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { proposePendingWrite } from './pendingWriteProposal.js';
 
 /**
  * Fábrica de Scripts Comerciais, Copy Multicanal, Battlecards e Prompts Reutilizáveis.
  * Permite que qualquer agente (ou o Swarm) gere scripts de ligação, WhatsApp, e-mail, LinkedIn,
- * contorno de objeções e salve Prompts/CustomAiTools reais na biblioteca da organização.
+ * contorno de objeções e proponha salvar Prompts na biblioteca da organização (DEM-011: só após aprovação humana).
  */
 export const scriptAndPromptTool = new DynamicStructuredTool({
   name: 'script_and_prompt_factory',
   description:
-    'Gera scripts comerciais (cold call, WhatsApp, LinkedIn, e-mail, pitch de vendas, contorno de objeções) e cria/salva Prompts ou Ferramentas de IA reutilizáveis (Prompt / CustomAiTool) na biblioteca da organização.',
+    'Gera scripts comerciais (cold call, WhatsApp, LinkedIn, e-mail, pitch de vendas, contorno de objeções) e propõe salvar Prompts reutilizáveis na biblioteca da organização (o salvamento exige aprovação humana).',
   schema: z.object({
     artifactType: z
       .enum([
@@ -49,7 +50,7 @@ export const scriptAndPromptTool = new DynamicStructuredTool({
       .boolean()
       .default(true)
       .describe(
-        'Se true, salva o artefato gerado na tabela Prompt da organização para reuso por qualquer agente.',
+        'Se true, propõe salvar o artefato na biblioteca de Prompts da organização (só é salvo após aprovação humana).',
       ),
     promptTitle: z.string().optional().describe('Título para salvar na biblioteca de Prompts.'),
   }),
@@ -113,22 +114,33 @@ export const scriptAndPromptTool = new DynamicStructuredTool({
         generatedContent = textResult.text;
       }
 
-      let savedPromptId: string | null = null;
+      // DEM-20261211-011: um Prompt salvo entra na biblioteca da organização já como `approved`
+      // e passa a ser reutilizado por qualquer agente — escrita de risco. A ferramenta só PROPÕE
+      // o salvamento (`AIPendingAction` `save_prompt`); o Prompt é criado pelo executor
+      // (`aiPendingAction.service.ts`) depois da aprovação humana. O texto gerado continua
+      // devolvido ao agente na hora (leitura não muda nada no tenant).
+      let pendingActionId: string | null = null;
       if (saveToPromptLibrary) {
-        const saved = await prisma.prompt.create({
-          data: {
-            organizationId,
+        const proposal = await proposePendingWrite({
+          organizationId,
+          entity: 'Prompt',
+          action: 'save_prompt',
+          riskLevel: 'medium',
+          payload: {
             name: promptTitle || `[${artifactType}] ${targetAudienceOrPersona.slice(0, 60)}`,
             category: artifactType,
-            version: '1.0.0',
-            owner: 'Swarm Script Factory',
             tags: [artifactType, 'swarm-generated'],
-            variables: {},
-            history: [{ timestamp: new Date().toISOString(), content: generatedContent }],
-            approved: true,
+            content: generatedContent,
           },
         });
-        savedPromptId = saved.id;
+        if (!proposal.ok) {
+          return JSON.stringify({
+            error: 'Falha ao registrar a proposta de salvar o Prompt na biblioteca.',
+            details: proposal.error,
+            content: generatedContent,
+          });
+        }
+        pendingActionId = proposal.pendingActionId;
       }
 
       return JSON.stringify(
@@ -136,7 +148,10 @@ export const scriptAndPromptTool = new DynamicStructuredTool({
           success: true,
           artifactType,
           targetAudienceOrPersona,
-          savedPromptId,
+          savedPromptId: null,
+          promptLibrary: saveToPromptLibrary
+            ? { status: 'pending_human_approval', pendingActionId }
+            : { status: 'not_requested' },
           content: generatedContent,
         },
         null,

@@ -359,6 +359,64 @@ describe('AIPendingActionsInbox — Componente HITL e Acessibilidade (WCAG 2.2 A
       },
     ];
 
+    it('apresenta as escritas do enxame que exigem aprovação (DEM-20261211-011)', () => {
+      const base = { entity: 'Lead', riskLevel: 'medium', confidence: 0.8, createdAt: '' };
+      const qualification = presentationFor({
+        ...base,
+        id: 'q1',
+        action: 'update_lead_qualification',
+        payload: { leadId: 'lead-1' },
+      } as AIPendingActionItem);
+      expect(qualification).toMatchObject({
+        title: 'Qualificação do Lead (score e status)',
+        approveLabel: 'Aplicar Qualificação',
+        category: 'other',
+      });
+
+      const prompt = presentationFor({
+        ...base,
+        id: 'p1',
+        action: 'save_prompt',
+        payload: {},
+      } as AIPendingActionItem);
+      expect(prompt).toMatchObject({
+        title: 'Prompt para a Biblioteca da Organização',
+        approveLabel: 'Salvar Prompt',
+        category: 'other',
+      });
+
+      const note = presentationFor({
+        ...base,
+        id: 'n1',
+        action: 'universal_tasks_and_notes',
+        payload: { action: 'create_note' },
+      } as AIPendingActionItem);
+      expect(note).toMatchObject({
+        title: 'Anotação no CRM / Notion',
+        approveLabel: 'Criar Anotação',
+        category: 'task',
+      });
+
+      const task = presentationFor({
+        ...base,
+        id: 't1',
+        action: 'universal_tasks_and_notes',
+        payload: { action: 'create_task' },
+      } as AIPendingActionItem);
+      expect(task).toMatchObject({
+        title: 'Tarefa no CRM / Plataformas Externas',
+        approveLabel: 'Criar Tarefa',
+        category: 'task',
+      });
+
+      const withoutPayload = presentationFor({
+        ...base,
+        id: 't2',
+        action: 'universal_tasks_and_notes',
+      } as unknown as AIPendingActionItem);
+      expect(withoutPayload.approveLabel).toBe('Criar Tarefa');
+    });
+
     it('apresenta notify_team e start_cadence', () => {
       expect(presentationFor(extras[0]).title).toBe('Notificação Interna de Equipe');
       expect(presentationFor(extras[1]).title).toBe('Cadência Multicanal Autônoma');
