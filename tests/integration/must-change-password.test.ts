@@ -18,7 +18,7 @@ const NEW_PASSWORD = 'BrandNewPasswordForTest456!';
 async function createFlaggedUser() {
   const email = uniqueEmail('must-change');
   const signUp = (await withRlsBypass(() =>
-    auth.api.signUpEmail({ body: { email, password: TEMP_PASSWORD, name: 'Must Change Test' } }),
+    auth.api.signUpEmail({ body: { email, password: TEMP_PASSWORD, name: `Must Change ${email}` } }),
   )) as unknown as { user: { id: string; organizationId: string } };
   await withRlsBypass(() =>
     prisma.user.update({
