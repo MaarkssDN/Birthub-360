@@ -22,7 +22,7 @@ ou entra neste plano — nunca se suprime. Exclusão por pasta (blanket) proibid
 ## Plano por categoria
 | Categoria | Sites | Dono | Prazo (pós-merge PR-C) | Destino |
 |---|---|---|---|---|
-| F. Script temporário que escreve sob bypass (`scripts/tmp-verify-user.ts`) | 1 | 99 + 14 | 7 dias | Remover o script |
+| F. Script temporário que escreve sob bypass (`scripts/tmp-verify-user.ts`) | 1 | 99 + 14 | 7 dias | **Removido em 2026-12-12** (item F fechado) |
 | E. Repositórios/rotas pontuais (signature, crm360, booking×2) | 4 | 13 + donos | 30 dias | Revisar um a um contra `BYPASS_RLS_ALLOWED_MODELS`; supressão pontual aprovada ou correção |
 | Unsafe: DbHandle legado outbound (`db.ts:33/45`) | 2 | 43 (Amon) + 13 | 30 dias p/ decidir, 60 p/ executar | Migrar p/ runInTransaction ou allowlist nomeada com prazo |
 | Unsafe: dbRoleCheck SQL constante (`:78/84`) + scripts (preflight, seed-video) | 4 | 90/13, 14 | 30 dias | Allowlist nomeada com motivo ou correção pontual |
