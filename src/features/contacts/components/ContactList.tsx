@@ -24,7 +24,11 @@ import { Input } from '../../../components/ui/Input.js';
 import { LinkedinIcon as Linkedin } from '../../../components/ui/icons/LinkedinIcon.js';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { Pagination } from '../../../components/ui/Pagination.js';
-import { type ColumnDef, VirtualTable } from '../../../components/ui/VirtualTable.js';
+import {
+  DataTable,
+  type DataTableColumnDef,
+  type DataTableSortingState,
+} from '../../../components/ui/DataTable.js';
 import { useContacts } from '../../../hooks/useDatabase.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
 import { contactsDB } from '../../../lib/db.js';
@@ -63,6 +67,9 @@ export function ContactList() {
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
   const [enrichingId, setEnrichingId] = useState<string | null>(null);
   const [detailContactId, setDetailContactId] = useState<string | null>(null);
+  // Ordenação server-side (piloto TanStack Table): [] = ordem atual do servidor
+  // (createdAt desc). Só Contato (name) e Seniority são ordenáveis no piloto.
+  const [sorting, setSorting] = useState<DataTableSortingState>([]);
   const location = useLocation();
   const navigate = useNavigate();
   const { confirm, dialog } = useConfirmDialog();
@@ -93,11 +100,19 @@ export function ContactList() {
     return () => window.clearTimeout(timer);
   }, [inputValue]);
 
+  const activeSort = sorting[0];
   const { contacts, meta, loading, error, refetch, deleteContact } = useContacts({
     page,
     limit: pageSize,
     search: searchTerm || undefined,
+    sort: activeSort?.id,
+    dir: activeSort ? (activeSort.desc ? 'desc' : 'asc') : undefined,
   });
+
+  const handleSortingChange = (next: DataTableSortingState) => {
+    setSorting(next);
+    setPage(1);
+  };
 
   const handlePageSizeChange = (newSize: number) => {
     setPageSize(newSize);
@@ -159,13 +174,15 @@ export function ContactList() {
     refetch();
   };
 
-  const columns: ColumnDef<Contact>[] = useMemo(
+  const columns: DataTableColumnDef<Contact>[] = useMemo(
     () => [
       {
-        key: 'contato',
+        id: 'name',
+        accessorKey: 'name',
         header: 'Contato',
-        width: '28%',
-        render: (contact) => (
+        enableSorting: true,
+        meta: { label: 'Contato', width: '28%' },
+        cell: ({ row: { original: contact } }) => (
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-brand/10 flex items-center justify-center text-brand-ink dark:text-brand font-black text-sm shrink-0 border border-brand/20 shadow-sm">
               {contact.name.charAt(0).toUpperCase()}
@@ -180,10 +197,11 @@ export function ContactList() {
         ),
       },
       {
-        key: 'empresa',
+        id: 'empresa',
         header: 'Empresa',
-        width: '20%',
-        render: (contact) => (
+        enableSorting: false,
+        meta: { label: 'Empresa', width: '20%' },
+        cell: ({ row: { original: contact } }) => (
           <div className="flex items-center gap-1.5 text-xs text-ink-2 font-semibold">
             <Building className="w-3.5 h-3.5 text-ink-2 shrink-0" />
             <span className="truncate max-w-[180px]">
@@ -193,10 +211,11 @@ export function ContactList() {
         ),
       },
       {
-        key: 'canais',
+        id: 'canais',
         header: 'Canais',
-        width: '24%',
-        render: (contact) => (
+        enableSorting: false,
+        meta: { label: 'Canais', width: '24%' },
+        cell: ({ row: { original: contact } }) => (
           <div className="space-y-0.5">
             {contact.email && (
               <div className="flex items-center gap-1.5 text-[11px] text-ink-2">
@@ -240,10 +259,12 @@ export function ContactList() {
         ),
       },
       {
-        key: 'seniority',
+        id: 'seniority',
+        accessorKey: 'seniority',
         header: 'Seniority',
-        width: 120,
-        render: (contact) =>
+        enableSorting: true,
+        meta: { label: 'Seniority', width: 140 },
+        cell: ({ row: { original: contact } }) =>
           contact.seniority ? (
             <span
               className={`text-[10px] font-black px-2.5 py-1 rounded-full border ${SENIORITY_COLORS[contact.seniority] ?? 'bg-surface-2 text-ink-2 border-line'}`}
@@ -255,11 +276,11 @@ export function ContactList() {
           ),
       },
       {
-        key: 'acoes',
-        header: <span className="text-right block w-full">Ações</span>,
-        width: 160,
-        align: 'right',
-        render: (contact) => (
+        id: 'acoes',
+        header: 'Ações',
+        enableSorting: false,
+        meta: { label: 'Ações', width: 160, align: 'right' },
+        cell: ({ row: { original: contact } }) => (
           <div className="flex items-center justify-end gap-1.5">
             <button
               type="button"
@@ -357,14 +378,23 @@ export function ContactList() {
           }
         />
 
-        {/* Virtualized Table Container */}
+        {/* Tabela de contatos (DataTable headless, ordenação server-side) */}
         <div className="bg-surface/95 backdrop-blur-2xl rounded-2xl border border-line shadow-card overflow-hidden flex flex-col">
           <div className="h-[600px] flex flex-col">
-            <VirtualTable
+            <DataTable
               data={contacts}
               columns={columns}
-              getRowKey={(contact) => contact.id}
-              rowHeight={72}
+              getRowId={(contact) => contact.id}
+              sorting={sorting}
+              onSortingChange={handleSortingChange}
+              caption="Contatos"
+              sortAnnouncement={
+                activeSort
+                  ? `Ordenado por ${activeSort.id === 'name' ? 'contato' : 'seniority'}, ${
+                      activeSort.desc ? 'decrescente' : 'crescente'
+                    }. Página ${page} de ${totalPages}.`
+                  : undefined
+              }
               loading={loading}
               emptyState={
                 error ? (

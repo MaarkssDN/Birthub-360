@@ -60,12 +60,19 @@ export const contactsDB = {
     search?: string;
     companyId?: string;
     status?: string;
+    sort?: string;
+    dir?: 'asc' | 'desc';
   }) => {
     const qs = new URLSearchParams();
     if (params?.page) qs.set('page', String(params.page));
     if (params?.limit) qs.set('limit', String(params.limit));
     // O backend (ContactController.getContacts) lê `q`, não `search` — ver PrismaContactRepository.findAllWithFilters.
     if (params?.search) qs.set('q', params.search);
+    // Ordenação server-side (allowlist no backend: name/seniority/createdAt).
+    if (params?.sort && params?.dir) {
+      qs.set('sort', params.sort);
+      qs.set('dir', params.dir);
+    }
     if (params?.companyId) qs.set('companyId', params.companyId);
     if (params?.status) qs.set('status', params.status);
     return api.get<PaginatedResponse<Contact>>(`/api/contacts?${qs.toString()}`);
