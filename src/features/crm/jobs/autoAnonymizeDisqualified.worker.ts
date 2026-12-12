@@ -5,91 +5,109 @@ import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
 import { connection } from '../../../lib/queue/redis.js';
-import { eraseDataSubject } from '../../../shared/services/dataSubjectErasure.service.js';
+import {
+  ANONYMIZED_CONTACT_NAME,
+  eraseDataSubject,
+} from '../../../shared/services/dataSubjectErasure.service.js';
 
 export const AUTO_ANONYMIZE_QUEUE_NAME = 'auto-anonymize-disqualified-queue';
+
+// Máximo de leads processados por organização em cada rodada (antes era 100 no total, somando
+// todas as organizações).
+const MAX_LEADS_PER_ORGANIZATION = 100;
+
+export interface AutoAnonymizeSweepResult {
+  anonymizedCount: number;
+  // Organizações cuja varredura falhou nesta rodada. Uma falha não interrompe as demais; quem ficou
+  // de fora volta a ser elegível na próxima rodada (o job é idempotente).
+  failedOrganizationIds: string[];
+}
 
 // SEC-007 (Sprint 01/Onda 13): extraído do processor do Worker para ser testável sem precisar de
 // Redis/BullMQ real — o worker.ts abaixo só chama esta função. `eraseDataSubject` (que esta função
 // chama por lead elegível) já é idempotente por si só (ver `tests/integration/lgpd-erasure-cross-
-// tenant.test.ts`), mas isso nunca tinha sido comprovado rodando a VARREDURA inteira duas vezes
-// seguidas — o filtro `contact.name != '[titular anonimizado — LGPD]'` é o que deveria impedir a
-// segunda rodada de reprocessar quem a primeira já tratou.
-export async function runAutoAnonymizeSweep(): Promise<{ anonymizedCount: number }> {
+// tenant.test.ts`), e a checagem de "contato já anonimizado" abaixo impede a segunda rodada de
+// reprocessar quem a primeira já tratou (ver tests/integration/auto-anonymize-sweep-idempotency).
+//
+// Histórico do contexto de RLS:
+// - SEC-007: a função não abria contexto de RLS nenhum. Fora de uma requisição HTTP, a policy de
+//   `Lead` negava toda linha em silêncio e o worker nunca anonimizou nada em produção.
+// - ITEM-02: a checagem "contato ainda não anonimizado" saiu da query cross-tenant (o JOIN com
+//   `Contact` sob bypass sempre voltava vazio, porque `Contact` não está no allowlist de bypass) e
+//   passou a rodar dentro do tenant de cada lead.
+// - DEM-20261211 / B-10 (handoff 13-para-08): a descoberta deixou de ler `Lead` sob bypass. Agora
+//   só `Organization` (já no allowlist, `BYPASS_RLS_ALLOWED_MODELS` em src/lib/prisma.ts) é lida
+//   sob bypass; `Lead` e `Contact` são lidos dentro de `requestContext.run({ tenantId })`, com a RLS
+//   real do tenant, uma organização por vez. Mesmo padrão de `dailyExecutiveSummary.worker.ts`.
+//   Isto é pré-requisito para tirar `Lead` do allowlist de bypass.
+export async function runAutoAnonymizeSweep(): Promise<AutoAnonymizeSweepResult> {
   logger.info('Iniciando rotina de anonimização de leads desqualificados há > 90 dias');
 
+  const ninetyDaysAgo = new Date();
+  ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+
+  let organizations: Array<{ id: string }>;
   try {
-    const ninetyDaysAgo = new Date();
-    ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
-
-    // BUG REAL encontrado ao escrever o teste de idempotência (SEC-007): esta função nunca
-    // abria contexto de RLS próprio. O processor do BullMQ (abaixo) chama
-    // `runAutoAnonymizeSweep()` fora de qualquer requisição HTTP — sem `tenantId`/`bypassRls`
-    // no `AsyncLocalStorage`, a policy RLS de `Lead` nega toda linha silenciosamente
-    // (`findMany` sempre voltava `[]`, sem lançar erro). Na prática, este worker NUNCA
-    // anonimizou nenhum lead em produção — a varredura sempre "concluía com sucesso"
-    // processando zero. Mesmo padrão já resolvido em `runBitrixSyncTick`
-    // (`src/features/integrations/bitrix/service/syncRules.ts`): bypass só para a descoberta
-    // cross-tenant (aqui, "quais leads em QUALQUER organização são elegíveis"); cada
-    // anonimização em si já roda escopada ao tenant certo dentro de `eraseDataSubject`
-    // (`requestContext.run({ tenantId: ... })`, ver dataSubjectErasure.service.ts).
-    //
-    // ITEM-02 (remediação de dívida técnica P0): a descoberta cross-tenant NÃO filtra mais por
-    // `contact: { name: { not: ANONYMIZED } }` aqui — esse filtro fazia o Prisma gerar um JOIN
-    // contra `Contact`, e `Contact` (dado pessoal do titular) deliberadamente NÃO está no
-    // allowlist de bypass (`BYPASS_RLS_ALLOWED_MODELS`, src/lib/prisma.ts) precisamente por ser
-    // uma das tabelas mais sensíveis do produto — com a RLS de `Contact` fechada para bypass
-    // (migration 20260825120000_scope_rls_bypass_to_bootstrap_allowlist), esse JOIN cross-tenant
-    // sob bypass sempre devolvia zero linhas (a varredura silenciosamente parava de anonimizar
-    // qualquer lead de novo). A elegibilidade "contato ainda não anonimizado" agora é checada
-    // abaixo, DEPOIS de resolver o tenant de cada lead (`contact` lido dentro do próprio
-    // `requestContext.run({ tenantId })`, RLS real de tenant, sem bypass nenhum) — `Lead` segue
-    // sendo a única leitura cross-tenant sob bypass, exatamente como antes.
-    const leadsToAnonymize = await requestContext.run({ bypassRls: true }, () =>
-      // IMPORTANTE: `await` a query AQUI DENTRO do callback do run(), não fora — Prisma
-      // devolve um PrismaPromise "lazy" que só dispara (e só enxerga o AsyncLocalStorage
-      // corrente) quando algo dá `.then()`/`await` nela. Ver comentário idêntico em
-      // `runBitrixSyncTick`, que documenta o mesmo bug já descoberto uma vez lá.
-      prisma.lead.findMany({
-        where: {
-          status: { in: ['Negocios_Perdidos'] },
-          updatedAt: { lte: ninetyDaysAgo },
-        },
-        select: {
-          id: true,
-          organizationId: true,
-          contactId: true,
-        },
-        take: 100,
-      }),
+    // IMPORTANTE: a query é disparada (await/then) DENTRO do callback do run(). PrismaPromise é
+    // lazy e só enxerga o AsyncLocalStorage corrente quando é consumida (ver async-context.ts).
+    organizations = await requestContext.run({ bypassRls: true }, () =>
+      prisma.organization.findMany({ select: { id: true } }),
     );
-
-    let anonymizedCount = 0;
-    for (const lead of leadsToAnonymize) {
-      if (!lead.contactId || !lead.organizationId) continue;
-      const { contactId, organizationId } = lead;
-
-      const alreadyAnonymized = await requestContext.run({ tenantId: organizationId }, () =>
-        prisma.contact.findFirst({
-          where: { id: contactId, name: '[titular anonimizado — LGPD]' },
-          select: { id: true },
-        }),
-      );
-      if (alreadyAnonymized) continue;
-
-      await eraseDataSubject({
-        organizationId: lead.organizationId,
-        contactId: lead.contactId,
-      });
-      anonymizedCount++;
-    }
-
-    logger.info({ anonymizedCount }, 'Anonimização automática de leads concluída');
-    return { anonymizedCount };
   } catch (err: any) {
-    logger.error({ err }, 'Erro ao executar worker de anonimização automática');
+    logger.error({ err }, 'Erro ao listar organizações para a anonimização automática');
     throw err;
   }
+
+  let anonymizedCount = 0;
+  const failedOrganizationIds: string[] = [];
+
+  for (const { id: organizationId } of organizations) {
+    try {
+      anonymizedCount += await requestContext.run({ tenantId: organizationId }, async () => {
+        const leads = await prisma.lead.findMany({
+          where: {
+            organizationId,
+            status: { in: ['Negocios_Perdidos'] },
+            updatedAt: { lte: ninetyDaysAgo },
+          },
+          select: { id: true, contactId: true },
+          take: MAX_LEADS_PER_ORGANIZATION,
+        });
+
+        let anonymizedInOrganization = 0;
+        for (const lead of leads) {
+          if (!lead.contactId) continue;
+
+          const alreadyAnonymized = await prisma.contact.findFirst({
+            where: { id: lead.contactId, name: ANONYMIZED_CONTACT_NAME },
+            select: { id: true },
+          });
+          if (alreadyAnonymized) continue;
+
+          await eraseDataSubject({ organizationId, contactId: lead.contactId });
+          anonymizedInOrganization++;
+        }
+        return anonymizedInOrganization;
+      });
+    } catch (err: any) {
+      // Falha em uma organização não impede as demais.
+      failedOrganizationIds.push(organizationId);
+      logger.error(
+        { err, organizationId },
+        'Falha na anonimização automática de uma organização; seguindo para as demais',
+      );
+    }
+  }
+
+  if (failedOrganizationIds.length > 0) {
+    logger.error(
+      { anonymizedCount, failedOrganizationIds },
+      'Anonimização automática de leads concluída COM FALHAS',
+    );
+  } else {
+    logger.info({ anonymizedCount }, 'Anonimização automática de leads concluída');
+  }
+  return { anonymizedCount, failedOrganizationIds };
 }
 
 export function createAutoAnonymizeWorker() {
