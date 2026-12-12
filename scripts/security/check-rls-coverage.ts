@@ -14,7 +14,13 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { analyzeRlsState, tenantTableViolations } from './rls-policy-analysis.js';
+import {
+  GLOBAL_CATALOG_TABLES,
+  KNOWN_OPEN_CATALOG_WRITE_FINDINGS,
+  analyzeRlsState,
+  catalogWriteViolations,
+  tenantTableViolations,
+} from './rls-policy-analysis.js';
 
 const ROOT = process.cwd();
 const SCHEMA_PATH = join(ROOT, 'prisma', 'schema.prisma');
@@ -103,6 +109,21 @@ function main(): void {
     }
   }
 
+  // DEM-20261211-006(a): catálogos globais — escrita não pode ser (true). Achados abertos conhecidos
+  // viram aviso (a correção é a migration da Vera 12); achado NOVO ou já corrigido-mas-listado falha.
+  const openCatalog: string[] = [];
+  for (const table of GLOBAL_CATALOG_TABLES) {
+    const violations = catalogWriteViolations(finalState.get(table));
+    const known = KNOWN_OPEN_CATALOG_WRITE_FINDINGS.includes(table);
+    if (violations.length > 0 && known) openCatalog.push(`${table}: ${violations.join('; ')}`);
+    else if (violations.length > 0) failures.push(`${table} (catálogo global): ${violations.join('; ')}`);
+    else if (known) {
+      failures.push(
+        `${table} (catálogo global): já corrigido, mas ainda em KNOWN_OPEN_CATALOG_WRITE_FINDINGS (scripts/security/rls-policy-analysis.ts) — remova da lista`,
+      );
+    }
+  }
+
   if (failures.length > 0) {
     console.error(`check-rls-coverage: ${failures.length} tabela(s) tenant-bearing sem cobertura RLS:`);
     for (const f of failures) console.error(`  - ${f}`);
@@ -110,6 +131,7 @@ function main(): void {
     process.exit(1);
   }
 
+  for (const f of openCatalog) console.warn(`check-rls-coverage: AVISO (achado aberto, handoff 13→12): ${f}`);
   console.log(`check-rls-coverage: OK — ${checked} tabelas tenant-bearing com RLS + policy verificadas (${ALLOWLIST.size} allowlist).`);
 }
 

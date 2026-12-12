@@ -3,7 +3,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  GLOBAL_CATALOG_TABLES,
+  KNOWN_OPEN_CATALOG_WRITE_FINDINGS,
   analyzeRlsState,
+  catalogWriteViolations,
   tenantTableViolations,
 } from '../../../scripts/security/rls-policy-analysis.js';
 
@@ -111,5 +114,67 @@ describe('estado final real das migrations do repositório', () => {
       for (const v of tenantTableViolations(state.get(table))) failures.push(`${table}: ${v}`);
     }
     expect(failures).toEqual([]);
+  });
+});
+
+// DEM-20261211-006(a) — catálogos globais: leitura (true) ok, escrita (true) não.
+function allMigrationsSql(): string {
+  const dir = join(process.cwd(), 'prisma', 'migrations');
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort()
+    .map((n) => readFileSync(join(dir, n, 'migration.sql'), 'utf8'))
+    .join('\n');
+}
+
+describe('catalogWriteViolations (catálogos globais)', () => {
+  const OK = `
+ALTER TABLE "Plan" ENABLE ROW LEVEL SECURITY; ALTER TABLE "Plan" FORCE ROW LEVEL SECURITY;
+CREATE POLICY catalog_read ON "Plan" FOR SELECT USING (true);
+CREATE POLICY catalog_insert ON "Plan" FOR INSERT WITH CHECK (app_is_platform_catalog_writer());
+CREATE POLICY catalog_update ON "Plan" FOR UPDATE USING (app_is_platform_catalog_writer()) WITH CHECK (app_is_platform_catalog_writer());
+CREATE POLICY catalog_delete ON "Plan" FOR DELETE USING (app_is_platform_catalog_writer());`;
+
+  it('sucesso: leitura global + escrita restrita não tem violação', () => {
+    expect(catalogWriteViolations(analyzeRlsState(OK).get('Plan'))).toEqual([]);
+  });
+
+  it('falha: FOR ALL USING (true) WITH CHECK (true) é rejeitado', () => {
+    const sql = `${OK}\nCREATE POLICY global_catalog_policy ON "Plan" FOR ALL USING (true) WITH CHECK (true);`;
+    expect(catalogWriteViolations(analyzeRlsState(sql).get('Plan')).join(' ')).toContain('global_catalog_policy');
+  });
+
+  it('falha: INSERT WITH CHECK (true) isolado é rejeitado', () => {
+    const sql = `${OK}\nCREATE POLICY w ON "Plan" FOR INSERT WITH CHECK (true);`;
+    expect(catalogWriteViolations(analyzeRlsState(sql).get('Plan')).join(' ')).toContain('"w"');
+  });
+
+  it('falha: sem FORCE', () => {
+    const sql = OK.replace('ALTER TABLE "Plan" FORCE ROW LEVEL SECURITY;', '');
+    expect(catalogWriteViolations(analyzeRlsState(sql).get('Plan')).join(' ')).toContain('FORCE');
+  });
+
+  it('estado ATUAL das migrations: os 9 catálogos têm escrita (true) e estão em KNOWN_OPEN (achado aberto rastreado)', () => {
+    const state = analyzeRlsState(allMigrationsSql());
+    const open = GLOBAL_CATALOG_TABLES.filter((t) => catalogWriteViolations(state.get(t)).length > 0);
+    expect([...open].sort()).toEqual([...KNOWN_OPEN_CATALOG_WRITE_FINDINGS].sort());
+  });
+
+  it('a migration PROPOSTA (handoff 13→12) zera os achados de todos os 9 catálogos', () => {
+    const proposal = readFileSync(
+      join(process.cwd(), '.agents/handoffs/onda-dem-20261211/13-para-12-catalog-write-policy.sql'),
+      'utf8',
+    );
+    const state = analyzeRlsState(`${allMigrationsSql()}\n${proposal}`);
+    for (const t of GLOBAL_CATALOG_TABLES) {
+      expect(catalogWriteViolations(state.get(t)), t).toEqual([]);
+      expect([...(state.get(t)?.policies.keys() ?? [])].sort(), t).toEqual([
+        'catalog_delete',
+        'catalog_insert',
+        'catalog_read',
+        'catalog_update',
+      ]);
+    }
   });
 });
