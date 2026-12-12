@@ -48,16 +48,25 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
   // (sem polling contínuo — este produto evita loop/timer sem necessidade comprovada, ver
   // CLAUDE.md seção 8/11) para refletir notificações lidas/criadas em outra aba ou sessão.
   const [unreadCount, setUnreadCount] = useState(0);
+  // Onda 04 (Impeccable): a falha da consulta deixava o sino igual a "zero não lidas". Agora o
+  // nome acessível e o title dizem que a contagem não carregou, sem esconder o problema.
+  const [unreadFailed, setUnreadFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
     const loadUnread = async () => {
       try {
         const { unread } = await notificationsApi.list(true);
-        if (!cancelled) setUnreadCount(unread);
+        if (!cancelled) {
+          setUnreadCount(unread);
+          setUnreadFailed(false);
+        }
       } catch {
         // Falha ao consultar não derruba o topbar — o sino continua navegando de verdade,
         // só fica sem o indicador até a próxima tentativa bem-sucedida.
-        if (!cancelled) setUnreadCount(0);
+        if (!cancelled) {
+          setUnreadCount(0);
+          setUnreadFailed(true);
+        }
       }
     };
     void loadUnread();
@@ -227,13 +236,20 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
             navigate('/app/notifications');
           }}
           className="relative flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)]"
-          aria-label={unreadCount > 0 ? `Notificações — ${unreadCount} não lidas` : 'Notificações'}
+          aria-label={
+            unreadFailed
+              ? 'Notificações — não foi possível carregar a contagem'
+              : unreadCount > 0
+                ? `Notificações — ${unreadCount} não lidas`
+                : 'Notificações'
+          }
+          title={unreadFailed ? 'Não foi possível carregar a contagem de notificações' : undefined}
           data-testid="topbar-notifications"
         >
           <Bell className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} />
           {unreadCount > 0 && (
             <span
-              className="absolute right-[6px] top-[6px] sm:right-[7px] sm:top-[7px] h-1.5 w-1.5 rounded-full motion-safe:animate-pulse"
+              className="absolute right-[6px] top-[6px] sm:right-[7px] sm:top-[7px] h-1.5 w-1.5 rounded-full"
               style={{
                 background: 'var(--color-brand-secondary)',
                 boxShadow: '0 0 0 3px var(--surface)',
@@ -244,11 +260,9 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
         </motion.button>
 
         <motion.div
-          whileHover={{ scale: 1.1 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 25 }}
           role="img"
           aria-label={`Avatar de ${currentUser?.name || 'Usuário'}`}
-          className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full font-sans text-xs sm:text-sm font-semibold text-[color:var(--color-text-primary)] cursor-pointer border border-[color:var(--color-brand-accent)]"
+          className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full font-sans text-xs sm:text-sm font-semibold text-[color:var(--color-text-primary)] border border-[color:var(--color-brand-accent)]"
           style={{ background: 'var(--color-surface-elevated)', boxShadow: 'var(--shadow-card)' }}
           title={`${currentUser?.name || 'Usuário'}`}
           data-testid="topbar-avatar"
