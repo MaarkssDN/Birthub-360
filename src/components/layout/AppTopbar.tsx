@@ -152,7 +152,9 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           className="h-3.5 w-3.5 shrink-0 transition-all duration-[var(--dur-slowest)] group-hover:text-[color:var(--color-brand-accent)] group-hover:rotate-12"
           strokeWidth={1.5}
         />
-        <span className="min-w-0 flex-1 truncate text-left text-xs font-sans">Buscar empresa, decisor ou comando…</span>
+        <span className="min-w-0 flex-1 truncate text-left text-xs font-sans">
+          Buscar empresa, decisor ou comando…
+        </span>
         <kbd className="ml-auto rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface-2)] px-2 py-0.5 text-[9px] font-medium text-ink-2 transition-colors group-hover:border-[color:var(--color-brand-accent)]">
           ⌘K
         </kbd>

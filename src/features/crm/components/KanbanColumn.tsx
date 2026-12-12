@@ -1,5 +1,6 @@
 import { useDroppable } from '@dnd-kit/core';
 import { rectSortingStrategy, SortableContext } from '@dnd-kit/sortable';
+import { Inbox } from 'lucide-react';
 import React from 'react';
 import { LEAD_STATUS_EMOJI as STATUS_EMOJI } from '../../../lib/enumMap.js';
 import type { Lead, LeadStatus } from '../../../types/index.js';
@@ -132,11 +133,10 @@ export const KanbanColumn = React.memo(function KanbanColumn({
           ))}
         </SortableContext>
         {leads.length === 0 && (
-          <div className="grid h-32 place-items-center rounded-[1.25rem] border border-dashed border-line/70 p-4 text-center text-xs text-ink-3">
-            <span className="text-base" aria-hidden="true">
-              📥
-            </span>
-            <span className="font-mono text-[10px] uppercase tracking-wider">Solte cards aqui</span>
+          <div className="flex h-32 flex-col items-center justify-center gap-1.5 rounded-[1.25rem] border border-dashed border-line/70 p-4 text-center text-xs text-ink-2">
+            <Inbox className="h-4 w-4 text-ink-3" aria-hidden="true" />
+            <span>Nenhum lead nesta etapa.</span>
+            <span className="text-ink-3">Solte cards aqui para mover.</span>
           </div>
         )}
       </div>

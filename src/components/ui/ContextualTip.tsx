@@ -28,11 +28,11 @@ export const ContextualTip: React.FC<ContextualTipProps> = ({
 
   return (
     <div
-      className={`relative bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-blue-500/10 border border-amber-500/20 rounded-2xl p-4 backdrop-blur-md shadow-xs transition-colors duration-300 animate-in fade-in slide-in-from-top-2 ${className}`}
+      className={`relative bg-amber-500/10 border border-amber-500/20 rounded-2xl p-4 backdrop-blur-md shadow-xs transition-colors duration-300 animate-in fade-in slide-in-from-top-2 ${className}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3 flex-1">
-          <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0 mt-0.5 animate-pulse">
+          <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-800 dark:text-amber-400 shrink-0 mt-0.5">
             <Lightbulb className="w-5 h-5" />
           </div>
           <div className="space-y-1 flex-1">
@@ -56,7 +56,7 @@ export const ContextualTip: React.FC<ContextualTipProps> = ({
           <button
             type="button"
             onClick={() => setExpanded(!expanded)}
-            className="text-xs text-ink-2 hover:text-amber-400 p-1 rounded-lg hover:bg-surface-2 transition-colors"
+            className="text-xs text-ink-2 hover:text-amber-800 dark:hover:text-amber-400 p-1 rounded-lg hover:bg-surface-2 transition-colors"
             title={expanded ? 'Recolher dica' : 'Expandir dica'}
             aria-label={expanded ? 'Recolher dica' : 'Expandir dica'}
             aria-expanded={expanded}
