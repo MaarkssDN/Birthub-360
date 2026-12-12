@@ -56,6 +56,11 @@ export function CentralModulesHome() {
   const themeContext = useOptionalTheme();
   const theme = themeContext?.theme ?? 'dark';
   const isDark = theme === 'dark';
+  // Laboratório Visual: ferramenta interna de dev e design (decisão do usuário, 12/2026).
+  // Aparece em build de desenvolvimento ou, num build com VITE_ENABLE_VISUAL_LAB=true, só para ADMIN.
+  const showVisualLab =
+    import.meta.env.DEV ||
+    (import.meta.env.VITE_ENABLE_VISUAL_LAB === 'true' && currentUser?.role === 'ADMIN');
 
   const [layout, setLayout] = useState<HomeLayoutType>(() =>
     getInitialLayout(searchParams.get('layout')),
@@ -183,91 +188,101 @@ export function CentralModulesHome() {
 
         {/* Laboratório de Organização — Seletor das 3 Alternativas */}
         <section
-          aria-label="Laboratório de Propostas de Organização da Home"
+          aria-label={
+            showVisualLab
+              ? 'Laboratório de Propostas de Organização da Home'
+              : 'Filtros da Central de Módulos'
+          }
           className="mb-8 rounded-2xl border border-line/80 bg-surface/90 p-4 shadow-sm backdrop-blur-md"
         >
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-2">
-              <Compass className="h-4 w-4 text-brand" />
-              <span className="text-xs font-bold uppercase tracking-wider text-ink">
-                Laboratório Visual — Escolha a Proposta de Home:
-              </span>
+          {showVisualLab && (
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-center gap-2">
+                <Compass className="h-4 w-4 text-brand" />
+                <span className="text-xs font-bold uppercase tracking-wider text-ink">
+                  Laboratório Visual — Escolha a Proposta de Home:
+                </span>
+              </div>
+
+              {/* Alternativas A, B e C */}
+              <div className="inline-flex flex-wrap rounded-xl border border-line/90 bg-bg p-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => handleSelectLayout('bento')}
+                  aria-pressed={layout === 'bento'}
+                  className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-all ${
+                    layout === 'bento'
+                      ? 'bg-surface text-brand font-semibold shadow-sm border border-brand/30'
+                      : 'text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  <span>Alternativa A: Bento Editorial 360°</span>
+                  <span className="rounded bg-brand/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-brand">
+                    Preferencial
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectLayout('grid')}
+                  aria-pressed={layout === 'grid'}
+                  className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-all ${
+                    layout === 'grid'
+                      ? 'bg-surface text-brand font-semibold shadow-sm border border-brand/30'
+                      : 'text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                  <span>Alternativa B: Grid Modular</span>
+                  <span className="rounded bg-neon-gold/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-neon-gold">
+                    Balanceado
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectLayout('hub')}
+                  aria-pressed={layout === 'hub'}
+                  className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-all ${
+                    layout === 'hub'
+                      ? 'bg-surface text-brand font-semibold shadow-sm border border-brand/30'
+                      : 'text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  <Orbit className="h-3.5 w-3.5" />
+                  <span>Alternativa C: Hub 360° Interativo</span>
+                  <span className="rounded bg-iris/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-iris">
+                    Orbital
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectLayout('flow')}
+                  aria-pressed={layout === 'flow'}
+                  className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-all ${
+                    layout === 'flow'
+                      ? 'bg-surface text-brand font-semibold shadow-sm border border-brand/30'
+                      : 'text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  <Workflow className="h-3.5 w-3.5" />
+                  <span>Alternativa D: Esteira de Ciclo de Vendas</span>
+                  <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
+                    Pipeline
+                  </span>
+                </button>
+              </div>
             </div>
-
-            {/* Alternativas A, B e C */}
-            <div className="inline-flex flex-wrap rounded-xl border border-line/90 bg-bg p-1 text-xs">
-              <button
-                type="button"
-                onClick={() => handleSelectLayout('bento')}
-                aria-pressed={layout === 'bento'}
-                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-all ${
-                  layout === 'bento'
-                    ? 'bg-surface text-brand font-semibold shadow-sm border border-brand/30'
-                    : 'text-ink-2 hover:text-ink'
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                <span>Alternativa A: Bento Editorial 360°</span>
-                <span className="rounded bg-brand/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-brand">
-                  Preferencial
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectLayout('grid')}
-                aria-pressed={layout === 'grid'}
-                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-all ${
-                  layout === 'grid'
-                    ? 'bg-surface text-brand font-semibold shadow-sm border border-brand/30'
-                    : 'text-ink-2 hover:text-ink'
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5" />
-                <span>Alternativa B: Grid Modular</span>
-                <span className="rounded bg-neon-gold/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-neon-gold">
-                  Balanceado
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectLayout('hub')}
-                aria-pressed={layout === 'hub'}
-                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-all ${
-                  layout === 'hub'
-                    ? 'bg-surface text-brand font-semibold shadow-sm border border-brand/30'
-                    : 'text-ink-2 hover:text-ink'
-                }`}
-              >
-                <Orbit className="h-3.5 w-3.5" />
-                <span>Alternativa C: Hub 360° Interativo</span>
-                <span className="rounded bg-iris/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-iris">
-                  Orbital
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectLayout('flow')}
-                aria-pressed={layout === 'flow'}
-                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-all ${
-                  layout === 'flow'
-                    ? 'bg-surface text-brand font-semibold shadow-sm border border-brand/30'
-                    : 'text-ink-2 hover:text-ink'
-                }`}
-              >
-                <Workflow className="h-3.5 w-3.5" />
-                <span>Alternativa D: Esteira de Ciclo de Vendas</span>
-                <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
-                  Pipeline
-                </span>
-              </button>
-            </div>
-          </div>
+          )}
 
           {/* Barra de Filtros e Busca Rápida */}
-          <div className="mt-4 flex flex-col gap-3 pt-3 border-t border-line/50 md:flex-row md:items-center md:justify-between">
+          <div
+            className={`flex flex-col gap-3 md:flex-row md:items-center md:justify-between ${
+              showVisualLab ? 'mt-4 pt-3 border-t border-line/50' : ''
+            }`}
+          >
             <div className="flex flex-wrap items-center gap-2">
               {categories.map((cat) => (
                 <button

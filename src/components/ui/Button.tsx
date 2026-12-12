@@ -20,15 +20,14 @@ const buttonVariants = cva(
         primary:
           'rounded-2xl bg-brand text-on-brand font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.25),var(--halo-cyan),var(--depth-1)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.25),var(--halo-cyan),var(--depth-2)] hover:brightness-110 border-t border-t-white/30',
 
-        // Acento Elétrico Lime/Chartreuse — legado mapeado p/ tokens --neon-lime*
-        // (pendência registrada no de-para 07 §9.1: lime não tem equivalente Neon).
+        // electric/lime/brand: nomes mantidos por compatibilidade de API. O verde-limão
+        // (--neon-lime) deixou de ser cor de marca (decisão do usuário, 12/2026): as três
+        // variantes usam o par oficial bg-brand + text-on-brand, como `default`.
         electric:
-          'rounded-full bg-[color:var(--neon-lime)] hover:bg-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:shadow-[0_4px_20px_color-mix(in_srgb,var(--neon-lime)_45%,transparent)] hover:scale-[1.02] border border-[color:color-mix(in_srgb,var(--neon-lime)_70%,black)]',
-        lime: 'rounded-full bg-[color:var(--neon-lime)] hover:bg-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:shadow-[0_4px_20px_color-mix(in_srgb,var(--neon-lime)_45%,transparent)] hover:scale-[1.02] border border-[color:color-mix(in_srgb,var(--neon-lime)_70%,black)]',
-
-        // Dourado/Âmbar Executivo — gradiente lime → tokens --neon-lime*/hover
+          'rounded-full bg-brand text-on-brand font-display font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.25),var(--halo-cyan),var(--depth-1)] hover:brightness-110 border-t border-t-white/30',
+        lime: 'rounded-full bg-brand text-on-brand font-display font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.25),var(--halo-cyan),var(--depth-1)] hover:brightness-110 border-t border-t-white/30',
         brand:
-          'rounded-2xl bg-gradient-to-b from-[color:var(--neon-lime)] to-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_30%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:brightness-105 border-t border-t-white/40',
+          'rounded-2xl bg-brand text-on-brand font-display font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.25),var(--halo-cyan),var(--depth-1)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.25),var(--halo-cyan),var(--depth-2)] hover:brightness-110 border-t border-t-white/30',
 
         // Card Superfície / Secundário Flutuante
         secondary:

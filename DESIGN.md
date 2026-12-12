@@ -29,9 +29,11 @@ Fonte normativa: `src/styles/official-identity.css` e `src/styles/globals.css`.
 | Informativo / Info | `#3B82F6` | `#2563EB` | Avisos de andamento e dicas contextuais |
 | Íris / Inteligência IA | `#8B7DFF` | `#7C3AED` | Copiloto IA e agentes autônomos |
 
-> **Pendente de decisão (registrado em 12/12/2026, Impeccable Onda 05):** `--neon-lime: #d4f434`
-> (`globals.css`) é usado pelas variantes `brand`, `lime` e `electric` do `Button`, mas não faz parte
-> desta paleta. Até o dono do produto decidir manter ou trocar, não usar em telas novas.
+> **Decidido pelo dono do produto (12/12/2026):** o verde-limão `--neon-lime: #d4f434` deixa de ser
+> cor de marca. As variantes `brand`, `lime` e `electric` do `Button` passaram a usar o par oficial
+> `bg-brand` + `text-on-brand`. Verde fica reservado a significado funcional (sucesso, ganho, ok),
+> pelos tokens semânticos da tabela acima. O token continua em `globals.css` só por compatibilidade;
+> não usar em telas novas.
 
 ## Gradientes Oficiais de Assinatura
 
