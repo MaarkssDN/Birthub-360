@@ -469,7 +469,64 @@ services:
       - no-new-privileges:true
     restart: unless-stopped
 
+  # ───────────────────────────────────────────────────────
+  # Blueprint 45 Onda 1: Evolution API 2.3.8 — transporte WhatsApp alternativo
+  # atrás de WHATSAPP_TRANSPORT=evolution (default: Baileys embutido). Sem ativação
+  # (isso é 2.4.0+), telemetria desligada, sem porta pública (loopback no máximo),
+  # Manager/frontend NÃO sobe. Digest resolvido via Docker Hub API em 2026-12-11
+  # (tag v2.3.8, manifest list; amd64/arm64). LICENSE da tag 2.3.8 conferido:
+  # blob 0764bd0b134085de6dda199dc32d8dd49c748b8e (Apache-2.0 + condições de
+  # logo/copyright e aviso de uso — aviso na UI admin é requisito do lote).
+  # Banco/schema e Redis lógico próprios via env; segredos fail-closed no .env.
+  # Pré-requisito operacional (NÃO executado sem docker): criar o banco da
+  # EVOLUTION_DATABASE_URL (ex.: evolution_db) no Postgres antes de subir — a
+  # Evolution roda as migrations dela no schema, mas não cria o banco.
+  # ───────────────────────────────────────────────────────
+  evolution-api:
+    image: evoapicloud/evolution-api:v2.3.8@sha256:b2712c06caf333c7a7ade3bbbdd25f70c32abb74537ec75f786c24c99675deb3
+    container_name: birthhub_evolution_api
+    environment:
+      SERVER_TYPE: http
+      SERVER_PORT: 8080
+      SERVER_URL: http://127.0.0.1:8080
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?defina EVOLUTION_API_KEY no .env}
+      TELEMETRY_ENABLED: 'false'
+      DATABASE_ENABLED: 'true'
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: ${EVOLUTION_DATABASE_URL:?defina EVOLUTION_DATABASE_URL no .env}
+      DATABASE_CONNECTION_CLIENT_NAME: evolution_birthhub
+      # Minimização: a Evolution não vira segunda base de conversas/contatos.
+      DATABASE_SAVE_DATA_INSTANCE: 'true'
+      DATABASE_SAVE_DATA_NEW_MESSAGE: 'false'
+      DATABASE_SAVE_MESSAGE_UPDATE: 'false'
+      DATABASE_SAVE_DATA_CONTACTS: 'false'
+      DATABASE_SAVE_DATA_CHATS: 'false'
+      DATABASE_SAVE_DATA_LABELS: 'false'
+      DATABASE_SAVE_DATA_HISTORIC: 'false'
+      DATABASE_SAVE_IS_ON_WHATSAPP: 'false'
+      CACHE_REDIS_ENABLED: 'true'
+      CACHE_REDIS_URI: ${EVOLUTION_REDIS_URI:-redis://redis:6379/6}
+      CACHE_REDIS_PREFIX_KEY: evolution
+      CACHE_REDIS_SAVE_INSTANCES: 'false'
+      CORS_ORIGIN: http://127.0.0.1:3005
+      LOG_BAILEYS: error
+      RABBITMQ_ENABLED: 'false'
+      SQS_ENABLED: 'false'
+    ports:
+      - '127.0.0.1:8080:8080'
+    volumes:
+      - birthhub_evolution_instances:/evolution/instances
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
 volumes:
+  birthhub_evolution_instances:
   birthhub_flowise_data:
   birthhub_openwebui_data:
   birthhub_n8n_data:

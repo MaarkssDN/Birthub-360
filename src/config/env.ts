@@ -201,6 +201,24 @@ const envSchema = z
       .transform((value) => value === 'true'),
     N8N_WEBHOOK_URL: z.string().url().optional(),
 
+    // ── WhatsApp: transporte Baileys embutido (default) ou Evolution API 2.3.8 ──
+    // Blueprint 45 Onda 1 (Agente 56): a Evolution é só transporte atrás de
+    // whatsapp.service.ts; consentimento/opt-out/janela continuam no Birthub. Default
+    // 'baileys' = comportamento atual, rollback é voltar a flag. As EVOLUTION_* são
+    // opcionais aqui para a aplicação subir sem a Evolution; com WHATSAPP_TRANSPORT=evolution
+    // e sem URL/chave, o envio falha fechado (503) em vez de cair para o Baileys em silêncio.
+    WHATSAPP_TRANSPORT: z.enum(['baileys', 'evolution']).default('baileys'),
+    EVOLUTION_API_URL: z.string().url().optional(),
+    EVOLUTION_API_KEY: z.string().optional(),
+    // Segredo compartilhado do webhook de entrada da Evolution (header
+    // x-evolution-webhook-secret, comparado em tempo constante). Sem ele, o webhook
+    // responde 503 e nada é escrito.
+    EVOLUTION_WEBHOOK_SECRET: z.string().optional(),
+    // URL interna que a Evolution usa para devolver eventos ao Birthub
+    // (ex.: http://app:3005/api/whatsapp/evolution/webhook). Sem ela, a instância é
+    // criada sem webhook e a entrada não chega — configurar junto da flag.
+    EVOLUTION_WEBHOOK_URL: z.string().url().optional(),
+
     // ── SDR de voz (Birth Voices Hub) ────────────────────────────────────────
     // Todas opcionais: sem elas a integração fica inerte (nenhuma ligação é disparada e o webhook
     // responde 503), em vez de impedir a aplicação inteira de subir.

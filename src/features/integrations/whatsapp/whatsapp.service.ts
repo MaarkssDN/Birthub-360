@@ -14,6 +14,13 @@ import { requestContext } from '../../../lib/async-context.js';
 import { CircuitOpenError, circuitGuard } from '../../../lib/circuitGuard.js';
 import { withTimeout } from '../../../lib/http.js';
 import { whatsAppAntiBanThrottler } from '../../../lib/integrations/whatsapp/baileys.client.js';
+import {
+  EvolutionApiError,
+  evolutionClientFromEnv,
+  evolutionInstanceName,
+  isEvolutionTransportEnabled,
+  type EvolutionApiClient,
+} from '../../../lib/integrations/whatsapp/evolution.client.js';
 import { logger } from '../../../lib/logger.js';
 import { toE164BR } from '../../../lib/phone.js';
 import { recordDeadLetter } from '../../../lib/queue/deadLetter.js';
@@ -194,7 +201,100 @@ function authFolderFor(organizationId: string): string {
   return path.join(process.cwd(), 'whatsapp_auth', safeId);
 }
 
+/**
+ * Blueprint 45 Onda 1 (Agente 56): transporte Evolution API 2.3.8 atrás da mesma interface.
+ * A flag `WHATSAPP_TRANSPORT=evolution` troca só o transporte (conectar/status/logout/enviar);
+ * gates de domínio (opt-out, opt-in, janela), throttler anti-ban e circuit breaker continuam
+ * neste serviço, antes/ao redor do transporte nos dois drivers. Default = Baileys embutido.
+ */
+function evolutionClientOrThrow(): EvolutionApiClient {
+  const client = evolutionClientFromEnv();
+  if (!client) {
+    throw new AppError(
+      'Transporte Evolution selecionado, mas EVOLUTION_API_URL/EVOLUTION_API_KEY não estão configurados.',
+      503,
+    );
+  }
+  return client;
+}
+
+/**
+ * Eli R1: sem webhook configurado o envio Evolution funcionaria, mas o STOP inbound nunca
+ * entraria — opt-out furado por configuração. Com `WHATSAPP_TRANSPORT=evolution`, URL e
+ * segredo do webhook são obrigatórios: init e envio falham 503 antes de chamar a Evolution.
+ * Com Baileys (default) nada muda.
+ */
+function evolutionWebhookConfigOrThrow(): { url: string; secret: string } {
+  const url = process.env.EVOLUTION_WEBHOOK_URL?.trim();
+  const secret = process.env.EVOLUTION_WEBHOOK_SECRET?.trim();
+  if (!url || !secret) {
+    throw new AppError(
+      'Transporte Evolution selecionado, mas EVOLUTION_WEBHOOK_URL/EVOLUTION_WEBHOOK_SECRET não estão configurados — sem webhook o opt-out (STOP) não entra.',
+      503,
+    );
+  }
+  return { url, secret };
+}
+
+function mapEvolutionError(err: unknown, fallbackMessage: string): AppError {
+  if (err instanceof AppError) return err;
+  if (err instanceof EvolutionApiError) {
+    if (err.status === 404) return new AppError('WhatsApp não está conectado.', 409);
+    if (err.status === 422) {
+      return new AppError('O número fornecido não está registrado no WhatsApp.', 422);
+    }
+    return new AppError(fallbackMessage, 502);
+  }
+  return new AppError(fallbackMessage, 502);
+}
+
+async function initWhatsAppEvolution(organizationId: string): Promise<void> {
+  const session = getSession(organizationId);
+  const client = evolutionClientOrThrow();
+  const instanceName = evolutionInstanceName(organizationId);
+  session.status = 'connecting';
+  await persistStatusToRedis(organizationId, session);
+  try {
+    const webhook = evolutionWebhookConfigOrThrow();
+    await circuitGuard.execute('whatsapp', () => client.createInstance(instanceName, webhook));
+    // Instância pré-existente mantém o webhook antigo (create devolve created:false):
+    // reaplicar sempre cobre rotação de URL/segredo e é idempotente (Eli R1).
+    await circuitGuard.execute('whatsapp', () => client.setWebhook(instanceName, webhook));
+    const state = await circuitGuard.execute('whatsapp', () =>
+      client.connectionState(instanceName),
+    );
+    if (state === 'open') {
+      session.status = 'connected';
+      session.currentQr = null;
+      circuitGuard.recordSuccess('whatsapp');
+    } else {
+      const { qr } = await circuitGuard.execute('whatsapp', () => client.connect(instanceName));
+      session.status = 'connecting';
+      session.currentQr = qr;
+    }
+    await persistStatusToRedis(organizationId, session);
+    whatsappEvents.emit('status', { organizationId, status: session.status });
+  } catch (err: any) {
+    session.status = 'disconnected';
+    session.currentQr = null;
+    await persistStatusToRedis(organizationId, session);
+    if (err instanceof CircuitOpenError) {
+      throw new AppError(
+        'WhatsApp temporariamente indisponível — novas tentativas serão retomadas automaticamente em instantes.',
+        503,
+      );
+    }
+    circuitGuard.recordFailure('whatsapp', err);
+    logger.error({ organizationId }, 'WhatsApp (Evolution): falha ao inicializar instância.');
+    throw mapEvolutionError(err, 'Não foi possível conectar o WhatsApp agora (Evolution).');
+  }
+}
+
 export async function initWhatsApp(organizationId: string) {
+  if (isEvolutionTransportEnabled()) {
+    await initWhatsAppEvolution(organizationId);
+    return;
+  }
   const session = getSession(organizationId);
   if (session.status === 'connected') return;
 
@@ -347,7 +447,56 @@ export async function initWhatsApp(organizationId: string) {
   });
 }
 
+/**
+ * Espelha no Redis o status/QR vindos do webhook da Evolution (CONNECTION_UPDATE /
+ * QRCODE_UPDATED), no mesmo formato que a UI já consome via `getWhatsAppStatus`.
+ */
+export async function recordEvolutionWhatsAppStatus(
+  organizationId: string,
+  status: TenantSession['status'],
+  qr: string | null,
+): Promise<void> {
+  const session = getSession(organizationId);
+  session.status = status;
+  session.currentQr = status === 'connected' ? null : qr;
+  await persistStatusToRedis(organizationId, session);
+  whatsappEvents.emit('status', { organizationId, status: session.status });
+}
+
 export async function getWhatsAppStatus(organizationId: string) {
+  if (isEvolutionTransportEnabled()) {
+    const session = getSession(organizationId);
+    try {
+      const client = evolutionClientOrThrow();
+      const state = await client.connectionState(evolutionInstanceName(organizationId));
+      if (state === 'open') {
+        session.status = 'connected';
+        session.currentQr = null;
+      } else if (state === 'connecting') {
+        session.status = 'connecting';
+        // QR vigente vem do espelho no Redis (webhook QRCODE_UPDATED / init), como no Baileys.
+        try {
+          const raw = await cacheConnection.get(`${WHATSAPP_STATUS_KEY_PREFIX}:${organizationId}`);
+          session.currentQr = raw ? (JSON.parse(raw).qr ?? null) : session.currentQr;
+        } catch {
+          // mantém o QR local; status não pode cair por falha de leitura do espelho
+        }
+      } else {
+        session.status = 'disconnected';
+        session.currentQr = null;
+      }
+      await persistStatusToRedis(organizationId, session);
+      return { status: session.status, qr: session.currentQr };
+    } catch (err: any) {
+      // Evolution inacessível/não configurada: devolve o último estado conhecido em vez de
+      // inventar "connected" — e nunca mascara a falha como sucesso.
+      logger.warn({ organizationId }, 'WhatsApp (Evolution): falha ao consultar status');
+      if (err instanceof AppError && err.statusCode === 503) {
+        return { status: 'disconnected' as const, qr: null };
+      }
+      return { status: session.status, qr: session.currentQr };
+    }
+  }
   try {
     const raw = await cacheConnection.get(`${WHATSAPP_STATUS_KEY_PREFIX}:${organizationId}`);
     if (raw) {
@@ -365,6 +514,22 @@ export async function getWhatsAppStatus(organizationId: string) {
 }
 
 export async function logoutWhatsApp(organizationId: string) {
+  if (isEvolutionTransportEnabled()) {
+    const session = getSession(organizationId);
+    try {
+      const client = evolutionClientOrThrow();
+      await client.logout(evolutionInstanceName(organizationId));
+    } catch (err: any) {
+      // Instância inexistente (404) já é "desconectado"; outro erro precisa ficar visível.
+      if (!(err instanceof EvolutionApiError && err.status === 404)) {
+        throw mapEvolutionError(err, 'Não foi possível desconectar o WhatsApp agora (Evolution).');
+      }
+    }
+    session.status = 'disconnected';
+    session.currentQr = null;
+    await persistStatusToRedis(organizationId, session);
+    return;
+  }
   const session = sessions.get(organizationId);
   if (session?.sock) {
     await session.sock.logout();
@@ -409,6 +574,9 @@ export async function sendWhatsAppMessage(
   buttons?: string[],
   context?: SendWhatsAppMessageContext,
 ) {
+  const evolution = isEvolutionTransportEnabled();
+  // Eli R1: fail-closed antes de enfileirar ou chamar a Evolution (ver evolutionWebhookConfigOrThrow).
+  if (evolution) evolutionWebhookConfigOrThrow();
   const session = sessions.get(organizationId);
 
   // RUN-007b (Sprint 02/Onda 14): o gate original comparava `NODE_ENV === 'production'`
@@ -420,10 +588,12 @@ export async function sendWhatsAppMessage(
   // outro processo (web, em qualquer ambiente) sem sessão local deve enfileirar via broker.
   // `context?.fromWorker` garante defesa em profundidade: o próprio consumer da fila nunca
   // reenfileira recursivamente um job `send` quando a sessão estiver desconectada.
+  // Com Evolution o caminho via fila permanece (contrato de rota/idempotência intactos);
+  // quem executa o job chama a Evolution por HTTP em vez do socket local.
   if (
     !isDedicatedWorkerProcess &&
     !context?.fromWorker &&
-    (!session?.sock || session.status !== 'connected')
+    (evolution || !session?.sock || session.status !== 'connected')
   ) {
     await enqueueWhatsAppCommand({
       type: 'send',
@@ -436,10 +606,11 @@ export async function sendWhatsAppMessage(
     return true;
   }
 
-  if (!session?.sock || session.status !== 'connected') {
-    throw new AppError('WhatsApp não está conectado.', 409);
-  }
-
+  // Gates de domínio ANTES de qualquer chamada ao transporte, nos dois drivers
+  // (Blueprint 45 Onda 1): opt-out, opt-in e janela comercial são regra do Birthub e
+  // bloqueiam sem depender de sessão viva. Mudança observável vs. ordem anterior no
+  // Baileys (antes "não conectado" 409 saía antes dos gates) — registrada na especificação
+  // do lote e coberta por teste; o bloqueio em si não muda.
   if (!context?.skipOptOutCheck) {
     const blocked = await requestContext.run({ tenantId: organizationId }, () =>
       isOptedOut(
@@ -464,7 +635,7 @@ export async function sendWhatsAppMessage(
 
   // PEND-135: consentimento opt-in do titular — ver comentário em
   // `SendWhatsAppMessageContext.requireOptInConsent`. Fail-closed: sem contato resolvível ou
-  // sem grant ativo, o envio é bloqueado antes de qualquer chamada ao Baileys.
+  // sem grant ativo, o envio é bloqueado antes de qualquer chamada ao transporte.
   if (context?.requireOptInConsent) {
     const consented = await requestContext.run({ tenantId: organizationId }, () =>
       hasWhatsAppOptIn(organizationId, {
@@ -518,8 +689,81 @@ export async function sendWhatsAppMessage(
     }
   }
 
+  let finalMessage = text;
+  if (buttons && buttons.length > 0) {
+    finalMessage += `\n\n${buttons.map((b, i) => `[${i + 1}] ${b}`).join('\n')}`;
+  }
+  const digits = number.replace(/\D/g, '');
+
+  if (evolution) {
+    const client = evolutionClientOrThrow();
+    const instanceName = evolutionInstanceName(organizationId);
+    try {
+      const state = await circuitGuard.execute('whatsapp', () =>
+        client.connectionState(instanceName),
+      );
+      if (state !== 'open') {
+        throw new AppError('WhatsApp não está conectado.', 409);
+      }
+      const numbers = await circuitGuard.execute('whatsapp', () =>
+        client.whatsappNumbers(instanceName, [digits]),
+      );
+      if (!numbers[0]?.exists) {
+        throw new AppError('O número fornecido não está registrado no WhatsApp.', 422);
+      }
+    } catch (err: any) {
+      if (err instanceof AppError) throw err;
+      if (err instanceof CircuitOpenError) {
+        logger.warn({ organizationId }, '[whatsapp] Circuit breaker aberto — envio fail-fast');
+        throw new AppError(
+          'WhatsApp temporariamente indisponível — novas tentativas serão retomadas automaticamente em instantes.',
+          503,
+        );
+      }
+      logger.warn({ organizationId }, '[whatsapp] Falha ao verificar número na Evolution');
+      throw mapEvolutionError(
+        err,
+        'Não foi possível verificar esse número no WhatsApp agora (timeout ou falha de conexão).',
+      );
+    }
+
+    // Anti-ban (B-08, Agente 56): mesmo throttler serializado por organização do Baileys —
+    // a Evolution não substitui a regra do Birthub.
+    await whatsAppAntiBanThrottler.throttle(organizationId);
+    try {
+      await client.sendPresence(instanceName, digits);
+    } catch {
+      // Presença é cosmética — uma falha aqui nunca pode impedir o envio da mensagem em si.
+      logger.warn({ organizationId }, '[whatsapp] Falha ao enviar presença (Evolution)');
+    }
+
+    try {
+      await circuitGuard.execute('whatsapp', () =>
+        client.sendText(instanceName, digits, finalMessage),
+      );
+    } catch (err: any) {
+      if (err instanceof CircuitOpenError) {
+        logger.warn({ organizationId }, '[whatsapp] Circuit breaker aberto — envio fail-fast');
+        throw new AppError(
+          'WhatsApp temporariamente indisponível — novas tentativas serão retomadas automaticamente em instantes.',
+          503,
+        );
+      }
+      logger.warn({ organizationId }, '[whatsapp] Falha ao enviar mensagem via Evolution');
+      throw mapEvolutionError(
+        err,
+        'Não foi possível enviar a mensagem agora (timeout ou falha de conexão).',
+      );
+    }
+    return true;
+  }
+
+  if (!session?.sock || session.status !== 'connected') {
+    throw new AppError('WhatsApp não está conectado.', 409);
+  }
+
   const sock = session.sock;
-  let formattedNumber = number.replace(/\D/g, '');
+  let formattedNumber = digits;
   if (!formattedNumber.endsWith('@s.whatsapp.net')) {
     formattedNumber = `${formattedNumber}@s.whatsapp.net`;
   }
@@ -567,10 +811,6 @@ export async function sendWhatsAppMessage(
   }
 
   try {
-    let finalMessage = text;
-    if (buttons && buttons.length > 0) {
-      finalMessage += `\n\n${buttons.map((b, i) => `[${i + 1}] ${b}`).join('\n')}`;
-    }
     // MEL-42: mesmo circuit breaker 'whatsapp' — sendMessage é a operação que de fato consome
     // o socket; falhas consecutivas aqui (além das de onWhatsApp/init) abrem o circuito.
     await circuitGuard.execute('whatsapp', () =>
