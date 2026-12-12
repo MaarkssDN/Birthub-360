@@ -122,9 +122,14 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
         <span className="hidden shrink-0 whitespace-nowrap font-display text-[15px] font-bold tracking-tight text-title-default md:block">
           Birth Hub 360°
         </span>
-        <Icon3D size="sm" tone="cyan" className="border-brand/40">
-          <Icon className="h-4 w-4 text-[color:var(--color-brand-accent)]" strokeWidth={1.5} />
-        </Icon3D>
+        {/* Impeccable Onda 02 (layout): no celular o ícone do módulo repete o que o título já diz
+            e roubava espaço do título ("Comm…"). `.icon-3d` é CSS fora de @layer, então `hidden`
+            nele não vence; o wrapper com `contents` some no mobile sem tocar no componente. */}
+        <span className="hidden sm:contents">
+          <Icon3D size="sm" tone="cyan" className="border-brand/40">
+            <Icon className="h-4 w-4 text-[color:var(--color-brand-accent)]" strokeWidth={1.5} />
+          </Icon3D>
+        </span>
         <div className="flex min-w-0 flex-col leading-none overflow-hidden">
           <AppBreadcrumbs className="mb-1 hidden sm:flex" />
           <h1 className="truncate font-display text-sm sm:text-base text-brand-ink dark:text-brand font-bold">
@@ -139,7 +144,7 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           SoundFX.play('focus');
           window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT));
         }}
-        className="group ml-5 hidden max-w-md flex-1 items-center gap-3 rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface)]/70 px-4 py-2.5 text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-slowest)] hover:border-[color:var(--color-brand-accent)] hover:bg-[color:var(--surface)] hover:text-[color:var(--color-text-primary)] hover:shadow-[var(--shadow-card)] lg:flex"
+        className="group ml-5 hidden min-w-0 max-w-md flex-1 items-center gap-3 rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface)]/70 px-4 py-2.5 text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-slowest)] hover:border-[color:var(--color-brand-accent)] hover:bg-[color:var(--surface)] hover:text-[color:var(--color-text-primary)] hover:shadow-[var(--shadow-card)] lg:flex"
         data-testid="topbar-command-palette"
         aria-label="Abrir command palette (Buscar empresa, decisor ou comando)"
       >
@@ -147,7 +152,7 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           className="h-3.5 w-3.5 shrink-0 transition-all duration-[var(--dur-slowest)] group-hover:text-[color:var(--color-brand-accent)] group-hover:rotate-12"
           strokeWidth={1.5}
         />
-        <span className="text-xs font-sans">Buscar empresa, decisor ou comando…</span>
+        <span className="min-w-0 flex-1 truncate text-left text-xs font-sans">Buscar empresa, decisor ou comando…</span>
         <kbd className="ml-auto rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface-2)] px-2 py-0.5 text-[9px] font-medium text-ink-2 transition-colors group-hover:border-[color:var(--color-brand-accent)]">
           ⌘K
         </kbd>
