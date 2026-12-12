@@ -1,5 +1,6 @@
 import type { AuditLog, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma.js';
+import { sanitizeAuditPayload } from '../../security/auditSanitizer.js';
 
 // Adaptado ao model canônico `AuditLog` (handoff
 // .agents/handoffs/01-para-12-voicehub-adaptacao-modelos-canonicos.md — Agente 01, Estratégia 1):
@@ -44,7 +45,8 @@ export function createAuditLog(data: {
       entity: VOICE_HUB_ENTITY,
       entityId,
       action: data.action,
-      details: data.details === undefined ? null : JSON.stringify(data.details),
+      details:
+        data.details === undefined ? null : JSON.stringify(sanitizeAuditPayload(data.details)),
     },
   });
 }

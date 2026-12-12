@@ -69,7 +69,10 @@ async function captureScreenshots() {
   try {
     // Usar credenciais do usuário já existente
     const email = 'marcelo@birthub360.online';
-    const password = process.env.ADMIN_INITIAL_PASSWORD || '00000000';
+    const password = process.env.ADMIN_INITIAL_PASSWORD;
+    if (!password) {
+      throw new Error('Defina ADMIN_INITIAL_PASSWORD para fazer o login da captura.');
+    }
 
     console.log('Attempting to login with temp user...');
     await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle', timeout: 30000 });

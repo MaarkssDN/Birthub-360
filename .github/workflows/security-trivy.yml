@@ -9,13 +9,11 @@ name: Security - Trivy
 #   via cache do runner), não o `docker compose --profile tools run trivy` usado localmente —
 #   mais rápido que subir a stack docker-compose inteira, e sem depender de rede irrestrita além
 #   do necessário para instalar o binário e o banco.
-# - `trivy-fs-scan` (agendado, toda segunda 06:00 UTC + `workflow_dispatch`): mantém o comportamento
-#   histórico — `npm run security:trivy` (docker compose, ver package.json), scan mais amplo de
-#   filesystem via container, não bloqueia (é um scan de monitoramento periódico independente do
-#   merge, decisão original registrada em
-#   .agents/handoffs/onda-6/15-para-08-zap-trivy-gate.md). Continua útil como scan mais amplo e
-#   como cobertura para findings que só apareçam depois de um PR já mergeado (CVE novo publicado
-#   sem nenhum código ter mudado).
+# - `trivy-fs-scan` (agendado, toda segunda 06:00 UTC + `workflow_dispatch`): scan mais amplo de
+#   filesystem via container (`npm run security:trivy`), BLOQUEANTE desde a missão CI todo verde
+#   (2026-12-11): HIGH/CRITICAL avermelha o run agendado — sem `continue-on-error`. Cobre findings
+#   que só apareçam depois de um PR já mergeado (CVE novo publicado sem nenhum código ter mudado).
+#   O Job Summary continua registrado via `if: always()`.
 #
 # Achado aceito por política (não corrigível sem breaking change fora do escopo deste gate) vai em
 # .trivyignore.yaml, com `expired_at` e referência a docs/security/AUDIT_WAIVERS.md — nunca por
@@ -82,7 +80,7 @@ jobs:
           if-no-files-found: warn
 
   trivy-fs-scan:
-    name: "Trivy — scan semanal de filesystem/dependências (HIGH/CRITICAL, não bloqueante)"
+    name: "Trivy — scan semanal de filesystem/dependências (HIGH/CRITICAL, bloqueante)"
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -93,9 +91,7 @@ jobs:
       # docker compose. O runner ubuntu-latest já vem com Docker e Docker Compose v2 instalados.
       - name: Rodar Trivy (fs scan, HIGH/CRITICAL)
         id: trivy
-        # NÃO bloqueia — reporta. Este job é o scan de monitoramento periódico independente do
-        # merge; o gate real de PR é o job `trivy-fs-pr-gate` acima.
-        continue-on-error: true
+        # Bloqueante: HIGH/CRITICAL avermelha o run (missão CI todo verde, 2026-12-11).
         run: npm run security:trivy
 
       - name: Registrar resultado no Job Summary
@@ -106,8 +102,8 @@ jobs:
           else
             echo "### Trivy encontrou vulnerabilidade(s) HIGH/CRITICAL" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "Ver o log do step \"Rodar Trivy\" acima para a lista completa. Este job não" >> "$GITHUB_STEP_SUMMARY"
-            echo "bloqueia PR/merge (é um scan agendado, reporta, não bloqueia — o gate real de PR" >> "$GITHUB_STEP_SUMMARY"
-            echo "é o job trivy-fs-pr-gate) — triagem manual necessária: abrir handoff/issue se" >> "$GITHUB_STEP_SUMMARY"
+            echo "Ver o log do step \"Rodar Trivy\" acima para a lista completa. Este run agendado" >> "$GITHUB_STEP_SUMMARY"
+            echo "está VERMELHO por estes achados (bloqueante desde 2026-12-11; o gate de PR é o" >> "$GITHUB_STEP_SUMMARY"
+            echo "job trivy-fs-pr-gate) — triagem manual necessária: abrir handoff/issue se" >> "$GITHUB_STEP_SUMMARY"
             echo "algum achado for novo e relevante." >> "$GITHUB_STEP_SUMMARY"
           fi

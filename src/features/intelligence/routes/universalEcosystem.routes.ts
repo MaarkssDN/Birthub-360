@@ -3,6 +3,7 @@ import { type NextFunction, type Request, type Response, Router } from 'express'
 import { z } from 'zod';
 import { hasRequiredRole } from '../../../lib/auth/authorization.js';
 import { runWithContext } from '../../../lib/context.js';
+import { toSafeSheetName } from '../../../lib/excelSheetName.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { validateRequest } from '../../../shared/middlewares/validateRequest.js';
@@ -198,7 +199,7 @@ router.post(
         const workbook = new ExcelJS.Workbook();
         workbook.creator = 'BirthHub 360 Swarm AI';
         workbook.created = new Date();
-        const sheet = workbook.addWorksheet(body.title.slice(0, 31) || 'Dados');
+        const sheet = workbook.addWorksheet(toSafeSheetName(body.title));
         const headers = body.sheetColumns?.length ? body.sheetColumns : ['Item', 'Valor', 'Status'];
         const rows = body.sheetRows?.length ? body.sheetRows : [['Exemplo', '100', 'Ativo']];
         sheet.addRow(headers);

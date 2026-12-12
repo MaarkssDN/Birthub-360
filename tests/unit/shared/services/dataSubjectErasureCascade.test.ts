@@ -101,5 +101,11 @@ describe('Agente 08 (Dora) - Expurgo Físico LGPD em Cascata para Logs e Telemet
         tenantId: 'org-lgpd-test',
       }),
     });
+    const auditDetails = JSON.parse(prismaMock.auditLog.create.mock.calls[0][0].data.details);
+    expect(auditDetails.subjectHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(auditDetails.whatsAppMessagesMasked).toBe(2);
+    expect(prismaMock.auditLog.create.mock.calls[0][0].data.details).not.toContain(
+      'joao@example.com',
+    );
   });
 });

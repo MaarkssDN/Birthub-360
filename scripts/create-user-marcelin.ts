@@ -20,10 +20,16 @@ async function main() {
 
     const email = 'marcelo@birthub360.online';
     const name = 'Marcelin Mark';
-    const rawPassword = process.env.ADMIN_INITIAL_PASSWORD || '00000000';
+    const rawPassword = process.env.ADMIN_INITIAL_PASSWORD;
+    if (!rawPassword) {
+      throw new Error('ADMIN_INITIAL_PASSWORD is not set.');
+    }
     const passwordHash = await hashPassword(rawPassword);
 
-    const existingUserRes = await client.query('SELECT id, "organizationId" FROM "user" WHERE email = $1', [email]);
+    const existingUserRes = await client.query(
+      'SELECT id, "organizationId" FROM "user" WHERE email = $1',
+      [email],
+    );
     let userId: string;
     let orgId: string;
 
@@ -63,16 +69,18 @@ async function main() {
         [randomUUID(), userId, userId, passwordHash],
       );
     } else {
-      await client.query(
-        'UPDATE "account" SET password = $1, "updatedAt" = NOW() WHERE id = $2',
-        [passwordHash, accountRes.rows[0].id],
-      );
+      await client.query('UPDATE "account" SET password = $1, "updatedAt" = NOW() WHERE id = $2', [
+        passwordHash,
+        accountRes.rows[0].id,
+      ]);
     }
 
     await client.query('DELETE FROM "session" WHERE "userId" = $1', [userId]);
 
     await client.query('COMMIT');
-    console.log('Usuário marcelo@birthub360.online configurado com sucesso! (mustChangePassword = TRUE)');
+    console.log(
+      'Usuário marcelo@birthub360.online configurado com sucesso! (mustChangePassword = TRUE)',
+    );
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Erro ao configurar usuário:', err);
@@ -84,4 +92,3 @@ async function main() {
 }
 
 main();
-
