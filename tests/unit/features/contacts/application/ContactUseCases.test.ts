@@ -69,18 +69,12 @@ describe('ContactUseCases.findContacts', () => {
     expect(result).toBe(page);
   });
 
-  it('sem busca/paginação/ordenação repassa undefined (default do repositório)', async () => {
+  it('sem busca/ordenação aplica os defaults page=1 e limit=50', async () => {
     const findAllWithFilters = vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } });
     const useCases = new ContactUseCases(makeRepository({ findAllWithFilters }));
 
     await useCases.findContacts('org-1');
 
-    expect(findAllWithFilters).toHaveBeenCalledWith(
-      'org-1',
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    );
+    expect(findAllWithFilters).toHaveBeenCalledWith('org-1', undefined, 1, 50, undefined);
   });
 });
