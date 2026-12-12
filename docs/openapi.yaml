@@ -4316,7 +4316,7 @@ paths:
                                 send_failed,
                                 unsupported_action,
                                 missing_owner,
-                                credentials_unreadable,
+                                credentials_unreadable, target_not_found,
                               ]
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -6731,10 +6731,10 @@ paths:
           schema: { type: string }
         - name: page
           in: query
-          schema: { type: integer, default: 1 }
+          schema: { type: integer, minimum: 1, maximum: 9007199254740991, default: 1 }
         - name: limit
           in: query
-          schema: { type: integer, default: 50, maximum: 200 }
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
       responses:
         '200':
           description: Eventos da timeline unificada
@@ -6769,6 +6769,7 @@ paths:
                       page: { type: integer }
                       limit: { type: integer }
                       totalPages: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -14869,7 +14870,7 @@ components:
         entity: { type: string, example: Lead }
         action:
           type: string
-          enum: [send_email, swarm_recommendation, create_follow_up]
+          enum: [send_email, swarm_recommendation, create_follow_up, send_whatsapp_reply, notify_team, send_whatsapp, send_sms, start_cadence, update_lead_qualification, save_prompt, universal_tasks_and_notes]
         payload:
           type: object
           additionalProperties: true
