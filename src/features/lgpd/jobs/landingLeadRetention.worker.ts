@@ -49,78 +49,112 @@ const NON_ACTIVE_STATUSES: LeadStatus[] = [
   'Negocios_Ganhos',
 ];
 
-export async function runLandingLeadRetentionSweep(): Promise<{ anonymizedCount: number }> {
+export interface LandingLeadRetentionSweepResult {
+  anonymizedCount: number;
+  /** Organizações cujo sweep falhou (logado); as demais seguem normalmente. */
+  failedOrganizations: number;
+}
+
+export async function runLandingLeadRetentionSweep(): Promise<LandingLeadRetentionSweepResult> {
   logger.info('Iniciando sweep de retenção de leads da landing (> 90 dias sem avanço)');
 
   try {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - RETENTION_DAYS);
 
-    // Descoberta cross-tenant SOMENTE sobre `Lead` (mesmo padrão do
-    // autoAnonymizeDisqualified.worker.ts): bypass de RLS aqui, e cada
-    // anonimização roda escopada ao tenant dentro de `eraseDataSubject`.
-    // O `await` precisa estar DENTRO do callback — PrismaPromise é lazy e só
-    // enxerga o AsyncLocalStorage corrente quando awaited ali.
-    const eligibleLeads = await requestContext.run({ bypassRls: true }, () =>
-      prisma.lead.findMany({
-        where: {
-          source: LANDING_LEAD_SOURCE,
-          status: 'Lead_Recebido',
-          updatedAt: { lte: cutoff },
-        },
-        select: {
-          id: true,
-          organizationId: true,
-          contactId: true,
-        },
-        take: BATCH_SIZE,
-      }),
+    // Descoberta cross-tenant SOMENTE sobre `Organization` (está no allowlist,
+    // `BYPASS_RLS_ALLOWED_MODELS`) — mesmo padrão de `dailyExecutiveSummary.worker.ts` e
+    // `bitrixExtractionPurge.worker.ts`. `Lead` NUNCA é lido sob bypass aqui (handoff
+    // `.agents/handoffs/onda-dem-20261211/13-para-40-lead-bypass-landingLeadRetention.md`,
+    // B-10): cada tenant lista os próprios leads elegíveis sob RLS real.
+    const organizations = await requestContext.run({ bypassRls: true }, async () =>
+      prisma.organization.findMany({ select: { id: true } }),
     );
 
     let anonymizedCount = 0;
-    for (const lead of eligibleLeads) {
-      if (!lead.contactId || !lead.organizationId) continue;
-      const { contactId, organizationId } = lead;
-
-      const outcome = await requestContext.run({ tenantId: organizationId }, async () => {
-        const contact = await prisma.contact.findFirst({
-          where: { id: contactId, deletedAt: null },
-          select: { id: true, name: true },
-        });
-        if (!contact) return 'skip' as const;
-
-        // Já anonimizado por uma rodada anterior (deste ou do sweep de
-        // desqualificados) — `eraseDataSubject` também é idempotente, mas
-        // evitar a chamada economiza a transação inteira.
-        if (contact.name === ANONYMIZED_CONTACT_NAME) return 'skip' as const;
-
-        // Guarda de relacionamento ativo: se o titular tem outro lead em
-        // andamento (não-terminal, tocado dentro da janela de retenção), a
-        // anonimização do contato inteiro seria destrutiva demais — pular.
-        const activeOtherLead = await prisma.lead.findFirst({
-          where: {
-            contactId,
-            id: { not: lead.id },
-            status: { notIn: NON_ACTIVE_STATUSES },
-            updatedAt: { gt: cutoff },
-          },
-          select: { id: true },
-        });
-        if (activeOtherLead) return 'skip' as const;
-
-        await eraseDataSubject({ organizationId, contactId });
-        return 'anonymized' as const;
-      });
-
-      if (outcome === 'anonymized') anonymizedCount++;
+    let failedOrganizations = 0;
+    for (const { id: organizationId } of organizations) {
+      try {
+        anonymizedCount += await requestContext.run({ tenantId: organizationId }, () =>
+          sweepOrganization(organizationId, cutoff),
+        );
+      } catch (err: any) {
+        // Falha em uma organização não aborta as demais.
+        failedOrganizations++;
+        logger.error(
+          { err, organizationId },
+          'Falha no sweep de retenção de leads da landing para a organização',
+        );
+      }
     }
 
-    logger.info({ anonymizedCount }, 'Sweep de retenção de leads da landing concluído');
-    return { anonymizedCount };
+    logger.info(
+      { anonymizedCount, failedOrganizations },
+      'Sweep de retenção de leads da landing concluído',
+    );
+    return { anonymizedCount, failedOrganizations };
   } catch (err: any) {
     logger.error({ err }, 'Erro ao executar sweep de retenção de leads da landing');
     throw err;
   }
+}
+
+/**
+ * Roda DENTRO de `requestContext.run({ tenantId: organizationId })`: toda leitura de `Lead`/
+ * `Contact` passa pela RLS do tenant. O filtro explícito por `organizationId` é defesa em
+ * profundidade (a RLS já restringe). O lote (`BATCH_SIZE`) passa a valer por organização, para
+ * o backlog de um tenant não impedir o sweep dos outros.
+ */
+async function sweepOrganization(organizationId: string, cutoff: Date): Promise<number> {
+  const eligibleLeads = await prisma.lead.findMany({
+    where: {
+      organizationId,
+      source: LANDING_LEAD_SOURCE,
+      status: 'Lead_Recebido',
+      updatedAt: { lte: cutoff },
+    },
+    select: {
+      id: true,
+      contactId: true,
+    },
+    take: BATCH_SIZE,
+  });
+
+  let anonymizedCount = 0;
+  for (const lead of eligibleLeads) {
+    if (!lead.contactId) continue;
+    const { contactId } = lead;
+
+    const contact = await prisma.contact.findFirst({
+      where: { id: contactId, deletedAt: null },
+      select: { id: true, name: true },
+    });
+    if (!contact) continue;
+
+    // Já anonimizado por uma rodada anterior (deste ou do sweep de
+    // desqualificados) — `eraseDataSubject` também é idempotente, mas
+    // evitar a chamada economiza a transação inteira.
+    if (contact.name === ANONYMIZED_CONTACT_NAME) continue;
+
+    // Guarda de relacionamento ativo: se o titular tem outro lead em
+    // andamento (não-terminal, tocado dentro da janela de retenção), a
+    // anonimização do contato inteiro seria destrutiva demais — pular.
+    const activeOtherLead = await prisma.lead.findFirst({
+      where: {
+        contactId,
+        id: { not: lead.id },
+        status: { notIn: NON_ACTIVE_STATUSES },
+        updatedAt: { gt: cutoff },
+      },
+      select: { id: true },
+    });
+    if (activeOtherLead) continue;
+
+    await eraseDataSubject({ organizationId, contactId });
+    anonymizedCount++;
+  }
+
+  return anonymizedCount;
 }
 
 export function createLandingLeadRetentionWorker() {
