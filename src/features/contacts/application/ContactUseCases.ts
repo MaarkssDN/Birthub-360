@@ -8,15 +8,21 @@ import {
 } from '../../../shared/application/raceWithTimeout.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { enrichCompany } from '../../prospecting/services/enrichment.service.js';
-import type { Contact, ContactRepository } from '../domain/Contact.js';
+import type { Contact, ContactRepository, ContactSort } from '../domain/Contact.js';
 
 export class ContactUseCases extends BaseUseCases<Contact, ContactRepository> {
   constructor(contactRepository: ContactRepository) {
     super(contactRepository);
   }
 
-  async findContacts(organizationId: string, query?: string, page: number = 1, limit: number = 50) {
-    return this.findAll(organizationId, query, page, limit);
+  async findContacts(
+    organizationId: string,
+    query?: string,
+    page: number = 1,
+    limit: number = 50,
+    sort?: ContactSort,
+  ) {
+    return this.repository.findAllWithFilters(organizationId, query, page, limit, sort);
   }
 
   async findContactById(organizationId: string, id: string) {
