@@ -1,17 +1,17 @@
 import { tool } from '@langchain/core/tools';
-import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { getTenantId } from '../../../lib/async-context.js';
 import { fromPrismaLeadStatus, toPrismaLeadStatus } from '../../../lib/enumMap.js';
 import { prisma } from '../../../lib/prisma.js';
 import { LEAD_STATUS, type LeadStatus } from '../../../lib/zod.js';
-import { minimizePii } from '../services/guardrails.service.js';
 import {
   buildCanonicalEnrichmentContext,
   formatCanonicalEnrichmentForAgent,
-  toPrismaTemperature,
   toCanonicalTemperature,
+  toPrismaTemperature,
 } from '../domain/canonicalEnrichment.js';
+import { minimizePii } from '../services/guardrails.service.js';
+import { proposePendingWrite } from './pendingWriteProposal.js';
 
 /**
  * Ferramenta para o agente ENCONTRAR o(s) Lead(s) certo(s) quando a instrução menciona uma
@@ -178,7 +178,12 @@ export const getLeadContextTool = tool(
 );
 
 /**
- * Ferramenta para o agente salvar a qualificação e o resumo no CRM
+ * Ferramenta para o agente PROPOR a qualificação e o resumo do Lead no CRM.
+ *
+ * DEM-20261211-011: score/status do Lead mudam o funil e a fila dos vendedores — escrita de risco.
+ * A ferramenta não grava mais o Lead: registra uma `AIPendingAction` (`update_lead_qualification`)
+ * e a gravação real só ocorre quando um humano aprova (executor em `aiPendingAction.service.ts`,
+ * que refaz o filtro por `organizationId`).
  */
 export const updateLeadQualificationTool = tool(
   async ({
@@ -194,38 +199,37 @@ export const updateLeadQualificationTool = tool(
   }) => {
     const organizationId = getTenantId();
     if (!organizationId) {
-      return 'Erro ao atualizar qualificação: contexto de organização ausente.';
+      return 'Erro ao propor qualificação: contexto de organização ausente.';
     }
     try {
-      // updateMany (não update) porque o where precisa filtrar por organizationId além do id —
-      // sem isso, o agente de um tenant conseguia sobrescrever score/status do lead de outro
-      // tenant só sabendo o ID (o mesmo tipo de IDOR corrigido em get_lead_context acima).
-      const { count } = await prisma.lead.updateMany({
+      // findFirst com organizationId: o agente de um tenant não propõe nada sobre o lead de
+      // outro tenant só sabendo o ID (mesmo IDOR já fechado em get_lead_context).
+      const lead = await prisma.lead.findFirst({
         where: { id: leadId, organizationId },
-        data: {
-          score,
-          status: toPrismaLeadStatus(
-            status as LeadStatus,
-          ) as unknown as Prisma.LeadUpdateManyMutationInput['status'],
-          qualification: {
-            score,
-            summary,
-            evaluatedAt: new Date().toISOString(),
-          },
-        },
+        select: { id: true },
       });
-      if (count === 0) {
+      if (!lead) {
         return `Erro: Lead ${leadId} não encontrado no CRM.`;
       }
-      return `Lead ${leadId} qualificado com sucesso com nota ${score}. Status atualizado para ${status}.`;
+      const proposal = await proposePendingWrite({
+        organizationId,
+        entity: 'Lead',
+        action: 'update_lead_qualification',
+        riskLevel: 'medium',
+        payload: { leadId, score, summary, status },
+      });
+      if (!proposal.ok) {
+        return `Erro ao registrar a proposta de qualificação: ${proposal.error}`;
+      }
+      return `Proposta de qualificação do lead ${leadId} (nota ${score}, status ${status}) registrada e aguardando aprovação humana — o CRM ainda NÃO foi alterado.`;
     } catch (error: any) {
-      return `Erro ao atualizar qualificação: ${error instanceof Error ? error.message : String(error)}`;
+      return `Erro ao propor qualificação: ${error instanceof Error ? error.message : String(error)}`;
     }
   },
   {
     name: 'update_lead_qualification',
     description:
-      'Salva a nota de qualificação (score), o resumo (summary) e o novo status (status) do Lead no banco de dados CRM.',
+      'Propõe a nota de qualificação (score), o resumo (summary) e o novo status (status) do Lead; a gravação no CRM só acontece depois da aprovação humana.',
     schema: z.object({
       leadId: z.string().describe('O ID do Lead'),
       score: z.number().min(0).max(100).describe('A nota de propensão de 0 a 100'),

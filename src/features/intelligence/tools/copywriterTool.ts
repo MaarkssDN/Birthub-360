@@ -5,9 +5,13 @@ import { getTenantId } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { assertPiiExternalConsent } from '../services/guardrails.service.js';
+import { proposePendingWrite } from './pendingWriteProposal.js';
+import { universalTasksAndNotesSchema } from './universalTasksAndNotesTool.js';
 
 const copywriterSchema = z.object({
-  leadId: z.string().describe('O ID do Lead (obrigatório para salvar a nota internamente)'),
+  leadId: z
+    .string()
+    .describe('O ID do Lead (obrigatório; a nota no histórico do Lead é proposta para aprovação)'),
   targetRole: z.string().describe('Cargo ou perfil do decisor (ex: CFO, Gerente de Logística)'),
   icpPainPoint: z.string().describe('A principal dor ou gargalo identificado'),
   tone: z
@@ -27,6 +31,11 @@ export const copywriterTool = tool(
         where: { id: args.leadId, organizationId },
         include: { company: true, contact: true },
       });
+      if (!lead) {
+        // `Note` não tem organizationId próprio: sem esta checagem, um leadId de outro tenant
+        // receberia a nota. Nada é gerado nem proposto.
+        return `Erro: Lead ${args.leadId} não encontrado nesta organização.`;
+      }
 
       let finalCopy: string;
       try {
@@ -55,18 +64,36 @@ export const copywriterTool = tool(
         finalCopy = `Assunto: ${subject}\n\n${body}`;
       }
 
-      // Salva como uma nota interna para o SDR usar depois. O model `Note` não tem `type`
-      // nem `organizationId` (escopo de organização vem do `leadId` -> `lead.organizationId`)
-      // e exige `author` — ver padrão em note.service.ts/abTesting.service.ts.
-      await prisma.note.create({
-        data: {
-          content: `[Gerado por IA] Sugestão de Cold Email:\n\n${finalCopy}`,
-          author: 'Agente de IA (Copywriter)',
-          leadId: args.leadId,
-        },
+      // DEM-20261211-011: a nota entra no histórico do Lead que os vendedores usam — mesma escrita
+      // que `universal_tasks_and_notes` `create_note`, que passou a exigir aprovação humana. A
+      // ferramenta devolve o rascunho na hora (leitura) e só PROPÕE salvar a nota: a gravação é feita
+      // pelo executor (`aiPendingAction.service.ts`, tipo `universal_tasks_and_notes`) após aprovação.
+      const proposal = await proposePendingWrite({
+        organizationId,
+        entity: 'Note',
+        action: 'universal_tasks_and_notes',
+        riskLevel: 'medium',
+        payload: JSON.parse(
+          JSON.stringify(
+            universalTasksAndNotesSchema.parse({
+              action: 'create_note',
+              platform: 'internal',
+              leadId: lead.id,
+              title: '[Gerado por IA] Sugestão de Cold Email',
+              description: finalCopy,
+            }),
+          ),
+        ),
       });
+      if (!proposal.ok) {
+        logger.error(
+          { err: proposal.error, leadId: args.leadId },
+          'Falha ao registrar a proposta de nota do copywriter',
+        );
+        return `Draft de email gerado, mas NÃO foi possível registrar a proposta de salvá-lo no histórico do Lead. Conteúdo gerado:\n\n${finalCopy}`;
+      }
 
-      return `Draft de email gerado com sucesso e salvo no histórico do Lead! Conteúdo gerado:\n\n${finalCopy}`;
+      return `Draft de email gerado. Salvar no histórico do Lead aguarda aprovação humana (ação pendente ${proposal.pendingActionId}) — nada foi gravado ainda. Conteúdo gerado:\n\n${finalCopy}`;
     } catch (error: any) {
       logger.error({ err: error, leadId: args.leadId }, 'Erro ao gerar copy do lead');
       return 'Erro ao tentar gerar o draft de email.';
@@ -75,7 +102,7 @@ export const copywriterTool = tool(
   {
     name: 'generate_cold_email_copy',
     description:
-      'Gera uma cópia de email de prospecção fria focada na dor do cliente, salvando automaticamente no histórico do Lead.',
+      'Gera uma cópia de email de prospecção fria focada na dor do cliente e propõe salvá-la no histórico do Lead (o salvamento exige aprovação humana).',
     schema: copywriterSchema,
   },
 );
