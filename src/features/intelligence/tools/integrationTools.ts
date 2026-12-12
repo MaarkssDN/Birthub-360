@@ -209,7 +209,7 @@ export const multiCrmSyncTool = tool(
     }
   },
   {
-    name: 'pipedrive_sync',
+    name: 'multi_crm_sync',
     description: `Sincroniza leads ou lista conexões em múltiplos CRMs corporativos (Bitrix24, HubSpot, Pipedrive, RD Station, Monday.com e Omie ERP).
     
     Parâmetros:
