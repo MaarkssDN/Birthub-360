@@ -240,6 +240,23 @@ const envSchema = z
     SDR_MAX_CALLS_PER_RUN: z.coerce.number().int().positive().default(10),
     SDR_MAX_ATTEMPTS_PER_LEAD: z.coerce.number().int().positive().default(3),
 
+    // ── Feature flags: kill-switch global (fatia B1) ─────────────────────────
+    // Chaves do catálogo (src/features/feature-flags/domain/FeatureFlag.ts) separadas por
+    // vírgula, desligadas para TODAS as organizações em emergência — vence override de
+    // tenant, rollout percentual e default global. Não existe papel de plataforma, então
+    // quem aciona é quem opera o deploy (editar a env + restart/redeploy); de propósito
+    // NÃO há rota para isso, para nenhum ADMIN de tenant desligar flag dos demais.
+    // Vazio/ausente = nenhum kill-switch. Desligar restaura o estado anterior intacto.
+    FEATURE_KILL_SWITCHES: z
+      .string()
+      .optional()
+      .transform((value) =>
+        (value ?? '')
+          .split(',')
+          .map((key) => key.trim())
+          .filter((key) => key.length > 0),
+      ),
+
     // Segredo do webhook /api/webhooks/voice-result (Bland AI). Fail-closed: sem ele o webhook
     // responde 503 (ver voiceResult.webhook.ts) — nunca cai para um valor default versionado.
     BIRTHHUB360_WEBHOOK_SECRET: z.string().optional(),
