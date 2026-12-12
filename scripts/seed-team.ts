@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { hashPassword } from 'better-auth/crypto';
+import { hashPasswordArgon2id } from '../src/lib/auth/password-hash.js';
 import { prisma } from '../src/lib/prisma.js';
 import { requestContext } from '../src/lib/async-context.js';
 import type { UserRole } from '@prisma/client';
@@ -44,7 +44,7 @@ async function main() {
   });
   console.log(`Organização: ${org.name} (${org.id})`);
 
-  const passwordHash = await hashPassword(adminPassword);
+  const passwordHash = await hashPasswordArgon2id(adminPassword);
 
   // 1. Cria ou atualiza o usuário único administrador.
   const user = await prisma.user.upsert({
