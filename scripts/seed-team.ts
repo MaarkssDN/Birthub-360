@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import { prisma } from '../src/lib/prisma.js';
 import { requestContext } from '../src/lib/async-context.js';
+import { assertProductionGuard } from './lib/prodGuard.js';
 import type { UserRole } from '@prisma/client';
 
 const ORG_NAME = 'Birth Hub 360';
@@ -33,6 +34,7 @@ function getAdminPassword(): string {
 }
 
 async function main() {
+  assertProductionGuard('seed-team');
   requestContext.enterWith({ bypassRls: true });
 
   const adminPassword = getAdminPassword();
