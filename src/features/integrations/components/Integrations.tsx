@@ -1,6 +1,6 @@
 // Títulos gold/teal P07 (escopo .p07-surface) — ver p07-titles.css (cascata [data-page-accent])
 import '../../../styles/page-accents/p07-titles.css';
-import { Activity, Copy, KeyRound, ShieldAlert } from 'lucide-react';
+import { Activity, Copy, FileSpreadsheet, KeyRound, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import {
   Bitrix24Icon,
@@ -24,6 +24,7 @@ import { useGoogleIntegration } from '../../../hooks/useGoogleIntegration.js';
 import { useWhatsAppIntegration } from '../../../hooks/useWhatsAppIntegration.js';
 import { hasRequiredRole } from '../../../lib/auth/authorization.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
+import { CsvImportPanel } from '../../onboarding/import/ui/CsvImportPanel.js';
 import { VoiceHubConnectionPanel } from '../birth-voice/components/VoiceHubConnectionPanel.js';
 import { OmieConnectionPanel } from '../omie/components/OmieConnectionPanel.js';
 import { SlackConnectionPanel } from '../slack/components/SlackConnectionPanel.js';
@@ -91,7 +92,8 @@ export function Integrations() {
     | 'slack'
     | 'stripe'
     | 'omie'
-    | 'webhooks';
+    | 'webhooks'
+    | 'csv-import';
   const [activeTab, setActiveTab] = useState<Tab>('whatsapp');
 
   return (
@@ -250,6 +252,16 @@ export function Integrations() {
             className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'webhooks' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <Activity className="w-4 h-4 text-brand" /> Webhooks & Monitor
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              SoundFX.play('navigate');
+              setActiveTab('csv-import');
+            }}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'csv-import' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+          >
+            <FileSpreadsheet className="w-4 h-4 text-brand" /> Importação CSV
           </button>
         </nav>
       </div>
@@ -855,6 +867,12 @@ export function Integrations() {
           {activeTab === 'omie' && <OmieConnectionPanel />}
 
           {activeTab === 'webhooks' && <WebhookMonitor />}
+
+          {activeTab === 'csv-import' && (
+            <Card className="p-5">
+              <CsvImportPanel />
+            </Card>
+          )}
         </div>
       </div>
     </div>
