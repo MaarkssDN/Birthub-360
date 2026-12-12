@@ -1,6 +1,7 @@
 import '../../../../config/env.js';
 import { callProvider } from '../circuit-breaker.js';
 import { requestChatCompletion } from '../http-client.js';
+import { resolveOpenRouterModelName } from '../model-routing.js';
 import type { ChatCompletionResponse } from '../types.js';
 import type { ProviderAdapter, ProviderChatParams } from './types.js';
 
@@ -19,11 +20,7 @@ export const openrouterProvider: ProviderAdapter = {
       requestChatCompletion(
         targetUrl,
         apiKey,
-        params.resolvedModel === 'qwen-coder'
-          ? 'qwen/qwen-2.5-coder-32b-instruct'
-          : params.resolvedModel === 'deepseek-coder'
-            ? 'deepseek/deepseek-coder'
-            : params.resolvedModel,
+        resolveOpenRouterModelName(params.resolvedModel),
         params.messages,
         params.temperature,
         params.agentContext,

@@ -22,6 +22,10 @@ info:
     captação/agendamento/DSR (`/public/*`, `/calendar/book/{slug}`,
     `/public/proposals/{token}/view`), protegidos por rate limit e/ou token
     opaco na URL, montados sem `authenticateToken`/`requireTenant`.
+    `security: []` não significa acessível sem nenhum header: todo POST
+    não-webhook (público ou autenticado) passa pelo `csrfGuard` global e
+    responde 403 sem `Origin`/`Referer` permitido; os webhooks acima são a
+    exceção explícita dessa regra.
 
     **Multi-tenant**: toda rota autenticada (exceto `/api/auth/*`) roda sob
     `requireTenant`, que resolve o `organizationId` da sessão. Recursos operacionais
@@ -1375,6 +1379,14 @@ paths:
                 $ref: '#/components/schemas/AuthSessionResponse'
         '400':
           $ref: '#/components/responses/AuthBadRequest'
+        '403':
+          description: >-
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
+            válido para todo POST não-webhook, mesmo sem sessão)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -1398,6 +1410,19 @@ paths:
                 $ref: '#/components/schemas/AuthSessionResponse'
         '401':
           description: Credenciais inválidas
+        '403':
+          description: >-
+            Conta temporariamente bloqueada por excesso de tentativas de login
+            malsucedidas (lockout de 5 falhas por 15 minutos, `code: ACCOUNT_LOCKED`).
+            Envelope do Better Auth: `{ message, code }`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: { type: string }
+                  code: { type: string, example: ACCOUNT_LOCKED }
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '400': { $ref: '#/components/responses/AuthBadRequest' }
@@ -1512,6 +1537,14 @@ paths:
                     type: boolean
         '400':
           description: Domínio ou e-mail corporativo inválido
+        '403':
+          description: >-
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
+            válido para todo POST não-webhook, mesmo sem sessão)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: >-
             Provedor corporativo identificado, mas credenciais de SSO não configuradas no
@@ -1956,6 +1989,14 @@ paths:
         - name: limit
           in: query
           schema: { type: integer, default: 50 }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [name, seniority, createdAt] }
+          description: Campo de ordenação (allowlist; inválido cai no default createdAt desc)
+        - name: dir
+          in: query
+          schema: { type: string, enum: [asc, desc] }
+          description: Direção da ordenação (obrigatório junto de sort)
       responses:
         '200':
           description: OK
@@ -2238,6 +2279,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '400':
+          description: Lead existe, mas não tem empresa vinculada — não é possível enriquecer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2798,6 +2845,14 @@ paths:
       responses:
         '201':
           description: Reunião agendada com sucesso
+        '403':
+          description: >-
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
+            válido para todo POST não-webhook, mesmo sem sessão)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404': { $ref: '#/components/responses/NotFound' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
@@ -2888,6 +2943,14 @@ paths:
                     additionalProperties:
                       type: string
                       description: 'required | invalid | stale'
+        '403':
+          description: >-
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
+            válido para todo POST não-webhook, mesmo sem sessão)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '429':
           description: Rate limit excedido (por IP, janela de 15 minutos)
           content:
@@ -2991,6 +3054,14 @@ paths:
                     enum: [false]
                   error:
                     type: string
+        '403':
+          description: >-
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
+            válido para todo POST não-webhook, mesmo sem sessão)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '429':
           description: Rate limit excedido (por IP, janela de 1 hora)
           content:
@@ -3058,6 +3129,14 @@ paths:
                     enum: [true]
         '400':
           description: Payload inválido
+        '403':
+          description: >-
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
+            válido para todo POST não-webhook, mesmo sem sessão)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '429':
           description: Rate limit excedido
         '503':
@@ -3097,6 +3176,14 @@ paths:
                     type: string
         '400':
           description: Token ou protocolo inválido/expirado
+        '403':
+          description: >-
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
+            válido para todo POST não-webhook, mesmo sem sessão)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Titular não encontrado no momento da verificação
         '429':
@@ -4351,6 +4438,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -5162,16 +5251,10 @@ paths:
     post:
       tags: [Agent]
       summary: Roda o agente de aprendizado contínuo, refletindo sobre ações recentes do usuário
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [userId, organizationId]
-              properties:
-                userId: { type: string }
-                organizationId: { type: string }
+      description: >-
+        Sem corpo: `userId` e `organizationId` vêm SEMPRE da sessão autenticada, nunca do cliente
+        (aceitar o tenant do body vazaria o AuditLog entre organizações). A reflexão nova fica
+        pendente (`pendingApproval: true`) até aprovação em `/agent/swarm/learn/approve`.
       responses:
         '200':
           description: Diretrizes aprendidas
@@ -5182,6 +5265,7 @@ paths:
                 properties:
                   success: { type: boolean }
                   learnedGuidelines: { type: string }
+                  pendingApproval: { type: boolean }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -6752,6 +6836,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
   /knowledge/{id}:
     parameters:
       - $ref: '#/components/parameters/IdParam'
@@ -7560,6 +7646,17 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+        '429':
+          description: >-
+            Limite de interações de Social Selling por hora da organização atingido
+            (padrão 20/h, `SOCIAL_SELLING_RATE_LIMIT_PER_HOUR`) — verificado antes
+            da existência do lead, portanto precede o 404 quando a cota estourou
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
   # ───────────────────────────── Mobile ─────────────────────────────
   /mobile/field-meetings/sync:
     post:
@@ -7838,6 +7935,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
+        '400':
+          description: Query `status` inválida — valores aceitos são Active, Paused, Stopped, Completed e/ou Failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
@@ -9220,6 +9323,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -10121,6 +10226,8 @@ paths:
           }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/ai/mentor-playbook:
@@ -10181,6 +10288,15 @@ paths:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: >-
+            Há dados para resumir, mas nenhum provedor de IA está configurado no
+            ambiente (`Não foi possível gerar o resumo executivo agora.`,
+            `code: CONFLICT`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /commercial-intelligence/ai/bitrix-note:
@@ -10539,6 +10655,12 @@ paths:
                 properties:
                   success: { type: boolean }
                   message: { type: string }
+        '400':
+          description: Tentativa de excluir a própria conta por esta rota (`Você não pode excluir sua própria conta por aqui.`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '403':
           $ref: '#/components/responses/Forbidden'
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -11536,6 +11658,12 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '400':
+          description: Query `status` fora do enum aceito (PROPOSED, UNDER_REVIEW, APPROVED, REJECTED, SUPERSEDED, ROLLED_BACK)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -11778,6 +11906,12 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataEnvelope' }
+        '400':
+          description: Query `status` fora do enum aceito (DRAFT, GAP_NOT_CONFIRMED, UNDER_REVIEW, APPROVED_FOR_DEVELOPMENT, REJECTED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -12272,6 +12406,8 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          $ref: '#/components/responses/NotFound'
   /bitrix/daily-plan/closing/pending:
     get:
       tags: [Bitrix24]
@@ -12811,6 +12947,8 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          $ref: '#/components/responses/NotFound'
     get:
       tags: [Copiloto IA]
       summary: Lista conversas do tenant, filtráveis por status/lead/empresa/contato
@@ -13498,6 +13636,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/slack/disconnect/{connectionId}:
@@ -13564,6 +13704,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+        '404':
+          $ref: '#/components/responses/NotFound'
   /integrations/stripe/connections:
     get:
       tags: [Stripe]
@@ -13593,6 +13735,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/stripe/disconnect/{connectionId}:
@@ -13748,6 +13892,8 @@ paths:
             content:
               { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
           }
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403': { $ref: '#/components/responses/Forbidden' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /integrations/omie/disconnect/{connectionId}:
@@ -13829,6 +13975,15 @@ paths:
       responses:
         '200':
           description: Processado
+        '400':
+          description: >-
+            Corpo JSON malformado, rejeitado pelo parser local desta rota (limite
+            de 1 MB) antes do handler — não é validação de campos do payload, que
+            o handler não faz (payload sem `organizationId` responde 200)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Segredo ausente ou inválido
         '503':
@@ -13937,16 +14092,35 @@ paths:
         envia webhooks de saída). Autenticidade por segredo por conexão
         (`auth.application_token`) comparado em tempo constante — a URL completa, incluindo o id
         da conexão, é a credencial.
+      parameters:
+        - name: x-bitrix-timestamp
+          in: header
+          required: false
+          description: >-
+            Timestamp anti-replay. O servidor também aceita `x-timestamp` ou o campo `ts` do
+            corpo; ausente ou fora da janela → 401.
+          schema: { type: string }
       requestBody:
         required: true
         content:
           application/x-www-form-urlencoded:
-            schema: { type: object }
+            schema:
+              type: object
+              required: [auth]
+              properties:
+                ts: { type: string }
+                auth:
+                  type: object
+                  required: [application_token]
+                  properties:
+                    application_token: { type: string, minLength: 1 }
       responses:
         '200':
           description: Processado
         '401':
-          description: Segredo da conexão (`auth.application_token`) ausente ou inválido, ou timestamp fora da janela
+          description: Timestamp ausente/expirado (anti-replay), `auth.application_token` ausente ou que não confere com o segredo da conexão
+        '404':
+          description: Conexão inexistente, sem eventos de entrada habilitados ou sem webhookSecret (resposta genérica, não confirma se o id existe)
         '400': { $ref: '#/components/responses/BadRequest' }
 
   /integrations/chatwoot/webhook:
@@ -14183,6 +14357,16 @@ paths:
                 properties:
                   analysis: { type: string }
                   leadsAnalyzed: { type: integer }
+        '400':
+          description: >-
+            Rejeição de borda do middleware global de sanitização (NUL, Unicode
+            malformado, excesso de profundidade/tamanho em body/query) ou JSON
+            malformado no parser global — não é validação de campo desta operação,
+            cujo handler não lê o corpo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -14443,6 +14627,15 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     TooManyRequests:
       description: Limite de requisições excedido (rate limiting por IP/tenant)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    PayloadTooLarge:
+      description: >-
+        Corpo da requisição acima do limite do parser JSON global
+        (`JSON_BODY_LIMIT`, padrão 2 MB em `server.ts`) — `request entity too
+        large`, rejeitado antes de o handler rodar
       content:
         application/json:
           schema:

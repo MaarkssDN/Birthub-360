@@ -16,7 +16,13 @@ import {
   type CopiesStringField,
 } from './aiSchemas.js';
 import {
+  hasPiiExternalConsent,
+  PiiConsentRequiredError,
+} from '../../../../shared/services/aiPiiConsent.service.js';
+import { getOutboundCompanyOrganizationId } from '../../../../config/prospecting-integrations.js';
+import {
   recordAiGenerationLog,
+  type AiCallType,
   extractOllamaTokenUsage,
   extractGroqTokenUsage,
   extractGeminiTokenUsage,
@@ -40,6 +46,45 @@ Nunca crie estatísticas, notícias, nomes, cargos ou eventos que não estejam e
 Quando não houver personalização factual suficiente no contexto, produza uma abordagem GENÉRICA (sem inventar detalhes específicos da empresa ou do decisor) - o nível de personalização já foi calculado pelo backend a partir dos fatos reais disponíveis, não pela sua própria avaliação da resposta.`;
 
 // Lazy init for Gemini
+/**
+ * Gate LGPD (mesmo ponto único do enxame: `shared/services/aiPiiConsent.service.ts`) antes de
+ * qualquer envio de dado pessoal a provedor de IA EXTERNO (Groq/Gemini). Ollama é o motor local
+ * autorizado pelo servidor (buildOllamaEndpoint) e não passa por este gate.
+ *
+ * O outbound legado identifica o tenant pela `company` da sessão (ver auth.ts), não pelo
+ * `organizationId` canônico. A `company` é traduzida para o `organizationId` pelo mapa explícito
+ * OUTBOUND_COMPANY_ORGANIZATION_MAP (config/prospecting-integrations.ts), e é esse id que precisa
+ * constar em AI_PII_EXTERNAL_CONSENT_ORGANIZATIONS (ou `*`), como no resto da plataforma.
+ * Fail-closed: sem tenant, sem mapeamento ou sem base legal, nada sai para Groq/Gemini — o fluxo
+ * cai no motor local determinístico e a recusa fica registrada (log `blocked_no_consent` +
+ * `engineUsed`/mensagem).
+ */
+function resolveExternalConsent(
+  tenantCompany: string | undefined,
+  callType: AiCallType,
+  leadId?: string,
+): { allowed: boolean; organizationId: string | null } {
+  const organizationId = getOutboundCompanyOrganizationId(tenantCompany);
+  if (hasPiiExternalConsent(organizationId)) return { allowed: true, organizationId };
+  recordAiGenerationLog({
+    callType,
+    engine: 'blocked_no_consent',
+    model: null,
+    temperature: null,
+    promptTokens: null,
+    completionTokens: null,
+    totalTokens: null,
+    promptVersion: AI_PROMPT_VERSION,
+    personalizationLevel: null,
+    success: false,
+    error: new PiiConsentRequiredError(organizationId).message,
+    leadId,
+  });
+  return { allowed: false, organizationId };
+}
+
+const LOCAL_ENGINE_NO_CONSENT = 'Motor local (sem consentimento LGPD para IA externa)';
+
 let geminiClient: GoogleGenAI | null = null;
 function getGeminiClient(): GoogleGenAI {
   if (!geminiClient) {
@@ -112,7 +157,10 @@ export async function generateCopiesWithEngine(
   config: AIConfig,
   decisionMaker: DecisionMaker,
   storedEvidence: EvidenceRecord[] = [],
+  tenantCompany?: string,
 ): Promise<EngineCopiesResult> {
+  const consent = resolveExternalConsent(tenantCompany, 'copies', lead.id);
+  const externalAllowed = consent.allowed;
   const evidenceContext = buildLeadEvidenceContext(lead, decisionMaker, storedEvidence);
   const personalizationLevel = computePersonalizationLevel(evidenceContext);
   const evidenceBlock = formatEvidenceContextForPrompt(evidenceContext);
@@ -213,8 +261,9 @@ Gere as abordagens comerciais:
   // 2. If provider is Groq
   const effectiveGroqKey = (config.groqApiKey || process.env.GROQ_API_KEY || '').trim();
   if (
-    config.provider === 'groq' ||
-    (!config.groqApiKey && config.provider !== 'ollama' && config.provider !== 'gemini')
+    externalAllowed &&
+    (config.provider === 'groq' ||
+      (!config.groqApiKey && config.provider !== 'ollama' && config.provider !== 'gemini'))
   ) {
     const model = config.groqModel || 'llama-3.3-70b-versatile';
     const temperature = config.temperature || 0.7;
@@ -286,6 +335,7 @@ Gere as abordagens comerciais:
   const geminiModel = 'gemini-2.5-flash';
   const geminiTemperature = config.temperature || 0.7;
   try {
+    if (!externalAllowed) throw new PiiConsentRequiredError(consent.organizationId);
     const ai = getGeminiClient();
     const response = await ai.models.generateContent({
       model: geminiModel,
@@ -355,7 +405,7 @@ Gere as abordagens comerciais:
     });
     return {
       copies: generateFallbackCopies(lead, pitch, decisionMaker),
-      engineUsed: 'Motor local (fallback fixo)',
+      engineUsed: externalAllowed ? 'Motor local (fallback fixo)' : LOCAL_ENGINE_NO_CONSENT,
       personalization_level: personalizationLevel,
     };
   }
@@ -431,7 +481,10 @@ export async function enrichLeadWithPublicNewsAndScripts(
   config: AIConfig,
   tone?: string,
   storedEvidence: EvidenceRecord[] = [],
+  tenantCompany?: string,
 ): Promise<EnrichmentResult> {
+  const consent = resolveExternalConsent(tenantCompany, 'enrichment', lead.id);
+  const externalAllowed = consent.allowed;
   const dm = lead.decision_makers?.[0] || {
     name: lead.decision_maker_name || '',
     title: lead.decision_maker_title || '',
@@ -491,6 +544,7 @@ Gere o dossiê e os roteiros com base apenas nos dados acima. Retorne o JSON com
   const geminiModel = 'gemini-3.7-flash';
   const geminiTemperature = config.temperature || 0.7;
   try {
+    if (!externalAllowed) throw new PiiConsentRequiredError(consent.organizationId);
     const ai = getGeminiClient();
     const response = await ai.models.generateContent({
       model: geminiModel,
@@ -549,6 +603,7 @@ Gere o dossiê e os roteiros com base apenas nos dados acima. Retorne o JSON com
   const groqModel = config.groqModel || 'llama-3.3-70b-versatile';
   const groqTemperature = config.temperature || 0.7;
   try {
+    if (!externalAllowed) throw new PiiConsentRequiredError(consent.organizationId);
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -653,7 +708,7 @@ Gere o dossiê e os roteiros com base apenas nos dados acima. Retorne o JSON com
       approach_prompt: `Você é o SDR da Atlas falando com o decisor da ${lead.name}. Seu foco: conduzir uma conversa consultiva destacando segurança preditiva, redução de sinistralidade e otimização de apólices.`,
       followup_strategy: `1º Contato: Cold Call + WhatsApp. 2º Contato (+48h): E-mail. 3º Contato (+4 dias): Interação no LinkedIn.`,
     },
-    engineUsed: 'Motor local (fallback fixo)',
+    engineUsed: externalAllowed ? 'Motor local (fallback fixo)' : LOCAL_ENGINE_NO_CONSENT,
     personalization_level: personalizationLevel,
   };
 }
@@ -662,7 +717,10 @@ export async function chatWithLLaMA3(
   history: { role: string; content: string }[],
   userMessage: string,
   config: AIConfig,
+  tenantCompany?: string,
 ): Promise<{ text: string; modelUsed: string; tokensEstimated: number }> {
+  const consent = resolveExternalConsent(tenantCompany, 'chat');
+  const externalAllowed = consent.allowed;
   const systemInstruction = `Você é o Assistente Especialista de Inteligência Comercial e Copywriting da Atlas (Segurança e Inteligência Logística).
 Você atende sempre em Português Brasileiro (PT-BR), com tom profissional, dinâmico, estratégico e aderente à identidade da marca Atlas ("Nós conectamos pessoas e tecnologia gerando valores com segurança e inovação").
 Você auxilia na criação e ajuste de pitches de vendas, roteiros de cold call, e-mails frios, mensagens de WhatsApp, estratégias de negociação e análise de mercado.
@@ -723,8 +781,9 @@ Este chat é um assistente de apoio de uso geral (não gera copy final vinculado
   // 2. Try Groq
   const effectiveGroqKey = (config.groqApiKey || process.env.GROQ_API_KEY || '').trim();
   if (
-    config.provider === 'groq' ||
-    (!config.groqApiKey && config.provider !== 'ollama' && config.provider !== 'gemini')
+    externalAllowed &&
+    (config.provider === 'groq' ||
+      (!config.groqApiKey && config.provider !== 'ollama' && config.provider !== 'gemini'))
   ) {
     const model = config.groqModel || 'llama-3.3-70b-versatile';
     const temperature = config.temperature || 0.7;
@@ -776,6 +835,7 @@ Este chat é um assistente de apoio de uso geral (não gera copy final vinculado
   const geminiModel = 'gemini-3.7-flash';
   const geminiTemperature = config.temperature || 0.7;
   try {
+    if (!externalAllowed) throw new PiiConsentRequiredError(consent.organizationId);
     const ai = getGeminiClient();
     const contents: any[] = [];
 

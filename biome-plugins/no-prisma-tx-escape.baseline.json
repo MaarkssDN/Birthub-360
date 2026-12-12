@@ -1,7 +1,7 @@
 {
   "_comment": "Parecer 15 (#40 L1, #75 A1) e parecer 24 (#75 P2): usos legados de $queryRaw/$executeRaw/$transaction no client global (prisma.$x, this.prisma.$x e nomes pontilhados terminados em prisma), suprimidos com biome-ignore lint/plugin/no-prisma-tx-escape. Cada entrada é um uso: \"<método>:<sha256[0..16] do statement normalizado>\". A lista só pode diminuir: ao migrar um uso para runInTransaction, remova o biome-ignore e a entrada. Mudar o statement suprimido (método, SQL, corpo) muda a chave e exige revisão explícita aqui. Verificado por tests/unit/architecture/prisma-tx-escape-baseline.test.ts (a mensagem de falha mostra as chaves atuais).",
   "rule": "lint/plugin/no-prisma-tx-escape",
-  "total": 29,
+  "total": 28,
   "files": {
     "src/bootstrap/healthchecks.ts": [
       "$queryRaw:0d9e9cfe1eef5a83"
@@ -25,9 +25,6 @@
     ],
     "src/features/companies/infra/PrismaCompanyRepository.ts": [
       "$transaction:e037817b4a26850c"
-    ],
-    "src/features/contacts/infra/PrismaContactRepository.ts": [
-      "$transaction:1b9bf9c8a092726e"
     ],
     "src/features/contacts/services/contact.service.ts": [
       "$transaction:1b9bf9c8a092726e"

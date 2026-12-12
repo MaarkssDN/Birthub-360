@@ -36,6 +36,8 @@ describe('B-08 — Gateway tool calling ponta a ponta com registry unificado', (
     vi.stubEnv('GROQ_API_KEY', undefined);
     vi.stubEnv('OPENAI_API_KEY', undefined);
     vi.stubEnv('OPENROUTER_API_KEY', undefined);
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', undefined);
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', undefined);
     vi.stubEnv('VLLM_API_URL', undefined);
     vi.stubEnv('OLLAMA_BASE_URL', undefined);
     vi.stubEnv('LITELLM_URL', 'http://litellm.test/v1/');

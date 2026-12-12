@@ -74,6 +74,8 @@ describe('getAiModel().invoke — IA indisponível', () => {
       'GROQ_API_KEY',
       'OPENAI_API_KEY',
       'OPENROUTER_API_KEY',
+      'CLOUDFLARE_API_TOKEN',
+      'CLOUDFLARE_ACCOUNT_ID',
       'VLLM_BASE_URL',
       'LITELLM_BASE_URL',
       'OLLAMA_BASE_URL',

@@ -343,6 +343,22 @@ describe('Turbo rotas novas', () => {
     expect(res.status).toBe(400);
     expect(interpretMock).not.toHaveBeenCalled();
   });
+  it('apollo/reconnect: SDR/CLOSER/VISUALIZADOR recebem 403; ADMIN/GESTOR conseguem', async () => {
+    checkApolloConnectionMock.mockResolvedValue({ connected: true });
+    for (const role of ['SDR', 'CLOSER', 'VISUALIZADOR']) {
+      const denied = await request(buildApp(role))
+        .post('/api/prospecting/apollo/reconnect')
+        .send({});
+      expect(denied.status).toBe(403);
+    }
+    expect(checkApolloConnectionMock).not.toHaveBeenCalled();
+    for (const role of ['ADMIN', 'GESTOR']) {
+      const res = await request(buildApp(role)).post('/api/prospecting/apollo/reconnect').send({});
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+    }
+    expect(checkApolloConnectionMock).toHaveBeenCalledTimes(2);
+  });
   it('teste conexões é somente administrativo, retorna estados sanitizados', async () => {
     healthMock.mockResolvedValue([
       { id: 'googlePlaces', configured: true, status: 'not_validated' },

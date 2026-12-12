@@ -502,6 +502,7 @@ leadsRouter.post(
         },
         tone,
         storedEvidence,
+        company,
       );
 
       const newsDossierJson = JSON.stringify(enrichedData.news_dossier);
@@ -628,6 +629,7 @@ leadsRouter.post(
         config,
         mainDm,
         storedEvidence,
+        company,
       );
 
       const channels = [

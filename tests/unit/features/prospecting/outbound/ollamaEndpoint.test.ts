@@ -6,6 +6,7 @@ import {
   enrichLeadWithPublicNewsAndScripts,
   generateCopiesWithEngine,
 } from '@/features/prospecting/outbound/server/ai.js';
+import { env } from '@/config/env.js';
 import { chatRouter } from '@/features/prospecting/outbound/server/routes/chat.routes.js';
 import { leadsRouter } from '@/features/prospecting/outbound/server/routes/leads.routes.js';
 import { buildOllamaEndpoint } from '@/features/prospecting/outbound/server/ollamaEndpoint.js';
@@ -70,6 +71,7 @@ describe('Outbound Ollama operator endpoint', () => {
     vi.stubEnv('OLLAMA_HOST', '');
   });
   afterEach(() => {
+    env.AI_PII_EXTERNAL_CONSENT_ORGANIZATIONS = undefined;
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
@@ -278,6 +280,10 @@ describe('Outbound Ollama operator endpoint', () => {
   });
 
   it('explicit Groq chat is unaffected by invalid Ollama configuration', async () => {
+    // Groq é provedor externo: exige o mapa company → organizationId e a base legal LGPD dessa
+    // organização (aiPiiConsent.service).
+    vi.stubEnv('OUTBOUND_COMPANY_ORGANIZATION_MAP', 'tenant-fixture=org-fixture');
+    env.AI_PII_EXTERNAL_CONSENT_ORGANIZATIONS = 'org-fixture';
     vi.stubEnv('OLLAMA_BASE_URL', 'configuração inválida de teste');
     routeDb.exec.mockResolvedValueOnce([{ values: [] }]).mockResolvedValueOnce([{ values: [] }]);
     fetchMock.mockResolvedValueOnce(

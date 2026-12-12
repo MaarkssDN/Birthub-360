@@ -142,6 +142,18 @@ jobs:
           --health-start-period 30s
           --health-retries 12
 
+      # Mailpit (Blueprint 45, Onda 0A): captura SMTP só para os specs E2E de
+      # verificação/reset. SMTP_* entra apenas no step "Run E2E Tests"
+      # (decisão do Marcelo: SMTP só no E2E), nunca no job inteiro.
+      # Mesma imagem pinada de tests/helpers/mailpitTestcontainer.ts.
+      mailpit:
+        image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+        env:
+          MP_MAX_MESSAGES: "500"
+        ports:
+          - 1025:1025
+          - 8025:8025
+
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://prospector_app:ci_app_test_pass@localhost:5434/prospectordb_test?schema=public
@@ -161,6 +173,16 @@ jobs:
       PLATFORM_OPERATOR_TOKEN: ci-test-operator-token-not-for-production
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      # Fallback do gateway quando o Groq estoura a cota diária do plano gratuito (HTTP 429).
+      # O gateway mapeia o alias interno para um id válido no OpenRouter (OPENROUTER_MODEL opcional).
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      # Variável de Actions opcional; vazia = padrão do gateway (openai/gpt-oss-120b / -20b).
+      OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+      # Reserva do OpenRouter: Cloudflare Workers AI (endpoint compatível com OpenAI da conta).
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Variável de Actions opcional; vazia = padrão do gateway (@cf/meta/llama-3.3-70b-instruct-fp8-fast).
+      CLOUDFLARE_AI_MODEL: ${{ vars.CLOUDFLARE_AI_MODEL }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -224,9 +246,10 @@ jobs:
             exit 1
           fi
 
+      # Bloqueante (missão CI todo verde, 2026-12-11): typecheck medido verde localmente
+      # na base d09b9885; continue-on-error removido.
       - name: Run Type Check
         run: npm run typecheck
-        continue-on-error: true
 
       - name: Verificar governança e parecer independente (Agente 09 — Silas)
         run: npm run verify:governance-reviews
@@ -281,7 +304,7 @@ jobs:
         run: bash scripts/db/bootstrap-app-role.sh localhost 5434 prospector prospectordb_test
 
       - name: Golden Dataset live regression gate
-        if: ${{ !cancelled() && (env.GROQ_API_KEY != '' || env.OPENAI_API_KEY != '') }}
+        if: ${{ !cancelled() && (env.GROQ_API_KEY != '' || env.OPENAI_API_KEY != '' || env.OPENROUTER_API_KEY != '' || (env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '')) }}
         continue-on-error: true
         env:
           GOLDEN_EVAL_USE_LLM_JUDGE: 'true'
@@ -338,7 +361,9 @@ jobs:
       - name: Verify integrations (provedores externos)
         run: npm run verify:integrations
 
-      # verify:ai gera conteúdo real via GROQ_API_KEY/OPENAI_API_KEY (env do job). Bloqueante:
+      # verify:ai gera conteúdo real via GROQ_API_KEY/OPENAI_API_KEY (env do job), com
+      # OPENROUTER_API_KEY como fallback quando o Groq devolve 429 (cota diária) e a Cloudflare
+      # Workers AI (CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID) como reserva do OpenRouter. Bloqueante:
       # sem motor configurado o script aborta — falha aqui é sinal real de regressão no Hub de IA.
       - name: Verify AI (Hub de IA — geração real)
         run: npm run verify:ai
@@ -388,6 +413,14 @@ jobs:
 
       - name: Run E2E Tests
         if: ${{ !cancelled() }}
+        # SMTP só neste step (decisão do Marcelo): o servidor E2E envia para o
+        # Mailpit; integração/unitários seguem com o mailer inerte/mockado.
+        env:
+          SMTP_HOST: localhost
+          SMTP_PORT: "1025"
+          SMTP_SECURE: "false"
+          SMTP_FROM: no-reply@example.test
+          MAILPIT_URL: http://127.0.0.1:8025
         run: npm run test:e2e
 
       - name: Upload Playwright report

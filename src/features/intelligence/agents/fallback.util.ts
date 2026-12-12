@@ -2,7 +2,7 @@ import type { BindToolsInput } from '@langchain/core/language_models/chat_models
 import { ChatOpenAI } from '@langchain/openai';
 
 function buildCandidates(modelName: string): ChatOpenAI[] {
-  return [
+  const candidates = [
     new ChatOpenAI({
       modelName,
       temperature: 0,
@@ -19,6 +19,26 @@ function buildCandidates(modelName: string): ChatOpenAI[] {
       timeout: 30_000,
     }),
   ];
+
+  // Provedor local (Ollama) por último, só quando explicitamente configurado via
+  // OLLAMA_BASE_URL — sem a env, comportamento idêntico ao anterior. Sem isso, os
+  // especialistas do enxame não alcançavam o gateway local e falhavam sem chave
+  // externa mesmo com modelo local no ar. Timeout maior: inferência em CPU é lenta.
+  const ollamaBaseUrl = process.env.OLLAMA_BASE_URL?.replace(/\/$/, '');
+  if (ollamaBaseUrl) {
+    candidates.push(
+      new ChatOpenAI({
+        modelName: process.env.OLLAMA_MODEL || 'local-llama3',
+        temperature: 0,
+        apiKey: 'ollama-local',
+        maxRetries: 1,
+        timeout: 180_000,
+        configuration: { baseURL: `${ollamaBaseUrl}/v1` },
+      }),
+    );
+  }
+
+  return candidates;
 }
 
 /**
@@ -37,7 +57,7 @@ export function buildModelWithFallback(modelName: string, tools?: BindToolsInput
   // runWithTools() em base.agent.ts) já converte esta exceção num `{ error: message }` honesto.
   if (available.length === 0) {
     throw new Error(
-      'Nenhum provedor de IA configurado (GROQ_API_KEY e OPENAI_API_KEY ausentes) — não é possível executar o agente.',
+      'Nenhum provedor de IA configurado (GROQ_API_KEY, OPENAI_API_KEY e OLLAMA_BASE_URL ausentes) — não é possível executar o agente.',
     );
   }
 

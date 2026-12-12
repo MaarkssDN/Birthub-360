@@ -37,7 +37,11 @@ vi.mock('@/lib/http', async (importOriginal) => ({
   fetchWithTimeout: (...args: unknown[]) => fetchWithTimeoutMock(...args),
 }));
 
-import { connectOmie, upsertOmieCustomer } from '@/features/integrations/omie/omie.service';
+import {
+  connectOmie,
+  testOmieConnection,
+  upsertOmieCustomer,
+} from '@/features/integrations/omie/omie.service';
 
 const ORG_ID = 'org-omie-test';
 
@@ -87,7 +91,7 @@ describe('upsertOmieCustomer — honestidade sobre cadastro real (nunca finge su
     );
 
     await expect(
-      upsertOmieCustomer(ORG_ID, conn.id, { name: 'Industria Alfa LTDA', cnpjOrCpf: '12345678000199' }),
+      upsertOmieCustomer(ORG_ID, conn.id, { name: 'Industria Alfa LTDA', cnpjOrCpf: '12345678000195' }),
     ).rejects.toThrow(/CNPJ já cadastrado/);
   });
 
@@ -101,7 +105,7 @@ describe('upsertOmieCustomer — honestidade sobre cadastro real (nunca finge su
 
     const customer = await upsertOmieCustomer(ORG_ID, conn.id, {
       name: 'Industria Alfa LTDA',
-      cnpjOrCpf: '12345678000199',
+      cnpjOrCpf: '12345678000195',
       phone: '11987654321',
     });
 
@@ -140,7 +144,7 @@ describe('callOmieRpc — INTEGRATION-002: retry/backoff em falha transiente', (
 
       const promise = upsertOmieCustomer(ORG_ID, conn.id, {
         name: 'Industria Beta LTDA',
-        cnpjOrCpf: '98765432000111',
+        cnpjOrCpf: '98765432000198',
       });
       await vi.runAllTimersAsync();
       const customer = await promise;
@@ -163,7 +167,7 @@ describe('callOmieRpc — INTEGRATION-002: retry/backoff em falha transiente', (
 
       const promise = upsertOmieCustomer(ORG_ID, conn.id, {
         name: 'Industria Gama LTDA',
-        cnpjOrCpf: '11222333000144',
+        cnpjOrCpf: '11222333000181',
       });
       // Handler vazio só pra evitar o unhandledRejection do Node entre o runAllTimersAsync
       // resolver a rejeição e o expect().rejects abaixo de fato anexar seu handler.
@@ -185,8 +189,150 @@ describe('callOmieRpc — INTEGRATION-002: retry/backoff em falha transiente', (
     fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(400, {}));
 
     await expect(
-      upsertOmieCustomer(ORG_ID, conn.id, { name: 'Industria Delta LTDA', cnpjOrCpf: '55666777000188' }),
+      upsertOmieCustomer(ORG_ID, conn.id, { name: 'Industria Delta LTDA', cnpjOrCpf: '55666777000181' }),
     ).rejects.toThrow();
     expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('E2–E4 — faultcode isolado, sucesso confirmado e documento válido', () => {
+  async function connected() {
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(200, { clientes_encontrados: [] }));
+    const conn = await connectOmie(ORG_ID, { appKey: 'valid-key', appSecret: 'valid-secret' });
+    fetchWithTimeoutMock.mockClear();
+    return conn;
+  }
+
+  it('T1 (E2): connectOmie recusa e não persiste com faultcode sem faultstring', async () => {
+    fetchWithTimeoutMock.mockResolvedValue(jsonResponse(200, { faultcode: '99' }));
+
+    await expect(
+      connectOmie(ORG_ID, { appKey: 'wrong-key', appSecret: 'wrong-secret' }),
+    ).rejects.toThrow(/faultcode 99/);
+    expect(omieStore).toHaveLength(0);
+  });
+
+  it('T2 (E2): testOmieConnection reporta falha com faultcode sem faultstring', async () => {
+    const conn = await connected();
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(200, { faultcode: '99' }));
+
+    const result = await testOmieConnection(ORG_ID, conn.id);
+
+    expect(result.success).toBe(false);
+    expect(result.message).toMatch(/faultcode 99/);
+  });
+
+  it('T3 (E2): upsertOmieCustomer propaga faultcode sem faultstring como erro', async () => {
+    const conn = await connected();
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(200, { faultcode: '20' }));
+
+    await expect(
+      upsertOmieCustomer(ORG_ID, conn.id, {
+        name: 'Industria Alfa LTDA',
+        cnpjOrCpf: '12345678000195',
+      }),
+    ).rejects.toThrow(/faultcode 20/);
+  });
+
+  it('T4 (E3): sucesso sem codigo_cliente_omie não vira cadastro confirmado', async () => {
+    const conn = await connected();
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(200, { status: 'OK' }));
+
+    await expect(
+      upsertOmieCustomer(ORG_ID, conn.id, {
+        name: 'Industria Alfa LTDA',
+        cnpjOrCpf: '12345678000195',
+      }),
+    ).rejects.toThrow(/não confirmou o cadastro/);
+  });
+
+  it('T5 (E3): codigo_cliente_omie inválido (0) não vira cadastro confirmado', async () => {
+    const conn = await connected();
+    fetchWithTimeoutMock.mockResolvedValueOnce(
+      jsonResponse(200, { codigo_cliente_omie: 0, status: 'OK' }),
+    );
+
+    await expect(
+      upsertOmieCustomer(ORG_ID, conn.id, {
+        name: 'Industria Alfa LTDA',
+        cnpjOrCpf: '12345678000195',
+      }),
+    ).rejects.toThrow(/não confirmou o cadastro/);
+  });
+
+  it('T6 (E3): sucesso confirmado não fabrica createdAt e normaliza o documento', async () => {
+    const conn = await connected();
+    fetchWithTimeoutMock.mockResolvedValueOnce(
+      jsonResponse(200, { codigo_cliente_omie: 89012, status: 'OK' }),
+    );
+
+    const customer = await upsertOmieCustomer(ORG_ID, conn.id, {
+      name: 'Industria Alfa LTDA',
+      cnpjOrCpf: '12.345.678/0001-95',
+    });
+
+    expect(customer.id).toBe('89012');
+    expect(customer.cnpjOrCpf).toBe('12345678000195');
+    expect(customer).not.toHaveProperty('createdAt');
+  });
+
+  it('T7 (E4): CNPJ com dígito verificador errado é recusado antes da rede', async () => {
+    const conn = await connected();
+
+    await expect(
+      upsertOmieCustomer(ORG_ID, conn.id, {
+        name: 'Industria Alfa LTDA',
+        cnpjOrCpf: '12345678000199',
+      }),
+    ).rejects.toThrow(/CNPJ\/CPF inválido/);
+    expect(fetchWithTimeoutMock).not.toHaveBeenCalled();
+  });
+
+  it('T8 (E4): CPF inválido e documento de 12 dígitos são recusados antes da rede', async () => {
+    const conn = await connected();
+
+    await expect(
+      upsertOmieCustomer(ORG_ID, conn.id, { name: 'Pessoa Sintética', cnpjOrCpf: '12345678900' }),
+    ).rejects.toThrow(/CNPJ\/CPF inválido/);
+    await expect(
+      upsertOmieCustomer(ORG_ID, conn.id, { name: 'Pessoa Sintética', cnpjOrCpf: '123456789012' }),
+    ).rejects.toThrow(/CNPJ\/CPF inválido/);
+    expect(fetchWithTimeoutMock).not.toHaveBeenCalled();
+  });
+
+  it('T9 (E4): CPF sintético válido cadastra e envia só dígitos', async () => {
+    const conn = await connected();
+    fetchWithTimeoutMock.mockResolvedValueOnce(
+      jsonResponse(200, { codigo_cliente_omie: 77001, status: 'OK' }),
+    );
+
+    const customer = await upsertOmieCustomer(ORG_ID, conn.id, {
+      name: 'Pessoa Sintética',
+      cnpjOrCpf: '123.456.789-09',
+    });
+
+    expect(customer.id).toBe('77001');
+    const sentBody = JSON.parse(
+      (fetchWithTimeoutMock.mock.calls[0][1] as { body: string }).body,
+    );
+    expect(sentBody.param[0].cnpj_cpf).toBe('12345678909');
+  });
+
+  it('T10 (E4): CNPJ válido formatado é aceito e enviado só com dígitos', async () => {
+    const conn = await connected();
+    fetchWithTimeoutMock.mockResolvedValueOnce(
+      jsonResponse(200, { codigo_cliente_omie: 77002, status: 'OK' }),
+    );
+
+    const customer = await upsertOmieCustomer(ORG_ID, conn.id, {
+      name: 'Industria Sintética LTDA',
+      cnpjOrCpf: '20.540.912/0001-63',
+    });
+
+    expect(customer.cnpjOrCpf).toBe('20540912000163');
+    const sentBody = JSON.parse(
+      (fetchWithTimeoutMock.mock.calls[0][1] as { body: string }).body,
+    );
+    expect(sentBody.param[0].cnpj_cpf).toBe('20540912000163');
   });
 });

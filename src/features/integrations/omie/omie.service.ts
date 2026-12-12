@@ -1,5 +1,6 @@
-import { DisallowedHostError, fetchWithTimeout, HttpTimeoutError } from '../../../lib/http.js';
 import { circuitGuard } from '../../../lib/circuitGuard.js';
+import { isValidCnpj } from '../../../lib/cnpj.js';
+import { DisallowedHostError, fetchWithTimeout, HttpTimeoutError } from '../../../lib/http.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import {
@@ -48,8 +49,50 @@ function toSummary(conn: {
 
 interface OmieResponse {
   faultstring?: string;
-  faultcode?: string;
+  faultcode?: string | number;
   [key: string]: unknown;
+}
+
+interface OmieFault {
+  faultstring: string | null;
+  faultcode: string | null;
+}
+
+/**
+ * E2: presença de `faultstring` OU `faultcode` não vazios é erro de negócio/credencial.
+ * Antes só `faultstring` decidia — um `faultcode` isolado era tratado como sucesso.
+ * Sem exceção inventada para código "de sucesso": se o contrato real mostrar um, a regra
+ * muda com evidência registrada.
+ */
+function omieFault(res: OmieResponse): OmieFault | null {
+  const faultstring =
+    typeof res.faultstring === 'string' && res.faultstring.trim() ? res.faultstring.trim() : null;
+  const rawCode = res.faultcode;
+  const faultcode =
+    (typeof rawCode === 'string' && rawCode.trim()) || typeof rawCode === 'number'
+      ? String(rawCode).trim()
+      : null;
+  return faultstring || faultcode ? { faultstring, faultcode } : null;
+}
+
+function faultMessage(fault: OmieFault): string {
+  return fault.faultstring ?? `Omie retornou faultcode ${fault.faultcode} sem faultstring.`;
+}
+
+/**
+ * E4: validação de dígito verificador de CPF (algoritmo oficial). Não há validador
+ * canônico de CPF em src/lib/src/shared (CNPJ reusa `isValidCnpj`); promover esta
+ * função para `src/lib/cpf.ts` é decisão do dono de lib via Agente 00 — dívida registrada.
+ */
+function isValidCpfDigits(digits: string): boolean {
+  if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) return false;
+  const checkDigit = (length: number): number => {
+    let sum = 0;
+    for (let i = 0; i < length; i++) sum += Number(digits[i]) * (length + 1 - i);
+    const rest = sum % 11;
+    return rest < 2 ? 0 : 11 - rest;
+  };
+  return checkDigit(9) === Number(digits[9]) && checkDigit(10) === Number(digits[10]);
 }
 
 /**
@@ -163,8 +206,9 @@ export async function connectOmie(
     registros_por_pagina: 1,
     apenas_importado_api: 'N',
   });
-  if (check.faultstring) {
-    throw new AppError(`Credenciais do Omie inválidas: ${check.faultstring}`, 401);
+  const connectFault = omieFault(check);
+  if (connectFault) {
+    throw new AppError(`Credenciais do Omie inválidas: ${faultMessage(connectFault)}`, 401);
   }
 
   const connection = await prisma.omieConnection.create({
@@ -209,13 +253,14 @@ export async function testOmieConnection(
       'ListarClientes',
       { pagina: 1, registros_por_pagina: 1, apenas_importado_api: 'N' },
     );
-    const ok = !check.faultstring;
+    const testFault = omieFault(check);
+    const ok = !testFault;
     logger.info({ organizationId, connectionId, ok }, '[omie] Teste de comunicação realizado');
     return {
       success: ok,
       message: ok
         ? 'Credenciais do Omie válidas e API respondendo normalmente.'
-        : `Omie respondeu com erro: ${check.faultstring}`,
+        : `Omie respondeu com erro: ${faultMessage(testFault)}`,
     };
   } catch (err: any) {
     logger.warn({ err, organizationId, connectionId }, '[omie] Falha ao testar comunicação');
@@ -238,12 +283,17 @@ export interface OmieCustomerInput {
 export interface OmieCustomerResult {
   id: string;
   externalId: string;
+  /** Eco da entrada (o Omie não devolve o nome nesta chamada) — não é confirmação do provedor. */
   name: string;
+  /** Documento normalizado (só dígitos), como enviado ao Omie. */
   cnpjOrCpf: string;
-  createdAt: string;
 }
 
-/** Cria/atualiza um cliente real no Omie via IncluirCliente. */
+/**
+ * Cria um cliente real no Omie via IncluirCliente. Apesar do nome histórico, NÃO é upsert:
+ * não consulta nem altera cliente existente — documento duplicado retorna o erro real do
+ * Omie. Sucesso só com `codigo_cliente_omie` válido na resposta (E3).
+ */
 export async function upsertOmieCustomer(
   organizationId: string,
   connectionId: string,
@@ -258,13 +308,29 @@ export async function upsertOmieCustomer(
     throw new AppError('Nome e CNPJ/CPF são obrigatórios para cadastrar um cliente no Omie.', 400);
   }
 
+  // E4: documento inválido é recusado antes de qualquer chamada de rede, sem ecoar o
+  // documento (PII) no erro/log.
+  const documentDigits = input.cnpjOrCpf.replace(/\D/g, '');
+  const documentOk =
+    documentDigits.length === 14
+      ? isValidCnpj(documentDigits)
+      : documentDigits.length === 11
+        ? isValidCpfDigits(documentDigits)
+        : false;
+  if (!documentOk) {
+    throw new AppError(
+      'CNPJ/CPF inválido: informe um documento válido (11 dígitos para CPF, 14 para CNPJ, com dígitos verificadores).',
+      400,
+    );
+  }
+
   const digits = input.phone?.replace(/\D/g, '') ?? '';
   const hasDdd = digits.length === 10 || digits.length === 11;
 
   const param: Record<string, unknown> = {
     razao_social: input.name,
     nome_fantasia: input.name,
-    cnpj_cpf: input.cnpjOrCpf.replace(/\D/g, ''),
+    cnpj_cpf: documentDigits,
   };
   if (input.email) param.email = input.email;
   if (digits) {
@@ -280,25 +346,51 @@ export async function upsertOmieCustomer(
     param,
   );
 
-  if (result.faultstring) {
+  const customerFault = omieFault(result);
+  if (customerFault) {
     logger.warn(
-      { organizationId, connectionId, faultstring: result.faultstring },
+      {
+        organizationId,
+        connectionId,
+        faultstring: customerFault.faultstring,
+        faultcode: customerFault.faultcode,
+      },
       '[omie] Falha ao cadastrar cliente',
     );
-    throw new AppError(`Falha ao cadastrar cliente no Omie: ${result.faultstring}`, 502);
+    throw new AppError(`Falha ao cadastrar cliente no Omie: ${faultMessage(customerFault)}`, 502);
   }
 
-  const customerId = result.codigo_cliente_omie;
+  // E3: sem código do cliente na resposta não há confirmação — nunca fabricar sucesso
+  // (antes: id "undefined" e createdAt local com status 201).
+  const rawCustomerId = result.codigo_cliente_omie;
+  const customerId =
+    typeof rawCustomerId === 'number' && Number.isFinite(rawCustomerId) && rawCustomerId > 0
+      ? String(rawCustomerId)
+      : typeof rawCustomerId === 'string' &&
+          /^\d+$/.test(rawCustomerId.trim()) &&
+          Number(rawCustomerId) > 0
+        ? rawCustomerId.trim()
+        : null;
+  if (!customerId) {
+    logger.warn(
+      { organizationId, connectionId },
+      '[omie] IncluirCliente sem codigo_cliente_omie na resposta',
+    );
+    throw new AppError(
+      'Omie não confirmou o cadastro do cliente (resposta sem código do cliente).',
+      502,
+    );
+  }
+
   logger.info(
     { organizationId, connectionId, customerId },
     '[omie] Cliente cadastrado com sucesso',
   );
 
   return {
-    id: String(customerId),
-    externalId: String(customerId),
+    id: customerId,
+    externalId: customerId,
     name: input.name,
-    cnpjOrCpf: input.cnpjOrCpf,
-    createdAt: new Date().toISOString(),
+    cnpjOrCpf: documentDigits,
   };
 }

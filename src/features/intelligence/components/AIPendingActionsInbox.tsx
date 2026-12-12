@@ -115,6 +115,40 @@ export function presentationFor(action: AIPendingActionItem): ActionPresentation
       category: 'other',
     };
   }
+  // DEM-20261211-011: escritas do enxame que passaram a exigir aprovação humana.
+  if (act === 'update_lead_qualification') {
+    return {
+      title: 'Qualificação do Lead (score e status)',
+      approveLabel: 'Aplicar Qualificação',
+      approveTitle: 'Grava a nota, o resumo e o novo status do lead no CRM.',
+      icon: <UserCheck className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />,
+      category: 'other',
+    };
+  }
+  if (act === 'save_prompt') {
+    return {
+      title: 'Prompt para a Biblioteca da Organização',
+      approveLabel: 'Salvar Prompt',
+      approveTitle: 'Salva o texto como Prompt aprovado, reutilizável por qualquer agente.',
+      icon: (
+        <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" aria-hidden="true" />
+      ),
+      category: 'other',
+    };
+  }
+  if (act === 'universal_tasks_and_notes') {
+    const isNote = action.payload?.action === 'create_note';
+    return {
+      title: isNote ? 'Anotação no CRM / Notion' : 'Tarefa no CRM / Plataformas Externas',
+      approveLabel: isNote ? 'Criar Anotação' : 'Criar Tarefa',
+      approveTitle:
+        'Grava no CRM e, se pedido, sincroniza com a plataforma externa conectada (Trello, Monday, Bitrix, Notion).',
+      icon: (
+        <CalendarClock className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+      ),
+      category: 'task',
+    };
+  }
   if (act === 'start_cadence') {
     return {
       title: 'Cadência Multicanal Autônoma',
