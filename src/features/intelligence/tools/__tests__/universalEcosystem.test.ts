@@ -88,7 +88,7 @@ describe('Universal Ecosystem & Capability Tool Registry', () => {
     const opsTools = getToolsForSwarmRole('ops');
     expect(opsTools.map((t) => t.name)).toEqual(
       expect.arrayContaining([
-        'pipedrive_sync',
+        'multi_crm_sync',
         'universal_tasks_and_notes',
         'universal_office_suite',
         'universal_notifications_dispatcher',
