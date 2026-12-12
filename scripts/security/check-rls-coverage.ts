@@ -14,6 +14,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { analyzeRlsState, tenantTableViolations } from './rls-policy-analysis.js';
 
 const ROOT = process.cwd();
 const SCHEMA_PATH = join(ROOT, 'prisma', 'schema.prisma');
@@ -84,6 +85,9 @@ function main(): void {
   for (const t of [...enabled]) enabled.delete(t), enabled.add(resolve(t));
 
   const failures: string[] = [];
+  // DEM-20261211-014: além da presença de ENABLE + CREATE POLICY, valida o CONTEÚDO do estado final
+  // (FORCE vigente; nenhuma policy com USING/WITH CHECK (true) em tabela tenant-bearing).
+  const finalState = analyzeRlsState(sql);
   let checked = 0;
   for (const model of models) {
     if (!model.hasOrgId || ALLOWLIST.has(model.table)) continue;
@@ -92,6 +96,10 @@ function main(): void {
       failures.push(`${model.name} (tabela "${model.table}"): sem ENABLE ROW LEVEL SECURITY`);
     } else if (!policies.has(model.table)) {
       failures.push(`${model.name} (tabela "${model.table}"): RLS habilitado mas sem CREATE POLICY`);
+    } else {
+      for (const violation of tenantTableViolations(finalState.get(resolve(model.table)))) {
+        failures.push(`${model.name} (tabela "${model.table}"): ${violation}`);
+      }
     }
   }
 

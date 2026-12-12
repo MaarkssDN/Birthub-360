@@ -23,6 +23,7 @@ import { resolveFallbackTimeoutMs } from './http-client.js';
 import { resolveModelName } from './model-routing.js';
 import { toChatCompletionMessages } from './parsing.js';
 import { estimateCostUsd } from './pricing.js';
+import { cloudflareProvider } from './providers/cloudflare.provider.js';
 import { groqProvider } from './providers/groq.provider.js';
 import { litellmProvider } from './providers/litellm.provider.js';
 import { openaiProvider } from './providers/openai.provider.js';
@@ -41,13 +42,15 @@ import type {
 } from './types.js';
 
 // Ordem de fallback: vLLM primeiro (se hospedado no cluster), Groq (rápido, open source),
-// OpenAI como terceira opção, LiteLLM/Ollama por último (ver comentário em
-// providers/litellm.provider.ts sobre por que ele nunca deve ser a primeira tentativa).
+// OpenAI como terceira opção, OpenRouter e Cloudflare Workers AI como reservas externas,
+// LiteLLM/Ollama por último (ver comentário em providers/litellm.provider.ts sobre por que ele
+// nunca deve ser a primeira tentativa).
 const PROVIDER_CHAIN: readonly ProviderAdapter[] = [
   vllmProvider,
   groqProvider,
   openaiProvider,
   openrouterProvider,
+  cloudflareProvider,
   litellmProvider,
 ];
 
@@ -60,6 +63,7 @@ function buildExhaustedProvidersError(errorsByProvider: Map<string, unknown>): A
     groq: 'Groq',
     openai: 'OpenAI',
     openrouter: 'OpenRouter',
+    cloudflare: 'Cloudflare Workers AI',
     litellm: 'Ollama/LiteLLM',
   };
   const configured = PROVIDER_CHAIN.filter((provider) => provider.isConfigured())
@@ -79,9 +83,12 @@ function buildExhaustedProvidersError(errorsByProvider: Map<string, unknown>): A
   const openrouterMessage = sanitizeProviderMessage(
     describeError(errorsByProvider.get('openrouter')),
   );
+  const cloudflareMessage = sanitizeProviderMessage(
+    describeError(errorsByProvider.get('cloudflare')),
+  );
   const litellmMessage = sanitizeProviderMessage(describeError(errorsByProvider.get('litellm')));
   return new AppError(
-    `Os motores de IA estão indisponíveis (${configured}). vLLM: ${vllmMessage}. Groq: ${groqMessage}. OpenAI: ${openaiMessage}. OpenRouter: ${openrouterMessage}. LiteLLM: ${litellmMessage}`,
+    `Os motores de IA estão indisponíveis (${configured}). vLLM: ${vllmMessage}. Groq: ${groqMessage}. OpenAI: ${openaiMessage}. OpenRouter: ${openrouterMessage}. Cloudflare Workers AI: ${cloudflareMessage}. LiteLLM: ${litellmMessage}`,
     503,
   );
 }

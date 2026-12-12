@@ -1,7 +1,9 @@
 import bcrypt from 'bcrypt';
 import { prisma } from './src/lib/prisma.js';
+import { assertProductionGuard } from './scripts/lib/prodGuard.js';
 
 async function createAdminUser() {
+  assertProductionGuard('create_admin_user');
   const initialPassword = process.env.ADMIN_INITIAL_PASSWORD;
   if (!initialPassword) {
     throw new Error('Defina ADMIN_INITIAL_PASSWORD no ambiente antes de executar este script.');

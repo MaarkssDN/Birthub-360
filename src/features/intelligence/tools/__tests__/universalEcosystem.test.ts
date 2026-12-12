@@ -25,6 +25,9 @@ vi.mock('../../../../lib/prisma.js', () => ({
     prompt: {
       create: vi.fn().mockResolvedValue({ id: 'prompt-1' }),
     },
+    aIPendingAction: {
+      create: vi.fn().mockResolvedValue({ id: 'pending-1' }),
+    },
     lead: {
       findFirst: vi.fn().mockResolvedValue({
         id: 'lead-1',
@@ -85,7 +88,7 @@ describe('Universal Ecosystem & Capability Tool Registry', () => {
     const opsTools = getToolsForSwarmRole('ops');
     expect(opsTools.map((t) => t.name)).toEqual(
       expect.arrayContaining([
-        'pipedrive_sync',
+        'multi_crm_sync',
         'universal_tasks_and_notes',
         'universal_office_suite',
         'universal_notifications_dispatcher',
@@ -129,7 +132,7 @@ describe('Universal Ecosystem & Capability Tool Registry', () => {
     expect(parsed.deliveries.smartwatch_wrist.glanceText).toContain('CFO TransLog');
   });
 
-  it('generates commercial scripts and saves reusable Prompts in script_and_prompt_factory', async () => {
+  it('generates commercial scripts and proposes saving reusable Prompts (DEM-011: pending approval)', async () => {
     const raw = await runWithContext({ organizationId: 'org-1', userId: 'user-1' }, () =>
       scriptAndPromptTool.invoke({
         artifactType: 'cold_call_script',
@@ -142,7 +145,11 @@ describe('Universal Ecosystem & Capability Tool Registry', () => {
 
     const parsed = JSON.parse(String(raw));
     expect(parsed.success).toBe(true);
-    expect(parsed.savedPromptId).toBe('prompt-1');
+    expect(parsed.savedPromptId).toBeNull();
+    expect(parsed.promptLibrary).toEqual({
+      status: 'pending_human_approval',
+      pendingActionId: 'pending-1',
+    });
     expect(parsed.content).toBeTruthy();
   });
 });

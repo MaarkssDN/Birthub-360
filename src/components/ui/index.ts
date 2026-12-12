@@ -6,6 +6,7 @@ export * from './Button.js';
 export * from './ButtonGroup.js';
 export * from './Card.js';
 export * from './CommandPalette.js';
+export * from './DataTable.js';
 export * from './CtaBanner.js';
 export * from './CyberInput.js';
 export * from './Dialog.js';

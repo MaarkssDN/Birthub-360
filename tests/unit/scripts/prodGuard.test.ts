@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { assertProductionGuard } from '../../../scripts/lib/prodGuard.js';
+
+describe('assertProductionGuard (B-06)', () => {
+  it('recusa NODE_ENV=production sem opt-in', () => {
+    expect(() => assertProductionGuard('clean-leads', { NODE_ENV: 'production' })).toThrow(/NODE_ENV=production/);
+  });
+
+  it('recusa host gerenciado/produtivo mesmo fora de NODE_ENV=production', () => {
+    expect(() =>
+      assertProductionGuard('seed', {
+        NODE_ENV: 'development',
+        DATABASE_URL: 'postgres://u:p@db.abc.supabase.co:5432/postgres',
+      }),
+    ).toThrow(/host produtivo/);
+  });
+
+  it('não vaza credenciais da URL na mensagem de erro', () => {
+    try {
+      assertProductionGuard('seed', { DATABASE_URL: 'postgres://user:segredo@x.rds.amazonaws.com/db' });
+      throw new Error('deveria ter lançado');
+    } catch (e) {
+      expect((e as Error).message).not.toContain('segredo');
+    }
+  });
+
+  it('aceita apenas o opt-in específico do script', () => {
+    const env = { NODE_ENV: 'production' };
+    expect(() => assertProductionGuard('clean-leads', { ...env, ALLOW_PROD_SEED: 'clean-leads' })).not.toThrow();
+    expect(() => assertProductionGuard('clean-leads', { ...env, ALLOW_PROD_SEED: 'seed' })).toThrow();
+    expect(() => assertProductionGuard('clean-leads', { ...env, ALLOW_PROD_SEED: '1' })).toThrow();
+    expect(() => assertProductionGuard('clean-leads', { ...env, ALLOW_PROD_SEED: 'true' })).toThrow();
+  });
+
+  it('permite execução em dev/test com banco local', () => {
+    expect(() =>
+      assertProductionGuard('seed', { NODE_ENV: 'development', DATABASE_URL: 'postgres://u:p@localhost:5432/dev' }),
+    ).not.toThrow();
+    expect(() => assertProductionGuard('seed', { NODE_ENV: 'test' })).not.toThrow();
+    expect(() => assertProductionGuard('seed', {})).not.toThrow();
+  });
+});

@@ -1,0 +1,12 @@
+# Exclusões explícitas nomeadas (PR-C, decisão do Marcelo 2026-12-11).
+# Fora do escopo só registrado aqui, nunca silencioso. Revisão: 99 Vito + 13 Nilo.
+# Nota (revisão Nilo): este arquivo afeta TODAS as invocações Semgrep do workflow,
+# inclusive os rulesets p/* — aceitável aqui porque o gitleaks cobre segredo no repo.
+# Servidor de carga de voz (ferramenta de teste, não produto): aceita organizationId
+# do payload por desenho do harness de carga. Dono: 60 Aurora.
+scripts/test/ai-voice-load-server.ts
+# Runner k6 do mesmo harness de carga: fetch http p/ loopback local por desenho
+# (achado p/* react-insecure-request no CI do PR #785). Sem esta linha, o
+# .semgrepignore proprio substitui os ignores padrao da ferramenta e scripts/test/
+# volta ao escopo dos rulesets p/*.
+scripts/test/run-k6-ai-voice-stress.mjs

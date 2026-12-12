@@ -27,6 +27,8 @@ interface PendingActionPayload {
   role?: string;
   date?: string;
   observations?: string;
+  /** `universal_tasks_and_notes` (DEM-20261211-011): create_task | create_note. */
+  action?: string;
 }
 
 interface PendingAction {
@@ -75,6 +77,33 @@ function presentationFor(action: PendingAction): ActionPresentation {
       title: 'Atividade sugerida',
       approveLabel: 'Criar atividade',
       approveTitle: 'Cria a atividade vinculada ao lead no CRM.',
+      icon: <CalendarClock className="w-4 h-4 mr-2" />,
+    };
+  }
+  // DEM-20261211-011: escritas do enxame que passaram a exigir aprovação humana.
+  if (action.action === 'update_lead_qualification') {
+    return {
+      title: 'Qualificação do lead (score e status)',
+      approveLabel: 'Aplicar qualificação',
+      approveTitle: 'Grava a nota, o resumo e o novo status do lead no CRM.',
+      icon: <ShieldCheck className="w-4 h-4 mr-2" />,
+    };
+  }
+  if (action.action === 'save_prompt') {
+    return {
+      title: 'Prompt para a biblioteca',
+      approveLabel: 'Salvar prompt',
+      approveTitle: 'Salva o texto como Prompt aprovado, reutilizável por qualquer agente.',
+      icon: <Sparkles className="w-4 h-4 mr-2" />,
+    };
+  }
+  if (action.action === 'universal_tasks_and_notes') {
+    const isNote = action.payload.action === 'create_note';
+    return {
+      title: isNote ? 'Anotação sugerida' : 'Tarefa sugerida',
+      approveLabel: isNote ? 'Criar anotação' : 'Criar tarefa',
+      approveTitle:
+        'Grava no CRM e, se pedido, sincroniza com a plataforma externa conectada (Trello, Monday, Bitrix, Notion).',
       icon: <CalendarClock className="w-4 h-4 mr-2" />,
     };
   }

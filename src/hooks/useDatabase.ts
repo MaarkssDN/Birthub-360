@@ -114,10 +114,20 @@ export function useContacts(params?: {
   search?: string;
   companyId?: string;
   status?: string;
+  sort?: string;
+  dir?: 'asc' | 'desc';
 }) {
   const { data, loading, error, refetch } = useFetch(
     () => contactsDB.list(params),
-    [params?.page, params?.limit, params?.search, params?.companyId, params?.status],
+    [
+      params?.page,
+      params?.limit,
+      params?.search,
+      params?.companyId,
+      params?.status,
+      params?.sort,
+      params?.dir,
+    ],
   );
 
   const createContact = useCallback(
