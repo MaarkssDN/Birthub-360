@@ -47,7 +47,6 @@ const summaryFixture = {
   costThisMonth: 0.5,
   byModel: [],
   daily: [],
-  unattributedCalls: 0,
   isEmpty: false,
 };
 

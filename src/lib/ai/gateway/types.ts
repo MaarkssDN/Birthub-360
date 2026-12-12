@@ -98,6 +98,12 @@ export interface AiUsageLogInput {
   userId?: string | null;
   providerUsed?: string;
   costInUsd?: number;
+  /** Resultado da chamada (item 17). Ausente = 'success' (contrato dos chamadores atuais,
+   *  que só registram após concluir). Falhas devem passar 'error' + errorCode categorizado. */
+  status?: 'success' | 'error';
+  /** Categoria sanitizada do erro (ex.: 'provider_error', 'guardrail_pii'). Nunca mensagem
+   *  livre, prompt ou PII — o writer rejeita qualquer valor fora do padrão seguro. */
+  errorCode?: string;
 }
 
 /** Nome lógico de cada adapter de provedor — usado como chave do circuit breaker, rótulo de

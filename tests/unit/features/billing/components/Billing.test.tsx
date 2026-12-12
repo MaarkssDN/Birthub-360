@@ -37,7 +37,6 @@ const usageCheio = {
     { day: '2026-07-01', tokens: 1000, cost: 0.1, calls: 3 },
     { day: '2026-07-02', tokens: 2000, cost: 0.2, calls: 5 },
   ],
-  unattributedCalls: 0,
   isEmpty: false,
 };
 

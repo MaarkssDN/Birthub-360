@@ -1,12 +1,12 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma.js';
 
-export function findSetting(organizationId: string | null, userId: string | null, key: string) {
+export function findSetting(organizationId: string, userId: string | null, key: string) {
   return prisma.setting.findFirst({ where: { organizationId, userId, key } });
 }
 
 export async function upsertSetting(
-  organizationId: string | null,
+  organizationId: string,
   userId: string | null,
   key: string,
   value: unknown,
@@ -27,7 +27,7 @@ export async function upsertSetting(
         userId,
         key,
         value: value as Prisma.InputJsonValue,
-        isGlobal: !organizationId && !userId,
+        isGlobal: false, // item 16/R12: Setting sempre tem organização; global sem tenant não existe mais
       },
     });
   } catch (error: any) {
@@ -47,6 +47,6 @@ export async function upsertSetting(
   }
 }
 
-export function deleteSetting(organizationId: string | null, userId: string | null, key: string) {
+export function deleteSetting(organizationId: string, userId: string | null, key: string) {
   return prisma.setting.deleteMany({ where: { organizationId, userId, key } });
 }

@@ -226,7 +226,6 @@ router.post('/webhooks/bland/:token', validateBlandCallbackToken, async (req, re
     completed: forwardPayload.completed,
     callLength: forwardPayload.call_length || null,
     leadId: asString(variables.lead_id) || null,
-    organizationId: process.env.BIRTHHUB360_TENANT_ID?.trim() || null,
   }).catch((error) => {
     logger.error('Failed to persist Birth Hub 360/Bland AI call result', {
       callId,

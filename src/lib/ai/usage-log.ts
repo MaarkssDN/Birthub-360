@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { requestContext } from '../async-context.js';
 import { logger } from '../logger.js';
 import { prisma } from '../prisma.js';
@@ -8,15 +7,20 @@ import type { AiUsageLogInput } from './gateway/types.js';
 /**
  * Persiste consumo de IA respeitando RLS.
  *
- * Chamadas com tenant usam o fluxo normal. Telemetria interna sem tenant usa INSERT parametrizado
- * sem RETURNING. A policy do banco só aceita esse caso quando a conexão é o papel backend
- * `prospector_app` e não existe app.current_tenant_id ativo.
- *
- * Não usamos app.bypass_rls nem GUC temporário: além de reduzir superfície de privilégio, isso
- * evita depender da afinidade de conexão de transações interativas do Prisma/adapter-pg.
+ * Item 16/R12: AILog.organizationId é NOT NULL — telemetria sem tenant não grava
+ * linha órfã (custo fica só no log). Item 17: status/errorCode registram o
+ * resultado da chamada (sucesso/erro) sem mensagem livre nem PII.
  */
+/** errorCode só aceita categoria curta e segura; qualquer outra coisa (mensagem livre, que
+ *  pode conter PII do prompt/resposta) vira 'unknown_error'. Sucesso nunca carrega errorCode. */
+const sanitizeErrorCode = (status: 'success' | 'error', errorCode?: string): string | null => {
+  if (status !== 'error') return null;
+  return errorCode && /^[a-z0-9][a-z0-9_:-]{0,63}$/.test(errorCode) ? errorCode : 'unknown_error';
+};
+
 export const logAiUsage = async (input: AiUsageLogInput): Promise<void> => {
   const organizationId = requestContext.getStore()?.tenantId ?? null;
+  const status = input.status ?? 'success';
   const data = {
     model: input.model,
     tokens: input.usage.totalTokens,
@@ -25,22 +29,21 @@ export const logAiUsage = async (input: AiUsageLogInput): Promise<void> => {
     promptId: input.promptId,
     organizationId,
     agentRole: input.agentRole ?? null,
+    status,
+    errorCode: sanitizeErrorCode(status, input.errorCode),
   };
 
   try {
-    if (organizationId) {
-      await prisma.aILog.create({ data });
+    if (!organizationId) {
+      // Item 16/R12: AILog.organizationId é NOT NULL — telemetria sem tenant
+      // não grava linha órfã. Custo interno sem organização fica só no log.
+      logger.warn(
+        { model: input.model, tokens: data.tokens, cost: data.cost },
+        'AI usage sem tenant — AILog não gravado (R12), nenhuma linha órfã criada',
+      );
       return;
     }
-
-    const id = randomUUID();
-    // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
-    await prisma.$executeRaw`
-            INSERT INTO "AILog"
-                ("id", "tokens", "cost", "latencyMs", "model", "promptId", "organizationId", "agentRole", "createdAt")
-            VALUES
-                (${id}, ${data.tokens}, ${data.cost}, ${data.latencyMs}, ${data.model}, ${data.promptId ?? null}, NULL, ${data.agentRole}, CURRENT_TIMESTAMP)
-        `;
+    await prisma.aILog.create({ data });
   } catch (error: any) {
     // Telemetria nunca deve derrubar a resposta útil ao usuário.
     logger.warn({ err: error, model: input.model }, 'Unable to persist AI usage log');

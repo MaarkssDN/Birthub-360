@@ -552,6 +552,8 @@ model Contact {
   @@unique([id, companyId, organizationId])
   @@index([organizationId])
   @@index([companyId])
+  agentMemories AgentMemory[]
+
   @@index([name])
   @@index([role])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Contact_name_trgm_idx")
@@ -1771,10 +1773,10 @@ model Prompt {
   history   Json
   approved  Boolean  @default(false)
 
-  // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
-  // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos.
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  // Obrigatório (item 16/R12): migration guardada faz backfill derivável e aborta se restar
+  // NULL sem origem — nunca inventa organização para linha órfã.
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1841,6 +1843,9 @@ model AgentMemory {
   updatedAt    DateTime          @updatedAt
 
   contactId      String?
+  // Titular (LGPD): contato dono da memória, FK estruturada (item 16/R12). Opcional porque
+  // nem toda sessão tem contato identificado; quando presente, a migration exige mesmo tenant.
+  contact        Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
 
   // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
   // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos. Como
@@ -1848,8 +1853,8 @@ model AgentMemory {
   // legadas ficam fora da proteção do @@unique abaixo — aceitável porque nenhum caminho de escrita
   // ativo grava organizationId nulo hoje (todos resolvem o tenant via requestContext/parâmetro
   // explícito antes de chamar upsertAgentMemory).
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   // Substitui o padrão anterior (findFirst por sessionId+organizationId, sem agentType, seguido de
   // create/update condicional) por um upsert atômico real — o padrão antigo tinha uma janela de
@@ -1872,19 +1877,26 @@ model AILog {
   latencyMs      Int
   model          String
   promptId       String?
-  // Sem esta coluna não dá para dizer quanto CADA organização consumiu — é o que a tela de
-  // Consumo precisa. Opcional porque os registros anteriores a ela não têm como ser atribuídos.
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  // Item 16/R12: obrigatório — sem organização não há como atribuir o consumo
+  // (tela de Consumo) e linha órfã vazava entre tenants. Migration aborta com
+  // órfão sem origem em vez de inventar organização.
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   /// Onda 44 (ACH-13-03): papel do enxame (SDR/BDR/CLOSER/CRM/OPS) que originou esta chamada de
   /// IA, quando conhecido. Opcional/nullable pelo mesmo motivo de `organizationId`: registros
   /// anteriores a esta coluna e chamadas de infraestrutura sem agente identificável não têm como
   /// ser atribuídos retroativamente. Mesmo conjunto de valores de `AIPendingAction.agentRole`.
   agentRole      String?
+  // Item 17 (Mapa): resultado da chamada. Linhas anteriores à coluna só eram gravadas em
+  // chamadas concluídas (ou bloqueadas por guardrail), por isso o default 'success' no
+  // backfill; falhas novas gravam 'error' com errorCode categorizado, sem mensagem/prompt/PII.
+  status         String        @default("success")
+  errorCode      String?
   createdAt      DateTime      @default(now())
 
   @@index([organizationId, createdAt])
   @@index([organizationId, agentRole, createdAt])
+  @@index([organizationId, status, createdAt])
 }
 
 /// AI-006 (onda 35): sinal real de vazamento de PII detectado/mascarado pelo guardrail de saída
@@ -3298,8 +3310,8 @@ model AIPendingAction {
   outcomeNotes      String?
   outcomeMeasuredAt DateTime?
   outcomeMeasuredBy String?
-  organizationId    String?
-  organization      Organization?          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId    String
+  organization      Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdAt         DateTime               @default(now())
   updatedAt         DateTime               @updatedAt
 
@@ -5417,8 +5429,8 @@ model Metric {
 
 model Setting {
   id             String        @id @default(uuid())
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   userId         String?
   key            String
   value          Json
@@ -5451,8 +5463,8 @@ model OrganizationAiConsent {
 
 model Birthub360CallResult {
   id             String        @id @default(uuid())
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   leadId         String?
   callId         String        @unique
   status         String?
@@ -6034,8 +6046,8 @@ model KnowledgeChunk {
   embedding      Unsupported("vector(768)")?
   createdAt      DateTime                    @default(now())
   updatedAt      DateTime                    @updatedAt
-  organizationId String?
-  organization   Organization?               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
   @@ignore

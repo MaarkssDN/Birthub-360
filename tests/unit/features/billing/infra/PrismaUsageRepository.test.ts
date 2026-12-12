@@ -58,10 +58,4 @@ describe('PrismaUsageRepository', () => {
     expect(await repo.sumCostSince(ORG, SINCE)).toBe(0);
   });
 
-  it('countUnattributed consulta por organizationId nulo, não pela organização pedida', async () => {
-    await repo.countUnattributed(SINCE);
-    expect(log.count).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ organizationId: null }) }),
-    );
-  });
 });

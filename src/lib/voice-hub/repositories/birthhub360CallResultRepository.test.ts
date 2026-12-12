@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@/lib/prisma.js', () => ({
   prisma: {
+    lead: { findUnique: vi.fn() },
     birthub360CallResult: {
       upsert: vi.fn(),
       findUnique: vi.fn(),
@@ -22,29 +23,19 @@ beforeEach(() => vi.clearAllMocks());
 
 // Covers .agents/handoffs/onda-1/06-para-01-persistir-resultado-bland.md.
 describe('birthhub360CallResultRepository.upsertBirthub360CallResult', () => {
-  it('upserts by callId (idempotent on redelivery, no fake tenant association)', async () => {
+  it('sem organização nem lead, recusa persistir (item 16/R12, nunca órfão)', async () => {
+    await expect(
+      upsertBirthub360CallResult({ callId: 'call-123', status: 'completed' }),
+    ).rejects.toThrow(/organizationId obrigatório/);
+    expect(prisma.birthub360CallResult.upsert).not.toHaveBeenCalled();
+  });
+
+  it('deriva a organização do lead vinculado quando não vem explícita', async () => {
+    vi.mocked((prisma as any).lead.findUnique).mockResolvedValue({ organizationId: 'org-lead' });
     vi.mocked(prisma.birthub360CallResult.upsert).mockResolvedValue({ id: 'row-1' } as any);
-
-    await upsertBirthub360CallResult({ callId: 'call-123', status: 'completed' });
-
-    expect(prisma.birthub360CallResult.upsert).toHaveBeenCalledWith({
-      where: { callId: 'call-123' },
-      create: {
-        callId: 'call-123',
-        organizationId: null,
-        leadId: null,
-        status: 'completed',
-        completed: null,
-        callLength: null,
-      },
-      update: {
-        organizationId: null,
-        leadId: null,
-        status: 'completed',
-        completed: null,
-        callLength: null,
-      },
-    });
+    await upsertBirthub360CallResult({ callId: 'call-123', leadId: 'lead-9', status: 'completed' });
+    const call = vi.mocked(prisma.birthub360CallResult.upsert).mock.calls[0][0];
+    expect(call.create).toMatchObject({ organizationId: 'org-lead', leadId: 'lead-9' });
   });
 
   it('passes organizationId through when the caller has one (e.g. BIRTHHUB360_TENANT_ID), but never invents one', async () => {

@@ -36,8 +36,8 @@ export interface UsageSummary {
   byModel: UsageByModel[];
   byPrompt: UsageByPrompt[];
   daily: UsagePoint[];
-  /** Chamadas gravadas antes da coluna de tenant existir, ou feitas fora de requisição. */
-  unattributedCalls: number;
+  // R25: sem contagem global de chamadas sem organização — era volume da plataforma inteira
+  // exibido a cada tenant. Chamadas sem tenant não pertencem a nenhum resumo de tenant.
   isEmpty: boolean;
 }
 
@@ -74,7 +74,4 @@ export interface UsageRepository {
   groupByModel(organizationId: string, since: Date): Promise<UsageByModelRow[]>;
   groupByPrompt(organizationId: string, since: Date): Promise<UsageByPromptRow[]>;
   sumCostSince(organizationId: string, since: Date): Promise<number>;
-  /** Chamadas gravadas antes da coluna de tenant existir, ou feitas fora de requisição
-   *  (`organizationId: null`). */
-  countUnattributed(since: Date): Promise<number>;
 }

@@ -29,9 +29,25 @@ export interface UpsertBirthub360CallResultInput {
  * it intentionally is NOT bumped on a later redelivery, since it records when this call result was
  * first observed, not when it was last confirmed.
  */
-export function upsertBirthub360CallResult(input: UpsertBirthub360CallResultInput) {
+export async function upsertBirthub360CallResult(input: UpsertBirthub360CallResultInput) {
+  // Item 16/R12: organizationId NOT NULL. Sem organização explícita, deriva do
+  // lead vinculado (relação verificável); sem nenhum dos dois, recusa — nunca
+  // grava órfão nem inventa tenant.
+  let organizationId = input.organizationId ?? null;
+  if (!organizationId && input.leadId) {
+    const lead = await prisma.lead.findUnique({
+      where: { id: input.leadId },
+      select: { organizationId: true },
+    });
+    organizationId = lead?.organizationId ?? null;
+  }
+  if (!organizationId) {
+    throw new Error(
+      'upsertBirthub360CallResult: organizationId obrigatório (R12) — sem organização explícita nem lead vinculado resolvível, resultado não persistido',
+    );
+  }
   const shared = {
-    organizationId: input.organizationId ?? null,
+    organizationId,
     leadId: input.leadId ?? null,
     status: input.status ?? null,
     completed: input.completed ?? null,
