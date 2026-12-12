@@ -21,12 +21,18 @@ import { isCircuitOpen, recordCircuitFailure, recordCircuitSuccess } from './cir
 import { recordLatency } from './dynamic-routing.js';
 import { normalizeTemperature, resolveFallbackTimeoutMs } from './http-client.js';
 import {
+  resolveCloudflareModelName,
   resolveGroqModelName,
   resolveModelName,
   resolveOpenRouterModelName,
 } from './model-routing.js';
 import { toChatCompletionMessages } from './parsing.js';
 import { estimateCostUsd } from './pricing.js';
+import {
+  buildCloudflareChatUrl,
+  CLOUDFLARE_DEFAULT_MAX_TOKENS,
+  cloudflareProvider,
+} from './providers/cloudflare.provider.js';
 import { groqProvider } from './providers/groq.provider.js';
 import { litellmProvider } from './providers/litellm.provider.js';
 import { openaiProvider } from './providers/openai.provider.js';
@@ -45,6 +51,7 @@ const PROVIDER_CHAIN: readonly ProviderAdapter[] = [
   groqProvider,
   openaiProvider,
   openrouterProvider,
+  cloudflareProvider,
   litellmProvider,
 ];
 
@@ -85,6 +92,7 @@ async function* streamWithProvider(
   let apiKey: string;
   let _includeMetadata = false;
   let effectiveModel = resolvedModel;
+  let maxTokens: number | undefined;
 
   switch (provider.name) {
     case 'groq':
@@ -111,6 +119,12 @@ async function* streamWithProvider(
       apiKey = process.env.OPENROUTER_API_KEY!;
       effectiveModel = resolveOpenRouterModelName(resolvedModel);
       break;
+    case 'cloudflare':
+      url = buildCloudflareChatUrl(process.env.CLOUDFLARE_ACCOUNT_ID ?? '');
+      apiKey = (process.env.CLOUDFLARE_API_TOKEN ?? '').trim();
+      effectiveModel = resolveCloudflareModelName(resolvedModel);
+      maxTokens = CLOUDFLARE_DEFAULT_MAX_TOKENS;
+      break;
     default:
       throw new Error(`Provider não suportado para streaming: ${provider.name}`);
   }
@@ -129,6 +143,7 @@ async function* streamWithProvider(
         model: effectiveModel,
         messages: requestMessages,
         temperature: normalizeTemperature(config.temperature),
+        ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}),
         stream: true,
         stream_options: { include_usage: true },
       }),

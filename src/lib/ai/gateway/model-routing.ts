@@ -78,3 +78,34 @@ export function resolveOpenRouterModelName(resolvedModel: string): string {
   if (resolvedModel.includes('/') && !resolvedModel.startsWith('groq/')) return resolvedModel;
   return override || DEFAULT_OPENROUTER_MODEL;
 }
+
+// Workers AI (Cloudflare) usa ids `@cf/...`/`@hf/...`. Padrão: Llama 3.3 70B fp8-fast — modelo de
+// texto da Workers AI com JSON Mode e function calling documentados e disponível no endpoint
+// compatível com OpenAI (`/ai/v1/chat/completions`). Os gpt-oss da Workers AI (`@cf/openai/...`)
+// ficam de fora: a doc os lista só para a Responses API, não para Chat Completions.
+export const DEFAULT_CLOUDFLARE_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+const CLOUDFLARE_FAST_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+
+const CLOUDFLARE_MODEL_ALIASES: Record<string, string> = {
+  'local-llama3': DEFAULT_CLOUDFLARE_MODEL,
+  'local-llama3-fast': CLOUDFLARE_FAST_MODEL,
+  'gpt-4o': DEFAULT_CLOUDFLARE_MODEL,
+  'gpt-4o-mini': CLOUDFLARE_FAST_MODEL,
+  'claude-sonnet': DEFAULT_CLOUDFLARE_MODEL,
+};
+
+/**
+ * Resolve o nome canônico para um id válido na Workers AI da Cloudflare.
+ *
+ * - Ids nativos (`@cf/...`, `@hf/...`) passam direto.
+ * - `CLOUDFLARE_AI_MODEL` (env), se definido, substitui o modelo de qualquer outro nome.
+ * - Aliases lógicos (`local-llama3`, `local-llama3-fast`, ...) têm mapeamento próprio; qualquer
+ *   outro nome (ids `fornecedor/modelo` do Groq/OpenRouter, aliases de código, `openrouter/...`)
+ *   cai no padrão, para nunca mandar à Cloudflare um id que ela recusaria.
+ */
+export function resolveCloudflareModelName(resolvedModel: string): string {
+  if (resolvedModel.startsWith('@cf/') || resolvedModel.startsWith('@hf/')) return resolvedModel;
+  const override = process.env.CLOUDFLARE_AI_MODEL?.trim();
+  if (override) return override;
+  return CLOUDFLARE_MODEL_ALIASES[resolvedModel] || DEFAULT_CLOUDFLARE_MODEL;
+}
