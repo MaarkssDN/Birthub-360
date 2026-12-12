@@ -13,6 +13,11 @@ export default defineConfig({
   timeout: 60_000,
   reporter: [
     ...(process.env.CI ? [['line'] as const] : []),
+    // G4 (Luma 05): JSON no CI alimenta scripts/ci/flaky-summary.mjs
+    // (registro de flaky por run, report-only).
+    ...(process.env.CI
+      ? [['json', { outputFile: 'visual-results.json' }] as const]
+      : []),
     ['html', { outputFolder: 'visual-regression-report', open: 'never' }],
   ],
   // Verification never blesses a missing baseline; the manual CI command explicitly overrides this.
