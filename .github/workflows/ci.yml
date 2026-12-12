@@ -176,6 +176,8 @@ jobs:
       # Fallback do gateway quando o Groq estoura a cota diária do plano gratuito (HTTP 429).
       # O gateway mapeia o alias interno para um id válido no OpenRouter (OPENROUTER_MODEL opcional).
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      # Variável de Actions opcional; vazia = padrão do gateway (openai/gpt-oss-120b / -20b).
+      OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
