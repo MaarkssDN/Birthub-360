@@ -66,11 +66,22 @@ A missão Impeccable lista a landing page como prioridade. Até decisão do Marc
 ## Comandos de verificação disponíveis (package.json)
 `typecheck`, `lint` (Biome), `lint:ci`, `test:architecture`, `test:unit`, `test:integration`, `test:e2e`,
 `test:visual`, `build`, `verify:integrations`, `verify:ai`, `check:bundle-budget`.
-- `node_modules` ausente no clone: nenhum comando acima foi executado. Instalar dependências (`npm ci`,
-  a partir do `package-lock.json`) aguarda autorização. `test:integration`/`test:e2e` dependem de
-  Postgres/Redis (limitação já registrada em pilotos anteriores).
-- Falhas preexistentes: ainda não medidas nesta sessão. Os arquivos `tsc_diag.txt` (vazio) e
-  `unit_diag.txt` (execução antiga em máquina Windows) não servem como baseline atual.
+- Dependências instaladas com `npm ci` depois do sim do Marcelo (12/12). Postgres 16 + pgvector local
+  (porta 5434) e Redis locais criados só para os testes; migrações aplicadas com `prisma migrate deploy`.
+
+### Resultados de base (antes de qualquer mudança de código, commit `fa49da59`)
+| Comando | Resultado | Tempo |
+|---|---|---|
+| `npm run typecheck` | exit 0 | 72s |
+| `npm run lint` | exit 0 | 3s |
+| `npm run test:architecture` | exit 0 | 19s |
+| `npm run test:unit` (1132 arquivos, serial) | exit 0 | 1175s |
+| `npm run build` (+ `verify:pwa-precache`) | exit 0 | 34s |
+| `npm run test:e2e` / `test:visual` | **NÃO EXECUTADO**: o download do Chromium está bloqueado neste ambiente | — |
+| `npm run test:integration` | **NÃO EXECUTADO** nesta onda | — |
+
+Nenhuma falha preexistente nos gates executados. Os arquivos `tsc_diag.txt` e `unit_diag.txt` do
+repositório são de execuções antigas e não foram usados como base.
 
 ## Governança aplicável
 - Propriedade (AGENTS.md §15): `src/components/ui/**`, `src/styles/**` → 33 Célia; `src/App.tsx`,
