@@ -1,0 +1,75 @@
+name: OpenAPI breaking changes (oasdiff)
+
+# Blueprint 45 Onda 0A (item 4): compara docs/openapi.yaml do PR com a
+# base e falha em breaking change ERR. WARN aparece no relatorio, nao
+# bloqueia. Excecao intencional: criar oasdiff-err-ignore.txt na raiz,
+# uma linha por mudanca aceita no formato "METODO /path descricao"
+# (descricao exata via --format singleline), com dono e justificativa
+# em comentario no PR. Sem o arquivo, nenhuma excecao e aplicada.
+# CLI direto, sem action de terceiro e sem upload: nada sai do runner.
+
+on:
+  pull_request:
+    paths:
+      - "docs/openapi.yaml"
+      - "oasdiff-err-ignore.txt"
+      - ".github/workflows/oasdiff.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: oasdiff-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  oasdiff:
+    name: oasdiff breaking (ERR bloqueia)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install oasdiff (pinned + checksum)
+        env:
+          OASDIFF_VERSION: "1.42.0"
+          OASDIFF_SHA256: "38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462"
+        run: |
+          set -euo pipefail
+          asset="oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -O "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/${asset}"
+          echo "${OASDIFF_SHA256}  ${asset}" | sha256sum -c -
+          tar -xzf "${asset}" oasdiff
+          ./oasdiff --version
+      - name: Breaking changes vs base
+        env:
+          BASE_REF: ${{ github.base_ref || 'main' }}
+          # R1 G4: base e o SHA da base do PR (merge-base), nunca a ponta
+          # atual de origin/main — senao mudanca que entrou na main depois
+          # da abertura do PR vira falso breaking contra o PR.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -uo pipefail
+          git fetch origin "${BASE_REF}"
+          if [ -z "${BASE_SHA}" ]; then
+            # workflow_dispatch (sem PR): merge-base com a main.
+            BASE_SHA="$(git merge-base "origin/${BASE_REF}" HEAD)"
+          fi
+          echo "Base de comparacao: ${BASE_SHA} (${BASE_REF})"
+          err_ignore=()
+          if [ -f oasdiff-err-ignore.txt ]; then
+            err_ignore=(--err-ignore oasdiff-err-ignore.txt)
+          fi
+          ./oasdiff breaking "${BASE_SHA}:docs/openapi.yaml" docs/openapi.yaml \
+            --fail-on ERR --allow-external-refs=false "${err_ignore[@]}" \
+            | tee oasdiff-report.txt
+          status=${PIPESTATUS[0]}
+          {
+            echo "## oasdiff breaking (base: ${BASE_SHA})"
+            echo '```'
+            cat oasdiff-report.txt
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+          exit "${status}"
