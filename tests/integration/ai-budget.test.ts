@@ -15,6 +15,8 @@ vi.mock('../../src/config/env.js', async (importOriginal) => {
   return { ...actual, env: { ...actual.env, AI_MONTHLY_BUDGET_USD: undefined } };
 });
 
+type BudgetEnv = { AI_MONTHLY_BUDGET_USD?: number; AI_DEFAULT_MONTHLY_BUDGET_USD?: number };
+
 const { prisma } = await import('../../src/lib/prisma');
 const { requestContext } = await import('../../src/lib/async-context');
 const { env } = await import('../../src/config/env');
@@ -25,6 +27,7 @@ const {
   __resetAiBudgetCacheForTests,
 } = await import('../../src/lib/ai/budget');
 
+const ORIGINAL_DEFAULT_BUDGET_USD = (env as BudgetEnv).AI_DEFAULT_MONTHLY_BUDGET_USD;
 const ORG_A = 'test-org-id'; // pré-seedado por tests/helpers/integration-setup.ts
 const ORG_B = 'test-org-id-ai-budget-b';
 const PROMPT_PREFIX = 'onda-30-ai-budget-';
@@ -45,7 +48,8 @@ async function cleanupTestLogs() {
 
 describe('AI-011: circuit breaker de orçamento mensal de IA (Postgres real)', () => {
   beforeEach(async () => {
-    (env as { AI_MONTHLY_BUDGET_USD?: number }).AI_MONTHLY_BUDGET_USD = undefined;
+    (env as BudgetEnv).AI_MONTHLY_BUDGET_USD = undefined;
+    (env as BudgetEnv).AI_DEFAULT_MONTHLY_BUDGET_USD = ORIGINAL_DEFAULT_BUDGET_USD;
     await __resetAiBudgetCacheForTests();
     await cleanupTestLogs();
     await requestContext.run({ bypassRls: true }, async () => {
@@ -61,10 +65,27 @@ describe('AI-011: circuit breaker de orçamento mensal de IA (Postgres real)', (
       prisma.organization.deleteMany({ where: { id: ORG_B } }),
     );
     await __resetAiBudgetCacheForTests();
-    (env as { AI_MONTHLY_BUDGET_USD?: number }).AI_MONTHLY_BUDGET_USD = undefined;
+    (env as BudgetEnv).AI_MONTHLY_BUDGET_USD = undefined;
+    (env as BudgetEnv).AI_DEFAULT_MONTHLY_BUDGET_USD = ORIGINAL_DEFAULT_BUDGET_USD;
   });
 
-  it('sem AI_MONTHLY_BUDGET_USD configurado, nunca bloqueia', async () => {
+  // DEM-20261211-002: sem AI_MONTHLY_BUDGET_USD o circuit breaker aplica o teto padrão global
+  // (AI_DEFAULT_MONTHLY_BUDGET_USD) — nunca "sem limite".
+  it('sem AI_MONTHLY_BUDGET_USD configurado, aplica o teto padrão e bloqueia ao atingi-lo', async () => {
+    const baseline = await getMonthCostUsd();
+    await createLog(ORG_A, 5, `${PROMPT_PREFIX}default-exceed`);
+    await __resetAiBudgetCacheForTests();
+    (env as BudgetEnv).AI_DEFAULT_MONTHLY_BUDGET_USD = baseline + 5;
+
+    await expect(assertAiBudgetNotExceeded()).rejects.toThrow(AiBudgetExceededError);
+  });
+
+  it('sem AI_MONTHLY_BUDGET_USD configurado, não bloqueia abaixo do teto padrão', async () => {
+    const baseline = await getMonthCostUsd();
+    await createLog(ORG_A, 1, `${PROMPT_PREFIX}default-under`);
+    await __resetAiBudgetCacheForTests();
+    (env as BudgetEnv).AI_DEFAULT_MONTHLY_BUDGET_USD = baseline + 1000;
+
     await expect(assertAiBudgetNotExceeded()).resolves.toBeUndefined();
   });
 
@@ -83,7 +104,7 @@ describe('AI-011: circuit breaker de orçamento mensal de IA (Postgres real)', (
     const baseline = await getMonthCostUsd();
     await createLog(ORG_A, 5, `${PROMPT_PREFIX}exceed`);
     await __resetAiBudgetCacheForTests();
-    (env as { AI_MONTHLY_BUDGET_USD?: number }).AI_MONTHLY_BUDGET_USD = baseline + 5;
+    (env as BudgetEnv).AI_MONTHLY_BUDGET_USD = baseline + 5;
 
     await expect(assertAiBudgetNotExceeded()).rejects.toThrow(AiBudgetExceededError);
   });
@@ -92,7 +113,7 @@ describe('AI-011: circuit breaker de orçamento mensal de IA (Postgres real)', (
     const baseline = await getMonthCostUsd();
     await createLog(ORG_A, 1, `${PROMPT_PREFIX}under`);
     await __resetAiBudgetCacheForTests();
-    (env as { AI_MONTHLY_BUDGET_USD?: number }).AI_MONTHLY_BUDGET_USD = baseline + 1000;
+    (env as BudgetEnv).AI_MONTHLY_BUDGET_USD = baseline + 1000;
 
     await expect(assertAiBudgetNotExceeded()).resolves.toBeUndefined();
   });
