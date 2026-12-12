@@ -4,6 +4,7 @@ import { fromNodeHeaders } from 'better-auth/node';
 import type { TokenPayload } from '../lib/auth-tokens.js';
 import { requestContext } from '../../../lib/async-context.js';
 import { auth } from '../../../lib/auth.js';
+import { isPasswordChangeRequired } from '../../../lib/auth/must-change-password.js';
 import { authenticateApiKey, isApiKeyFormat } from '../services/apiKeyService.js';
 import { voiceRoleForCanonicalRole } from '../repositories/roleRepository.js';
 import { getRedisUrl, getRedisRetryStrategy } from '../lib/env.js';
@@ -104,6 +105,7 @@ interface CanonicalSessionUser {
   email: string;
   role: string;
   organizationId: string;
+  mustChangePassword?: unknown;
 }
 
 // Normaliza qualquer usuário canônico (req.user do authenticateToken ou session.user do Better
@@ -151,7 +153,9 @@ export async function getAuthUser(
       auth.api.getSession({ headers: fromNodeHeaders(req.headers) }),
     );
     const user = session?.user as CanonicalSessionUser | undefined;
-    if (user?.id && user.organizationId) {
+    // DEM-20261211-005: sessão com troca de senha obrigatória pendente não autentica aqui
+    // (este fallback não passa por authenticateToken, que é quem aplica o gate nos demais caminhos).
+    if (user?.id && user.organizationId && !isPasswordChangeRequired(user.mustChangePassword)) {
       return toVoiceHubSession(user);
     }
   } catch (err) {

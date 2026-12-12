@@ -120,3 +120,23 @@ describe('voiceSupervisorSocket — autenticação e isolamento multi-tenant', (
     expect(ioCloseMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('voiceSupervisorSocket — mustChangePassword (DEM-20261211-005)', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('FALHA ESPERADA: handshake com troca de senha obrigatória pendente é rejeitado', async () => {
+    getSessionMock.mockResolvedValue({
+      user: { id: 'u1', organizationId: 'org-1', mustChangePassword: true },
+    });
+    const result = await authenticateSupervisorSocket({ handshake: { headers: {} } } as never);
+    expect(result).toBeNull();
+  });
+
+  it('SUCESSO: com a flag limpa o handshake autentica normalmente', async () => {
+    getSessionMock.mockResolvedValue({
+      user: { id: 'u1', organizationId: 'org-1', mustChangePassword: false },
+    });
+    const result = await authenticateSupervisorSocket({ handshake: { headers: {} } } as never);
+    expect(result).toEqual({ userId: 'u1', organizationId: 'org-1' });
+  });
+});

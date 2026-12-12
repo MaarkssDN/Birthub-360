@@ -3,6 +3,7 @@ import { fromNodeHeaders } from 'better-auth/node';
 import { type Socket, Server as SocketIOServer } from 'socket.io';
 import { requestContext } from '../async-context.js';
 import { auth } from '../auth.js';
+import { isPasswordChangeRequired } from '../auth/must-change-password.js';
 import { logger } from '../logger.js';
 
 export interface SupervisorSocketData {
@@ -28,9 +29,14 @@ export async function authenticateSupervisorSocket(
   const user = session.user as unknown as {
     id?: string;
     organizationId?: string;
+    mustChangePassword?: unknown;
   };
 
   if (!user.id || !user.organizationId) return null;
+
+  // DEM-20261211-005: o handshake do Socket.io também não pode abrir uma sala de organização
+  // enquanto a troca de senha obrigatória estiver pendente (mesma regra de authenticateToken).
+  if (isPasswordChangeRequired(user.mustChangePassword)) return null;
 
   return {
     userId: user.id,
