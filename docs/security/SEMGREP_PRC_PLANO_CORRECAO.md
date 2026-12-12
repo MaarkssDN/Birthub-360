@@ -1,15 +1,18 @@
 # Semgrep PR-C — plano de correção do inventário (baseline + gradual)
 
 Decisão do Marcelo (2026-12-11): regras próprias bloqueantes só para achado novo
-(baseline fechado no workflow: `base.sha` do PR, `before` no push, merge-base com
-`origin/main` no dispatch — nunca a ponta da main) + supressão pontual gradual.
+(baseline fechado no workflow: merge-base HEAD x `origin/main` em PR/dispatch
+(`base.sha` velho contava achado da main nova como novo — CI do #785), `before`
+no push — nunca a ponta da main) + supressão pontual gradual.
 Baseline não é anistia: este plano tem dono e prazo por categoria, contados do merge
 do PR-C. Revisão mensal do inventário: Agente 99 (Vito) + Agente 13 (Nilo); contagem
 que não cair no prazo volta ao Agente 00 como bloqueio, não como renovação automática.
 
 Inventário na calibração (2026-12-11, escopo do workflow): 54 achados =
 42 bypass (41 em `src/` + `scripts/tmp-verify-user.ts`), 6 unsafe, 6 organizationId
-(correção do Nilo no PR #761, zera após merge), 0 prisma.
+(correção do Nilo no PR #761, zera após merge), 0 prisma. +1 bypass legítimo de
+worker entrou na main pelo #746 (`followUp.worker.ts`, `withTenantContext`) —
+inventário da categoria B passa a 16, total 43.
 
 ## Política de supressão
 `nosemgrep` pontual **só** para falso positivo comprovado ou exceção aprovada pelo
