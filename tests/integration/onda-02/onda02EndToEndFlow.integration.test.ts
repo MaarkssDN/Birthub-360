@@ -164,6 +164,9 @@ describe('Onda 02 — Teste de Homologação E2E das 5 Jornadas Comerciais Integ
       currentForecastStage: 'Contrato em Assinatura',
       currentProbabilityPercent: 95,
       daysInCurrentStage: 35, // Inatividade alta
+      // Média histórica da etapa informada explicitamente: o agente não usa mais um valor padrão
+      // inventado, e sem ela a estagnação não é avaliada.
+      stageAverageDays: 8,
       unresolvedObjections: ['Diretor Financeiro vetou a cláusula de reajuste'],
       lastCustomerInteractionDaysAgo: 20,
     });

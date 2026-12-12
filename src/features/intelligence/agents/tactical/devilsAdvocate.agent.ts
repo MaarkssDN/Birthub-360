@@ -197,6 +197,7 @@ export class DevilsAdvocateAgent implements IDevilsAdvocatePort {
     currentProbabilityPercent?: number;
     currentProbability?: number;
     daysInCurrentStage?: number;
+    stageAverageDays?: number;
     unresolvedObjections?: string[];
     competitorsMentioned?: string[];
     lastCustomerInteractionDaysAgo?: number;
@@ -214,6 +215,7 @@ export class DevilsAdvocateAgent implements IDevilsAdvocatePort {
       currentStage: params.currentForecastStage || params.currentStage,
       currentProbability: params.currentProbabilityPercent ?? params.currentProbability,
       daysInCurrentStage: params.daysInCurrentStage,
+      stageAverageDays: params.stageAverageDays,
       daysSinceLastInteraction:
         params.lastCustomerInteractionDaysAgo ?? params.daysSinceLastInteraction,
       unresolvedObjections: params.unresolvedObjections,
