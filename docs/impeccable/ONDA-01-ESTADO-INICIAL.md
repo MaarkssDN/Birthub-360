@@ -66,7 +66,7 @@ A missão Impeccable lista a landing page como prioridade. Até decisão do Marc
 ## Comandos de verificação disponíveis (package.json)
 `typecheck`, `lint` (Biome), `lint:ci`, `test:architecture`, `test:unit`, `test:integration`, `test:e2e`,
 `test:visual`, `build`, `verify:integrations`, `verify:ai`, `check:bundle-budget`.
-- Dependências instaladas com `npm ci` depois do sim do Marcelo (12/12). Postgres 16 + pgvector local
+- Dependências instaladas a partir do `package-lock.json` depois do sim do Marcelo (12/12). Postgres 16 + pgvector local
   (porta 5434) e Redis locais criados só para os testes; migrações aplicadas com `prisma migrate deploy`.
 
 ### Resultados de base (antes de qualquer mudança de código, commit `fa49da59`)
