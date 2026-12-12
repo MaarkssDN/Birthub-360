@@ -8269,6 +8269,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /whatsapp/evolution/webhook:
+    post:
+      tags: [WhatsApp]
+      summary: Webhook de entrada da Evolution API 2.3.8 (transporte alternativo)
+      description: |
+        Chamado pelo container da Evolution (rede interna/loopback), sem sessão de usuário.
+        Autenticação por segredo compartilhado no header `x-evolution-webhook-secret`
+        (comparado em tempo constante; sem `EVOLUTION_WEBHOOK_SECRET` no servidor, 503 e
+        nada é escrito). O tenant é resolvido da instância (`bh-<organizationId>`) e validado
+        contra organização existente antes de qualquer escrita. Eventos aceitos:
+        `MESSAGES_UPSERT` (entra por `persistWhatsAppMessage`, incluindo STOP/SAIR →
+        opt-out + purga + revogação de opt-in), `CONNECTION_UPDATE` e `QRCODE_UPDATED`
+        (espelham status/QR). Evento fora da allowlist é ignorado com 200. Replay é
+        idempotente por `organizationId+waMessageId`.
+      security: []
+      parameters:
+        - name: x-evolution-webhook-secret
+          in: header
+          required: true
+          schema: { type: string }
+          description: Segredo compartilhado configurado na criação da instância
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event, instance]
+              properties:
+                event:
+                  type: string
+                  enum: [MESSAGES_UPSERT, CONNECTION_UPDATE, QRCODE_UPDATED]
+                instance:
+                  type: string
+                  description: Nome da instância Evolution (`bh-<organizationId>`)
+                data:
+                  type: object
+                  description: Payload do evento conforme a Evolution API 2.3.8
+      responses:
+        '200':
+          description: Evento processado ou ignorado (fora da allowlist)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400':
+          description: Payload ou instância inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Segredo do webhook ausente ou inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Organização da instância não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Webhook Evolution não configurado neste ambiente (EVOLUTION_WEBHOOK_SECRET ausente)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   # ───────────────────────────── Google ─────────────────────────────
   /google/auth-url:
     get:
