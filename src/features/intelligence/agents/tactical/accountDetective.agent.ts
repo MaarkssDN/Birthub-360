@@ -57,7 +57,14 @@ export class AccountDetectiveAgent implements IAccountDetectivePort {
       throw new Error('Tenancy violation: organizationId obrigatório para o Agente Detetive');
     }
 
-    const companyName = contextData?.companyName || `Empresa Ref-${companyId}`;
+    // Sem nome real da conta não existe dossiê: um nome inventado (`Empresa Ref-<id>`) seria
+    // apresentado como fato verificado. Quem chama precisa carregar a conta do tenant antes.
+    const companyName = contextData?.companyName?.trim();
+    if (!companyName) {
+      throw new Error(
+        'Dados da conta ausentes: companyName é obrigatório para gerar o dossiê (nenhum nome é fabricado).',
+      );
+    }
     const generatedAt = new Date().toISOString();
 
     // 1. Fatos Verificados (Fontes públicas e cadastrais)
@@ -70,7 +77,7 @@ export class AccountDetectiveAgent implements IAccountDetectivePort {
       {
         label: 'Razão Social / Nome Operacional',
         value: companyName,
-        source: 'Cadastro Base Receita Federal',
+        source: 'Cadastro da conta no CRM do tenant',
         verifiedAt: generatedAt,
       },
     ];
@@ -79,7 +86,7 @@ export class AccountDetectiveAgent implements IAccountDetectivePort {
       verifiedFacts.push({
         label: 'Segmento de Atuação',
         value: contextData.segment,
-        source: 'Classificação Setorial B2B',
+        source: 'Cadastro da conta no CRM do tenant',
         verifiedAt: generatedAt,
       });
     }
@@ -88,7 +95,7 @@ export class AccountDetectiveAgent implements IAccountDetectivePort {
       verifiedFacts.push({
         label: 'CNPJ',
         value: contextData.cnpj,
-        source: 'Receita Federal do Brasil (Consulta Pública)',
+        source: 'Cadastro da conta no CRM do tenant (CNPJ informado; não revalidado na Receita)',
         verifiedAt: generatedAt,
       });
     }
@@ -97,7 +104,7 @@ export class AccountDetectiveAgent implements IAccountDetectivePort {
       verifiedFacts.push({
         label: 'Atividade Econômica Principal (CNAE)',
         value: contextData.cnae,
-        source: 'Classificação Nacional de Atividades Econômicas',
+        source: 'Cadastro da conta no CRM do tenant',
         verifiedAt: generatedAt,
       });
     }
@@ -106,7 +113,7 @@ export class AccountDetectiveAgent implements IAccountDetectivePort {
       verifiedFacts.push({
         label: 'Porte Estimado de Colaboradores',
         value: `${contextData.employeeCount} funcionários`,
-        source: 'Dados cadastrais corporativos verificados',
+        source: 'Cadastro da conta no CRM do tenant',
         verifiedAt: generatedAt,
       });
     }
@@ -126,13 +133,9 @@ export class AccountDetectiveAgent implements IAccountDetectivePort {
           date: generatedAt,
         });
       }
-    } else {
-      recentSignals.push({
-        signalType: 'Monitoramento Contínuo',
-        summary: 'Nenhum sinal extraordinário de fusão ou fechamento detectado no período recente.',
-        date: generatedAt,
-      });
     }
+    // Sem notícias fornecidas a lista fica vazia: não existe monitoramento que permita afirmar
+    // "nenhum sinal detectado".
 
     // 3. Riscos Comerciais
     const commercialRisks: Array<{
@@ -153,7 +156,7 @@ export class AccountDetectiveAgent implements IAccountDetectivePort {
       commercialRisks.push({
         description: 'Comitê decisor ainda não integralmente mapeado',
         severity: 'low',
-        evidence: 'Apenas contatos operacionais identificados inicialmente',
+        evidence: `${contextData?.knownContacts?.length ?? 0} contato(s) cadastrado(s) no CRM para esta conta`,
       });
     }
 
@@ -180,12 +183,14 @@ export class AccountDetectiveAgent implements IAccountDetectivePort {
         {
           hypothesis:
             'Possível gargalo na consolidação de dados comerciais e atendimento multicanal',
-          rationale: 'Padrão observado em organizações do mesmo porte e segmento de mercado',
+          rationale:
+            'Hipótese genérica de partida, sem evidência específica desta conta — validar na descoberta',
           isHypothesisOnly: true,
         },
         {
           hypothesis: 'Pressão por redução de tempo de resposta em propostas comerciais complexas',
-          rationale: 'Inferência baseada no volume de contratações do setor',
+          rationale:
+            'Hipótese genérica de partida, sem evidência específica desta conta — validar na descoberta',
           isHypothesisOnly: true,
         },
       ];
@@ -198,7 +203,8 @@ export class AccountDetectiveAgent implements IAccountDetectivePort {
     ];
 
     // 8. Fontes, Datas e Confiança
-    const sourcesUsed = ['Receita Federal', 'Base Cadastral CRM', 'Notas de Interação Históricas'];
+    const sourcesUsed = ['Cadastro da conta no CRM do tenant'];
+    if (contextData?.internalNotes?.length) sourcesUsed.push('Notas internas do CRM');
     if (contextData?.recentNewsTitles?.length) sourcesUsed.push('Índice de Mídia Pública');
 
     const dossier: AccountExecutiveDossier = {
@@ -217,7 +223,7 @@ export class AccountDetectiveAgent implements IAccountDetectivePort {
       recommendedDiscoveryQuestions,
       sourcesAndConfidence: {
         sourcesUsed,
-        overallConfidence: verifiedFacts.length >= 2 ? 'high' : 'medium',
+        overallConfidence: verifiedFacts.length >= 3 ? 'medium' : 'low',
         dataFreshness: generatedAt,
       },
     };

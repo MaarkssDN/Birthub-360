@@ -1,4 +1,5 @@
 import { logger } from '../../../../lib/logger.js';
+import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import { domainEventMesh } from '../../../../lib/queue/domainEventMesh.service.js';
 import type {
   DevilsAdvocateAnalysis,
@@ -29,17 +30,32 @@ export class DevilsAdvocateAgent implements IDevilsAdvocatePort {
       throw new Error('Tenancy violation: organizationId obrigatório para o Advogado do Diabo');
     }
 
-    const title = dealData?.dealTitle || `Oportunidade #${dealId}`;
-    const stage = dealData?.currentStage || 'Negociação / Proposta';
-    const currentProb = dealData?.currentProbability ?? 80;
-    const daysInStage = dealData?.daysInCurrentStage ?? 18;
-    const daysNoResponse = dealData?.daysSinceLastInteraction ?? 10;
-    const stageAvg = dealData?.stageAverageDays ?? 8;
-    const objections = dealData?.unresolvedObjections || [];
-    const competitors = dealData?.competitorsMentioned || [];
+    // Nenhum valor é inventado: sem a probabilidade declarada não há viés de otimismo a medir, e um
+    // sinal ausente (dias na etapa, última interação, média da etapa) simplesmente não entra no
+    // cálculo — fica `null` na saída e listado em `dataGaps`.
+    if (typeof dealData?.currentProbability !== 'number') {
+      throw new AppError(
+        'Negócio sem probabilidade declarada: não há forecast a revisar (nenhum valor é fabricado).',
+        422,
+      );
+    }
+    const title = dealData.dealTitle?.trim() || `Oportunidade ${dealId}`;
+    const stage = dealData.currentStage?.trim() || 'Etapa não informada';
+    const currentProb = dealData.currentProbability;
+    const daysInStage = dealData.daysInCurrentStage ?? null;
+    const daysNoResponse = dealData.daysSinceLastInteraction ?? null;
+    const stageAvg = dealData.stageAverageDays ?? null;
+    const objections = dealData.unresolvedObjections || [];
+    const competitors = dealData.competitorsMentioned || [];
 
-    const isStagnant = daysInStage > stageAvg * 1.5;
-    const hasGhostingRisk = daysNoResponse >= 7;
+    const dataGaps: string[] = [];
+    if (daysInStage === null) dataGaps.push('dias na etapa atual');
+    if (daysNoResponse === null) dataGaps.push('data da última interação');
+    if (stageAvg === null) dataGaps.push('média histórica de dias da etapa');
+
+    const isStagnant =
+      daysInStage !== null && stageAvg !== null ? daysInStage > stageAvg * 1.5 : false;
+    const hasGhostingRisk = daysNoResponse !== null && daysNoResponse >= 7;
 
     const evidences: string[] = [];
     let healthScore = 100;
@@ -57,6 +73,10 @@ export class DevilsAdvocateAgent implements IDevilsAdvocatePort {
       evidences.push(
         `Nenhuma resposta ou atividade registrada do cliente nos últimos ${daysNoResponse} dias.`,
       );
+    }
+
+    if (dataGaps.length > 0) {
+      evidences.push(`Sinais não disponíveis (não avaliados): ${dataGaps.join(', ')}.`);
     }
 
     if (objections.length > 0) {
@@ -103,8 +123,7 @@ export class DevilsAdvocateAgent implements IDevilsAdvocatePort {
       organizationId,
       currentStage: stage,
       currentForecastCategory: currentProb >= 80 ? 'Comprometido' : 'Provável',
-      declaredCloseDate:
-        dealData?.declaredCloseDate || new Date(Date.now() + 15 * 86400000).toISOString(),
+      declaredCloseDate: dealData.declaredCloseDate ?? null,
       analysisDate: new Date().toISOString(),
       optimismBiasDetected,
       overallHealthScore: healthScore,
@@ -114,6 +133,7 @@ export class DevilsAdvocateAgent implements IDevilsAdvocatePort {
         threatLevel: 'high',
         notes: 'Mencionado pelo cliente durante a fase de negociação de valores.',
       })),
+      dataGaps,
       stagnationMetrics: {
         daysInCurrentStage: daysInStage,
         daysSinceLastInteraction: daysNoResponse,
@@ -126,7 +146,7 @@ export class DevilsAdvocateAgent implements IDevilsAdvocatePort {
         recommendedProbability: recommendedProb,
         rationale,
         evidence: evidences,
-        uncertaintyLevel: evidences.length > 2 ? 'low' : 'medium',
+        uncertaintyLevel: dataGaps.length > 0 ? 'high' : evidences.length > 2 ? 'low' : 'medium',
       },
     };
 
