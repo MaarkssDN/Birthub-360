@@ -348,9 +348,9 @@ export function CrmBoardFiltersBar({
           className="min-w-0 flex-1 rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs sm:max-w-[16rem] sm:flex-none font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-all"
         >
           <option value="">Todas</option>
-          <option value="Quente">🔥 Quente</option>
-          <option value="Morno">🌤️ Morno</option>
-          <option value="Frio">❄️ Frio</option>
+          <option value="Quente">Quente</option>
+          <option value="Morno">Morno</option>
+          <option value="Frio">Frio</option>
         </select>
       </div>
       {(ownerFilter || searchQuery || enrichmentFilter || temperatureFilter) && (

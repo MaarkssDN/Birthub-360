@@ -3796,3 +3796,18 @@ CompareBar.test.tsx` verde. Contraste pós-fix confirmado no mesmo harness (não
   nenhuma mudança de valor — `BentoMetric.tsx`/`BentoInsight.tsx` não são afetados (mesma margem de
   antes). Suite `tests/e2e/accessibility.spec.ts` não rodou nesta sessão (sem Postgres/Redis no
   ambiente) — mesma limitação já registrada nos pilotos anteriores.
+
+## Redesign Impeccable (6 ondas) — app autenticado, 12/12/2026
+
+- **Escopo**: shell (`AppTopbar`, `ModuleNavPanel`, `MainLayout`), dashboard, CRM (toolbar,
+  kanban), dica contextual, Intelligence, Copilot HUD. Landing e Login ficaram de fora (decisão
+  humana em `PRODUCT.md`/`DESIGN.md`). Registro completo por onda em `docs/impeccable/`.
+- **Aprendizados reutilizáveis**:
+  - `.icon-3d` (`aurora-glass.css`) é CSS sem layer e vence utilitário `hidden` do Tailwind 4. Para
+    esconder por breakpoint, envolver em `<span className="hidden sm:contents">`.
+  - Rótulo de status fixo ("Pipeline Saudável", "SISTEMA OPERACIONAL", "Ativo") é dado fabricado
+    (AGENTS.md §25), mesmo quando parece decoração. Se não vem de métrica real, não existe.
+  - A frase "Solte cards aqui" é contrato dos e2e `crm-kanban*.spec.ts`; manter ao mexer no vazio.
+  - Vitest 4: `beforeEach(() => mock.mockReset())` devolve o mock e ele roda como hook de limpeza.
+- **Verificação**: tsc, lint, testes unitários das áreas tocadas e build verdes. Visual e e2e não
+  rodaram (download do Chromium bloqueado no ambiente da nuvem).
