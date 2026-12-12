@@ -30,6 +30,9 @@ jobs:
       image: semgrep/semgrep:1.189.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Histórico completo: o baseline das regras próprias compara contra a base do PR.
+          fetch-depth: 0
       - name: Semgrep scan (bloqueante)
         id: semgrep_scan
         run: semgrep scan --config p/typescript --config p/nodejs --config p/secrets --error --metrics=off --sarif-output=semgrep-results.sarif --exclude node_modules --exclude dist --exclude tests src server.ts worker.ts scripts
@@ -41,21 +44,36 @@ jobs:
           path: semgrep-results.sarif
           retention-days: 30
           if-no-files-found: warn
-      # Regras próprias de tenancy (.semgrep.yml, dono 99, revisão 13) em MODO RELATÓRIO:
-      # calibração da Onda 0A PR-B. O continue-on-error é temporário e nomeado — a promoção
-      # a bloqueante é o PR-C, só para regra com zero falso-positivo. Não é mascaramento:
-      # o step bloqueante acima segue intacto e a contagem sai no resumo.
+      # Regras próprias de tenancy (.semgrep.yml, dono 99, revisão 13) BLOQUEANTES SÓ P/ O NOVO
+      # (PR-C, decisão do Marcelo 2026-12-11: baseline + supressão gradual). Baseline fechado:
+      # pull_request/dispatch = merge-base HEAD x origin/main (NÃO base.sha: o checkout do PR
+      # é o merge commit com a main atual, e base.sha velho conta achado da main nova como
+      # novo — CI do #785 head ee42a526, bypass do #746); push = before. Nunca a ponta da
+      # main. Achado pré-existente no baseline não avermelha;
+      # achado novo avermelha (--error). Inventário e plano de redução com dono/prazo em
+      # docs/security/SEMGREP_PRC_PLANO_CORRECAO.md — baseline sem prazo viraria anistia.
+      # Pré-condição de publicação: imagem pinada (PR #755 da Tess) mergeada antes.
       - name: Testes das regras próprias (fixtures ruleid/ok)
         if: always()
         run: |
           for fixture in tests/semgrep/*.ts; do
             semgrep --test --config .semgrep.yml "$fixture" --metrics=off
           done
-      - name: Semgrep regras próprias Birthub (relatório, promoção no PR-C)
+      - name: Semgrep regras próprias Birthub (bloqueante p/ achado novo, baseline)
         id: semgrep_custom
         if: always()
-        continue-on-error: true
-        run: semgrep scan --config .semgrep.yml --metrics=off --sarif-output=semgrep-custom.sarif --exclude node_modules --exclude dist --exclude tests src server.ts worker.ts scripts
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            baseline="$BEFORE_SHA"
+          else
+            git fetch origin main
+            baseline="$(git merge-base HEAD origin/main)"
+          fi
+          echo "Baseline das regras próprias: $baseline"
+          semgrep scan --config .semgrep.yml --metrics=off --error --baseline-commit "$baseline" --sarif-output=semgrep-custom.sarif --exclude node_modules --exclude dist --exclude tests src server.ts worker.ts scripts
       - name: Upload SARIF das regras próprias (evidência)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -77,5 +95,5 @@ jobs:
             echo "- **SHA:** \`$TARGET_SHA\`"
             echo "- **Rulesets:** \`p/typescript\`, \`p/nodejs\`, \`p/secrets\` (\`--error\` bloqueante)"
             echo "- **Resultado:** \`$SCAN_OUTCOME\`"
-            echo "- **Regras próprias (.semgrep.yml, relatório PR-B):** \`$CUSTOM_OUTCOME\` — achados no artefato semgrep-custom-sarif"
+            echo "- **Regras próprias (.semgrep.yml, bloqueante p/ novo via baseline):** \`$CUSTOM_OUTCOME\` — achados novos no artefato semgrep-custom-sarif"
           } >> "$GITHUB_STEP_SUMMARY"

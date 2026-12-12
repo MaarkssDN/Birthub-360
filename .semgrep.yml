@@ -9,7 +9,11 @@
 # WARNING = inventário/calibração com uso legítimo majoritário. No PR-B nenhuma bloqueia
 # (step de relatório no workflow); promoção a bloqueante é o PR-C, regra a regra.
 # Exclusão nova exige categoria nomeada + motivo neste arquivo + revisão do 13.
-# Supressão genérica (blanket) é proibida.
+# Supressão genérica (blanket) é proibida. Supressão pontual (nosemgrep) SÓ para falso
+# positivo comprovado ou exceção aprovada pelo 13+99, sempre com categoria+model+motivo+
+# dono na linha — nunca para esconder achado verdadeiro. PR-C (decisão do Marcelo
+# 2026-12-11): bloqueante só p/ achado novo via baseline; inventário existente tem plano
+# de correção com dono/prazo em docs/security/SEMGREP_PRC_PLANO_CORRECAO.md.
 rules:
   - id: birthub.no-raw-prisma-outside-tenant-layer
     languages: [typescript]
@@ -35,7 +39,7 @@ rules:
 
   - id: birthub.no-bypass-rls-outside-allowlist
     languages: [typescript]
-    # WARNING na calibração: inventário de 55 ocorrências em src/ (2026-12-11, padrão AST),
+    # WARNING: inventário de 42 ocorrências (41 em src/ + scripts/tmp-verify-user.ts) em 2026-12-11, padrão AST,
     # maioria legítima (auth pré-tenant, workers cross-tenant, webhooks resolvendo tenant).
     # Promoção exige allowlist definitiva por categoria — decisão do Marcelo pendente.
     severity: WARNING
@@ -72,7 +76,7 @@ rules:
 
   - id: birthub.no-organization-id-from-request
     languages: [typescript]
-    severity: WARNING
+    severity: ERROR
     message: >-
       organizationId lido da requisição (body/query) permite ao cliente escolher o tenant.
       O tenant vem da sessão autenticada via requireTenant, nunca do payload.
