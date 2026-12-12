@@ -52,6 +52,43 @@ describe('Voice Hub — rótulos acessíveis', () => {
     }
   });
 
+  it('renomeia o botão do microfone ao ouvir e ao parar', () => {
+    class ReconhecimentoFake {
+      continuous = false;
+      interimResults = false;
+      lang = '';
+      onstart: (() => void) | null = null;
+      onresult: unknown = null;
+      onerror: unknown = null;
+      onend: (() => void) | null = null;
+      start() {
+        this.onstart?.();
+      }
+      stop() {
+        this.onend?.();
+      }
+    }
+    Object.defineProperty(window, 'SpeechRecognition', {
+      value: ReconhecimentoFake,
+      configurable: true,
+    });
+    try {
+      render(
+        <MemoryRouter>
+          <PlaygroundPage />
+        </MemoryRouter>,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ouvir mensagem' }));
+      expect(screen.getByRole('button', { name: 'Parar de ouvir' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Parar de ouvir' }));
+      expect(screen.getByRole('button', { name: 'Ouvir mensagem' })).toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(window, 'SpeechRecognition');
+    }
+  });
+
   it('nomeia campo e botão de envio do AgentOS', () => {
     render(
       <MemoryRouter>
