@@ -208,6 +208,8 @@ jobs:
       # (job 149519151956). O app de teste passa a subir configurado como em produção; a
       # organização é criada no step "Provisionar organização dos canais públicos".
       LANDING_LEAD_ORGANIZATION_ID: ci-fuzz-landing-org
+      # Webhook Evolution fail-closed: segredo sintético de CI (ST101 #768); header ausente/errado vira 401. WHATSAPP_TRANSPORT segue default baileys.
+      EVOLUTION_WEBHOOK_SECRET: ci-fuzz-evolution-webhook-secret
       APP_BASE_URL: http://127.0.0.1:3000
       API_BASE_URL: http://127.0.0.1:3000/api
 
@@ -266,6 +268,7 @@ jobs:
           PUBLIC_BOOKING_RATE_LIMIT_MAX=$PUBLIC_BOOKING_RATE_LIMIT_MAX
           PLATFORM_OPERATOR_TOKEN=$PLATFORM_OPERATOR_TOKEN
           LANDING_LEAD_ORGANIZATION_ID=$LANDING_LEAD_ORGANIZATION_ID
+          EVOLUTION_WEBHOOK_SECRET=$EVOLUTION_WEBHOOK_SECRET
           BOOTSTRAP_SUPERUSER_URL=postgresql://prospector:prospector_test_pass@localhost:5434/prospectordb_test
           EOF
 
