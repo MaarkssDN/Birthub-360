@@ -20,7 +20,11 @@ import { recordAiUsageCost } from '../metrics.js';
 import { isCircuitOpen, recordCircuitFailure, recordCircuitSuccess } from './circuit-breaker.js';
 import { recordLatency } from './dynamic-routing.js';
 import { normalizeTemperature, resolveFallbackTimeoutMs } from './http-client.js';
-import { resolveGroqModelName, resolveModelName } from './model-routing.js';
+import {
+  resolveGroqModelName,
+  resolveModelName,
+  resolveOpenRouterModelName,
+} from './model-routing.js';
 import { toChatCompletionMessages } from './parsing.js';
 import { estimateCostUsd } from './pricing.js';
 import { groqProvider } from './providers/groq.provider.js';
@@ -105,6 +109,7 @@ async function* streamWithProvider(
     case 'openrouter':
       url = 'https://openrouter.ai/api/v1/chat/completions';
       apiKey = process.env.OPENROUTER_API_KEY!;
+      effectiveModel = resolveOpenRouterModelName(resolvedModel);
       break;
     default:
       throw new Error(`Provider não suportado para streaming: ${provider.name}`);
