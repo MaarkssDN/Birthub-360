@@ -5,7 +5,7 @@
 // opt-in específico por script (um valor genérico como "1" ou o nome de outro script não vale).
 //
 // Os padrões de host espelham prisma/seed.ts (assertSeedEnvironmentSafe). Não importamos aquele
-// módulo porque ele executa o seed quando process.argv[1] termina em "seed.ts" (caso de scripts/seed.ts).
+// módulo porque ele executa o seed como efeito colateral quando process.argv[1] termina em "seed.ts".
 const FORBIDDEN_PRODUCTION_HOST_PATTERNS = [
   /\.rds\.amazonaws\.com$/i,
   /\.supabase\.co$/i,

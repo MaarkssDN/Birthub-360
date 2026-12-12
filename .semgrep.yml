@@ -30,8 +30,6 @@ rules:
       exclude:
         # Único dono do mecanismo: é aqui que o singleton nasce.
         - src/lib/prisma.ts
-        # Seed baseline nomeado (handoff 14 Bia: migrar p/ singleton ou registrar exceção).
-        - scripts/seed.ts
 
   - id: birthub.no-bypass-rls-outside-allowlist
     languages: [typescript]
