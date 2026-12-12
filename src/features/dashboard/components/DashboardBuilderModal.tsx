@@ -199,9 +199,9 @@ export function DashboardBuilderModal({
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
           {/* SELEÇÃO DO PERFIL / ROLE */}
           <div className="space-y-3">
-            <label className="text-xs font-bold uppercase tracking-wider text-ink-2 font-interface">
+            <p className="text-xs font-bold uppercase tracking-wider text-ink-2 font-interface">
               1. Perfil Operacional (Template Base)
-            </label>
+            </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {(['SDR', 'CLOSER', 'GESTOR'] as DashboardRole[]).map((r) => {
                 const tpl = ROLE_DEFAULT_TEMPLATES[r];
@@ -239,9 +239,9 @@ export function DashboardBuilderModal({
           {/* SELEÇÃO DOS 4 KPIS DO TOPO */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wider text-ink-2 font-interface">
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-2 font-interface">
                 2. Indicadores Chave no Topo ({selectedKpis.length}/4 selecionados)
-              </label>
+              </p>
               <span className="text-[11px] text-ink-3">Máximo de 4 cartões simultâneos</span>
             </div>
 
@@ -279,9 +279,9 @@ export function DashboardBuilderModal({
           {/* REORDENAÇÃO & ATIVAÇÃO DOS WIDGETS */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wider text-ink-2 font-interface">
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-2 font-interface">
                 3. Organização dos Blocos (Arraste ou use as setas para reordenar)
-              </label>
+              </p>
               <span className="text-[11px] text-ink-3">{enabledWidgets.size} blocos visíveis</span>
             </div>
 

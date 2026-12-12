@@ -1,9 +1,12 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AgentForm } from '../../../../src/features/voice-hub/components/AgentForm.js';
+import AgentOS from '../../../../src/features/voice-hub/pages/Dashboard/AgentOS.js';
 import PlaygroundPage from '../../../../src/features/voice-hub/pages/Dashboard/Playground.js';
+import ToolRegistry from '../../../../src/features/voice-hub/pages/Dashboard/ToolRegistry.js';
+import PlaygroundLegado from '../../../../src/features/voice-hub/pages/Playground.js';
 
 // a11y/noLabelWithoutControl: cada <label> precisa apontar para o seu campo.
 describe('Voice Hub — rótulos acessíveis', () => {
@@ -32,5 +35,46 @@ describe('Voice Hub — rótulos acessíveis', () => {
 
     expect(screen.getByLabelText('Modelo').tagName).toBe('SELECT');
     expect(screen.getByLabelText(/Temperatura/)).toHaveAttribute('type', 'range');
+  });
+
+  it('nomeia campo e botões só-ícone do playground (Dashboard e legado)', () => {
+    for (const Pagina of [PlaygroundPage, PlaygroundLegado]) {
+      const { unmount } = render(
+        <MemoryRouter>
+          <Pagina />
+        </MemoryRouter>,
+      );
+
+      expect(screen.getByLabelText('Mensagem de teste').tagName).toBe('INPUT');
+      expect(screen.getByRole('button', { name: 'Enviar mensagem de teste' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ouvir mensagem' })).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('nomeia campo e botão de envio do AgentOS', () => {
+    render(
+      <MemoryRouter>
+        <AgentOS />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Playground/ }));
+    expect(screen.getByLabelText('Mensagem para testar o agente').tagName).toBe('INPUT');
+    expect(screen.getByRole('button', { name: 'Enviar mensagem' })).toBeInTheDocument();
+  });
+
+  it('nomeia o botão de configurações de cada ferramenta do ToolRegistry', () => {
+    render(
+      <MemoryRouter>
+        <ToolRegistry />
+      </MemoryRouter>,
+    );
+
+    const botoes = screen.getAllByRole('button', { name: /^Configurações de / });
+    expect(botoes.length).toBeGreaterThan(0);
+    for (const botao of botoes) {
+      expect(botao.getAttribute('aria-label')).not.toBe('Configurações de ');
+    }
   });
 });
