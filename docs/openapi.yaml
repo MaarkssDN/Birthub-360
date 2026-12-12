@@ -1695,7 +1695,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name]
+              required: [name, scopes]
               properties:
                 name:
                   type: string
@@ -1703,10 +1703,15 @@ paths:
                   maxLength: 80
                 scopes:
                   type: array
+                  description: >-
+                    Escopos explícitos do catálogo, ao menos um. Lista vazia e
+                    curinga '*' não dão acesso (lote A3).
                   items:
                     type: string
-                  maxItems: 30
-                  default: []
+                    enum: [leads:read, leads:write, contacts:read, deals:read, deals:write, reports:read]
+                  minItems: 1
+                  maxItems: 6
+                  uniqueItems: true
                 expiresInDays:
                   type: integer
                   minimum: 1

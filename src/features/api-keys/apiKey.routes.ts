@@ -8,13 +8,20 @@ import { type NextFunction, type Request, type Response, Router } from 'express'
 import { z } from 'zod';
 import { AuditService } from '../../lib/audit/audit.service.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
+import { API_KEY_SCOPES, InvalidApiKeyScopeError } from './apiKey.scopes.js';
 import { createApiKey, listApiKeys, revokeApiKey } from './apiKey.service.js';
 
 const router = Router();
 
-const createSchema = z.object({
+// Escopos explícitos do catálogo, ao menos um: sem default vazio e sem
+// curinga (lote A3). Escopo desconhecido/reservado falha na validação → 400.
+export const createApiKeySchema = z.object({
   name: z.string().trim().min(1).max(80),
-  scopes: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
+  scopes: z
+    .array(z.enum(API_KEY_SCOPES))
+    .min(1)
+    .max(API_KEY_SCOPES.length)
+    .transform((scopes) => [...new Set(scopes)]),
   expiresInDays: z.number().int().positive().max(3650).nullish(),
 });
 
@@ -31,7 +38,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
 router.post('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const user = (req as AuthRequest).user;
-    const parsed = createSchema.safeParse(req.body);
+    const parsed = createApiKeySchema.safeParse(req.body);
     if (!parsed.success) {
       res
         .status(400)
@@ -58,6 +65,10 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
     });
     res.status(201).json({ success: true, key, rawKey });
   } catch (error) {
+    if (error instanceof InvalidApiKeyScopeError) {
+      res.status(400).json({ success: false, error: error.message });
+      return;
+    }
     next(error);
   }
 });
