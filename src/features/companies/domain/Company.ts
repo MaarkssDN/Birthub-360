@@ -9,12 +9,21 @@ import type { Repository } from '../../../shared/domain/Repository.js';
 import type { Company } from '../../../shared/types/crm.js';
 export type { Company };
 
+/** Campos ordenáveis da listagem de empresas (allowlist fechada — Blueprint 45, expansão DataTable). */
+export type CompanySortField = 'tradeName' | 'segment' | 'city' | 'status' | 'createdAt';
+
+export interface CompanySort {
+  field: CompanySortField;
+  direction: 'asc' | 'desc';
+}
+
 export interface CompanyRepository extends Repository<Company> {
   findAllWithFilters(
     organizationId: string,
     query?: string,
     page?: number,
     limit?: number,
+    sort?: CompanySort,
   ): Promise<{ data: Company[]; meta: unknown }>;
   findById(organizationId: string, id: string): Promise<Company | null>;
   create(organizationId: string, data: Partial<Company>): Promise<Company>;

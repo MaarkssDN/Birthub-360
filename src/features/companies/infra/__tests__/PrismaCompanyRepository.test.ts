@@ -18,13 +18,20 @@ const prismaMock = {
   $transaction: vi.fn(),
 };
 
+const envMock = { ENABLE_SEARCH: false };
+const searchCompaniesPageMock = vi.fn();
+
 vi.mock('../../../../lib/prisma', () => ({ prisma: prismaMock }));
-vi.mock('../../../../config/env', () => ({ env: { ENABLE_SEARCH: false } }));
+vi.mock('../../../../config/env', () => ({ env: envMock }));
+vi.mock('../../../../lib/search/index', () => ({
+  searchCompaniesPage: searchCompaniesPageMock,
+}));
 
 const { PrismaCompanyRepository } = await import('../PrismaCompanyRepository.js');
 
 afterEach(() => {
   vi.clearAllMocks();
+  envMock.ENABLE_SEARCH = false;
 });
 
 describe('PrismaCompanyRepository — conversão de status "Em análise"', () => {
@@ -85,5 +92,99 @@ describe('PrismaCompanyRepository — conversão de status "Em análise"', () =>
       data: expect.objectContaining({ status: 'Ativo' }),
     });
     expect(result.status).toBe('Ativo');
+  });
+});
+
+describe('PrismaCompanyRepository — ordenação da listagem (DataTable Empresas)', () => {
+  function lastFindManyArgs() {
+    const calls = prismaMock.company.findMany.mock.calls;
+    return calls[calls.length - 1]?.[0];
+  }
+
+  it('sem sort: default histórico createdAt desc com desempate por id, tenancy no where', async () => {
+    prismaMock.$transaction.mockResolvedValue([[], 0]);
+    const repo = new PrismaCompanyRepository();
+
+    await repo.findAllWithFilters('org-1', undefined, 1, 20);
+
+    expect(lastFindManyArgs()).toEqual(
+      expect.objectContaining({
+        where: { organizationId: 'org-1' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      }),
+    );
+  });
+
+  it('sort tradeName asc: orderBy da allowlist com desempate por id', async () => {
+    prismaMock.$transaction.mockResolvedValue([[], 0]);
+    const repo = new PrismaCompanyRepository();
+
+    await repo.findAllWithFilters('org-1', undefined, 1, 20, {
+      field: 'tradeName',
+      direction: 'asc',
+    });
+
+    expect(lastFindManyArgs()?.orderBy).toEqual([{ tradeName: 'asc' }, { id: 'asc' }]);
+  });
+
+  it('segment/city anuláveis: nulos sempre no fim, nas duas direções', async () => {
+    prismaMock.$transaction.mockResolvedValue([[], 0]);
+    const repo = new PrismaCompanyRepository();
+
+    await repo.findAllWithFilters('org-1', undefined, 1, 20, {
+      field: 'segment',
+      direction: 'desc',
+    });
+    expect(lastFindManyArgs()?.orderBy).toEqual([
+      { segment: { sort: 'desc', nulls: 'last' } },
+      { id: 'asc' },
+    ]);
+
+    await repo.findAllWithFilters('org-1', undefined, 1, 20, {
+      field: 'city',
+      direction: 'asc',
+    });
+    expect(lastFindManyArgs()?.orderBy).toEqual([
+      { city: { sort: 'asc', nulls: 'last' } },
+      { id: 'asc' },
+    ]);
+  });
+
+  it('sort fora da allowlist (chamador não confiável): cai no default, nunca interpola', async () => {
+    prismaMock.$transaction.mockResolvedValue([[], 0]);
+    const repo = new PrismaCompanyRepository();
+
+    await repo.findAllWithFilters('org-1', undefined, 1, 20, {
+      field: 'organizationId',
+      direction: 'asc',
+    } as never);
+
+    expect(lastFindManyArgs()?.orderBy).toEqual([{ createdAt: 'desc' }, { id: 'asc' }]);
+  });
+
+  it('busca com sort ativo pula o Meilisearch e usa o caminho Postgres ordenado', async () => {
+    envMock.ENABLE_SEARCH = true;
+    prismaMock.$transaction.mockResolvedValue([[], 0]);
+    const repo = new PrismaCompanyRepository();
+
+    await repo.findAllWithFilters('org-1', 'acme', 1, 20, {
+      field: 'tradeName',
+      direction: 'asc',
+    });
+
+    expect(searchCompaniesPageMock).not.toHaveBeenCalled();
+    expect(lastFindManyArgs()?.orderBy).toEqual([{ tradeName: 'asc' }, { id: 'asc' }]);
+    expect(lastFindManyArgs()?.where.organizationId).toBe('org-1');
+  });
+
+  it('busca sem sort mantém o caminho Meilisearch quando habilitado', async () => {
+    envMock.ENABLE_SEARCH = true;
+    searchCompaniesPageMock.mockResolvedValue({ ids: [], total: 0 });
+    const repo = new PrismaCompanyRepository();
+
+    const result = await repo.findAllWithFilters('org-1', 'acme', 1, 20);
+
+    expect(searchCompaniesPageMock).toHaveBeenCalledWith('org-1', 'acme', 20, 0);
+    expect(result.data).toEqual([]);
   });
 });

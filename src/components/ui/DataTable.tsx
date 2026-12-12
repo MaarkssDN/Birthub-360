@@ -9,9 +9,11 @@
  * scope="col"), cabeçalho ordenável como <button> dentro do <th> com
  * aria-sort, ciclo asc → desc → sem ordenação, região rolável focável e
  * nomeada, anúncio discreto via aria-live e foco visível com token do tema.
- * Sem virtualização no piloto (20 linhas/página): semântica completa vale
- * mais que virtualizar dataset pequeno — o débito de cabeçalho não navegável
- * do VirtualTable não é herdado aqui.
+ * Sem virtualização (decisão R1 caminho A, Agente 00): teto registrado de
+ * DATA_TABLE_MAX_ROWS linhas por página — semântica completa vale mais que
+ * virtualizar dataset pequeno, e o débito de cabeçalho não navegável do
+ * VirtualTable não é herdado aqui. Página maior que o teto ou scroll infinito
+ * exigem reintroduzir virtualização preservando a semântica (caminho B).
  */
 
 import {
@@ -25,6 +27,9 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 
 export type DataTableColumnDef<T> = ColumnDef<T, unknown>;
+
+/** Teto registrado de linhas por página sem virtualização (R1 caminho A). */
+export const DATA_TABLE_MAX_ROWS = 100;
 export type DataTableSortingState = SortingState;
 
 /** Metadados de apresentação por coluna (via `meta` do ColumnDef). */
@@ -34,6 +39,8 @@ export interface DataTableColumnMeta {
   /** Largura em pixels ou string CSS. */
   width?: number | string;
   align?: 'left' | 'center' | 'right';
+  /** Classes extras no <th> e no <td> (ex.: ocultar a coluna inteira num breakpoint — cabeçalho ordenável oculto não pode ficar focável invisível). */
+  className?: string;
 }
 
 interface DataTableProps<T> {
@@ -49,6 +56,8 @@ interface DataTableProps<T> {
   caption: string;
   /** Anúncio discreto de ordenação/página para leitor de tela. */
   sortAnnouncement?: string;
+  /** Classes extras por linha (ex.: indicação de linha selecionada). */
+  rowClassName?: (row: T) => string;
   className?: string;
 }
 
@@ -72,6 +81,7 @@ export function DataTable<T>({
   emptyState,
   caption,
   sortAnnouncement,
+  rowClassName,
   className = '',
 }: DataTableProps<T>) {
   const table = useReactTable({
@@ -136,7 +146,7 @@ export function DataTable<T>({
                           : undefined
                       }
                       style={widthStyle(meta?.width)}
-                      className={`px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-ink-2 ${alignClass(meta?.align)}`}
+                      className={`px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-ink-2 ${alignClass(meta?.align)} ${meta?.className ?? ''}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -188,7 +198,7 @@ export function DataTable<T>({
               : table.getRowModel().rows.map((row) => (
                   <tr
                     key={row.id}
-                    className="h-[72px] border-b border-line transition-colors hover:bg-surface-2"
+                    className={`group h-[72px] border-b border-line transition-colors hover:bg-surface-2 ${rowClassName ? rowClassName(row.original) : ''}`}
                   >
                     {row.getVisibleCells().map((cell) => {
                       const meta = cell.column.columnDef.meta as DataTableColumnMeta | undefined;
@@ -196,7 +206,7 @@ export function DataTable<T>({
                         <td
                           key={cell.id}
                           style={widthStyle(meta?.width)}
-                          className={`px-4 align-middle text-sm text-ink ${alignClass(meta?.align)}`}
+                          className={`px-4 align-middle text-sm text-ink ${alignClass(meta?.align)} ${meta?.className ?? ''}`}
                         >
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>

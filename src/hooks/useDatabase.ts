@@ -61,10 +61,20 @@ export function useCompanies(params?: {
   search?: string;
   status?: string;
   segment?: string;
+  sort?: string;
+  dir?: 'asc' | 'desc';
 }) {
   const { data, loading, error, refetch } = useFetch(
     () => companiesDB.list(params),
-    [params?.page, params?.limit, params?.search, params?.status, params?.segment],
+    [
+      params?.page,
+      params?.limit,
+      params?.search,
+      params?.status,
+      params?.segment,
+      params?.sort,
+      params?.dir,
+    ],
   );
 
   const createCompany = useCallback(

@@ -19,6 +19,8 @@ export const companiesDB = {
     status?: string;
     segment?: string;
     city?: string;
+    sort?: string;
+    dir?: 'asc' | 'desc';
   }) => {
     const qs = new URLSearchParams();
     if (params?.page) qs.set('page', String(params.page));
@@ -28,6 +30,8 @@ export const companiesDB = {
     if (params?.status) qs.set('status', params.status);
     if (params?.segment) qs.set('segment', params.segment);
     if (params?.city) qs.set('city', params.city);
+    if (params?.sort) qs.set('sort', params.sort);
+    if (params?.dir) qs.set('dir', params.dir);
     return api.get<PaginatedResponse<Company>>(`/api/companies?${qs.toString()}`);
   },
 
