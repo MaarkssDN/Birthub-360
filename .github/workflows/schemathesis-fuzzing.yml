@@ -91,6 +91,8 @@ jobs:
       ALLOWED_ORIGINS: http://localhost:3000
       AUTH_RATE_LIMIT_MAX: 1000
       PLATFORM_OPERATOR_TOKEN: ci-test-operator-token-not-for-production
+      # Webhook Evolution fail-closed: segredo sintético de CI (ST101 #768); header ausente/errado vira 401. WHATSAPP_TRANSPORT segue default baileys.
+      EVOLUTION_WEBHOOK_SECRET: ci-fuzz-evolution-webhook-secret
 
     steps:
       - name: Checkout repository
