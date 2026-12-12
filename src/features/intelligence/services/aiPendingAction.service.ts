@@ -1,10 +1,11 @@
 import type { AIPendingAction } from '@prisma/client';
 import { MailerNotConfiguredError, sendEmail } from '../../../lib/email/mailer.js';
+import { toPrismaLeadStatus } from '../../../lib/enumMap.js';
 import { integrationSettingsRepository } from '../../../lib/integrations/integrationSettings.repository.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { sanitizeAuditPayload } from '../../../lib/security/auditSanitizer.js';
-import type { ActivityType } from '../../../lib/zod.js';
+import type { ActivityType, LeadStatus } from '../../../lib/zod.js';
 import { container } from '../../../shared/di/container.js';
 import { activityService } from '../../activities/services/activity.service.js';
 import type { NoteUseCases } from '../../notes/application/NoteUseCases.js';
@@ -12,6 +13,20 @@ import {
   type NotificationKind,
   notificationService,
 } from '../../notifications/notification.service.js';
+import {
+  isTasksAndNotesWrite,
+  runApprovedTasksAndNotes,
+  universalTasksAndNotesSchema,
+} from '../tools/universalTasksAndNotesTool.js';
+
+/** Status aceitos por `update_lead_qualification` (mesmo enum da ferramenta em `tools/crmTools.ts`,
+ * já no formato do enum Prisma). */
+const QUALIFICATION_STATUSES = new Set<string>([
+  'Lead_Recebido',
+  'Qualificacao_SDR',
+  'Reuniao_Agendada',
+  'Lead_Desqualificado',
+]);
 
 export interface ExecutionResult {
   /** Mantido como `sent` por compatibilidade com a API/UI: true significa que a ação foi executada. */
@@ -22,7 +37,9 @@ export interface ExecutionResult {
     | 'unsupported_action'
     | 'missing_owner'
     /** Credencial do tenant existe mas não decifra — reconfigurar; nunca tratada como ausente. */
-    | 'credentials_unreadable';
+    | 'credentials_unreadable'
+    /** Alvo (lead/empresa/contato) inexistente neste tenant no momento da execução — nada gravado. */
+    | 'target_not_found';
 }
 
 interface SendEmailPayload {
@@ -73,6 +90,22 @@ interface NotifyTeamPayload {
   title?: string;
   body?: string | null;
   kind?: NotificationKind;
+}
+
+/** DEM-20261211-011: payload de `update_lead_qualification` (proposto em `tools/crmTools.ts`). */
+interface UpdateLeadQualificationPayload {
+  leadId?: string;
+  score?: number;
+  summary?: string;
+  status?: string;
+}
+
+/** DEM-20261211-011: payload de `save_prompt` (proposto em `tools/scriptAndPromptTool.ts`). */
+interface SavePromptPayload {
+  name?: string;
+  category?: string;
+  tags?: string[];
+  content?: string;
 }
 
 type ExecutableAction = Pick<AIPendingAction, 'id' | 'action' | 'payload' | 'organizationId'>;
@@ -272,6 +305,87 @@ export async function executeAction(action: ExecutableAction): Promise<Execution
       return { sent: true };
     }
 
+    if (action.action === 'update_lead_qualification') {
+      // DEM-20261211-011: score/status só mudam depois da aprovação humana; o filtro por
+      // organizationId é refeito aqui (a proposta pode ter sido criada antes de o lead sumir).
+      const payload = action.payload as UpdateLeadQualificationPayload;
+      const status = payload.status;
+      if (
+        !action.organizationId ||
+        !payload.leadId ||
+        typeof payload.score !== 'number' ||
+        !Number.isFinite(payload.score) ||
+        payload.score < 0 ||
+        payload.score > 100 ||
+        !payload.summary ||
+        !status ||
+        !QUALIFICATION_STATUSES.has(status)
+      ) {
+        return { sent: false, reason: 'unsupported_action' };
+      }
+      const { count } = await prisma.lead.updateMany({
+        where: { id: payload.leadId, organizationId: action.organizationId },
+        data: {
+          score: payload.score,
+          status: toPrismaLeadStatus(status as LeadStatus) as never,
+          qualification: {
+            score: payload.score,
+            summary: payload.summary,
+            evaluatedAt: new Date().toISOString(),
+          },
+        },
+      });
+      return count === 0 ? { sent: false, reason: 'target_not_found' } : { sent: true };
+    }
+
+    if (action.action === 'save_prompt') {
+      // DEM-20261211-011: o Prompt entra na biblioteca como `approved` porque um humano acabou de
+      // aprovar exatamente este conteúdo.
+      const payload = action.payload as SavePromptPayload;
+      if (
+        !action.organizationId ||
+        !payload.name?.trim() ||
+        !payload.category?.trim() ||
+        !payload.content?.trim()
+      ) {
+        return { sent: false, reason: 'unsupported_action' };
+      }
+      await prisma.prompt.create({
+        data: {
+          organizationId: action.organizationId,
+          name: payload.name.trim(),
+          category: payload.category.trim(),
+          version: '1.0.0',
+          owner: 'Swarm Script Factory',
+          tags: Array.isArray(payload.tags)
+            ? payload.tags.filter((t) => typeof t === 'string')
+            : [],
+          variables: {},
+          history: [{ timestamp: new Date().toISOString(), content: payload.content }],
+          approved: true,
+        },
+      });
+      return { sent: true };
+    }
+
+    if (action.action === 'universal_tasks_and_notes') {
+      // DEM-20261211-011: create_task/create_note (CRM interno + sincronização externa) só rodam
+      // a partir daqui, depois da aprovação humana.
+      if (!action.organizationId) {
+        return { sent: false, reason: 'unsupported_action' };
+      }
+      const parsed = universalTasksAndNotesSchema.safeParse(action.payload);
+      if (!parsed.success || !isTasksAndNotesWrite(parsed.data.action)) {
+        return { sent: false, reason: 'unsupported_action' };
+      }
+      const raw = await runApprovedTasksAndNotes(action.organizationId, parsed.data);
+      const result = JSON.parse(raw) as { success?: boolean; targetNotFound?: boolean };
+      if (result.success === true) {
+        return { sent: true };
+      }
+      return { sent: false, reason: result.targetNotFound ? 'target_not_found' : 'send_failed' };
+    }
+
     return { sent: false, reason: 'unsupported_action' };
   } catch (error: any) {
     if (error instanceof MailerNotConfiguredError) {
@@ -313,7 +427,9 @@ export async function executeAndRecord(action: ExecutableAction): Promise<Execut
                   ? 'Lead sem responsável real definido no CRM — informe o responsável explicitamente para executar esta ação.'
                   : result.reason === 'credentials_unreadable'
                     ? 'Credenciais da integração ilegíveis (falha de decifra) — reconfigure a integração no Hub Universal.'
-                    : null,
+                    : result.reason === 'target_not_found'
+                      ? 'Registro alvo (lead, empresa ou contato) não existe mais nesta organização — nada foi gravado.'
+                      : null,
         },
   });
 
