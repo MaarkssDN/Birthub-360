@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { prisma } from '../src/lib/prisma.js';
+import { assertProductionGuard } from './lib/prodGuard.js';
 
 // A conta de demonstração (video.demo@birthhub360.com.br) é criada pela própria tela de cadastro do
 // produto (Better Auth gera o hash de senha correto e o hook em src/lib/auth.ts já cria a
@@ -9,6 +10,7 @@ import { prisma } from '../src/lib/prisma.js';
 const DEMO_EMAIL = 'video.demo@birthhub360.com.br';
 
 async function main() {
+  assertProductionGuard('seed-video-demo');
   await prisma.$transaction(
     async (tx) => {
       await tx.$executeRawUnsafe(`SELECT set_config('app.bypass_rls', 'on', TRUE);`);
