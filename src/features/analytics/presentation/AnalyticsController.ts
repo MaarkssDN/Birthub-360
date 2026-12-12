@@ -5,6 +5,7 @@ import {
   buildCohortCsv,
   buildUnifiedTimelineCsv,
 } from '../application/AnalyticsUseCases.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { UnifiedTimelineQuery } from '../domain/Analytics.js';
 
 const MIN_MONTHS = 1;
@@ -33,6 +34,31 @@ const TIMELINE_OUTCOMES: readonly TimelineOutcomeFilter[] = ['all', 'success', '
 function parseQueryEnum<T extends string>(raw: unknown, allowed: readonly T[], fallback: T): T {
   const value = typeof raw === 'string' ? raw : '';
   return (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+const TIMELINE_DEFAULT_PAGE = 1;
+const TIMELINE_DEFAULT_LIMIT = 50;
+const TIMELINE_MAX_LIMIT = 200;
+
+/**
+ * Paginação da timeline segue o contrato do docs/openapi.yaml: inteiro decimal em
+ * [1, max]. Ausente → default; qualquer outra coisa (negativo, zero, fração, notação
+ * científica, número além do safe integer) → 400, em vez de cair num valor float/clamp
+ * silencioso que vaza no `meta.page` da resposta.
+ */
+function parseTimelinePaginationParam(
+  raw: unknown,
+  name: 'page' | 'limit',
+  fallback: number,
+  max: number,
+): number {
+  if (raw === undefined) return fallback;
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  const parsed = /^\d{1,16}$/.test(value) ? Number(value) : Number.NaN;
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > max) {
+    throw new AppError(`Parâmetro "${name}" deve ser um inteiro entre 1 e ${max}.`, 400);
+  }
+  return parsed;
 }
 
 function parseMonths(raw: unknown): number {
@@ -182,16 +208,26 @@ export class AnalyticsController {
       const { organizationId } = (req as AuthRequest).user;
       const { period, entityType, outcome, search, page, limit } = req.query;
 
-      const pageNum = page ? Number.parseInt(String(page), 10) : 1;
-      const limitNum = limit ? Number.parseInt(String(limit), 10) : 50;
+      const pageNum = parseTimelinePaginationParam(
+        page,
+        'page',
+        TIMELINE_DEFAULT_PAGE,
+        Number.MAX_SAFE_INTEGER,
+      );
+      const limitNum = parseTimelinePaginationParam(
+        limit,
+        'limit',
+        TIMELINE_DEFAULT_LIMIT,
+        TIMELINE_MAX_LIMIT,
+      );
 
       const result = await this.analyticsUseCases.unifiedTimeline(organizationId, {
         period: parseQueryEnum(period, TIMELINE_PERIODS, '30d'),
         entityType: parseQueryEnum(entityType, TIMELINE_ENTITY_TYPES, 'all'),
         outcome: parseQueryEnum(outcome, TIMELINE_OUTCOMES, 'all'),
         search: search ? String(search) : undefined,
-        page: Number.isFinite(pageNum) && pageNum > 0 ? pageNum : 1,
-        limit: Number.isFinite(limitNum) && limitNum > 0 ? Math.min(limitNum, 200) : 50,
+        page: pageNum,
+        limit: limitNum,
       });
 
       res.json({
