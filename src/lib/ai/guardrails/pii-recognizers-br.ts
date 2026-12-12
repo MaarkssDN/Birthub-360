@@ -215,6 +215,7 @@ const GATILHOS = [
   'sra.',
   'dr.',
   'dra.',
+  'nome completo? cliente',
 ];
 const GATILHO = `(?:${GATILHOS.map((g) =>
   g
@@ -301,17 +302,21 @@ export function resolveOverlaps(spans: PiiSpan[]): PiiSpan[] {
  */
 export function detectPiiBr(text: string, threshold = 0.5): PiiSpan[] {
   const spans = detectRaw(text, threshold);
+  // findEncodedTokenSpans deduplica pelo conteúdo decodificado: ocorrência
+  // repetida do mesmo token precisa gerar span em cada posição (R1 do G4).
   for (const { raw, decoded } of findEncodedTokenSpans(text)) {
     const internos = detectRaw(decoded, threshold);
     if (internos.length === 0) continue;
-    const start = text.indexOf(raw);
-    if (start < 0) continue;
-    spans.push({
-      start,
-      end: start + raw.length,
-      entity: internos[0].entity,
-      score: internos[0].score,
-    });
+    let start = text.indexOf(raw);
+    while (start >= 0) {
+      spans.push({
+        start,
+        end: start + raw.length,
+        entity: internos[0].entity,
+        score: internos[0].score,
+      });
+      start = text.indexOf(raw, start + raw.length);
+    }
   }
   return resolveOverlaps(spans);
 }

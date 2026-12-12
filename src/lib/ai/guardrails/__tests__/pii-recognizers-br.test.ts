@@ -6,6 +6,7 @@ import {
   isValidCpf,
   prepareForExternalProvider,
   redactPiiBr,
+  resolveOverlaps,
 } from '../pii-recognizers-br.js';
 
 // Dados sintéticos gerados algoritmicamente; nenhum dado real.
@@ -87,5 +88,87 @@ describe('pii-recognizers-br — fail-closed', () => {
     });
     expect(redacted).not.toContain(CPF);
     expect(redacted).toContain('[BR_CPF]');
+  });
+});
+
+describe('pii-recognizers-br — cobertura de ramos', () => {
+  it('checksum: formatos inválidos e CNPJ alfanumérico válido', () => {
+    expect(isValidCpf('123')).toBe(false);
+    expect(isValidCnpj('123')).toBe(false);
+    expect(isValidCnpj('AB123456780107')).toBe(true);
+    expect(isValidCnpj('AB123456780108')).toBe(false);
+  });
+
+  it('checksum inválido só detecta com contexto', () => {
+    expect(detectPiiBr('documento 529.982.247-26').map((s) => s.entity)).toContain('BR_CPF');
+    expect(detectPiiBr('numero 529.982.247-26 solto')).toEqual([]);
+    expect(detectPiiBr('empresa 11.222.333/0001-82').map((s) => s.entity)).toContain('BR_CNPJ');
+    expect(detectPiiBr('codigo 11.222.333/0001-82 solto')).toEqual([]);
+  });
+
+  it('cartão: Luhn válido, inválido com contexto e inválido sem contexto', () => {
+    expect(detectPiiBr('cartao 4111 1111 1111 1111').map((s) => s.entity)).toContain('CREDIT_CARD');
+    expect(detectPiiBr('fatura 4111 1111 1111 1112').map((s) => s.entity)).toContain('CREDIT_CARD');
+    expect(detectPiiBr('sequencia 4111 1111 1111 1112 solta')).toEqual([]);
+  });
+
+  it('telefone: fixo, +55, sem formatação e relabel Pix', () => {
+    expect(detectPiiBr('ligar (16) 3232-1010').map((s) => s.entity)).toContain('PHONE_BR');
+    expect(detectPiiBr('whatsapp +55 16 99988-7766').map((s) => s.entity)).toContain('PHONE_BR');
+    expect(detectPiiBr('celular 16999887766').map((s) => s.entity)).toContain('PHONE_BR');
+    expect(detectPiiBr('chave pix (16) 99988-7766').map((s) => s.entity)).toContain('PIX_KEY');
+  });
+
+  it('RG e nascimento sem contexto não detectam; CEP/placa por formato detectam', () => {
+    expect(detectPiiBr('codigo 12.345.678-9 solto')).toEqual([]);
+    expect(detectPiiBr('entrega em 03/04/1990')).toEqual([]);
+    expect(detectPiiBr('codigo 14010-000').map((s) => s.entity)).toContain('BR_CEP');
+    expect(detectPiiBr('codigo ABC1D23').map((s) => s.entity)).toContain('BR_PLATE');
+  });
+
+  it('nome: aqui é, linha isolada, gatilho nome completo e parada em verbo', () => {
+    expect(detectPiiBr('aqui é mariana silva, tudo bem').map((s) => s.entity)).toContain('PERSON');
+    expect(detectPiiBr('Mariana Silva\nassinatura').map((s) => s.entity)).toContain('PERSON');
+    expect(detectPiiBr('nome completo? cliente Mariana Silva').map((s) => s.entity)).toContain(
+      'PERSON',
+    );
+    const spans = detectPiiBr('cliente Mariana Silva relatou atraso');
+    expect(spans[0].entity).toBe('PERSON');
+  });
+
+  it('threshold alto filtra pessoa e endereço', () => {
+    expect(detectPiiBr('cliente Mariana Silva, Rua das Palmeiras 123', 0.9)).toEqual([]);
+  });
+
+  it('anti-encoding: token repetido gera span em cada ocorrência', () => {
+    const cod = Buffer.from('52998224725').toString('base64');
+    const spans = detectPiiBr(`primeiro ${cod} segundo ${cod} fim`);
+    expect(spans).toHaveLength(2);
+    expect(spans.every((s) => s.entity === 'BR_CPF')).toBe(true);
+    const { redacted } = redactPiiBr(`primeiro ${cod} segundo ${cod} fim`);
+    expect(redacted).not.toContain(cod);
+  });
+
+  it('anti-encoding: token sem PII é preservado', () => {
+    const cod = Buffer.from('texto comum qualquer').toString('base64');
+    expect(detectPiiBr(`mensagem ${cod} fim`)).toEqual([]);
+  });
+
+  it('resolveOverlaps prioriza entidade e span mais longo', () => {
+    const spans = resolveOverlaps([
+      { start: 0, end: 20, entity: 'PERSON', score: 0.8 },
+      { start: 5, end: 16, entity: 'BR_CPF', score: 0.95 },
+      { start: 30, end: 40, entity: 'ADDRESS', score: 0.8 },
+    ]);
+    expect(spans.map((s) => s.entity)).toEqual(['BR_CPF', 'ADDRESS']);
+  });
+
+  it('fail-closed: erro de detecção vira PiiBlockedError', () => {
+    expect(() =>
+      prepareForExternalProvider(null as unknown as string, { legalBasisRegistered: true }),
+    ).toThrow(PiiBlockedError);
+    const err = new PiiBlockedError('bloqueado');
+    expect(err.code).toBe('PII_BLOCKED');
+    expect(err.name).toBe('PiiBlockedError');
   });
 });
