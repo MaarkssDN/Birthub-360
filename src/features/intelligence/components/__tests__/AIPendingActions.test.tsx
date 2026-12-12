@@ -136,6 +136,63 @@ describe('AIPendingActions — estados', () => {
   });
 });
 
+describe('AIPendingActions — escritas do enxame que exigem aprovação (DEM-20261211-011)', () => {
+  it('rotula qualificação, Prompt, anotação e tarefa com o efeito real da aprovação', async () => {
+    setupGet({
+      pending: [
+        {
+          id: 'q1',
+          entity: 'Lead',
+          action: 'update_lead_qualification',
+          payload: { leadId: 'lead-1', summary: 'ICP forte' },
+          riskLevel: 'medium',
+        },
+        {
+          id: 'p1',
+          entity: 'Prompt',
+          action: 'save_prompt',
+          payload: { name: 'Script CFO' },
+          riskLevel: 'medium',
+        },
+        {
+          id: 'n1',
+          entity: 'Note',
+          action: 'universal_tasks_and_notes',
+          payload: { action: 'create_note', leadId: 'lead-1' },
+          riskLevel: 'medium',
+        },
+        {
+          id: 't1',
+          entity: 'Activity',
+          action: 'universal_tasks_and_notes',
+          payload: { action: 'create_task' },
+          riskLevel: 'high',
+        },
+      ],
+      awaiting: { actions: [] },
+      failed: { actions: [] },
+    });
+    render(<AIPendingActions />);
+
+    expect(await screen.findByText('Qualificação do lead (score e status)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Aplicar qualificação/ })).toBeTruthy();
+    expect(screen.getByText('Prompt para a biblioteca')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Salvar prompt/ })).toBeTruthy();
+    expect(screen.getByText('Anotação sugerida')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Criar anotação/ })).toBeTruthy();
+    expect(screen.getByText('Tarefa sugerida')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Criar tarefa/ })).toBeTruthy();
+    expect(
+      screen.getByTitle('Grava a nota, o resumo e o novo status do lead no CRM.'),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByTitle(
+        'Grava no CRM e, se pedido, sincroniza com a plataforma externa conectada (Trello, Monday, Bitrix, Notion).',
+      ),
+    ).toHaveLength(2);
+  });
+});
+
 describe('AIPendingActions — aprovar e descartar', () => {
   it('aprova com sucesso e remove o cartão', async () => {
     setupGet({ pending: [emailAction], awaiting: { actions: [] }, failed: { actions: [] } });
