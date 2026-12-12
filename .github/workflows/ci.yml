@@ -173,6 +173,9 @@ jobs:
       PLATFORM_OPERATOR_TOKEN: ci-test-operator-token-not-for-production
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      # Fallback do gateway quando a cota da Groq esgota (429 TPD): sem repassar o
+      # secret ao job, o provider OpenRouter nunca assumia no CI (Verify AI vermelho).
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -294,7 +297,7 @@ jobs:
         run: bash scripts/db/bootstrap-app-role.sh localhost 5434 prospector prospectordb_test
 
       - name: Golden Dataset live regression gate
-        if: ${{ !cancelled() && (env.GROQ_API_KEY != '' || env.OPENAI_API_KEY != '') }}
+        if: ${{ !cancelled() && (env.GROQ_API_KEY != '' || env.OPENAI_API_KEY != '' || env.OPENROUTER_API_KEY != '') }}
         continue-on-error: true
         env:
           GOLDEN_EVAL_USE_LLM_JUDGE: 'true'
@@ -351,7 +354,7 @@ jobs:
       - name: Verify integrations (provedores externos)
         run: npm run verify:integrations
 
-      # verify:ai gera conteúdo real via GROQ_API_KEY/OPENAI_API_KEY (env do job). Bloqueante:
+      # verify:ai gera conteúdo real via GROQ_API_KEY/OPENAI_API_KEY/OPENROUTER_API_KEY (env do job). Bloqueante:
       # sem motor configurado o script aborta — falha aqui é sinal real de regressão no Hub de IA.
       - name: Verify AI (Hub de IA — geração real)
         run: npm run verify:ai
