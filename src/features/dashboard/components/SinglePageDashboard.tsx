@@ -11,7 +11,6 @@ import {
   Flame,
   Layers,
   PhoneCall,
-  Radar,
   RotateCw,
   Search,
   SlidersHorizontal,
@@ -163,11 +162,8 @@ export function SinglePageDashboard() {
             className="bh-platform-card group relative p-5 transition-colors overflow-hidden motion-gpu"
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="bh-label text-sm font-bold uppercase tracking-wider text-[var(--card-accent)] flex items-center gap-2 font-interface">
+              <span className="bh-label text-sm font-semibold tracking-normal text-[var(--card-accent)] flex items-center gap-2 font-interface">
                 <Target className="w-4 h-4 text-[var(--card-accent)]" /> Volume em Pipeline
-              </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[color-mix(in_srgb,var(--card-accent)_80%,black)] dark:text-[color-mix(in_srgb,var(--card-accent)_80%,white)]">
-                Ativo
               </span>
             </div>
             <p className="text-2xl sm:text-3xl font-bold text-ink font-mono tracking-tight tabular-nums numeric-tabular-cell">
@@ -203,7 +199,7 @@ export function SinglePageDashboard() {
             className="bh-platform-card group relative p-5 transition-colors overflow-hidden motion-gpu"
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="bh-label text-sm font-bold uppercase tracking-wider text-[var(--card-accent)] flex items-center gap-2 font-interface">
+              <span className="bh-label text-sm font-semibold tracking-normal text-[var(--card-accent)] flex items-center gap-2 font-interface">
                 <TrendingUp className="w-4 h-4 text-[var(--card-accent)]" /> Taxa de Conversão
               </span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[color-mix(in_srgb,var(--card-accent)_80%,black)] dark:text-[color-mix(in_srgb,var(--card-accent)_80%,white)]">
@@ -235,7 +231,7 @@ export function SinglePageDashboard() {
             className="bh-platform-card group relative p-5 transition-colors overflow-hidden motion-gpu"
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="bh-label text-sm font-bold uppercase tracking-wider text-[var(--card-accent)] flex items-center gap-2 font-interface">
+              <span className="bh-label text-sm font-semibold tracking-normal text-[var(--card-accent)] flex items-center gap-2 font-interface">
                 <Activity className="w-4 h-4 text-[var(--card-accent)]" /> Atividades Pendentes
               </span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[color-mix(in_srgb,var(--card-accent)_80%,black)] dark:text-[color-mix(in_srgb,var(--card-accent)_80%,white)]">
@@ -267,7 +263,7 @@ export function SinglePageDashboard() {
             className="bh-platform-card group relative p-5 transition-colors overflow-hidden motion-gpu"
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="bh-label text-sm font-bold uppercase tracking-wider text-[var(--card-accent)] flex items-center gap-2 font-interface">
+              <span className="bh-label text-sm font-semibold tracking-normal text-[var(--card-accent)] flex items-center gap-2 font-interface">
                 <Users className="w-4 h-4 text-[var(--card-accent)]" /> Contas e Empresas
               </span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[color-mix(in_srgb,var(--card-accent)_80%,black)] dark:text-[color-mix(in_srgb,var(--card-accent)_80%,white)]">
@@ -299,7 +295,7 @@ export function SinglePageDashboard() {
             className="bh-platform-card group relative p-5 transition-colors overflow-hidden motion-gpu"
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="bh-label text-sm font-bold uppercase tracking-wider text-[var(--card-accent)] flex items-center gap-2 font-interface">
+              <span className="bh-label text-sm font-semibold tracking-normal text-[var(--card-accent)] flex items-center gap-2 font-interface">
                 <CheckCircle2 className="w-4 h-4 text-[var(--card-accent)]" /> Ganhos no Mês
               </span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[color-mix(in_srgb,var(--card-accent)_80%,black)] dark:text-[color-mix(in_srgb,var(--card-accent)_80%,white)]">
@@ -331,7 +327,7 @@ export function SinglePageDashboard() {
             className="bh-platform-card group relative p-5 transition-colors overflow-hidden motion-gpu"
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="bh-label text-sm font-bold uppercase tracking-wider text-[var(--card-accent)] flex items-center gap-2 font-interface">
+              <span className="bh-label text-sm font-semibold tracking-normal text-[var(--card-accent)] flex items-center gap-2 font-interface">
                 <Zap className="w-4 h-4 text-[var(--card-accent)]" /> Leads em Prospecção
               </span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[color-mix(in_srgb,var(--card-accent)_80%,black)] dark:text-[color-mix(in_srgb,var(--card-accent)_80%,white)]">
@@ -363,7 +359,7 @@ export function SinglePageDashboard() {
             className="bh-platform-card group relative p-5 transition-colors overflow-hidden motion-gpu"
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="bh-label text-sm font-bold uppercase tracking-wider text-[var(--card-accent)] flex items-center gap-2 font-interface">
+              <span className="bh-label text-sm font-semibold tracking-normal text-[var(--card-accent)] flex items-center gap-2 font-interface">
                 <DollarSign className="w-4 h-4 text-[var(--card-accent)]" /> Receita Ganha no Mês
               </span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[color-mix(in_srgb,var(--card-accent)_80%,black)] dark:text-[color-mix(in_srgb,var(--card-accent)_80%,white)]">
@@ -855,16 +851,6 @@ export function SinglePageDashboard() {
           animate="show"
         >
           <motion.div className="space-y-2" variants={staggerItem}>
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-brand/10 text-brand border border-brand/20">
-                <Radar className="w-3.5 h-3.5 animate-spin-slow" />
-                Command Center 360°
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border border-emerald-500/20">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
-                SISTEMA OPERACIONAL
-              </span>
-            </div>
             <h1
               className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-ink"
               data-testid="dashboard-greeting"
@@ -918,7 +904,7 @@ export function SinglePageDashboard() {
                     onClick={() => setRole(r)}
                     className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-brand text-white shadow-xs'
+                        ? 'bg-brand text-on-brand shadow-xs'
                         : 'text-ink-2 hover:text-ink hover:bg-surface'
                     }`}
                   >

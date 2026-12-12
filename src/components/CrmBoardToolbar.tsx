@@ -68,10 +68,6 @@ export function CrmBoardHeader({
   return (
     <div className="flex shrink-0 flex-col items-start justify-between gap-4 border-b border-brand/25 bg-surface-elevated/92 p-4 backdrop-blur-xl sm:flex-row sm:items-center lg:px-6 lg:py-5">
       <div>
-        <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:text-brand mb-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-ok shadow-[0_0_8px_var(--color-ok)] animate-pulse" />
-          <span>PIPELINE COMERCIAL REVENUE OS</span>
-        </div>
         <h2 className="flex items-center gap-2.5 font-display text-2xl font-black tracking-tight text-title-default">
           <Target className="h-5 w-5 text-brand" aria-hidden="true" />
           {funnel === 'Lead' ? 'Leads e pré-vendas' : 'Negócios e fechamento'}
@@ -215,12 +211,6 @@ export function CrmBoardVitals({ pipelineMetrics }: { pipelineMetrics: PipelineM
     /* Faixa de Vitais Comerciais e Telemetria (Ronas IT Cardiology / Spatial UI) */
     <div className="flex flex-wrap items-center gap-2 px-4 lg:px-6 py-2 border-b border-line/60 bg-surface/50 dark:bg-surface-2/50 backdrop-blur-md">
       <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-surface-2 border border-line text-xs">
-        <span className="w-2 h-2 rounded-full bg-ok shadow-[0_0_8px_var(--color-ok)] animate-pulse" />
-        <span className="font-mono text-[10px] font-bold text-ink-2 uppercase">Diagnóstico:</span>
-        <span className="font-bold text-ink">Pipeline Saudável</span>
-      </div>
-
-      <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-surface-2 border border-line text-xs">
         <TrendingUp className="w-3.5 h-3.5 text-ok" />
         <span className="font-mono text-[10px] font-bold text-ink-2 uppercase">Pipeline:</span>
         <span className="font-extrabold text-ok-solid dark:text-ok">
@@ -304,15 +294,18 @@ export function CrmBoardFiltersBar({
           className="w-full rounded-full border border-line/80 bg-surface py-2 pl-9 pr-3 text-xs text-ink placeholder:text-ink-2 focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-brand/30 transition-all shadow-inner"
         />
       </div>
-      <div className="flex items-center gap-1.5">
-        <label htmlFor="crm-board-owner-filter" className="text-xs font-semibold text-ink-2">
+      <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
+        <label
+          htmlFor="crm-board-owner-filter"
+          className="shrink-0 text-xs font-semibold text-ink-2"
+        >
           Filtrar por dono:
         </label>
         <select
           id="crm-board-owner-filter"
           value={ownerFilter}
           onChange={(e) => handleOwnerFilterChange(e.target.value)}
-          className="rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-all"
+          className="min-w-0 flex-1 rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs sm:max-w-[16rem] sm:flex-none font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-all"
         >
           <option value="">Todos os donos</option>
           {users.map((u) => (
@@ -322,15 +315,18 @@ export function CrmBoardFiltersBar({
           ))}
         </select>
       </div>
-      <div className="flex items-center gap-1.5">
-        <label htmlFor="crm-board-enrichment-filter" className="text-xs font-semibold text-ink-2">
+      <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
+        <label
+          htmlFor="crm-board-enrichment-filter"
+          className="shrink-0 text-xs font-semibold text-ink-2"
+        >
           Enriquecimento:
         </label>
         <select
           id="crm-board-enrichment-filter"
           value={enrichmentFilter}
           onChange={(e) => handleEnrichmentFilterChange(e.target.value)}
-          className="rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-all"
+          className="min-w-0 flex-1 rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs sm:max-w-[16rem] sm:flex-none font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-all"
         >
           <option value="">Todos</option>
           <option value="Enriquecido">Enriquecidos</option>
@@ -338,20 +334,23 @@ export function CrmBoardFiltersBar({
           <option value="Falhou">Falhou</option>
         </select>
       </div>
-      <div className="flex items-center gap-1.5">
-        <label htmlFor="crm-board-temp-filter" className="text-xs font-semibold text-ink-2">
+      <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
+        <label
+          htmlFor="crm-board-temp-filter"
+          className="shrink-0 text-xs font-semibold text-ink-2"
+        >
           Temperatura:
         </label>
         <select
           id="crm-board-temp-filter"
           value={temperatureFilter}
           onChange={(e) => handleTemperatureFilterChange(e.target.value)}
-          className="rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-all"
+          className="min-w-0 flex-1 rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs sm:max-w-[16rem] sm:flex-none font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-all"
         >
           <option value="">Todas</option>
-          <option value="Quente">🔥 Quente</option>
-          <option value="Morno">🌤️ Morno</option>
-          <option value="Frio">❄️ Frio</option>
+          <option value="Quente">Quente</option>
+          <option value="Morno">Morno</option>
+          <option value="Frio">Frio</option>
         </select>
       </div>
       {(ownerFilter || searchQuery || enrichmentFilter || temperatureFilter) && (

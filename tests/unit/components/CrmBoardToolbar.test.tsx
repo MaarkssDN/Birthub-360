@@ -107,7 +107,8 @@ describe('CrmBoardVitals', () => {
   it('formata pipeline em BRL e exibe win rate, quentes, enriquecidos e total', () => {
     render(<CrmBoardVitals pipelineMetrics={baseMetrics} />);
 
-    expect(screen.getByText('Pipeline Saudável')).toBeInTheDocument();
+    // Onda 03 (Impeccable): o rótulo fixo "Pipeline Saudável" não vinha de dado nenhum e saiu.
+    expect(screen.queryByText('Pipeline Saudável')).not.toBeInTheDocument();
     expect(screen.getByText(/R\$\s*1\.250\.000/)).toBeInTheDocument();
     expect(screen.getByText('35%')).toBeInTheDocument();
     expect(screen.getByText('7')).toBeInTheDocument();

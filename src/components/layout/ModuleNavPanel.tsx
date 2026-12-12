@@ -180,7 +180,7 @@ export function ModuleNavPanel({
       <nav
         key={module.id}
         aria-label={`Navegação — ${module.label}`}
-        className="bh-sidebar-nav bh-module-panel-enter flex-1 space-y-4 overflow-y-auto px-3 py-4"
+        className="bh-sidebar-nav bh-module-panel-enter flex-1 space-y-4 overflow-y-auto px-3 pt-4 pb-24"
       >
         {sections.map(([section, items]) => (
           <div key={section || 'default'} className="space-y-1">
@@ -308,7 +308,9 @@ export function ModuleNavPanel({
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-left font-sans">{m.label}</span>
+                  <span className="min-w-0 flex-1 line-clamp-2 text-left font-sans leading-tight">
+                    {m.label}
+                  </span>
                   <span
                     className="h-2 w-2 rounded-full shrink-0 mr-0.5 transition-transform group-hover:scale-125"
                     style={{

@@ -1,7 +1,7 @@
 import { useDroppable } from '@dnd-kit/core';
 import { rectSortingStrategy, SortableContext } from '@dnd-kit/sortable';
+import { Inbox } from 'lucide-react';
 import React from 'react';
-import { LEAD_STATUS_EMOJI as STATUS_EMOJI } from '../../../lib/enumMap.js';
 import type { Lead, LeadStatus } from '../../../types/index.js';
 import { KanbanCard } from './KanbanCard.js';
 
@@ -69,9 +69,6 @@ export const KanbanColumn = React.memo(function KanbanColumn({
       <div className="sticky top-0 z-10 flex flex-col gap-1.5 border-b border-line/60 bg-surface/95 backdrop-blur-xl px-4 pb-3.5 pt-4 table-sticky-header immobile-element">
         <div className="flex items-center justify-between gap-2">
           <h3 className="flex min-w-0 items-center gap-2 text-xs font-extrabold tracking-wide text-title-cyan uppercase font-display">
-            <span className="shrink-0 text-sm" aria-hidden="true">
-              {STATUS_EMOJI[status] || '📌'}
-            </span>
             <span className="line-clamp-2 leading-tight">{status}</span>
           </h3>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -132,11 +129,10 @@ export const KanbanColumn = React.memo(function KanbanColumn({
           ))}
         </SortableContext>
         {leads.length === 0 && (
-          <div className="grid h-32 place-items-center rounded-[1.25rem] border border-dashed border-line/70 p-4 text-center text-xs text-ink-3">
-            <span className="text-base" aria-hidden="true">
-              📥
-            </span>
-            <span className="font-mono text-[10px] uppercase tracking-wider">Solte cards aqui</span>
+          <div className="flex h-32 flex-col items-center justify-center gap-1.5 rounded-[1.25rem] border border-dashed border-line/70 p-4 text-center text-xs text-ink-2">
+            <Inbox className="h-4 w-4 text-ink-3" aria-hidden="true" />
+            <span>Nenhum lead nesta etapa.</span>
+            <span className="text-ink-3">Solte cards aqui para mover.</span>
           </div>
         )}
       </div>
