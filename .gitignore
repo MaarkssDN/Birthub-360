@@ -19,6 +19,9 @@ skills-lock.json
 infrastructure/observability/prometheus.oci.generated.yml
 playwright-report/
 test-results/
+# G4 (Luma 05): JSON do reporter Playwright no CI (registro de flaky)
+playwright-results.json
+visual-results.json
 .venv-opensource/
 reports/
 # Exceção: relatórios versionados do inventário forense. Não cobre saídas geradas em outras pastas reports/.

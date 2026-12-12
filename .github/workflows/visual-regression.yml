@@ -3,6 +3,9 @@ name: Visual Regression Tests
 on:
   pull_request:
     branches: [main, master]
+  # Push na main (pós-merge) também roda a suíte visual para validar a baseline integrada.
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -182,12 +185,19 @@ jobs:
       - name: Run Visual Tests
         run: npm run test:visual
 
+      - name: Resumo de flaky (Visual)
+        if: always()
+        run: node scripts/ci/flaky-summary.mjs visual-results.json "Visual Regression"
+
       - name: Upload Visual Diff Report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: visual-regression-report
-          path: visual-regression-report/
+          path: |
+            visual-regression-report/
+            test-results/
+          if-no-files-found: ignore
           retention-days: 7
 
   # Agregador fail-closed: é ESTE job que deve virar required check na branch protection
