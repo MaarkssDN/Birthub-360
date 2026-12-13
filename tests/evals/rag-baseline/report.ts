@@ -225,7 +225,7 @@ export function validateBaselineReport(value: unknown): ReportValidation {
     errors.push('groundingMean fora de [0,1]');
   }
   if (
-    report.distractorContamination !== undefined &&
+    report.distractorContamination === undefined ||
     !(report.distractorContamination >= 0 && report.distractorContamination <= 1)
   ) {
     errors.push('distractorContamination fora de [0,1]');

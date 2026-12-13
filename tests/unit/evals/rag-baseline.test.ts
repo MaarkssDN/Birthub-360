@@ -547,3 +547,14 @@ describe('rag-baseline abstenção obrigatória', () => {
     expect(validateBaselineReport(rest).valid).toBe(false);
   });
 });
+
+describe('rag-baseline contaminação obrigatória', () => {
+  it('relatório sem contaminação é inválido', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const report = buildBaselineReport(dataset, run);
+    const { distractorContamination: _drop, ...rest } = report;
+    expect(validateBaselineReport(rest).valid).toBe(false);
+  });
+});
