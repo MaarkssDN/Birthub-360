@@ -4,6 +4,7 @@ import { runShadowDay } from '../pii-shadow-daily.js';
 import {
   appendShadowLedgerEntry,
   assessShadowLedger,
+  meetsShadowCriteria,
   type ShadowLedgerEntry,
 } from '../pii-shadow-ledger.js';
 
@@ -30,6 +31,10 @@ describe('livro dos 7 dias corridos de shadow', () => {
     // Parecer até 7 dias após o último gate (shadow 20/12 > CI 18/12).
     expect(result.parecerDueOn).toBe('2026-12-27');
     expect(result.failures).toEqual([]);
+    // O satisfactory do dia e o critério do livro não podem divergir.
+    for (const entry of entries(WEEK)) {
+      expect(entry.report.satisfactory).toBe(meetsShadowCriteria(entry.report));
+    }
   });
 
   it('buraco, duplicidade, SHA trocado e dia ruim quebram a sequência', () => {
