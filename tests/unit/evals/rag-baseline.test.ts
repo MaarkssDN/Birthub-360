@@ -149,3 +149,35 @@ describe('rag-baseline relatório serializável', () => {
     expect(roundTripped.caveat).toContain('não qualidade de produção');
   });
 });
+
+import { compareReports } from '../../evals/rag-baseline/report';
+
+describe('rag-baseline comparação candidato × base', () => {
+  const read = (path: string) =>
+    readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+  const { run } = runLexicalBaseline(dataset, read, 'teste');
+  const baseline = buildBaselineReport(dataset, run);
+
+  it('mesmo relatório: comparável, sem melhora nem regressão', () => {
+    const cmp = compareReports(baseline, baseline);
+    expect(cmp.comparable).toBe(true);
+    expect(cmp.candidateBetter).toBe(false);
+    expect(cmp.regressions).toEqual([]);
+  });
+
+  it('dataset diferente não é comparável', () => {
+    const other = { ...baseline, datasetVersion: '1999-01-01.0' };
+    expect(compareReports(baseline, other).comparable).toBe(false);
+  });
+
+  it('regressão em qualquer métrica veta "melhor", mesmo com melhora', () => {
+    const candidate = {
+      ...baseline,
+      metrics: { ...baseline.metrics, contextPrecision: 0.99, mrr: 0.5 },
+    };
+    const cmp = compareReports(baseline, candidate);
+    expect(cmp.improvements).toContain('contextPrecision');
+    expect(cmp.regressions).toContain('mrr');
+    expect(cmp.candidateBetter).toBe(false);
+  });
+});
