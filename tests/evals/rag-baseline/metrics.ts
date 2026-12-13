@@ -161,3 +161,27 @@ export function breakdownByKind(
     };
   });
 }
+
+/**
+ * Contaminação por distrator: fração dos contextos recuperados (top-8)
+ * vindos de documentos marcados como distratores. Precisão de contexto já
+ * pune irrelevância genérica; esta métrica nomeia o veneno conhecido —
+ * documento semanticamente parecido com fato errado.
+ */
+export function distractorContamination(
+  dataset: BaselineDataset,
+  run: BaselineRun,
+): number {
+  const distractors = new Set(
+    dataset.documents.filter((d) => d.distractor).map((d) => d.id),
+  );
+  let total = 0;
+  let contaminated = 0;
+  for (const questionRun of run.runs) {
+    for (const context of questionRun.contexts.slice(0, 8)) {
+      total += 1;
+      if (distractors.has(context.documentId)) contaminated += 1;
+    }
+  }
+  return total === 0 ? 0 : contaminated / total;
+}

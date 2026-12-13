@@ -258,3 +258,18 @@ describe('rag-baseline resumo Markdown', () => {
     expect(md).toContain('não qualidade de produção');
   });
 });
+
+import { distractorContamination } from '../../evals/rag-baseline/metrics';
+
+describe('rag-baseline contaminação por distrator', () => {
+  it('rodada lexical tem contaminação medida e menor que 1', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const contamination = distractorContamination(dataset, run);
+    expect(contamination).toBeGreaterThanOrEqual(0);
+    expect(contamination).toBeLessThan(0.5);
+    const clean = { ...run, runs: run.runs.map((r) => ({ ...r, contexts: [] })) };
+    expect(distractorContamination(dataset, clean)).toBe(0);
+  });
+});
