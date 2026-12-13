@@ -100,21 +100,28 @@ describe('DEC-09: teto mensal de IA por organização (Postgres real, pós-migra
     (env as { AI_MONTHLY_BUDGET_USD?: number }).AI_MONTHLY_BUDGET_USD = undefined;
   });
 
-  it('organização recém-criada tem monthlyAiBudgetUsd null (sem teto), não 0', async () => {
+  it('organização recém-criada tem monthlyAiBudgetUsd null (sem teto explícito), não 0', async () => {
     const org = await requestContext.run({ bypassRls: true }, () =>
       prisma.organization.findUnique({ where: { id: ORG_ID }, select: { monthlyAiBudgetUsd: true } }),
     );
     expect(org?.monthlyAiBudgetUsd).toBeNull();
   });
 
-  it('sem teto configurado, nunca bloqueia mesmo com custo alto no mês', async () => {
-    await createLog(999, `${PROMPT_PREFIX}no-budget`);
+  it('sem teto configurado (coluna null) aplica o teto PADRÃO por organização — nunca "sem limite"', async () => {
+    const defaultBudget = env.AI_DEFAULT_ORG_MONTHLY_BUDGET_USD;
+    await createLog(defaultBudget - 1, `${PROMPT_PREFIX}default-under`);
     await __resetAiBudgetCacheForTests();
     await resetOrgBudgetCache();
-
     await expect(
       requestContext.run({ tenantId: ORG_ID }, () => assertAiBudgetNotExceeded()),
     ).resolves.toBeUndefined();
+
+    await createLog(1, `${PROMPT_PREFIX}default-hit`);
+    await __resetAiBudgetCacheForTests();
+    await resetOrgBudgetCache();
+    await expect(
+      requestContext.run({ tenantId: ORG_ID }, () => assertAiBudgetNotExceeded()),
+    ).rejects.toBeInstanceOf(AiOrgBudgetExceededError);
   });
 
   it('com teto configurado e custo do mês abaixo do teto, não bloqueia', async () => {

@@ -3,7 +3,7 @@ import client from 'prom-client';
 
 /**
  * AI-011: circuit breaker de orçamento mensal de IA (src/lib/ai/budget.ts). `AI_MONTHLY_BUDGET_USD`
- * é lida do módulo `env` parseado uma única vez no import — igual ao problema já resolvido em
+ * (e o teto padrão `AI_DEFAULT_MONTHLY_BUDGET_USD`, DEM-20261211-002) é lida do módulo `env` parseado uma única vez no import — igual ao problema já resolvido em
  * `tests/unit/lib/ai/metrics.test.ts`, o valor precisa variar por caso de teste, então cada teste
  * usa `vi.resetModules()` + `vi.doMock` + import dinâmico para pegar uma instância fresca do módulo
  * (o que também reseta o cache em memória local do módulo entre casos, sem precisar mexer nele
@@ -50,19 +50,48 @@ describe('src/lib/ai/budget.ts (AI-011)', { timeout: 30_000 }, () => {
     vi.resetModules();
   });
 
-  async function loadBudget(budgetUsd?: number) {
+  async function loadBudget(budgetUsd?: number, defaultBudgetUsd?: number) {
     vi.doMock('../../../../src/config/env.js', () => ({
-      env: { AI_MONTHLY_BUDGET_USD: budgetUsd },
+      env: { AI_MONTHLY_BUDGET_USD: budgetUsd, AI_DEFAULT_MONTHLY_BUDGET_USD: defaultBudgetUsd },
     }));
     return import('../../../../src/lib/ai/budget.js');
   }
 
-  it('sem AI_MONTHLY_BUDGET_USD configurado, nunca bloqueia — nem tenta calcular o custo', async () => {
+  // DEM-20261211-002: sem AI_MONTHLY_BUDGET_USD o gateway NÃO opera mais "sem limite" — aplica o teto
+  // padrão global (AI_DEFAULT_MONTHLY_BUDGET_USD; sem ela, FALLBACK_GLOBAL_MONTHLY_BUDGET_USD).
+  it('sem AI_MONTHLY_BUDGET_USD configurado, aplica o teto padrão global e calcula o custo', async () => {
     aggregateMock.mockResolvedValue({ _sum: { cost: 999_999 } });
+    const { assertAiBudgetNotExceeded, AiBudgetExceededError, FALLBACK_GLOBAL_MONTHLY_BUDGET_USD } =
+      await loadBudget(undefined);
+
+    const err = await assertAiBudgetNotExceeded().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AiBudgetExceededError);
+    expect(err).toMatchObject({ budgetUsd: FALLBACK_GLOBAL_MONTHLY_BUDGET_USD, statusCode: 429 });
+    expect(aggregateMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem AI_MONTHLY_BUDGET_USD configurado, não bloqueia abaixo do teto padrão global', async () => {
+    aggregateMock.mockResolvedValue({ _sum: { cost: 10 } });
     const { assertAiBudgetNotExceeded } = await loadBudget(undefined);
 
     await expect(assertAiBudgetNotExceeded()).resolves.toBeUndefined();
-    expect(aggregateMock).not.toHaveBeenCalled();
+    expect(aggregateMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('AI_DEFAULT_MONTHLY_BUDGET_USD configura o teto padrão global quando não há teto explícito', async () => {
+    aggregateMock.mockResolvedValue({ _sum: { cost: 250 } });
+    const { assertAiBudgetNotExceeded, AiBudgetExceededError } = await loadBudget(undefined, 200);
+
+    const err = await assertAiBudgetNotExceeded().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AiBudgetExceededError);
+    expect(err).toMatchObject({ budgetUsd: 200 });
+  });
+
+  it('AI_MONTHLY_BUDGET_USD explícita prevalece sobre o teto padrão global', async () => {
+    aggregateMock.mockResolvedValue({ _sum: { cost: 250 } });
+    const { assertAiBudgetNotExceeded } = await loadBudget(500, 200);
+
+    await expect(assertAiBudgetNotExceeded()).resolves.toBeUndefined();
   });
 
   it('não bloqueia quando o custo do mês está abaixo do teto configurado', async () => {
