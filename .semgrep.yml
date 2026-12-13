@@ -50,11 +50,25 @@ rules:
       reviewer: 13-nilo
       category: security
       subcategory: [tenancy]
-    pattern-either:
-      - pattern: |
-          $CTX.run({ ..., bypassRls: true, ... }, ...)
-      - pattern: |
-          $CTX.enterWith({ ..., bypassRls: true, ... })
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $CTX.run({ ..., bypassRls: true, ... }, ...)
+          - pattern: |
+              $CTX.enterWith({ ..., bypassRls: true, ... })
+      # Exceção por categoria "varredura cross-tenant de workers" (B no plano PR-C; dono 99,
+      # revisão 13): descobrir os tenants exige ler `Organization` (está em
+      # BYPASS_RLS_ALLOWED_MODELS) antes de existir um tenantId. Só o id; o trabalho por tenant
+      # roda em run({ tenantId }). Qualquer outro model, campo ou consulta continua acusando.
+      - pattern-not: |
+          $CTX.run({ bypassRls: true }, () => prisma.organization.findMany({ select: { id: true } }))
+      - pattern-not: |
+          $CTX.run({ bypassRls: true }, async () => prisma.organization.findMany({ select: { id: true } }))
+      - pattern-not: |
+          $CTX.run({ bypassRls: true }, async () => {
+            const $ROWS = await prisma.organization.findMany({ select: { id: true } });
+            return $ROWS;
+          })
     paths:
       exclude:
         - src/lib/tenant-prisma.ts

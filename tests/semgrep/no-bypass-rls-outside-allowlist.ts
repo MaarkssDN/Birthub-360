@@ -18,4 +18,37 @@ requestContext.run({ tenantId: 'org-1', bypassRls: false }, () => {});
 const doc = 'nunca usar bypassRls: true nem app.bypass_rls fora da allowlist';
 // ok: birthub.no-bypass-rls-outside-allowlist
 // bypassRls: true em comentário não é código e não pode casar.
+declare const prisma: any;
+
+// Varredura cross-tenant permitida: só os ids de Organization.
+// ok: birthub.no-bypass-rls-outside-allowlist
+requestContext.run({ bypassRls: true }, () =>
+  prisma.organization.findMany({ select: { id: true } }),
+);
+// ok: birthub.no-bypass-rls-outside-allowlist
+requestContext.run({ bypassRls: true }, async () =>
+  prisma.organization.findMany({ select: { id: true } }),
+);
+// ok: birthub.no-bypass-rls-outside-allowlist
+requestContext.run({ bypassRls: true }, async () => {
+  const rows = await prisma.organization.findMany({ select: { id: true } });
+  return rows;
+});
+
+// Tudo que foge dessa forma continua acusando.
+// ruleid: birthub.no-bypass-rls-outside-allowlist
+requestContext.run({ bypassRls: true }, () => prisma.lead.findMany({ select: { id: true } }));
+// ruleid: birthub.no-bypass-rls-outside-allowlist
+requestContext.run({ bypassRls: true }, () => prisma.organization.findMany());
+// ruleid: birthub.no-bypass-rls-outside-allowlist
+requestContext.run({ bypassRls: true }, () =>
+  prisma.organization.findMany({ select: { id: true, name: true } }),
+);
+// ruleid: birthub.no-bypass-rls-outside-allowlist
+requestContext.run({ bypassRls: true }, async () => {
+  await prisma.lead.deleteMany();
+  const rows = await prisma.organization.findMany({ select: { id: true } });
+  return rows;
+});
+
 export { doc };
