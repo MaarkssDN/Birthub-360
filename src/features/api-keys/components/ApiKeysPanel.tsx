@@ -19,6 +19,7 @@ import {
   apiKeysApi,
 } from '../apiKeys.api.js';
 import { auditCsvFilename, buildAuditCsv } from '../auditCsv.js';
+import { buildKeysCsv, keysCsvFilename } from '../keysCsv.js';
 
 /**
  * Tela ADMIN de chaves de API (Configurações). Consome só os contratos reais
@@ -89,6 +90,21 @@ function isStaleUsage(key: ApiKeyListItem, now: Date = new Date()): boolean {
   }
   const createdAt = new Date(key.createdAt).getTime();
   return !Number.isNaN(createdAt) && createdAt < cutoff;
+}
+
+/**
+ * Estado derivado único da chave para o export CSV da lista, mesma semântica
+ * dos badges/filtros. Precedência: revogada > legada inerte > expirada >
+ * expirando > sem uso recente > ativa.
+ */
+function keyStateLabel(key: ApiKeyListItem, now: Date = new Date()): string {
+  if (key.revokedAt) return 'revogada';
+  if (key.legacyInert) return 'legada_inerte';
+  const expiry = expiryState(key, now);
+  if (expiry === 'expired') return 'expirada';
+  if (expiry === 'expiring') return 'expirando';
+  if (isStaleUsage(key, now)) return 'sem_uso_recente';
+  return 'ativa';
 }
 
 type KeyStateFilter = 'all' | 'active' | 'revoked' | 'expired' | 'legacy' | 'expiring' | 'stale';
@@ -268,17 +284,21 @@ export function ApiKeysPanel() {
     }
   }, []);
 
-  // Export local só dos eventos carregados na tela (filtro vigente incluído);
-  // não é export completo do servidor.
-  const handleExportAuditCsv = () => {
-    const blob = new Blob([buildAuditCsv(auditEvents)], { type: 'text/csv;charset=utf-8' });
+  // Download local de CSV gerado no navegador; nada sai para servidor.
+  const downloadCsv = (content: string, filename: string) => {
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = auditCsvFilename(new Date());
+    link.download = filename;
     link.click();
     URL.revokeObjectURL(url);
   };
+
+  // Export local só dos eventos carregados na tela (filtro vigente incluído);
+  // não é export completo do servidor.
+  const handleExportAuditCsv = () =>
+    downloadCsv(buildAuditCsv(auditEvents), auditCsvFilename(new Date()));
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -439,6 +459,14 @@ export function ApiKeysPanel() {
     ),
     keySort,
   );
+
+  // Export local só das chaves visíveis (busca/estado/escopo/ordenação
+  // vigentes), sem segredo/hash; não é export completo do servidor.
+  const handleExportKeysCsv = () =>
+    downloadCsv(
+      buildKeysCsv(visibleKeys, (key) => keyStateLabel(key)),
+      keysCsvFilename(new Date()),
+    );
 
   return (
     <Card>
@@ -769,7 +797,22 @@ export function ApiKeysPanel() {
                   <p className="text-xs text-ink-2" role="status">
                     {visibleKeys.length} de {keys.length} chaves
                   </p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={visibleKeys.length === 0}
+                    onClick={handleExportKeysCsv}
+                  >
+                    <Download className="w-4 h-4" /> Exportar lista CSV
+                  </Button>
                 </div>
+              )}
+              {keys.length > 0 && (
+                <p className="text-xs text-ink-2">
+                  O CSV da lista exporta só as {visibleKeys.length} chave(s) visíveis com
+                  busca/filtros/ordenação vigentes, sem segredo — não é o cadastro completo do
+                  servidor.
+                </p>
               )}
               {keys.length > 0 && visibleKeys.length === 0 && (
                 <p className="text-sm text-ink-2 p-4 text-center">
@@ -936,7 +979,7 @@ export function ApiKeysPanel() {
                   disabled={auditEvents.length === 0}
                   onClick={handleExportAuditCsv}
                 >
-                  <Download className="w-4 h-4" /> Exportar CSV
+                  <Download className="w-4 h-4" /> Exportar auditoria CSV
                 </Button>
               </div>
               <p className="text-xs text-ink-2">

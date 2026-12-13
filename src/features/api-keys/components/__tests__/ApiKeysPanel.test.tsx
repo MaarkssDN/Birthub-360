@@ -849,7 +849,7 @@ describe('ApiKeysPanel', () => {
       .mockImplementation(() => undefined);
     try {
       const { unmount } = render(<ApiKeysPanel />);
-      const emptyButton = await screen.findByRole('button', { name: /Exportar CSV/ });
+      const emptyButton = await screen.findByRole('button', { name: /Exportar auditoria CSV/ });
       expect((emptyButton as HTMLButtonElement).disabled).toBe(true);
       unmount();
 
@@ -874,7 +874,7 @@ describe('ApiKeysPanel', () => {
         pagination: { limit: 20, offset: 0, total: 1, hasMore: false },
       });
       render(<ApiKeysPanel />);
-      const button = await screen.findByRole('button', { name: /Exportar CSV/ });
+      const button = await screen.findByRole('button', { name: /Exportar auditoria CSV/ });
       await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
       expect(screen.getByText(/só os 1 evento\(s\) carregados/)).toBeTruthy();
 
@@ -910,6 +910,74 @@ describe('ApiKeysPanel', () => {
       expect(await screen.findByText('Não foi possível copiar o ID.')).toBeTruthy();
       expect(screen.queryByText('ID copiado')).toBeNull();
     } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('exportar lista CSV: só visíveis do filtro vigente, desabilitado sem linhas', async () => {
+    apiMock.list.mockResolvedValue({
+      keys: [
+        {
+          ...legacyKey,
+          id: 'k-parceiro',
+          name: 'parceiro leads',
+          scopes: ['leads:read'],
+          legacyInert: false,
+          legacyReason: null,
+        },
+        {
+          ...legacyKey,
+          id: 'k-contatos',
+          name: 'contatos leitura',
+          scopes: ['contacts:read'],
+          legacyInert: false,
+          legacyReason: null,
+        },
+      ],
+      legacySummary: { total: 2, legacyInert: 0 },
+    });
+    const createObjectURL = vi.fn(() => 'blob:lista');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    try {
+      render(<ApiKeysPanel />);
+      const button = await screen.findByRole('button', { name: /Exportar lista CSV/ });
+      expect((button as HTMLButtonElement).disabled).toBe(false);
+      expect(screen.getByText(/só as 2 chave\(s\) visíveis/)).toBeTruthy();
+
+      // Filtro de escopo vigente reflete no arquivo: só a chave de leads.
+      fireEvent.change(screen.getByLabelText('Escopo'), { target: { value: 'leads:read' } });
+      expect(screen.getByText(/só as 1 chave\(s\) visíveis/)).toBeTruthy();
+      fireEvent.click(button);
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      const blob = createObjectURL.mock.calls[0][0] as Blob;
+      expect(blob.type).toContain('text/csv');
+      // jsdom Blob não tem .text(): lê via FileReader.
+      const content = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(blob);
+      });
+      expect(content).toContain('id;nome;escopos;estado;criada_iso');
+      expect(content).toContain('k-parceiro;parceiro leads;leads:read;');
+      expect(content).not.toContain('k-contatos');
+      expect(content).not.toContain('bhk_');
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:lista');
+
+      // Busca sem resultado: botão desabilitado, sem novo download.
+      fireEvent.change(screen.getByLabelText('Buscar chave'), {
+        target: { value: 'inexistente' },
+      });
+      expect((button as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(button);
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+    } finally {
+      click.mockRestore();
       vi.unstubAllGlobals();
     }
   });
