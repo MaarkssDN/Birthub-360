@@ -230,6 +230,45 @@ describe('LeadDeduplicationService.deduplicateByEmail', () => {
     expect(result).toEqual({ merged: 0 });
   });
 
+  it('R2: descoberta em chunks de 500 grupos, processando chunk a chunk', async () => {
+    const contactIds = Array.from({ length: 1200 }, (_, i) => `contact-${i}`);
+    leadGroupBy.mockResolvedValue(contactIds.map((contactId) => ({ contactId })));
+    leadFindMany.mockImplementation(async (args: any) =>
+      args.where.contactId.in.flatMap((contactId: string) => [
+        { id: `${contactId}-a`, contactId, amount: 10 },
+        { id: `${contactId}-b`, contactId, amount: 5 },
+      ]),
+    );
+    leadDeleteMany.mockResolvedValue({ count: 1 });
+
+    const service = new LeadDeduplicationService();
+    const result = await service.deduplicateByEmail('org-1');
+
+    expect(result).toEqual({ merged: 1200 });
+    expect(leadFindMany).toHaveBeenCalledTimes(3);
+    expect(leadFindMany.mock.calls.map((c: any) => c[0].where.contactId.in.length)).toEqual([
+      500, 500, 200,
+    ]);
+  });
+
+  it('R2: falha no 2º chunk propaga e não busca o 3º', async () => {
+    const contactIds = Array.from({ length: 1200 }, (_, i) => `contact-${i}`);
+    leadGroupBy.mockResolvedValue(contactIds.map((contactId) => ({ contactId })));
+    leadFindMany
+      .mockResolvedValueOnce(
+        contactIds.slice(0, 500).flatMap((contactId) => [
+          { id: `${contactId}-a`, contactId, amount: 10 },
+          { id: `${contactId}-b`, contactId, amount: 5 },
+        ]),
+      )
+      .mockRejectedValueOnce(new Error('chunk falhou'));
+    leadDeleteMany.mockResolvedValue({ count: 1 });
+
+    const service = new LeadDeduplicationService();
+    await expect(service.deduplicateByEmail('org-1')).rejects.toThrow('chunk falhou');
+    expect(leadFindMany).toHaveBeenCalledTimes(2);
+  });
+
   it('propaga o erro quando a consulta ao banco falha (não mascara a falha como sucesso parcial)', async () => {
     leadGroupBy.mockRejectedValue(new Error('conexão perdida'));
 
@@ -293,6 +332,41 @@ describe('LeadDeduplicationService.previewDuplicates', () => {
     ]);
     expect(leadDeleteMany).not.toHaveBeenCalled();
     expect(noteUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it('R2: preview em chunks de 500 grupos com resultado idêntico ao lote único', async () => {
+    const contactIds = Array.from({ length: 1200 }, (_, i) => `contact-${i}`);
+    leadGroupBy.mockResolvedValue(contactIds.map((contactId) => ({ contactId })));
+    leadFindMany.mockImplementation(async (args: any) =>
+      args.where.contactId.in.flatMap((contactId: string) => [
+        {
+          id: `${contactId}-a`,
+          contactId,
+          title: 'A',
+          amount: 10,
+          currency: 'BRL',
+          status: 'Lead_Recebido',
+          createdAt: new Date('2026-01-01'),
+        },
+        {
+          id: `${contactId}-b`,
+          contactId,
+          title: 'B',
+          amount: 5,
+          currency: 'BRL',
+          status: 'Lead_Recebido',
+          createdAt: new Date('2026-01-02'),
+        },
+      ]),
+    );
+
+    const service = new LeadDeduplicationService();
+    const result = await service.previewDuplicates('org-1');
+
+    expect(leadFindMany).toHaveBeenCalledTimes(3);
+    expect(result.groups).toHaveLength(1200);
+    expect(result.groups[0].survivorId).toBe('contact-0-a');
+    expect(result.groups[1199].duplicateIds).toEqual(['contact-1199-b']);
   });
 
   it('não inclui grupos onde só sobrou 1 lead ao reconsultar', async () => {
