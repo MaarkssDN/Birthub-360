@@ -19,6 +19,15 @@ describe('75 Yara — léxico de sentimento pt-BR', () => {
     expect(analyzeCalibratedPtBrSentiment('Não foi ótimo o atendimento.').sentiment).toBe(
       'NEGATIVE',
     );
+    expect(analyzeCalibratedPtBrSentiment('Não adorei a proposta recebida.').sentiment).toBe(
+      'NEGATIVE',
+    );
+    const naoSatisfeito = analyzeCalibratedPtBrSentiment('Não estou satisfeito com o prazo.');
+    expect(naoSatisfeito.sentiment).toBe('NEGATIVE');
+    expect(naoSatisfeito.matchedColloquialisms).toContain('negacao_insatisfacao');
+    expect(analyzeCalibratedPtBrSentiment('Não estou satisfeita com o atendimento.').sentiment).toBe(
+      'NEGATIVE',
+    );
   });
 
   it('insatisfeito não casa o marcador positivo satisfeito', () => {
