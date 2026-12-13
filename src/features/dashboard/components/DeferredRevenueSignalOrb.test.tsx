@@ -46,6 +46,23 @@ describe('DeferredRevenueSignalOrb', () => {
     expect(await screen.findByText('orb-5')).toBeTruthy();
   });
 
+  it('entrada não intersectando mantém placeholder', () => {
+    let callback: ((entries: Array<{ isIntersecting: boolean }>) => void) | null = null;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: typeof callback) {
+          callback = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(<DeferredRevenueSignalOrb {...props} />);
+    act(() => callback?.([{ isIntersecting: false }]));
+    expect(screen.queryByText('orb-5')).toBeNull();
+  });
+
   it('sem IntersectionObserver carrega direto', async () => {
     // @ts-expect-error removendo a API para simular navegador sem suporte
     delete window.IntersectionObserver;
