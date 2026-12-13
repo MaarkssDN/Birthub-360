@@ -1264,6 +1264,17 @@ export function ApiKeysPanel() {
                       ))}
                     </select>
                   </div>
+                  {keyStateFilter !== 'all' && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      // Limpa só o Estado, preservando busca, escopo e
+                      // ordenação vigentes (diferente de Limpar busca).
+                      onClick={() => setKeyStateFilter('all')}
+                    >
+                      Limpar estado
+                    </Button>
+                  )}
                   {keyListFiltered && (
                     <Button
                       type="button"
