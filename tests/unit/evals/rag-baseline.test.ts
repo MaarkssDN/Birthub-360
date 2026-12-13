@@ -345,3 +345,15 @@ describe('rag-baseline validação da quebra', () => {
     expect(validateBaselineReport(bad).valid).toBe(false);
   });
 });
+
+describe('rag-baseline validação NaN', () => {
+  it('rejeita NaN em métrica/fundamentação e abstenção impossível', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const report = buildBaselineReport(dataset, run);
+    expect(validateBaselineReport({ ...report, metrics: { ...report.metrics, hitAt4: Number.NaN } }).valid).toBe(false);
+    expect(validateBaselineReport({ ...report, groundingMean: Number.NaN }).valid).toBe(false);
+    expect(validateBaselineReport({ ...report, abstention: { total: 1, correct: 2 } }).valid).toBe(false);
+  });
+});

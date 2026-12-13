@@ -169,11 +169,11 @@ export function validateBaselineReport(value: unknown): ReportValidation {
   }
   for (const key of [...HIGHER_IS_BETTER, 'ingestionFailureRate'] as const) {
     const metric = metrics[key];
-    if (typeof metric !== 'number' || metric < 0 || metric > 1) {
+    if (typeof metric !== 'number' || !(metric >= 0 && metric <= 1)) {
       errors.push(`${key} fora de [0,1]: ${String(metric)}`);
     }
   }
-  if (typeof report.groundingMean !== 'number' || report.groundingMean < 0 || report.groundingMean > 1) {
+  if (typeof report.groundingMean !== 'number' || !(report.groundingMean >= 0 && report.groundingMean <= 1)) {
     errors.push('groundingMean fora de [0,1]');
   }
   if (
@@ -181,6 +181,16 @@ export function validateBaselineReport(value: unknown): ReportValidation {
     !(report.distractorContamination >= 0 && report.distractorContamination <= 1)
   ) {
     errors.push('distractorContamination fora de [0,1]');
+  }
+  if (
+    report.abstention !== undefined &&
+    (!Number.isInteger(report.abstention.total) ||
+      !Number.isInteger(report.abstention.correct) ||
+      report.abstention.total < 0 ||
+      report.abstention.correct < 0 ||
+      report.abstention.correct > report.abstention.total)
+  ) {
+    errors.push('abstention inválida');
   }
   if (report.breakdown !== undefined) {
     if (!Array.isArray(report.breakdown)) {
