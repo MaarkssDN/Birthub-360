@@ -318,3 +318,15 @@ describe('rag-baseline teto de contaminação', () => {
     expect(over.failures[0]).toContain('distractorContamination');
   });
 });
+
+describe('rag-baseline aceite com contaminação no relatório', () => {
+  it('relatório lexical segue aprovado e forjado acima do teto é inválido', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const report = buildBaselineReport(dataset, run);
+    expect(report.acceptance.passed).toBe(true);
+    const forged = { ...report, distractorContamination: 0.9 };
+    expect(validateBaselineReport(forged).valid).toBe(false);
+  });
+});

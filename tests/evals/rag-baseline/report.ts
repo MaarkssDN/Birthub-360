@@ -6,6 +6,7 @@ import {
   distractorContamination,
   computeDeterministicMetrics,
   evaluateAcceptance,
+  evaluateContamination,
   snippetGrounding,
 } from './metrics';
 import type { KindBreakdown } from './metrics';
@@ -44,6 +45,12 @@ export function buildBaselineReport(
     scored.length === 0
       ? 0
       : scored.reduce((sum, r) => sum + snippetGrounding(dataset, r), 0) / scored.length;
+  const contamination = distractorContamination(dataset, run);
+  const baseAcceptance = evaluateAcceptance(metrics, BASELINE_ACCEPTANCE);
+  const contaminationVerdict = evaluateContamination(
+    contamination,
+    BASELINE_ACCEPTANCE.maxDistractorContamination,
+  );
   return {
     schemaVersion: '1.0.0',
     datasetVersion: dataset.datasetVersion,
@@ -55,9 +62,12 @@ export function buildBaselineReport(
       total: noAnswer.length,
       correct: noAnswer.filter((r) => abstentionCorrect(r)).length,
     },
-    acceptance: evaluateAcceptance(metrics, BASELINE_ACCEPTANCE),
+    acceptance: {
+      passed: baseAcceptance.passed && contaminationVerdict.passed,
+      failures: [...baseAcceptance.failures, ...contaminationVerdict.failures],
+    },
     breakdown: breakdownByKind(dataset, run),
-    distractorContamination: distractorContamination(dataset, run),
+    distractorContamination: contamination,
     caveat:
       'Corpus sintético pequeno mede regressão e encanamento, não qualidade de produção; comparar só mesma versão de dataset declarando o método.',
   };
@@ -184,8 +194,15 @@ export function validateBaselineReport(value: unknown): ReportValidation {
     }
   }
   if (errors.length === 0 && report.acceptance) {
-    const recomputed = evaluateAcceptance(metrics, BASELINE_ACCEPTANCE);
-    if (recomputed.passed !== report.acceptance.passed) {
+    const recomputedBase = evaluateAcceptance(metrics, BASELINE_ACCEPTANCE);
+    const recomputedContamination =
+      report.distractorContamination === undefined
+        ? { passed: true }
+        : evaluateContamination(
+            report.distractorContamination,
+            BASELINE_ACCEPTANCE.maxDistractorContamination,
+          );
+    if ((recomputedBase.passed && recomputedContamination.passed) !== report.acceptance.passed) {
       errors.push('acceptance inconsistente com as métricas declaradas');
     }
   }
