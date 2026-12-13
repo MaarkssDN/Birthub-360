@@ -626,6 +626,7 @@ export function ApiKeysPanel() {
     }
   };
 
+  const activeListFilterActive = keyStateFilter === 'active';
   const revokedListFilterActive = keyStateFilter === 'revoked';
   const legacyListFilterActive = keyStateFilter === 'legacy';
   const expiringListFilterActive = keyStateFilter === 'expiring';
@@ -633,7 +634,7 @@ export function ApiKeysPanel() {
   const staleListFilterActive = keyStateFilter === 'stale';
 
   /**
-   * Atalho dos avisos para a lista (revogadas/legadas/expirando/expiradas/sem uso): aplica
+   * Atalho dos avisos para a lista (ativas/revogadas/legadas/expirando/expiradas/sem uso): aplica
    * o Estado correspondente preservando busca, escopo e ordenação
    * vigentes, e leva foco/rolagem à seção da lista. Se o filtro já
    * estiver aplicado, o botão some e o aviso declara o estado (sem
@@ -1034,11 +1035,28 @@ export function ApiKeysPanel() {
               </div>
             )}
 
-            <p className="text-sm text-ink-2" role="status">
-              {usableKeys > 0
-                ? `${usableKeys} chave(s) utilizável(is) de ${totalKeys} chave(s)${usableByScope ? ` · ${usableByScope}` : ''}.`
-                : `Nenhuma chave utilizável nesta organização (${totalKeys} chave(s) no total).`}
-            </p>
+            <div className="space-y-2">
+              <p className="text-sm text-ink-2" role="status">
+                {usableKeys > 0
+                  ? `${usableKeys} chave(s) utilizável(is) de ${totalKeys} chave(s)${usableByScope ? ` · ${usableByScope}` : ''}.`
+                  : `Nenhuma chave utilizável nesta organização (${totalKeys} chave(s) no total).`}
+              </p>
+              {usableKeys > 0 &&
+                (activeListFilterActive ? (
+                  <p className="text-xs font-bold text-ink" role="status">
+                    Ativas já filtradas na lista abaixo.
+                  </p>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => showStateInList('active')}
+                  >
+                    Ver ativas
+                  </Button>
+                ))}
+            </div>
             {revokedKeys > 0 && (
               <div className="space-y-2">
                 <p className="text-sm text-ink-2" role="status">

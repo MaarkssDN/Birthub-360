@@ -396,6 +396,83 @@ describe('ApiKeysPanel', () => {
     }
   });
 
+  it('atalho Ver ativas filtra a lista preservando busca/escopo/ordenação; zero sem botão', async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      value: scrollIntoView,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      const usable = {
+        ...legacyKey,
+        scopes: ['leads:read'],
+        legacyInert: false,
+        legacyReason: null,
+      };
+      apiMock.activationStatus.mockResolvedValue({
+        activation: {
+          ...statusOff,
+          legacySummary: { total: 3, legacyInert: 0, revoked: 1 },
+          scopeSummary: { ...statusOff.scopeSummary, usableKeys: 2 },
+        },
+      });
+      apiMock.list.mockResolvedValue({
+        keys: [
+          { ...usable, id: 'k-ativa', name: 'parceiro ativa' },
+          {
+            ...usable,
+            id: 'k-rev',
+            name: 'parceiro revogada',
+            revokedAt: '2026-12-10T00:00:00.000Z',
+          },
+          { ...usable, id: 'k-outra', name: 'outra ativa', scopes: ['contacts:read'] },
+        ],
+        legacySummary: { total: 3, legacyInert: 0, revoked: 1 },
+      });
+      const { unmount } = render(<ApiKeysPanel />);
+
+      const shortcut = await screen.findByRole('button', { name: 'Ver ativas' });
+      fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'parceiro' } });
+      fireEvent.change(screen.getByLabelText('Escopo'), { target: { value: 'leads:read' } });
+      fireEvent.change(screen.getByLabelText('Ordenar por'), { target: { value: 'name' } });
+      fireEvent.click(shortcut);
+
+      // Só o Estado muda: busca, escopo e ordenação vigentes são preservados.
+      expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('active');
+      expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('parceiro');
+      expect((screen.getByLabelText('Escopo') as HTMLSelectElement).value).toBe('leads:read');
+      expect((screen.getByLabelText('Ordenar por') as HTMLSelectElement).value).toBe('name');
+      expect(screen.getByText('1 de 3 chaves')).toBeTruthy();
+      expect(screen.queryByText('outra ativa')).toBeNull();
+      expect(scrollIntoView).toHaveBeenCalled();
+      expect(document.activeElement?.textContent).toBe('Chaves existentes');
+
+      // Já filtrado: botão some e a linha declara o estado.
+      expect(screen.queryByRole('button', { name: 'Ver ativas' })).toBeNull();
+      expect(screen.getByText('Ativas já filtradas na lista abaixo.')).toBeTruthy();
+
+      // Trocar o Estado restaura o botão.
+      fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'all' } });
+      expect(screen.getByRole('button', { name: 'Ver ativas' })).toBeTruthy();
+      expect(screen.queryByText('Ativas já filtradas na lista abaixo.')).toBeNull();
+      unmount();
+
+      // Zero utilizável: nenhum botão.
+      apiMock.activationStatus.mockResolvedValue({ activation: statusOff });
+      apiMock.list.mockResolvedValue({
+        keys: [legacyKey],
+        legacySummary: { total: 1, legacyInert: 1 },
+      });
+      render(<ApiKeysPanel />);
+      expect(await screen.findByText(/Nenhuma chave utilizável/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Ver ativas' })).toBeNull();
+    } finally {
+      // @ts-expect-error restaura o jsdom sem scrollIntoView
+      HTMLElement.prototype.scrollIntoView = undefined;
+    }
+  });
+
   it('atalho Ver legadas inertes filtra a lista preservando busca/ordenação; zero sem botão', async () => {
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
