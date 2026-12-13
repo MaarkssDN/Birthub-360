@@ -138,7 +138,7 @@ export function assessShadowLedger(
     if (!ciGreenOn || parseDate(ciGreenOn) === null) {
       failures.push('CI verde no head exato sem data registrada');
     } else {
-      const gatesMs = Math.max(parseDate(completedOn)!, parseDate(ciGreenOn)!);
+      const gatesMs = Math.max(parseDate(completedOn as string)!, parseDate(ciGreenOn)!);
       parecerDueOn = formatDate(gatesMs + 7 * DAY_MS);
     }
   }
