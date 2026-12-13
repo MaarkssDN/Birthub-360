@@ -28,7 +28,11 @@ import {
 } from '../apiKeys.api.js';
 import { auditCsvFilename, buildAuditCsv } from '../auditCsv.js';
 import { buildKeysCsv, keysCsvFilename } from '../keysCsv.js';
-import { buildApiKeySummaryText, DENIAL_REASON_LABELS } from '../summaryText.js';
+import {
+  buildApiKeySummaryText,
+  DENIAL_REASON_LABELS,
+  summaryTextFilename,
+} from '../summaryText.js';
 
 /**
  * Tela ADMIN de chaves de API (Configurações). Consome só os contratos reais
@@ -410,9 +414,9 @@ export function ApiKeysPanel() {
     }
   }, []);
 
-  // Download local de CSV gerado no navegador; nada sai para servidor.
-  const downloadCsv = (content: string, filename: string) => {
-    const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+  // Download local de arquivo gerado no navegador; nada sai para servidor.
+  const downloadLocal = (content: string, filename: string, type: string) => {
+    const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -420,6 +424,9 @@ export function ApiKeysPanel() {
     link.click();
     URL.revokeObjectURL(url);
   };
+
+  const downloadCsv = (content: string, filename: string) =>
+    downloadLocal(content, filename, 'text/csv;charset=utf-8');
 
   // Export local só dos eventos carregados na tela (filtro vigente incluído);
   // não é export completo do servidor.
@@ -560,6 +567,20 @@ export function ApiKeysPanel() {
       setCopySummaryError(true);
       toast.error('Não foi possível copiar o resumo. Copie manualmente.');
     }
+  };
+
+  /**
+   * Baixar resumo .txt: mesmo texto exato do Copiar resumo, gerado local.
+   * O botão só existe com status carregado (seção de ativação), então sem
+   * fotografia não há o que baixar. Nunca nome, id, segredo ou PII.
+   */
+  const downloadSummaryTxt = () => {
+    if (!status) return;
+    downloadLocal(
+      buildApiKeySummaryText(status),
+      summaryTextFilename(new Date()),
+      'text/plain;charset=utf-8',
+    );
   };
 
   const copyRawKey = async () => {
@@ -722,6 +743,14 @@ export function ApiKeysPanel() {
                   onClick={() => void copySummary()}
                 >
                   <Copy className="w-4 h-4" /> Copiar resumo
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => downloadSummaryTxt()}
+                >
+                  <Download className="w-4 h-4" /> Baixar resumo .txt
                 </Button>
                 <span aria-live="polite" className="text-xs text-ink-2">
                   {copiedSummary ? 'Resumo copiado' : ''}

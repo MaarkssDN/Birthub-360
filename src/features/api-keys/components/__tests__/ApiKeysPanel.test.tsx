@@ -1463,4 +1463,44 @@ describe('ApiKeysPanel', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('baixar resumo .txt: baixa o texto exato do copiar, sem segredo', async () => {
+    const createObjectURL = vi.fn(() => 'blob:resumo');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL });
+    let downloadedName = '';
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloadedName = this.download;
+    });
+    try {
+      render(<ApiKeysPanel />);
+      // Sem status carregado o botão ainda não existe (seção de ativação).
+      expect(screen.queryByRole('button', { name: /Baixar resumo \.txt/ })).toBeNull();
+      const button = await screen.findByRole('button', { name: /Baixar resumo \.txt/ });
+
+      fireEvent.click(button);
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      const blob = createObjectURL.mock.calls[0][0] as Blob;
+      expect(blob.type).toBe('text/plain;charset=utf-8');
+      // jsdom Blob não tem .text(): lê via FileReader.
+      const content = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(blob);
+      });
+      expect(content).toBe(buildApiKeySummaryText(statusOff));
+      expect(content).not.toContain('chave antiga');
+      expect(content).not.toContain('k-legacy');
+      expect(content).not.toContain('bhk_');
+      expect(downloadedName).toMatch(/^resumo-chaves-api-\d{4}-\d{2}-\d{2}\.txt$/);
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:resumo');
+    } finally {
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
 });

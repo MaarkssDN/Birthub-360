@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiKeyActivationStatus } from '../apiKeys.api.js';
-import { buildApiKeySummaryText } from '../summaryText.js';
+import { buildApiKeySummaryText, summaryTextFilename } from '../summaryText.js';
 
 const status: ApiKeyActivationStatus = {
   generatedAt: '2026-12-13T12:00:00.000Z',
@@ -32,6 +32,14 @@ const status: ApiKeyActivationStatus = {
     byScope: { 'leads:read': 4, 'leads:write': 2, 'deals:write': 0 },
   },
 };
+
+describe('summaryTextFilename', () => {
+  it('nome datado do .txt do resumo', () => {
+    expect(summaryTextFilename(new Date('2026-12-13T12:00:00.000Z'))).toBe(
+      'resumo-chaves-api-2026-12-13.txt',
+    );
+  });
+});
 
 describe('buildApiKeySummaryText', () => {
   it('texto exato com travas, contagens, quebras e datas; sem nome/id/segredo', () => {

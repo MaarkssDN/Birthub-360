@@ -51,6 +51,11 @@ function breakdown(entries: [string, number][], label: (key: string) => string):
  * fotografia: nunca nome, id, segredo, hash ou qualquer PII — a entrada nem
  * carrega esses campos. Zeros aparecem (resumo completo, não só alertas).
  */
+/** Nome do arquivo .txt do resumo: `resumo-chaves-api-AAAA-MM-DD.txt`. */
+export function summaryTextFilename(now: Date): string {
+  return `resumo-chaves-api-${now.toISOString().slice(0, 10)}.txt`;
+}
+
 export function buildApiKeySummaryText(status: ApiKeySummaryTextInput): string {
   const grantable = status.scopes?.grantable ?? [];
   const reserved = status.scopes?.reserved ?? [];
