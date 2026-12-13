@@ -903,6 +903,7 @@ model User {
   // Precisa ser opcional para não quebrar `prisma.user.create()` do adapter do Better Auth.
   passwordHash             String?
   role                     UserRole                  @default(VISUALIZADOR)
+  notificationPreferences NotificationPreference[]
   bitrixUserId             Int?
   // Força a troca de senha no próximo login — usado quando um admin define uma senha
   // temporária/padrão pra outra pessoa (ver POST /api/auth-extra/change-password).
@@ -954,6 +955,7 @@ model Organization {
   activities               Activity[]
   documents                Document[]
   notifications            Notification[]
+  notificationPreferences  NotificationPreference[]
   automations              Automation[]
   aiLogs                   AILog[]
   aiGuardrailEvents        AIGuardrailEvent[]
@@ -1771,8 +1773,8 @@ model Prompt {
   history   Json
   approved  Boolean  @default(false)
 
-  // Nulo só até a migração de contract (NOT NULL) entrar em PR próprio, após a pré-checagem humana
-  // de órfãos (DEM-20261211-010, parecer do 09 no #774). Todos os escritores já gravam o tenant.
+  // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
+  // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos.
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
@@ -1841,9 +1843,6 @@ model AgentMemory {
   updatedAt    DateTime          @updatedAt
 
   contactId      String?
-  /// DEM-20261211-010: vínculo estruturado com o lead (sem FK, como contactId) para localizar e apagar
-  /// a memória do titular (LGPD art. 18) sem varrer o JSON `messages`.
-  leadId         String?
 
   // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
   // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos. Como
@@ -1861,7 +1860,6 @@ model AgentMemory {
   @@unique([sessionId, agentType, organizationId])
   @@index([organizationId])
   @@index([organizationId, contactId])
-  @@index([organizationId, leadId])
 }
 
 enum AgentMemoryStatus {
@@ -1885,11 +1883,6 @@ model AILog {
   /// anteriores a esta coluna e chamadas de infraestrutura sem agente identificável não têm como
   /// ser atribuídos retroativamente. Mesmo conjunto de valores de `AIPendingAction.agentRole`.
   agentRole      String?
-  /// DEM-20261211-010: resultado da chamada. Linhas anteriores à coluna só existem porque a chamada
-  /// concluiu (falhas não eram registradas), então `true` é o valor real delas, não um chute.
-  success        Boolean       @default(true)
-  /// Código curto e sem PII da falha (ex.: 'timeout', 'rate_limited', 'provider_error'); nulo em sucesso.
-  errorCode      String?
   createdAt      DateTime      @default(now())
 
   @@index([organizationId, createdAt])
@@ -2143,6 +2136,46 @@ enum NotificationKind {
   Sucesso
   Alerta
   Erro
+}
+
+enum NotificationChannel {
+  in_app
+  email
+  push
+}
+
+enum NotificationDigestFrequency {
+  imediato
+  diario
+  semanal
+  desligado
+}
+
+/// Preferência de notificação por usuário/canal (lote Novu descartado, Agente 66).
+/// Sem registro = comportamento padrão (in-app imediato). `kind` nulo vale para todos
+/// os tipos; registro específico de `kind` prevalece sobre o geral do canal.
+model NotificationPreference {
+  id             String                       @id @default(cuid())
+  organizationId String
+  organization   Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel        NotificationChannel
+  kind           NotificationKind?
+  enabled        Boolean                      @default(true)
+  digest         NotificationDigestFrequency  @default(imediato)
+  quietHoursStart String?
+  quietHoursEnd   String?
+  timezone        String                       @default("America/Sao_Paulo")
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+
+  @@unique([organizationId, userId, channel, kind], map: "NotificationPreference_org_user_channel_kind_key")
+  // O único parcial "NotificationPreference_org_user_channel_geral_key"
+  // (WHERE "kind" IS NULL) vive só na migration: a DSL do Prisma não expressa
+  // índice parcial. Este @@index plano documenta/mapeia as colunas dele
+  // (precedente CadenceRun/Lola, correção Vera 12).
+  @@index([organizationId, userId, channel], map: "NotificationPreference_org_user_channel_idx")
 }
 
 model Notification {
@@ -3307,8 +3340,6 @@ model AIPendingAction {
   outcomeNotes      String?
   outcomeMeasuredAt DateTime?
   outcomeMeasuredBy String?
-  /// Nulo só até a migração de contract (NOT NULL) entrar em PR próprio, após a pré-checagem humana
-  /// de órfãos (DEM-20261211-010). Todos os produtores (agentes, tools, scheduler) já gravam o tenant.
   organizationId    String?
   organization      Organization?          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdAt         DateTime               @default(now())

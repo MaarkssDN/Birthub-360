@@ -12,7 +12,7 @@ PROD-003,P1,1,Product,Navigation simplification,02/03,PROD-001,Primary nav expos
 PROD-004,P1,1,Product,Contextual capability rules,02/07,PROD-002,Secondary capabilities surfaced by context,OPEN
 PROD-005,P1,1,Product,Product Convergence Gate,00,PROD-001,Gate required for new top-level capability,OPEN
 CON-001,P1,2,Consolidation,Unify four AI interfaces,07/02,PROD-003,Canonical Intelligence experience,OPEN
-CON-002,P1,2,Consolidation,Novu decision,06/10,Usage scan,Implemented or removed,OPEN
+CON-002,P1,2,Consolidation,Novu decision,06/10,Usage scan,Implemented or removed,DONE
 CON-003,P1,2,Architecture,101 violations burn-down,07/05/02,Audit,Measured reduction with boundary tests,OPEN
 CON-004,P1,2,Legacy,Remove orphan/placeholder modules,08,Dependency scan,No dead imports/routes,OPEN
 ARCH-001,P1,3,Architecture,Intelligence Clean Architecture,07,CON-003,Boundary tests green,OPEN

@@ -20,11 +20,20 @@ import { useBrandAccent } from '../../../hooks/useBrandAccent.js';
 import { hasRequiredRole } from '../../../lib/auth/authorization.js';
 import { toast } from '../../../lib/toast.js';
 import {
+  type NotificationDigestFrequency,
   type NotificationItem,
   type NotificationKind,
+  type AlertOccurrence,
+  type NotificationPreference,
   notificationsApi,
   relativeTime,
 } from '../notifications.api.js';
+
+const CHANNEL_LABEL: Record<NotificationPreference['channel'], string> = {
+  in_app: 'Na plataforma (sino)',
+  email: 'E-mail',
+  push: 'Push',
+};
 
 /**
  * Cores de status, sempre acompanhadas de ícone e do texto do título — a severidade nunca é
@@ -39,6 +48,8 @@ const KIND_STYLE: Record<NotificationKind, { icon: typeof Info; color: string }>
   Erro: { icon: CircleX, color: 'text-danger-active dark:text-danger' },
 };
 
+const PAGE_SIZE = 50;
+
 export function Notifications() {
   const accent = useBrandAccent();
   const { currentUser } = useAuth();
@@ -52,17 +63,24 @@ export function Notifications() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unread, setUnread] = useState(0);
   const [onlyUnread, setOnlyUnread] = useState(false);
+  const [kindFilter, setKindFilter] = useState<string | undefined>(undefined);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [preferences, setPreferences] = useState<NotificationPreference[]>([]);
+  const [occurrences, setOccurrences] = useState<AlertOccurrence[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const load = useCallback(async (unreadOnly: boolean) => {
+  const load = useCallback(async (unreadOnly: boolean, kind?: string, q?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const data = await notificationsApi.list(unreadOnly);
+      const data = await notificationsApi.list(unreadOnly, { limit: PAGE_SIZE, offset: 0, kind, q: q?.trim() || undefined });
       setItems(data.items);
       setUnread(data.unread);
+      setHasMore(data.items.length === PAGE_SIZE);
     } catch (err: any) {
       setError((err as Error).message);
     } finally {
@@ -70,9 +88,88 @@ export function Notifications() {
     }
   }, []);
 
+  const loadMore = useCallback(async () => {
+    setLoadingMore(true);
+    try {
+      const data = await notificationsApi.list(onlyUnread, {
+        limit: PAGE_SIZE,
+        offset: items.length,
+        kind: kindFilter,
+        q: search.trim() || undefined,
+      });
+      setItems((prev) => {
+        const seen = new Set(prev.map((i) => i.id));
+        return [...prev, ...data.items.filter((i) => !seen.has(i.id))];
+      });
+      setUnread(data.unread);
+      setHasMore(data.items.length === PAGE_SIZE);
+    } catch (err: any) {
+      setError((err as Error).message);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [items.length, onlyUnread, kindFilter, search]);
+
   useEffect(() => {
-    void load(onlyUnread);
-  }, [load, onlyUnread]);
+    void load(onlyUnread, kindFilter, search);
+  }, [load, onlyUnread, kindFilter, search]);
+
+  // Realtime genérico: o backend publica evento SSE a cada notificação criada;
+  // aqui só recarregamos a lista (o payload não carrega título nem corpo).
+  useEffect(() => {
+    const source = new EventSource('/api/notifications/stream', { withCredentials: true });
+    source.onmessage = (event) => {
+      try {
+        const payload = JSON.parse(event.data) as { type?: string };
+        if (payload.type === 'notification') void load(onlyUnread, kindFilter, search);
+      } catch {
+        // Frame não-JSON (heartbeat) — ignorar.
+      }
+    };
+    return () => source.close();
+  }, [load, onlyUnread, kindFilter, search]);
+
+  useEffect(() => {
+    notificationsApi
+      .preferences()
+      .then((data) => setPreferences(data.preferences))
+      .catch(() => setPreferences([]));
+  }, []);
+
+  const loadOccurrences = useCallback(async () => {
+    const data = await notificationsApi.alerts().catch(() => null);
+    if (data) setOccurrences(data.occurrences);
+  }, []);
+
+  useEffect(() => {
+    void loadOccurrences();
+  }, [loadOccurrences]);
+
+  const actOnOccurrence = useCallback(
+    async (occurrence: AlertOccurrence, action: 'ack' | 'resolve') => {
+      try {
+        if (action === 'ack') await notificationsApi.ackAlert(occurrence.dedupKey);
+        else await notificationsApi.resolveAlert(occurrence.dedupKey);
+        await loadOccurrences();
+      } catch (err: any) {
+        toast.error((err as Error).message);
+      }
+    },
+    [loadOccurrences],
+  );
+
+  const savePreference = useCallback(async (preference: NotificationPreference) => {
+    setPreferences((prev) =>
+      prev.map((p) => (p.channel === preference.channel ? preference : p)),
+    );
+    try {
+      await notificationsApi.savePreference(preference);
+    } catch (err: any) {
+      toast.error((err as Error).message);
+      const data = await notificationsApi.preferences().catch(() => null);
+      if (data) setPreferences(data.preferences);
+    }
+  }, []);
 
   const markRead = useCallback(
     async (item: NotificationItem) => {
@@ -99,11 +196,11 @@ export function Notifications() {
       toast.success(
         count === 0 ? 'Nada pendente.' : `${count} notificação(ões) marcada(s) como lida(s).`,
       );
-      await load(onlyUnread);
+      await load(onlyUnread, kindFilter, search);
     } catch (err: any) {
       toast.error((err as Error).message);
     }
-  }, [load, onlyUnread]);
+  }, [load, onlyUnread, kindFilter, search]);
 
   const remove = useCallback(
     async (item: NotificationItem) => {
@@ -179,6 +276,116 @@ export function Notifications() {
           }
         />
 
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por tipo">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar no título ou texto…"
+            aria-label="Buscar notificações"
+            className="px-2.5 py-1 rounded-full text-xs border border-line bg-surface text-ink placeholder:text-ink-2"
+          />
+          {[undefined, 'Info', 'Sucesso', 'Alerta', 'Erro'].map((kind) => (
+            <button
+              key={kind ?? 'todos'}
+              type="button"
+              onClick={() => setKindFilter(kind)}
+              aria-pressed={kindFilter === kind}
+              className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                kindFilter === kind
+                  ? `${accent.bg} text-on-brand border-transparent`
+                  : 'text-ink-2 border-line hover:text-ink hover:bg-surface-2'
+              }`}
+            >
+              {kind ?? 'Todos os tipos'}
+            </button>
+          ))}
+        </div>
+
+        {occurrences.length > 0 && (
+          <Card padding="lg" className="space-y-3">
+            <h3 className="text-sm font-semibold text-ink">Alertas (Central P0–P2)</h3>
+            {occurrences.map((occurrence) => (
+              <div
+                key={occurrence.id}
+                className="flex flex-wrap items-center gap-3 text-sm text-ink-2"
+              >
+                <span className="font-semibold text-ink">
+                  [{occurrence.severity}] {occurrence.alertname}
+                </span>
+                <span>
+                  {occurrence.state} · {occurrence.repetitions}× · responsável{' '}
+                  {occurrence.responsavel}
+                  {occurrence.recurrenceCount > 0
+                    ? ` · reincidência ${occurrence.recurrenceCount}`
+                    : ''}
+                  {occurrence.simulatedDispatches.length > 0 ? ' · e-mail simulado' : ''}
+                </span>
+                {canManageBroadcast && occurrence.state === 'aberta' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void actOnOccurrence(occurrence, 'ack')}
+                  >
+                    Reconhecer
+                  </Button>
+                )}
+                {canManageBroadcast && occurrence.state !== 'resolvida' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void actOnOccurrence(occurrence, 'resolve')}
+                  >
+                    Resolver
+                  </Button>
+                )}
+              </div>
+            ))}
+          </Card>
+        )}
+
+        {preferences.length > 0 && (
+          <Card padding="lg" className="space-y-3">
+            <h3 className="text-sm font-semibold text-ink">Preferências de notificação</h3>
+            {preferences.map((preference) => (
+              <div
+                key={preference.channel}
+                className="flex flex-wrap items-center gap-3 text-sm text-ink-2"
+              >
+                <label className="flex items-center gap-2 min-w-48">
+                  <input
+                    type="checkbox"
+                    checked={preference.enabled}
+                    onChange={(e) =>
+                      void savePreference({ ...preference, enabled: e.target.checked })
+                    }
+                  />
+                  {CHANNEL_LABEL[preference.channel]}
+                </label>
+                <label className="flex items-center gap-2">
+                  Resumo
+                  <select
+                    value={preference.digest}
+                    disabled={!preference.enabled}
+                    onChange={(e) =>
+                      void savePreference({
+                        ...preference,
+                        digest: e.target.value as NotificationDigestFrequency,
+                      })
+                    }
+                    className="rounded-lg border border-line bg-surface px-2 py-1 text-xs"
+                  >
+                    <option value="imediato">Imediato</option>
+                    <option value="diario">Diário</option>
+                    <option value="semanal">Semanal</option>
+                    <option value="desligado">Desligado</option>
+                  </select>
+                </label>
+              </div>
+            ))}
+          </Card>
+        )}
+
         {loading && (
           <Card padding="lg" className="text-center text-ink-2 text-sm">
             <Loader2 className="w-6 h-6 mx-auto mb-2 animate-spin" /> Carregando…
@@ -189,7 +396,7 @@ export function Notifications() {
           <Card padding="lg" className="text-center">
             <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-danger-active dark:text-danger" />
             <p className="text-sm text-ink-2 mb-4">{error}</p>
-            <Button type="button" variant="outline" onClick={() => void load(onlyUnread)}>
+            <Button type="button" variant="outline" onClick={() => void load(onlyUnread, kindFilter, search)}>
               Tentar novamente
             </Button>
           </Card>
@@ -283,6 +490,14 @@ export function Notifications() {
             );
           })}
         </div>
+
+        {hasMore && !loading && (
+          <div className="text-center pt-2">
+            <Button type="button" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
+              {loadingMore ? 'Carregando…' : 'Carregar mais'}
+            </Button>
+          </div>
+        )}
       </div>
 
       {confirmDialog}

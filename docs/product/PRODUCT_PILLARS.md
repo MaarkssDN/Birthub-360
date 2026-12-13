@@ -50,7 +50,7 @@ Esta divisão garante que o produto foque em **Casos de Uso Comerciais** e minim
 - `auth`: Sistema de login, sessão e biometria.
 - `billing`: Assinaturas e gateways de pagamento.
 - `integrations`: Bitrix, Birth Voices, Apollo, WhatsApp, Email, etc.
-- `notifications`: Websockets e Novu (a consolidar).
+- `notifications`: Inbox in-app por organização, tempo real via SSE, e-mail e opt-out multicanal. Novu avaliado e descartado (Blueprint 45, Fase 0); preferências, digest e push evoluem neste módulo.
 - `workspace`: Personalização e scaffolding de interface.
 - `feature-flags`: Toggles de sistema.
 - `lgpd`: Controles de dados, portabilidade e ofuscação.
