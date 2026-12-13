@@ -14,6 +14,10 @@ describe('clampDailyCallDays', () => {
     expect(clampDailyCallDays('7')).toBe(7);
     expect(clampDailyCallDays('365')).toBe(90);
   });
+
+  it('trunca fração em vez de arredondar janela', () => {
+    expect(clampDailyCallDays(7.9)).toBe(7);
+  });
 });
 
 describe('saoPauloDateKey', () => {
