@@ -24,6 +24,49 @@ escopos e o resumo de chaves legadas em
 **Configurações → Chaves de API**. Com qualquer trava desligada, toda
 chave é negada com `403` sem apagar nada.
 
+## Pré-condição da ativação: inventário de chaves (lote próprio)
+
+A ativação do acesso por API key é um **lote próprio**, decidido pelo
+responsável do produto — este guia, o código e os testes não ligam nenhuma
+trava. Antes de ligar, a pré-condição registrada no parecer G4 (ressalvas R1 e
+R2) é:
+
+1. **Inventário das chaves existentes** (somente leitura). Chaves criadas antes
+   do catálogo de escopos (A3) podem ter escopos vazios, curinga ou
+   desconhecidos; elas ficam inertes, mas o inventário mostra quantas existem,
+   por organização e por escopo, e quantas utilizáveis já carregam escopo de
+   escrita (`leads:write`/`deals:write`) e passariam a escrever ao ativar.
+   - Por organização, o ADMIN já vê o resumo em
+     `GET /api/api-keys/activation-status` (somente leitura).
+   - Para o inventário de **todas** as organizações antes do lote de ativação,
+     exporte só metadados (sem `keyHash` e sem `name`) com uma consulta
+     somente leitura e rode o CLI offline, que não conecta em banco nem em rede
+     e recusa entrada com campo de segredo:
+
+     ```sql
+     SELECT "id", "organizationId", "scopes", "expiresAt", "revokedAt"
+     FROM "APIKey";
+     ```
+
+     ```bash
+     npx tsx scripts/api-keys/inventory.ts caminho/para/metadados.json
+     ```
+
+     O arquivo `scripts/api-keys/inventory.sample.json` é 100% sintético e
+     serve de exemplo de formato. Rodar sobre dado real é decisão do
+     responsável; a saída traz só contagens (sem ids, nomes ou segredos).
+   - Chaves legadas inertes: revogar e recriar com escopos explícitos (não há
+     migração automática).
+2. **Prova de rate limit e auditoria por chave no CI** antes de liberar escrita
+   em qualquer escopo: os testes de
+   `src/features/api-keys/__tests__/apiKeyV1.unit.test.ts` (blocos
+   "R2 — …") rodam no passo *Run Unit Tests* do CI existente e provam teto por
+   chave (leitura e escrita), janela, isolamento entre chaves, auditoria
+   `API_KEY_ACCESS_DENIED`/`API_KEY_WRITE` por chave sem segredo e escrita
+   negada com as travas nos padrões desligados.
+3. **Só então** o lote de ativação liga, por organização, as duas travas
+   descritas acima.
+
 ## Autenticação
 
 Envie a chave (`bhk_…`) em um dos headers:
