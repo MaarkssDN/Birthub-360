@@ -41,6 +41,7 @@ const sendEmailMock = vi.fn().mockResolvedValue({ messageId: null });
 const cadenceRunFindFirst = vi.fn();
 const cadenceRunUpdate = vi.fn();
 const cadenceCalendarEventCreate = vi.fn();
+const timelineEventCreate = vi.fn().mockResolvedValue({ id: 'timeline-1' });
 
 vi.mock('../../../../src/lib/prisma.js', () => ({
   prisma: {
@@ -61,13 +62,16 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
       update: (...a: unknown[]) => cadenceRunUpdate(...a),
     },
     cadenceCalendarEvent: { create: (...a: unknown[]) => cadenceCalendarEventCreate(...a) },
+    timelineEvent: { create: (...a: unknown[]) => timelineEventCreate(...a) },
   },
   runInTransaction: async (fn: (tx: unknown) => Promise<unknown>) =>
     fn({
         $executeRaw: (...a: unknown[]) => executeRawMock(...a),
         activity: {
           findMany: (...a: unknown[]) => activityFindMany(...a),
+          findFirst: (...a: unknown[]) => activityFindFirst(...a),
           create: (...a: unknown[]) => activityCreate(...a),
+          update: (...a: unknown[]) => activityUpdate(...a),
         },
         company: { upsert: (...a: unknown[]) => companyUpsert(...a) },
         contact: {
@@ -78,11 +82,12 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
           create: (...a: unknown[]) => leadCreate(...a),
           findFirst: (...a: unknown[]) => leadFindFirst(...a),
         },
+        timelineEvent: { create: (...a: unknown[]) => timelineEventCreate(...a) },
     }),
 }));
 
 vi.mock('../../../../src/config/env.js', () => ({
-  env: { SMTP_FROM: 'sdr@birthhub360.com.br' },
+  env: { SMTP_FROM: 'sdr@birthhub360.com.br', BETTER_AUTH_SECRET: 'segredo-sintetico-de-teste' },
 }));
 
 vi.mock('../../../../src/lib/email/mailer.js', () => ({
@@ -217,6 +222,17 @@ describe('POST /public-book/:slug — agendamento real', () => {
 
     expect(activityCreate).toHaveBeenCalledTimes(1);
     expect(activityCreate.mock.calls[0][0].data.owner).toBe('João Vendedor');
+  });
+
+  it('auditoria: timeline do lead registra o agendamento sem e-mail/telefone', async () => {
+    await request(app).post('/public-book/joao-vendas').send(validBody);
+
+    expect(timelineEventCreate).toHaveBeenCalledTimes(1);
+    const data = timelineEventCreate.mock.calls[0][0].data;
+    expect(data.leadId).toBe('lead-1');
+    expect(data.description).toContain('link público');
+    expect(data.description).not.toContain(validBody.email);
+    expect(data.description).not.toContain(validBody.phone);
   });
 
   it('todas as escritas (Company/Contact/Lead/Activity) rodam dentro do tenant do link, nunca com bypass', async () => {
@@ -407,5 +423,161 @@ describe('POST /public-book/:slug — Fatia 1 (deliberação 2026-12-13)', () =>
     expect(res.status).toBe(201);
     expect(executeRawMock).toHaveBeenCalledTimes(1);
     expect(String(executeRawMock.mock.calls[0][0])).toContain('pg_advisory_xact_lock');
+  });
+
+  it('cancelamento público com token válido cancela e audita na timeline', async () => {
+    const { issueBookingManageToken } = await import(
+      '../../../../src/features/calendar/booking-manage-token'
+    );
+    const issued = issueBookingManageToken(
+      'activity-1',
+      new Date(Date.now() + 24 * 60 * 60_000),
+      'segredo-sintetico-de-teste',
+    )!;
+    activityFindFirst.mockResolvedValue({
+      id: 'activity-1',
+      organizationId: 'org-1',
+      leadId: 'lead-1',
+      status: 'Pendente',
+    });
+    activityUpdate.mockResolvedValue({ id: 'activity-1', status: 'Cancelada' });
+
+    const res = await request(app)
+      .post('/public-book/joao-vendas/cancel')
+      .send({ token: issued.token });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.cancelled).toBe(true);
+    expect(activityUpdate).toHaveBeenCalledWith({
+      where: { id: 'activity-1' },
+      data: { status: 'Cancelada' },
+    });
+    expect(timelineEventCreate).toHaveBeenCalled();
+  });
+
+  it('cancelamento com token inválido devolve 400 sem tocar na Activity', async () => {
+    const res = await request(app)
+      .post('/public-book/joao-vendas/cancel')
+      .send({ token: 'token-invalido-123456' });
+
+    expect(res.status).toBe(400);
+    expect(activityUpdate).not.toHaveBeenCalled();
+  });
+
+  it('reagendamento público com token válido move, audita e recalcula lembretes', async () => {
+    const { issueBookingManageToken } = await import(
+      '../../../../src/features/calendar/booking-manage-token'
+    );
+    const issued = issueBookingManageToken(
+      'activity-1',
+      new Date(Date.now() + 24 * 60 * 60_000),
+      'segredo-sintetico-de-teste',
+    )!;
+    activityFindFirst.mockResolvedValue({
+      id: 'activity-1',
+      organizationId: 'org-1',
+      leadId: 'lead-1',
+      status: 'Pendente',
+    });
+    activityFindMany.mockResolvedValue([]);
+    activityUpdate.mockResolvedValue({ id: 'activity-1' });
+
+    const res = await request(app)
+      .post('/public-book/joao-vendas/reschedule')
+      .send({ token: issued.token, date: nextBookingDate(), time: '11:00' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.rescheduled).toBe(true);
+    expect(res.body.data.reminderPlan).toHaveLength(2);
+    expect(res.body.data.manageToken.token).toBeTruthy();
+    expect(activityUpdate).toHaveBeenCalled();
+    expect(timelineEventCreate).toHaveBeenCalled();
+  });
+
+  it('reagendamento p/ fim de semana é recusado sem mover a Activity', async () => {
+    const { issueBookingManageToken } = await import(
+      '../../../../src/features/calendar/booking-manage-token'
+    );
+    const issued = issueBookingManageToken(
+      'activity-1',
+      new Date(Date.now() + 24 * 60 * 60_000),
+      'segredo-sintetico-de-teste',
+    )!;
+    activityFindFirst.mockResolvedValue({
+      id: 'activity-1',
+      organizationId: 'org-1',
+      leadId: 'lead-1',
+      status: 'Pendente',
+    });
+    activityFindMany.mockResolvedValue([]);
+    const saturday = new Date(Date.now() + 7 * 24 * 60 * 60_000);
+    while (saturday.getUTCDay() !== 6) saturday.setUTCDate(saturday.getUTCDate() + 1);
+
+    const res = await request(app)
+      .post('/public-book/joao-vendas/reschedule')
+      .send({ token: issued.token, date: saturday.toISOString().slice(0, 10), time: '11:00' });
+
+    expect(res.status).toBe(400);
+    expect(activityUpdate).not.toHaveBeenCalled();
+  });
+
+  it('GET manage com token válido devolve o agendamento; inválido devolve 400', async () => {
+    const { issueBookingManageToken } = await import(
+      '../../../../src/features/calendar/booking-manage-token'
+    );
+    const issued = issueBookingManageToken(
+      'activity-1',
+      new Date(Date.now() + 24 * 60 * 60_000),
+      'segredo-sintetico-de-teste',
+    )!;
+    activityFindFirst.mockResolvedValue({
+      id: 'activity-1',
+      organizationId: 'org-1',
+      leadId: 'lead-1',
+      status: 'Pendente',
+      date: new Date(Date.now() + 24 * 60 * 60_000),
+      time: '10:00',
+    });
+
+    const ok = await request(app).get(
+      `/public-book/joao-vendas/manage?token=${encodeURIComponent(issued.token)}`,
+    );
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.bookingId).toBe('activity-1');
+    expect(ok.body.data.time).toBe('10:00');
+
+    const bad = await request(app).get('/public-book/joao-vendas/manage?token=invalido-123456');
+    expect(bad.status).toBe(400);
+  });
+
+  it('honeypot preenchido é recusado sem criar registros', async () => {
+    const res = await request(app)
+      .post('/public-book/joao-vendas')
+      .send({
+        name: 'Bot Teste',
+        email: 'bot@spam.example',
+        phone: '11999998888',
+        date: nextBookingDate(),
+        time: '10:00',
+        website: 'https://spam.example',
+      });
+    expect(res.status).toBe(400);
+    expect(leadCreate).not.toHaveBeenCalled();
+    expect(activityCreate).not.toHaveBeenCalled();
+  });
+
+  it('normaliza e-mail (trim/caixa) e telefone BR (+55) antes de gravar', async () => {
+    const res = await request(app)
+      .post('/public-book/joao-vendas')
+      .send({
+        name: 'Cliente Teste',
+        email: '  Cliente@Empresa.COM ',
+        phone: '(11) 99999-8888',
+        date: nextBookingDate(),
+        time: '10:00',
+      });
+    expect(res.status).toBe(201);
+    expect(contactCreate.mock.calls[0][0].data.email).toBe('cliente@empresa.com');
+    expect(contactCreate.mock.calls[0][0].data.phone).toBe('+5511999998888');
   });
 });

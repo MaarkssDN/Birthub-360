@@ -25,6 +25,12 @@ import {
   type BookingSlotRejection,
   type BusyInterval,
 } from '../booking-availability.js';
+import { planBookingReminders } from '../booking-reminders.js';
+import { publicBookingIdempotency } from '../booking-idempotency.js';
+import { bookingLockKey } from '../booking-lock.js';
+import { issueBookingManageToken, verifyBookingManageToken } from '../booking-manage-token.js';
+import { publicBookingGetLimiter, publicBookingPostLimiter } from '../booking-rate-limit.js';
+import { resolveBookingSlug } from '../booking-slug.js';
 
 // Estrutural, não importado de src/features/integrations/** (no-cross-feature-imports) — espelha
 // só o método que este router consome de `google.service.ts`, resolvido via DI container
@@ -92,13 +98,29 @@ async function setBookingLinkActive(
 
 // Schema para realização pública de agendamento
 const publicBookSchema = z.object({
-  name: z.string().min(2, 'Nome é obrigatório'),
-  email: z.string().email('E-mail inválido'),
-  phone: z.string().min(8, 'Telefone é obrigatório'),
-  company: z.string().optional(),
+  name: z
+    .string()
+    .transform((v) => v.trim().replace(/\s+/g, ' '))
+    .pipe(z.string().min(2, 'Nome é obrigatório').max(120)),
+  email: z.string().trim().toLowerCase().email('E-mail inválido'),
+  phone: z
+    .string()
+    .transform((value) => {
+      const digits = value.replace(/\D/g, '');
+      // BR sem DDI: 10/11 dígitos ganham +55; já com DDI fica como está.
+      return digits.length === 10 || digits.length === 11 ? `+55${digits}` : `+${digits}`;
+    })
+    .refine((value) => value.length >= 12, 'Telefone é obrigatório'),
+  company: z
+    .string()
+    .transform((v) => v.trim().replace(/\s+/g, ' '))
+    .pipe(z.string().max(120))
+    .optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data deve estar no formato YYYY-MM-DD'),
   time: z.string().regex(/^\d{2}:\d{2}$/, 'Horário deve estar no formato HH:mm'),
   notes: z.string().max(500).optional(),
+  // Honeypot anti-spam: campo invisível p/ humanos; bot que preenche é recusado.
+  website: z.string().max(200).optional(),
 });
 
 // ── Rotas Autenticadas (Gerenciamento de Links pelo Vendedor) ──────────────────
@@ -131,13 +153,17 @@ privateBookingRouter.post(
       const { organizationId, id: userId } = (req as AuthRequest).user;
       const parsed = bookingLinkSchema.parse(req.body);
 
-      // Verifica se o slug já existe
-      const existing = await prisma.publicBookingLink.findUnique({
-        where: { slug: parsed.slug },
-      });
-      if (existing) {
+      // Isolamento entre orgs: colisão com outra organização não vaza
+      // existência (sufixo automático); 409 só dentro da própria org.
+      const resolution = await resolveBookingSlug(parsed.slug, organizationId, (slug) =>
+        prisma.publicBookingLink.findUnique({
+          where: { slug },
+          select: { organizationId: true },
+        }),
+      );
+      if (resolution.kind === 'conflict-own-org') {
         throw new AppError(
-          `O link personalizado "/book/${parsed.slug}" já está em uso. Escolha outro slug.`,
+          `O link personalizado "/book/${parsed.slug}" já está em uso na sua organização. Escolha outro slug.`,
           409,
         );
       }
@@ -145,11 +171,14 @@ privateBookingRouter.post(
       const link = await prisma.publicBookingLink.create({
         data: {
           ...parsed,
+          slug: resolution.slug,
           userId,
           organizationId,
         },
       });
-      res.status(201).json({ success: true, data: link });
+      res
+        .status(201)
+        .json({ success: true, data: { ...link, slugAdjusted: resolution.slugAdjusted } });
     } catch (err: any) {
       next(err);
     }
@@ -263,6 +292,7 @@ async function loadHostBusyIntervals(
   hostName: string,
   date: string,
   durationMin: number,
+  excludeActivityId?: string,
 ): Promise<BusyInterval[]> {
   const dayStart = bookingWallTimeToUtc(date, '00:00');
   const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60_000);
@@ -273,19 +303,22 @@ async function loadHostBusyIntervals(
       date: { gte: dayStart, lt: dayEnd },
       status: { not: 'Cancelada' },
     },
-    select: { date: true, time: true },
+    select: { id: true, date: true, time: true },
   });
-  return activities.map((activity) => {
-    const start = activity.time
-      ? bookingWallTimeToUtc(date, activity.time)
-      : new Date(activity.date);
-    return { start, end: new Date(start.getTime() + durationMin * 60_000) };
-  });
+  return activities
+    .filter((activity) => activity.id !== excludeActivityId)
+    .map((activity) => {
+      const start = activity.time
+        ? bookingWallTimeToUtc(date, activity.time)
+        : new Date(activity.date);
+      return { start, end: new Date(start.getTime() + durationMin * 60_000) };
+    });
 }
 
 // Consulta dados do link público e horários disponíveis
 publicBookingRouter.get(
   '/:slug',
+  publicBookingGetLimiter,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
@@ -359,6 +392,8 @@ publicBookingRouter.get(
 // Realiza o agendamento público pelo cliente
 publicBookingRouter.post(
   '/:slug',
+  publicBookingPostLimiter,
+  publicBookingIdempotency,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
@@ -383,6 +418,9 @@ publicBookingRouter.post(
       }
 
       const body = publicBookSchema.parse(req.body);
+      if (body.website?.trim()) {
+        throw new AppError('Não foi possível concluir o agendamento.', 400);
+      }
 
       // Todo o restante roda dentro do tenant real do link (`link.organizationId`, descoberto
       // pelo slug opaco acima — mesmo modelo de confiança do lookup de `BitrixConnection`/
@@ -397,7 +435,7 @@ publicBookingRouter.post(
         // criar Company/Contact/Lead órfãos.
         () =>
           runInTransaction(async (tx) => {
-            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`booking:${link.organizationId}:${link.userId}:${body.date}`}))`;
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${bookingLockKey(link.organizationId, link.userId, body.date)}))`;
             const busy = await loadHostBusyIntervals(
               tx,
               link.organizationId,
@@ -541,6 +579,16 @@ publicBookingRouter.post(
               },
             });
 
+            // Auditoria do fluxo na timeline do lead (mesma transação):
+            // quem agendou, p/ quando e com qual host — sem e-mail/telefone.
+            await tx.timelineEvent.create({
+              data: {
+                type: 'activity',
+                description: `Reunião agendada via link público "${link.title}" para ${body.date} às ${body.time} (${DEFAULT_BOOKING_TIMEZONE}) com ${hostUser.name}.`,
+                leadId: lead.id,
+              },
+            });
+
             return { lead, activity };
           }),
       );
@@ -585,6 +633,15 @@ publicBookingRouter.post(
         );
       }
 
+      const manageToken = issueBookingManageToken(
+        activity.id,
+        meetingStart,
+        env.BETTER_AUTH_SECRET,
+      );
+      const manageUrl = manageToken
+        ? `${req.protocol}://${req.get('host')}/book/${link.slug}?manage=${encodeURIComponent(manageToken.token)}`
+        : null;
+
       // Confirmação desacoplada do Google (R6): ICS próprio com UID estável
       // (compatível Google/Outlook) sai mesmo se o Google falhar.
       try {
@@ -593,7 +650,12 @@ publicBookingRouter.post(
           const invite = buildMeetingInviteEmail({
             uid: iCalUID || googleEventId || `booking-${activity.id}@birthhub360`,
             title: link.title,
-            notes: body.notes || '',
+            notes: [
+              body.notes || '',
+              manageUrl ? `Gerenciar (cancelar/reagendar): ${manageUrl}` : '',
+            ]
+              .filter(Boolean)
+              .join('\n'),
             start: meetingStart,
             end: meetingEnd,
             timeZone: DEFAULT_BOOKING_TIMEZONE,
@@ -686,8 +748,204 @@ publicBookingRouter.post(
           title: link.title,
           meetUrl,
           timeZone: BOOKING_TIMEZONE,
-          reminderPlan: computeBookingReminderPlan(meetingStart),
+          reminderPlan: planBookingReminders({
+            bookingId: activity.id,
+            start: meetingStart,
+            recipientEmail: body.email,
+          }),
+          manageToken,
           message: 'Reunião confirmada com sucesso! Você receberá os detalhes em seu e-mail.',
+        },
+      });
+    } catch (err: any) {
+      next(err);
+    }
+  },
+);
+
+const bookingCancelSchema = z.object({ token: z.string().min(10).max(500) });
+
+// Cancelamento público pelo token assinado emitido na confirmação (R7).
+publicBookingRouter.post(
+  '/:slug/cancel',
+  publicBookingPostLimiter,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { token } = bookingCancelSchema.parse(req.body);
+      const verified = verifyBookingManageToken(token, env.BETTER_AUTH_SECRET);
+      if (!verified) {
+        throw new AppError('Link de cancelamento inválido ou expirado.', 400);
+      }
+      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      if (!link?.active) {
+        throw new AppError('Link de agendamento não encontrado ou inativo.', 404);
+      }
+      const cancelled = await requestContext.run({ tenantId: link.organizationId }, async () => {
+        const activity = await prisma.activity.findFirst({
+          where: { id: verified.activityId, organizationId: link.organizationId },
+        });
+        if (!activity || activity.status === 'Cancelada') return null;
+        const updated = await prisma.activity.update({
+          where: { id: activity.id },
+          data: { status: 'Cancelada' },
+        });
+        if (activity.leadId) {
+          await prisma.timelineEvent.create({
+            data: {
+              type: 'activity',
+              description: `Reunião do link público "${link.title}" cancelada pelo visitante.`,
+              leadId: activity.leadId,
+            },
+          });
+        }
+        return updated;
+      });
+      if (!cancelled) {
+        throw new AppError('Agendamento não encontrado ou já cancelado.', 404);
+      }
+      res.json({ success: true, data: { cancelled: true, bookingId: cancelled.id } });
+    } catch (err: any) {
+      next(err);
+    }
+  },
+);
+
+const bookingRescheduleSchema = z.object({
+  token: z.string().min(10).max(500),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data deve estar no formato YYYY-MM-DD'),
+  time: z.string().regex(/^\d{2}:\d{2}$/, 'Horário deve estar no formato HH:mm'),
+});
+
+// Reagendamento público pelo token assinado: revalida janela/conflito com
+// lock do novo dia, exclui a própria Activity do conflito e recalcula
+// lembretes/token p/ o novo início.
+publicBookingRouter.post(
+  '/:slug/reschedule',
+  publicBookingPostLimiter,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const body = bookingRescheduleSchema.parse(req.body);
+      const verified = verifyBookingManageToken(body.token, env.BETTER_AUTH_SECRET);
+      if (!verified) {
+        throw new AppError('Link de reagendamento inválido ou expirado.', 400);
+      }
+      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      if (!link?.active) {
+        throw new AppError('Link de agendamento não encontrado ou inativo.', 404);
+      }
+      const hostUser = await requestContext.run({ bypassRls: true }, () =>
+        prisma.user.findUnique({
+          where: { id: link.userId },
+          select: { name: true, email: true, image: true, role: true },
+        }),
+      );
+      if (!hostUser) throw new AppError('Anfitrião não encontrado.', 404);
+
+      const updated = await requestContext.run({ tenantId: link.organizationId }, () =>
+        runInTransaction(async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${bookingLockKey(link.organizationId, link.userId, body.date)}))`;
+          const activity = await tx.activity.findFirst({
+            where: { id: verified.activityId, organizationId: link.organizationId },
+          });
+          if (!activity || activity.status === 'Cancelada') return null;
+          const busy = await loadHostBusyIntervals(
+            tx,
+            link.organizationId,
+            hostUser.name,
+            body.date,
+            link.durationMin,
+            activity.id,
+          );
+          const rejection = validateBookingSlot({
+            date: body.date,
+            time: body.time,
+            durationMin: link.durationMin,
+            busy,
+          });
+          if (rejection) {
+            throw new AppError(
+              SLOT_REJECTION_MESSAGES[rejection],
+              rejection === 'conflict' ? 409 : 400,
+            );
+          }
+          const moved = await tx.activity.update({
+            where: { id: activity.id },
+            data: { date: bookingWallTimeToUtc(body.date, body.time), time: body.time },
+          });
+          if (activity.leadId) {
+            await tx.timelineEvent.create({
+              data: {
+                type: 'activity',
+                description: `Reunião do link público "${link.title}" reagendada pelo visitante para ${body.date} às ${body.time} (${BOOKING_TIMEZONE}).`,
+                leadId: activity.leadId,
+              },
+            });
+          }
+          return moved;
+        }),
+      );
+      if (!updated) {
+        throw new AppError('Agendamento não encontrado ou já cancelado.', 404);
+      }
+      const meetingStart = bookingWallTimeToUtc(body.date, body.time);
+      res.json({
+        success: true,
+        data: {
+          rescheduled: true,
+          bookingId: updated.id,
+          date: body.date,
+          time: body.time,
+          timeZone: BOOKING_TIMEZONE,
+          reminderPlan: computeBookingReminderPlan(meetingStart),
+          manageToken: issueBookingManageToken(updated.id, meetingStart, env.BETTER_AUTH_SECRET),
+        },
+      });
+    } catch (err: any) {
+      next(err);
+    }
+  },
+);
+
+// Leitura do agendamento pelo token (link do e-mail de confirmação).
+publicBookingRouter.get(
+  '/:slug/manage',
+  publicBookingGetLimiter,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const token = typeof req.query.token === 'string' ? req.query.token : '';
+      const verified = verifyBookingManageToken(token, env.BETTER_AUTH_SECRET);
+      if (!verified) {
+        throw new AppError('Link de gerenciamento inválido ou expirado.', 400);
+      }
+      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      if (!link?.active) {
+        throw new AppError('Link de agendamento não encontrado ou inativo.', 404);
+      }
+      const hostUser = await requestContext.run({ bypassRls: true }, () =>
+        prisma.user.findUnique({
+          where: { id: link.userId },
+          select: { name: true, email: true, image: true, role: true },
+        }),
+      );
+      const activity = await requestContext.run({ tenantId: link.organizationId }, () =>
+        prisma.activity.findFirst({
+          where: { id: verified.activityId, organizationId: link.organizationId },
+        }),
+      );
+      if (!activity) throw new AppError('Agendamento não encontrado.', 404);
+      const start = new Date(activity.date);
+      res.json({
+        success: true,
+        data: {
+          bookingId: activity.id,
+          host: hostUser?.name ?? '',
+          title: link.title,
+          date: new Intl.DateTimeFormat('en-CA', { timeZone: BOOKING_TIMEZONE }).format(start),
+          time: activity.time ?? '',
+          status: activity.status,
+          timeZone: BOOKING_TIMEZONE,
+          reminderPlan: computeBookingReminderPlan(start),
+          manageToken: { token, expiresAt: start.toISOString() },
         },
       });
     } catch (err: any) {
