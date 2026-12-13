@@ -244,8 +244,10 @@ Ao lado de **Atualizar**, **Copiar resumo** e **Baixar resumo .txt**
 (`resumo-chaves-api-AAAA-MM-DD.txt`) produzem o **mesmo texto puro** da
 fotografia exibida, gerado localmente no navegador: instante de geração,
 estado das três travas, escopos concedíveis e reservados do catálogo,
-utilizáveis de quantas no total (com quebra por escopo) e a criação da utilizável mais
-antiga, legadas inertes, revogadas, expiração, sem uso, negações por motivo,
+utilizáveis no formato “X de Y” — X utilizáveis de Y chaves no total da
+organização (com quebra por escopo) — e a criação da utilizável mais
+antiga, legadas inertes, revogadas também no formato “X de Y” sobre o
+mesmo total, expiração, sem uso, negações por motivo,
 escritas por escopo e ciclo — só contagens, catálogo e datas, inclusive
 os zeros. **Nunca** entram nome, id, segredo, hash ou qualquer dado
 pessoal, então o texto pode ser colado em chamado ou ata. Sem status
@@ -264,6 +266,21 @@ O atalho aplica o filtro de ação correspondente na seção **Auditoria
 recente**, limpa o filtro de chave, reinicia a paginação e leva o foco
 até a seção. Se o filtro já estiver aplicado, o botão some e a tela
 declara que já está filtrado, sem refazer a consulta.
+
+### Atalhos para a lista de chaves
+
+Os avisos e linhas de resumo também têm atalhos para a lista — **Ver
+revogadas**, **Ver legadas inertes**, **Ver expirando**, **Ver expiradas**
+e **Ver sem uso recente** — cada um só quando a contagem correspondente é
+maior que zero (expirando e expiradas podem aparecer lado a lado). O
+atalho aplica o filtro **Estado** correspondente na seção **Chaves
+existentes**, **preservando busca, escopo e ordenação vigentes**, e leva
+rolagem e foco até a lista (sem roubar o foco se ele já estiver dentro da
+seção). Se aquele Estado já estiver filtrado — pelo atalho ou
+manualmente — o botão some e o aviso declara, por exemplo, “Revogadas já
+filtradas na lista abaixo.”, sem reaplicar nada; trocar o Estado restaura
+o botão. São só atalhos de navegação local: não ativam as travas, não
+disparam notificação e não revogam chave alguma.
 
 ### Lista de chaves: busca, filtros e ordenação
 
