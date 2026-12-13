@@ -132,3 +132,20 @@ describe('rag-baseline fundamentação, abstenção e aceite', () => {
     expect(verdict.failures).toHaveLength(2);
   });
 });
+
+import { buildBaselineReport } from '../../evals/rag-baseline/report';
+
+describe('rag-baseline relatório serializável', () => {
+  it('relatório da rodada lexical é JSON estável com aceite e ressalva', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const report = buildBaselineReport(dataset, run);
+    const roundTripped = JSON.parse(JSON.stringify(report)) as typeof report;
+    expect(roundTripped.datasetVersion).toBe(dataset.datasetVersion);
+    expect(roundTripped.acceptance.passed).toBe(true);
+    expect(roundTripped.groundingMean).toBe(1);
+    expect(roundTripped.abstention.total).toBe(2);
+    expect(roundTripped.caveat).toContain('não qualidade de produção');
+  });
+});
