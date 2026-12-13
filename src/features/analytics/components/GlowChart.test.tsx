@@ -38,6 +38,15 @@ describe('GlowChart', () => {
     expect(criados?.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('alternar perdidos não afeta ganhos', () => {
+    render(<GlowChart data={data} />);
+    const perdidos = screen.getByText('Perdidos').closest('button');
+    const ganhos = screen.getByText('Ganhos').closest('button');
+    if (perdidos) fireEvent.click(perdidos);
+    expect(perdidos?.getAttribute('aria-pressed')).toBe('false');
+    expect(ganhos?.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('série vazia declara sem dados, sem totais inventados', () => {
     render(<GlowChart data={[]} />);
     expect(screen.getByText('Sem dados suficientes ainda.')).toBeTruthy();
