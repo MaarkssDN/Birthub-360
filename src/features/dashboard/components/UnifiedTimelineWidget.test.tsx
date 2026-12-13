@@ -33,6 +33,12 @@ describe('UnifiedTimelineWidget', () => {
     expect(document.body.textContent).toContain('Concluído');
   });
 
+  it('carregando não mostra vazio nem evento', () => {
+    hook.mockReturnValue({ events: [], loading: true, error: null, refetch: vi.fn() });
+    render(<UnifiedTimelineWidget />);
+    expect(screen.queryByText('Nenhum evento localizado')).toBeNull();
+  });
+
   it('vazio mostra estado honesto', () => {
     hook.mockReturnValue({ events: [], loading: false, error: null, refetch: vi.fn() });
     render(<UnifiedTimelineWidget />);
