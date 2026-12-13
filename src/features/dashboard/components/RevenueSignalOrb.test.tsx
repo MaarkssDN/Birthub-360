@@ -29,6 +29,11 @@ describe('RevenueSignalOrb', () => {
     expect(screen.getAllByText('0')).toHaveLength(2);
   });
 
+  it('canvas 3D é montado junto das métricas', () => {
+    render(<RevenueSignalOrb conversionRate={5} pendingActivities={1} closedThisMonth={1} />);
+    expect(screen.getByTestId('canvas')).toBeTruthy();
+  });
+
   it('selo reflete animação (ao vivo quando visível)', () => {
     render(<RevenueSignalOrb conversionRate={5} pendingActivities={1} closedThisMonth={1} />);
     expect(screen.getByText('ao vivo')).toBeTruthy();
