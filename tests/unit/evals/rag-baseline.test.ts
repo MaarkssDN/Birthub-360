@@ -489,3 +489,16 @@ describe('rag-baseline cobertura sem-resposta', () => {
     expect(cmp.candidateBetter).toBe(false);
   });
 });
+
+describe('rag-baseline séries distintas', () => {
+  it('método diferente declara séries na comparação', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const base = buildBaselineReport(dataset, run);
+    const other = { ...base, method: 'pgvector-sintetico' };
+    const cmp = compareReports(base, other);
+    expect(cmp.comparable).toBe(true);
+    expect(cmp.reason).toContain('séries distintas');
+  });
+});

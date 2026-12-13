@@ -175,6 +175,12 @@ export function compareReports(
   }
   return {
     comparable: true,
+    // Série declarada: método diferente é comparação entre séries, nunca
+    // ganho silencioso dentro da mesma série.
+    reason:
+      baseline.method === candidate.method
+        ? undefined
+        : `séries distintas: ${baseline.method} × ${candidate.method}`,
     deltas,
     regressions,
     improvements,
