@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Queue } from 'bullmq';
 import { logger } from '../logger.js';
 import { registerQueueForMetrics } from './metrics.js';
@@ -83,13 +83,62 @@ export const whatsappCommandQueue = queuesEnabled
     })
   : null;
 
+/**
+ * Item 27/R22 (LGPD): a DLQ do WhatsApp NÃO guarda número nem texto em claro.
+ * O que persiste é resumo forense (hash + tamanho + ids de contexto) — suficiente
+ * para diagnosticar/recriar o envio pelo lead, insuficiente para vazar conversa.
+ * Retenção curta: 7 dias (antes 30) e teto de 1.000 entradas.
+ */
+export interface StoredWhatsAppDlqEntry extends Omit<WhatsAppDlqEntry, 'command' | 'errorMessage'> {
+  errorMessage: string;
+  command: {
+    type: WhatsAppCommand['type'];
+    organizationId: string;
+    correlationId: string;
+    numberHash?: string;
+    textHash?: string;
+    textLength?: number;
+    buttonsCount?: number;
+    context?: { leadId?: string | null; skipOptOutCheck?: boolean; fromWorker?: boolean };
+  };
+}
+
+const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+export function sanitizeWhatsAppDlqEntry(entry: WhatsAppDlqEntry): StoredWhatsAppDlqEntry {
+  const { command, errorMessage, ...rest } = entry;
+  return {
+    ...rest,
+    // Erro pode ecoar número/texto: corta e remove sequências longas de dígitos.
+    errorMessage: errorMessage.replace(/\d{8,}/g, '[NUMERO_OCULTO]').slice(0, 500),
+    command: {
+      type: command.type,
+      organizationId: command.organizationId,
+      correlationId: command.correlationId,
+      ...(command.type === 'send'
+        ? {
+            numberHash: sha256(command.number),
+            textHash: sha256(command.text),
+            textLength: command.text.length,
+            buttonsCount: command.buttons?.length ?? 0,
+            context: {
+              leadId: command.context?.leadId ?? null,
+              skipOptOutCheck: command.context?.skipOptOutCheck,
+              fromWorker: command.context?.fromWorker,
+            },
+          }
+        : {}),
+    },
+  };
+}
+
 export const whatsappDlqQueue = queuesEnabled
-  ? new Queue<WhatsAppDlqEntry>(WHATSAPP_DLQ_QUEUE_NAME, {
+  ? new Queue<StoredWhatsAppDlqEntry>(WHATSAPP_DLQ_QUEUE_NAME, {
       connection,
       defaultJobOptions: {
         attempts: 1,
-        removeOnComplete: { age: 30 * 24 * 60 * 60, count: 5_000 },
-        removeOnFail: { age: 30 * 24 * 60 * 60, count: 5_000 },
+        removeOnComplete: { age: 7 * 24 * 60 * 60, count: 1_000 },
+        removeOnFail: { age: 7 * 24 * 60 * 60, count: 1_000 },
       },
     })
   : null;
@@ -104,7 +153,7 @@ registerQueueForMetrics(WHATSAPP_DLQ_QUEUE_NAME, whatsappDlqQueue);
 export async function enqueueWhatsAppDlq(entry: WhatsAppDlqEntry): Promise<void> {
   if (!whatsappDlqQueue) return;
   try {
-    await whatsappDlqQueue.add('dead-letter', entry, {
+    await whatsappDlqQueue.add('dead-letter', sanitizeWhatsAppDlqEntry(entry), {
       jobId: `dlq:${entry.organizationId}:${entry.originalJobId ?? entry.correlationId}`,
     });
   } catch (err) {
