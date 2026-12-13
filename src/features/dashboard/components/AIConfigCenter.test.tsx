@@ -23,6 +23,13 @@ describe('AIConfigCenter', () => {
     expect(get).toHaveBeenCalledWith('/api/intelligence/ai-settings');
   });
 
+  it('carregando declara espera sem ferramentas', () => {
+    get.mockReturnValue(new Promise(() => {}));
+    render(<AIConfigCenter />);
+    expect(screen.getByText(/Carregando configurações/)).toBeTruthy();
+    expect(screen.queryByText('Script de Cold Call')).toBeNull();
+  });
+
   it('modelo desconhecido cai no padrão sem inventar provedor', async () => {
     get.mockResolvedValue([
       { toolKey: 'script_call', provider: 'X', model: 'modelo-fantasma', temperature: 0.5 },
