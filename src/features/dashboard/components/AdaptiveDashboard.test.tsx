@@ -1,0 +1,51 @@
+import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const hook = vi.fn();
+vi.mock('../../../hooks/useWorkspace.js', () => ({
+  useWorkspace: (...args: unknown[]) => hook(...args),
+}));
+vi.mock('./SinglePageDashboard.js', () => ({
+  SinglePageDashboard: () => <div>dashboard-base</div>,
+}));
+vi.mock('../../../components/workspace/WorkspaceReadySection.js', () => ({
+  WorkspaceReadySection: () => <div>secao-workspace</div>,
+}));
+
+import { AdaptiveDashboard } from './AdaptiveDashboard.js';
+
+describe('AdaptiveDashboard', () => {
+  beforeEach(() => {
+    hook.mockReset();
+  });
+
+  it('workspace READY mostra seção por cargo além da base', () => {
+    hook.mockReturnValue({
+      workspace: { status: 'READY', jobRole: { name: 'SDR' } },
+      isLoading: false,
+      error: null,
+    });
+    render(<AdaptiveDashboard />);
+    expect(screen.getByText('dashboard-base')).toBeTruthy();
+    expect(screen.getByText('secao-workspace')).toBeTruthy();
+    expect(document.body.textContent).toContain('Seu workspace — SDR');
+  });
+
+  it('sem cargo não bloqueia nem inventa seção', () => {
+    hook.mockReturnValue({
+      workspace: { status: 'NO_JOB_ROLE', jobRole: null },
+      isLoading: false,
+      error: null,
+    });
+    render(<AdaptiveDashboard />);
+    expect(screen.getByText('dashboard-base')).toBeTruthy();
+    expect(screen.queryByText('secao-workspace')).toBeNull();
+  });
+
+  it('erro do workspace mantém dashboard base', () => {
+    hook.mockReturnValue({ workspace: null, isLoading: false, error: 'x' });
+    render(<AdaptiveDashboard />);
+    expect(screen.getByText('dashboard-base')).toBeTruthy();
+    expect(screen.queryByText('secao-workspace')).toBeNull();
+  });
+});
