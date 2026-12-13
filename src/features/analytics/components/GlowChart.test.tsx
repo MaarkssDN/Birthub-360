@@ -15,6 +15,12 @@ describe('GlowChart', () => {
     expect(document.body.textContent).toContain('últimos 2 meses');
   });
 
+  it('um mês usa singular no subtítulo', () => {
+    render(<GlowChart data={[data[0]]} />);
+    expect(document.body.textContent).toContain('do último mês');
+    expect(document.body.textContent).not.toContain('últimos 1 meses');
+  });
+
   it('alternar série muda aria-pressed do botão', () => {
     render(<GlowChart data={data} />);
     const button = screen.getByText('Criados').closest('button');
