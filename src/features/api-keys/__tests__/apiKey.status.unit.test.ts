@@ -30,15 +30,19 @@ function flagRow(enabled: boolean, override: boolean | null) {
   };
 }
 
-function keyRow(id: string, scopes: string[]) {
+function keyRow(
+  id: string,
+  scopes: string[],
+  dates: { expiresAt?: Date | null; revokedAt?: Date | null } = {},
+) {
   return {
     id,
     name: id,
     scopes,
     createdAt: new Date('2026-12-01T00:00:00Z'),
-    expiresAt: null,
+    expiresAt: dates.expiresAt ?? null,
     lastUsedAt: null,
-    revokedAt: null,
+    revokedAt: dates.revokedAt ?? null,
     keyHash: 'segredo-nunca-expor',
   };
 }
@@ -98,6 +102,7 @@ describe('GET /api/api-keys/activation-status', () => {
         reserved: ['webhooks:manage'],
       },
       legacySummary: { total: 2, legacyInert: 1 },
+      expirationSummary: { windowDays: 30, expiringSoon: 0, expired: 0 },
     });
     expect(res.body.activation.scopes.grantable).not.toContain('webhooks:manage');
     expect(JSON.stringify(res.body)).not.toContain('segredo-nunca-expor');
@@ -134,18 +139,30 @@ describe('GET /api/api-keys/activation-status', () => {
       return org === 'org-b' ? flagRow(false, true) : flagRow(false, null);
     });
     findMany.mockImplementation(async ({ where }: any) =>
-      where.organizationId === 'org-b' ? [keyRow('kb', ['*'])] : [],
+      where.organizationId === 'org-b'
+        ? [keyRow('kb', ['*'], { expiresAt: new Date(Date.now() - 1000) })]
+        : [],
     );
 
     const a = await request(buildApp()).get('/api/api-keys/activation-status');
     expect(a.body.activation.organizationFlagEnabled).toBe(false);
     expect(a.body.activation.legacySummary).toEqual({ total: 0, legacyInert: 0 });
+    expect(a.body.activation.expirationSummary).toEqual({
+      windowDays: 30,
+      expiringSoon: 0,
+      expired: 0,
+    });
 
     const b = await request(buildApp())
       .get('/api/api-keys/activation-status')
       .set('x-org', 'org-b');
     expect(b.body.activation.organizationFlagEnabled).toBe(true);
     expect(b.body.activation.legacySummary).toEqual({ total: 1, legacyInert: 1 });
+    expect(b.body.activation.expirationSummary).toEqual({
+      windowDays: 30,
+      expiringSoon: 0,
+      expired: 1,
+    });
   });
 
   it('não colide com DELETE /:id e não-ADMIN é barrado pela montagem', async () => {
@@ -171,5 +188,26 @@ describe('GET /api/api-keys/activation-status', () => {
     });
     expect(status.effectiveEnabled).toBe(true);
     expect(status.legacySummary).toEqual({ total: 1, legacyInert: 1 });
+  });
+
+  it('expiração: janela de 30 dias com limite incluso, revogada fora, expirada separada', async () => {
+    const now = new Date('2026-12-13T00:00:00Z');
+    const day = 24 * 60 * 60 * 1000;
+    const at = (days: number) => new Date(now.getTime() + days * day);
+    const status = await getApiKeyActivationStatus('org-x', {
+      isOrganizationEnabled: async () => false,
+      now: () => now,
+      listKeys: async () => [
+        { scopes: ['leads:read'], expiresAt: at(1) }, // dentro
+        { scopes: ['leads:read'], expiresAt: at(30) }, // limite incluso
+        { scopes: ['leads:read'], expiresAt: at(31) }, // fora
+        { scopes: ['leads:read'], expiresAt: at(0) }, // expirada (<= agora)
+        { scopes: ['leads:read'], expiresAt: at(-10) }, // expirada
+        { scopes: ['leads:read'], expiresAt: at(5), revokedAt: at(-1) }, // revogada não conta
+        { scopes: ['leads:read'], expiresAt: at(-5), revokedAt: at(-1) }, // idem
+        { scopes: ['leads:read'], expiresAt: null }, // sem expiração
+      ],
+    });
+    expect(status.expirationSummary).toEqual({ windowDays: 30, expiringSoon: 2, expired: 2 });
   });
 });

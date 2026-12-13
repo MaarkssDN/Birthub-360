@@ -36,6 +36,19 @@ function formatDate(value: string | null): string {
   return value ? new Date(value).toLocaleDateString('pt-BR') : '—';
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Badge de expiração da chave (janela de 30 dias, mesma do status). */
+function expiryBadge(key: ApiKeyListItem, now: Date = new Date()): string | null {
+  if (key.revokedAt || !key.expiresAt) return null;
+  const remainingMs = new Date(key.expiresAt).getTime() - now.getTime();
+  if (Number.isNaN(remainingMs)) return null;
+  if (remainingMs <= 0) return 'Expirada';
+  if (remainingMs > 30 * DAY_MS) return null;
+  const days = Math.ceil(remainingMs / DAY_MS);
+  return days === 1 ? 'Expira em 1 dia' : `Expira em ${days} dias`;
+}
+
 function LockState({ label, enabled }: { label: string; enabled: boolean }) {
   return (
     <div className="flex items-center justify-between gap-4 p-3 rounded-card border border-line bg-surface-2">
@@ -161,6 +174,9 @@ export function ApiKeysPanel() {
   };
 
   const legacyInert = status?.legacySummary.legacyInert ?? 0;
+  const expiration = status?.expirationSummary;
+  const expiringSoon = expiration?.expiringSoon ?? 0;
+  const expired = expiration?.expired ?? 0;
   const canCreate = name.trim().length > 0 && selectedScopes.length > 0 && !isCreating;
 
   return (
@@ -213,6 +229,22 @@ export function ApiKeysPanel() {
                 <p className="text-sm text-ink">
                   {legacyInert} chave(s) legada(s) sem escopo válido estão inertes e não concedem
                   acesso. Revogue cada uma e crie uma nova com escopos explícitos.
+                </p>
+              </div>
+            )}
+
+            {(expiringSoon > 0 || expired > 0) && (
+              <div
+                role="alert"
+                className="flex gap-3 p-4 rounded-card border border-line bg-surface-2"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 text-brand-ink dark:text-brand" />
+                <p className="text-sm text-ink">
+                  {expiringSoon > 0 &&
+                    `${expiringSoon} chave(s) expiram nos próximos ${expiration?.windowDays ?? 30} dias. `}
+                  {expired > 0 && `${expired} chave(s) já expiraram e não concedem acesso. `}
+                  Faça a rotação: crie uma chave nova, troque no cliente e revogue a antiga. Este
+                  aviso aparece só nesta tela — não há notificação automática.
                 </p>
               </div>
             )}
@@ -328,6 +360,11 @@ export function ApiKeysPanel() {
                       {key.revokedAt && (
                         <span className="text-[10px] font-bold uppercase tracking-wide text-ink-2 bg-surface border border-line px-1.5 py-0.5 rounded">
                           Revogada
+                        </span>
+                      )}
+                      {expiryBadge(key) && (
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-brand-ink dark:text-brand bg-brand/10 px-1.5 py-0.5 rounded">
+                          {expiryBadge(key)}
                         </span>
                       )}
                     </div>

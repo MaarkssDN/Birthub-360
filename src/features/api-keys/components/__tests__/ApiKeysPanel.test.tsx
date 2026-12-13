@@ -26,6 +26,7 @@ const statusOff = {
     reserved: ['webhooks:manage'],
   },
   legacySummary: { total: 2, legacyInert: 1 },
+  expirationSummary: { windowDays: 30, expiringSoon: 0, expired: 0 },
 };
 
 const legacyKey = {
@@ -67,6 +68,49 @@ describe('ApiKeysPanel', () => {
     const reserved = screen.getByLabelText('webhooks:manage reservado') as HTMLInputElement;
     expect(reserved.disabled).toBe(true);
     expect(screen.getByText(/webhooks:manage \(reservado\)/)).toBeTruthy();
+    // Sem expiração próxima/expirada, o aviso de rotação não aparece.
+    expect(screen.queryByText(/Faça a rotação/)).toBeNull();
+  });
+
+  it('aviso de expiração com rotação e badge por chave; some sem contagens', async () => {
+    const inTenDays = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString();
+    apiMock.activationStatus.mockResolvedValue({
+      activation: {
+        ...statusOff,
+        expirationSummary: { windowDays: 30, expiringSoon: 1, expired: 1 },
+      },
+    });
+    apiMock.list.mockResolvedValue({
+      keys: [
+        {
+          ...legacyKey,
+          id: 'k-soon',
+          name: 'parceiro',
+          scopes: ['leads:read'],
+          legacyInert: false,
+          legacyReason: null,
+          expiresAt: inTenDays,
+        },
+        {
+          ...legacyKey,
+          id: 'k-old',
+          name: 'antiga expirada',
+          scopes: ['leads:read'],
+          legacyInert: false,
+          legacyReason: null,
+          expiresAt: new Date(Date.now() - 1000).toISOString(),
+        },
+      ],
+      legacySummary: { total: 2, legacyInert: 0 },
+    });
+    render(<ApiKeysPanel />);
+
+    expect(await screen.findByText(/1 chave\(s\) expiram nos próximos 30 dias/)).toBeTruthy();
+    expect(screen.getByText(/1 chave\(s\) já expiraram/)).toBeTruthy();
+    expect(screen.getByText(/Faça a rotação: crie uma chave nova/)).toBeTruthy();
+    expect(screen.getByText(/não há notificação automática/)).toBeTruthy();
+    expect(screen.getByText('Expira em 10 dias')).toBeTruthy();
+    expect(screen.getByText('Expirada')).toBeTruthy();
   });
 
   it('chave bruta só aparece após criar, uma única vez', async () => {

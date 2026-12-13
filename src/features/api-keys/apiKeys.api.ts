@@ -23,6 +23,12 @@ export interface ApiKeyLegacySummary {
   legacyInert: number;
 }
 
+export interface ApiKeyExpirationSummary {
+  windowDays: number;
+  expiringSoon: number;
+  expired: number;
+}
+
 export interface ApiKeyActivationStatus {
   globalKillSwitchEnabled: boolean;
   organizationFlagEnabled: boolean;
@@ -30,6 +36,7 @@ export interface ApiKeyActivationStatus {
   organizationFlagKey: string;
   scopes: { grantable: string[]; reserved: string[] };
   legacySummary: ApiKeyLegacySummary;
+  expirationSummary: ApiKeyExpirationSummary;
 }
 
 export interface ApiKeyAuditEvent {

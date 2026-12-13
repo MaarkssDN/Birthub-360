@@ -1776,8 +1776,11 @@ paths:
         `/api/feature-flags`). `effectiveEnabled` só é verdadeiro com as
         duas ligadas. Este endpoint não liga trava alguma — ativação é
         decisão/lote separado. Inclui o catálogo de escopos concedíveis e
-        reservados (`webhooks:manage` é reservado, não concedível) e o
-        resumo de chaves legadas inertes da organização. Requer role ADMIN.
+        reservados (`webhooks:manage` é reservado, não concedível), o
+        resumo de chaves legadas inertes e as contagens de expiração da
+        organização (`expirationSummary`: não revogadas expirando na
+        janela de 30 dias, limite incluso, e já expiradas não revogadas;
+        só contagens, sem nome nem segredo). Requer role ADMIN.
       responses:
         '200':
           description: OK
@@ -1813,6 +1816,12 @@ paths:
                         properties:
                           total: { type: integer }
                           legacyInert: { type: integer }
+                      expirationSummary:
+                        type: object
+                        properties:
+                          windowDays: { type: integer, example: 30 }
+                          expiringSoon: { type: integer }
+                          expired: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
