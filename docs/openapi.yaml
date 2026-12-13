@@ -4317,6 +4317,7 @@ paths:
                                 unsupported_action,
                                 missing_owner,
                                 credentials_unreadable,
+                                target_not_found,
                               ]
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -14869,7 +14870,20 @@ components:
         entity: { type: string, example: Lead }
         action:
           type: string
-          enum: [send_email, swarm_recommendation, create_follow_up]
+          enum:
+            [
+              send_email,
+              swarm_recommendation,
+              create_follow_up,
+              send_whatsapp_reply,
+              notify_team,
+              send_whatsapp,
+              send_sms,
+              start_cadence,
+              update_lead_qualification,
+              save_prompt,
+              universal_tasks_and_notes,
+            ]
         payload:
           type: object
           additionalProperties: true
