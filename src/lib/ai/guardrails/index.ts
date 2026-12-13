@@ -33,6 +33,7 @@ export {
   type EnforcePilotResult,
 } from './pii-enforce-pilot.js';
 export {
+  meetsShadowCriteria,
   runShadowDay,
   runShadowWeek,
   type ShadowDayReport,
@@ -41,7 +42,6 @@ export {
 export {
   appendShadowLedgerEntry,
   assessShadowLedger,
-  meetsShadowCriteria,
   type ShadowLedgerAssessment,
   type ShadowLedgerEntry,
 } from './pii-shadow-ledger.js';
