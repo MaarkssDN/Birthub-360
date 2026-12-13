@@ -87,3 +87,5 @@ chamador de produção: exige flag, ambiente `synthetic-pilot`, base legal
 registrada, 7 dias de shadow e CI verde declarado; bloqueia falha, teto,
 sensível e banda de revisão. Ligar em tráfego real continua fora deste
 lote e depende da sequência shadow diário → CI verde → parecer.
+
+Limiares do enforce cobertos em teste nos valores exatos.
