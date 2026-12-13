@@ -33,6 +33,13 @@ describe('DashboardBuilderModal', () => {
     expect(onReset).toHaveBeenCalledTimes(1);
   });
 
+  it('trocar perfil chama onSelectRole com o cargo escolhido', () => {
+    const onSelectRole = vi.fn();
+    render(<DashboardBuilderModal {...base} isOpen onSelectRole={onSelectRole} />);
+    fireEvent.click(screen.getByText('GESTOR'));
+    expect(onSelectRole).toHaveBeenCalledWith('GESTOR');
+  });
+
   it('fechar chama onClose sem salvar', () => {
     const onClose = vi.fn();
     const onSave = vi.fn();
