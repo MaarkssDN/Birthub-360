@@ -84,3 +84,5 @@ voltando a ele com estes números.
 - `pii-parecer-draft.ts` — minuta do parecer a partir do livro.
 - `SHADOW-LEDGER.json`, `PARECER-MINUTA.md`, `SHADOW-RUNBOOK.md`,
   `ENFORCE-PROPOSTA.md` — registro, minuta, operação e proposta.
+
+Limiares do critério único cobertos em teste nos valores exatos e acima.
