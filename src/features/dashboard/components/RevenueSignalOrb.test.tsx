@@ -29,6 +29,11 @@ describe('RevenueSignalOrb', () => {
     expect(screen.getAllByText('0')).toHaveLength(2);
   });
 
+  it('conversão total mostra 100.0%', () => {
+    render(<RevenueSignalOrb conversionRate={100} pendingActivities={0} closedThisMonth={3} />);
+    expect(screen.getByText('100.0%')).toBeTruthy();
+  });
+
   it('canvas 3D é montado junto das métricas', () => {
     render(<RevenueSignalOrb conversionRate={5} pendingActivities={1} closedThisMonth={1} />);
     expect(screen.getByTestId('canvas')).toBeTruthy();
