@@ -563,6 +563,108 @@ describe('ApiKeysPanel', () => {
     expect(screen.getByText('5 de 5 chaves')).toBeTruthy();
   });
 
+  it('filtro por escopo: exato, combina com estado/busca, limpar restaura', async () => {
+    const base = { ...legacyKey, legacyInert: false, legacyReason: null };
+    // Catálogo completo do status: 6 concedíveis + reservado.
+    apiMock.activationStatus.mockResolvedValue({
+      activation: {
+        ...statusOff,
+        scopes: {
+          grantable: [
+            'leads:read',
+            'leads:write',
+            'contacts:read',
+            'deals:read',
+            'deals:write',
+            'reports:read',
+          ],
+          reserved: ['webhooks:manage'],
+        },
+      },
+    });
+    apiMock.list.mockResolvedValue({
+      keys: [
+        { ...base, id: 'k-multi', name: 'multi um', scopes: ['leads:read', 'deals:write'] },
+        {
+          ...base,
+          id: 'k-revoked-scope',
+          name: 'revogada escopo',
+          scopes: ['leads:read'],
+          revokedAt: '2026-12-10T00:00:00.000Z',
+        },
+        {
+          ...base,
+          id: 'k-mixed',
+          name: 'mista um',
+          scopes: ['leads:read', 'foo:bar'],
+          invalidScopes: ['foo:bar'],
+        },
+        { ...base, id: 'k-contacts', name: 'contatos um', scopes: ['contacts:read'] },
+        { ...legacyKey, id: 'k-legacy-scope', name: 'legada escopo' },
+        {
+          ...legacyKey,
+          id: 'k-reserved-only',
+          name: 'reservada um',
+          scopes: ['webhooks:manage'],
+          legacyReason: 'no_grantable_scope' as const,
+        },
+      ],
+      legacySummary: { total: 6, legacyInert: 2 },
+    });
+    render(<ApiKeysPanel />);
+    expect(await screen.findByText('multi um')).toBeTruthy();
+    expect(screen.getByText('6 de 6 chaves')).toBeTruthy();
+
+    // Opções: Todos + 6 concedíveis do catálogo; reservado desabilitado,
+    // como na criação.
+    const scopeSelect = screen.getByLabelText('Escopo') as HTMLSelectElement;
+    expect([...scopeSelect.options].map((option) => option.value)).toEqual([
+      '',
+      'leads:read',
+      'leads:write',
+      'contacts:read',
+      'deals:read',
+      'deals:write',
+      'reports:read',
+      'webhooks:manage',
+    ]);
+    expect(scopeSelect.options[7].disabled).toBe(true);
+    expect(scopeSelect.options[7].textContent).toContain('— reservado');
+
+    // Escopo exato: multi, revogada e mista carregam leads:read; legada sem
+    // escopo, só-reservada e contatos ficam fora.
+    fireEvent.change(scopeSelect, { target: { value: 'leads:read' } });
+    expect(screen.getByText('3 de 6 chaves')).toBeTruthy();
+    expect(screen.getByText('multi um')).toBeTruthy();
+    expect(screen.getByText('revogada escopo')).toBeTruthy();
+    expect(screen.getByText('mista um')).toBeTruthy();
+    expect(screen.queryByText('contatos um')).toBeNull();
+    expect(screen.queryByText('legada escopo')).toBeNull();
+    expect(screen.queryByText('reservada um')).toBeNull();
+
+    // Combina com estado: ativas com o escopo são multi + mista.
+    fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'active' } });
+    expect(screen.getByText('2 de 6 chaves')).toBeTruthy();
+    expect(screen.queryByText('revogada escopo')).toBeNull();
+
+    // Combina com busca.
+    fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'mista' } });
+    expect(screen.getByText('1 de 6 chaves')).toBeTruthy();
+    expect(screen.queryByText('multi um')).toBeNull();
+
+    // Limpar restaura busca, estado e escopo.
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
+    expect(screen.getByText('6 de 6 chaves')).toBeTruthy();
+    expect(scopeSelect.value).toBe('');
+    expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('all');
+    expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('');
+
+    // Escopo sem nenhuma chave: vazio filtrado distinto, contagem zerada.
+    fireEvent.change(scopeSelect, { target: { value: 'reports:read' } });
+    expect(screen.getByText('Nenhuma chave para esta busca/filtro.')).toBeTruthy();
+    expect(screen.getByText('0 de 6 chaves')).toBeTruthy();
+  });
+
   it('ordenação da lista: cada critério, nulos por último, padrão e combinação com busca', async () => {
     const base = { ...legacyKey, legacyInert: false, legacyReason: null };
     // Ordem do servidor propositalmente diferente de qualquer ordenação.

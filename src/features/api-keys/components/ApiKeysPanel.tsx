@@ -138,6 +138,15 @@ function matchesKeySearch(key: ApiKeyListItem, search: string): boolean {
   return normalizeSearch(`${key.name} ${key.scopes.join(' ')}`).includes(term);
 }
 
+/**
+ * Filtro por escopo exato gravado na chave: legada sem escopo não aparece em
+ * filtro específico e chave mista só aparece se carrega o escopo exato.
+ * Escopo reservado não é opção selecionável (como na criação).
+ */
+function matchesKeyScope(key: ApiKeyListItem, scope: string): boolean {
+  return !scope || key.scopes.includes(scope);
+}
+
 type KeySort = 'server' | 'name' | 'created' | 'expires' | 'lastUsed';
 
 const KEY_SORT_OPTIONS: { value: KeySort; label: string }[] = [
@@ -228,6 +237,7 @@ export function ApiKeysPanel() {
   // Busca/filtro só em memória sobre a lista carregada; nada persiste.
   const [keySearch, setKeySearch] = useState('');
   const [keyStateFilter, setKeyStateFilter] = useState<KeyStateFilter>('all');
+  const [keyScopeFilter, setKeyScopeFilter] = useState('');
   const [keySort, setKeySort] = useState<KeySort>('server');
   // Feedback de "Copiar ID": só o id (nunca segredo/hash), temporário.
   const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
@@ -418,10 +428,14 @@ export function ApiKeysPanel() {
     .map(([scope, count]) => `${scope} ${count}`)
     .join(', ');
   const canCreate = name.trim().length > 0 && selectedScopes.length > 0 && !isCreating;
-  const keyListFiltered = keySearch.trim().length > 0 || keyStateFilter !== 'all';
+  const keyListFiltered =
+    keySearch.trim().length > 0 || keyStateFilter !== 'all' || keyScopeFilter !== '';
   const visibleKeys = sortKeys(
     keys.filter(
-      (key) => matchesKeySearch(key, keySearch) && matchesKeyState(key, keyStateFilter, new Date()),
+      (key) =>
+        matchesKeySearch(key, keySearch) &&
+        matchesKeyState(key, keyStateFilter, new Date()) &&
+        matchesKeyScope(key, keyScopeFilter),
     ),
     keySort,
   );
@@ -700,6 +714,29 @@ export function ApiKeysPanel() {
                     </select>
                   </div>
                   <div className="space-y-1">
+                    <label htmlFor="api-key-scope-filter" className="text-xs font-bold text-ink">
+                      Escopo
+                    </label>
+                    <select
+                      id="api-key-scope-filter"
+                      value={keyScopeFilter}
+                      onChange={(event) => setKeyScopeFilter(event.target.value)}
+                      className="block bg-surface-2 border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                    >
+                      <option value="">Todos os escopos</option>
+                      {status.scopes.grantable.map((scope) => (
+                        <option key={scope} value={scope}>
+                          {scope}
+                        </option>
+                      ))}
+                      {status.scopes.reserved.map((scope) => (
+                        <option key={scope} value={scope} disabled>
+                          {scope} — reservado
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
                     <label htmlFor="api-key-sort" className="text-xs font-bold text-ink">
                       Ordenar por
                     </label>
@@ -723,6 +760,7 @@ export function ApiKeysPanel() {
                       onClick={() => {
                         setKeySearch('');
                         setKeyStateFilter('all');
+                        setKeyScopeFilter('');
                       }}
                     >
                       Limpar busca
