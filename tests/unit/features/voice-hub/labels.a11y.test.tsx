@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentForm } from '../../../../src/features/voice-hub/components/AgentForm.js';
 import AgentOS from '../../../../src/features/voice-hub/pages/Dashboard/AgentOS.js';
 import PlaygroundPage from '../../../../src/features/voice-hub/pages/Dashboard/Playground.js';
@@ -52,7 +52,7 @@ describe('Voice Hub — rótulos acessíveis', () => {
     }
   });
 
-  it('renomeia o botão do microfone ao ouvir e ao parar', () => {
+  it('renomeia o botão do microfone ao ouvir e ao parar', async () => {
     class ReconhecimentoFake {
       continuous = false;
       interimResults = false;
@@ -72,6 +72,49 @@ describe('Voice Hub — rótulos acessíveis', () => {
       value: ReconhecimentoFake,
       configurable: true,
     });
+    // Waveform: microfone, AudioContext e canvas falsos para o desenho real
+    // executar (cor da marca vem do token --brand).
+    const ctx = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 0,
+      fillRect: () => undefined,
+      beginPath: () => undefined,
+      moveTo: () => undefined,
+      lineTo: () => undefined,
+      stroke: () => undefined,
+    };
+    const getContextOriginal = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = (() =>
+      ctx) as typeof HTMLCanvasElement.prototype.getContext;
+    class AudioContextFake {
+      state = 'running';
+      createAnalyser() {
+        return {
+          fftSize: 0,
+          frequencyBinCount: 4,
+          getByteTimeDomainData: (arr: Uint8Array) => arr.fill(128),
+        };
+      }
+      createMediaStreamSource() {
+        return { connect: () => undefined };
+      }
+      close() {
+        return Promise.resolve();
+      }
+    }
+    Object.defineProperty(window, 'AudioContext', {
+      value: AudioContextFake,
+      configurable: true,
+    });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: {
+        getUserMedia: () =>
+          Promise.resolve({ getTracks: () => [{ stop: () => undefined }] }),
+      },
+      configurable: true,
+    });
+    document.documentElement.style.setProperty('--brand', '#123456');
     try {
       render(
         <MemoryRouter>
@@ -81,11 +124,18 @@ describe('Voice Hub — rótulos acessíveis', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Ouvir mensagem' }));
       expect(screen.getByRole('button', { name: 'Parar de ouvir' })).toBeInTheDocument();
+      // startAudioWave é assíncrono; espera o desenho usar o token --brand.
+      await vi.waitFor(() => expect(ctx.strokeStyle).toBe('#123456'));
+      expect(ctx.lineWidth).toBe(2.5);
 
       fireEvent.click(screen.getByRole('button', { name: 'Parar de ouvir' }));
       expect(screen.getByRole('button', { name: 'Ouvir mensagem' })).toBeInTheDocument();
     } finally {
       Reflect.deleteProperty(window, 'SpeechRecognition');
+      Reflect.deleteProperty(window, 'AudioContext');
+      Reflect.deleteProperty(navigator, 'mediaDevices');
+      HTMLCanvasElement.prototype.getContext = getContextOriginal;
+      document.documentElement.style.removeProperty('--brand');
     }
   });
 
