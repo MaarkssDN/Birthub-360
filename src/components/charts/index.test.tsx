@@ -58,3 +58,54 @@ describe('FunnelChart (ECharts)', () => {
     expect(dispose).toHaveBeenCalled();
   });
 });
+
+import { BarChart, SankeyChart } from './index.js';
+
+describe('SankeyChart e BarChart (ECharts)', () => {
+  beforeEach(() => {
+    setOption.mockReset();
+  });
+
+  it('sankey passa nós e links reais', () => {
+    const nodes = [{ name: 'Lead' }, { name: 'Ganho' }];
+    const links = [{ source: 'Lead', target: 'Ganho', value: 7 }];
+    render(<SankeyChart nodes={nodes} links={links} />);
+    expect(screen.getByLabelText('Gráfico sankey')).toBeTruthy();
+    const option = setOption.mock.calls.at(-1)?.[0] as {
+      series: Array<{ type: string; data: unknown; links: unknown }>;
+    };
+    expect(option.series[0].type).toBe('sankey');
+    expect(option.series[0].data).toEqual(nodes);
+    expect(option.series[0].links).toEqual(links);
+  });
+
+  it('barras mapeiam séries e categorias', () => {
+    render(
+      <BarChart
+        data={{ categories: ['jan', 'fev'], series: [{ name: 'Ganhos', data: [3, 5] }] }}
+      />,
+    );
+    expect(screen.getByLabelText('Gráfico de barras')).toBeTruthy();
+    const option = setOption.mock.calls.at(-1)?.[0] as {
+      xAxis: { data: string[] };
+      series: Array<{ name: string; type: string; data: number[] }>;
+    };
+    expect(option.xAxis.data).toEqual(['jan', 'fev']);
+    expect(option.series[0]).toMatchObject({ name: 'Ganhos', type: 'bar', data: [3, 5] });
+  });
+
+  it('barras horizontais trocam os eixos', () => {
+    render(
+      <BarChart
+        horizontal
+        data={{ categories: ['A'], series: [{ name: 'S', data: [1] }] }}
+      />,
+    );
+    const option = setOption.mock.calls.at(-1)?.[0] as {
+      yAxis: { type: string; data: string[] };
+      xAxis: { type: string };
+    };
+    expect(option.yAxis).toMatchObject({ type: 'category', data: ['A'] });
+    expect(option.xAxis.type).toBe('value');
+  });
+});
