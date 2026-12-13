@@ -1,8 +1,10 @@
-// Testes do piloto /api/v1 por API key (lotes L1+L2, spec do Ciro 20) e do
-// R25. Dependências do middleware são injetadas (verify/flags/auditoria);
-// controllers são fakes org-escopados via mock do container — o que se prova
-// aqui é a fiação: organização vem só da chave, travas negam na ordem certa
-// e recurso de outra org responde 404 sem vazar existência.
+// Testes da superfície /api/v1 por API key (lotes L1+L2+L3, spec do Ciro
+// 20) e do R25. Dependências do middleware são injetadas
+// (verify/flags/auditoria); controllers/use cases são fakes org-escopados
+// via mock do container — o que se prova aqui é a fiação: organização vem
+// só da chave, travas negam na ordem certa e recurso de outra org responde
+// 404 sem vazar existência. A consulta real org-escopada é dos
+// controllers/use cases existentes, fora desta prova.
 
 import express from 'express';
 import request from 'supertest';
@@ -25,6 +27,14 @@ const contactsByOrg: Record<string, Array<{ id: string; organizationId: string }
   'org-a': [{ id: 'contact-a', organizationId: 'org-a' }],
   'org-b': [{ id: 'contact-b', organizationId: 'org-b' }],
 };
+const dealsByOrg: Record<string, Array<{ id: string; organizationId: string; funnel: string }>> = {
+  'org-a': [{ id: 'deal-a', organizationId: 'org-a', funnel: 'Negocio' }],
+  'org-b': [{ id: 'deal-b', organizationId: 'org-b', funnel: 'Negocio' }],
+};
+const dealItemsByLead: Record<string, Array<{ id: string; leadId: string }>> = {
+  'deal-a': [{ id: 'item-a', leadId: 'deal-a' }],
+  'deal-b': [{ id: 'item-b', leadId: 'deal-b' }],
+};
 vi.mock('../../../shared/di/container.js', () => ({
   container: {
     resolve: (name: string) => {
@@ -39,6 +49,38 @@ vi.mock('../../../shared/di/container.js', () => ({
             if (!lead) return res.status(404).json({ success: false, error: 'Lead not found' });
             return res.json({ success: true, data: lead });
           },
+        };
+      }
+      if (name === 'LeadUseCases') {
+        return {
+          findLeads: async (
+            org: string,
+            _status: unknown,
+            page: number,
+            limit: number,
+            funnel: string,
+          ) => ({
+            data: (dealsByOrg[org] ?? []).filter((d) => d.funnel === funnel),
+            meta: { page, limit, funnel },
+          }),
+          findLeadById: async (org: string, id: string) =>
+            (dealsByOrg[org] ?? []).find((d) => d.id === id) ?? null,
+        };
+      }
+      if (name === 'Crm360Controller') {
+        return {
+          getDealItems: (req: any, res: any) =>
+            res.json({ success: true, data: dealItemsByLead[req.params.leadId] ?? [] }),
+        };
+      }
+      if (name === 'AnalyticsController') {
+        const aggregate = (kind: string) => (req: any, res: any) =>
+          res.json({ success: true, data: { kind, organizationId: req.user.organizationId } });
+        return {
+          getOverview: aggregate('overview'),
+          getDashboard: aggregate('dashboard'),
+          getSalesSummary: aggregate('sales-summary'),
+          getCohort: aggregate('cohort'),
         };
       }
       return {
@@ -67,10 +109,16 @@ import {
   resetApiKeyRateLimitForTests,
 } from '../apiKey.middleware.js';
 import type { ApiKeyVerification } from '../apiKey.service.js';
-import { apiKeyV1ContactRoutes, apiKeyV1LeadRoutes } from '../apiKeyV1.routes.js';
+import {
+  apiKeyV1ContactRoutes,
+  apiKeyV1DealRoutes,
+  apiKeyV1LeadRoutes,
+  apiKeyV1ReportRoutes,
+} from '../apiKeyV1.routes.js';
 
 const KEY_A = 'bhk_chave-org-a';
 const KEY_B = 'bhk_chave-org-b';
+const KEY_DEALS = 'bhk_chave-deals-reports-org-a';
 const KEY_REVOKED = 'bhk_chave-revogada';
 const KEY_EXPIRED = 'bhk_chave-expirada';
 const KEY_NO_SCOPE = 'bhk_chave-sem-escopo';
@@ -84,6 +132,10 @@ function fakeVerify(rawKey: string): Promise<ApiKeyVerification> {
     case KEY_B:
       return Promise.resolve({
         key: { id: 'key-b', organizationId: 'org-b', scopes: ['leads:read'] },
+      });
+    case KEY_DEALS:
+      return Promise.resolve({
+        key: { id: 'key-deals', organizationId: 'org-a', scopes: ['deals:read', 'reports:read'] },
       });
     case KEY_REVOKED:
       return Promise.resolve({
@@ -119,6 +171,8 @@ function buildApp(overrides: Partial<ApiKeyAuthDeps> = {}) {
   const app = express();
   app.use('/api/v1/leads', apiKeyAuth('leads:read', deps), apiKeyV1LeadRoutes);
   app.use('/api/v1/contacts', apiKeyAuth('contacts:read', deps), apiKeyV1ContactRoutes);
+  app.use('/api/v1/deals', apiKeyAuth('deals:read', deps), apiKeyV1DealRoutes);
+  app.use('/api/v1/reports', apiKeyAuth('reports:read', deps), apiKeyV1ReportRoutes);
   app.use(errorHandler);
   return { app, auditDenied };
 }
@@ -228,6 +282,68 @@ describe('apiKeyAuth /api/v1 (L1+L2)', () => {
     });
     expect((await request(app).get('/api/v1/leads').set('x-api-key', KEY_A)).status).toBe(200);
     expect((await request(app).get('/api/v1/contacts').set('x-api-key', KEY_A)).status).toBe(429);
+  });
+});
+
+describe('apiKeyAuth /api/v1 deals+reports (L3)', () => {
+  it('lista só deals da organização da chave, funil Negocio forçado', async () => {
+    const { app } = buildApp();
+    const res = await request(app)
+      .get('/api/v1/deals?funnel=Lead&limit=9999')
+      .set('x-api-key', KEY_DEALS);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([{ id: 'deal-a', organizationId: 'org-a', funnel: 'Negocio' }]);
+    expect(res.body.meta.funnel).toBe('Negocio');
+    expect(res.body.meta.limit).toBeLessThanOrEqual(200);
+  });
+
+  it('isolamento: itens de deal da org B via chave da org A → 404', async () => {
+    const { app } = buildApp();
+    const res = await request(app).get('/api/v1/deals/deal-b/items').set('x-api-key', KEY_DEALS);
+    expect(res.status).toBe(404);
+    const own = await request(app).get('/api/v1/deals/deal-a/items').set('x-api-key', KEY_DEALS);
+    expect(own.status).toBe(200);
+    expect(own.body.data).toEqual([{ id: 'item-a', leadId: 'deal-a' }]);
+  });
+
+  it('escopo cruzado: leads:read não lê deals/reports e deals:read não lê leads', async () => {
+    const { app, auditDenied } = buildApp();
+    expect((await request(app).get('/api/v1/deals').set('x-api-key', KEY_A)).status).toBe(403);
+    expect(
+      (await request(app).get('/api/v1/reports/overview').set('x-api-key', KEY_A)).status,
+    ).toBe(403);
+    expect((await request(app).get('/api/v1/leads').set('x-api-key', KEY_DEALS)).status).toBe(403);
+    expect(auditDenied).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'insufficient_scope', requiredScope: 'deals:read' }),
+    );
+  });
+
+  it('reports devolve agregados só da organização da chave', async () => {
+    const { app } = buildApp();
+    for (const kind of ['overview', 'dashboard', 'sales-summary', 'cohort']) {
+      const res = await request(app).get(`/api/v1/reports/${kind}`).set('x-api-key', KEY_DEALS);
+      expect(res.status).toBe(200);
+      expect(res.body.data).toEqual({ kind, organizationId: 'org-a' });
+    }
+    const forged = await request(app)
+      .get('/api/v1/reports/overview?organizationId=org-b')
+      .set('x-api-key', KEY_DEALS);
+    expect(forged.status).toBe(400);
+  });
+
+  it('travas desligadas negam deals e reports (montar não ativa)', async () => {
+    const killOff = buildApp({ isGloballyEnabled: () => false });
+    expect(
+      (await request(killOff.app).get('/api/v1/deals').set('x-api-key', KEY_DEALS)).status,
+    ).toBe(403);
+    expect(
+      (await request(killOff.app).get('/api/v1/reports/cohort').set('x-api-key', KEY_DEALS)).status,
+    ).toBe(403);
+    const orgOff = buildApp({ isEnabledForOrganization: async () => false });
+    expect(
+      (await request(orgOff.app).get('/api/v1/reports/dashboard').set('x-api-key', KEY_DEALS))
+        .status,
+    ).toBe(403);
   });
 });
 
