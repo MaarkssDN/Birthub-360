@@ -134,3 +134,22 @@ describe('75 Yara — urgência derivada dos sinais', () => {
     ).toBe('BAIXA');
   });
 });
+
+describe('75 Yara — perguntas em aberto do cliente', () => {
+  it('pergunta após a última fala do atendente fica em aberto', () => {
+    const result = analyzeConversationPtBr([
+      { role: 'cliente', text: 'Qual o prazo de implantação?' },
+      { role: 'atendente', text: 'São dez dias úteis.' },
+      { role: 'cliente', text: 'E o desconto vale até quando?' },
+    ]);
+    expect(result.openQuestions).toEqual(['E o desconto vale até quando?']);
+  });
+
+  it('sem pergunta pendente retorna lista vazia', () => {
+    const result = analyzeConversationPtBr([
+      { role: 'cliente', text: 'Qual o prazo de implantação?' },
+      { role: 'atendente', text: 'São dez dias úteis.' },
+    ]);
+    expect(result.openQuestions).toEqual([]);
+  });
+});

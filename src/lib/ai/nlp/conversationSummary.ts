@@ -37,6 +37,12 @@ export interface ConversationAnalysis {
    * qualquer risco ou score negativo; BAIXA nos demais casos.
    */
   urgency: 'ALTA' | 'MEDIA' | 'BAIXA';
+  /**
+   * Perguntas do cliente sem resposta posterior do atendente
+   * (mensagens do cliente com "?" depois da última fala do atendente),
+   * com PII básica redigida.
+   */
+  openQuestions: string[];
   highlights: string[];
   actionItems: string[];
   matchedColloquialisms: string[];
@@ -172,6 +178,17 @@ export function analyzeConversationPtBr(
     .filter((entry) => entry.messageCount > 0)
     .sort((a, b) => b.messageCount - a.messageCount || a.topic.localeCompare(b.topic));
 
+  const lastAgentIndex = analyzable.reduce(
+    (last, message, index) => (message.role === 'atendente' ? index : last),
+    -1,
+  );
+  const openQuestions = analyzable
+    .filter(
+      (message, index) =>
+        index > lastAgentIndex && message.role === 'cliente' && message.text.includes('?'),
+    )
+    .map((message) => redactBasicPii(message.text.trim()));
+
   const risks = matchedColloquialisms.filter((tag) => RISK_TAGS.has(tag));
   const urgency: ConversationAnalysis['urgency'] =
     risks.includes('risco_churn') || (sentimentTrend === 'PIORANDO' && score < 0)
@@ -202,5 +219,6 @@ export function analyzeConversationPtBr(
     matchedColloquialisms,
     risks,
     urgency,
+    openQuestions,
   };
 }
