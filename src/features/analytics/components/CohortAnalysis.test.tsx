@@ -21,6 +21,12 @@ describe('CohortAnalysis', () => {
     expect(document.body.textContent).toContain('8 (40%)');
   });
 
+  it('carregando declara espera sem tabela', () => {
+    get.mockReturnValue(new Promise(() => {}));
+    render(<CohortAnalysis />);
+    expect(screen.getByText('Carregando cohort...')).toBeTruthy();
+  });
+
   it('vazio mostra estado honesto', async () => {
     get.mockResolvedValue({ cohorts: [] });
     render(<CohortAnalysis />);
