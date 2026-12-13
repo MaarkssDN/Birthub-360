@@ -47,34 +47,13 @@ export async function saveAgentMemory(input: SaveAgentMemoryInput): Promise<void
   const messages = input.messages as Prisma.InputJsonValue;
 
   if (organizationId === null) {
-    // Sem tenant conhecido (execução fora de uma requisição autenticada, ou chamador que não
-    // passou organizationId explícito) — o Prisma nem aceita `null` na chave composta
-    // sessionId_agentType_organizationId (o tipo gerado exige `string`), e a unique constraint
-    // do Postgres não protegeria esse caso de qualquer forma (NULL nunca colide com outro NULL
-    // num índice único — documentado em prisma/schema.prisma). Fallback ao padrão anterior
-    // (findFirst seguido de create/update condicional), mantido só para este caso residual —
-    // nenhum caminho de escrita vivo hoje deveria bater aqui em operação normal.
-    const existing = await prisma.agentMemory.findFirst({
-      where: { sessionId: input.sessionId, agentType: input.agentType, organizationId: null },
-    });
-    if (existing) {
-      await prisma.agentMemory.update({
-        where: { id: existing.id },
-        data: { messages, status, errorMessage },
-      });
-    } else {
-      await prisma.agentMemory.create({
-        data: {
-          sessionId: input.sessionId,
-          agentType: input.agentType,
-          organizationId: null,
-          contactId: input.contactId ?? null,
-          messages,
-          status,
-          errorMessage,
-        },
-      });
-    }
+    // Item 16/R12: organizationId é NOT NULL — sem tenant conhecido NÃO grava
+    // linha órfã (antes gravava com NULL, invisível sob RLS). Fail-closed com
+    // log; quem chama sem tenant perde a memória, não cria dado sem dono.
+    logger.warn(
+      { sessionId: input.sessionId, agentType: input.agentType },
+      'saveAgentMemory sem organizationId — escrita recusada (R12), nenhuma linha órfã criada',
+    );
     return;
   }
 
@@ -144,12 +123,8 @@ export async function loadAgentMemory(input: {
 }) {
   const organizationId = input.organizationId ?? null;
   if (organizationId === null) {
-    // Mesmo caso residual documentado em saveAgentMemory acima — sem tenant, sem chave
-    // composta possível; cai para o findFirst mais recente por createdAt.
-    return prisma.agentMemory.findFirst({
-      where: { sessionId: input.sessionId, agentType: input.agentType, organizationId: null },
-      orderBy: { createdAt: 'desc' },
-    });
+    // Item 16/R12: sem tenant não há linha para ler (NOT NULL) — null honesto.
+    return null;
   }
   return prisma.agentMemory.findUnique({
     where: {

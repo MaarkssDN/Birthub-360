@@ -118,38 +118,13 @@ describe('agentMemory.store', () => {
       expect(call.create.errorMessage.endsWith('…')).toBe(true);
     });
 
-    it('sem organizationId (null/undefined), cai para findFirst+create/update em vez do upsert', async () => {
-      agentMemory.findFirst.mockResolvedValueOnce(null);
-
-      await saveAgentMemory({
-        sessionId: 's1',
-        agentType: 'SDR',
-        organizationId: undefined,
-        messages: [],
-      });
-
+    it('sem organizationId, recusa a escrita e não cria linha órfã (item 16/R12)', async () => {
+      await saveAgentMemory({ sessionId: 's1', agentType: 'SDR', organizationId: undefined, messages: [] });
+      await saveAgentMemory({ sessionId: 's1', agentType: 'SDR', organizationId: null, messages: [] });
       expect(agentMemory.upsert).not.toHaveBeenCalled();
-      expect(agentMemory.findFirst).toHaveBeenCalledWith({
-        where: { sessionId: 's1', agentType: 'SDR', organizationId: null },
-      });
-      expect(agentMemory.create).toHaveBeenCalledOnce();
-      expect(agentMemory.update).not.toHaveBeenCalled();
-    });
-
-    it('sem organizationId, atualiza a linha existente em vez de criar outra', async () => {
-      agentMemory.findFirst.mockResolvedValueOnce({ id: 'existing-id' });
-
-      await saveAgentMemory({
-        sessionId: 's1',
-        agentType: 'SDR',
-        organizationId: null,
-        messages: [],
-      });
-
-      expect(agentMemory.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'existing-id' } }),
-      );
       expect(agentMemory.create).not.toHaveBeenCalled();
+      expect(agentMemory.update).not.toHaveBeenCalled();
+      expect(agentMemory.findFirst).not.toHaveBeenCalled();
     });
 
     it('propaga o erro do Prisma em vez de engolir (comportamento honesto)', async () => {
@@ -209,13 +184,11 @@ describe('agentMemory.store', () => {
       });
     });
 
-    it('sem organizationId, usa findFirst ordenado pela mais recente', async () => {
-      await loadAgentMemory({ sessionId: 's1', agentType: 'SDR', organizationId: undefined });
-
-      expect(agentMemory.findFirst).toHaveBeenCalledWith({
-        where: { sessionId: 's1', agentType: 'SDR', organizationId: null },
-        orderBy: { createdAt: 'desc' },
-      });
+    it('sem organizationId, retorna null sem consultar (item 16/R12)', async () => {
+      const result = await loadAgentMemory({ sessionId: 's1', agentType: 'SDR', organizationId: undefined });
+      expect(result).toBeNull();
+      expect(agentMemory.findFirst).not.toHaveBeenCalled();
+      expect(agentMemory.findUnique).not.toHaveBeenCalled();
     });
   });
 });

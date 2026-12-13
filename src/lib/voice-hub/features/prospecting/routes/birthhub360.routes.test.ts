@@ -211,11 +211,10 @@ describe('POST /api/webhooks/bland/:token', () => {
       completed: true,
       callLength: null,
       leadId: null,
-      organizationId: null,
     });
   });
 
-  it('persists the call result with the configured tenant id as best effort', async () => {
+  it('persists the call result deriving tenant from the lead, not from env (item 16/R12)', async () => {
     process.env.BIRTHHUB360_TENANT_ID = 'tenant-123';
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
     vi.stubGlobal('fetch', fetchMock);
@@ -237,7 +236,6 @@ describe('POST /api/webhooks/bland/:token', () => {
       completed: true,
       callLength: 42,
       leadId: 'lead-1',
-      organizationId: 'tenant-123',
     });
   });
 

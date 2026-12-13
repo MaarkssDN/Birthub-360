@@ -30,7 +30,7 @@ export class UsageUseCases {
 
     const hasSqlGroupByDay = typeof this.usageRepository.groupByDay === 'function';
 
-    const [dailyRows, logs, byModelRows, byPromptRows, costThisMonth, unattributedCalls] =
+    const [dailyRows, logs, byModelRows, byPromptRows, costThisMonth] =
       await Promise.all([
         hasSqlGroupByDay
           ? this.usageRepository.groupByDay!(organizationId, since)
@@ -41,7 +41,6 @@ export class UsageUseCases {
         this.usageRepository.groupByModel(organizationId, since),
         this.usageRepository.groupByPrompt(organizationId, since),
         this.usageRepository.sumCostSince(organizationId, monthStart),
-        this.usageRepository.countUnattributed(since),
       ]);
 
     // Pré-popula os dias para o gráfico não ter buracos onde não houve chamada.
@@ -92,7 +91,7 @@ export class UsageUseCases {
     const byPrompt = byPromptRows
       .map((row) => ({
         // Chamadas sem prompt registrado (fluxo antigo ou chamada avulsa) viram "Não identificado"
-        // em vez de somem do relatório — mesmo raciocínio de `unattributedCalls` acima.
+        // em vez de somem do relatório.
         promptId: row.promptId ?? 'Não identificado',
         tokens: row.tokens,
         cost: row.cost,
@@ -109,7 +108,6 @@ export class UsageUseCases {
       byModel,
       byPrompt,
       daily: [...buckets.values()],
-      unattributedCalls,
       isEmpty: totalCalls === 0,
     };
   }

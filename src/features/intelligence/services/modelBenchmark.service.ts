@@ -20,9 +20,9 @@ export interface ModelMetrics {
   organizationId: string;
   windowMinutes: number;
   totalExecutions: number;
-  /** `null` = não medido: o AILog não registra falhas (ver `calculateModelMetrics`). */
-  successfulExecutions: number | null;
-  failedExecutions: number | null;
+  /** Contados de `AILog.status` (item 17). `successRate` é null só sem execuções na janela. */
+  successfulExecutions: number;
+  failedExecutions: number;
   successRate: number | null;
   avgLatencyMs: number;
   p50LatencyMs: number;
@@ -43,7 +43,6 @@ export interface ModelComparison {
   models: ModelMetrics[];
   bestByLatency: ModelMetrics;
   bestByCost: ModelMetrics;
-  /** Sempre `null` enquanto a taxa de sucesso não for medida. */
   bestBySuccessRate: ModelMetrics | null;
   bestByOverrideRate: ModelMetrics;
   recommendation: string;
@@ -71,15 +70,16 @@ export async function calculateModelMetrics(
       latencyMs: true,
       cost: true,
       tokens: true,
+      status: true,
     },
   });
 
   const totalExecutions = logs.length;
-  // AILog só registra chamadas concluídas (sem coluna de sucesso/erro): taxa de sucesso/erro não é
-  // mensurável — `null` (não medido), nunca 100%/0% fabricado (§25).
-  const successfulExecutions = null;
-  const failedExecutions = null;
-  const successRate = null;
+  // Item 17: AILog.status registra sucesso/erro; linhas legadas têm default 'success'.
+  // Denominador = execuções registradas (sucesso é registrado pelo chamador, erro pelo gateway).
+  const failedExecutions = logs.filter((l) => l.status === 'error').length;
+  const successfulExecutions = totalExecutions - failedExecutions;
+  const successRate = totalExecutions > 0 ? successfulExecutions / totalExecutions : null;
 
   const latencies = logs
     .map((l) => l.latencyMs || 0)
@@ -174,17 +174,19 @@ export async function compareModelsForAgent(
     current.avgCostUsd < best.avgCostUsd ? current : best,
   );
 
-  const bestBySuccessRate = null;
+  const bestBySuccessRate = validMetrics.reduce((best, current) =>
+    (current.successRate ?? -1) > (best.successRate ?? -1) ? current : best,
+  );
 
   const bestByOverrideRate = validMetrics.reduce((best, current) =>
     current.humanOverrideRate < best.humanOverrideRate ? current : best,
   );
 
-  // Recomendação simples (sem taxa de sucesso: não é medida)
+  // Recomendação simples por custo/latência; taxa de sucesso vai em bestBySuccessRate.
   const recommendation =
     bestByCost.modelName === bestByLatency.modelName
-      ? `${bestByCost.modelName} é o melhor em custo e latência (taxa de sucesso não medida)`
-      : `Trade-off: ${bestByLatency.modelName} é mais rápido, ${bestByCost.modelName} é mais barato (taxa de sucesso não medida)`;
+      ? `${bestByCost.modelName} é o melhor em custo e latência`
+      : `Trade-off: ${bestByLatency.modelName} é mais rápido, ${bestByCost.modelName} é mais barato`;
 
   return {
     organizationId,

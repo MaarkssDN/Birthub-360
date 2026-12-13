@@ -303,103 +303,139 @@ export const getAiModel = (
       let totalPromptTokens = 0;
       let totalCompletionTokens = 0;
       let totalTokens = 0;
+      // Item 17: falha de provedor/tool/guardrail também vira AILog (status='error'), senão a
+      // taxa de sucesso é fabricada por omissão. failureLogged evita duplicar o registro dos
+      // guardrails, que já logam antes de lançar.
+      let failureLogged = false;
+      let usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+      let content = '';
+      try {
 
-      for (let round = 1; round <= maxToolRounds; round++) {
-        const step = await callWithDynamicRouting(
-          effectiveModel,
-          conversationMessages,
-          temperature,
-          agentContext,
-          tenantTier,
-          tools && tools.length > 0 ? tools : undefined,
-        );
-        response = step.response;
-        providerUsed = step.providerUsed;
-
-        totalPromptTokens += response.usage?.prompt_tokens ?? 0;
-        totalCompletionTokens += response.usage?.completion_tokens ?? 0;
-        totalTokens += response.usage?.total_tokens ?? 0;
-
-        const choiceMessage = response.choices?.[0]?.message;
-        const toolCalls = choiceMessage?.tool_calls;
-
-        if (!toolCalls || toolCalls.length === 0 || !toolContext) {
-          break;
-        }
-
-        if (round >= maxToolRounds) {
-          throw new Error(`Limite de rodadas de tool calling (${maxToolRounds}) excedido.`);
-        }
-
-        conversationMessages.push({
-          role: 'assistant',
-          content: choiceMessage?.content ?? null,
-          tool_calls: toolCalls,
-        });
-
-        for (const toolCall of toolCalls) {
-          const parsedArgs = parseToolArguments(toolCall.function.arguments);
-          const result = await toolRegistry.executeTool(
-            sessionId,
-            toolCall.function.name,
-            parsedArgs,
-            toolContext,
+        for (let round = 1; round <= maxToolRounds; round++) {
+          const step = await callWithDynamicRouting(
+            effectiveModel,
+            conversationMessages,
+            temperature,
+            agentContext,
+            tenantTier,
+            tools && tools.length > 0 ? tools : undefined,
           );
+          response = step.response;
+          providerUsed = step.providerUsed;
+
+          totalPromptTokens += response.usage?.prompt_tokens ?? 0;
+          totalCompletionTokens += response.usage?.completion_tokens ?? 0;
+          totalTokens += response.usage?.total_tokens ?? 0;
+
+          const choiceMessage = response.choices?.[0]?.message;
+          const toolCalls = choiceMessage?.tool_calls;
+
+          if (!toolCalls || toolCalls.length === 0 || !toolContext) {
+            break;
+          }
+
+          if (round >= maxToolRounds) {
+            throw new Error(`Limite de rodadas de tool calling (${maxToolRounds}) excedido.`);
+          }
+
           conversationMessages.push({
-            role: 'tool',
-            tool_call_id: toolCall.id,
-            name: toolCall.function.name,
-            content: typeof result === 'string' ? result : JSON.stringify(result),
+            role: 'assistant',
+            content: choiceMessage?.content ?? null,
+            tool_calls: toolCalls,
+          });
+
+          for (const toolCall of toolCalls) {
+            const parsedArgs = parseToolArguments(toolCall.function.arguments);
+            const result = await toolRegistry.executeTool(
+              sessionId,
+              toolCall.function.name,
+              parsedArgs,
+              toolContext,
+            );
+            conversationMessages.push({
+              role: 'tool',
+              tool_call_id: toolCall.id,
+              name: toolCall.function.name,
+              content: typeof result === 'string' ? result : JSON.stringify(result),
+            });
+          }
+        }
+
+        usage = {
+          prompt_tokens: totalPromptTokens,
+          completion_tokens: totalCompletionTokens,
+          total_tokens: totalTokens,
+        };
+        content = response.choices?.[0]?.message?.content?.trim() ?? '';
+
+        // Guardrails: verificar PII e toxicidade antes de retornar
+        const piiCheck = detectPII(content);
+        if (piiCheck.blocked) {
+          // Log tentativa bloqueada em AILog
+          const { logAiUsage } = await import('../usage-log.js');
+          await logAiUsage({
+            // tenantId resolved internally
+            model: response.model || resolvedModel,
+            usage: {
+              promptTokens: usage?.prompt_tokens ?? 0,
+              completionTokens: usage?.completion_tokens ?? 0,
+              totalTokens: usage?.total_tokens ?? 0,
+            },
+            latencyMs: Date.now() - invokeStartedAt,
+            agentRole: agentContext,
+            status: 'error',
+            errorCode: 'guardrail_pii',
+          });
+
+          failureLogged = true;
+          throw new Error(`Resposta bloqueada por conter PII: ${piiCheck.matches.join(', ')}`);
+        }
+
+        const toxicityCheck = detectToxicity(content);
+        if (toxicityCheck.toxic) {
+          // Log tentativa bloqueada em AILog
+          const { logAiUsage } = await import('../usage-log.js');
+          await logAiUsage({
+            // tenantId resolved internally
+            model: response.model || resolvedModel,
+            usage: {
+              promptTokens: usage?.prompt_tokens ?? 0,
+              completionTokens: usage?.completion_tokens ?? 0,
+              totalTokens: usage?.total_tokens ?? 0,
+            },
+            latencyMs: Date.now() - invokeStartedAt,
+            agentRole: agentContext,
+            status: 'error',
+            errorCode: 'guardrail_toxicity',
+          });
+
+          failureLogged = true;
+          throw new Error(
+            `Resposta bloqueada por conter linguagem tóxica: ${toxicityCheck.matches.join(', ')}`,
+          );
+        }
+
+      } catch (error) {
+        if (!failureLogged) {
+          const { logAiUsage } = await import('../usage-log.js');
+          await logAiUsage({
+            model: effectiveModel,
+            usage: {
+              promptTokens: totalPromptTokens,
+              completionTokens: totalCompletionTokens,
+              totalTokens,
+            },
+            latencyMs: Date.now() - invokeStartedAt,
+            agentRole: agentContext,
+            status: 'error',
+            // Categoria, nunca a mensagem (pode conter prompt/PII do provedor).
+            errorCode:
+              error instanceof Error && /Limite de rodadas de tool calling/.test(error.message)
+                ? 'tool_rounds_exceeded'
+                : 'provider_error',
           });
         }
-      }
-
-      const usage = {
-        prompt_tokens: totalPromptTokens,
-        completion_tokens: totalCompletionTokens,
-        total_tokens: totalTokens,
-      };
-      const content = response.choices?.[0]?.message?.content?.trim() ?? '';
-
-      // Guardrails: verificar PII e toxicidade antes de retornar
-      const piiCheck = detectPII(content);
-      if (piiCheck.blocked) {
-        // Log tentativa bloqueada em AILog
-        const { logAiUsage } = await import('../usage-log.js');
-        await logAiUsage({
-          // tenantId resolved internally
-          model: response.model || resolvedModel,
-          usage: {
-            promptTokens: usage?.prompt_tokens ?? 0,
-            completionTokens: usage?.completion_tokens ?? 0,
-            totalTokens: usage?.total_tokens ?? 0,
-          },
-          latencyMs: 0,
-          agentRole: agentContext,
-        });
-
-        throw new Error(`Resposta bloqueada por conter PII: ${piiCheck.matches.join(', ')}`);
-      }
-
-      const toxicityCheck = detectToxicity(content);
-      if (toxicityCheck.toxic) {
-        // Log tentativa bloqueada em AILog
-        const { logAiUsage } = await import('../usage-log.js');
-        await logAiUsage({
-          // tenantId resolved internally
-          model: response.model || resolvedModel,
-          usage: {
-            promptTokens: usage?.prompt_tokens ?? 0,
-            completionTokens: usage?.completion_tokens ?? 0,
-            totalTokens: usage?.total_tokens ?? 0,
-          },
-          latencyMs: 0,
-          agentRole: agentContext,
-        });
-
-        throw new Error(
-          `Resposta bloqueada por conter linguagem tóxica: ${toxicityCheck.matches.join(', ')}`,
-        );
+        throw error;
       }
 
       // Métrica de custo (ai_usage_cost_usd_total): registrada aqui, não em logAiUsage(), porque

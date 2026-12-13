@@ -17,7 +17,6 @@ function buildFakeRepository(overrides: Partial<UsageRepository> = {}): UsageRep
     groupByModel: vi.fn().mockResolvedValue([] as UsageByModelRow[]),
     groupByPrompt: vi.fn().mockResolvedValue([] as UsageByPromptRow[]),
     sumCostSince: vi.fn().mockResolvedValue(0),
-    countUnattributed: vi.fn().mockResolvedValue(0),
   };
   return { ...base, ...overrides };
 }
@@ -116,13 +115,9 @@ describe('UsageUseCases.summary', () => {
     expect(r.byModel[0].calls).toBe(3);
   });
 
-  it('reporta à parte as chamadas sem organização atribuída', async () => {
-    repo = buildFakeRepository({ countUnattributed: vi.fn().mockResolvedValue(7) });
-    useCases = new UsageUseCases(repo);
-
+  it('R25: não expõe contagem global de chamadas sem organização ao tenant', async () => {
     const r = await useCases.summary(ORG, 30);
-
-    expect(r.unattributedCalls).toBe(7);
+    expect(r).not.toHaveProperty('unattributedCalls');
   });
 
   it('escopa todas as consultas na organização pedida', async () => {

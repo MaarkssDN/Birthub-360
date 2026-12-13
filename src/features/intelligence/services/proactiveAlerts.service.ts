@@ -19,9 +19,9 @@ export interface AgentHealthMetrics {
   organizationId: string;
   windowMinutes: number;
   totalExecutions: number;
-  /** `null` = não medido: o AILog não registra falhas. */
-  successfulExecutions: number | null;
-  failedExecutions: number | null;
+  /** Contados de `AILog.status` (item 17); errorRate null só sem execuções. */
+  successfulExecutions: number;
+  failedExecutions: number;
   errorRate: number | null;
   avgLatencyMs: number;
   p95LatencyMs: number;
@@ -78,15 +78,16 @@ export async function calculateAgentHealthMetrics(
     select: {
       latencyMs: true,
       cost: true,
+      status: true,
     },
   });
 
   const totalExecutions = logs.length;
-  // AILog só registra chamadas concluídas (sem coluna de sucesso/erro): taxa de sucesso/erro não é
-  // mensurável — `null` (não medido), nunca 100%/0% fabricado (§25).
-  const successfulExecutions = null;
-  const failedExecutions = null;
-  const errorRate = null;
+  // Item 17: sucesso/erro reais de AILog.status; sem execuções, errorRate segue null
+  // (não medido) e nenhum alerta dispara — nunca 0% fabricado (§25).
+  const failedExecutions = logs.filter((l) => l.status === 'error').length;
+  const successfulExecutions = totalExecutions - failedExecutions;
+  const errorRate = totalExecutions > 0 ? failedExecutions / totalExecutions : null;
 
   const latencies = logs.map((l) => l.latencyMs || 0).filter((l) => l > 0);
   const avgLatencyMs =

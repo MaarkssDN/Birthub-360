@@ -116,7 +116,8 @@ describe('getAiModel().invoke — guardrails de saída (PII/toxicidade)', () => 
       expect.objectContaining({
         model: 'local-llama3',
         agentRole: 'test-agent',
-        latencyMs: 0,
+        status: 'error',
+        errorCode: 'guardrail_pii',
         usage: { promptTokens: 80, completionTokens: 20, totalTokens: 100 },
       }),
     );

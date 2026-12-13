@@ -29,6 +29,26 @@ describe('usage ledger with mocked database', () => {
     await requestContext.run({ tenantId: 'tenant-a' }, () => logAiUsage(input));
     expect(mocks.create).toHaveBeenCalledWith({ data: expect.objectContaining({ cost: 0.02 }) });
   });
+  it('defaults to success with null errorCode', async () => {
+    await requestContext.run({ tenantId: 'tenant-a' }, () => logAiUsage(input));
+    expect(mocks.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ status: 'success', errorCode: null }),
+    });
+  });
+  it('persists error status with sanitized category, never free-text message', async () => {
+    await requestContext.run({ tenantId: 'tenant-a' }, () =>
+      logAiUsage({ ...input, status: 'error', errorCode: 'provider_error' }),
+    );
+    expect(mocks.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ status: 'error', errorCode: 'provider_error' }),
+    });
+    await requestContext.run({ tenantId: 'tenant-a' }, () =>
+      logAiUsage({ ...input, status: 'error', errorCode: 'falhou p/ cliente CPF 123' }),
+    );
+    expect(mocks.create).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({ status: 'error', errorCode: 'unknown_error' }),
+    });
+  });
   it('takes tenant from authenticated request context instead of caller override', async () => {
     await requestContext.run({ tenantId: 'tenant-a' }, () =>
       logAiUsage({ ...input, organizationId: 'tenant-b', costInUsd: 0.001 }),

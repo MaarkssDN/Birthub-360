@@ -91,5 +91,9 @@ describe('getAiModel().invoke — IA indisponível', () => {
     expect(error).toBeInstanceOf(AppError);
     expect((error as AppError).statusCode).toBe(409);
     expect((error as AppError).message).toMatch(/Nenhum motor de IA configurado/);
+    // Item 17: a falha vira AILog status='error' (categoria, sem mensagem/PII).
+    expect(logAiUsageMock).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'error', errorCode: 'provider_error' }),
+    );
   });
 });

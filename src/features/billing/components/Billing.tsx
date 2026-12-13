@@ -38,7 +38,6 @@ interface UsageSummary {
   byModel: UsageByModel[];
   byPrompt: UsageByPrompt[];
   daily: UsagePoint[];
-  unattributedCalls: number;
   isEmpty: boolean;
 }
 
@@ -196,13 +195,6 @@ export function Billing() {
                 em vez de mantido com um número inventado; volta quando existir uma fonte real de
                 limite de plano para ligar aqui. */}
 
-            {data.unattributedCalls > 0 && (
-              <p className="text-[11px] text-ink-2">
-                {data.unattributedCalls} chamada(s) no período sem organização atribuída (execuções
-                fora de requisição ou anteriores ao registro de tenant) não entram nos números
-                acima.
-              </p>
-            )}
 
             <Card padding="sm">
               <h3 className="text-sm font-bold text-title-amber mb-3">Custo por dia</h3>
