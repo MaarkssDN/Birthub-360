@@ -31,6 +31,16 @@ describe('AdaptiveDashboard', () => {
     expect(document.body.textContent).toContain('Seu workspace — SDR');
   });
 
+  it('workspace READY GESTOR mostra cargo no título', () => {
+    hook.mockReturnValue({
+      workspace: { status: 'READY', jobRole: { name: 'GESTOR' } },
+      isLoading: false,
+      error: null,
+    });
+    render(<AdaptiveDashboard />);
+    expect(document.body.textContent).toContain('Seu workspace — GESTOR');
+  });
+
   it('workspace READY sem nome de cargo não mostra título pendurado', () => {
     hook.mockReturnValue({
       workspace: { status: 'READY', jobRole: null },
