@@ -175,6 +175,31 @@ describe('applyPiiEncryptionToWriteArgs', () => {
     expect('emailIndex' in a.update).toBe(false);
   });
 
+  it('E.164 (dedup 1b): create grava phoneE164Index/whatsappE164Index casando formatos e canais cruzados', () => {
+    const args = {
+      data: { name: 'A', phone: '(16) 99999-0000', whatsapp: '+5516999990000' },
+    };
+    applyPiiEncryptionToWriteArgs(args, 'Contact', 'create');
+    const data = (args as { data: Record<string, unknown> }).data;
+    expect(data.phoneE164Index).toEqual(expect.any(String));
+    expect(data.phoneE164Index).toBe(data.whatsappE164Index);
+    expect(String(data.phoneE164Index)).not.toContain('99999');
+  });
+
+  it('E.164: update troca/limpa só o campo tocado; inválido vira null', () => {
+    const args = { where: { id: 'c1' }, data: { phone: 'curto' } };
+    applyPiiEncryptionToWriteArgs(args, 'Contact', 'update');
+    const data = (args as { data: Record<string, unknown> }).data;
+    expect(data.phoneE164Index).toBeNull();
+    expect('whatsappE164Index' in data).toBe(false);
+
+    const args2 = { where: { id: 'c1' }, data: { whatsapp: null } };
+    applyPiiEncryptionToWriteArgs(args2, 'Contact', 'update');
+    const data2 = (args2 as { data: Record<string, unknown> }).data;
+    expect(data2.whatsappE164Index).toBeNull();
+    expect('phoneE164Index' in data2).toBe(false);
+  });
+
   it('não toca em model sem campos criptografados nem em leitura', () => {
     const args = { data: { name: 'Org' } };
     applyPiiEncryptionToWriteArgs(args, 'Organization', 'create');

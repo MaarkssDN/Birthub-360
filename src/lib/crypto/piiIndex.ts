@@ -1,5 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
 import { env } from '../../config/env.js';
+import { normalizePhoneToE164 } from '../../features/crm/deduplication/dedup.service.js';
 import { logger } from '../logger.js';
 
 // Índice cego (blind index) para permitir busca exata sobre PII de Contact cifrada em repouso
@@ -156,6 +157,25 @@ export function contactWhatsappLast9Index(whatsapp: string | null | undefined): 
   return last9 ? hmac(last9) : null;
 }
 
+/**
+ * Índice cego E.164 (dedup fatia 1b, Pietro 11/Jade 48): HMAC do telefone
+ * normalizado por `normalizePhoneToE164` (implementação única da Jade em
+ * dedup.service.ts — interceptor e executor não podem divergir), com domínio
+ * próprio `contact-phone-e164:v1:` separando do `phoneIndex` cru. Phone e
+ * whatsapp usam o MESMO domínio de propósito: o phone de um contato casa o
+ * whatsapp do duplicado. Número que não normaliza (curto/inválido) → null
+ * declarado, nunca DDI inventado além da regra do normalizador. O E.164 em
+ * claro nunca é gravado — só este índice.
+ */
+export function contactPhoneE164Index(phone: string | null | undefined): string | null {
+  const e164 = normalizePhoneToE164(phone);
+  return e164 ? hmac(`contact-phone-e164:v1:${e164}`) : null;
+}
+
+export function contactWhatsappE164Index(whatsapp: string | null | undefined): string | null {
+  return contactPhoneE164Index(whatsapp);
+}
+
 /** Índice de igualdade sobre um número de telefone bruto (ex.: `to`/`from` de um webhook de
  * chamada) recortado nos últimos 8 dígitos — usar contra `phoneLast8Index`/`whatsappLast8Index`
  * no lugar do antigo `contains` de substring. */
@@ -215,6 +235,8 @@ export function computeContactPiiIndexes(fields: {
   whatsappIndex: string | null;
   whatsappLast8Index: string | null;
   whatsappLast9Index: string | null;
+  phoneE164Index: string | null;
+  whatsappE164Index: string | null;
 } {
   return {
     emailIndex: contactEmailIndex(fields.email),
@@ -225,5 +247,7 @@ export function computeContactPiiIndexes(fields: {
     whatsappIndex: contactWhatsappIndex(fields.whatsapp),
     whatsappLast8Index: contactWhatsappLast8Index(fields.whatsapp),
     whatsappLast9Index: contactWhatsappLast9Index(fields.whatsapp),
+    phoneE164Index: contactPhoneE164Index(fields.phone),
+    whatsappE164Index: contactWhatsappE164Index(fields.whatsapp),
   };
 }

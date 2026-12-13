@@ -18,6 +18,7 @@ import { companyRoutes } from '../features/companies/routes/company.routes.js';
 import { contactRoutes } from '../features/contacts/routes/contact.routes.js';
 import { copilotoIaRoutes } from '../features/copiloto-ia/routes/copilotoIa.routes.js';
 import { companyDedupRoutes } from '../features/crm/routes/companyDedup.routes.js';
+import { contactDedupRoutes } from '../features/crm/routes/contactDedup.routes.js';
 import { leadRoutes } from '../features/crm/routes/lead.routes.js';
 import { leadDedupRoutes } from '../features/crm/routes/leadDedup.routes.js';
 import { savedViewRoutes } from '../features/crm/routes/savedView.routes.js';
@@ -105,6 +106,8 @@ export function mountFeatureRoutes(app: Express): void {
   // Montado ANTES de /api/companies pelo mesmo motivo do /api/leads/dedup acima.
   app.use('/api/companies/dedup', authenticateToken, requireTenant, companyDedupRoutes);
   app.use('/api/companies', authenticateToken, requireTenant, companyRoutes);
+  // Dedup de contato (Jade 1b) antes de /api/contacts: rota mais específica primeiro.
+  app.use('/api/contacts/dedup', authenticateToken, requireTenant, contactDedupRoutes);
   app.use('/api/contacts', authenticateToken, requireTenant, contactRoutes);
   // Montado ANTES de /api/leads de propósito: rota mais específica primeiro (mesmo que hoje não
   // colida com nenhum padrão de lead.routes.ts, evita qualquer ambiguidade futura).

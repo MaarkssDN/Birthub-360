@@ -36,6 +36,10 @@ import {
   scheduleDeduplicationJob,
 } from '../features/crm/jobs/deduplication.worker.js';
 import {
+  createDedupRetentionSweepWorker,
+  scheduleDedupRetentionSweepJob,
+} from '../features/crm/jobs/dedupRetentionSweep.worker.js';
+import {
   createFollowUpWorker,
   scheduleFollowUpJobs,
 } from '../features/crm/jobs/followUp.worker.js';
@@ -156,6 +160,8 @@ export interface EmbeddedWorkersHandle {
   followUpWorker: CloseableWorker;
   execSummaryWorker: CloseableWorker;
   deduplicationWorker: CloseableWorker;
+  /** Sweep diário de expurgo do snapshot dedup vencido (janela 30d — Jade 1b/Olavo 15). */
+  dedupRetentionSweepWorker: CloseableWorker;
   winLossWorker: CloseableWorker;
   pdfWorker: CloseableWorker;
   autoAnonymizeWorker: CloseableWorker;
@@ -221,6 +227,7 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     followUpWorker: embeddedWorkersEnabled ? createFollowUpWorker() : null,
     execSummaryWorker: embeddedWorkersEnabled ? createExecutiveSummaryWorker() : null,
     deduplicationWorker: embeddedWorkersEnabled ? createDeduplicationWorker() : null,
+    dedupRetentionSweepWorker: embeddedWorkersEnabled ? createDedupRetentionSweepWorker() : null,
     winLossWorker: embeddedWorkersEnabled ? createWinLossAnalysisWorker() : null,
     pdfWorker: embeddedWorkersEnabled ? createWeeklyPdfReportWorker() : null,
     autoAnonymizeWorker: embeddedWorkersEnabled ? createAutoAnonymizeWorker() : null,
@@ -287,6 +294,9 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     );
     scheduleDeduplicationJob().catch((err) =>
       logger.error({ err }, 'Falha ao agendar job de deduplicacao'),
+    );
+    scheduleDedupRetentionSweepJob().catch((err) =>
+      logger.error({ err }, 'Falha ao agendar sweep de expurgo dedup'),
     );
     scheduleWinLossAnalysisJob().catch((err) =>
       logger.error({ err }, 'Falha ao agendar job de win/loss analysis'),
