@@ -186,8 +186,16 @@ export function validateBaselineReport(value: unknown): ReportValidation {
     if (!Array.isArray(report.breakdown)) {
       errors.push('breakdown não é lista');
     } else {
+      const kinds = new Set(['fato-direto', 'tabela', 'sintese', 'sem-resposta']);
+      const seen = new Set<string>();
       for (const entry of report.breakdown) {
-        if (entry.hitAt4 < 0 || entry.hitAt4 > 1 || entry.groundingMean < 0 || entry.groundingMean > 1) {
+        if (!kinds.has(entry.kind)) errors.push(`breakdown kind desconhecido ${entry.kind}`);
+        if (seen.has(entry.kind)) errors.push(`breakdown kind duplicado ${entry.kind}`);
+        seen.add(entry.kind);
+        if (!Number.isInteger(entry.questions) || entry.questions < 0) {
+          errors.push(`breakdown ${entry.kind} questions inválido`);
+        }
+        if (!(entry.hitAt4 >= 0 && entry.hitAt4 <= 1) || !(entry.groundingMean >= 0 && entry.groundingMean <= 1)) {
           errors.push(`breakdown ${entry.kind} fora de [0,1]`);
         }
       }

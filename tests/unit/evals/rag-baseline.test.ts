@@ -330,3 +330,18 @@ describe('rag-baseline aceite com contaminação no relatório', () => {
     expect(validateBaselineReport(forged).valid).toBe(false);
   });
 });
+
+describe('rag-baseline validação da quebra', () => {
+  it('rejeita NaN, kind desconhecido/duplicado e contagem inválida', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const report = buildBaselineReport(dataset, run);
+    const nan = { ...report, breakdown: report.breakdown.map((b, i) => (i === 0 ? { ...b, hitAt4: Number.NaN } : b)) };
+    expect(validateBaselineReport(nan).valid).toBe(false);
+    const dup = { ...report, breakdown: [...report.breakdown, report.breakdown[0]] };
+    expect(validateBaselineReport(dup).valid).toBe(false);
+    const bad = { ...report, breakdown: report.breakdown.map((b, i) => (i === 0 ? { ...b, questions: -1 } : b)) };
+    expect(validateBaselineReport(bad).valid).toBe(false);
+  });
+});
