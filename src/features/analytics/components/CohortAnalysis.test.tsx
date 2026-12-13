@@ -1,0 +1,36 @@
+import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const get = vi.fn();
+vi.mock('../../../lib/api.js', () => ({ api: { get: (...args: unknown[]) => get(...args) } }));
+
+import { CohortAnalysis } from './CohortAnalysis.js';
+
+describe('CohortAnalysis', () => {
+  beforeEach(() => {
+    get.mockReset();
+  });
+
+  it('mostra linhas reais com percentuais calculados', async () => {
+    get.mockResolvedValue({
+      cohorts: [{ month: '2026-11', total: 20, won30d: 5, won60d: 8 }],
+    });
+    render(<CohortAnalysis />);
+    expect(await screen.findByText('2026-11')).toBeTruthy();
+    expect(document.body.textContent).toContain('5 (25%)');
+    expect(document.body.textContent).toContain('8 (40%)');
+  });
+
+  it('vazio mostra estado honesto', async () => {
+    get.mockResolvedValue({ cohorts: [] });
+    render(<CohortAnalysis />);
+    expect(await screen.findByText(/Nenhum dado de cohort/)).toBeTruthy();
+  });
+
+  it('falha da API mostra erro, não tabela inventada', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    get.mockImplementation(() => Promise.reject(new Error('boom')));
+    render(<CohortAnalysis />);
+    expect(await screen.findByText(/Erro ao carregar dados de cohort/)).toBeTruthy();
+  });
+});
