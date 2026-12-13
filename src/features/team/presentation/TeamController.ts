@@ -54,6 +54,54 @@ export class TeamController {
     }
   }
 
+  async listInvites(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const organizationId = (req as AuthRequest).user?.organizationId;
+      if (!organizationId) {
+        res.status(400).json({ success: false, error: 'Contexto de organizacao obrigatorio' });
+        return;
+      }
+      const invites = await this.teamUseCases.listInvites(organizationId);
+      res.json({ success: true, data: { invites } });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async revokeInvite(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const organizationId = (req as AuthRequest).user?.organizationId;
+      const inviteId = req.params.inviteId as string;
+      if (!organizationId || !inviteId) {
+        res.status(400).json({ success: false, error: 'Contexto de organizacao obrigatorio' });
+        return;
+      }
+      await this.teamUseCases.revokeInvite(organizationId, inviteId, (req as AuthRequest).user?.id);
+      res.json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async acceptInvite(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const user = (req as AuthRequest).user;
+      const { token } = req.body ?? {};
+      if (!user?.id || typeof token !== 'string' || !token.trim()) {
+        res.status(400).json({ success: false, error: 'Token do convite obrigatorio' });
+        return;
+      }
+      const invite = await this.teamUseCases.acceptInvite(token.trim(), {
+        userId: user.id,
+        email: user.email,
+        organizationId: user.organizationId,
+      });
+      res.json({ success: true, data: invite });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async updateRole(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const organizationId = (req as AuthRequest).user?.organizationId;

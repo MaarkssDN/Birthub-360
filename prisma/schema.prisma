@@ -921,6 +921,8 @@ model User {
   image                    String?
   sessions                 Session[]
   accounts                 Account[]
+  twoFactorEnabled         Boolean                   @default(false)
+  twoFactors               TwoFactor[]
   assistantMessages        AssistantMessage[]
   roleplaySessions         RoleplaySession[]
   publicBookingLinks       PublicBookingLink[]
@@ -938,6 +940,8 @@ model User {
 
   agentSessions  AgentSession[]
   createdApiKeys APIKey[]
+  sentTeamInvites     TeamInvite[] @relation("TeamInviteInvitedBy")
+  acceptedTeamInvites TeamInvite[] @relation("TeamInviteAcceptedBy")
 
   @@index([organizationId])
   @@map("user")
@@ -947,6 +951,7 @@ model Organization {
   id                       String                    @id @default(cuid())
   name                     String                    @unique
   users                    User[]
+  teamInvites              TeamInvite[]
   companies                Company[]
   contacts                 Contact[]
   leads                    Lead[]
@@ -1760,6 +1765,23 @@ model Verification {
   @@map("verification")
 }
 
+// MFA TOTP (lote A1): tabela do plugin twoFactor do Better Auth. Secret e
+// backupCodes são gravados pelo plugin (criptografados com o secret da app);
+// nunca expor em API/log. Acesso só sob o contexto de /api/auth (bypass RLS).
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+
+  @@index([userId])
+  @@map("twoFactor")
+}
+
 model Prompt {
   id        String   @id @default(cuid())
   name      String
@@ -1771,8 +1793,8 @@ model Prompt {
   history   Json
   approved  Boolean  @default(false)
 
-  // Nulo só até a migração de contract (NOT NULL) entrar em PR próprio, após a pré-checagem humana
-  // de órfãos (DEM-20261211-010, parecer do 09 no #774). Todos os escritores já gravam o tenant.
+  // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
+  // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos.
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
@@ -1841,9 +1863,6 @@ model AgentMemory {
   updatedAt    DateTime          @updatedAt
 
   contactId      String?
-  /// DEM-20261211-010: vínculo estruturado com o lead (sem FK, como contactId) para localizar e apagar
-  /// a memória do titular (LGPD art. 18) sem varrer o JSON `messages`.
-  leadId         String?
 
   // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
   // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos. Como
@@ -1861,7 +1880,6 @@ model AgentMemory {
   @@unique([sessionId, agentType, organizationId])
   @@index([organizationId])
   @@index([organizationId, contactId])
-  @@index([organizationId, leadId])
 }
 
 enum AgentMemoryStatus {
@@ -1885,11 +1903,6 @@ model AILog {
   /// anteriores a esta coluna e chamadas de infraestrutura sem agente identificável não têm como
   /// ser atribuídos retroativamente. Mesmo conjunto de valores de `AIPendingAction.agentRole`.
   agentRole      String?
-  /// DEM-20261211-010: resultado da chamada. Linhas anteriores à coluna só existem porque a chamada
-  /// concluiu (falhas não eram registradas), então `true` é o valor real delas, não um chute.
-  success        Boolean       @default(true)
-  /// Código curto e sem PII da falha (ex.: 'timeout', 'rate_limited', 'provider_error'); nulo em sucesso.
-  errorCode      String?
   createdAt      DateTime      @default(now())
 
   @@index([organizationId, createdAt])
@@ -3307,8 +3320,6 @@ model AIPendingAction {
   outcomeNotes      String?
   outcomeMeasuredAt DateTime?
   outcomeMeasuredBy String?
-  /// Nulo só até a migração de contract (NOT NULL) entrar em PR próprio, após a pré-checagem humana
-  /// de órfãos (DEM-20261211-010). Todos os produtores (agentes, tools, scheduler) já gravam o tenant.
   organizationId    String?
   organization      Organization?          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdAt         DateTime               @default(now())
@@ -5495,6 +5506,32 @@ model APIKey {
   @@index([organizationId])
   @@index([organizationId, createdAt])
   @@index([createdByUserId])
+}
+
+// Convite de equipe (lote A2, 2026-12-12): token bruto só aparece na resposta
+// da criação; no banco fica o SHA-256. Aceite é uso único (acceptedAt) e
+// nunca move usuário de outra organização — transferência silenciosa é
+// bloqueada na aplicação. RLS: SELECT com bypass (lookup por tokenHash antes
+// de conhecer o tenant, mesmo padrão da APIKey), escrita tenant-scoped.
+model TeamInvite {
+  id              String       @id @default(uuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email           String
+  role            String
+  tokenHash       String       @unique
+  invitedByUserId String?
+  invitedBy       User?        @relation("TeamInviteInvitedBy", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  acceptedByUserId String?
+  acceptedBy       User?        @relation("TeamInviteAcceptedBy", fields: [acceptedByUserId], references: [id], onDelete: SetNull)
+  revokedAt       DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, email])
 }
 
 model OrganizationWebhookEndpoint {
