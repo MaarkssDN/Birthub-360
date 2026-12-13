@@ -588,3 +588,33 @@ describe('rag-baseline identificação não-vazia', () => {
     expect(validateBaselineReport({ ...report, method: '  ' }).valid).toBe(false);
   });
 });
+
+describe('rag-baseline breakdown inteiro omitido no candidato (ressalva R2/R3 do G4)', () => {
+  const read = (path: string) =>
+    readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+  const { run } = runLexicalBaseline(dataset, read, 'teste');
+  const base = buildBaselineReport(dataset, run);
+  const better = {
+    ...base,
+    metrics: { ...base.metrics, contextPrecision: base.metrics.contextPrecision + 0.1 },
+  };
+
+  it('controle: com breakdown íntegro e precisão subindo, candidato é melhor', () => {
+    const cmp = compareReports(base, better);
+    expect(cmp.regressions).toEqual([]);
+    expect(cmp.candidateBetter).toBe(true);
+  });
+
+  it('breakdown undefined no candidato (baseline com breakdown) veta melhor', () => {
+    const { breakdown: _drop, ...semQuebra } = better;
+    const cmp = compareReports(base, semQuebra as typeof better);
+    expect(cmp.regressions).toContain('breakdown.missing');
+    expect(cmp.candidateBetter).toBe(false);
+  });
+
+  it('baseline legado sem breakdown não inventa regressão', () => {
+    const { breakdown: _drop, ...legado } = base;
+    const cmp = compareReports(legado as typeof base, better);
+    expect(cmp.regressions).not.toContain('breakdown.missing');
+  });
+});

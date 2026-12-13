@@ -129,6 +129,11 @@ export function compareReports(
     if (contaminationDelta > 0) regressions.push('distractorContamination');
     if (contaminationDelta < 0) improvements.push('distractorContamination');
   }
+  // Candidato que omite a quebra inteira (undefined) quando o baseline a tem não
+  // é neutro: comparação por tipo impossível = cobertura perdida, veta.
+  if (baseline.breakdown && !candidate.breakdown) {
+    regressions.push('breakdown.missing');
+  }
   // Quebra por tipo: tipo que piora veta 'melhor' mesmo com média subindo.
   if (baseline.breakdown && candidate.breakdown) {
     for (const baseEntry of baseline.breakdown) {
