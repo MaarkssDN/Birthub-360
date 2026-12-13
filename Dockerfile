@@ -63,6 +63,11 @@ RUN prisma_version="$(tr -d '\r\n' < /tmp/prisma-cli-version)" \
  && node -e "const fs=require('fs'); const path=require('path'); const dir='node_modules/@prisma/engines'; const hit=fs.readdirSync(dir).find((name)=>name.startsWith('schema-engine-') && fs.statSync(path.join(dir,name)).size>1000000); if(!hit){ console.error('schema-engine ausente depois do postinstall'); process.exit(1);} console.log('schema-engine', hit);" \
  && node -e "const lock=require('./package-lock.json').packages['node_modules/prisma'].version; const cli=require('prisma/package.json').version; const client=require('@prisma/client/package.json').version; if (cli!==lock || cli!==client) { console.error('Prisma CLI/client/lock divergentes', {cli, client, lock}); process.exit(1);} console.log('prisma CLI/client/lock', cli);"
 
+# O npm install acima devolve também as devDependencies, e o servidor precisa delas: dist/server.cjs
+# carrega o vite. A cópia própria de esbuild do vite é um binário Go antigo, com CVEs que barram o
+# scan Trivy da publicação; sem ela o vite resolve o esbuild da raiz, já atualizado.
+RUN rm -rf node_modules/vite/node_modules/esbuild node_modules/vite/node_modules/@esbuild
+
 # Stage 2: Production
 # Mesmo digest pinado do estágio builder — ver comentário acima.
 FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS runner
@@ -73,7 +78,7 @@ ENV NODE_ENV=production
 ENV PORT=3024
 
 # Dependências de SO para a aplicação, Prisma e Chromium/Playwright headless (Crawlee/scraping)
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     openssl \
     ca-certificates \
     libnss3 \
@@ -98,6 +103,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxext6 \
     fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
+
+# O npm da imagem base traz pacotes com CVEs HIGH (tar, entre outros) que nenhuma versão dele corrige
+# hoje. Ele sai, e dois atalhos cobrem o que o deploy usa: "npm run <script>" e "npx <bin local>".
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+ && printf '%s\n' '#!/bin/sh' \
+    '[ "$1" = run ] && [ -n "$2" ] || { echo "nesta imagem só existe: npm run <script>" >&2; exit 1; }' \
+    'cmd=$(node -p "require(\"/app/package.json\").scripts[process.argv[1]] || \"\"" "$2")' \
+    '[ -n "$cmd" ] || { echo "script inexistente: $2" >&2; exit 1; }' \
+    'shift 2; [ "$1" = -- ] && shift' \
+    'export PATH="/app/node_modules/.bin:$PATH"; exec sh -c "$cmd \"\$@\"" sh "$@"' > /usr/local/bin/npm \
+ && printf '%s\n' '#!/bin/sh' \
+    'bin="/app/node_modules/.bin/$1"; [ -x "$bin" ] || { echo "binário não instalado: $1" >&2; exit 1; }' \
+    'shift; exec "$bin" "$@"' > /usr/local/bin/npx \
+ && chmod 755 /usr/local/bin/npm /usr/local/bin/npx
 
 # Copy necessary files from builder
 COPY --from=builder /app/package*.json ./
