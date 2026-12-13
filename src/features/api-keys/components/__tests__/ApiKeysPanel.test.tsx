@@ -48,6 +48,7 @@ const statusOff = {
   lifecycleSummary: { windowDays: 7, created: 0, revoked: 0 },
   scopeSummary: {
     usableKeys: 0,
+    oldestUsableCreatedAt: null,
     byScope: {
       'leads:read': 0,
       'leads:write': 0,
@@ -291,6 +292,49 @@ describe('ApiKeysPanel', () => {
     apiMock.activationStatus.mockResolvedValue({ activation: statusOff });
     render(<ApiKeysPanel />);
     expect(await screen.findByText('Nenhuma chave utilizável nesta organização.')).toBeTruthy();
+  });
+
+  it('chave utilizável mais antiga: idade do generatedAt, só data sem carimbo, some ausente', async () => {
+    const oldest = '2026-12-03T12:00:00.000Z';
+    const oldestDate = new Date(oldest).toLocaleDateString('pt-BR');
+    const withOldest = {
+      ...statusOff,
+      generatedAt: '2026-12-13T12:00:00.000Z',
+      scopeSummary: { ...statusOff.scopeSummary, usableKeys: 1, oldestUsableCreatedAt: oldest },
+    };
+    apiMock.activationStatus.mockResolvedValue({ activation: withOldest });
+    const { unmount } = render(<ApiKeysPanel />);
+    expect(
+      await screen.findByText(`Chave utilizável mais antiga criada em ${oldestDate} (10 dias).`),
+    ).toBeTruthy();
+    unmount();
+
+    // Sem generatedAt válido, só a data — nenhuma idade inventada.
+    apiMock.activationStatus.mockResolvedValue({
+      activation: { ...withOldest, generatedAt: 'não-é-data' },
+    });
+    const second = render(<ApiKeysPanel />);
+    expect(
+      await screen.findByText(`Chave utilizável mais antiga criada em ${oldestDate}.`),
+    ).toBeTruthy();
+    second.unmount();
+
+    // Ausente (null) e inválida: a linha some.
+    apiMock.activationStatus.mockResolvedValue({ activation: statusOff });
+    const third = render(<ApiKeysPanel />);
+    expect(await screen.findByText('Nenhuma chave utilizável nesta organização.')).toBeTruthy();
+    expect(screen.queryByText(/mais antiga criada em/)).toBeNull();
+    third.unmount();
+
+    apiMock.activationStatus.mockResolvedValue({
+      activation: {
+        ...withOldest,
+        scopeSummary: { ...withOldest.scopeSummary, oldestUsableCreatedAt: 'não-é-data' },
+      },
+    });
+    render(<ApiKeysPanel />);
+    expect(await screen.findByText(/1 chave\(s\) utilizável\(is\)/)).toBeTruthy();
+    expect(screen.queryByText(/mais antiga criada em/)).toBeNull();
   });
 
   it('atalho do aviso de negações filtra a auditoria, limpa a chave e foca a seção', async () => {

@@ -138,6 +138,12 @@ export interface ApiKeyScopeSummary {
    * e contá-lo sugeriria uma superfície que não existe.
    */
   byScope: Record<ApiKeyScope, number>;
+  /**
+   * Criação (ISO) da chave utilizável mais antiga da organização, ou null
+   * sem chave utilizável com data de criação válida — data inválida é
+   * ignorada, sem fingir idade. Sem nome, id nem segredo.
+   */
+  oldestUsableCreatedAt: string | null;
 }
 
 /**
@@ -145,8 +151,9 @@ export interface ApiKeyScopeSummary {
  * listagem existente). Mesma semântica de utilizável do sem uso recente:
  * revogada, expirada (expiresAt <= agora) e legada inerte não contam.
  * Chave mista (válido + inválido/reservado) conta só nos escopos
- * concedíveis que carrega; duplicado gravado conta uma vez. Só contagens,
- * sem nome nem segredo.
+ * concedíveis que carrega; duplicado gravado conta uma vez. A criação
+ * mais antiga entre as utilizáveis acompanha as contagens (data inválida
+ * ignorada; null sem utilizável datada). Sem nome, id nem segredo.
  */
 export function summarizeApiKeyScopes(
   keys: ReadonlyArray<ApiKeyUsageFields>,
@@ -157,16 +164,29 @@ export function summarizeApiKeyScopes(
     number
   >;
   let usableKeys = 0;
+  let oldestUsableCreatedAt: number | null = null;
   for (const key of keys) {
     if (key.revokedAt || classifyApiKeyScopes(key.scopes).legacyInert) continue;
     const expiresAt = validTime(key.expiresAt);
     if (expiresAt !== null && expiresAt <= now.getTime()) continue;
     usableKeys += 1;
+    const createdAt = validTime(key.createdAt);
+    if (
+      createdAt !== null &&
+      (oldestUsableCreatedAt === null || createdAt < oldestUsableCreatedAt)
+    ) {
+      oldestUsableCreatedAt = createdAt;
+    }
     for (const scope of new Set(key.scopes)) {
       if (isGrantableApiKeyScope(scope)) byScope[scope] += 1;
     }
   }
-  return { usableKeys, byScope };
+  return {
+    usableKeys,
+    byScope,
+    oldestUsableCreatedAt:
+      oldestUsableCreatedAt === null ? null : new Date(oldestUsableCreatedAt).toISOString(),
+  };
 }
 
 export interface ApiKeyActivationStatus {

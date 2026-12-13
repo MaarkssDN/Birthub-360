@@ -1807,7 +1807,10 @@ paths:
         `byScope` conta, por escopo concedível, quantas chaves utilizáveis
         o possuem — chave com dois escopos conta nos dois, então a soma
         pode passar de `usableKeys`; o reservado `webhooks:manage` fica
-        fora da contagem, sem conceder nada; só contagens). `generatedAt`
+        fora da contagem, sem conceder nada; `oldestUsableCreatedAt` é a
+        criação ISO da chave utilizável mais antiga da organização, ou
+        null sem utilizável com data válida — data inválida é ignorada;
+        sem nome, id nem segredo). `generatedAt`
         é o instante ISO em que o status foi gerado, do mesmo relógio que
         alimenta as janelas dos resumos. Requer role ADMIN.
       responses:
@@ -1893,6 +1896,7 @@ paths:
                         type: object
                         properties:
                           usableKeys: { type: integer }
+                          oldestUsableCreatedAt: { type: string, format: date-time, nullable: true }
                           byScope:
                             type: object
                             properties:

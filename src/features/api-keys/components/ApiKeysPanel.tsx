@@ -73,6 +73,30 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const EXPIRY_WINDOW_MS = 30 * DAY_MS;
 
 /**
+ * Linha da chave utilizável mais antiga (`oldestUsableCreatedAt` do
+ * scopeSummary). A idade em dias inteiros é calculada a partir do
+ * `generatedAt` da mesma fotografia; sem carimbo válido — ou com carimbo
+ * anterior à criação — mostra só a data, sem inventar idade. Ausente ou
+ * inválida devolve null e a linha some. Só informação: sem tom de alerta
+ * nem recomendação de rotação automática.
+ */
+function formatOldestUsable(
+  oldestUsableCreatedAt: string | null | undefined,
+  generatedAt: string | null | undefined,
+): string | null {
+  if (!oldestUsableCreatedAt) return null;
+  const createdAt = new Date(oldestUsableCreatedAt);
+  if (Number.isNaN(createdAt.getTime())) return null;
+  const date = createdAt.toLocaleDateString('pt-BR');
+  const generated = generatedAt ? new Date(generatedAt).getTime() : Number.NaN;
+  if (Number.isNaN(generated) || generated < createdAt.getTime()) {
+    return `Chave utilizável mais antiga criada em ${date}.`;
+  }
+  const ageDays = Math.floor((generated - createdAt.getTime()) / DAY_MS);
+  return `Chave utilizável mais antiga criada em ${date} (${ageDays} ${ageDays === 1 ? 'dia' : 'dias'}).`;
+}
+
+/**
  * Classificação de expiração compartilhada entre badge e filtro de estado
  * (janela de 30 dias, mesma do expirationSummary do status). Revogada não
  * entra: o estado dela é "revogada", não expirada/expirando.
@@ -581,6 +605,10 @@ export function ApiKeysPanel() {
   const lifecycleRevoked = lifecycle?.revoked ?? 0;
   const scopeSummary = status?.scopeSummary;
   const usableKeys = scopeSummary?.usableKeys ?? 0;
+  const oldestUsableLabel = formatOldestUsable(
+    scopeSummary?.oldestUsableCreatedAt,
+    status?.generatedAt,
+  );
   // Só escopos com contagem, na ordem do catálogo concedível do status.
   const usableByScope = (status?.scopes.grantable ?? [])
     .map((scope) => [scope, scopeSummary?.byScope[scope] ?? 0] as const)
@@ -837,6 +865,11 @@ export function ApiKeysPanel() {
                 ? `${usableKeys} chave(s) utilizável(is)${usableByScope ? ` · ${usableByScope}` : ''}.`
                 : 'Nenhuma chave utilizável nesta organização.'}
             </p>
+            {oldestUsableLabel && (
+              <p className="text-sm text-ink-2" role="status">
+                {oldestUsableLabel}
+              </p>
+            )}
 
             {createdRawKey && (
               <div

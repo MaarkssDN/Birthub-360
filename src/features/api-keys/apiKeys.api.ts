@@ -56,6 +56,8 @@ export interface ApiKeyLifecycleSummary {
 export interface ApiKeyScopeSummary {
   usableKeys: number;
   byScope: Record<string, number>;
+  /** Criação ISO da utilizável mais antiga; ausente em payload antigo. */
+  oldestUsableCreatedAt?: string | null;
 }
 
 export interface ApiKeyActivationStatus {

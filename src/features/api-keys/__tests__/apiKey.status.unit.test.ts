@@ -25,7 +25,7 @@ vi.mock('../../../lib/audit/audit.service.js', () => ({
 import { errorHandler } from '../../../shared/middlewares/errorHandler.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { apiKeyRoutes } from '../apiKey.routes.js';
-import { getApiKeyActivationStatus } from '../apiKey.status.js';
+import { getApiKeyActivationStatus, summarizeApiKeyScopes } from '../apiKey.status.js';
 
 function flagRow(enabled: boolean, override: boolean | null) {
   return {
@@ -133,6 +133,7 @@ describe('GET /api/api-keys/activation-status', () => {
       // k1 legada inerte fora; k2 utilizável com leads:read.
       scopeSummary: {
         usableKeys: 1,
+        oldestUsableCreatedAt: '2026-12-01T00:00:00.000Z',
         byScope: {
           'leads:read': 1,
           'leads:write': 0,
@@ -215,6 +216,9 @@ describe('GET /api/api-keys/activation-status', () => {
     // Por escopo também isolado: org-a vazia, org-b só legada expirada.
     expect(a.body.activation.scopeSummary.usableKeys).toBe(0);
     expect(b.body.activation.scopeSummary.usableKeys).toBe(0);
+    // Mais antiga também isolada: nenhuma utilizável datada nas duas orgs.
+    expect(a.body.activation.scopeSummary.oldestUsableCreatedAt).toBeNull();
+    expect(b.body.activation.scopeSummary.oldestUsableCreatedAt).toBeNull();
     expect(auditFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -272,6 +276,7 @@ describe('GET /api/api-keys/activation-status', () => {
     expect(status.legacySummary).toEqual({ total: 1, legacyInert: 1 });
     expect(status.scopeSummary).toEqual({
       usableKeys: 0,
+      oldestUsableCreatedAt: null,
       byScope: {
         'leads:read': 0,
         'leads:write': 0,
@@ -398,18 +403,21 @@ describe('GET /api/api-keys/activation-status', () => {
         lifecycleSummary: { windowDays: 7, created: 0, revoked: 0 },
       }),
       listKeys: async () => [
-        { scopes: ['leads:read', 'deals:read'] }, // multi: conta nos dois
-        { scopes: ['leads:read', 'leads:read'] }, // duplicado: conta uma vez
+        { scopes: ['leads:read', 'deals:read'], createdAt: at(-40) }, // multi: conta nos dois
+        { scopes: ['leads:read', 'leads:read'], createdAt: at(-10) }, // duplicado: conta uma vez
         { scopes: ['leads:write', 'webhooks:manage', '*'] }, // mista: só o concedível
-        { scopes: ['reports:read'], revokedAt: at(-1) }, // revogada fora
-        { scopes: ['contacts:read'], expiresAt: at(0) }, // expirada (<= agora) fora
+        { scopes: ['reports:read'], createdAt: at(-400), revokedAt: at(-1) }, // revogada fora
+        { scopes: ['contacts:read'], createdAt: at(-300), expiresAt: at(0) }, // expirada fora
         { scopes: ['deals:write'], expiresAt: at(10) }, // utilizável expirando
-        { scopes: [] }, // legada inerte fora
+        { scopes: [], createdAt: at(-500) }, // legada inerte fora
         { scopes: ['webhooks:manage'] }, // só reservado: inerte, fora
       ],
     });
     expect(status.scopeSummary).toEqual({
       usableKeys: 4,
+      // Mais antiga entre utilizáveis (at(-40)); revogada/expirada/legada
+      // mais velhas não entram, e utilizável sem data é ignorada.
+      oldestUsableCreatedAt: at(-40).toISOString(),
       byScope: {
         'leads:read': 2,
         'leads:write': 1,
@@ -420,6 +428,18 @@ describe('GET /api/api-keys/activation-status', () => {
       },
     });
     expect(status.scopeSummary.byScope).not.toHaveProperty('webhooks:manage');
+  });
+
+  it('mais antiga: data inválida ignorada e null sem utilizável datada', () => {
+    const now = new Date('2026-12-13T00:00:00Z');
+    // Utilizável com data inválida conta nas contagens, mas não finge idade.
+    const invalidOnly = summarizeApiKeyScopes(
+      [{ scopes: ['leads:read'], createdAt: 'data-invalida' }],
+      now,
+    );
+    expect(invalidOnly.usableKeys).toBe(1);
+    expect(invalidOnly.oldestUsableCreatedAt).toBeNull();
+    expect(summarizeApiKeyScopes([], now).oldestUsableCreatedAt).toBeNull();
   });
 
   it('generatedAt: mesmo relógio injetado das janelas e da atividade recente', async () => {
