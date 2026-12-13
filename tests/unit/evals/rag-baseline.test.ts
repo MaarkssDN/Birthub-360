@@ -244,7 +244,7 @@ describe('rag-baseline relatório com quebra por tipo', () => {
   });
 });
 
-import { renderReportMarkdown } from '../../evals/rag-baseline/report';
+import { renderComparisonMarkdown, renderReportMarkdown } from '../../evals/rag-baseline/report';
 
 describe('rag-baseline resumo Markdown', () => {
   it('sumário carrega método, aceite, quebra e ressalva', () => {
@@ -500,5 +500,18 @@ describe('rag-baseline séries distintas', () => {
     const cmp = compareReports(base, other);
     expect(cmp.comparable).toBe(true);
     expect(cmp.reason).toContain('séries distintas');
+  });
+});
+
+describe('rag-baseline resumo da comparação', () => {
+  it('nomeia regressões que vetam', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const base = buildBaselineReport(dataset, run);
+    const worse = { ...base, metrics: { ...base.metrics, hitAt4: base.metrics.hitAt4 - 0.5 } };
+    const md = renderComparisonMarkdown(compareReports(base, worse));
+    expect(md).toContain('sem ganho comprovado');
+    expect(md).toContain('hitAt4');
   });
 });

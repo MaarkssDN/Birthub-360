@@ -297,3 +297,23 @@ export function renderReportMarkdown(report: BaselineReport): string {
   lines.push('', `> ${report.caveat}`);
   return lines.join('\n');
 }
+
+/** Resumo Markdown da comparação p/ sumário do CI, com vetos nomeados. */
+export function renderComparisonMarkdown(comparison: ReportComparison): string {
+  if (!comparison.comparable) {
+    return `## Comparação RAG\n\nNão comparável: ${comparison.reason ?? 'motivo não declarado'}`;
+  }
+  const lines = [
+    '## Comparação RAG',
+    '',
+    `- Veredito: ${comparison.candidateBetter ? 'candidato melhor' : 'sem ganho comprovado'}`,
+  ];
+  if (comparison.reason) lines.push(`- ${comparison.reason}`);
+  if (comparison.improvements.length) {
+    lines.push(`- Melhoras: ${comparison.improvements.join(', ')}`);
+  }
+  if (comparison.regressions.length) {
+    lines.push(`- Regressões (vetam): ${comparison.regressions.join(', ')}`);
+  }
+  return lines.join('\n');
+}
