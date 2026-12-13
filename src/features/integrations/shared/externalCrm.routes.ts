@@ -114,8 +114,20 @@ externalCrmRoutes.post('/:id/test', async (req: Request, res: Response) => {
   if (!id) return res.status(400).send({ error: 'ID obrigatório' });
 
   try {
-    const isValid = await ExternalCrmService.validateConnection(id, organizationId);
-    if (!isValid) {
+    const result = await ExternalCrmService.validateConnection(id, organizationId);
+    if (result === 'not_found') {
+      // 404 honesto, mesmo envelope do /sync — antes respondia 400
+      // "Credenciais inválidas" para conexão inexistente/cross-tenant.
+      return res.status(404).send({ success: false, error: 'Conexão não encontrada.' });
+    }
+    if (result === 'invalid_config') {
+      return res.status(422).send({
+        success: false,
+        valid: false,
+        error: 'A configuração desta conexão está inválida. Recrie a conexão e tente novamente.',
+      });
+    }
+    if (result === 'invalid') {
       return res.status(400).send({
         success: false,
         valid: false,
