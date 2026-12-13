@@ -21,6 +21,18 @@ describe('CohortAnalysis', () => {
     expect(document.body.textContent).toContain('8 (40%)');
   });
 
+  it('duas cohorts aparecem em linhas separadas', async () => {
+    get.mockResolvedValue({
+      cohorts: [
+        { month: '2026-10', total: 10, won30d: 2, won60d: 3 },
+        { month: '2026-11', total: 20, won30d: 5, won60d: 8 },
+      ],
+    });
+    render(<CohortAnalysis />);
+    expect(await screen.findByText('2026-10')).toBeTruthy();
+    expect(screen.getByText('2026-11')).toBeTruthy();
+  });
+
   it('total zero não divide por zero', async () => {
     get.mockResolvedValue({ cohorts: [{ month: '2026-12', total: 0, won30d: 0, won60d: 0 }] });
     render(<CohortAnalysis />);
