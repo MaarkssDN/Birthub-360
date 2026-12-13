@@ -54,7 +54,17 @@ export function appendShadowLedgerEntry(
   if (parseDate(entry.date) === null) throw new Error(`data inválida: ${entry.date}`);
   const r = entry.report;
   const rates = [r.tier1Recall, r.evaluationLeakage, r.falsePositiveRate, r.syntheticCanaryLeakage, r.legacyLossRate];
-  if (!Number.isInteger(r.documents) || r.documents <= 0 || !(r.latencyMsP95 >= 0) || rates.some((v) => !(v >= 0 && v <= 1))) {
+  const latency = r.latencyMsP95;
+  // G4 R1: Number.isFinite em toda entrada numérica (NaN/±Infinity e
+  // não-número, ex. string '0.5' que coagiria na comparação, rejeitam).
+  if (
+    !Number.isInteger(r.documents) ||
+    r.documents <= 0 ||
+    latency === undefined ||
+    !Number.isFinite(latency) ||
+    latency < 0 ||
+    rates.some((v) => !Number.isFinite(v) || !(v >= 0 && v <= 1))
+  ) {
     throw new Error(`relatório fora do intervalo: ${entry.date}`);
   }
   const meets = meetsShadowCriteria(r);

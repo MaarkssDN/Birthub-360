@@ -30,7 +30,7 @@ export interface PiiObservationReport {
   /** false quando a análise falhou ou foi pulada; nunca significa bloqueio. */
   ok: boolean;
   /** Código contável da falha/pulo, sem eco do texto. */
-  errorCode?: 'DETECTOR_ERROR' | 'TEXT_TOO_LONG' | 'EMPTY_TEXT';
+  errorCode?: 'DETECTOR_ERROR' | 'TEXT_TOO_LONG' | 'EMPTY_TEXT' | 'INVALID_MAX_CHARS';
   /** Comprimento analisado (caracteres), para latência/teto auditáveis. */
   textLength: number;
   /** Contagem de spans na banda de ação automática (>= limiar de ação). */
@@ -83,6 +83,11 @@ export function observePii(text: string, opts: PiiObservationOptions = {}): PiiO
   };
   if (typeof text !== 'string' || text.length === 0) {
     return { ...base, errorCode: 'EMPTY_TEXT' };
+  }
+  // G4 R1: teto NaN/Infinity/não-número desligaria o teto em silêncio
+  // (len > NaN é false). Observação não lança: vira falha contável.
+  if (!Number.isFinite(maxChars) || maxChars <= 0) {
+    return { ...base, errorCode: 'INVALID_MAX_CHARS' };
   }
   if (text.length > maxChars) {
     // Pular a observação nunca libera nem bloqueia: quem decide o envio é

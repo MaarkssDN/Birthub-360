@@ -94,6 +94,17 @@ export interface ShadowDayReport {
 /** Um dia de shadow sintético: observação + canário do enforce piloto. */
 /** Critérios aprovados do dia satisfatório (decisão do Marcelo, 2026-12-13). */
 export function meetsShadowCriteria(r: ShadowDayReport): boolean {
+  // G4 R1: Infinity/-Infinity/NaN não podem satisfazer limiar (ex.:
+  // recall Infinity >= 0,99 ou vazamento -Infinity <= 0,01 passariam).
+  const rates = [
+    r.tier1Recall,
+    r.evaluationLeakage,
+    r.falsePositiveRate,
+    r.syntheticCanaryLeakage,
+    r.legacyLossRate,
+  ];
+  if (!rates.every((v) => Number.isFinite(v))) return false;
+  if (r.latencyMsP95 !== undefined && !Number.isFinite(r.latencyMsP95)) return false;
   return (
     r.tier1Recall >= 0.99 && r.evaluationLeakage <= 0.01 && r.falsePositiveRate <= 0.02 &&
     r.syntheticCanaryLeakage === 0 && r.legacyLossRate === 0 &&
@@ -102,6 +113,7 @@ export function meetsShadowCriteria(r: ShadowDayReport): boolean {
 }
 
 export function runShadowDay(seed: number): ShadowDayReport {
+  if (!Number.isFinite(seed)) throw new RangeError('seed do shadow precisa ser número finito');
   const docs = buildDay(seed);
   let tier1Total = 0;
   let tier1Detected = 0;

@@ -32,11 +32,25 @@ export interface EnforcePilotOptions {
   enabled?: boolean;
   /** Só o piloto sintético isolado é aceito nesta fase. */
   environment?: 'synthetic-pilot' | 'production';
+  /**
+   * Base legal/consentimento registrado. DECLARAÇÃO do chamador, não
+   * verificação: este módulo não consulta registro algum. Chamador futuro
+   * deve ligar ao registro real (pendência G4 R2, decisão do Marcelo).
+   * Só true estrito libera; qualquer outro valor bloqueia.
+   */
   legalBasisRegistered: boolean;
-  /** Dias de shadow diário satisfatório já registrados. */
+  /**
+   * Dias de shadow diário satisfatório já registrados. DECLARAÇÃO do
+   * chamador (ligar a assessShadowLedger no chamador futuro — G4 R2).
+   * Precisa ser número finito >= 7; NaN/±Infinity/não-número bloqueiam.
+   */
   shadowDaysSatisfactory: number;
-  /** CI verde no head exato, declarado por quem publica. */
+  /**
+   * CI verde no head exato. DECLARAÇÃO de quem publica, não verificação
+   * de CI (G4 R2). Só true estrito libera.
+   */
   ciGreen: boolean;
+  /** Teto opcional; se informado, precisa ser número finito > 0. */
   maxChars?: number;
   /** Detector injetável para teste de falha. */
   detect?: (text: string, threshold: number) => PiiSpan[];
@@ -112,22 +126,30 @@ export function enforceExternalPilot(
   text: string,
   opts: EnforcePilotOptions,
 ): EnforcePilotResult {
-  if (!opts.enabled) {
+  if (opts.enabled !== true) {
     throw new PiiBlockedError('Enforce piloto desligado: envio externo bloqueado.');
   }
   if (opts.environment !== 'synthetic-pilot') {
     throw new PiiBlockedError('Enforce piloto só aceita ambiente sintético isolado.');
   }
-  if (!opts.legalBasisRegistered) {
+  if (opts.legalBasisRegistered !== true) {
     throw new PiiBlockedError('Base legal/consentimento não registrado: envio externo bloqueado.');
   }
-  if (opts.shadowDaysSatisfactory < ENFORCE_PILOT_REQUIRED_SHADOW_DAYS) {
+  // G4 R1 (bloqueante): NaN < 7 é false — sem Number.isFinite a trava
+  // furava com NaN/Infinity. Não-finito ou não-número bloqueia.
+  if (
+    !Number.isFinite(opts.shadowDaysSatisfactory) ||
+    opts.shadowDaysSatisfactory < ENFORCE_PILOT_REQUIRED_SHADOW_DAYS
+  ) {
     throw new PiiBlockedError('Shadow diário satisfatório incompleto: enforce bloqueado.');
   }
-  if (!opts.ciGreen) {
+  if (opts.ciGreen !== true) {
     throw new PiiBlockedError('CI verde no head exato não declarado: enforce bloqueado.');
   }
   const maxChars = opts.maxChars ?? ENFORCE_PILOT_MAX_CHARS;
+  if (!Number.isFinite(maxChars) || maxChars <= 0) {
+    throw new PiiBlockedError('Teto de análise inválido: envio externo bloqueado.');
+  }
   if (typeof text !== 'string' || text.length === 0 || text.length > maxChars) {
     throw new PiiBlockedError('Texto vazio ou acima do teto de análise: envio externo bloqueado.');
   }
@@ -169,7 +191,12 @@ export function enforceExternalPilot(
   return { redacted, redactedCounts: count(redact), preservedCounts: count(preserve) };
 }
 
-/** Critérios aprovados pelo Marcelo para o piloto (2026-12-13). */
+/**
+ * Critérios aprovados pelo Marcelo para o piloto (2026-12-13).
+ * ciGreen e shadowDaysSatisfactory são DECLARAÇÕES do chamador, não
+ * verificação (G4 R2): chamador futuro deve ligar a registros reais (CI no
+ * head exato e assessShadowLedger). Aprovação aqui não liga enforce real.
+ */
 export interface EnforceCriteriaInput {
   tier1Recall: number;
   evaluationLeakage: number;
@@ -185,6 +212,22 @@ export function assessEnforceCriteria(input: EnforceCriteriaInput): {
   failures: string[];
 } {
   const failures: string[] = [];
+  // G4 R1 (bloqueante): toda entrada numérica precisa ser finita; NaN em
+  // comparação dá false e aprovaria por omissão. Não-finito reprova.
+  const numeric: Array<keyof EnforceCriteriaInput> = [
+    'tier1Recall',
+    'evaluationLeakage',
+    'falsePositiveRate',
+    'syntheticCanaryLeakage',
+    'legacyLossRate',
+    'shadowDaysSatisfactory',
+  ];
+  const invalid = numeric.filter((key) => !Number.isFinite(input[key]));
+  if (invalid.length > 0) {
+    for (const key of invalid) failures.push(`entrada não finita: ${key}`);
+    if (input.ciGreen !== true) failures.push('CI verde não declarado');
+    return { approved: false, failures };
+  }
   if (input.tier1Recall < 0.99) failures.push('recall Tier 1 abaixo de 99%');
   if (input.evaluationLeakage > 0.01) failures.push('vazamento de avaliação acima de 1%');
   if (input.falsePositiveRate > 0.02) failures.push('falsos positivos acima de 2%');
@@ -193,6 +236,6 @@ export function assessEnforceCriteria(input: EnforceCriteriaInput): {
   if (input.shadowDaysSatisfactory < ENFORCE_PILOT_REQUIRED_SHADOW_DAYS) {
     failures.push('shadow diário satisfatório abaixo de 7 dias');
   }
-  if (!input.ciGreen) failures.push('CI verde não declarado');
+  if (input.ciGreen !== true) failures.push('CI verde não declarado');
   return { approved: failures.length === 0, failures };
 }

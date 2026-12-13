@@ -211,6 +211,10 @@ export function evaluateFalsePositives(
   detect: (text: string, threshold: number) => PiiSpan[],
   thresholds: { action: number; review: number },
 ): FalsePositiveCategoryResult[] {
+  // G4 R1: limiar NaN/Infinity zeraria a detecção e maquiaria FP como 0.
+  if (!Number.isFinite(thresholds.action) || !Number.isFinite(thresholds.review)) {
+    throw new RangeError('limiares do harness de FP precisam ser números finitos');
+  }
   return categories.map((category) => {
     const result: FalsePositiveCategoryResult = {
       name: category.name,
