@@ -477,6 +477,9 @@ services:
   # (tag v2.3.8, manifest list; amd64/arm64). LICENSE da tag 2.3.8 conferido:
   # blob 0764bd0b134085de6dda199dc32d8dd49c748b8e (Apache-2.0 + condições de
   # logo/copyright e aviso de uso — aviso na UI admin é requisito do lote).
+  # R5 (G4 Silas): se o Manager/console um dia subir, NÃO remover nem alterar logo/
+  # copyright da Evolution (condição adicional do LICENSE 2.3.8); remover exige licença
+  # comercial. Pré-condições de produção: docs/integrations/EVOLUTION-PRECONDICOES-PRODUCAO.md
   # Banco/schema e Redis lógico próprios via env; segredos fail-closed no .env.
   # Pré-requisito operacional (NÃO executado sem docker): criar o banco da
   # EVOLUTION_DATABASE_URL (ex.: evolution_db) no Postgres antes de subir — a
