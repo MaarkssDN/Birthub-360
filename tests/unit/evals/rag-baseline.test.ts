@@ -304,7 +304,6 @@ describe('rag-baseline comparação com contaminação', () => {
 });
 
 import { evaluateContamination } from '../../evals/rag-baseline/metrics';
-import { BASELINE_ACCEPTANCE } from '../../evals/rag-baseline/interfaces';
 
 describe('rag-baseline teto de contaminação', () => {
   it('rodada lexical passa no teto declarado; acima reprova nomeando', () => {
