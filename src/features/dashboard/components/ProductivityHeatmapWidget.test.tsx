@@ -60,7 +60,7 @@ describe('ProductivityHeatmapWidget', () => {
   it('carregando mostra esqueleto sem pico', () => {
     hook.mockReturnValue({ data: null, loading: true, error: null, refetch: vi.fn() });
     const { container } = render(<ProductivityHeatmapWidget />);
-    expect(container.querySelector('.animate-pulse, [class*="skeleton" i]') ?? container.firstChild).toBeTruthy();
+    expect(container.querySelectorAll('.aurora-skeleton')).toHaveLength(3);
     expect(document.body.textContent).not.toContain('das 10:00 às 11:00');
   });
 
