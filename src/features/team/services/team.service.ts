@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { hashPassword } from 'better-auth/crypto';
 import { AuditService } from '../../../lib/audit/audit.service.js';
 import { isAuthorizedLoginEmail } from '../../../config/access-policy.js';
 // Fonte canônica de RBAC — não duplicar a hierarquia de papéis aqui (ver comentário em
 // src/lib/auth/authorization.ts sobre o sistema de RBAC divergente que existia antes).
 import { ASSIGNABLE_ROLES, isKnownRole } from '../../../lib/auth/authorization.js';
+import { hashPasswordArgon2id } from '../../../lib/auth/password-hash.js';
 import { prisma } from '../../../lib/prisma.js';
 
 export { ASSIGNABLE_ROLES };
@@ -129,7 +129,7 @@ export async function createTeamMember(input: {
   }
 
   const tempPassword = generateTempPassword();
-  const passwordHash = await hashPassword(tempPassword);
+  const passwordHash = await hashPasswordArgon2id(tempPassword);
 
   // R-Q6-3 (causa raiz do 401 no sign-in com tempPassword): o sign-in por e-mail/senha do
   // better-auth 1.7.14 (`node_modules/better-auth/dist/api/routes/sign-in.mjs`, `signInEmail`)
@@ -213,7 +213,7 @@ export async function resetTeamMemberPassword(
   }
 
   const tempPassword = generateTempPassword();
-  const passwordHash = await hashPassword(tempPassword);
+  const passwordHash = await hashPasswordArgon2id(tempPassword);
 
   const credentialAccount = await prisma.account.findFirst({
     where: { userId: targetUserId, providerId: 'credential' },

@@ -1,5 +1,5 @@
 import { randomUUID, randomBytes } from 'node:crypto';
-import { hashPassword } from 'better-auth/crypto';
+import { hashPasswordArgon2id } from '../src/lib/auth/password-hash.js';
 import { prisma } from '../src/lib/prisma.js';
 import { requestContext } from '../src/lib/async-context.js';
 import { resolveScriptActor, logAuditEvent } from './lib/script-audit.js';
@@ -147,7 +147,7 @@ export async function resetPasswords(argv: string[]): Promise<ResetPasswordsOutc
     };
   }
 
-  const passwordHash = await hashPassword(password);
+  const passwordHash = await hashPasswordArgon2id(password);
 
   for (const user of users) {
     // Busca por userId+providerId em vez de upsert por um id adivinhado (`${user.id}:credential`):

@@ -176,3 +176,49 @@ describe('unlockTeamMember', () => {
     expect(userUpdate).not.toHaveBeenCalled();
   });
 });
+
+describe('DEM-20261211-012 (a) — senha temporária com hash Argon2id', () => {
+  // Antes, createTeamMember/resetTeamMemberPassword usavam o `hashPassword` scrypt default do
+  // Better Auth: toda conta provisionada pelo time nascia com hash legado. Argon2id é caro de
+  // propósito (m=19456,t=2), daí o timeout explícito.
+  it('createTeamMember grava hash Argon2id que verifica a tempPassword', {
+    timeout: 60_000,
+  }, async () => {
+    const { isArgon2idHash, verifyPasswordHash } = await import(
+      '../../../../src/lib/auth/password-hash.js'
+    );
+    userFindUnique.mockResolvedValue(null);
+    userCreate.mockResolvedValue({ id: 'new-2', email: 'argon@birthhub360.com.br' });
+
+    const { tempPassword } = await createTeamMember({
+      organizationId: ORG,
+      name: 'Argon',
+      email: 'argon@birthhub360.com.br',
+      role: 'VISUALIZADOR',
+    });
+
+    const hash = (userCreate.mock.calls[0][0].data as { accounts: { create: { password: string } } })
+      .accounts.create.password;
+    expect(isArgon2idHash(hash)).toBe(true);
+    await expect(verifyPasswordHash({ hash, password: tempPassword })).resolves.toBe(true);
+  });
+
+  it('resetTeamMemberPassword grava hash Argon2id que verifica a nova tempPassword', {
+    timeout: 60_000,
+  }, async () => {
+    const { isArgon2idHash, verifyPasswordHash } = await import(
+      '../../../../src/lib/auth/password-hash.js'
+    );
+    userFindFirst.mockResolvedValue({ id: 'user-1' });
+    accountFindFirst.mockResolvedValue({ id: 'acc-1', accountId: 'user-1' });
+    accountUpdate.mockResolvedValue({});
+    sessionDeleteMany.mockResolvedValue({});
+    userUpdate.mockResolvedValue({ id: 'user-1' });
+
+    const { tempPassword } = await resetTeamMemberPassword(ORG, 'user-1');
+
+    const hash = (accountUpdate.mock.calls[0][0].data as { password: string }).password;
+    expect(isArgon2idHash(hash)).toBe(true);
+    await expect(verifyPasswordHash({ hash, password: tempPassword })).resolves.toBe(true);
+  });
+});
