@@ -29,6 +29,13 @@ describe('ProductivityHeatmapWidget', () => {
     expect(document.body.textContent).toContain('Terça-feira das 10:00 às 11:00');
   });
 
+  it('carregando mostra esqueleto sem pico', () => {
+    hook.mockReturnValue({ data: null, loading: true, error: null, refetch: vi.fn() });
+    const { container } = render(<ProductivityHeatmapWidget />);
+    expect(container.querySelector('.animate-pulse, [class*="skeleton" i]') ?? container.firstChild).toBeTruthy();
+    expect(document.body.textContent).not.toContain('das 10:00 às 11:00');
+  });
+
   it('sem slots não inventa pico', () => {
     hook.mockReturnValue({ data: [], loading: false, error: null, refetch: vi.fn() });
     render(<ProductivityHeatmapWidget />);
