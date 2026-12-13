@@ -14,6 +14,13 @@ Inventário na calibração (2026-12-11, escopo do workflow): 54 achados =
 worker entrou na main pelo #746 (`followUp.worker.ts`, `withTenantContext`) —
 inventário da categoria B passa a 16, total 43.
 
+> Recontagem 2026-12-13 (semgrep 1.189.0, `--timeout 0`, escopo do workflow, regra
+> `birthub.no-bypass-rls-outside-allowlist`): 42 em `adab06b0` (41 em `src/` + `tmp-verify-user.ts`) e
+> 41 após o item F (só `src/`). Os mesmos 41 arquivos em `src/` já constavam em `4d93cdba` (PR-B,
+> anterior ao #746): `followUp.worker.ts` já tinha o site de bypass antes do #746, então o "+1 / total 43"
+> acima não aparece na contagem do scan. A soma da tabela abaixo (F+E+A+C+D+B = 1+4+10+7+5+15) é 42
+> antes do item F; a categoria B está em 15, não 16.
+
 ## Política de supressão
 `nosemgrep` pontual **só** para falso positivo comprovado ou exceção aprovada pelo
 13+99, sempre com categoria+model+motivo+dono na linha. Achado verdadeiro se corrige
