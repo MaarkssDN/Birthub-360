@@ -110,12 +110,39 @@ export interface VerifiedApiKey {
  * Verifica uma chave bruta. Retorna null para chave inexistente, revogada ou
  * expirada — nunca distingue o motivo para o cliente (anti-enumeração).
  */
-export async function verifyApiKey(rawKey: string): Promise<VerifiedApiKey | null> {
-  if (!rawKey.startsWith(KEY_PREFIX)) return null;
+export type ApiKeyDenialReason = 'not_found' | 'revoked' | 'expired';
+
+export interface ApiKeyVerification {
+  key: VerifiedApiKey | null;
+  /** Motivo interno da negação (auditoria) — nunca exposto ao cliente. */
+  denialReason?: ApiKeyDenialReason;
+  /** Identidade da chave negada quando ela existe (revogada/expirada). */
+  deniedKey?: { id: string; organizationId: string };
+}
+
+/**
+ * Como verifyApiKey, mas distingue o motivo da negação para a trilha de
+ * auditoria interna. A resposta ao cliente continua única (anti-enumeração).
+ */
+export async function verifyApiKeyDetailed(rawKey: string): Promise<ApiKeyVerification> {
+  if (!rawKey.startsWith(KEY_PREFIX)) return { key: null, denialReason: 'not_found' };
   const digest = hashKey(rawKey);
   const row = await prisma.aPIKey.findUnique({ where: { keyHash: digest } });
-  if (!row || row.revokedAt) return null;
-  if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return null;
+  if (!row) return { key: null, denialReason: 'not_found' };
+  if (row.revokedAt) {
+    return {
+      key: null,
+      denialReason: 'revoked',
+      deniedKey: { id: row.id, organizationId: row.organizationId },
+    };
+  }
+  if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) {
+    return {
+      key: null,
+      denialReason: 'expired',
+      deniedKey: { id: row.id, organizationId: row.organizationId },
+    };
+  }
 
   // lastUsedAt é telemetria, não pode derrubar a autenticação — update
   // fire-and-forget com throttle simples (só grava se >5min desde a última).
@@ -129,10 +156,16 @@ export async function verifyApiKey(rawKey: string): Promise<VerifiedApiKey | nul
   }
 
   return {
-    id: row.id,
-    organizationId: row.organizationId,
-    scopes: parseScopes(row.scopes),
+    key: {
+      id: row.id,
+      organizationId: row.organizationId,
+      scopes: parseScopes(row.scopes),
+    },
   };
+}
+
+export async function verifyApiKey(rawKey: string): Promise<VerifiedApiKey | null> {
+  return (await verifyApiKeyDetailed(rawKey)).key;
 }
 
 export function apiKeyMatchesScope(key: VerifiedApiKey, scope: string): boolean {
