@@ -1771,8 +1771,8 @@ model Prompt {
   history   Json
   approved  Boolean  @default(false)
 
-  // Nulo só até a migração de contract (NOT NULL) entrar em PR próprio, após a pré-checagem humana
-  // de órfãos (DEM-20261211-010, parecer do 09 no #774). Todos os escritores já gravam o tenant.
+  // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
+  // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos.
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
@@ -1841,9 +1841,6 @@ model AgentMemory {
   updatedAt    DateTime          @updatedAt
 
   contactId      String?
-  /// DEM-20261211-010: vínculo estruturado com o lead (sem FK, como contactId) para localizar e apagar
-  /// a memória do titular (LGPD art. 18) sem varrer o JSON `messages`.
-  leadId         String?
 
   // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
   // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos. Como
@@ -1861,7 +1858,6 @@ model AgentMemory {
   @@unique([sessionId, agentType, organizationId])
   @@index([organizationId])
   @@index([organizationId, contactId])
-  @@index([organizationId, leadId])
 }
 
 enum AgentMemoryStatus {
@@ -1885,11 +1881,6 @@ model AILog {
   /// anteriores a esta coluna e chamadas de infraestrutura sem agente identificável não têm como
   /// ser atribuídos retroativamente. Mesmo conjunto de valores de `AIPendingAction.agentRole`.
   agentRole      String?
-  /// DEM-20261211-010: resultado da chamada. Linhas anteriores à coluna só existem porque a chamada
-  /// concluiu (falhas não eram registradas), então `true` é o valor real delas, não um chute.
-  success        Boolean       @default(true)
-  /// Código curto e sem PII da falha (ex.: 'timeout', 'rate_limited', 'provider_error'); nulo em sucesso.
-  errorCode      String?
   createdAt      DateTime      @default(now())
 
   @@index([organizationId, createdAt])
@@ -3307,8 +3298,6 @@ model AIPendingAction {
   outcomeNotes      String?
   outcomeMeasuredAt DateTime?
   outcomeMeasuredBy String?
-  /// Nulo só até a migração de contract (NOT NULL) entrar em PR próprio, após a pré-checagem humana
-  /// de órfãos (DEM-20261211-010). Todos os produtores (agentes, tools, scheduler) já gravam o tenant.
   organizationId    String?
   organization      Organization?          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdAt         DateTime               @default(now())
@@ -3646,6 +3635,12 @@ model CadenceSequence {
   runs CadenceRun[]
 
   @@index([organizationId, active])
+  // Índice único PARCIAL (organizationId, name) só para os nomes dos templates
+  // padrão ativos e não deletados — "CadenceSequence_org_default_name_active_unique",
+  // criado via SQL manual na migration 20261212210000_cadence_default_playbook_unique
+  // (não representável na DSL do Prisma, mesmo padrão de CadenceRun_leadId_active_unique).
+  // Fecha a corrida do seed de playbooks padrão (Agente 44); nomes repetidos de
+  // sequências criadas pelo usuário continuam permitidos.
 }
 
 /// Uma execução de `CadenceSequence` para um Lead específico — estado vivo da máquina de estados

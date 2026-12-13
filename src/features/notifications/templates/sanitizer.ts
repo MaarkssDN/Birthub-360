@@ -299,3 +299,42 @@ export function sanitizeWhatsAppTemplatePayload(
     ],
   };
 }
+
+/**
+ * Decisão final de envio outbound (desenho 67 + G4 Silas R1 + revisão LGPD Dora):
+ * - PII comum no corpo renderizado: redigir e enviar (`action: 'send'` com o corpo
+ *   já redigido — o mesmo texto deve ir para o canal e para a persistência).
+ * - Dado clínico/sensível detectado (`clinical_data`): bloquear e escalar ao
+ *   operador (`action: 'block'`); redigir não basta para esse risco.
+ * - Placeholder `{{variavel}}` residual (variável desconhecida/não resolvida):
+ *   bloquear — nunca enviar literal ao cliente (fail-closed).
+ * O retorno de bloqueio NÃO carrega o corpo, para o chamador não enviar por engano;
+ * categorias são seguras para log/auditoria (nunca valores).
+ */
+export type OutboundMessageDecision =
+  | { action: 'send'; body: string; redactedPiiCategories: PiiCategory[] }
+  | {
+      action: 'block';
+      reason: 'sensitive_data' | 'unresolved_placeholder';
+      redactedPiiCategories: PiiCategory[];
+    };
+
+const UNRESOLVED_PLACEHOLDER_REGEX = /\{\{\s*[a-zA-Z0-9_.]+\s*(?:\|[^}]*)?\}\}/;
+
+export function prepareOutboundMessage(
+  renderedBody: string,
+  options: { stripHtml?: boolean } = {},
+): OutboundMessageDecision {
+  const { sanitizedBody, redactedPiiCategories } = sanitizeOutboundMessageBody(
+    renderedBody,
+    options,
+  );
+
+  if (UNRESOLVED_PLACEHOLDER_REGEX.test(renderedBody)) {
+    return { action: 'block', reason: 'unresolved_placeholder', redactedPiiCategories };
+  }
+  if (redactedPiiCategories.includes('clinical_data')) {
+    return { action: 'block', reason: 'sensitive_data', redactedPiiCategories };
+  }
+  return { action: 'send', body: sanitizedBody, redactedPiiCategories };
+}
