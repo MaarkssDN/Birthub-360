@@ -2,10 +2,12 @@ import { BASELINE_ACCEPTANCE } from './interfaces';
 import type { BaselineDataset, BaselineRun } from './interfaces';
 import {
   abstentionCorrect,
+  breakdownByKind,
   computeDeterministicMetrics,
   evaluateAcceptance,
   snippetGrounding,
 } from './metrics';
+import type { KindBreakdown } from './metrics';
 
 /**
  * Relatório serializável de uma rodada da linha de base — o artefato que o
@@ -21,6 +23,7 @@ export interface BaselineReport {
   groundingMean: number;
   abstention: { total: number; correct: number };
   acceptance: ReturnType<typeof evaluateAcceptance>;
+  breakdown: KindBreakdown[];
   caveat: string;
 }
 
@@ -51,6 +54,7 @@ export function buildBaselineReport(
       correct: noAnswer.filter((r) => abstentionCorrect(r)).length,
     },
     acceptance: evaluateAcceptance(metrics, BASELINE_ACCEPTANCE),
+    breakdown: breakdownByKind(dataset, run),
     caveat:
       'Corpus sintético pequeno mede regressão e encanamento, não qualidade de produção; comparar só mesma versão de dataset declarando o método.',
   };
@@ -146,6 +150,17 @@ export function validateBaselineReport(value: unknown): ReportValidation {
   }
   if (typeof report.groundingMean !== 'number' || report.groundingMean < 0 || report.groundingMean > 1) {
     errors.push('groundingMean fora de [0,1]');
+  }
+  if (report.breakdown !== undefined) {
+    if (!Array.isArray(report.breakdown)) {
+      errors.push('breakdown não é lista');
+    } else {
+      for (const entry of report.breakdown) {
+        if (entry.hitAt4 < 0 || entry.hitAt4 > 1 || entry.groundingMean < 0 || entry.groundingMean > 1) {
+          errors.push(`breakdown ${entry.kind} fora de [0,1]`);
+        }
+      }
+    }
   }
   if (errors.length === 0 && report.acceptance) {
     const recomputed = evaluateAcceptance(metrics, BASELINE_ACCEPTANCE);

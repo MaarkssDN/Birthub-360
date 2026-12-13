@@ -227,3 +227,19 @@ describe('rag-baseline quebra por tipo de pergunta', () => {
     }
   });
 });
+
+describe('rag-baseline relatório com quebra por tipo', () => {
+  it('relatório carrega breakdown e validação o confere', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const report = buildBaselineReport(dataset, run);
+    expect(report.breakdown.length).toBeGreaterThan(2);
+    expect(validateBaselineReport(report).valid).toBe(true);
+    const forged = {
+      ...report,
+      breakdown: report.breakdown.map((b) => ({ ...b, hitAt4: 2 })),
+    };
+    expect(validateBaselineReport(forged).valid).toBe(false);
+  });
+});
