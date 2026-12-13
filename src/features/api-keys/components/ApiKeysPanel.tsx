@@ -1,5 +1,5 @@
 import { AlertTriangle, Copy, Download, KeyRound, Loader2, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import {
   Card,
@@ -198,6 +198,17 @@ export function ApiKeysPanel() {
   const [keySearch, setKeySearch] = useState('');
   const [keyStateFilter, setKeyStateFilter] = useState<KeyStateFilter>('all');
   const [keySort, setKeySort] = useState<KeySort>('server');
+  // Feedback de "Copiar ID": só o id (nunca segredo/hash), temporário.
+  const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
+  const [copyIdError, setCopyIdError] = useState<string | null>(null);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    },
+    [],
+  );
 
   // Auditoria carrega à parte: falha nela não derruba a gestão de chaves.
   const loadAudit = useCallback(async (offset: number, filters: ApiKeyAuditFilters = {}) => {
@@ -288,6 +299,22 @@ export function ApiKeysPanel() {
       toast.error(err instanceof Error ? err.message : 'Não foi possível revogar a chave.');
     } finally {
       setRevokingId(null);
+    }
+  };
+
+  const copyKeyId = async (key: ApiKeyListItem) => {
+    setCopyIdError(null);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard indisponível');
+      await navigator.clipboard.writeText(key.id);
+      setCopiedKeyId(key.id);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopiedKeyId(null), 2500);
+    } catch {
+      // Sem sucesso simulado: clipboard indisponível/negado vira erro visível.
+      setCopiedKeyId(null);
+      setCopyIdError(key.id);
+      toast.error('Não foi possível copiar o ID. Copie manualmente.');
     }
   };
 
@@ -592,6 +619,28 @@ export function ApiKeysPanel() {
                       · Último uso {formatDate(key.lastUsedAt)}
                       {key.revokedAt ? ` · Revogada em ${formatDate(key.revokedAt)}` : ''}
                     </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-mono text-ink-2" title={key.id}>
+                        ID {key.id.slice(0, 8)}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Copiar ID da chave ${key.name}`}
+                        onClick={() => void copyKeyId(key)}
+                      >
+                        <Copy className="w-3.5 h-3.5" /> Copiar ID
+                      </Button>
+                      <span aria-live="polite" className="text-xs text-ink-2">
+                        {copiedKeyId === key.id ? 'ID copiado' : ''}
+                      </span>
+                      {copyIdError === key.id && (
+                        <span role="alert" className="text-xs text-ink-2">
+                          Não foi possível copiar o ID.
+                        </span>
+                      )}
+                    </div>
                   </div>
                   {!key.revokedAt &&
                     (confirmRevokeId === key.id ? (

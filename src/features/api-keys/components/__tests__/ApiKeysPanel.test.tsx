@@ -499,4 +499,28 @@ describe('ApiKeysPanel', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('copiar ID da chave: copia o id exato e mostra feedback; falha mostra erro sem sucesso', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    try {
+      render(<ApiKeysPanel />);
+      const button = await screen.findByRole('button', {
+        name: 'Copiar ID da chave chave antiga',
+      });
+      expect(screen.getByText('ID k-legacy')).toBeTruthy();
+
+      fireEvent.click(button);
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith('k-legacy'));
+      expect(await screen.findByText('ID copiado')).toBeTruthy();
+      expect(screen.queryByText('Não foi possível copiar o ID.')).toBeNull();
+
+      writeText.mockRejectedValueOnce(new Error('negado'));
+      fireEvent.click(button);
+      expect(await screen.findByText('Não foi possível copiar o ID.')).toBeTruthy();
+      expect(screen.queryByText('ID copiado')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
