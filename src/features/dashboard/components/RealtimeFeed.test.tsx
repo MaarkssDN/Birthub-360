@@ -53,6 +53,16 @@ describe('RealtimeFeed', () => {
     expect(screen.getByText('Evento')).toBeTruthy();
   });
 
+  it('dois eventos aparecem juntos no feed', async () => {
+    readSseStream.mockImplementation(async (_res: unknown, onEvent: (e: unknown) => void) => {
+      onEvent({ event: 'crm_event', data: JSON.stringify({ type: 'DEAL_WON' }) });
+      onEvent({ event: 'crm_event', data: JSON.stringify({ type: 'DEAL_LOST' }) });
+    });
+    render(<RealtimeFeed />);
+    expect(await screen.findByText('Negócio ganho!')).toBeTruthy();
+    expect(screen.getByText('Negócio perdido/desqualificado.')).toBeTruthy();
+  });
+
   it('falha de conexão mostra offline com retry', async () => {
     readSseStream.mockImplementation(() => Promise.reject(new Error('down')));
     render(<RealtimeFeed />);
