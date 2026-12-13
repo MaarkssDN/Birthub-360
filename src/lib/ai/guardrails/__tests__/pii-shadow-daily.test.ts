@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runShadowDay, runShadowWeek } from '../pii-shadow-daily.js';
+import { meetsShadowCriteria, runShadowDay, runShadowWeek } from '../pii-shadow-daily.js';
 
 describe('shadow diário sintético do piloto', () => {
   it('um dia satisfaz os critérios aprovados e só devolve taxas', () => {
@@ -38,5 +38,19 @@ describe('shadow diário sintético do piloto', () => {
     expect(week.criteria).toEqual({ approved: true, failures: [] });
     // Sem CI verde declarado, o critério não aprova.
     expect(runShadowWeek(20261214, false).criteria.approved).toBe(false);
+  });
+
+  it('critério único aprova nos limiares exatos e reprova acima', () => {
+    const day = runShadowDay(20261214);
+    const atLimit = {
+      ...day,
+      tier1Recall: 0.99,
+      evaluationLeakage: 0.01,
+      falsePositiveRate: 0.02,
+      latencyMsP95: 100,
+    };
+    expect(meetsShadowCriteria(atLimit)).toBe(true);
+    expect(meetsShadowCriteria({ ...atLimit, latencyMsP95: 101 })).toBe(false);
+    expect(meetsShadowCriteria({ ...atLimit, tier1Recall: 0.989 })).toBe(false);
   });
 });
