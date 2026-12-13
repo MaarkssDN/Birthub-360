@@ -8,7 +8,11 @@ import { type NextFunction, type Request, type Response, Router } from 'express'
 import { z } from 'zod';
 import { AuditService } from '../../lib/audit/audit.service.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
-import { API_KEY_SCOPES, InvalidApiKeyScopeError } from './apiKey.scopes.js';
+import {
+  API_KEY_SCOPES,
+  InvalidApiKeyScopeError,
+  summarizeLegacyApiKeys,
+} from './apiKey.scopes.js';
 import { createApiKey, listApiKeys, revokeApiKey } from './apiKey.service.js';
 
 const router = Router();
@@ -29,7 +33,9 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const user = (req as AuthRequest).user;
     const keys = await listApiKeys(user.organizationId);
-    res.json({ success: true, keys });
+    // Resumo só da org da sessão (listApiKeys já escopa por organizationId):
+    // ADMIN vê quantas chaves legadas inertes precisa revogar/recriar.
+    res.json({ success: true, keys, legacySummary: summarizeLegacyApiKeys(keys) });
   } catch (error) {
     next(error);
   }

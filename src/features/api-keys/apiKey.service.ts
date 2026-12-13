@@ -8,7 +8,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { requestContext } from '../../lib/async-context.js';
 import { prisma } from '../../lib/prisma.js';
-import { apiKeyScopesGrant, validateApiKeyScopes } from './apiKey.scopes.js';
+import {
+  type ApiKeyLegacyReason,
+  apiKeyScopesGrant,
+  classifyApiKeyScopes,
+  validateApiKeyScopes,
+} from './apiKey.scopes.js';
 
 const KEY_PREFIX = 'bhk_';
 const KEY_BYTES = 32;
@@ -17,10 +22,37 @@ export interface ApiKeyPublic {
   id: string;
   name: string;
   scopes: string[];
+  /** Chave legada inerte: nenhum escopo gravado concede acesso (spec L1.3). */
+  legacyInert: boolean;
+  legacyReason: ApiKeyLegacyReason | null;
+  /** Escopos gravados fora do catálogo concedível (não concedem nada). */
+  invalidScopes: string[];
   createdAt: Date;
   expiresAt: Date | null;
   lastUsedAt: Date | null;
   revokedAt: Date | null;
+}
+
+function toPublic(row: {
+  id: string;
+  name: string;
+  scopes: unknown;
+  createdAt: Date;
+  expiresAt: Date | null;
+  lastUsedAt: Date | null;
+  revokedAt: Date | null;
+}): ApiKeyPublic {
+  const scopes = parseScopes(row.scopes);
+  return {
+    id: row.id,
+    name: row.name,
+    scopes,
+    ...classifyApiKeyScopes(scopes),
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+    lastUsedAt: row.lastUsedAt,
+    revokedAt: row.revokedAt,
+  };
 }
 
 // ONDA-029-T02: CodeQL js/insufficient-password-hash é falso positivo aqui — a chave
@@ -62,18 +94,7 @@ export async function createApiKey(input: {
       expiresAt,
     },
   });
-  return {
-    rawKey,
-    key: {
-      id: row.id,
-      name: row.name,
-      scopes: parseScopes(row.scopes),
-      createdAt: row.createdAt,
-      expiresAt: row.expiresAt,
-      lastUsedAt: row.lastUsedAt,
-      revokedAt: row.revokedAt,
-    },
-  };
+  return { rawKey, key: toPublic(row) };
 }
 
 export async function listApiKeys(organizationId: string): Promise<ApiKeyPublic[]> {
@@ -81,15 +102,7 @@ export async function listApiKeys(organizationId: string): Promise<ApiKeyPublic[
     where: { organizationId },
     orderBy: { createdAt: 'desc' },
   });
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    scopes: parseScopes(row.scopes),
-    createdAt: row.createdAt,
-    expiresAt: row.expiresAt,
-    lastUsedAt: row.lastUsedAt,
-    revokedAt: row.revokedAt,
-  }));
+  return rows.map(toPublic);
 }
 
 export async function revokeApiKey(organizationId: string, id: string): Promise<boolean> {

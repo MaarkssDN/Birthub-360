@@ -1667,6 +1667,12 @@ paths:
     get:
       tags: [API Keys]
       summary: Lista as API keys do tenant (somente metadados, nunca o segredo)
+      description: >-
+        Cada chave traz `legacyInert`/`legacyReason`/`invalidScopes`: chave
+        legada sem escopo concedível (vazia, curinga ou só
+        desconhecido/reservado) está inerte e deve ser revogada e recriada
+        com escopos explícitos. `legacySummary` resume total e inertes da
+        organização. Requer role ADMIN.
       responses:
         '200':
           description: OK
@@ -1681,6 +1687,29 @@ paths:
                     type: array
                     items:
                       type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        scopes:
+                          type: array
+                          items: { type: string }
+                        legacyInert: { type: boolean }
+                        legacyReason:
+                          type: string
+                          nullable: true
+                          enum: [empty, wildcard, no_grantable_scope, null]
+                        invalidScopes:
+                          type: array
+                          items: { type: string }
+                        createdAt: { type: string, format: date-time }
+                        expiresAt: { type: string, format: date-time, nullable: true }
+                        lastUsedAt: { type: string, format: date-time, nullable: true }
+                        revokedAt: { type: string, format: date-time, nullable: true }
+                  legacySummary:
+                    type: object
+                    properties:
+                      total: { type: integer }
+                      legacyInert: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:

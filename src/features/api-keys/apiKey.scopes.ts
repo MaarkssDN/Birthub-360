@@ -56,3 +56,46 @@ export function apiKeyScopesGrant(scopes: string[], requiredScope: string): bool
   if (!isGrantableApiKeyScope(requiredScope)) return false;
   return scopes.includes(requiredScope);
 }
+
+export type ApiKeyLegacyReason = 'empty' | 'wildcard' | 'no_grantable_scope';
+
+export interface ApiKeyLegacyClassification {
+  /** Chave legada inerte: nenhum escopo gravado concede acesso (A3). */
+  legacyInert: boolean;
+  legacyReason: ApiKeyLegacyReason | null;
+  /** Escopos gravados fora do catálogo concedível (curinga/desconhecido/reservado). */
+  invalidScopes: string[];
+}
+
+/**
+ * Classifica os escopos gravados de uma chave existente para o relatório ao
+ * ADMIN (spec L1.3). Semântica da mista (válido + inválido): NÃO é inerte —
+ * o escopo válido continua concedendo (fail-closed é por escopo, A3) e o
+ * inválido simplesmente não concede nada; ele é listado em `invalidScopes`
+ * para o ADMIN revogar/recriar se quiser limpar. Inerte é só quem não tem
+ * nenhum escopo concedível: lista vazia, só curinga ou só
+ * desconhecidos/reservados.
+ */
+export function classifyApiKeyScopes(scopes: string[]): ApiKeyLegacyClassification {
+  const invalidScopes = [...new Set(scopes.filter((s) => !isGrantableApiKeyScope(s)))];
+  const hasGrantable = scopes.some((s) => isGrantableApiKeyScope(s));
+  if (hasGrantable) return { legacyInert: false, legacyReason: null, invalidScopes };
+  const legacyReason: ApiKeyLegacyReason =
+    scopes.length === 0 ? 'empty' : scopes.includes('*') ? 'wildcard' : 'no_grantable_scope';
+  return { legacyInert: true, legacyReason, invalidScopes };
+}
+
+export interface ApiKeyLegacySummary {
+  total: number;
+  legacyInert: number;
+}
+
+/** Resumo das chaves de UMA organização (a lista já vem escopada por org). */
+export function summarizeLegacyApiKeys(
+  keys: ReadonlyArray<{ scopes: string[] }>,
+): ApiKeyLegacySummary {
+  return {
+    total: keys.length,
+    legacyInert: keys.filter((k) => classifyApiKeyScopes(k.scopes).legacyInert).length,
+  };
+}
