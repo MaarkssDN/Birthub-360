@@ -536,3 +536,14 @@ describe('rag-baseline aceite malformado', () => {
     expect(validateBaselineReport({ ...report, acceptance: { passed: true } }).valid).toBe(false);
   });
 });
+
+describe('rag-baseline abstenção obrigatória', () => {
+  it('relatório sem abstenção é inválido', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const report = buildBaselineReport(dataset, run);
+    const { abstention: _drop, ...rest } = report;
+    expect(validateBaselineReport(rest).valid).toBe(false);
+  });
+});

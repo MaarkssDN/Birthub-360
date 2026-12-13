@@ -231,7 +231,7 @@ export function validateBaselineReport(value: unknown): ReportValidation {
     errors.push('distractorContamination fora de [0,1]');
   }
   if (
-    report.abstention !== undefined &&
+    report.abstention === undefined ||
     (!Number.isInteger(report.abstention.total) ||
       !Number.isInteger(report.abstention.correct) ||
       report.abstention.total < 0 ||
