@@ -357,3 +357,20 @@ describe('rag-baseline validação NaN', () => {
     expect(validateBaselineReport({ ...report, abstention: { total: 1, correct: 2 } }).valid).toBe(false);
   });
 });
+
+describe('rag-baseline comparação por tipo', () => {
+  it('tipo que piora veta melhor mesmo com média subindo', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const base = buildBaselineReport(dataset, run);
+    const worse = {
+      ...base,
+      metrics: { ...base.metrics, contextPrecision: base.metrics.contextPrecision + 0.1 },
+      breakdown: base.breakdown.map((b, i) => (i === 0 ? { ...b, hitAt4: b.hitAt4 - 0.5 } : b)),
+    };
+    const cmp = compareReports(base, worse);
+    expect(cmp.regressions.some((r) => r.startsWith('breakdown.'))).toBe(true);
+    expect(cmp.candidateBetter).toBe(false);
+  });
+});

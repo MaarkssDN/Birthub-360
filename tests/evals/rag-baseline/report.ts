@@ -129,6 +129,17 @@ export function compareReports(
     if (contaminationDelta > 0) regressions.push('distractorContamination');
     if (contaminationDelta < 0) improvements.push('distractorContamination');
   }
+  // Quebra por tipo: tipo que piora veta 'melhor' mesmo com média subindo.
+  if (baseline.breakdown && candidate.breakdown) {
+    for (const baseEntry of baseline.breakdown) {
+      const candEntry = candidate.breakdown.find((b) => b.kind === baseEntry.kind);
+      if (!candEntry) continue;
+      const hitDelta = candEntry.hitAt4 - baseEntry.hitAt4;
+      deltas[`breakdown.${baseEntry.kind}.hitAt4`] = hitDelta;
+      if (hitDelta < 0) regressions.push(`breakdown.${baseEntry.kind}.hitAt4`);
+      if (hitDelta > 0) improvements.push(`breakdown.${baseEntry.kind}.hitAt4`);
+    }
+  }
   const groundingDelta = candidate.groundingMean - baseline.groundingMean;
   deltas.groundingMean = groundingDelta;
   if (groundingDelta < 0) regressions.push('groundingMean');
