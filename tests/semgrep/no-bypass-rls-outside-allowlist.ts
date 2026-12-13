@@ -51,4 +51,36 @@ requestContext.run({ bypassRls: true }, async () => {
   return rows;
 });
 
+// A forma permitida não pode liberar o bloco em volta dela.
+declare const ctx: typeof requestContext;
+// ruleid: birthub.no-bypass-rls-outside-allowlist
+requestContext.run({ bypassRls: true }, async () => {
+  await prisma.lead.deleteMany();
+  await requestContext.run({ bypassRls: true }, () => prisma.organization.findMany({ select: { id: true } }));
+});
+// ruleid: birthub.no-bypass-rls-outside-allowlist
+requestContext.run({ bypassRls: true }, async () => {
+  await prisma.lead.deleteMany();
+  // requestContext.run({ bypassRls: true }, () => prisma.organization.findMany({ select: { id: true } }))
+});
+// ruleid: birthub.no-bypass-rls-outside-allowlist
+requestContext.run({ bypassRls: true }, async () => {
+  await prisma.lead.deleteMany();
+  const s = 'requestContext.run({ bypassRls: true }, () => prisma.organization.findMany({ select: { id: true } }))';
+});
+// ruleid: birthub.no-bypass-rls-outside-allowlist
+ctx.run({ bypassRls: true }, async () => {
+  await prisma.lead.deleteMany();
+  await requestContext.run({ bypassRls: true }, () => prisma.organization.findMany({ select: { id: true } }));
+});
+// ruleid: birthub.no-bypass-rls-outside-allowlist
+requestContext.run({ bypassRls: true }, async () => {
+  const rows = await prisma.organization.findMany({ select: { id: true, name: true } });
+  return rows;
+});
+// ruleid: birthub.no-bypass-rls-outside-allowlist
+requestContext.run({ bypassRls: true }, () =>
+  prisma.organization.findMany({ where: { name: 'x' }, select: { id: true } }),
+);
+
 export { doc };

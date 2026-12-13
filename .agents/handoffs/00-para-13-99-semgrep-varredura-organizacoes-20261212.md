@@ -20,7 +20,8 @@ Run 49015990065 da main: 1 finding bloqueante no worker acima.
 
 ## Alteração necessária
 Revisar a exceção nomeada. O plano previa helper governado ou supressão pontual; optou-se por
-`pattern-not` restrito para não exigir SHA novo dos PRs já aprovados.
+exceção estrutural na regra (`pattern-not` mais condição ancorada sobre o argumento do `findMany`), para não
+exigir SHA novo dos PRs já aprovados. A versão com `pattern-not-regex` (9768c928) foi reprovada pelo 09.
 
 ## Teste esperado
 Passo "Testes das regras próprias" verde no CI do PR.
