@@ -27,7 +27,7 @@ describe('SetupWizard (Agente 37 Suri)', () => {
 
   it('mostra indicador de passo 1 de 2', () => {
     render(<SetupWizard />);
-    expect(screen.getByText(/Passo 1 de 2 · Falta só 1 passo · Vamos começar/)).toBeInTheDocument();
+    expect(screen.getByText(/Passo 1 de 2 · Falta só 1 passo · Que bom ver você · Vamos começar/)).toBeInTheDocument();
   });
 
   it('card selecionável expõe aria-pressed e alterna ao clicar', () => {
@@ -81,7 +81,7 @@ describe('SetupWizard (Agente 37 Suri)', () => {
     render(<SetupWizard />);
     fireEvent.click(screen.getByRole('button', { name: 'Prospecção LDR' }));
     fireEvent.click(screen.getByRole('button', { name: /Continuar/ }));
-    expect(screen.getByText(/Passo 2 de 2 · Último passo · Reta final/)).toBeInTheDocument();
+    expect(screen.getByText(/Passo 2 de 2 · Último passo · Reta final · Parabéns, você chegou ao fim · Obrigado por acompanhar · Bom trabalho · Você conseguiu · Pronto para explorar · Tudo pronto por aqui · Boa jornada · Muito sucesso · Boa conquista · Seguimos juntos · Conte conosco · Até logo · Volte sempre/)).toBeInTheDocument();
     expect(screen.getByText('Módulos selecionados')).toBeInTheDocument();
     expect(screen.getByText('CRM Comercial')).toBeInTheDocument();
     expect(screen.getByText('Prospecção LDR')).toBeInTheDocument();

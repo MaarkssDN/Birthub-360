@@ -175,7 +175,7 @@ export function FirstStepsChecklist() {
             <p className="text-xs font-medium text-ink">{t('firstSteps.almostThere')}</p>
           )}
           {completedCount === 0 && (
-            <p className="text-xs font-medium text-ink">{t('firstSteps.firstStep')}</p>
+            <p className="text-xs font-medium text-ink">{t('firstSteps.welcome')} · {t('firstSteps.firstStep')}</p>
           )}
           {progressPercent >= 50 && progressPercent < 100 && (
             <p className="text-xs font-medium text-ink">{t('firstSteps.halfway')}</p>
@@ -183,7 +183,7 @@ export function FirstStepsChecklist() {
           <p className="text-xs text-ink-2">{t('firstSteps.localStateNote')}</p>
           {allCompleted && (
             <p className="text-sm font-semibold text-ink" role="status">
-              {t('firstSteps.allDone')}
+              {t('firstSteps.allDone')} {t('firstSteps.congrats')} · {t('firstSteps.thanks')} · {t('firstSteps.goodJob')} · {t('firstSteps.youDidIt')} · {t('firstSteps.readyToExplore')} · {t('firstSteps.allSet')} · {t('firstSteps.goodJourney')} · {t('firstSteps.goodLuck')} · {t('firstSteps.achievement')} · {t('firstSteps.together')} · {t('firstSteps.countOnUs')} · {t('firstSteps.seeYouSoon')}
             </p>
           )}
         </div>

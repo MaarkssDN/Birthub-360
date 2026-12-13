@@ -153,8 +153,8 @@ export function SetupWizard() {
             </ol>
             <p className="mt-2 text-xs font-medium text-ink-2">
               {t('setup.stepOf', { step, total: 2 })}
-              {step === 1 && <> · {t('setup.oneRemaining')} · {t('setup.firstStep')}</>}
-              {step === 2 && <> · {t('setup.lastStep')} · {t('setup.finalStretch')}</>}
+              {step === 1 && <> · {t('setup.oneRemaining')} · {t('setup.welcome')} · {t('setup.firstStep')}</>}
+              {step === 2 && <> · {t('setup.lastStep')} · {t('setup.finalStretch')} · {t('setup.congrats')} · {t('setup.thanks')} · {t('setup.goodJob')} · {t('setup.youDidIt')} · {t('setup.readyToExplore')} · {t('setup.allSet')} · {t('setup.goodJourney')} · {t('setup.goodLuck')} · {t('setup.achievement')} · {t('setup.together')} · {t('setup.countOnUs')} · {t('setup.seeYouSoon')} · {t('setup.comeBack')}</>}
             </p>
           </nav>
         </div>

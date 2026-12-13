@@ -92,7 +92,7 @@ describe('FirstStepsChecklist', () => {
     expect(screen.getByText('0 de 5 concluídos (0%)')).toBeInTheDocument();
 
     expect(screen.getAllByText('Próximo passo')).toHaveLength(1);
-    expect(screen.getByText('Comece pelo próximo passo abaixo')).toBeInTheDocument();
+    expect(screen.getByText(/Que bom ver você · Comece pelo próximo passo abaixo/)).toBeInTheDocument();
     expect(screen.getByText('Faltam 5 passo(s)')).toBeInTheDocument();
     const completeButtons = screen.getAllByRole('button', { name: 'Marcar como concluído' });
     expect(completeButtons).toHaveLength(5);
@@ -126,7 +126,7 @@ describe('FirstStepsChecklist', () => {
     expect(screen.getByText('Falta só 1 passo')).toBeInTheDocument();
     fireEvent.click(remainingButtons[4]);
     expect(screen.getByText('5 de 5 concluídos (100%)')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(/Tudo pronto/);
+    expect(screen.getByRole('status')).toHaveTextContent(/Tudo pronto.*Parabéns, você chegou ao fim · Obrigado por acompanhar · Bom trabalho · Você conseguiu · Pronto para explorar · Tudo pronto por aqui · Boa jornada · Muito sucesso · Boa conquista · Seguimos juntos · Conte conosco · Até logo/);
 
     const openButtons = screen.getAllByRole('button', { name: /Abrir/i });
     fireEvent.click(openButtons[0]);

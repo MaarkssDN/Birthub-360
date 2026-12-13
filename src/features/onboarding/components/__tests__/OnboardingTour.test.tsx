@@ -49,7 +49,7 @@ describe('OnboardingTour (Agente 37 Suri)', () => {
     // A11y: diálogo rotulado, passo anunciado e posição no tour.
     expect(screen.getByRole('dialog', { name: 'Tour de boas-vindas' })).toBeInTheDocument();
     expect(screen.getByText('Passo 1 de 4')).toBeInTheDocument();
-    expect(screen.getByText('Vamos começar')).toBeInTheDocument();
+    expect(screen.getByText(/Que bom ver você · Vamos começar/)).toBeInTheDocument();
     expect(screen.getByText('Faltam 3 passo(s)')).toBeInTheDocument();
   });
 
@@ -101,7 +101,7 @@ describe('OnboardingTour (Agente 37 Suri)', () => {
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(screen.getByText('Passo 4 de 4')).toBeInTheDocument();
-    expect(screen.getByText('Parabéns, você chegou ao fim')).toBeInTheDocument();
+    expect(screen.getByText(/Parabéns, você chegou ao fim · Obrigado por acompanhar · Bom trabalho · Você conseguiu · Pronto para explorar · Tudo pronto por aqui · Boa jornada · Muito sucesso · Boa conquista · Seguimos juntos · Conte conosco · Até logo · Volte sempre/)).toBeInTheDocument();
     expect(screen.getByText('Último passo')).toBeInTheDocument();
   });
 

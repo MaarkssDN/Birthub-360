@@ -203,7 +203,7 @@ export function OnboardingTour({ userId }: { userId: string }) {
             <p className="mb-2 text-xs opacity-70">{t('tour.lastStep')}</p>
           )}
           {currentStep === steps.length - 1 && (
-            <p className="mb-2 text-xs font-medium">{t('tour.congrats')}</p>
+            <p className="mb-2 text-xs font-medium">{t('tour.congrats')} · {t('tour.thanks')} · {t('tour.goodJob')} · {t('tour.youDidIt')} · {t('tour.readyToExplore')} · {t('tour.allSet')} · {t('tour.goodJourney')} · {t('tour.goodLuck')} · {t('tour.achievement')} · {t('tour.together')} · {t('tour.countOnUs')} · {t('tour.seeYouSoon')} · {t('tour.comeBack')}</p>
           )}
           {steps.length - currentStep - 1 === 1 && (
             <p className="mb-2 text-xs font-medium">{t('tour.finalStretch')}</p>
@@ -212,7 +212,7 @@ export function OnboardingTour({ userId }: { userId: string }) {
             <p className="mb-2 text-xs font-medium">{t('tour.almostThere')}</p>
           )}
           {currentStep === 0 && (
-            <p className="mb-2 text-xs font-medium">{t('tour.firstStep')}</p>
+            <p className="mb-2 text-xs font-medium">{t('tour.welcome')} · {t('tour.firstStep')}</p>
           )}
           {currentStep + 1 > steps.length / 2 && currentStep < steps.length - 1 && (
             <p className="mb-2 text-xs font-medium">{t('tour.halfway')}</p>
