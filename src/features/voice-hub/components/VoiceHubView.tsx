@@ -22,20 +22,16 @@ import {
   type ThreeCXConnectionSummary,
   type VoiceCadenceRunSummary,
   type VoiceHubConnectionSummary,
+  type VoiceModuleAvailability,
   voiceHubApi,
 } from '../api/voiceHub.api.js';
 import { logger } from '../../../lib/logger.js';
 
-// R-09 (Agente 65 — Lena): o Voice Hub está declarado indisponível — o banner
-// abaixo afirma o 503 MODULE_NOT_READY do gate intencional
-// (src/bootstrap/legacyModuleGate.ts; reabertura com o Agente 12, handoff
-// 17→12). Enquanto durar o bloqueio, a única ação desta tela que disca — o
-// Discador SDR Direto — fica desabilitada: sem isso o usuário clicaria, a API
-// responderia 503 e ele receberia um erro em vez de ver a ação indisponível.
-// Quando o gate reabrir, trocar esta constante por uma checagem real de
-// disponibilidade (ou removê-la). As demais ações seguem habilitadas — ver
-// R09-CORRECAO.md (leitura e opt-out não dependem do gate de voz).
-const VOICE_MODULE_NOT_READY = true;
+// Fatia A (Lena 65): disponibilidade derivada da resposta real do backend
+// (voiceHubApi.getVoiceModuleAvailability sonda /api/voice-hub/*), nunca de
+// constante de build. Discador só habilita com estado 'ready' confirmado;
+// 'not-ready' (503 MODULE_NOT_READY) e 'unknown' mantêm a ação desabilitada
+// com o motivo medido — simulado/presumido nunca é apresentado como real.
 
 export function VoiceHubView() {
   const [connections, setConnections] = useState<VoiceHubConnectionSummary[]>([]);
@@ -46,6 +42,12 @@ export function VoiceHubView() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [failedSources, setFailedSources] = useState<string[]>([]);
+  const [availability, setAvailability] = useState<VoiceModuleAvailability>({
+    state: 'unknown',
+    reason: 'Confirmando a disponibilidade do Voice Hub…',
+  });
+  const voiceUnavailable = availability.state !== 'ready';
 
   // Quick dialer state
   const [leadIdToCall, setLeadIdToCall] = useState('');
@@ -61,13 +63,22 @@ export function VoiceHubView() {
   const loadData = useCallback(async () => {
     // allSettled: uma fonte fora do ar não pode derrubar as demais nem ser
     // apresentada como "sem dados" — falhas viram banner de erro com retry.
-    const [conns, threeCx, coldCall, supps, cadences] = await Promise.allSettled([
+    const [conns, threeCx, coldCall, supps, cadences, avail] = await Promise.allSettled([
       voiceHubApi.getConnections(),
       voiceHubApi.get3CXConnections(),
       voiceHubApi.getColdCallStatus(),
       voiceHubApi.getSuppressions(),
       voiceHubApi.getActiveVoiceCadences(),
+      voiceHubApi.getVoiceModuleAvailability(),
     ]);
+    if (avail.status === 'fulfilled') {
+      setAvailability(avail.value);
+    } else {
+      setAvailability({
+        state: 'unknown',
+        reason: 'Não foi possível confirmar a disponibilidade do Voice Hub.',
+      });
+    }
 
     const failures: string[] = [];
     const apply = <T,>(result: PromiseSettledResult<T>, set: (v: T) => void, label: string) => {
@@ -85,6 +96,7 @@ export function VoiceHubView() {
     apply(supps, setSuppressions, 'lista de supressão');
     apply(cadences, setVoiceCadences, 'cadências de voz');
 
+    setFailedSources(failures);
     setLoadError(
       failures.length > 0
         ? `Não foi possível carregar: ${failures.join(', ')}. Os demais dados seguem atualizados.`
@@ -106,7 +118,8 @@ export function VoiceHubView() {
 
   const handleDial = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!leadIdToCall.trim()) return;
+    // Enter no formulário não pode furar o bloqueio de disponibilidade.
+    if (voiceUnavailable || !leadIdToCall.trim()) return;
 
     setDialing(true);
     SoundFX.play('click');
@@ -131,7 +144,7 @@ export function VoiceHubView() {
 
   const handleAddSuppression = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!suppressPhone.trim()) return;
+    if (!suppressPhone.trim() || savingSuppression) return;
 
     setSavingSuppression(true);
     try {
@@ -155,14 +168,20 @@ export function VoiceHubView() {
   const hasThreeCxConnection = threeCxConns.length > 0;
 
   const totalAttempted =
-    coldCallStatus?.recentRuns.reduce((acc, r) => acc + (r.totalAttempted || 0), 0) ?? 0;
+    coldCallStatus?.recentRuns?.reduce((acc, r) => acc + (r.totalAttempted || 0), 0) ?? 0;
   const totalAnswered =
-    coldCallStatus?.recentRuns.reduce((acc, r) => acc + (r.totalAnswered || 0), 0) ?? 0;
+    coldCallStatus?.recentRuns?.reduce((acc, r) => acc + (r.totalAnswered || 0), 0) ?? 0;
   const totalScheduled =
-    coldCallStatus?.recentRuns.reduce((acc, r) => acc + (r.totalScheduled || 0), 0) ?? 0;
+    coldCallStatus?.recentRuns?.reduce((acc, r) => acc + (r.totalScheduled || 0), 0) ?? 0;
+  // Sem status carregado, métrica é "sem dados" (—), nunca zero presumido.
+  const hasColdCallData = coldCallStatus !== null;
+  const metric = (value: number) => (hasColdCallData ? value : '—');
 
   return (
-    <div className="flex-1 overflow-y-auto bg-slate-950 text-slate-100 p-6 md:p-8 space-y-6">
+    <div
+      className="flex-1 overflow-y-auto bg-slate-950 text-slate-100 p-6 md:p-8 space-y-6"
+      aria-busy={loading || refreshing}
+    >
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
@@ -177,9 +196,11 @@ export function VoiceHubView() {
                   {/* Estado verificável (Agente 31, jornada P01): o backend de voz
                       responde 503 MODULE_NOT_READY intencional (legacyModuleGate) —
                       o selo anterior ("Capacidade 5") sugeria disponibilidade. */}
-                  <Badge variant="outline" className="border-amber-400/50 text-amber-300 text-xs">
-                    Indisponível — 503
-                  </Badge>
+                  {voiceUnavailable && (
+                    <Badge variant="outline" className="border-amber-400/50 text-amber-300 text-xs">
+                      {availability.state === 'not-ready' ? 'Indisponível — 503' : 'Disponibilidade não confirmada'}
+                    </Badge>
+                  )}
                 </h1>
                 <p className="text-sm text-slate-400">
                   Operação e orquestração de chamadas ativas com SDR de Voz, Discador 3CX e
@@ -195,6 +216,7 @@ export function VoiceHubView() {
               size="sm"
               onClick={handleRefresh}
               disabled={refreshing}
+              aria-label={refreshing ? 'Atualizando dados do Voice Hub' : 'Atualizar dados do Voice Hub'}
               className="border-slate-700 hover:bg-slate-800 text-slate-200"
             >
               <RefreshCw
@@ -206,25 +228,35 @@ export function VoiceHubView() {
           </div>
         </div>
 
-        {/* BLOQUEADO — estado verificável (Agente 31, jornada P01): o backend
-            /api/voice-hub/*, /api/outbound/* e /api/dialer-3cx/* respondem 503
-            MODULE_NOT_READY intencional (src/bootstrap/legacyModuleGate.ts) até
-            o Agente 12 reabrir o gate (handoff 17→12). As ações abaixo chamam
-            essa API e falham — nada aqui disca de verdade. A landing anuncia
-            "Em Produção" (divergência D-07, não resolvida aqui). */}
+        {/* Disponibilidade medida (Lena 65, Fatia A): banner só quando o backend
+            não confirma ready — 503 MODULE_NOT_READY ou estado desconhecido. */}
+        {voiceUnavailable && (
         <div
           role="alert"
           className="flex items-start gap-3 p-4 rounded-lg border border-amber-400/50 bg-amber-950/50 text-amber-200 text-sm animate-fade-in motion-reduce:animate-none"
         >
           <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
           <p>
-            <strong>Voice Hub indisponível.</strong> O backend de telefonia responde{' '}
-            <span className="font-mono text-xs">503 MODULE_NOT_READY</span> (gate intencional:
-            integração segura por organização ainda não concluída). Discagem, gravação e transcrição
-            estão bloqueadas até a reabertura do gate. O discador abaixo está desabilitado enquanto
-            durar o bloqueio.
+            <strong>Voice Hub indisponível.</strong>{' '}
+            {availability.state === 'not-ready' ? (
+              <>
+                O backend de telefonia responde{' '}
+                <span className="font-mono text-xs">503 MODULE_NOT_READY</span> (gate intencional).{' '}
+                {availability.reason}
+              </>
+            ) : (
+              availability.reason
+            )}{' '}
+            O discador abaixo fica desabilitado até a disponibilidade ser confirmada pelo backend.
           </p>
         </div>
+        )}
+
+        {(loading || refreshing) && (
+          <p role="status" className="sr-only">
+            Carregando dados do Voice Hub…
+          </p>
+        )}
 
         {/* Estado de erro de carregamento — nunca confundir falha de API com "sem dados" */}
         {loadError && (
@@ -297,7 +329,9 @@ export function VoiceHubView() {
               </div>
             ) : (
               <div className="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-500 italic">
-                Nenhum webhook registrado em Ajustes &gt; Integrações.
+                {failedSources.includes('conexões Voice Hub')
+                  ? 'Não foi possível carregar as conexões Voice Hub.'
+                  : 'Nenhum webhook registrado em Ajustes > Integrações.'}
               </div>
             )}
           </Card>
@@ -347,29 +381,33 @@ export function VoiceHubView() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card className="bg-slate-900 border-slate-800 p-4">
             <div className="text-xs text-slate-400 font-medium">Chamadas Tentadas</div>
-            <div className="text-2xl font-bold text-white mt-1">{totalAttempted}</div>
+            <div className="text-2xl font-bold text-white mt-1">{metric(totalAttempted)}</div>
             <div className="text-[11px] text-slate-500 mt-1">Total de disparos no ciclo</div>
           </Card>
 
           <Card className="bg-slate-900 border-slate-800 p-4">
             <div className="text-xs text-slate-400 font-medium">Atendidas & Conversadas</div>
-            <div className="text-2xl font-bold text-emerald-400 mt-1">{totalAnswered}</div>
+            <div className="text-2xl font-bold text-emerald-400 mt-1">{metric(totalAnswered)}</div>
             <div className="text-[11px] text-slate-500 mt-1">
-              {totalAttempted > 0
-                ? `${Math.round((totalAnswered / totalAttempted) * 100)}% de taxa de contato`
-                : 'Sem chamadas'}
+              {!hasColdCallData
+                ? 'Sem dados de cold call'
+                : totalAttempted > 0
+                  ? `${Math.round((totalAnswered / totalAttempted) * 100)}% de taxa de contato`
+                  : 'Sem chamadas'}
             </div>
           </Card>
 
           <Card className="bg-slate-900 border-slate-800 p-4">
             <div className="text-xs text-slate-400 font-medium">Reuniões Agendadas</div>
-            <div className="text-2xl font-bold text-iris mt-1">{totalScheduled}</div>
+            <div className="text-2xl font-bold text-iris mt-1">{metric(totalScheduled)}</div>
             <div className="text-[11px] text-slate-500 mt-1">Convertidas pelo SDR</div>
           </Card>
 
           <Card className="bg-slate-900 border-slate-800 p-4">
             <div className="text-xs text-slate-400 font-medium">Cadências de Voz Ativas</div>
-            <div className="text-2xl font-bold text-cyan-400 mt-1">{voiceCadences.length}</div>
+            <div className="text-2xl font-bold text-cyan-400 mt-1">
+              {failedSources.includes('cadências de voz') ? '—' : voiceCadences.length}
+            </div>
             <div className="text-[11px] text-slate-500 mt-1">Toques monitorados</div>
           </Card>
         </div>
@@ -404,10 +442,10 @@ export function VoiceHubView() {
                       value={leadIdToCall}
                       onChange={(e) => setLeadIdToCall(e.target.value)}
                       placeholder="ex.: lead_123456"
-                      disabled={VOICE_MODULE_NOT_READY}
-                      aria-disabled={VOICE_MODULE_NOT_READY || undefined}
+                      disabled={voiceUnavailable}
+                      aria-disabled={voiceUnavailable || undefined}
                       aria-describedby={
-                        VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined
+                        voiceUnavailable ? 'dialer-unavailable-reason' : undefined
                       }
                       className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-iris disabled:opacity-50"
                     />
@@ -426,10 +464,10 @@ export function VoiceHubView() {
                       onChange={(e) =>
                         setAgentType(e.target.value as 'sdr' | 'nps' | 'reactivation')
                       }
-                      disabled={VOICE_MODULE_NOT_READY}
-                      aria-disabled={VOICE_MODULE_NOT_READY || undefined}
+                      disabled={voiceUnavailable}
+                      aria-disabled={voiceUnavailable || undefined}
                       aria-describedby={
-                        VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined
+                        voiceUnavailable ? 'dialer-unavailable-reason' : undefined
                       }
                       className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:outline-none focus:ring-1 focus:ring-iris disabled:opacity-50"
                     >
@@ -449,14 +487,14 @@ export function VoiceHubView() {
                   <Button
                     type="submit"
                     variant="brand"
-                    disabled={VOICE_MODULE_NOT_READY || dialing || !leadIdToCall.trim()}
-                    aria-disabled={VOICE_MODULE_NOT_READY || undefined}
+                    disabled={voiceUnavailable || dialing || !leadIdToCall.trim()}
+                    aria-disabled={voiceUnavailable || undefined}
                     aria-describedby={
-                      VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined
+                      voiceUnavailable ? 'dialer-unavailable-reason' : undefined
                     }
                     title={
-                      VOICE_MODULE_NOT_READY
-                        ? 'Indisponível: Voice Hub bloqueado (503 MODULE_NOT_READY).'
+                      voiceUnavailable
+                        ? 'Indisponível: disponibilidade do Voice Hub não confirmada pelo backend.'
                         : undefined
                     }
                     className="font-medium bg-iris hover:bg-iris text-white"
@@ -466,10 +504,9 @@ export function VoiceHubView() {
                   </Button>
                 </div>
 
-                {VOICE_MODULE_NOT_READY && (
+                {voiceUnavailable && (
                   <p id="dialer-unavailable-reason" className="text-xs text-amber-300/90 pt-1">
-                    Discagem indisponível enquanto o Voice Hub estiver bloqueado (503
-                    MODULE_NOT_READY) — a reabertura do gate é com o Agente 12.
+                    Discagem indisponível: {availability.state !== 'ready' ? availability.reason : ''}
                   </p>
                 )}
               </form>
@@ -485,13 +522,17 @@ export function VoiceHubView() {
                   </h3>
                 </div>
                 <span className="text-xs text-slate-400 font-mono">
-                  {voiceCadences.length} ativa(s)
+                  {failedSources.includes('cadências de voz')
+                    ? 'sem dados'
+                    : `${voiceCadences.length} ativa(s)`}
                 </span>
               </div>
 
               {voiceCadences.length === 0 ? (
                 <div className="py-6 text-center text-xs text-slate-500">
-                  Nenhuma cadência ativa com toques de voz no momento.
+                  {failedSources.includes('cadências de voz')
+                    ? 'Não foi possível carregar as cadências de voz.'
+                    : 'Nenhuma cadência ativa com toques de voz no momento.'}
                 </div>
               ) : (
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
@@ -609,7 +650,9 @@ export function VoiceHubView() {
 
               {suppressions.length === 0 ? (
                 <div className="py-6 text-center text-xs text-slate-500">
-                  Nenhum número na lista de supressão deste tenant.
+                  {failedSources.includes('lista de supressão')
+                    ? 'Não foi possível carregar a lista de supressão.'
+                    : 'Nenhum número na lista de supressão deste tenant.'}
                 </div>
               ) : (
                 <div className="space-y-2 max-h-60 overflow-y-auto pr-1">

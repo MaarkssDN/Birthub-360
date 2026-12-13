@@ -155,7 +155,7 @@ export function NotificationCenter({ className = '' }: { className?: string }) {
 
           <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 text-left">
             {state.status === 'loading' && (
-              <div className="space-y-2.5" aria-label="Carregando notificações">
+              <div className="space-y-2.5" role="status" aria-label="Carregando notificações">
                 {[0, 1, 2].map((i) => (
                   <div key={i} className="h-16 rounded-lg bg-slate-900 animate-pulse" />
                 ))}

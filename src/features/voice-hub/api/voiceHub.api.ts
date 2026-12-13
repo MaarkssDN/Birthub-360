@@ -1,4 +1,15 @@
-import { api } from '../../../lib/api.js';
+import { api, resolveApiUrl } from '../../../lib/api.js';
+import { isModuleNotReadyPayload } from '../lib/moduleNotReady.js';
+
+/** Payload fora do contrato é erro explícito — nunca sucesso/lista vazia fabricada. */
+function malformed(endpoint: string): Error {
+  return new Error(`Resposta inesperada da API de voz (${endpoint}). Nada foi presumido.`);
+}
+
+export type VoiceModuleAvailability =
+  | { state: 'ready' }
+  | { state: 'not-ready'; reason: string }
+  | { state: 'unknown'; reason: string };
 
 export interface VoiceHubConnectionSummary {
   id: string;
@@ -95,7 +106,7 @@ export const voiceHubApi = {
     >('/api/integrations/birth-voice/connections');
     if (Array.isArray(response)) return response;
     if (Array.isArray(response?.data)) return response.data;
-    return [];
+    throw malformed('connections');
   },
 
   /** Consulta o status da campanha e fila de prospecção fria do SDR de voz */
@@ -104,8 +115,8 @@ export const voiceHubApi = {
       '/api/integrations/birth-voice/cold-call/status',
     );
     if (response && 'enabled' in response) return response as ColdCallStatusData;
-    if (response?.data) return response.data;
-    return null;
+    if (response?.data && 'enabled' in response.data) return response.data;
+    throw malformed('cold-call/status');
   },
 
   /** Dispara uma chamada telefônica do SDR de voz para o lead informado */
@@ -117,9 +128,12 @@ export const voiceHubApi = {
       `/api/integrations/birth-voice/call/${encodeURIComponent(leadId)}`,
       { agentType },
     );
-    if (response && 'status' in response) return response as unknown as OutboundCallResult;
-    if (response?.data) return response.data;
-    return { status: 'accepted' };
+    const result =
+      response && 'status' in response
+        ? (response as unknown as OutboundCallResult)
+        : response?.data;
+    if (result && typeof result.status === 'string' && result.status) return result;
+    throw malformed('call');
   },
 
   /** Consulta a lista interna de telefones em opt-out/bloqueio */
@@ -129,7 +143,7 @@ export const voiceHubApi = {
     );
     if (Array.isArray(response)) return response;
     if (Array.isArray(response?.data)) return response.data;
-    return [];
+    throw malformed('suppressions');
   },
 
   /** Registra bloqueio manual de telefone (opt-out imediato LGPD) */
@@ -148,7 +162,7 @@ export const voiceHubApi = {
     >('/api/integrations/3cx/connections');
     if (Array.isArray(response)) return response;
     if (Array.isArray(response?.data)) return response.data;
-    return [];
+    throw malformed('3cx/connections');
   },
 
   /** Lista as chamadas de voz IA registradas (VoiceCallLog) do tenant — endpoint canônico
@@ -162,10 +176,15 @@ export const voiceHubApi = {
       response && typeof response === 'object' && 'data' in response && response.data
         ? response.data
         : response;
-    const calls =
-      payload && typeof payload === 'object' && 'calls' in payload && Array.isArray(payload.calls)
-        ? payload.calls
-        : [];
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      !('calls' in payload) ||
+      !Array.isArray(payload.calls)
+    ) {
+      throw malformed('calls');
+    }
+    const calls = payload.calls;
     const nextCursor =
       payload && typeof payload === 'object' && 'nextCursor' in payload
         ? ((payload as VoiceCallListPage).nextCursor ?? null)
@@ -178,10 +197,12 @@ export const voiceHubApi = {
     const response = await api.get<VoiceCallDetail | { data?: VoiceCallDetail }>(
       `/api/integrations/birth-voice/calls/${encodeURIComponent(id)}`,
     );
-    if (response && typeof response === 'object' && 'data' in response && response.data) {
-      return response.data;
-    }
-    return (response as VoiceCallDetail) ?? null;
+    const detail =
+      response && typeof response === 'object' && 'data' in response && response.data
+        ? response.data
+        : (response as VoiceCallDetail);
+    if (detail && typeof detail.id === 'string' && detail.id) return detail;
+    throw malformed('calls/:id');
   },
 
   /** Consulta cadências ativas para verificar toques de voz pendentes */
@@ -189,11 +210,37 @@ export const voiceHubApi = {
     const response = await api.get<VoiceCadenceRunSummary[] | { data?: VoiceCadenceRunSummary[] }>(
       '/api/cadence/runs?status=Active',
     );
-    const runs = (
-      Array.isArray(response) ? response : response?.data || []
-    ) as VoiceCadenceRunSummary[];
+    if (!Array.isArray(response) && !Array.isArray(response?.data)) {
+      throw malformed('cadence/runs');
+    }
+    const runs = (Array.isArray(response) ? response : response.data) as VoiceCadenceRunSummary[];
     return runs.filter((run: VoiceCadenceRunSummary) =>
       run.attempts?.some((attempt: { channel: string }) => attempt.channel === 'voice'),
     );
+  },
+
+  /**
+   * Disponibilidade real do módulo de voz: sonda o prefixo legado
+   * `/api/voice-hub/*`. 503 MODULE_NOT_READY = gate intencional fechado;
+   * 2xx = pronto; qualquer outra coisa = desconhecido (nunca presumir pronto).
+   */
+  getVoiceModuleAvailability: async (): Promise<VoiceModuleAvailability> => {
+    let res: Response;
+    try {
+      const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
+      res = await fetch(resolveApiUrl('/api/voice-hub/status'), {
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+    } catch {
+      return { state: 'unknown', reason: 'Não foi possível confirmar a disponibilidade do Voice Hub.' };
+    }
+    const body: unknown = await res.json().catch(() => null);
+    if (isModuleNotReadyPayload(body)) return { state: 'not-ready', reason: body.error };
+    if (res.ok) return { state: 'ready' };
+    return {
+      state: 'unknown',
+      reason: `Disponibilidade do Voice Hub não confirmada (HTTP ${res.status}).`,
+    };
   },
 };
