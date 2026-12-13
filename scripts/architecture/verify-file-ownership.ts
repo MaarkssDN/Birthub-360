@@ -93,14 +93,39 @@ export const OWNERSHIP_RULES: OwnershipRule[] = [
     areaRe: /app\.tsx|layout|sidebar|navega(ç|c)|rota|routes|shell|\bux\b|produto/i,
   },
   {
-    id: 'agente-08-ci',
-    label: 'Agente 08 — .github/workflows/**, Dockerfile, docker-compose.yml',
-    // §15 reserva "docker-compose.yml" literal — os arquivos auxiliares
-    // docker-compose.services/postgres-local/qdrant/opensource.yml NÃO são slot
-    // do 08 (correção pós-revisão 24: regex anterior era over-inclusive).
-    match: [/^\.github\/workflows\//, /^dockerfile$/, /^docker-compose\.yml$/],
+    id: 'agente-94-ci',
+    label: 'Agente 94 (Tess) — .github/workflows/** e scripts/deploy/**',
+    match: [/^\.github\/workflows\//, /^scripts\/deploy\//],
+    ownerRe: /\b(?:agente|para|de)\s*-?\s*94\b/i,
+    areaRe: /github|workflow|deploy|\bci\b|\bcd\b/i,
+  },
+  {
+    id: 'agente-93-containers',
+    label: 'Agente 93 (Max) — Dockerfile e docker-compose*.yml da raiz',
+    // Todos os Compose da raiz têm o mesmo dono; serviços de observabilidade
+    // dentro deles também exigem revisão do Agente 95 (Íon), sem criar
+    // co-propriedade ambígua do arquivo.
+    match: [/^dockerfile$/, /^docker-compose[^/]*\.ya?ml$/],
+    ownerRe: /\b(?:agente|para|de)\s*-?\s*93\b/i,
+    areaRe: /docker|dockerfile|docker-compose|compose|container/i,
+  },
+  {
+    id: 'agente-90-edge',
+    label: 'Agente 90 (Hélio) — nginx/**, Caddyfile.oci e Caddyfile*',
+    match: [/^nginx\//, /^caddyfile(?:\..*)?$/],
+    ownerRe: /\b(?:agente|para|de)\s*-?\s*90\b/i,
+    areaRe: /nginx|caddy|proxy|borda|ingress/i,
+  },
+  {
+    id: 'agente-08-lgpd',
+    label: 'Agente 08 (Dora) — src/features/lgpd/**, privacy/** e dataSubject*.ts',
+    match: [
+      /^src\/features\/lgpd\//,
+      /^src\/features\/privacy\//,
+      /^src\/shared\/services\/datasubject[^/]*\.ts$/,
+    ],
     ownerRe: /\b(?:agente|para|de)\s*-?\s*0?8\b/i,
-    areaRe: /github|workflow|docker|dockerfile|docker-compose|\bci\b|\bcd\b/i,
+    areaRe: /lgpd|privacy|privacidade|titular|anonimiza|dataSubject/i,
   },
   {
     id: 'agente-10-infra',
