@@ -21,6 +21,14 @@ describe('CohortAnalysis', () => {
     expect(document.body.textContent).toContain('8 (40%)');
   });
 
+  it('total zero não divide por zero', async () => {
+    get.mockResolvedValue({ cohorts: [{ month: '2026-12', total: 0, won30d: 0, won60d: 0 }] });
+    render(<CohortAnalysis />);
+    expect(await screen.findByText('2026-12')).toBeTruthy();
+    expect(document.body.textContent).toContain('0 (0%)');
+    expect(document.body.textContent).not.toContain('NaN');
+  });
+
   it('carregando declara espera sem tabela', () => {
     get.mockReturnValue(new Promise(() => {}));
     render(<CohortAnalysis />);
