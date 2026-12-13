@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { meetsShadowCriteria, runShadowDay } from '../pii-shadow-daily.js';
+import { meetsShadowCriteria } from '../index.js';
+import { runShadowDay } from '../pii-shadow-daily.js';
 import {
   appendShadowLedgerEntry,
   assessShadowLedger,
