@@ -47,3 +47,5 @@ O dia satisfatório é definido por `meetsShadowCriteria`
 (`pii-shadow-daily.ts`), usado pelo relatório do dia, pelo append e pela
 avaliação do livro. Limiar não se duplica em outro módulo: mudar critério
 exige nova decisão registrada, não edição silenciosa.
+
+Os limiares estão cobertos em teste nos valores exatos e acima.
