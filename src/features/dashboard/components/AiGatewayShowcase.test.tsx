@@ -32,6 +32,12 @@ describe('AiGatewayShowcase', () => {
     expect(get).toHaveBeenCalledWith('/api/usage?days=30');
   });
 
+  it('carregando não mostra custo', () => {
+    get.mockReturnValue(new Promise(() => {}));
+    render(<AiGatewayShowcase />);
+    expect(screen.queryByText('US$ 9.75')).toBeNull();
+  });
+
   it('vazio honesto sem inventar consumo', async () => {
     get.mockResolvedValue({ ...base, isEmpty: true, byModel: [], daily: [] });
     render(<AiGatewayShowcase />);
