@@ -369,6 +369,59 @@ describe('LeadDeduplicationService.previewDuplicates', () => {
     expect(result.groups[1199].duplicateIds).toEqual(['contact-1199-b']);
   });
 
+  it('R1 (unitário): preview chunked equivale ao lote único em volume sintético determinístico', async () => {
+    // 1.300 grupos de 2–4 leads, amounts pseudo-aleatórios com seed fixa:
+    // o esperado é calculado pela lógica de lote único (pré-chunking) e
+    // comparado grupo a grupo com a saída chunked.
+    let seed = 42;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const allRows: any[] = [];
+    for (let g = 0; g < 1300; g++) {
+      const size = 2 + Math.floor(rand() * 3);
+      for (let i = 0; i < size; i++) {
+        allRows.push({
+          id: `lead-${g}-${i}`,
+          contactId: `contact-${g}`,
+          title: `Negócio ${g}`,
+          amount: Math.floor(rand() * 100000),
+          currency: 'BRL',
+          status: 'Lead_Recebido',
+          createdAt: new Date('2026-01-01'),
+        });
+      }
+    }
+    const contactIds = Array.from({ length: 1300 }, (_, g) => `contact-${g}`);
+    leadGroupBy.mockResolvedValue(contactIds.map((contactId) => ({ contactId })));
+    leadFindMany.mockImplementation(async (args: any) =>
+      allRows
+        .filter((row) => args.where.contactId.in.includes(row.contactId))
+        .sort((a, b) => b.amount - a.amount),
+    );
+
+    // Esperado (lote único): agrupar tudo de uma vez, amount desc por grupo.
+    const expected = contactIds.map((contactId) => {
+      const leads = allRows
+        .filter((row) => row.contactId === contactId)
+        .sort((a, b) => b.amount - a.amount)
+        .map(({ contactId: _c, ...lead }) => lead);
+      return {
+        contactId,
+        survivorId: leads[0].id,
+        duplicateIds: leads.slice(1).map((l) => l.id),
+        leads,
+      };
+    });
+
+    const service = new LeadDeduplicationService();
+    const result = await service.previewDuplicates('org-1');
+
+    expect(leadFindMany).toHaveBeenCalledTimes(3);
+    expect(result.groups).toEqual(expected);
+  });
+
   it('não inclui grupos onde só sobrou 1 lead ao reconsultar', async () => {
     leadGroupBy.mockResolvedValue([{ contactId: 'contact-1' }]);
     leadFindMany.mockResolvedValue([{ id: 'lead-only', contactId: 'contact-1', amount: 10 }]);
