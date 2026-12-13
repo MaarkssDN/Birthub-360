@@ -1,0 +1,152 @@
+// Destino no repo (após destrave do clone): src/lib/ai/nlp/conversationSummary.ts
+// Resumo extrativo determinístico + sentimento agregado pt-BR.
+// Sem chamada de modelo, sem custo, sem dado real: pensado para rodar sobre
+// texto já sanitizado (Teca/Gaia) e, como defesa extra, redige e-mail,
+// CPF formatado e telefone BR antes de ecoar qualquer trecho no resumo.
+import { analyzeCalibratedPtBrSentiment } from './sentiment.js';
+
+export type ConversationRole = 'cliente' | 'atendente' | 'sistema';
+export type ConversationSentiment = 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE';
+
+export interface ConversationMessage {
+  role: ConversationRole;
+  text: string;
+  at?: string;
+}
+
+export interface ConversationAnalysis {
+  summary: string;
+  sentiment: ConversationSentiment;
+  /** Score ponderado: mensagem do cliente pesa 2, do atendente pesa 1. */
+  score: number;
+  messageCount: number;
+  counts: Record<ConversationSentiment, number>;
+  /** Fração de mensagens analisáveis com algum marcador de sentimento (0–1). */
+  sentimentCoverage: number;
+  highlights: string[];
+  actionItems: string[];
+  matchedColloquialisms: string[];
+  risks: string[];
+}
+
+export interface ConversationAnalysisOptions {
+  maxHighlights?: number;
+}
+
+const RISK_TAGS = new Set(['risco_churn', 'sarcasmo_ou_ironia', 'insatisfacao_direta']);
+
+const TOPIC_WEIGHTS: readonly [RegExp, number][] = [
+  [/\b(?:proposta|contrato|preço|preco|valor|desconto|prazo)\b/i, 3],
+  [/\b(?:problema|erro|falha|cancelar|cancelamento|reclamação|reclamacao)\b/i, 3],
+  [/\b(?:agendar|reunião|reuniao|retornar|ligar|enviar|mandar|aprovar|assinar)\b/i, 2],
+  [/\b(?:aprovado|fechado|resolvido|confirmado)\b/i, 2],
+];
+
+const ACTION_PATTERNS: readonly RegExp[] = [
+  /\b(?:enviar|mandar|encaminhar)\b/i,
+  /\b(?:agendar|marcar|remarcar)\b/i,
+  /\b(?:retornar|ligar|chamar)\b/i,
+  /\b(?:aprovar|assinar|confirmar)\b/i,
+];
+
+export function redactBasicPii(text: string): string {
+  return text
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[e-mail removido]')
+    .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '[cpf removido]')
+    .replace(/(?:\+?55\s?)?(?:\(\d{2}\)\s?)?9?\d{4}[- ]\d{4}\b/g, '[telefone removido]');
+}
+
+function normalize(text: string): string {
+  return redactBasicPii(text).replace(/\s+/g, ' ').trim();
+}
+
+interface Sentence {
+  role: ConversationRole;
+  text: string;
+  order: number;
+  relevance: number;
+}
+
+function splitSentences(message: ConversationMessage, order: number): Sentence[] {
+  return normalize(message.text)
+    .split(/(?<=[.!?])\s+/)
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 12)
+    .map((text, index) => {
+      let relevance = message.role === 'cliente' ? 1 : 0;
+      for (const [pattern, weight] of TOPIC_WEIGHTS) {
+        if (pattern.test(text)) relevance += weight;
+      }
+      relevance += Math.abs(analyzeCalibratedPtBrSentiment(text).score);
+      return { role: message.role, text, order: order * 100 + index, relevance };
+    });
+}
+
+export function analyzeConversationPtBr(
+  messages: readonly ConversationMessage[],
+  options: ConversationAnalysisOptions = {},
+): ConversationAnalysis {
+  const maxHighlights = Math.min(5, Math.max(1, options.maxHighlights ?? 3));
+  const analyzable = messages.filter(
+    (message) => message.role !== 'sistema' && message.text.trim().length > 0,
+  );
+
+  const counts: Record<ConversationSentiment, number> = {
+    POSITIVE: 0,
+    NEUTRAL: 0,
+    NEGATIVE: 0,
+  };
+  const matched = new Set<string>();
+  let score = 0;
+  let withMarkers = 0;
+
+  for (const message of analyzable) {
+    const result = analyzeCalibratedPtBrSentiment(message.text);
+    counts[result.sentiment] += 1;
+    score += result.score * (message.role === 'cliente' ? 2 : 1);
+    if (result.matchedColloquialisms.length > 0) withMarkers += 1;
+    for (const tag of result.matchedColloquialisms) matched.add(tag);
+  }
+
+  const seen = new Set<string>();
+  const sentences = analyzable
+    .flatMap((message, index) => splitSentences(message, index))
+    .filter((sentence) => {
+      const key = sentence.text.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+  const highlights = [...sentences]
+    .sort((a, b) => b.relevance - a.relevance || a.order - b.order)
+    .slice(0, maxHighlights)
+    .sort((a, b) => a.order - b.order);
+
+  const actionItems = sentences
+    .filter((sentence) => ACTION_PATTERNS.some((pattern) => pattern.test(sentence.text)))
+    .slice(0, 5)
+    .map((sentence) => sentence.text);
+
+  const matchedColloquialisms = [...matched];
+  return {
+    summary:
+      highlights.length === 0
+        ? 'Sem conteúdo analisável na conversa.'
+        : highlights
+            .map(
+              (sentence) =>
+                `${sentence.role === 'cliente' ? 'Cliente' : 'Atendente'}: ${sentence.text}`,
+            )
+            .join(' '),
+    sentiment: score < 0 ? 'NEGATIVE' : score > 0 ? 'POSITIVE' : 'NEUTRAL',
+    score,
+    messageCount: analyzable.length,
+    counts,
+    sentimentCoverage: analyzable.length === 0 ? 0 : withMarkers / analyzable.length,
+    highlights: highlights.map((sentence) => sentence.text),
+    actionItems,
+    matchedColloquialisms,
+    risks: matchedColloquialisms.filter((tag) => RISK_TAGS.has(tag)),
+  };
+}

@@ -1,0 +1,60 @@
+// Destino no repo (após destrave do clone): tests/unit/conversationSummary.test.ts
+// Fixtures sintéticas inline para não criar caminho novo sem convenção confirmada.
+import { describe, expect, it } from 'vitest';
+import { analyzeConversationPtBr } from '../../src/lib/ai/nlp/conversationSummary.js';
+
+describe('75 Yara — resumo e sentimento de conversa pt-BR', () => {
+  it('classifica conversa positiva e extrai ação', () => {
+    const result = analyzeConversationPtBr([
+      { role: 'cliente', text: 'Recebi a proposta e achei o valor muito bom para o prazo.' },
+      { role: 'atendente', text: 'Perfeito, vou enviar o contrato hoje para você aprovar.' },
+    ]);
+    expect(result.sentiment).toBe('POSITIVE');
+    expect(result.actionItems.some((item) => /enviar o contrato/i.test(item))).toBe(true);
+  });
+
+  it('sinaliza risco de churn mesmo com elogio sarcástico', () => {
+    const result = analyzeConversationPtBr([
+      { role: 'cliente', text: 'O atendimento foi excelente, só que não! Uma enrolação total.' },
+      { role: 'cliente', text: 'Cansei de esperar, se não resolver vou cancelar o contrato.' },
+    ]);
+    expect(result.sentiment).toBe('NEGATIVE');
+    expect(result.risks).toContain('risco_churn');
+  });
+
+  it('não ecoa e-mail/telefone no resumo', () => {
+    const result = analyzeConversationPtBr([
+      {
+        role: 'cliente',
+        text: 'Meu e-mail ficticio é cliente.exemplo@teste.invalid, pode enviar a proposta.',
+      },
+    ]);
+    expect(result.summary).not.toContain('cliente.exemplo@teste.invalid');
+  });
+
+  it('conversa vazia é NEUTRAL com resumo explícito', () => {
+    const result = analyzeConversationPtBr([{ role: 'sistema', text: 'Início.' }]);
+    expect(result.sentiment).toBe('NEUTRAL');
+    expect(result.summary).toBe('Sem conteúdo analisável na conversa.');
+  });
+});
+
+describe('75 Yara — bordas (ampliação 2026-12-13)', () => {
+  it('peso do cliente prevalece sobre elogio do atendente', () => {
+    const result = analyzeConversationPtBr([
+      { role: 'atendente', text: 'Nosso serviço é excelente e perfeito para você.' },
+      { role: 'cliente', text: 'Para mim foi um descaso completo até agora.' },
+    ]);
+    expect(result.sentiment).toBe('NEGATIVE');
+  });
+
+  it('sistema fica fora de contagem e cobertura', () => {
+    const result = analyzeConversationPtBr([
+      { role: 'sistema', text: 'Mensagem automática excelente do sistema.' },
+      { role: 'cliente', text: 'Foi muito bom o retorno.' },
+      { role: 'cliente', text: 'Preciso do relatório mensal.' },
+    ]);
+    expect(result.messageCount).toBe(2);
+    expect(result.sentimentCoverage).toBe(0.5);
+  });
+});
