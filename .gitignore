@@ -180,3 +180,7 @@ override.tf.json
 terraform.rc
 *.tfvars
 !*.tfvars.example
+
+# Chaves de acesso à nuvem (nunca versionar)
+*.pem
+*accessKeys*.csv

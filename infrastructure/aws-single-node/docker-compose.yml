@@ -1,0 +1,154 @@
+# Birth Hub 360 numa única máquina: aplicação, PostgreSQL, Redis e HTTPS.
+# Uso: ver README.md nesta pasta. Todos os segredos vêm do .env gerado por gerar-env.sh.
+name: birthhub
+
+x-db-image: &db-image pgvector/pgvector:0.8.7-pg17
+
+# Cria os papéis prospector_app (só DML) e prospector_migrator (dono). Idempotente.
+# Roda antes e depois das migrations, na mesma ordem do CI.
+x-papeis: &papeis
+  image: *db-image
+  environment:
+    PGPASSWORD: ${POSTGRES_PASSWORD:?rode gerar-env.sh}
+    APP_DB_PASSWORD: ${APP_DB_PASSWORD:?rode gerar-env.sh}
+    MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?rode gerar-env.sh}
+  volumes:
+    - ../../scripts/db/create-app-role.sql:/sql/create-app-role.sql:ro
+  command:
+    - bash
+    - -c
+    - >-
+      psql -v ON_ERROR_STOP=1 -h db -U postgres -d birthhub
+      -v app_password="$$APP_DB_PASSWORD"
+      -v migrator_password="$$MIGRATOR_DB_PASSWORD"
+      -f /sql/create-app-role.sql
+  restart: 'no'
+
+services:
+  db:
+    image: *db-image
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?rode gerar-env.sh}
+      POSTGRES_DB: birthhub
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d birthhub']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    command: ['redis-server', '--requirepass', '${REDIS_PASSWORD:?rode gerar-env.sh}']
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?rode gerar-env.sh}
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+  db-papeis:
+    <<: *papeis
+    depends_on:
+      db:
+        condition: service_healthy
+
+  migracoes:
+    image: ${APP_IMAGE:?defina APP_IMAGE no .env}
+    # Só este serviço recebe a senha do dono do banco; a aplicação nunca a vê.
+    environment:
+      DIRECT_URL: postgresql://prospector_migrator:${MIGRATOR_DB_PASSWORD}@db:5432/birthhub
+      DATABASE_URL: postgresql://prospector_migrator:${MIGRATOR_DB_PASSWORD}@db:5432/birthhub
+    command: ['npx', 'prisma', 'migrate', 'deploy']
+    depends_on:
+      db-papeis:
+        condition: service_completed_successfully
+    restart: 'no'
+
+  db-permissoes:
+    <<: *papeis
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+
+  app:
+    image: ${APP_IMAGE:?defina APP_IMAGE no .env}
+    # Sobrepõe o CMD da imagem, que rodaria as migrations no boot.
+    command: ['npm', 'run', 'start']
+    # Chaves de integração (IA, Bitrix, Google...) vão em app.env, opcional.
+    env_file:
+      - path: app.env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: '3024'
+      DATABASE_URL: postgresql://prospector_app:${APP_DB_PASSWORD}@db:5432/birthhub
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      ALLOWED_ORIGINS: https://${DOMAIN:?defina DOMAIN no .env}
+      BETTER_AUTH_URL: https://${DOMAIN}
+      PUBLIC_BASE_URL: https://${DOMAIN}
+      DOMAIN: ${DOMAIN}
+      TRUST_PROXY: 'true'
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?rode gerar-env.sh}
+      CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY:?rode gerar-env.sh}
+      PII_BLIND_INDEX_KEY: ${PII_BLIND_INDEX_KEY:?rode gerar-env.sh}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      # Nada que aja sozinho (filas, ligações, enxame) liga na primeira subida.
+      ENABLE_QUEUES: ${ENABLE_QUEUES:-false}
+      ENABLE_EMBEDDED_WORKERS: ${ENABLE_EMBEDDED_WORKERS:-false}
+      SDR_COLD_CALL_ENABLED: ${SDR_COLD_CALL_ENABLED:-false}
+      SWARM_SCHEDULER_ENABLED: ${SWARM_SCHEDULER_ENABLED:-false}
+    depends_on:
+      db-permissoes:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3024/health/live').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2.10-alpine
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:
