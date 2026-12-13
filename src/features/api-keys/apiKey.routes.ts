@@ -14,6 +14,7 @@ import {
   summarizeLegacyApiKeys,
 } from './apiKey.scopes.js';
 import { createApiKey, listApiKeys, revokeApiKey } from './apiKey.service.js';
+import { getApiKeyActivationStatus } from './apiKey.status.js';
 
 const router = Router();
 
@@ -36,6 +37,20 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     // Resumo só da org da sessão (listApiKeys já escopa por organizationId):
     // ADMIN vê quantas chaves legadas inertes precisa revogar/recriar.
     res.json({ success: true, keys, legacySummary: summarizeLegacyApiKeys(keys) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Somente leitura: estado das travas + catálogo de escopos + resumo legado,
+// só da org da sessão. Não liga nada — ativação é decisão/lote separado; a
+// flag por org é administrada em /api/feature-flags. Declarada antes de
+// DELETE /:id para nunca ser capturada como id.
+router.get('/activation-status', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = (req as AuthRequest).user;
+    const activation = await getApiKeyActivationStatus(user.organizationId);
+    res.json({ success: true, activation });
   } catch (error) {
     next(error);
   }

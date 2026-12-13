@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Birth Hub 360º API
-  version: '1.0.0'
+  version: '1.1.0'
   description: |
     Documentação da API do Birth Hub 360º (CRM comercial + prospecção + IA).
 
@@ -1765,6 +1765,57 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /api-keys/activation-status:
+    get:
+      tags: [API Keys]
+      summary: Estado de ativação do acesso por API key (somente leitura, ADMIN)
+      description: >-
+        Duas travas desligadas por padrão: kill switch global do operador
+        (env `API_KEY_ACCESS_ENABLED`) e feature flag
+        `API_KEY_ACCESS_ENABLED` da organização (administrada em
+        `/api/feature-flags`). `effectiveEnabled` só é verdadeiro com as
+        duas ligadas. Este endpoint não liga trava alguma — ativação é
+        decisão/lote separado. Inclui o catálogo de escopos concedíveis e
+        reservados (`webhooks:manage` é reservado, não concedível) e o
+        resumo de chaves legadas inertes da organização. Requer role ADMIN.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  activation:
+                    type: object
+                    properties:
+                      globalKillSwitchEnabled: { type: boolean }
+                      organizationFlagEnabled: { type: boolean }
+                      effectiveEnabled: { type: boolean }
+                      organizationFlagKey: { type: string }
+                      scopes:
+                        type: object
+                        properties:
+                          grantable:
+                            type: array
+                            items:
+                              type: string
+                              enum: [leads:read, leads:write, contacts:read, deals:read, deals:write, reports:read]
+                          reserved:
+                            type: array
+                            items:
+                              type: string
+                              enum: [webhooks:manage]
+                      legacySummary:
+                        type: object
+                        properties:
+                          total: { type: integer }
+                          legacyInert: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /api-keys/{id}:
     parameters:
       - name: id
@@ -1791,7 +1842,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
 
   # ───────────────────── API v1 (máquina-a-máquina) ─────────────────────
-  # Superfície por API key (somente leitura, lotes L2+L3). Autenticação: header
+  # Superfície por API key (leitura L2+L3, escrita L4). Autenticação: header
   # x-api-key ou Authorization: Bearer bhk_...; cada operação exige o escopo
   # declarado. Ativação controlada: kill switch global
   # API_KEY_ACCESS_ENABLED + feature flag por organização, ambos desligados

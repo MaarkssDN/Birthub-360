@@ -1,0 +1,173 @@
+// Contrato de status de ativação p/ ADMIN: somente leitura, escopado à org
+// da sessão, sem segredo/hash e sem ligar trava alguma. Prisma é fake
+// org-escopado — prova a fiação e a origem do tenant.
+
+import express from 'express';
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { findMany, findUnique } = vi.hoisted(() => ({
+  findMany: vi.fn(),
+  findUnique: vi.fn(),
+}));
+vi.mock('../../../lib/prisma.js', () => ({
+  prisma: { aPIKey: { findMany }, featureFlag: { findUnique } },
+}));
+vi.mock('../../../lib/audit/audit.service.js', () => ({
+  AuditService: { log: vi.fn(async () => undefined) },
+}));
+
+import { requireRole } from '../../../shared/middlewares/requireRole.js';
+import { apiKeyRoutes } from '../apiKey.routes.js';
+import { getApiKeyActivationStatus } from '../apiKey.status.js';
+
+function flagRow(enabled: boolean, override: boolean | null) {
+  return {
+    key: 'API_KEY_ACCESS_ENABLED',
+    enabled,
+    organizationOverrides: override === null ? [] : [{ enabled: override }],
+  };
+}
+
+function keyRow(id: string, scopes: string[]) {
+  return {
+    id,
+    name: id,
+    scopes,
+    createdAt: new Date('2026-12-01T00:00:00Z'),
+    expiresAt: null,
+    lastUsedAt: null,
+    revokedAt: null,
+    keyHash: 'segredo-nunca-expor',
+  };
+}
+
+function buildApp() {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    (req as any).user = {
+      id: 'admin-1',
+      email: '',
+      role: req.headers['x-role'] ?? 'ADMIN',
+      organizationId: req.headers['x-org'] ?? 'org-a',
+    };
+    next();
+  });
+  app.use('/api/api-keys', requireRole(['ADMIN']), apiKeyRoutes);
+  return app;
+}
+
+describe('GET /api/api-keys/activation-status', () => {
+  const originalEnv = process.env.API_KEY_ACCESS_ENABLED;
+
+  beforeEach(() => {
+    findMany.mockReset();
+    findUnique.mockReset();
+    delete process.env.API_KEY_ACCESS_ENABLED;
+  });
+
+  afterEach(() => {
+    if (originalEnv === undefined) delete process.env.API_KEY_ACCESS_ENABLED;
+    else process.env.API_KEY_ACCESS_ENABLED = originalEnv;
+  });
+
+  it('travas desligadas por padrão: efetivo false, catálogo sem webhooks concedível', async () => {
+    findUnique.mockResolvedValue(flagRow(false, null));
+    findMany.mockResolvedValue([keyRow('k1', []), keyRow('k2', ['leads:read'])]);
+
+    const res = await request(buildApp()).get('/api/api-keys/activation-status');
+
+    expect(res.status).toBe(200);
+    expect(res.body.activation).toEqual({
+      globalKillSwitchEnabled: false,
+      organizationFlagEnabled: false,
+      effectiveEnabled: false,
+      organizationFlagKey: 'API_KEY_ACCESS_ENABLED',
+      scopes: {
+        grantable: [
+          'leads:read',
+          'leads:write',
+          'contacts:read',
+          'deals:read',
+          'deals:write',
+          'reports:read',
+        ],
+        reserved: ['webhooks:manage'],
+      },
+      legacySummary: { total: 2, legacyInert: 1 },
+    });
+    expect(res.body.activation.scopes.grantable).not.toContain('webhooks:manage');
+    expect(JSON.stringify(res.body)).not.toContain('segredo-nunca-expor');
+    // Consultas escopadas à org da sessão.
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { key: 'API_KEY_ACCESS_ENABLED' },
+      include: { organizationOverrides: { where: { organizationId: 'org-a' } } },
+    });
+    expect(findMany).toHaveBeenCalledWith({
+      where: { organizationId: 'org-a' },
+      orderBy: { createdAt: 'desc' },
+    });
+  });
+
+  it('efetivo só com as duas travas ligadas; override da org vence o default', async () => {
+    process.env.API_KEY_ACCESS_ENABLED = 'true';
+    findUnique.mockResolvedValue(flagRow(false, true));
+    findMany.mockResolvedValue([]);
+
+    const on = await request(buildApp()).get('/api/api-keys/activation-status');
+    expect(on.body.activation.globalKillSwitchEnabled).toBe(true);
+    expect(on.body.activation.organizationFlagEnabled).toBe(true);
+    expect(on.body.activation.effectiveEnabled).toBe(true);
+
+    findUnique.mockResolvedValue(flagRow(true, false));
+    const off = await request(buildApp()).get('/api/api-keys/activation-status');
+    expect(off.body.activation.organizationFlagEnabled).toBe(false);
+    expect(off.body.activation.effectiveEnabled).toBe(false);
+  });
+
+  it('org isolada: flag e resumo vêm da org da sessão, não de outra', async () => {
+    findUnique.mockImplementation(async ({ include }: any) => {
+      const org = include.organizationOverrides.where.organizationId;
+      return org === 'org-b' ? flagRow(false, true) : flagRow(false, null);
+    });
+    findMany.mockImplementation(async ({ where }: any) =>
+      where.organizationId === 'org-b' ? [keyRow('kb', ['*'])] : [],
+    );
+
+    const a = await request(buildApp()).get('/api/api-keys/activation-status');
+    expect(a.body.activation.organizationFlagEnabled).toBe(false);
+    expect(a.body.activation.legacySummary).toEqual({ total: 0, legacyInert: 0 });
+
+    const b = await request(buildApp())
+      .get('/api/api-keys/activation-status')
+      .set('x-org', 'org-b');
+    expect(b.body.activation.organizationFlagEnabled).toBe(true);
+    expect(b.body.activation.legacySummary).toEqual({ total: 1, legacyInert: 1 });
+  });
+
+  it('não colide com DELETE /:id e não-ADMIN é barrado pela montagem', async () => {
+    findUnique.mockResolvedValue(flagRow(false, null));
+    findMany.mockResolvedValue([]);
+    const app = buildApp();
+
+    const status = await request(app).get('/api/api-keys/activation-status');
+    expect(status.status).toBe(200);
+    expect(status.body.activation).toBeDefined();
+
+    const forbidden = await request(app)
+      .get('/api/api-keys/activation-status')
+      .set('x-role', 'GESTOR');
+    expect(forbidden.status).toBe(403);
+  });
+
+  it('builder com deps injetadas: env/flag/lista sem tocar banco', async () => {
+    const status = await getApiKeyActivationStatus('org-x', {
+      env: { API_KEY_ACCESS_ENABLED: 'true' } as NodeJS.ProcessEnv,
+      isOrganizationEnabled: async (org) => org === 'org-x',
+      listKeys: async () => [{ scopes: ['webhooks:manage'] }],
+    });
+    expect(status.effectiveEnabled).toBe(true);
+    expect(status.legacySummary).toEqual({ total: 1, legacyInert: 1 });
+  });
+});
