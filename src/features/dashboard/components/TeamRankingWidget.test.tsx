@@ -27,6 +27,11 @@ describe('TeamRankingWidget', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it('carregando não mostra ranking nem vazio', () => {
+    render(<TeamRankingWidget byOwner={[]} loading onRetry={vi.fn()} />);
+    expect(screen.queryByText(/Ainda não há dados suficientes/)).toBeNull();
+  });
+
   it('vazio sem erro mostra estado honesto, sem ranking inventado', () => {
     render(<TeamRankingWidget byOwner={[]} loading={false} onRetry={vi.fn()} />);
     expect(screen.getByText(/Ainda não há dados suficientes/)).toBeTruthy();
