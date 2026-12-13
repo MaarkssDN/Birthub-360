@@ -99,8 +99,14 @@ export function assessShadowLedger(
       continue;
     }
     seen.add(entry.date);
+    const r = entry.report;
+    const meets =
+      r.tier1Recall >= 0.99 && r.evaluationLeakage <= 0.01 && r.falsePositiveRate <= 0.02 &&
+      r.syntheticCanaryLeakage === 0 && r.legacyLossRate === 0 &&
+      (r.latencyMsP95 === undefined || r.latencyMsP95 <= 100);
+    if (r.satisfactory !== meets) failures.push(`satisfactory inconsistente: ${entry.date}`);
     const consecutive = previousMs !== null && ms - previousMs === DAY_MS;
-    if (!entry.report.satisfactory) {
+    if (!entry.report.satisfactory || r.satisfactory !== meets) {
       failures.push(`dia não satisfatório: ${entry.date}`);
       streak = 0;
       streakSha = null;

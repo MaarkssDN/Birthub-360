@@ -48,6 +48,15 @@ describe('livro dos 7 dias corridos de shadow', () => {
     const result = assessShadowLedger(ruim);
     expect(result.shadowComplete).toBe(false);
     expect(result.failures).toContain('dia não satisfatório: 2026-12-16');
+
+    const fingido = entries(WEEK);
+    fingido[1] = {
+      ...fingido[1],
+      report: { ...fingido[1].report, tier1Recall: 0.5 },
+    };
+    const fingidoResult = assessShadowLedger(fingido);
+    expect(fingidoResult.shadowComplete).toBe(false);
+    expect(fingidoResult.failures).toContain('satisfactory inconsistente: 2026-12-14');
   });
 
   it('append um dia por vez rejeita duplicidade, ordem e troca de SHA', () => {
