@@ -65,6 +65,11 @@ describe('DashboardExtensions', () => {
     expect(container.textContent).toBe('');
   });
 
+  it('TmqTile zero é valor real, não ausência', () => {
+    render(<TmqTile value={0} />);
+    expect(screen.getByText(/0\.0/)).toBeTruthy();
+  });
+
   it('TmqTile formata dias com uma casa', () => {
     render(<TmqTile value={3.26} />);
     expect(screen.getByText(/3\.3/)).toBeTruthy();
