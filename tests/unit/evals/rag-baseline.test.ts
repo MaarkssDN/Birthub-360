@@ -11,6 +11,7 @@ import {
   hitAtK,
   reciprocalRank,
 } from '../../evals/rag-baseline/metrics';
+import { runLexicalBaseline } from '../../evals/rag-baseline/runner';
 
 const dataset = JSON.parse(
   readFileSync(join(process.cwd(), 'tests/evals/rag-baseline/dataset.json'), 'utf8'),
@@ -79,5 +80,19 @@ describe('rag-baseline métricas determinísticas', () => {
     expect(metrics.recallAt8).toBe(1);
     expect(metrics.mrr).toBe(0.75);
     expect(metrics.ingestionFailureRate).toBe(0);
+  });
+});
+
+
+describe('rag-baseline runner lexical (rodada de referência)', () => {
+  it('executa a rodada sintética e produz métricas reproduzíveis', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const first = runLexicalBaseline(dataset, read, 'teste');
+    const second = runLexicalBaseline(dataset, read, 'teste');
+    expect(first.metrics).toEqual(second.metrics);
+    expect(first.run.ingestionFailures).toEqual([]);
+    expect(first.metrics.questions).toBe(6);
+    expect(first.metrics.hitAt8).toBeGreaterThan(0);
   });
 });

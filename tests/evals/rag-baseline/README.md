@@ -29,3 +29,12 @@ interfaces versionadas e métricas determinísticas sem juiz.
 ## Changelog do dataset
 
 - `2026-12-13.1` — corpus inicial (6 documentos, 7 perguntas).
+
+## Rodada de referência executada (lexical, 2026-12-13)
+
+Runner `runner.ts`: chunking real de conhecimento + TF-IDF lexical local,
+sem gerador e sem juiz. Dataset `2026-12-13.1`, 6 perguntas pontuadas:
+Hit@1/Hit@4/Hit@8/Recall@8/MRR = 1,0; precisão de contexto = 0,567;
+falha de ingestão = 0. Corpus pequeno por desenho — número perfeito aqui
+prova o encanamento, não qualidade de produção. A rodada pgvector/embeddings
++ juiz local (Ragas) é série separada e deve declarar o método ao comparar.
