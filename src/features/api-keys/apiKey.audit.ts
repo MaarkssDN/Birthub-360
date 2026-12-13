@@ -200,9 +200,19 @@ export interface ApiKeyWriteSummary {
   byScope: Record<ApiKeyWriteScopeSummaryKey, number>;
 }
 
+export interface ApiKeyLifecycleSummary {
+  /** Janela, em dias, das contagens de criação/revogação recentes. */
+  windowDays: number;
+  /** Eventos API_KEY_CREATED da organização dentro da janela. */
+  created: number;
+  /** Eventos API_KEY_REVOKED da organização dentro da janela. */
+  revoked: number;
+}
+
 export interface ApiKeyRecentActivity {
   deniedSummary: ApiKeyDeniedSummary;
   writeSummary: ApiKeyWriteSummary;
+  lifecycleSummary: ApiKeyLifecycleSummary;
 }
 
 export interface ApiKeyRecentActivityDeps {
@@ -210,8 +220,8 @@ export interface ApiKeyRecentActivityDeps {
 }
 
 /**
- * Negações e escritas recentes só da organização numa consulta só ao
- * AuditLog (ações API_KEY_ACCESS_DENIED e API_KEY_WRITE, índice existente,
+ * Negações, escritas, criações e revogações recentes só da organização
+ * numa consulta só ao AuditLog (as 4 ações apiKey, índice existente,
  * sem migração). O motivo interno da negação aparece só para ADMIN
  * autenticado da própria org; o cliente da API v1 continua com 401/403
  * indistinguível. Select só de action/details: sem IP/PII/payload/segredo.
@@ -231,7 +241,7 @@ export async function summarizeApiKeyRecentActivity(
   const rows = await findMany({
     where: {
       tenantId: organizationId,
-      action: { in: ['API_KEY_ACCESS_DENIED', 'API_KEY_WRITE'] },
+      action: { in: [...API_KEY_AUDIT_ACTIONS] },
       timestamp: { gte: since },
     },
     select: { action: true, details: true },
@@ -246,6 +256,8 @@ export async function summarizeApiKeyRecentActivity(
   >;
   let deniedTotal = 0;
   let writeTotal = 0;
+  let createdTotal = 0;
+  let revokedTotal = 0;
   for (const row of rows) {
     const after = parseAfterState(row.details);
     if (row.action === 'API_KEY_ACCESS_DENIED') {
@@ -262,6 +274,10 @@ export async function summarizeApiKeyRecentActivity(
         ? (scope as ApiKeyWriteScopeSummaryKey)
         : 'other';
       byScope[key] += 1;
+    } else if (row.action === 'API_KEY_CREATED') {
+      createdTotal += 1;
+    } else if (row.action === 'API_KEY_REVOKED') {
+      revokedTotal += 1;
     }
   }
   return {
@@ -274,6 +290,11 @@ export async function summarizeApiKeyRecentActivity(
       windowDays: API_KEY_RECENT_ACTIVITY_WINDOW_DAYS,
       total: writeTotal,
       byScope,
+    },
+    lifecycleSummary: {
+      windowDays: API_KEY_RECENT_ACTIVITY_WINDOW_DAYS,
+      created: createdTotal,
+      revoked: revokedTotal,
     },
   };
 }

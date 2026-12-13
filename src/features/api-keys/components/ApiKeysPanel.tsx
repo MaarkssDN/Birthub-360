@@ -439,6 +439,9 @@ export function ApiKeysPanel() {
     .filter(([, count]) => count > 0)
     .map(([scope, count]) => `${count} ${scope === 'other' ? 'outro escopo' : scope}`)
     .join(', ');
+  const lifecycle = status?.lifecycleSummary;
+  const lifecycleCreated = lifecycle?.created ?? 0;
+  const lifecycleRevoked = lifecycle?.revoked ?? 0;
   const scopeSummary = status?.scopeSummary;
   const usableKeys = scopeSummary?.usableKeys ?? 0;
   // Só escopos com contagem, na ordem do catálogo concedível do status.
@@ -608,6 +611,13 @@ export function ApiKeysPanel() {
                   </Button>
                 )}
               </div>
+            )}
+
+            {lifecycleCreated + lifecycleRevoked > 0 && (
+              <p className="text-sm text-ink-2" role="status">
+                {lifecycleCreated} chave(s) criada(s) e {lifecycleRevoked} revogada(s) nos últimos{' '}
+                {lifecycle?.windowDays ?? 7} dias.
+              </p>
             )}
 
             <p className="text-sm text-ink-2" role="status">

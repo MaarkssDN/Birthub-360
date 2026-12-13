@@ -47,6 +47,12 @@ export interface ApiKeyWriteSummary {
   byScope: Record<string, number>;
 }
 
+export interface ApiKeyLifecycleSummary {
+  windowDays: number;
+  created: number;
+  revoked: number;
+}
+
 export interface ApiKeyScopeSummary {
   usableKeys: number;
   byScope: Record<string, number>;
@@ -64,6 +70,7 @@ export interface ApiKeyActivationStatus {
   deniedSummary: ApiKeyDeniedSummary;
   writeSummary: ApiKeyWriteSummary;
   scopeSummary: ApiKeyScopeSummary;
+  lifecycleSummary: ApiKeyLifecycleSummary;
 }
 
 export interface ApiKeyAuditEvent {

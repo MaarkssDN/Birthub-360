@@ -45,6 +45,7 @@ const statusOff = {
     total: 0,
     byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
   },
+  lifecycleSummary: { windowDays: 7, created: 0, revoked: 0 },
   scopeSummary: {
     usableKeys: 0,
     byScope: {
@@ -231,6 +232,27 @@ describe('ApiKeysPanel', () => {
     render(<ApiKeysPanel />);
     expect(await screen.findByText(/O acesso por chave está desligado/)).toBeTruthy();
     expect(screen.queryByText(/escrita\(s\) via chave/)).toBeNull();
+  });
+
+  it('linha de criações/revogações recentes; some com zero', async () => {
+    apiMock.activationStatus.mockResolvedValue({
+      activation: {
+        ...statusOff,
+        lifecycleSummary: { windowDays: 7, created: 3, revoked: 1 },
+      },
+    });
+    const { unmount } = render(<ApiKeysPanel />);
+
+    expect(
+      await screen.findByText(/3 chave\(s\) criada\(s\) e 1 revogada\(s\) nos últimos 7 dias\./),
+    ).toBeTruthy();
+    unmount();
+
+    // Zero não polui a tela: sem linha informativa.
+    apiMock.activationStatus.mockResolvedValue({ activation: statusOff });
+    render(<ApiKeysPanel />);
+    expect(await screen.findByText(/O acesso por chave está desligado/)).toBeTruthy();
+    expect(screen.queryByText(/criada\(s\) e/)).toBeNull();
   });
 
   it('linha de chaves utilizáveis por escopo; zero declara estado', async () => {

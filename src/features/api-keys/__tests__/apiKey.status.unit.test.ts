@@ -128,6 +128,7 @@ describe('GET /api/api-keys/activation-status', () => {
         total: 0,
         byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
       },
+      lifecycleSummary: { windowDays: 7, created: 0, revoked: 0 },
       // k1 legada inerte fora; k2 utilizável com leads:read.
       scopeSummary: {
         usableKeys: 1,
@@ -206,6 +207,8 @@ describe('GET /api/api-keys/activation-status', () => {
     // Negações também escopadas: consulta com tenantId da org da sessão.
     expect(a.body.activation.deniedSummary.total).toBe(0);
     expect(a.body.activation.writeSummary.total).toBe(0);
+    expect(a.body.activation.lifecycleSummary).toEqual({ windowDays: 7, created: 0, revoked: 0 });
+    expect(b.body.activation.lifecycleSummary).toEqual({ windowDays: 7, created: 0, revoked: 0 });
     // Por escopo também isolado: org-a vazia, org-b só legada expirada.
     expect(a.body.activation.scopeSummary.usableKeys).toBe(0);
     expect(b.body.activation.scopeSummary.usableKeys).toBe(0);
@@ -213,7 +216,9 @@ describe('GET /api/api-keys/activation-status', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           tenantId: 'org-b',
-          action: { in: ['API_KEY_ACCESS_DENIED', 'API_KEY_WRITE'] },
+          action: {
+            in: ['API_KEY_CREATED', 'API_KEY_REVOKED', 'API_KEY_ACCESS_DENIED', 'API_KEY_WRITE'],
+          },
         }),
       }),
     );
@@ -257,6 +262,7 @@ describe('GET /api/api-keys/activation-status', () => {
           total: 0,
           byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
         },
+        lifecycleSummary: { windowDays: 7, created: 0, revoked: 0 },
       }),
     });
     expect(status.effectiveEnabled).toBe(true);
@@ -299,6 +305,7 @@ describe('GET /api/api-keys/activation-status', () => {
           total: 0,
           byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
         },
+        lifecycleSummary: { windowDays: 7, created: 0, revoked: 0 },
       }),
       listKeys: async () => [
         { scopes: ['leads:read'], expiresAt: at(1) }, // dentro
@@ -340,6 +347,7 @@ describe('GET /api/api-keys/activation-status', () => {
           total: 0,
           byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
         },
+        lifecycleSummary: { windowDays: 7, created: 0, revoked: 0 },
       }),
       listKeys: async () => [
         { scopes: usable, createdAt: at(-91), lastUsedAt: null }, // nunca usada antiga
@@ -384,6 +392,7 @@ describe('GET /api/api-keys/activation-status', () => {
           total: 0,
           byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
         },
+        lifecycleSummary: { windowDays: 7, created: 0, revoked: 0 },
       }),
       listKeys: async () => [
         { scopes: ['leads:read', 'deals:read'] }, // multi: conta nos dois

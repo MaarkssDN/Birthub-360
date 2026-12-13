@@ -1798,6 +1798,10 @@ paths:
         `leads:write`, `deals:write`, `other` para escopo
         desconhecido/ausente; só contagens, sem payload/PII/segredo;
         negações e escritas vêm de uma consulta só ao log de auditoria) e
+        as criações/revogações recentes (`lifecycleSummary`, janela de 7
+        dias: contagens de eventos `API_KEY_CREATED` e
+        `API_KEY_REVOKED` da organização, na mesma consulta combinada das
+        4 ações apiKey; só contagens, sem nome nem segredo) e
         as chaves utilizáveis por escopo (`scopeSummary`: só chaves não
         revogadas, não expiradas e não legadas inertes da organização;
         `byScope` conta, por escopo concedível, quantas chaves utilizáveis
@@ -1877,6 +1881,12 @@ paths:
                               leads:write: { type: integer }
                               deals:write: { type: integer }
                               other: { type: integer }
+                      lifecycleSummary:
+                        type: object
+                        properties:
+                          windowDays: { type: integer, example: 7 }
+                          created: { type: integer }
+                          revoked: { type: integer }
                       scopeSummary:
                         type: object
                         properties:

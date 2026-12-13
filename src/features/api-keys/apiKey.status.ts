@@ -23,6 +23,7 @@ import {
 } from './apiKey.scopes.js';
 import {
   type ApiKeyDeniedSummary,
+  type ApiKeyLifecycleSummary,
   type ApiKeyRecentActivity,
   type ApiKeyWriteSummary,
   summarizeApiKeyRecentActivity,
@@ -195,6 +196,8 @@ export interface ApiKeyActivationStatus {
   writeSummary: ApiKeyWriteSummary;
   /** Chaves utilizáveis por escopo concedível, só desta organização. */
   scopeSummary: ApiKeyScopeSummary;
+  /** Criações/revogações recentes (7 dias), só desta organização. */
+  lifecycleSummary: ApiKeyLifecycleSummary;
 }
 
 export interface ApiKeyActivationStatusDeps {
@@ -232,5 +235,6 @@ export async function getApiKeyActivationStatus(
     deniedSummary: recentActivity.deniedSummary,
     writeSummary: recentActivity.writeSummary,
     scopeSummary: summarizeApiKeyScopes(keys, now),
+    lifecycleSummary: recentActivity.lifecycleSummary,
   };
 }

@@ -209,7 +209,7 @@ describe('summarizeApiKeyRecentActivity', () => {
     }),
   });
 
-  it('uma consulta só: janela de 7 dias escopada à org, negações por motivo e escritas por escopo', async () => {
+  it('uma consulta só: janela de 7 dias escopada à org, negações/escritas/criações/revogações', async () => {
     let received: any;
     const summary = await summarizeApiKeyRecentActivity('org-a', now, {
       findMany: async (args) => {
@@ -230,13 +230,23 @@ describe('summarizeApiKeyRecentActivity', () => {
           write('contacts:write'),
           { action: 'API_KEY_WRITE', details: null },
           { action: 'API_KEY_WRITE', details: 'json-quebrado' },
+          {
+            action: 'API_KEY_CREATED',
+            details: JSON.stringify({ afterState: { name: 'parceiro' } }),
+          },
+          { action: 'API_KEY_CREATED', details: null },
+          { action: 'API_KEY_CREATED', details: 'json-quebrado' },
+          { action: 'API_KEY_REVOKED', details: null },
+          { action: 'API_KEY_REVOKED', details: 'json-quebrado' },
         ];
       },
     });
-    // Consulta única escopada: tenant da org, as duas ações, desde 7 dias atrás.
+    // Consulta única escopada: tenant da org, as 4 ações, desde 7 dias atrás.
     expect(received.where).toEqual({
       tenantId: 'org-a',
-      action: { in: ['API_KEY_ACCESS_DENIED', 'API_KEY_WRITE'] },
+      action: {
+        in: ['API_KEY_CREATED', 'API_KEY_REVOKED', 'API_KEY_ACCESS_DENIED', 'API_KEY_WRITE'],
+      },
       timestamp: { gte: new Date('2026-12-06T00:00:00Z') },
     });
     expect(received.select).toEqual({ action: true, details: true });
@@ -258,6 +268,7 @@ describe('summarizeApiKeyRecentActivity', () => {
         total: 6,
         byScope: { 'leads:write': 2, 'deals:write': 1, other: 3 },
       },
+      lifecycleSummary: { windowDays: 7, created: 3, revoked: 2 },
     });
     expect(JSON.stringify(summary)).not.toContain('10.0.0.1');
     expect(JSON.stringify(summary)).not.toContain('hash-nao-expor');
@@ -269,6 +280,7 @@ describe('summarizeApiKeyRecentActivity', () => {
     });
     expect(summary.deniedSummary.total).toBe(0);
     expect(summary.writeSummary.total).toBe(0);
+    expect(summary.lifecycleSummary).toEqual({ windowDays: 7, created: 0, revoked: 0 });
     expect(Object.values(summary.deniedSummary.byReason).every((n) => n === 0)).toBe(true);
     expect(Object.values(summary.writeSummary.byScope).every((n) => n === 0)).toBe(true);
   });
