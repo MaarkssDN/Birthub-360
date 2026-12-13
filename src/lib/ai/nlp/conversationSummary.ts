@@ -31,6 +31,12 @@ export interface ConversationAnalysis {
   sentimentTrend: 'MELHORANDO' | 'PIORANDO' | 'ESTAVEL' | 'SEM_DADOS';
   /** Tópicos comerciais detectados, por nº de mensagens que os citam. */
   topics: { topic: string; messageCount: number }[];
+  /**
+   * Urgência de atendimento derivada dos sinais já calculados:
+   * ALTA com risco de churn ou piora com score negativo; MEDIA com
+   * qualquer risco ou score negativo; BAIXA nos demais casos.
+   */
+  urgency: 'ALTA' | 'MEDIA' | 'BAIXA';
   highlights: string[];
   actionItems: string[];
   matchedColloquialisms: string[];
@@ -166,6 +172,14 @@ export function analyzeConversationPtBr(
     .filter((entry) => entry.messageCount > 0)
     .sort((a, b) => b.messageCount - a.messageCount || a.topic.localeCompare(b.topic));
 
+  const risks = matchedColloquialisms.filter((tag) => RISK_TAGS.has(tag));
+  const urgency: ConversationAnalysis['urgency'] =
+    risks.includes('risco_churn') || (sentimentTrend === 'PIORANDO' && score < 0)
+      ? 'ALTA'
+      : risks.length > 0 || score < 0
+        ? 'MEDIA'
+        : 'BAIXA';
+
   return {
     summary:
       highlights.length === 0
@@ -186,6 +200,7 @@ export function analyzeConversationPtBr(
     highlights: highlights.map((sentence) => sentence.text),
     actionItems,
     matchedColloquialisms,
-    risks: matchedColloquialisms.filter((tag) => RISK_TAGS.has(tag)),
+    risks,
+    urgency,
   };
 }

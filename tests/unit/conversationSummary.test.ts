@@ -112,3 +112,25 @@ describe('75 Yara — tópicos comerciais da conversa', () => {
     expect(result.topics).toEqual([]);
   });
 });
+
+describe('75 Yara — urgência derivada dos sinais', () => {
+  it('ALTA com risco de churn', () => {
+    const result = analyzeConversationPtBr([
+      { role: 'cliente', text: 'Cansei de esperar, vou cancelar tudo.' },
+    ]);
+    expect(result.urgency).toBe('ALTA');
+  });
+
+  it('MEDIA com insatisfação sem churn e BAIXA em conversa positiva', () => {
+    expect(
+      analyzeConversationPtBr([
+        { role: 'cliente', text: 'Isso foi um descaso comigo.' },
+      ]).urgency,
+    ).toBe('MEDIA');
+    expect(
+      analyzeConversationPtBr([
+        { role: 'cliente', text: 'Achei ótimo, muito bom o retorno.' },
+      ]).urgency,
+    ).toBe('BAIXA');
+  });
+});
