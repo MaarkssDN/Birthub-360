@@ -60,15 +60,18 @@ rules:
       # revisão 13): descobrir os tenants exige ler `Organization` (está em
       # BYPASS_RLS_ALLOWED_MODELS) antes de existir um tenantId. Só o id; o trabalho por tenant
       # roda em run({ tenantId }). Qualquer outro model, campo ou consulta continua acusando.
-      - pattern-not: |
-          $CTX.run({ bypassRls: true }, () => prisma.organization.findMany({ select: { id: true } }))
-      - pattern-not: |
-          $CTX.run({ bypassRls: true }, async () => prisma.organization.findMany({ select: { id: true } }))
-      - pattern-not: |
-          $CTX.run({ bypassRls: true }, async () => {
-            const $ROWS = await prisma.organization.findMany({ select: { id: true } });
-            return $ROWS;
-          })
+      # Regex e não pattern-not: o Semgrep casa objetos parcialmente e aceitaria campos a mais.
+      - pattern-not-regex: |-
+          (?x)
+          requestContext\.run\(\s*\{\s*bypassRls:\s*true\s*\},\s*
+          (?:async\s*)?\(\)\s*=>\s*
+          (?:
+            prisma\.organization\.findMany\(\s*\{\s*select:\s*\{\s*id:\s*true\s*\}\s*\}\s*\),?
+          |
+            \{\s*const\s+(\w+)\s*=\s*await\s+prisma\.organization\.findMany\(\s*\{\s*select:\s*\{\s*id:\s*true\s*\}\s*\}\s*\);
+            \s*return\s+\1;\s*\}
+          )
+          \s*\)
     paths:
       exclude:
         - src/lib/tenant-prisma.ts
