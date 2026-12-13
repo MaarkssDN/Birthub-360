@@ -88,14 +88,17 @@ export function classifyApiKeyScopes(scopes: string[]): ApiKeyLegacyClassificati
 export interface ApiKeyLegacySummary {
   total: number;
   legacyInert: number;
+  /** Chaves revogadas (revokedAt não nulo) da organização; só contagem. */
+  revoked: number;
 }
 
 /** Resumo das chaves de UMA organização (a lista já vem escopada por org). */
 export function summarizeLegacyApiKeys(
-  keys: ReadonlyArray<{ scopes: string[] }>,
+  keys: ReadonlyArray<{ scopes: string[]; revokedAt?: Date | string | null }>,
 ): ApiKeyLegacySummary {
   return {
     total: keys.length,
     legacyInert: keys.filter((k) => classifyApiKeyScopes(k.scopes).legacyInert).length,
+    revoked: keys.filter((k) => Boolean(k.revokedAt)).length,
   };
 }

@@ -21,6 +21,8 @@ export interface ApiKeyListItem {
 export interface ApiKeyLegacySummary {
   total: number;
   legacyInert: number;
+  /** Chaves revogadas da organização; ausente em payload antigo. */
+  revoked?: number;
 }
 
 export interface ApiKeyExpirationSummary {

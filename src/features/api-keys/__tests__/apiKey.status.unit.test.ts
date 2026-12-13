@@ -109,7 +109,7 @@ describe('GET /api/api-keys/activation-status', () => {
         ],
         reserved: ['webhooks:manage'],
       },
-      legacySummary: { total: 2, legacyInert: 1 },
+      legacySummary: { total: 2, legacyInert: 1, revoked: 0 },
       expirationSummary: { windowDays: 30, expiringSoon: 0, expired: 0 },
       usageSummary: { windowDays: 90, neverUsed: 0, stale: 0 },
       deniedSummary: {
@@ -182,14 +182,17 @@ describe('GET /api/api-keys/activation-status', () => {
     });
     findMany.mockImplementation(async ({ where }: any) =>
       where.organizationId === 'org-b'
-        ? [keyRow('kb', ['*'], { expiresAt: new Date(Date.now() - 1000) })]
+        ? [
+            keyRow('kb', ['*'], { expiresAt: new Date(Date.now() - 1000) }),
+            keyRow('kb-revogada', ['leads:read'], { revokedAt: new Date() }),
+          ]
         : [],
     );
 
     const a = await request(buildApp()).get('/api/api-keys/activation-status');
     expect(a.body.activation.organizationFlagEnabled).toBe(false);
     // Total exibido na UI/resumo é este legacySummary.total, isolado por org.
-    expect(a.body.activation.legacySummary).toEqual({ total: 0, legacyInert: 0 });
+    expect(a.body.activation.legacySummary).toEqual({ total: 0, legacyInert: 0, revoked: 0 });
     expect(a.body.activation.legacySummary.total).toBe(0);
     expect(a.body.activation.expirationSummary).toEqual({
       windowDays: 30,
@@ -201,8 +204,10 @@ describe('GET /api/api-keys/activation-status', () => {
       .get('/api/api-keys/activation-status')
       .set('x-org', 'org-b');
     expect(b.body.activation.organizationFlagEnabled).toBe(true);
-    expect(b.body.activation.legacySummary).toEqual({ total: 1, legacyInert: 1 });
-    expect(b.body.activation.legacySummary.total).toBe(1);
+    // Revogada conta só na org dona: org-b tem 1, org-a segue 0.
+    expect(b.body.activation.legacySummary).toEqual({ total: 2, legacyInert: 1, revoked: 1 });
+    expect(b.body.activation.legacySummary.total).toBe(2);
+    expect(b.body.activation.legacySummary.revoked).toBe(1);
     expect(b.body.activation.expirationSummary).toEqual({
       windowDays: 30,
       expiringSoon: 0,
@@ -276,7 +281,7 @@ describe('GET /api/api-keys/activation-status', () => {
       }),
     });
     expect(status.effectiveEnabled).toBe(true);
-    expect(status.legacySummary).toEqual({ total: 1, legacyInert: 1 });
+    expect(status.legacySummary).toEqual({ total: 1, legacyInert: 1, revoked: 0 });
     expect(status.scopeSummary).toEqual({
       usableKeys: 0,
       oldestUsableCreatedAt: null,

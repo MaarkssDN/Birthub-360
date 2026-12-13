@@ -626,6 +626,12 @@ export function ApiKeysPanel() {
 
   const generatedAtLabel = formatGeneratedAt(status?.generatedAt);
   const legacyInert = status?.legacySummary.legacyInert ?? 0;
+  const revokedKeys =
+    typeof status?.legacySummary.revoked === 'number' &&
+    Number.isFinite(status.legacySummary.revoked) &&
+    status.legacySummary.revoked > 0
+      ? status.legacySummary.revoked
+      : 0;
   // Total da organização já exposto em legacySummary.total (mesma listagem
   // org-isolada do status); nenhum campo novo nem consulta nova.
   const totalKeys =
@@ -941,6 +947,12 @@ export function ApiKeysPanel() {
                 ? `${usableKeys} chave(s) utilizável(is) de ${totalKeys} chave(s)${usableByScope ? ` · ${usableByScope}` : ''}.`
                 : `Nenhuma chave utilizável nesta organização (${totalKeys} chave(s) no total).`}
             </p>
+            {revokedKeys > 0 && (
+              <p className="text-sm text-ink-2" role="status">
+                {revokedKeys} chave(s) revogada(s) de {totalKeys} chave(s) nesta organização — não
+                concedem acesso.
+              </p>
+            )}
             {oldestUsableLabel && (
               <p className="text-sm text-ink-2" role="status">
                 {oldestUsableLabel}

@@ -226,6 +226,7 @@ automática.
 | Resumo | Janela | Semântica |
 |---|---|---|
 | Legadas inertes | — | Quantas chaves da organização são legadas inertes; orientação é revogar e recriar com escopos explícitos |
+| Revogadas | — | Quantas chaves da organização estão revogadas (`legacySummary.revoked`, mesma listagem isolada por organização, sem consulta nova), de quantas no total; linha informativa só quando há revogada, sem tom de alerta |
 | Expiração | 30 dias | Não revogadas expirando nos próximos 30 dias (limite incluso) e já expiradas ainda não revogadas; revogada não conta. Badge por chave: “Expira em X dias”/“Expirada” |
 | Sem uso recente | 90 dias | Só utilizáveis: nunca usadas criadas há **mais de** 90 dias (chave nova sem uso não conta) e com último uso anterior a 90 dias; exatamente 90 dias ainda não conta |
 | Negações recentes | 7 dias | Eventos de acesso negado da organização, agrupados por motivo interno: chave revogada, chave expirada, organização não habilitada, escopo insuficiente, chave inválida e outro motivo. Chave inexistente não entra (não tem organização). O motivo aparece só aqui; o cliente v1 recebe `401`/`403` genérico |
@@ -244,7 +245,7 @@ Ao lado de **Atualizar**, **Copiar resumo** e **Baixar resumo .txt**
 fotografia exibida, gerado localmente no navegador: instante de geração,
 estado das três travas, escopos concedíveis e reservados do catálogo,
 utilizáveis de quantas no total (com quebra por escopo) e a criação da utilizável mais
-antiga, legadas inertes, expiração, sem uso, negações por motivo,
+antiga, legadas inertes, revogadas, expiração, sem uso, negações por motivo,
 escritas por escopo e ciclo — só contagens, catálogo e datas, inclusive
 os zeros. **Nunca** entram nome, id, segredo, hash ou qualquer dado
 pessoal, então o texto pode ser colado em chamado ou ata. Sem status

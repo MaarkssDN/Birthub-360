@@ -91,12 +91,22 @@ describe('listApiKeys + resumo legado (isolamento por org)', () => {
     ]);
     expect(keys[3].invalidScopes).toEqual(['webhooks:manage']);
     expect(JSON.stringify(keys)).not.toContain('segredo-nunca-expor');
-    expect(summarizeLegacyApiKeys(keys)).toEqual({ total: 4, legacyInert: 2 });
+    expect(summarizeLegacyApiKeys(keys)).toEqual({ total: 4, legacyInert: 2, revoked: 0 });
+  });
+
+  it('revogada conta em revoked sem virar legada inerte', () => {
+    expect(
+      summarizeLegacyApiKeys([
+        { scopes: ['leads:read'], revokedAt: new Date('2026-12-10T00:00:00Z') },
+        { scopes: ['leads:read'], revokedAt: null },
+        { scopes: [] },
+      ]),
+    ).toEqual({ total: 3, legacyInert: 1, revoked: 1 });
   });
 
   it('org sem chaves resume zero', async () => {
     findMany.mockResolvedValue([]);
     const keys = await listApiKeys('org-b');
-    expect(summarizeLegacyApiKeys(keys)).toEqual({ total: 0, legacyInert: 0 });
+    expect(summarizeLegacyApiKeys(keys)).toEqual({ total: 0, legacyInert: 0, revoked: 0 });
   });
 });

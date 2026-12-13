@@ -308,6 +308,25 @@ describe('ApiKeysPanel', () => {
     ).toBeTruthy();
   });
 
+  it('linha de revogadas só quando há revogada; payload antigo sem o campo não quebra', async () => {
+    apiMock.activationStatus.mockResolvedValue({
+      activation: { ...statusOff, legacySummary: { total: 5, legacyInert: 1, revoked: 2 } },
+    });
+    const { unmount } = render(<ApiKeysPanel />);
+    expect(
+      await screen.findByText(
+        '2 chave(s) revogada(s) de 5 chave(s) nesta organização — não concedem acesso.',
+      ),
+    ).toBeTruthy();
+    unmount();
+
+    // Zero e campo ausente (payload antigo): nenhuma linha, sem inventar.
+    apiMock.activationStatus.mockResolvedValue({ activation: statusOff });
+    render(<ApiKeysPanel />);
+    expect(await screen.findByText(/O acesso por chave está desligado/)).toBeTruthy();
+    expect(screen.queryByText(/chave\(s\) revogada\(s\) de/)).toBeNull();
+  });
+
   it('chave utilizável mais antiga: idade do generatedAt, só data sem carimbo, some ausente', async () => {
     const oldest = '2026-12-03T12:00:00.000Z';
     const oldestDate = new Date(oldest).toLocaleDateString('pt-BR');

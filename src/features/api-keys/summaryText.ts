@@ -83,6 +83,7 @@ export function buildApiKeySummaryText(status: ApiKeySummaryTextInput): string {
     `Chaves utilizáveis: ${count(scopeSummary?.usableKeys)} de ${count(status.legacySummary?.total)}${usableByScope}`,
     `Chave utilizável mais antiga criada em: ${oldestUsable ?? 'nenhuma'}`,
     `Legadas inertes: ${count(status.legacySummary?.legacyInert)} de ${count(status.legacySummary?.total)}`,
+    `Revogadas: ${count(status.legacySummary?.revoked)} de ${count(status.legacySummary?.total)}`,
     `Expirando em ${windowDays(expiration?.windowDays, 30)} dias: ${count(expiration?.expiringSoon)}; expiradas: ${count(expiration?.expired)}`,
     `Sem uso recente (${windowDays(usage?.windowDays, 90)} dias): nunca usadas ${count(usage?.neverUsed)}; sem uso ${count(usage?.stale)}`,
     `Negações (${windowDays(denied?.windowDays, 7)} dias): ${count(denied?.total)}${breakdown(

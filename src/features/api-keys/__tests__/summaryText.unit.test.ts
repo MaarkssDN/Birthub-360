@@ -12,7 +12,7 @@ const status: ApiKeyActivationStatus = {
     grantable: ['leads:read', 'leads:write', 'deals:write'],
     reserved: ['webhooks:manage'],
   },
-  legacySummary: { total: 5, legacyInert: 1 },
+  legacySummary: { total: 5, legacyInert: 1, revoked: 2 },
   expirationSummary: { windowDays: 30, expiringSoon: 2, expired: 1 },
   usageSummary: { windowDays: 90, neverUsed: 1, stale: 3 },
   deniedSummary: {
@@ -56,6 +56,7 @@ describe('buildApiKeySummaryText', () => {
         'Chaves utilizáveis: 4 de 5 (4 leads:read, 2 leads:write)',
         'Chave utilizável mais antiga criada em: 2026-11-01T00:00:00.000Z',
         'Legadas inertes: 1 de 5',
+        'Revogadas: 2 de 5',
         'Expirando em 30 dias: 2; expiradas: 1',
         'Sem uso recente (90 dias): nunca usadas 1; sem uso 3',
         'Negações (7 dias): 3 (2 por chave revogada, 1 por escopo insuficiente)',
@@ -71,7 +72,7 @@ describe('buildApiKeySummaryText', () => {
   it('zeros aparecem sem quebra vazia', () => {
     const text = buildApiKeySummaryText({
       ...status,
-      legacySummary: { total: 0, legacyInert: 0 },
+      legacySummary: { total: 0, legacyInert: 0, revoked: 0 },
       expirationSummary: { windowDays: 30, expiringSoon: 0, expired: 0 },
       usageSummary: { windowDays: 90, neverUsed: 0, stale: 0 },
       deniedSummary: { windowDays: 7, total: 0, byReason: { revoked: 0 } },
@@ -82,6 +83,7 @@ describe('buildApiKeySummaryText', () => {
     expect(text).toContain('Chaves utilizáveis: 0 de 0\n');
     expect(text).toContain('Chave utilizável mais antiga criada em: nenhuma');
     expect(text).toContain('Legadas inertes: 0 de 0');
+    expect(text).toContain('Revogadas: 0 de 0');
     expect(text).toContain('Negações (7 dias): 0\n');
     expect(text).toContain('Escritas (7 dias): 0\n');
     expect(text).not.toContain('()');
@@ -96,6 +98,7 @@ describe('buildApiKeySummaryText', () => {
     expect(text).toContain('Kill switch global: desligada');
     expect(text).toContain('Escopos concedíveis: nenhum');
     expect(text).toContain('Chaves utilizáveis: 0 de 0');
+    expect(text).toContain('Revogadas: 0 de 0');
     expect(text).toContain('Chave utilizável mais antiga criada em: nenhuma');
     expect(text).toContain('Expirando em 30 dias: 0; expiradas: 0');
     expect(text).toContain('Sem uso recente (90 dias): nunca usadas 0; sem uso 0');
