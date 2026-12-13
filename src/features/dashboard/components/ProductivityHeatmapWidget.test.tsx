@@ -1,0 +1,47 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const hook = vi.fn();
+vi.mock('../../../hooks/useDatabase.js', () => ({
+  useProductivityHeatmap: (...args: unknown[]) => hook(...args),
+}));
+
+import { ProductivityHeatmapWidget } from './ProductivityHeatmapWidget.js';
+
+const slot = {
+  dayOfWeek: 2,
+  hour: 10,
+  calls: 3,
+  meetings: 1,
+  messages: 2,
+  conversions: 1,
+  totalActivities: 6,
+};
+
+describe('ProductivityHeatmapWidget', () => {
+  beforeEach(() => {
+    hook.mockReset();
+  });
+
+  it('mostra pico real do slot mais ativo', () => {
+    hook.mockReturnValue({ data: [slot], loading: false, error: null, refetch: vi.fn() });
+    render(<ProductivityHeatmapWidget />);
+    expect(document.body.textContent).toContain('Terça-feira das 10:00 às 11:00');
+  });
+
+  it('sem slots não inventa pico', () => {
+    hook.mockReturnValue({ data: [], loading: false, error: null, refetch: vi.fn() });
+    render(<ProductivityHeatmapWidget />);
+    expect(document.body.textContent).not.toContain('das 10:00 às 11:00');
+  });
+
+  it('erro mostra falha com retry que chama refetch', () => {
+    const refetch = vi.fn();
+    hook.mockReturnValue({ data: null, loading: false, error: 'x', refetch });
+    const { container } = render(<ProductivityHeatmapWidget />);
+    expect(screen.getByText(/Falha ao carregar mapa de calor/)).toBeTruthy();
+    const button = container.querySelector('button');
+    if (button) fireEvent.click(button);
+    expect(refetch).toHaveBeenCalled();
+  });
+});
