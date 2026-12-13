@@ -242,8 +242,8 @@ export function validateBaselineReport(value: unknown): ReportValidation {
   }
   if (report.breakdown === undefined) errors.push('breakdown ausente');
   if (report.breakdown !== undefined) {
-    if (!Array.isArray(report.breakdown)) {
-      errors.push('breakdown não é lista');
+    if (!Array.isArray(report.breakdown) || report.breakdown.length === 0) {
+      errors.push('breakdown não é lista não-vazia');
     } else {
       const kinds = new Set(['fato-direto', 'tabela', 'sintese', 'sem-resposta']);
       const seen = new Set<string>();
