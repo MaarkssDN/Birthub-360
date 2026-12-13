@@ -106,6 +106,12 @@ describe('livro dos 7 dias corridos de shadow', () => {
         report: { ...day1.report, documents: 0 },
       }),
     ).toThrow('fora do intervalo');
+    expect(() =>
+      appendShadowLedgerEntry([], {
+        ...day1,
+        report: { ...day1.report, documents: 1.5 },
+      }),
+    ).toThrow('fora do intervalo');
   });
 
   it('livro registrado em SHADOW-LEDGER.json confere com a avaliação', () => {
