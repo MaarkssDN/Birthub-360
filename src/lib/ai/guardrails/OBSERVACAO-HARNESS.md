@@ -75,3 +75,12 @@ shadow não propaga nem altera o veredito legado. Isto cumpre o piso de
 3 rodadas de replay sintético do plano; shadow com tráfego real e
 enforce continuam decisão do Marcelo, com critério/prazo (R1 do G4)
 voltando a ele com estes números.
+
+## Módulos da sequência shadow→enforce
+
+- `pii-enforce-pilot.ts` — piloto isolado sintético, desligado por padrão.
+- `pii-shadow-daily.ts` — dia sintético, critério único e semana simulada.
+- `pii-shadow-ledger.ts` — livro auditável dos 7 dias corridos.
+- `pii-parecer-draft.ts` — minuta do parecer a partir do livro.
+- `SHADOW-LEDGER.json`, `PARECER-MINUTA.md`, `SHADOW-RUNBOOK.md`,
+  `ENFORCE-PROPOSTA.md` — registro, minuta, operação e proposta.
