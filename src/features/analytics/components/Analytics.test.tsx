@@ -72,6 +72,37 @@ describe('Analytics', () => {
     expect(screen.getByText('—')).toBeTruthy();
   });
 
+  it('tabela-gêmea do funil mostra os valores sem depender de cor', async () => {
+    dashboard.mockResolvedValue({
+      isEmpty: false,
+      overview: {
+        totalLeads: 10,
+        conversionRate: 10,
+        closedThisMonth: 1,
+        lostThisMonth: 0,
+        overdueActivities: 0,
+        pendingActivities: 0,
+      },
+      tmqMetric: 2,
+      funnel: [{ label: 'Qualificação', count: 7, conversionFromPrevious: 70 }],
+      monthly: [],
+      activitiesByType: [],
+      activitiesByStatus: [],
+      byOwner: [],
+      byTemperature: [],
+      bySource: [],
+      callHeatmap: [],
+      performanceReport: [],
+      lostReasons: [],
+    });
+    render(<Analytics />);
+    await screen.findByText('Funil Comercial');
+    expect(screen.queryByText('Qualificação')).toBeNull();
+    fireEvent.click(screen.getAllByTitle('Ver como tabela')[0]);
+    expect(screen.getByText('Qualificação')).toBeTruthy();
+    expect(screen.getByText('70.0%')).toBeTruthy();
+  });
+
   it('trocar período busca o novo período', async () => {
     dashboard.mockResolvedValue({ isEmpty: true, monthly: [] });
     render(<Analytics />);
