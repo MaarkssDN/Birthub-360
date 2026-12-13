@@ -237,6 +237,23 @@ Resumos de atividade (negações, escritas, ciclo) só aparecem quando há
 movimento na janela; os demais avisos só aparecem com contagem maior que
 zero, exceto a linha de utilizáveis, que declara o zero.
 
+### Copiar ou baixar o resumo
+
+Ao lado de **Atualizar**, **Copiar resumo** e **Baixar resumo .txt**
+(`resumo-chaves-api-AAAA-MM-DD.txt`) produzem o **mesmo texto puro** da
+fotografia exibida, gerado localmente no navegador: instante de geração,
+estado das três travas, escopos concedíveis e reservados do catálogo,
+utilizáveis (com quebra por escopo) e a criação da utilizável mais
+antiga, legadas inertes, expiração, sem uso, negações por motivo,
+escritas por escopo e ciclo — só contagens, catálogo e datas, inclusive
+os zeros. **Nunca** entram nome, id, segredo, hash ou qualquer dado
+pessoal, então o texto pode ser colado em chamado ou ata. Sem status
+carregado os dois botões não aparecem — não há fotografia para copiar.
+Copiar mostra “Resumo copiado” por alguns segundos; se a área de
+transferência estiver indisponível, a tela mostra o erro em vez de
+simular sucesso. Atualizar o painel troca a fotografia e limpa esse
+feedback.
+
 ### Atalhos para a auditoria
 
 Os resumos de negações, escritas e ciclo têm atalhos — **Ver negações na
@@ -253,7 +270,12 @@ A lista carregada é a completa da organização; busca, filtros e
 ordenação são locais e combináveis entre si, com contagem “N de M
 chaves”:
 
-- **Buscar chave**: por nome ou escopo, sem distinguir acento nem caixa.
+- **Buscar chave**: por nome ou escopo, sem distinguir acento nem caixa;
+  o trecho correspondente aparece destacado no nome e nos escopos. Com o
+  foco dentro do painel, **Ctrl/Cmd+Shift+K** leva o foco ao campo e
+  seleciona o termo (o Ctrl/Cmd+K puro continua da paleta de comandos
+  global, sem interferência); **Esc** no campo limpa a busca mantendo o
+  foco.
 - **Estado**: Todas, Ativas (= utilizáveis), Revogadas, Expiradas,
   Legadas inertes, Expirando em 30 dias e Sem uso recente. Expirando
   também conta como ativa; legada inerte não conta como ativa.
