@@ -50,10 +50,33 @@ describe('FirstStepsChecklist', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('não renderiza quando o tour já foi visto (@prospector:has_seen_tour)', () => {
+  it('renderiza mesmo quando o tour já foi visto (tour não dispensa o checklist)', () => {
     window.localStorage.setItem('@prospector:has_seen_tour', 'true');
-    const { container } = renderChecklist();
+    window.localStorage.setItem('@birthhub360:tour:seen:user-1', 'true');
+    renderChecklist();
+    expect(screen.getByText('Primeiros passos')).toBeInTheDocument();
+    // R1 (G4 Silas): a UI declara que o progresso é estado local.
+    expect(
+      screen.getByText(/Progresso salvo só neste navegador e dispositivo/),
+    ).toBeInTheDocument();
+  });
+
+  it('migra a dispensa global legada para o usuário e remove a global', () => {
+    window.localStorage.setItem('@birthhub360:first-steps:dismissed', 'true');
+    const { container, unmount } = renderChecklist();
     expect(container.firstChild).toBeNull();
+    expect(
+      window.localStorage.getItem('@birthhub360:first-steps:user-1:VISUALIZADOR:dismissed'),
+    ).toBe('true');
+    expect(window.localStorage.getItem('@birthhub360:first-steps:dismissed')).toBeNull();
+    unmount();
+
+    // Próximo usuário no mesmo browser vê o checklist.
+    mockUseAuth.mockReturnValue({
+      currentUser: { id: 'user-2', role: 'VISUALIZADOR' },
+    });
+    renderChecklist();
+    expect(screen.getByText('Primeiros passos')).toBeInTheDocument();
   });
 
   it('não renderiza quando dispensado globalmente ou por chave do usuário', () => {
@@ -66,19 +89,44 @@ describe('FirstStepsChecklist', () => {
     renderChecklist();
 
     expect(screen.getByText('Primeiros passos')).toBeInTheDocument();
-    expect(screen.getByText('0 de 5 concluídos')).toBeInTheDocument();
+    expect(screen.getByText('0 de 5 concluídos (0%)')).toBeInTheDocument();
 
+    expect(screen.getAllByText('Próximo passo')).toHaveLength(1);
+    expect(screen.getByText('Comece pelo próximo passo abaixo')).toBeInTheDocument();
+    expect(screen.getByText('Faltam 5 passo(s)')).toBeInTheDocument();
     const completeButtons = screen.getAllByRole('button', { name: 'Marcar como concluído' });
     expect(completeButtons).toHaveLength(5);
 
     fireEvent.click(completeButtons[0]);
-    expect(screen.getByText('1 de 5 concluídos')).toBeInTheDocument();
+    expect(screen.getByText('Bom começo')).toBeInTheDocument();
+    expect(screen.getByText('1 de 5 concluídos (20%)')).toBeInTheDocument();
+    // A11y: barra rotulada pelo título, valor textual e anúncio ao vivo.
+    const bar = screen.getByRole('progressbar', { name: 'Primeiros passos' });
+    expect(bar).toHaveAttribute('aria-valuetext', '1 de 5 concluídos (20%)');
+    expect(screen.getByText('1 de 5 concluídos (20%)')).toHaveAttribute('aria-live', 'polite');
 
     const completedBtn = screen.getByRole('button', { name: 'Concluído' });
     expect(completedBtn).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(completedBtn);
-    expect(screen.getByText('0 de 5 concluídos')).toBeInTheDocument();
+    expect(screen.getByText('0 de 5 concluídos (0%)')).toBeInTheDocument();
+    expect(screen.queryByText(/Tudo pronto/)).not.toBeInTheDocument();
+
+    const remainingButtons = screen.getAllByRole('button', { name: 'Marcar como concluído' });
+    for (const btn of remainingButtons.slice(0, 2)) {
+      fireEvent.click(btn);
+    }
+    expect(screen.getByText('Continue assim')).toBeInTheDocument();
+    fireEvent.click(remainingButtons[2]);
+    expect(screen.getByText('Ótimo ritmo')).toBeInTheDocument();
+    expect(screen.getByText('Quase lá')).toBeInTheDocument();
+    fireEvent.click(remainingButtons[3]);
+    expect(screen.getByText('Você já passou da metade')).toBeInTheDocument();
+    expect(screen.getByText('Reta final')).toBeInTheDocument();
+    expect(screen.getByText('Falta só 1 passo')).toBeInTheDocument();
+    fireEvent.click(remainingButtons[4]);
+    expect(screen.getByText('5 de 5 concluídos (100%)')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Tudo pronto/);
 
     const openButtons = screen.getAllByRole('button', { name: /Abrir/i });
     fireEvent.click(openButtons[0]);
@@ -102,7 +150,7 @@ describe('FirstStepsChecklist', () => {
     });
 
     const { unmount } = renderChecklist();
-    expect(screen.getByText('0 de 5 concluídos')).toBeInTheDocument();
+    expect(screen.getByText('0 de 5 concluídos (0%)')).toBeInTheDocument();
     unmount();
 
     window.localStorage.setItem(
@@ -113,7 +161,7 @@ describe('FirstStepsChecklist', () => {
       currentUser: { id: 'user-1', role: 'VISUALIZADOR' },
     });
     const { unmount: unmountNonArray } = renderChecklist();
-    expect(screen.getByText('0 de 5 concluídos')).toBeInTheDocument();
+    expect(screen.getByText('0 de 5 concluídos (0%)')).toBeInTheDocument();
     unmountNonArray();
 
     window.localStorage.setItem(

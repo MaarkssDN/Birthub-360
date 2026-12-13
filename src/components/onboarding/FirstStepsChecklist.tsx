@@ -26,13 +26,26 @@ function readCompletedIds(key: string): Set<string> {
   }
 }
 
-function readDismissed(key: string): boolean {
+const LEGACY_GLOBAL_DISMISSED_KEY = '@birthhub360:first-steps:dismissed';
+
+function readDismissed(key: string, canMigrateLegacy: boolean): boolean {
   if (typeof window === 'undefined') return false;
-  return (
-    window.localStorage.getItem(`${key}:dismissed`) === 'true' ||
-    window.localStorage.getItem('@birthhub360:first-steps:dismissed') === 'true' ||
-    window.localStorage.getItem('@prospector:has_seen_tour') === 'true'
-  );
+  try {
+    if (window.localStorage.getItem(`${key}:dismissed`) === 'true') return true;
+    // Dispensa global legada (sem usuário): migra para a chave deste usuário
+    // e remove a global, para o próximo usuário no mesmo browser ver o
+    // checklist. Tour visto/pulado NÃO dispensa o checklist (Agente 37 Suri:
+    // antes a chave global do tour suprimia os primeiros passos de quem
+    // justamente precisava deles).
+    if (canMigrateLegacy && window.localStorage.getItem(LEGACY_GLOBAL_DISMISSED_KEY) === 'true') {
+      window.localStorage.setItem(`${key}:dismissed`, 'true');
+      window.localStorage.removeItem(LEGACY_GLOBAL_DISMISSED_KEY);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 export function FirstStepsChecklist() {
@@ -44,12 +57,15 @@ export function FirstStepsChecklist() {
   const storageKey = storageKeyFor(userId, role);
 
   const [completedIds, setCompletedIds] = useState<Set<string>>(() => readCompletedIds(storageKey));
-  const [dismissed, setDismissed] = useState<boolean>(() => readDismissed(storageKey));
+  const canMigrateLegacy = Boolean(currentUser?.id);
+  const [dismissed, setDismissed] = useState<boolean>(() =>
+    readDismissed(storageKey, canMigrateLegacy),
+  );
 
   useEffect(() => {
     setCompletedIds(readCompletedIds(storageKey));
-    setDismissed(readDismissed(storageKey));
-  }, [storageKey]);
+    setDismissed(readDismissed(storageKey, canMigrateLegacy));
+  }, [storageKey, canMigrateLegacy]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -62,13 +78,20 @@ export function FirstStepsChecklist() {
   const completedCount = steps.filter((step) => completedIds.has(step.id)).length;
   const allCompleted = steps.length > 0 && completedCount === steps.length;
 
-  if (!currentUser || dismissed || allCompleted) return null;
+  // Concluir tudo na sessão não some em silêncio (37 Suri): mostra a
+  // mensagem de conclusão até dispensar. Quem já chega com tudo concluído
+  // (sessão anterior) não vê o cartão de novo.
+  const [celebrate, setCelebrate] = useState(false);
+  if (!currentUser || dismissed || (allCompleted && !celebrate)) return null;
 
   const toggleCompleted = (id: string) => {
     setCompletedIds((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
       else next.add(id);
+      if (steps.length > 0 && steps.every((step) => next.has(step.id))) {
+        setCelebrate(true);
+      }
       return next;
     });
   };
@@ -107,9 +130,11 @@ export function FirstStepsChecklist() {
             aria-valuemin={0}
             aria-valuemax={steps.length}
             aria-valuenow={completedCount}
-            aria-label={t('firstSteps.progress', {
+            aria-label={t('firstSteps.title')}
+            aria-valuetext={t('firstSteps.progress', {
               completed: completedCount,
               total: steps.length,
+              percent: progressPercent,
             })}
           >
             <div
@@ -117,22 +142,74 @@ export function FirstStepsChecklist() {
               style={{ width: `${progressPercent}%` }}
             />
           </div>
-          <p className="text-xs font-medium text-ink-2">
-            {t('firstSteps.progress', { completed: completedCount, total: steps.length })}
+          {/* A11y (37 Suri): marcar passo anuncia o novo progresso. */}
+          <p className="text-xs font-medium text-ink-2" aria-live="polite">
+            {t('firstSteps.progress', {
+              completed: completedCount,
+              total: steps.length,
+              percent: progressPercent,
+            })}
           </p>
+          {/* R1 (G4 Silas): declarar que o progresso é estado local, sem
+              sincronização com o servidor entre dispositivos. */}
+          {steps.length - completedCount > 0 && (
+            <p className="text-xs text-ink-2">
+              {steps.length - completedCount === 1
+                ? t('firstSteps.lastRemaining')
+                : t('firstSteps.remaining', { count: steps.length - completedCount })}
+            </p>
+          )}
+          {completedCount === 4 && (
+            <p className="text-xs font-medium text-ink">{t('firstSteps.finalStretch')}</p>
+          )}
+          {completedCount === 3 && (
+            <p className="text-xs font-medium text-ink">{t('firstSteps.greatPace')}</p>
+          )}
+          {completedCount === 2 && (
+            <p className="text-xs font-medium text-ink">{t('firstSteps.keepGoing')}</p>
+          )}
+          {completedCount === 1 && (
+            <p className="text-xs font-medium text-ink">{t('firstSteps.goodStart')}</p>
+          )}
+          {steps.length - completedCount === 2 && (
+            <p className="text-xs font-medium text-ink">{t('firstSteps.almostThere')}</p>
+          )}
+          {completedCount === 0 && (
+            <p className="text-xs font-medium text-ink">{t('firstSteps.firstStep')}</p>
+          )}
+          {progressPercent >= 50 && progressPercent < 100 && (
+            <p className="text-xs font-medium text-ink">{t('firstSteps.halfway')}</p>
+          )}
+          <p className="text-xs text-ink-2">{t('firstSteps.localStateNote')}</p>
+          {allCompleted && (
+            <p className="text-sm font-semibold text-ink" role="status">
+              {t('firstSteps.allDone')}
+            </p>
+          )}
         </div>
 
         <ul className="grid gap-3 md:grid-cols-2">
           {steps.map((step) => {
             const done = completedIds.has(step.id);
+            const isNext = !done && steps.find((s) => !completedIds.has(s.id))?.id === step.id;
             return (
               <li
                 key={step.id}
+                aria-current={isNext ? 'step' : undefined}
                 className={cn(
                   'flex flex-col gap-3 rounded-2xl border p-4 transition-colors',
-                  done ? 'border-ok/30 bg-ok/5' : 'border-line bg-surface-2/50',
+                  done
+                    ? 'border-ok/30 bg-ok/5'
+                    : isNext
+                      ? 'border-brand/50 bg-brand/5'
+                      : 'border-line bg-surface-2/50',
                 )}
               >
+                {isNext && (
+                  <span className="w-fit rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand">
+                    {t('firstSteps.next')}
+                  </span>
+                )}
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="text-sm font-bold text-ink">{t(step.titleKey)}</h3>
