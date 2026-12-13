@@ -558,3 +558,14 @@ describe('rag-baseline contaminação obrigatória', () => {
     expect(validateBaselineReport(rest).valid).toBe(false);
   });
 });
+
+describe('rag-baseline quebra obrigatória', () => {
+  it('relatório sem quebra por tipo é inválido', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const report = buildBaselineReport(dataset, run);
+    const { breakdown: _drop, ...rest } = report;
+    expect(validateBaselineReport(rest).valid).toBe(false);
+  });
+});

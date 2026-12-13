@@ -240,6 +240,7 @@ export function validateBaselineReport(value: unknown): ReportValidation {
   ) {
     errors.push('abstention inválida');
   }
+  if (report.breakdown === undefined) errors.push('breakdown ausente');
   if (report.breakdown !== undefined) {
     if (!Array.isArray(report.breakdown)) {
       errors.push('breakdown não é lista');
