@@ -153,3 +153,26 @@ describe('75 Yara — perguntas em aberto do cliente', () => {
     expect(result.openQuestions).toEqual([]);
   });
 });
+
+describe('75 Yara — próximo passo sugerido', () => {
+  it('urgência ALTA prioriza contato imediato', () => {
+    const result = analyzeConversationPtBr([
+      { role: 'cliente', text: 'Cansei de esperar, vou cancelar tudo.' },
+    ]);
+    expect(result.suggestedNextStep).toContain('contato imediato');
+  });
+
+  it('pergunta em aberto vira próximo passo; sem pendência, acompanhamento', () => {
+    expect(
+      analyzeConversationPtBr([
+        { role: 'cliente', text: 'O desconto vale até quando?' },
+      ]).suggestedNextStep,
+    ).toContain('perguntas em aberto');
+    expect(
+      analyzeConversationPtBr([
+        { role: 'cliente', text: 'Achei ótimo, muito bom.' },
+        { role: 'atendente', text: 'Obrigado pelo retorno.' },
+      ]).suggestedNextStep,
+    ).toContain('acompanhamento normal');
+  });
+});

@@ -43,6 +43,8 @@ export interface ConversationAnalysis {
    * com PII básica redigida.
    */
   openQuestions: string[];
+  /** Próximo passo sugerido, derivado de urgência/perguntas/ações. */
+  suggestedNextStep: string;
   highlights: string[];
   actionItems: string[];
   matchedColloquialisms: string[];
@@ -197,6 +199,15 @@ export function analyzeConversationPtBr(
         ? 'MEDIA'
         : 'BAIXA';
 
+  const suggestedNextStep =
+    urgency === 'ALTA'
+      ? 'Priorizar contato imediato com o cliente para conter o risco detectado.'
+      : openQuestions.length > 0
+        ? 'Responder as perguntas em aberto do cliente.'
+        : actionItems.length > 0
+          ? 'Executar os itens de ação extraídos da conversa.'
+          : 'Sem pendência detectada; manter acompanhamento normal.';
+
   return {
     summary:
       highlights.length === 0
@@ -220,5 +231,6 @@ export function analyzeConversationPtBr(
     risks,
     urgency,
     openQuestions,
+    suggestedNextStep,
   };
 }
