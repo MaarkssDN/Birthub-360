@@ -629,9 +629,10 @@ export function ApiKeysPanel() {
   const revokedListFilterActive = keyStateFilter === 'revoked';
   const legacyListFilterActive = keyStateFilter === 'legacy';
   const expiringListFilterActive = keyStateFilter === 'expiring';
+  const staleListFilterActive = keyStateFilter === 'stale';
 
   /**
-   * Atalho dos avisos para a lista (revogadas/legadas/expirando): aplica
+   * Atalho dos avisos para a lista (revogadas/legadas/expirando/sem uso): aplica
    * o Estado correspondente preservando busca, escopo e ordenação
    * vigentes, e leva foco/rolagem à seção da lista. Se o filtro já
    * estiver aplicado, o botão some e o aviso declara o estado (sem
@@ -890,14 +891,30 @@ export function ApiKeysPanel() {
                 className="flex gap-3 p-4 rounded-card border border-line bg-surface-2"
               >
                 <AlertTriangle className="w-4 h-4 shrink-0 text-brand-ink dark:text-brand" />
-                <p className="text-sm text-ink">
-                  {neverUsed > 0 &&
-                    `${neverUsed} chave(s) nunca foram usadas e foram criadas há mais de ${usage?.windowDays ?? 90} dias. `}
-                  {staleUsage > 0 &&
-                    `${staleUsage} chave(s) estão sem uso há mais de ${usage?.windowDays ?? 90} dias. `}
-                  Revise as chaves esquecidas no filtro “Sem uso recente” e revogue as que não forem
-                  mais necessárias — a revogação não é automática.
-                </p>
+                <div className="space-y-2">
+                  <p className="text-sm text-ink">
+                    {neverUsed > 0 &&
+                      `${neverUsed} chave(s) nunca foram usadas e foram criadas há mais de ${usage?.windowDays ?? 90} dias. `}
+                    {staleUsage > 0 &&
+                      `${staleUsage} chave(s) estão sem uso há mais de ${usage?.windowDays ?? 90} dias. `}
+                    Revise as chaves esquecidas no filtro “Sem uso recente” e revogue as que não
+                    forem mais necessárias — a revogação não é automática.
+                  </p>
+                  {staleListFilterActive ? (
+                    <p className="text-xs font-bold text-ink" role="status">
+                      Sem uso recente já filtradas na lista abaixo.
+                    </p>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => showStateInList('stale')}
+                    >
+                      Ver sem uso recente
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
 

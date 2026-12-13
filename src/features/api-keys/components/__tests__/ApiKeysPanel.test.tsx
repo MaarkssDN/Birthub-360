@@ -542,6 +542,86 @@ describe('ApiKeysPanel', () => {
     }
   });
 
+  it('atalho Ver sem uso recente filtra a lista preservando busca/escopo/ordenação; zero sem botão', async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      value: scrollIntoView,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      const day = 24 * 60 * 60 * 1000;
+      const ago = (days: number) => new Date(Date.now() - days * day).toISOString();
+      const usable = {
+        ...legacyKey,
+        scopes: ['leads:read'],
+        legacyInert: false,
+        legacyReason: null,
+      };
+      apiMock.activationStatus.mockResolvedValue({
+        activation: { ...statusOff, usageSummary: { windowDays: 90, neverUsed: 1, stale: 1 } },
+      });
+      apiMock.list.mockResolvedValue({
+        keys: [
+          { ...usable, id: 'k-esq', name: 'parceiro esquecida', createdAt: ago(100) },
+          {
+            ...usable,
+            id: 'k-parada',
+            name: 'parceiro parada',
+            createdAt: ago(200),
+            lastUsedAt: ago(100),
+          },
+          { ...usable, id: 'k-nova', name: 'outra nova', createdAt: ago(1) },
+        ],
+        legacySummary: { total: 3, legacyInert: 0, revoked: 0 },
+      });
+      const { unmount } = render(<ApiKeysPanel />);
+
+      const shortcut = await screen.findByRole('button', { name: 'Ver sem uso recente' });
+      // Busca pelo escopo para o destaque <mark> não quebrar os nomes assertados.
+      fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'leads' } });
+      fireEvent.change(screen.getByLabelText('Escopo'), { target: { value: 'leads:read' } });
+      fireEvent.change(screen.getByLabelText('Ordenar por'), { target: { value: 'name' } });
+      fireEvent.click(shortcut);
+
+      // Só o Estado muda: busca, escopo e ordenação são mantidos.
+      expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('stale');
+      expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('leads');
+      expect((screen.getByLabelText('Escopo') as HTMLSelectElement).value).toBe('leads:read');
+      expect((screen.getByLabelText('Ordenar por') as HTMLSelectElement).value).toBe('name');
+      expect(screen.getByText('2 de 3 chaves')).toBeTruthy();
+      expect(screen.getByText('parceiro esquecida')).toBeTruthy();
+      expect(screen.getByText('parceiro parada')).toBeTruthy();
+      expect(screen.queryByText('outra nova')).toBeNull();
+      expect(scrollIntoView).toHaveBeenCalled();
+      expect(document.activeElement?.textContent).toBe('Chaves existentes');
+
+      // Já filtrado: botão some e o aviso declara o estado.
+      expect(screen.queryByRole('button', { name: 'Ver sem uso recente' })).toBeNull();
+      expect(screen.getByText('Sem uso recente já filtradas na lista abaixo.')).toBeTruthy();
+
+      // Trocar o Estado restaura o botão.
+      fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'all' } });
+      expect(screen.getByRole('button', { name: 'Ver sem uso recente' })).toBeTruthy();
+      expect(screen.queryByText('Sem uso recente já filtradas na lista abaixo.')).toBeNull();
+      unmount();
+
+      // Zero sem uso: sem aviso nem botão do atalho.
+      apiMock.activationStatus.mockResolvedValue({ activation: statusOff });
+      apiMock.list.mockResolvedValue({
+        keys: [{ ...usable, id: 'k-nova', name: 'outra nova', createdAt: ago(1) }],
+        legacySummary: { total: 1, legacyInert: 0, revoked: 0 },
+      });
+      render(<ApiKeysPanel />);
+      expect(await screen.findByText('Chaves existentes')).toBeTruthy();
+      expect(screen.queryByText(/revogação não é automática/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Ver sem uso recente' })).toBeNull();
+    } finally {
+      // @ts-expect-error restaura o jsdom sem scrollIntoView
+      HTMLElement.prototype.scrollIntoView = undefined;
+    }
+  });
+
   it('chave utilizável mais antiga: idade do generatedAt, só data sem carimbo, some ausente', async () => {
     const oldest = '2026-12-03T12:00:00.000Z';
     const oldestDate = new Date(oldest).toLocaleDateString('pt-BR');
