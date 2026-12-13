@@ -1345,4 +1345,47 @@ describe('ApiKeysPanel', () => {
     await waitFor(() => expect((done as HTMLButtonElement).disabled).toBe(false));
     expect(apiMock.list.mock.calls.length).toBe(counts.list + 1);
   });
+
+  it('Ctrl/⌘+Shift+K dentro do painel foca a busca; fora e Ctrl+K puro não; Esc limpa', async () => {
+    render(
+      <div>
+        <button type="button">Fora do painel</button>
+        <ApiKeysPanel />
+      </div>,
+    );
+    const search = (await screen.findByLabelText('Buscar chave')) as HTMLInputElement;
+    expect(search.getAttribute('aria-keyshortcuts')).toBe('Control+Shift+K Meta+Shift+K');
+    expect(screen.getByText('Ctrl/⌘+Shift+K')).toBeTruthy();
+
+    // Fora do painel: atalho não interfere nem rouba o foco.
+    const outside = screen.getByRole('button', { name: 'Fora do painel' });
+    outside.focus();
+    fireEvent.keyDown(outside, { key: 'K', ctrlKey: true, shiftKey: true });
+    expect(document.activeElement).toBe(outside);
+
+    // Ctrl+K puro dentro do painel é da Command Palette: não foca a busca.
+    const stateFilter = screen.getByLabelText('Estado');
+    stateFilter.focus();
+    fireEvent.keyDown(stateFilter, { key: 'k', ctrlKey: true });
+    expect(document.activeElement).toBe(stateFilter);
+
+    // Ctrl+Shift+K dentro do painel foca a busca e seleciona o termo.
+    fireEvent.change(search, { target: { value: 'antiga' } });
+    stateFilter.focus();
+    fireEvent.keyDown(stateFilter, { key: 'K', ctrlKey: true, shiftKey: true });
+    expect(document.activeElement).toBe(search);
+    expect(search.selectionStart).toBe(0);
+    expect(search.selectionEnd).toBe('antiga'.length);
+
+    // ⌘+Shift+K também foca.
+    stateFilter.focus();
+    fireEvent.keyDown(stateFilter, { key: 'K', metaKey: true, shiftKey: true });
+    expect(document.activeElement).toBe(search);
+
+    // Esc no campo limpa a busca mantendo o foco.
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(search.value).toBe('');
+    expect(document.activeElement).toBe(search);
+    expect(screen.getByText('chave antiga')).toBeTruthy();
+  });
 });

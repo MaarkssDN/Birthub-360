@@ -1,5 +1,13 @@
 import { AlertTriangle, Copy, Download, KeyRound, Loader2, RefreshCw, Trash2 } from 'lucide-react';
-import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Fragment,
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import {
   Card,
@@ -337,6 +345,27 @@ export function ApiKeysPanel() {
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const auditSectionRef = useRef<HTMLElement | null>(null);
   const auditHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const keySearchRef = useRef<HTMLInputElement | null>(null);
+
+  /**
+   * Atalho da busca escopado ao painel: Ctrl/Cmd+Shift+K com foco dentro do
+   * painel foca "Buscar chave". Ctrl/Cmd+K puro é da Command Palette global
+   * e não é interceptado; fora do painel o handler nem dispara. Sem campo
+   * de busca renderizado (nenhuma chave), nada é engolido.
+   */
+  const handlePanelKeyDownCapture = (event: KeyboardEvent) => {
+    const isSearchShortcut =
+      (event.ctrlKey || event.metaKey) &&
+      event.shiftKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === 'k';
+    if (!isSearchShortcut || !keySearchRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.nativeEvent.stopImmediatePropagation();
+    keySearchRef.current.focus();
+    keySearchRef.current.select();
+  };
 
   useEffect(
     () => () => {
@@ -580,7 +609,7 @@ export function ApiKeysPanel() {
     );
 
   return (
-    <Card>
+    <Card onKeyDownCapture={handlePanelKeyDownCapture}>
       <CardHeader>
         <CardTitle className="text-title-amber">Chaves de API</CardTitle>
         <CardDescription>
@@ -909,12 +938,24 @@ export function ApiKeysPanel() {
                   <div className="space-y-1">
                     <label htmlFor="api-key-search" className="text-xs font-bold text-ink">
                       Buscar chave
-                    </label>
+                    </label>{' '}
+                    <kbd className="font-mono text-[10px] text-ink-2">Ctrl/⌘+Shift+K</kbd>
                     <Input
                       id="api-key-search"
+                      ref={keySearchRef}
                       value={keySearch}
                       onChange={(event) => setKeySearch(event.target.value)}
+                      onKeyDown={(event) => {
+                        // Esc limpa a busca mantendo o foco no campo; já
+                        // vazio, o Esc segue o caminho normal (ex.: fechar).
+                        if (event.key !== 'Escape' || keySearch === '') return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        event.nativeEvent.stopImmediatePropagation();
+                        setKeySearch('');
+                      }}
                       placeholder="Nome ou escopo"
+                      aria-keyshortcuts="Control+Shift+K Meta+Shift+K"
                     />
                   </div>
                   <div className="space-y-1">
