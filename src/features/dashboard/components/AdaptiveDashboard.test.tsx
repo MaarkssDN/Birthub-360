@@ -31,6 +31,18 @@ describe('AdaptiveDashboard', () => {
     expect(document.body.textContent).toContain('Seu workspace — SDR');
   });
 
+  it('workspace READY sem nome de cargo não mostra título pendurado', () => {
+    hook.mockReturnValue({
+      workspace: { status: 'READY', jobRole: null },
+      isLoading: false,
+      error: null,
+    });
+    render(<AdaptiveDashboard />);
+    expect(screen.getByText('secao-workspace')).toBeTruthy();
+    expect(document.body.textContent).toContain('Seu workspace');
+    expect(document.body.textContent).not.toContain('Seu workspace —');
+  });
+
   it('carregando workspace mantém base sem seção inventada', () => {
     hook.mockReturnValue({ workspace: null, isLoading: true, error: null });
     render(<AdaptiveDashboard />);
