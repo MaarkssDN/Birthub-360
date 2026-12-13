@@ -31,6 +31,24 @@ describe('DashboardBuilderModal', () => {
     expect(screen.getByText('CLOSER')).toBeDefined();
   });
 
+  it('títulos de seção não são labels órfãos sem controle associado', () => {
+    const { container } = render(<DashboardBuilderModal {...defaultProps} />);
+
+    for (const titulo of [
+      /1\. Perfil Operacional/i,
+      /2\. Indicadores Chave no Topo/i,
+      /3\. Organização dos Blocos/i,
+    ]) {
+      const elemento = screen.getByText(titulo);
+      expect(elemento.tagName).toBe('P');
+    }
+    for (const label of container.querySelectorAll('label')) {
+      const associado =
+        label.htmlFor !== '' || label.querySelector('input, select, textarea') !== null;
+      expect(associado).toBe(true);
+    }
+  });
+
   it('chama onSelectRole ao clicar em outro cargo', () => {
     const onSelectRole = vi.fn();
     render(<DashboardBuilderModal {...defaultProps} onSelectRole={onSelectRole} />);

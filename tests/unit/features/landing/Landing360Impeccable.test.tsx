@@ -137,6 +137,30 @@ describe('Landing360Impeccable', () => {
     expect(screen.getAllByText(/Revenue Command Center/i).length).toBeGreaterThan(0);
   });
 
+  it('associa labels aos campos de autenticação e nomeia o toggle de senha', () => {
+    renderPage('/login', 'login');
+
+    const email = screen.getByLabelText('E-mail');
+    expect(email).toHaveAttribute('id', 'landing-auth-email');
+    expect(email).toHaveAttribute('name', 'email');
+    expect(email).toHaveAttribute('autoComplete', 'email');
+
+    const senha = screen.getByLabelText('Senha');
+    expect(senha).toHaveAttribute('id', 'landing-auth-password');
+    expect(senha).toHaveAttribute('autoComplete', 'current-password');
+
+    const toggle = screen.getByRole('button', { name: 'Mostrar senha' });
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Ocultar senha' })).toBeInTheDocument();
+    expect(senha).toHaveAttribute('type', 'text');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Criar$/i }));
+    const nome = screen.getByLabelText('Nome');
+    expect(nome).toHaveAttribute('id', 'landing-auth-name');
+    expect(nome).toHaveAttribute('autoComplete', 'name');
+    expect(screen.getByLabelText('Senha')).toHaveAttribute('autoComplete', 'new-password');
+  });
+
   it('abre a tela de login direto na rota /login e interpreta erros da query string', () => {
     renderPage('/login?error=sso_failed', 'login');
     expect(screen.getByText(/Falha na autenticação via SSO/i)).toBeInTheDocument();

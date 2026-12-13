@@ -464,11 +464,13 @@ Consultivo, profissional, calmo e seguro.`}
                   <div className="relative">
                     <input
                       type="text"
+                      aria-label="Mensagem para testar o agente"
                       placeholder="Digite uma mensagem para testar o agente..."
                       className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg pl-4 pr-12 py-3 text-sm focus:outline-none focus:border-brand"
                     />
                     <button
                       type="button"
+                      aria-label="Enviar mensagem"
                       className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-brand text-white rounded-md hover:bg-brand-600 transition-colors"
                     >
                       <ArrowLeft className="h-4 w-4 rotate-180" />
