@@ -629,10 +629,11 @@ export function ApiKeysPanel() {
   const revokedListFilterActive = keyStateFilter === 'revoked';
   const legacyListFilterActive = keyStateFilter === 'legacy';
   const expiringListFilterActive = keyStateFilter === 'expiring';
+  const expiredListFilterActive = keyStateFilter === 'expired';
   const staleListFilterActive = keyStateFilter === 'stale';
 
   /**
-   * Atalho dos avisos para a lista (revogadas/legadas/expirando/sem uso): aplica
+   * Atalho dos avisos para a lista (revogadas/legadas/expirando/expiradas/sem uso): aplica
    * o Estado correspondente preservando busca, escopo e ordenação
    * vigentes, e leva foco/rolagem à seção da lista. Se o filtro já
    * estiver aplicado, o botão some e o aviso declara o estado (sem
@@ -866,21 +867,40 @@ export function ApiKeysPanel() {
                     Faça a rotação: crie uma chave nova, troque no cliente e revogue a antiga. Este
                     aviso aparece só nesta tela — não há notificação automática.
                   </p>
-                  {expiringSoon > 0 &&
-                    (expiringListFilterActive ? (
-                      <p className="text-xs font-bold text-ink" role="status">
-                        Expirando já filtradas na lista abaixo.
-                      </p>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => showStateInList('expiring')}
-                      >
-                        Ver expirando
-                      </Button>
-                    ))}
+                  {(expiringSoon > 0 || expired > 0) && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {expiringSoon > 0 &&
+                        (expiringListFilterActive ? (
+                          <p className="text-xs font-bold text-ink" role="status">
+                            Expirando já filtradas na lista abaixo.
+                          </p>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => showStateInList('expiring')}
+                          >
+                            Ver expirando
+                          </Button>
+                        ))}
+                      {expired > 0 &&
+                        (expiredListFilterActive ? (
+                          <p className="text-xs font-bold text-ink" role="status">
+                            Expiradas já filtradas na lista abaixo.
+                          </p>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => showStateInList('expired')}
+                          >
+                            Ver expiradas
+                          </Button>
+                        ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}

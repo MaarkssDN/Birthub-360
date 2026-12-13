@@ -542,6 +542,105 @@ describe('ApiKeysPanel', () => {
     }
   });
 
+  it('atalho Ver expiradas filtra a lista preservando busca/escopo/ordenação e coexiste com Ver expirando; zero sem botão', async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      value: scrollIntoView,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      const day = 24 * 60 * 60 * 1000;
+      const usable = {
+        ...legacyKey,
+        scopes: ['leads:read'],
+        legacyInert: false,
+        legacyReason: null,
+      };
+      apiMock.activationStatus.mockResolvedValue({
+        activation: {
+          ...statusOff,
+          expirationSummary: { windowDays: 30, expiringSoon: 1, expired: 2 },
+        },
+      });
+      apiMock.list.mockResolvedValue({
+        keys: [
+          {
+            ...usable,
+            id: 'k-expd',
+            name: 'parceiro expirada',
+            expiresAt: new Date(Date.now() - day).toISOString(),
+          },
+          {
+            ...usable,
+            id: 'k-expg',
+            name: 'parceiro expirando',
+            expiresAt: new Date(Date.now() + 10 * day).toISOString(),
+          },
+          { ...usable, id: 'k-ativa', name: 'parceiro ativa' },
+          {
+            ...usable,
+            id: 'k-outra',
+            name: 'outra expirada',
+            expiresAt: new Date(Date.now() - 2 * day).toISOString(),
+          },
+        ],
+        legacySummary: { total: 4, legacyInert: 0, revoked: 0 },
+      });
+      const { unmount } = render(<ApiKeysPanel />);
+
+      // Coexistência: os dois atalhos do aviso aparecem juntos.
+      const shortcut = await screen.findByRole('button', { name: 'Ver expiradas' });
+      expect(screen.getByRole('button', { name: 'Ver expirando' })).toBeTruthy();
+      // Busca pelo escopo para o destaque <mark> não quebrar os nomes assertados.
+      fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'leads' } });
+      fireEvent.change(screen.getByLabelText('Escopo'), { target: { value: 'leads:read' } });
+      fireEvent.change(screen.getByLabelText('Ordenar por'), { target: { value: 'name' } });
+      fireEvent.click(shortcut);
+
+      // Só o Estado muda: busca, escopo e ordenação são mantidos.
+      expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('expired');
+      expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('leads');
+      expect((screen.getByLabelText('Escopo') as HTMLSelectElement).value).toBe('leads:read');
+      expect((screen.getByLabelText('Ordenar por') as HTMLSelectElement).value).toBe('name');
+      expect(screen.getByText('2 de 4 chaves')).toBeTruthy();
+      expect(screen.getByText('parceiro expirada')).toBeTruthy();
+      expect(screen.getByText('outra expirada')).toBeTruthy();
+      expect(screen.queryByText('parceiro ativa')).toBeNull();
+      expect(scrollIntoView).toHaveBeenCalled();
+      expect(document.activeElement?.textContent).toBe('Chaves existentes');
+
+      // Já filtrado: botão some, aviso declara o estado e o outro atalho segue.
+      expect(screen.queryByRole('button', { name: 'Ver expiradas' })).toBeNull();
+      expect(screen.getByText('Expiradas já filtradas na lista abaixo.')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Ver expirando' })).toBeTruthy();
+
+      // Trocar o Estado restaura o botão.
+      fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'all' } });
+      expect(screen.getByRole('button', { name: 'Ver expiradas' })).toBeTruthy();
+      expect(screen.queryByText('Expiradas já filtradas na lista abaixo.')).toBeNull();
+      unmount();
+
+      // Zero expiradas (só expirando): aviso aparece, sem botão de expiradas.
+      apiMock.activationStatus.mockResolvedValue({
+        activation: {
+          ...statusOff,
+          expirationSummary: { windowDays: 30, expiringSoon: 1, expired: 0 },
+        },
+      });
+      apiMock.list.mockResolvedValue({
+        keys: [{ ...usable, id: 'k-ativa', name: 'parceiro ativa' }],
+        legacySummary: { total: 1, legacyInert: 0, revoked: 0 },
+      });
+      render(<ApiKeysPanel />);
+      expect(await screen.findByRole('button', { name: 'Ver expirando' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Ver expiradas' })).toBeNull();
+    } finally {
+      // @ts-expect-error restaura o jsdom sem scrollIntoView
+      HTMLElement.prototype.scrollIntoView = undefined;
+    }
+  });
+
   it('atalho Ver sem uso recente filtra a lista preservando busca/escopo/ordenação; zero sem botão', async () => {
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
