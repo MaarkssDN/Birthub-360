@@ -10,7 +10,6 @@
  */
 import { meetsShadowCriteria, type ShadowDayReport } from './pii-shadow-daily.js';
 
-export { meetsShadowCriteria } from './pii-shadow-daily.js';
 
 export interface ShadowLedgerEntry {
   /** Data local do dia de shadow, `YYYY-MM-DD`. */
