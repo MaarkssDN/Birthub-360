@@ -37,6 +37,19 @@ describe('CalendarHeatmap', () => {
     expect(onSelectDay).toHaveBeenCalledWith('2026-12-10');
   });
 
+  it('dia não selecionado não marca aria-pressed', () => {
+    render(
+      <CalendarHeatmap
+        days={[{ date: '2026-12-10', count: 2 }]}
+        onSelectDay={vi.fn()}
+        selectedDate="2026-12-11"
+      />,
+    );
+    expect(screen.getByLabelText('2026-12-10: 2 atividades').getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+  });
+
   it('sem onSelectDay as células ficam desabilitadas', () => {
     render(<CalendarHeatmap days={[{ date: '2026-12-10', count: 2 }]} />);
     const cell = screen.getByLabelText('2026-12-10: 2 atividades') as HTMLButtonElement;
