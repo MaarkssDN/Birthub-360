@@ -41,6 +41,15 @@ function formatDate(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
+/** Critérios aprovados do dia satisfatório (decisão do Marcelo, 2026-12-13). */
+export function meetsShadowCriteria(r: ShadowDayReport): boolean {
+  return (
+    r.tier1Recall >= 0.99 && r.evaluationLeakage <= 0.01 && r.falsePositiveRate <= 0.02 &&
+    r.syntheticCanaryLeakage === 0 && r.legacyLossRate === 0 &&
+    (r.latencyMsP95 === undefined || r.latencyMsP95 <= 100)
+  );
+}
+
 /**
  * Acrescenta o dia de hoje ao livro, um dia por vez. Rejeita duplicidade,
  * data fora de ordem e troca de SHA no meio da sequência: o livro é
@@ -56,10 +65,7 @@ export function appendShadowLedgerEntry(
   if (!Number.isInteger(r.documents) || r.documents <= 0 || rates.some((v) => !(v >= 0 && v <= 1))) {
     throw new Error(`relatório fora do intervalo: ${entry.date}`);
   }
-  const meets =
-    r.tier1Recall >= 0.99 && r.evaluationLeakage <= 0.01 && r.falsePositiveRate <= 0.02 &&
-    r.syntheticCanaryLeakage === 0 && r.legacyLossRate === 0 &&
-    (r.latencyMsP95 === undefined || r.latencyMsP95 <= 100);
+  const meets = meetsShadowCriteria(r);
   if (r.satisfactory !== meets) throw new Error(`satisfactory inconsistente: ${entry.date}`);
   const last = entries[entries.length - 1];
   if (last) {
@@ -100,10 +106,7 @@ export function assessShadowLedger(
     }
     seen.add(entry.date);
     const r = entry.report;
-    const meets =
-      r.tier1Recall >= 0.99 && r.evaluationLeakage <= 0.01 && r.falsePositiveRate <= 0.02 &&
-      r.syntheticCanaryLeakage === 0 && r.legacyLossRate === 0 &&
-      (r.latencyMsP95 === undefined || r.latencyMsP95 <= 100);
+    const meets = meetsShadowCriteria(r);
     if (r.satisfactory !== meets) failures.push(`satisfactory inconsistente: ${entry.date}`);
     const consecutive = previousMs !== null && ms - previousMs === DAY_MS;
     if (!entry.report.satisfactory || r.satisfactory !== meets) {
