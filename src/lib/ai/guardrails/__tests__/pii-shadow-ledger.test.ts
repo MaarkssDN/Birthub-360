@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { runShadowDay } from '../pii-shadow-daily.js';
-import { assessShadowLedger, type ShadowLedgerEntry } from '../pii-shadow-ledger.js';
+import {
+  appendShadowLedgerEntry,
+  assessShadowLedger,
+  type ShadowLedgerEntry,
+} from '../pii-shadow-ledger.js';
 
 const SHA = 'f4c3a2ad3b85764d7d45d576c9b4b14ce7eea55b';
 function entries(dates: string[], sha = SHA): ShadowLedgerEntry[] {
@@ -43,6 +47,20 @@ describe('livro dos 7 dias corridos de shadow', () => {
     const result = assessShadowLedger(ruim);
     expect(result.shadowComplete).toBe(false);
     expect(result.failures).toContain('dia não satisfatório: 2026-12-16');
+  });
+
+  it('append um dia por vez rejeita duplicidade, ordem e troca de SHA', () => {
+    const day1 = entries(['2026-12-13'])[0];
+    const book = appendShadowLedgerEntry([], day1);
+    expect(book).toHaveLength(1);
+    expect(() => appendShadowLedgerEntry(book, day1)).toThrow('dia duplicado');
+    expect(() =>
+      appendShadowLedgerEntry(book, { ...day1, date: '2026-12-12' }),
+    ).toThrow('fora de ordem');
+    expect(() =>
+      appendShadowLedgerEntry(book, { ...day1, date: '2026-12-14', sha: 'outro' }),
+    ).toThrow('SHA mudou');
+    expect(appendShadowLedgerEntry(book, { ...day1, date: '2026-12-14' })).toHaveLength(2);
   });
 
   it('sem data de CI verde o prazo do parecer não começa', () => {

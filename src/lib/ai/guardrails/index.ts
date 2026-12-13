@@ -39,6 +39,7 @@ export {
   type ShadowWeekReport,
 } from './pii-shadow-daily.js';
 export {
+  appendShadowLedgerEntry,
   assessShadowLedger,
   type ShadowLedgerAssessment,
   type ShadowLedgerEntry,

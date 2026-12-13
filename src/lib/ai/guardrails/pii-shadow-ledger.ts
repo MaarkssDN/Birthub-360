@@ -42,6 +42,25 @@ function formatDate(ms: number): string {
 }
 
 /**
+ * Acrescenta o dia de hoje ao livro, um dia por vez. Rejeita duplicidade,
+ * data fora de ordem e troca de SHA no meio da sequência: o livro é
+ * append-only e o erro aparece na escrita, não só na avaliação.
+ */
+export function appendShadowLedgerEntry(
+  entries: readonly ShadowLedgerEntry[],
+  entry: ShadowLedgerEntry,
+): ShadowLedgerEntry[] {
+  if (parseDate(entry.date) === null) throw new Error(`data inválida: ${entry.date}`);
+  const last = entries[entries.length - 1];
+  if (last) {
+    if (entry.date === last.date) throw new Error(`dia duplicado: ${entry.date}`);
+    if (entry.date < last.date) throw new Error(`data fora de ordem: ${entry.date}`);
+    if (entry.sha !== last.sha) throw new Error(`SHA mudou durante o shadow: ${entry.date}`);
+  }
+  return [...entries, entry];
+}
+
+/**
  * Avalia o livro de shadow. `ciGreenOn` é a data em que o CI ficou verde
  * no head exato; sem ela o prazo do parecer não começa a contar.
  */
