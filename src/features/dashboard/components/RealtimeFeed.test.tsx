@@ -6,6 +6,7 @@ vi.mock('../../../lib/sse.js', () => ({
   readSseStream: (...args: unknown[]) => readSseStream(...args),
 }));
 vi.mock('../../../lib/soundEffects.js', () => ({ SoundFX: { play: vi.fn() } }));
+vi.mock('canvas-confetti', () => ({ default: vi.fn() }));
 
 import { RealtimeFeed } from './RealtimeFeed.js';
 
@@ -29,6 +30,18 @@ describe('RealtimeFeed', () => {
     });
     render(<RealtimeFeed />);
     expect(await screen.findByText('Negócio perdido/desqualificado.')).toBeTruthy();
+  });
+
+  it('evento DEAL_WON aparece como sucesso', async () => {
+    readSseStream.mockImplementation(async (_res: unknown, onEvent: (e: unknown) => void) => {
+      onEvent({
+        event: 'crm_event',
+        data: JSON.stringify({ type: 'DEAL_WON', dealTitle: 'Contrato Ana', value: 5000 }),
+      });
+    });
+    render(<RealtimeFeed />);
+    expect(await screen.findByText('Negócio ganho!')).toBeTruthy();
+    expect(screen.getByText('Sucesso')).toBeTruthy();
   });
 
   it('falha de conexão mostra offline com retry', async () => {
