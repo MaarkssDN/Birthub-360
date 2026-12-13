@@ -33,6 +33,12 @@ describe('RealtimeCockpitWidget', () => {
     expect(screen.getByText('12')).toBeTruthy();
   });
 
+  it('carregando sem dados não mostra métrica', () => {
+    hook.mockReturnValue({ data: null, loading: true, error: null, isLiveConnected: false, refetch: vi.fn() });
+    render(<RealtimeCockpitWidget />);
+    expect(screen.queryByText('SSE Live')).toBeNull();
+  });
+
   it('sem SSE mostra polling, sem fingir live', () => {
     hook.mockReturnValue({
       data: { leadsToday: 0, dealsWonToday: 0, wonRevenueToday: 0, activitiesToday: 0, conversionRateToday: 0, anomaly: null },
