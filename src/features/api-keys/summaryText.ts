@@ -80,7 +80,7 @@ export function buildApiKeySummaryText(status: ApiKeySummaryTextInput): string {
     `Acesso efetivo: ${onOff(status.effectiveEnabled)}`,
     `Escopos concedíveis: ${grantable.length > 0 ? grantable.join(', ') : 'nenhum'}`,
     `Escopos reservados: ${reserved.length > 0 ? reserved.join(', ') : 'nenhum'}`,
-    `Chaves utilizáveis: ${count(scopeSummary?.usableKeys)}${usableByScope}`,
+    `Chaves utilizáveis: ${count(scopeSummary?.usableKeys)} de ${count(status.legacySummary?.total)}${usableByScope}`,
     `Chave utilizável mais antiga criada em: ${oldestUsable ?? 'nenhuma'}`,
     `Legadas inertes: ${count(status.legacySummary?.legacyInert)} de ${count(status.legacySummary?.total)}`,
     `Expirando em ${windowDays(expiration?.windowDays, 30)} dias: ${count(expiration?.expiringSoon)}; expiradas: ${count(expiration?.expired)}`,

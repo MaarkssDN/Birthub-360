@@ -188,7 +188,9 @@ describe('GET /api/api-keys/activation-status', () => {
 
     const a = await request(buildApp()).get('/api/api-keys/activation-status');
     expect(a.body.activation.organizationFlagEnabled).toBe(false);
+    // Total exibido na UI/resumo é este legacySummary.total, isolado por org.
     expect(a.body.activation.legacySummary).toEqual({ total: 0, legacyInert: 0 });
+    expect(a.body.activation.legacySummary.total).toBe(0);
     expect(a.body.activation.expirationSummary).toEqual({
       windowDays: 30,
       expiringSoon: 0,
@@ -200,6 +202,7 @@ describe('GET /api/api-keys/activation-status', () => {
       .set('x-org', 'org-b');
     expect(b.body.activation.organizationFlagEnabled).toBe(true);
     expect(b.body.activation.legacySummary).toEqual({ total: 1, legacyInert: 1 });
+    expect(b.body.activation.legacySummary.total).toBe(1);
     expect(b.body.activation.expirationSummary).toEqual({
       windowDays: 30,
       expiringSoon: 0,

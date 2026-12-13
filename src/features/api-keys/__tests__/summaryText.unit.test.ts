@@ -53,7 +53,7 @@ describe('buildApiKeySummaryText', () => {
         'Acesso efetivo: desligada',
         'Escopos concedíveis: leads:read, leads:write, deals:write',
         'Escopos reservados: webhooks:manage',
-        'Chaves utilizáveis: 4 (4 leads:read, 2 leads:write)',
+        'Chaves utilizáveis: 4 de 5 (4 leads:read, 2 leads:write)',
         'Chave utilizável mais antiga criada em: 2026-11-01T00:00:00.000Z',
         'Legadas inertes: 1 de 5',
         'Expirando em 30 dias: 2; expiradas: 1',
@@ -79,7 +79,7 @@ describe('buildApiKeySummaryText', () => {
       lifecycleSummary: { windowDays: 7, created: 0, revoked: 0 },
       scopeSummary: { usableKeys: 0, oldestUsableCreatedAt: null, byScope: {} },
     });
-    expect(text).toContain('Chaves utilizáveis: 0\n');
+    expect(text).toContain('Chaves utilizáveis: 0 de 0\n');
     expect(text).toContain('Chave utilizável mais antiga criada em: nenhuma');
     expect(text).toContain('Legadas inertes: 0 de 0');
     expect(text).toContain('Negações (7 dias): 0\n');
@@ -95,7 +95,7 @@ describe('buildApiKeySummaryText', () => {
     expect(text).toContain('Gerado em: não informado');
     expect(text).toContain('Kill switch global: desligada');
     expect(text).toContain('Escopos concedíveis: nenhum');
-    expect(text).toContain('Chaves utilizáveis: 0');
+    expect(text).toContain('Chaves utilizáveis: 0 de 0');
     expect(text).toContain('Chave utilizável mais antiga criada em: nenhuma');
     expect(text).toContain('Expirando em 30 dias: 0; expiradas: 0');
     expect(text).toContain('Sem uso recente (90 dias): nunca usadas 0; sem uso 0');

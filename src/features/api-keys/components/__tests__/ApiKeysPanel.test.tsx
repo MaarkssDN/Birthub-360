@@ -267,6 +267,7 @@ describe('ApiKeysPanel', () => {
           grantable: ['leads:read', 'leads:write', 'contacts:read', 'deals:read'],
           reserved: ['webhooks:manage'],
         },
+        legacySummary: { total: 5, legacyInert: 1 },
         scopeSummary: {
           usableKeys: 3,
           byScope: {
@@ -285,14 +286,26 @@ describe('ApiKeysPanel', () => {
     // Só escopos com contagem, na ordem do catálogo.
     expect(
       await screen.findByText(
-        /3 chave\(s\) utilizável\(is\) · leads:read 2, contacts:read 1, deals:read 2\./,
+        /3 chave\(s\) utilizável\(is\) de 5 chave\(s\) · leads:read 2, contacts:read 1, deals:read 2\./,
       ),
     ).toBeTruthy();
     unmount();
 
     apiMock.activationStatus.mockResolvedValue({ activation: statusOff });
+    const second = render(<ApiKeysPanel />);
+    expect(
+      await screen.findByText('Nenhuma chave utilizável nesta organização (2 chave(s) no total).'),
+    ).toBeTruthy();
+    second.unmount();
+
+    // Zero no total também é declarado, sem inventar chave.
+    apiMock.activationStatus.mockResolvedValue({
+      activation: { ...statusOff, legacySummary: { total: 0, legacyInert: 0 } },
+    });
     render(<ApiKeysPanel />);
-    expect(await screen.findByText('Nenhuma chave utilizável nesta organização.')).toBeTruthy();
+    expect(
+      await screen.findByText('Nenhuma chave utilizável nesta organização (0 chave(s) no total).'),
+    ).toBeTruthy();
   });
 
   it('chave utilizável mais antiga: idade do generatedAt, só data sem carimbo, some ausente', async () => {
@@ -323,7 +336,9 @@ describe('ApiKeysPanel', () => {
     // Ausente (null) e inválida: a linha some.
     apiMock.activationStatus.mockResolvedValue({ activation: statusOff });
     const third = render(<ApiKeysPanel />);
-    expect(await screen.findByText('Nenhuma chave utilizável nesta organização.')).toBeTruthy();
+    expect(
+      await screen.findByText('Nenhuma chave utilizável nesta organização (2 chave(s) no total).'),
+    ).toBeTruthy();
     expect(screen.queryByText(/mais antiga criada em/)).toBeNull();
     third.unmount();
 

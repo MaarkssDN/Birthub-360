@@ -231,7 +231,7 @@ automática.
 | Negações recentes | 7 dias | Eventos de acesso negado da organização, agrupados por motivo interno: chave revogada, chave expirada, organização não habilitada, escopo insuficiente, chave inválida e outro motivo. Chave inexistente não entra (não tem organização). O motivo aparece só aqui; o cliente v1 recebe `401`/`403` genérico |
 | Escritas recentes | 7 dias | Escritas via chave agrupadas por escopo (`leads:write`, `deals:write`, outro escopo) |
 | Ciclo recente | 7 dias | Chaves criadas e revogadas no período |
-| Por escopo | — | Chaves utilizáveis e, por escopo concedível, quantas utilizáveis o possuem. Chave com dois escopos conta nos dois, então a soma pode passar do total de utilizáveis. `webhooks:manage` (reservado) fica fora da contagem. A linha seguinte mostra a criação da chave utilizável mais antiga (`oldestUsableCreatedAt`, sem nome nem id), com a idade em dias calculada a partir do carimbo da fotografia; sem utilizável datada, a linha some. É só informação — sem alerta nem rotação automática |
+| Por escopo | — | Chaves utilizáveis **de quantas chaves a organização tem no total** (total já exposto em `legacySummary.total`, mesma listagem isolada por organização; nenhum campo novo) e, por escopo concedível, quantas utilizáveis o possuem. Chave com dois escopos conta nos dois, então a soma pode passar do total de utilizáveis. `webhooks:manage` (reservado) fica fora da contagem. A linha seguinte mostra a criação da chave utilizável mais antiga (`oldestUsableCreatedAt`, sem nome nem id), com a idade em dias calculada a partir do carimbo da fotografia; sem utilizável datada, a linha some. É só informação — sem alerta nem rotação automática |
 
 Resumos de atividade (negações, escritas, ciclo) só aparecem quando há
 movimento na janela; os demais avisos só aparecem com contagem maior que
@@ -243,7 +243,7 @@ Ao lado de **Atualizar**, **Copiar resumo** e **Baixar resumo .txt**
 (`resumo-chaves-api-AAAA-MM-DD.txt`) produzem o **mesmo texto puro** da
 fotografia exibida, gerado localmente no navegador: instante de geração,
 estado das três travas, escopos concedíveis e reservados do catálogo,
-utilizáveis (com quebra por escopo) e a criação da utilizável mais
+utilizáveis de quantas no total (com quebra por escopo) e a criação da utilizável mais
 antiga, legadas inertes, expiração, sem uso, negações por motivo,
 escritas por escopo e ciclo — só contagens, catálogo e datas, inclusive
 os zeros. **Nunca** entram nome, id, segredo, hash ou qualquer dado

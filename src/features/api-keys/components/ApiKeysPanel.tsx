@@ -626,6 +626,14 @@ export function ApiKeysPanel() {
 
   const generatedAtLabel = formatGeneratedAt(status?.generatedAt);
   const legacyInert = status?.legacySummary.legacyInert ?? 0;
+  // Total da organização já exposto em legacySummary.total (mesma listagem
+  // org-isolada do status); nenhum campo novo nem consulta nova.
+  const totalKeys =
+    typeof status?.legacySummary.total === 'number' &&
+    Number.isFinite(status.legacySummary.total) &&
+    status.legacySummary.total > 0
+      ? status.legacySummary.total
+      : 0;
   const expiration = status?.expirationSummary;
   const expiringSoon = expiration?.expiringSoon ?? 0;
   const expired = expiration?.expired ?? 0;
@@ -930,8 +938,8 @@ export function ApiKeysPanel() {
 
             <p className="text-sm text-ink-2" role="status">
               {usableKeys > 0
-                ? `${usableKeys} chave(s) utilizável(is)${usableByScope ? ` · ${usableByScope}` : ''}.`
-                : 'Nenhuma chave utilizável nesta organização.'}
+                ? `${usableKeys} chave(s) utilizável(is) de ${totalKeys} chave(s)${usableByScope ? ` · ${usableByScope}` : ''}.`
+                : `Nenhuma chave utilizável nesta organização (${totalKeys} chave(s) no total).`}
             </p>
             {oldestUsableLabel && (
               <p className="text-sm text-ink-2" role="status">
