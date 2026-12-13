@@ -44,6 +44,15 @@ describe('RealtimeFeed', () => {
     expect(screen.getByText('Sucesso')).toBeTruthy();
   });
 
+  it('tipo desconhecido aparece como evento com o tipo recebido', async () => {
+    readSseStream.mockImplementation(async (_res: unknown, onEvent: (e: unknown) => void) => {
+      onEvent({ event: 'crm_event', data: JSON.stringify({ type: 'LEAD_CREATED' }) });
+    });
+    render(<RealtimeFeed />);
+    expect(await screen.findByText('LEAD_CREATED')).toBeTruthy();
+    expect(screen.getByText('Evento')).toBeTruthy();
+  });
+
   it('falha de conexão mostra offline com retry', async () => {
     readSseStream.mockImplementation(() => Promise.reject(new Error('down')));
     render(<RealtimeFeed />);
