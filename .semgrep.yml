@@ -50,11 +50,43 @@ rules:
       reviewer: 13-nilo
       category: security
       subcategory: [tenancy]
+    # Exceção por categoria "varredura cross-tenant" (B no plano PR-C; dono 99, revisão 13):
+    # descobrir os tenants exige ler `Organization` (está em BYPASS_RLS_ALLOWED_MODELS) antes de
+    # existir um tenantId. Só o id; o trabalho por tenant roda em run({ tenantId }).
+    # Sem pattern-not-regex: ele descarta o bloco externo inteiro quando a forma aparece dentro
+    # dele (chamada aninhada, comentário ou string). Parecer 09 do PR #811, achado A1.
     pattern-either:
-      - pattern: |
-          $CTX.run({ ..., bypassRls: true, ... }, ...)
-      - pattern: |
-          $CTX.enterWith({ ..., bypassRls: true, ... })
+      # 1. Todo bypass que não tenha a estrutura da varredura.
+      - patterns:
+          - pattern-either:
+              - pattern: |
+                  $CTX.run({ ..., bypassRls: true, ... }, ...)
+              - pattern: |
+                  $CTX.enterWith({ ..., bypassRls: true, ... })
+          - pattern-not: |
+              $CTX.run({ bypassRls: true }, () => prisma.organization.findMany({ select: { id: true } }))
+          - pattern-not: |
+              $CTX.run({ bypassRls: true }, async () => prisma.organization.findMany({ select: { id: true } }))
+          - pattern-not: |
+              $CTX.run({ bypassRls: true }, async () => {
+                const $ROWS = await prisma.organization.findMany({ select: { id: true } });
+                return $ROWS;
+              })
+      # 2. A estrutura casa objetos parcialmente: acusa argumento que não seja exatamente o id.
+      - patterns:
+          - pattern-either:
+              - pattern: |
+                  $CTX.run({ bypassRls: true }, () => prisma.organization.findMany($ARGS))
+              - pattern: |
+                  $CTX.run({ bypassRls: true }, async () => prisma.organization.findMany($ARGS))
+              - pattern: |
+                  $CTX.run({ bypassRls: true }, async () => {
+                    const $ROWS = await prisma.organization.findMany($ARGS);
+                    return $ROWS;
+                  })
+          - metavariable-regex:
+              metavariable: $ARGS
+              regex: '(?!\{\s*select:\s*\{\s*id:\s*true\s*,?\s*\}\s*,?\s*\}\Z)'
     paths:
       exclude:
         - src/lib/tenant-prisma.ts
