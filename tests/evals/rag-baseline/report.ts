@@ -160,6 +160,10 @@ export function compareReports(
     deltas.abstentionRate = abstentionDelta;
     if (abstentionDelta < 0) regressions.push('abstentionRate');
     if (abstentionDelta > 0) improvements.push('abstentionRate');
+    // Total de sem-resposta encolhendo é cobertura perdida, não ganho.
+    if (candidate.abstention.total < baseline.abstention.total) {
+      regressions.push('abstentionTotal');
+    }
   }
   const groundingDelta = candidate.groundingMean - baseline.groundingMean;
   deltas.groundingMean = groundingDelta;

@@ -471,3 +471,21 @@ describe('rag-baseline cobertura do tipo', () => {
     expect(cmp.candidateBetter).toBe(false);
   });
 });
+
+describe('rag-baseline cobertura sem-resposta', () => {
+  it('total de abstenção encolhendo veta melhor', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const built = buildBaselineReport(dataset, run);
+    const base = { ...built, abstention: { total: 4, correct: 2 } };
+    const shrunk = {
+      ...base,
+      metrics: { ...base.metrics, contextPrecision: base.metrics.contextPrecision + 0.1 },
+      abstention: { total: 2, correct: 2 },
+    };
+    const cmp = compareReports(base, shrunk);
+    expect(cmp.regressions).toContain('abstentionTotal');
+    expect(cmp.candidateBetter).toBe(false);
+  });
+});
