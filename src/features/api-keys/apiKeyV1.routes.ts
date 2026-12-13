@@ -224,7 +224,7 @@ apiKeyV1DealRoutes.get('/', async (req, res, next) => {
 // chave antes de listar os itens.
 apiKeyV1DealRoutes.get('/:leadId/items', async (req, res, next) => {
   try {
-    const { organizationId } = (req as AuthRequest).user;
+    const { organizationId } = (req as unknown as AuthRequest).user;
     const lead = await container
       .resolve<LeadUseCases>('LeadUseCases')
       .findLeadById(organizationId, String(req.params.leadId));
