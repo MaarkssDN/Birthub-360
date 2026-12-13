@@ -15,6 +15,12 @@ describe('shadow diário sintético do piloto', () => {
     expect(JSON.stringify(day)).not.toMatch(/@|CPF|Pix/);
   });
 
+  it('dia 1 do livro (2026-12-13, seed do dia) satisfatório', () => {
+    const day = runShadowDay(20261213);
+    console.info('shadow ledger day1', JSON.stringify(day));
+    expect(day.satisfactory).toBe(true);
+  });
+
   it('semana simulada de 7 seeds agrega sem fingir dias corridos', () => {
     const week = runShadowWeek(20261214, true);
     console.info(
