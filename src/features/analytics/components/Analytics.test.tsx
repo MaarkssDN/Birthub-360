@@ -103,6 +103,35 @@ describe('Analytics', () => {
     expect(screen.getByText('70.0%')).toBeTruthy();
   });
 
+  it('pronto mostra as seções de decisão', async () => {
+    dashboard.mockResolvedValue({
+      isEmpty: false,
+      overview: {
+        totalLeads: 10,
+        conversionRate: 10,
+        closedThisMonth: 1,
+        lostThisMonth: 0,
+        overdueActivities: 0,
+        pendingActivities: 0,
+      },
+      tmqMetric: 2,
+      funnel: [],
+      monthly: [],
+      activitiesByType: [],
+      activitiesByStatus: [],
+      byOwner: [],
+      byTemperature: [],
+      bySource: [],
+      callHeatmap: [],
+      performanceReport: [],
+      lostReasons: [],
+    });
+    render(<Analytics />);
+    expect(await screen.findByText(/Principais Motivos de Perda/)).toBeTruthy();
+    expect(screen.getByText(/Tempo Médio de Qualificação/)).toBeTruthy();
+    expect(screen.getByText(/Performance: IA vs Humanos/)).toBeTruthy();
+  });
+
   it('trocar período busca o novo período', async () => {
     dashboard.mockResolvedValue({ isEmpty: true, monthly: [] });
     render(<Analytics />);
