@@ -71,3 +71,19 @@ Todos, no SHA exato que for ao piloto, com G4 do Silas e CI verde:
    para provedor externo) e decide critério/prazo/preservação.
 4. Lote de integração do piloto atrás de flag, shadow sintético, canário,
    enforce fail-closed — cada passo com G4 no SHA exato.
+
+## Decisão e implementação do piloto (2026-12-13 10:19)
+
+Marcelo aprovou shadow → enforce piloto controlado: critérios recall
+Tier 1 ≥99%, vazamento de avaliação ≤1%, FP ≤2%, canário sintético 0%,
+perda vs. legado 0%, fail-closed e shadow diário satisfatório por 7 dias.
+Preservação aprovada conforme a tabela acima; sensível bloqueia externo;
+dúvida restritiva. Piloto no gateway de saída para externos, isolado e
+sintético, após 7 dias de shadow + CI verde; parecer até 7 dias após os
+gates; produção só com decisão dele.
+
+Implementado em `pii-enforce-pilot.ts`, desligado por padrão e sem
+chamador de produção: exige flag, ambiente `synthetic-pilot`, base legal
+registrada, 7 dias de shadow e CI verde declarado; bloqueia falha, teto,
+sensível e banda de revisão. Ligar em tráfego real continua fora deste
+lote e depende da sequência shadow diário → CI verde → parecer.

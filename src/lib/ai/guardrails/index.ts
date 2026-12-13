@@ -23,3 +23,12 @@ export {
   type PiiObservationReport,
   type PiiObservationSummary,
 } from './pii-observation.js';
+export {
+  assessEnforceCriteria,
+  enforceExternalPilot,
+  ENFORCE_PILOT_MAX_CHARS,
+  ENFORCE_PILOT_REQUIRED_SHADOW_DAYS,
+  type EnforceCriteriaInput,
+  type EnforcePilotOptions,
+  type EnforcePilotResult,
+} from './pii-enforce-pilot.js';
