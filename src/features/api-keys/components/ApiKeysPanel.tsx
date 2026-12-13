@@ -11,7 +11,12 @@ import {
 import { Input } from '../../../components/ui/Input.js';
 import { Skeleton } from '../../../components/ui/Skeleton.js';
 import { toast } from '../../../lib/toast.js';
-import { type ApiKeyActivationStatus, type ApiKeyListItem, apiKeysApi } from '../apiKeys.api.js';
+import {
+  type ApiKeyActivationStatus,
+  type ApiKeyAuditEvent,
+  type ApiKeyListItem,
+  apiKeysApi,
+} from '../apiKeys.api.js';
 
 /**
  * Tela ADMIN de chaves de API (Configurações). Consome só os contratos reais
@@ -19,6 +24,13 @@ import { type ApiKeyActivationStatus, type ApiKeyListItem, apiKeysApi } from '..
  * exibidas: esta tela não liga nada — kill switch é env do operador e a flag
  * da organização é administrada em Feature Flags. Ativar é decisão separada.
  */
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  API_KEY_CREATED: 'Chave criada',
+  API_KEY_REVOKED: 'Chave revogada',
+  API_KEY_ACCESS_DENIED: 'Acesso negado',
+  API_KEY_WRITE: 'Escrita via chave',
+};
 
 function formatDate(value: string | null): string {
   return value ? new Date(value).toLocaleDateString('pt-BR') : '—';
@@ -53,6 +65,25 @@ export function ApiKeysPanel() {
   const [createdRawKey, setCreatedRawKey] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
+  const [auditEvents, setAuditEvents] = useState<ApiKeyAuditEvent[]>([]);
+  const [auditHasMore, setAuditHasMore] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [isLoadingAudit, setIsLoadingAudit] = useState(false);
+
+  // Auditoria carrega à parte: falha nela não derruba a gestão de chaves.
+  const loadAudit = useCallback(async (offset: number) => {
+    setIsLoadingAudit(true);
+    setAuditError(null);
+    try {
+      const page = await apiKeysApi.auditEvents(offset);
+      setAuditEvents((current) => (offset === 0 ? page.events : [...current, ...page.events]));
+      setAuditHasMore(page.pagination.hasMore);
+    } catch (err) {
+      setAuditError(err instanceof Error ? err.message : 'Não foi possível carregar a auditoria.');
+    } finally {
+      setIsLoadingAudit(false);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -73,7 +104,8 @@ export function ApiKeysPanel() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadAudit(0);
+  }, [load, loadAudit]);
 
   const toggleScope = (scope: string) =>
     setSelectedScopes((current) =>
@@ -96,6 +128,7 @@ export function ApiKeysPanel() {
       setSelectedScopes([]);
       setExpiresInDays('');
       await load();
+      await loadAudit(0);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não foi possível criar a chave.');
     } finally {
@@ -109,6 +142,7 @@ export function ApiKeysPanel() {
       await apiKeysApi.revoke(id);
       setConfirmRevokeId(null);
       await load();
+      await loadAudit(0);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não foi possível revogar a chave.');
     } finally {
@@ -343,6 +377,68 @@ export function ApiKeysPanel() {
                     ))}
                 </div>
               ))}
+            </section>
+
+            <section aria-label="Auditoria recente" className="space-y-3">
+              <h3 className="text-sm font-bold text-ink">Auditoria recente</h3>
+              <p className="text-xs text-ink-2">
+                Emissão, revogação, negações e escritas via chave nesta organização. O motivo
+                interno da negação aparece só aqui, para o ADMIN.
+              </p>
+              {auditError && (
+                <div
+                  role="alert"
+                  className="p-4 rounded-card border border-line bg-surface-2 space-y-3"
+                >
+                  <p className="text-sm text-ink">{auditError}</p>
+                  <Button type="button" variant="secondary" onClick={() => void loadAudit(0)}>
+                    Tentar novamente
+                  </Button>
+                </div>
+              )}
+              {!auditError && auditEvents.length === 0 && !isLoadingAudit && (
+                <p className="text-sm text-ink-2 p-4 text-center">
+                  Nenhum evento de auditoria de chaves ainda.
+                </p>
+              )}
+              {auditEvents.map((event) => (
+                <div
+                  key={event.id}
+                  className="p-3 rounded-card border border-line bg-surface-2 space-y-1"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-bold text-ink">
+                      {AUDIT_ACTION_LABELS[event.action] ?? event.action}
+                    </p>
+                    <p className="text-xs text-ink-2">
+                      {new Date(event.timestamp).toLocaleString('pt-BR')}
+                    </p>
+                  </div>
+                  <p className="text-xs text-ink-2 break-all">
+                    {[
+                      event.keyName ? `chave ${event.keyName}` : null,
+                      event.apiKeyId ? `id ${event.apiKeyId}` : null,
+                      event.reason ? `motivo ${event.reason}` : null,
+                      event.scope ? `escopo ${event.scope}` : null,
+                      event.route,
+                      event.status ? `status ${event.status}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+              ))}
+              {auditHasMore && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={isLoadingAudit}
+                  onClick={() => void loadAudit(auditEvents.length)}
+                >
+                  {isLoadingAudit && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Carregar mais
+                </Button>
+              )}
             </section>
           </>
         )}

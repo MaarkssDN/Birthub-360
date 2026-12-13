@@ -32,6 +32,27 @@ export interface ApiKeyActivationStatus {
   legacySummary: ApiKeyLegacySummary;
 }
 
+export interface ApiKeyAuditEvent {
+  id: string;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  actorId: string | null;
+  apiKeyId: string | null;
+  reason: string | null;
+  scope: string | null;
+  route: string | null;
+  status: number | null;
+  keyName: string | null;
+  keyScopes: string[] | null;
+  timestamp: string;
+}
+
+export interface ApiKeyAuditPage {
+  events: ApiKeyAuditEvent[];
+  pagination: { limit: number; offset: number; total: number; hasMore: boolean };
+}
+
 async function request<T>(endpoint: string, init?: RequestInit): Promise<T> {
   const token = localStorage.getItem('token');
   const response = await fetch(endpoint, {
@@ -60,6 +81,8 @@ export const apiKeysApi = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
+  auditEvents: (offset = 0, limit = 20) =>
+    request<ApiKeyAuditPage>(`/api/api-keys/audit-events?limit=${limit}&offset=${offset}`),
   revoke: (id: string) =>
     request<{ success: true }>(`/api/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

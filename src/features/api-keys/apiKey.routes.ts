@@ -13,6 +13,12 @@ import {
   InvalidApiKeyScopeError,
   summarizeLegacyApiKeys,
 } from './apiKey.scopes.js';
+import {
+  API_KEY_AUDIT_ACTIONS,
+  API_KEY_AUDIT_DEFAULT_LIMIT,
+  API_KEY_AUDIT_MAX_LIMIT,
+  listApiKeyAuditEvents,
+} from './apiKey.audit.js';
 import { createApiKey, listApiKeys, revokeApiKey } from './apiKey.service.js';
 import { getApiKeyActivationStatus } from './apiKey.status.js';
 
@@ -51,6 +57,45 @@ router.get('/activation-status', async (req: Request, res: Response, next: NextF
     const user = (req as AuthRequest).user;
     const activation = await getApiKeyActivationStatus(user.organizationId);
     res.json({ success: true, activation });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Trilha de auditoria apiKey da org (somente leitura, ADMIN): emissão,
+// revogação, negações e escritas via chave, paginada com teto. O motivo
+// interno da negação aparece só aqui, para ADMIN autenticado da org — o
+// cliente da API v1 continua recebendo 401/403 indistinguível. Declarada
+// antes de DELETE /:id para nunca ser capturada como id.
+const auditEventsQuerySchema = z.object({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(API_KEY_AUDIT_MAX_LIMIT)
+    .default(API_KEY_AUDIT_DEFAULT_LIMIT),
+  offset: z.coerce.number().int().min(0).max(100_000).default(0),
+  action: z.enum(API_KEY_AUDIT_ACTIONS).optional(),
+  apiKeyId: z.string().trim().min(1).max(100).optional(),
+});
+
+router.get('/audit-events', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = (req as AuthRequest).user;
+    const parsed = auditEventsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ success: false, error: 'Query inválida.', issues: parsed.error.issues });
+      return;
+    }
+    const { limit, offset } = parsed.data;
+    const { events, total } = await listApiKeyAuditEvents(user.organizationId, parsed.data);
+    res.json({
+      success: true,
+      events,
+      pagination: { limit, offset, total, hasMore: offset + events.length < total },
+    });
   } catch (error) {
     next(error);
   }

@@ -6,6 +6,7 @@ const apiMock = vi.hoisted(() => ({
   activationStatus: vi.fn(),
   create: vi.fn(),
   revoke: vi.fn(),
+  auditEvents: vi.fn(),
 }));
 
 vi.mock('../../apiKeys.api.js', () => ({ apiKeysApi: apiMock }));
@@ -47,6 +48,10 @@ beforeEach(() => {
     legacySummary: { total: 1, legacyInert: 1 },
   });
   apiMock.activationStatus.mockResolvedValue({ activation: statusOff });
+  apiMock.auditEvents.mockResolvedValue({
+    events: [],
+    pagination: { limit: 20, offset: 0, total: 0, hasMore: false },
+  });
 });
 
 describe('ApiKeysPanel', () => {
@@ -113,5 +118,41 @@ describe('ApiKeysPanel', () => {
     expect(apiMock.revoke).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar revogação' }));
     await waitFor(() => expect(apiMock.revoke).toHaveBeenCalledWith('k-legacy'));
+  });
+
+  it('auditoria recente: motivo da negação visível e carregar mais anexa', async () => {
+    const denied = {
+      id: 'e1',
+      action: 'API_KEY_ACCESS_DENIED',
+      entity: 'APIKey',
+      entityId: 'k1',
+      actorId: 'apikey:k1',
+      apiKeyId: 'k1',
+      reason: 'revoked',
+      scope: 'leads:read',
+      route: 'GET /api/v1/leads',
+      status: 401,
+      keyName: null,
+      keyScopes: null,
+      timestamp: '2026-12-13T00:00:00.000Z',
+    };
+    apiMock.auditEvents
+      .mockResolvedValueOnce({
+        events: [denied],
+        pagination: { limit: 20, offset: 0, total: 2, hasMore: true },
+      })
+      .mockResolvedValueOnce({
+        events: [{ ...denied, id: 'e2', action: 'API_KEY_CREATED', reason: null }],
+        pagination: { limit: 20, offset: 1, total: 2, hasMore: false },
+      });
+    render(<ApiKeysPanel />);
+
+    expect(await screen.findByText('Auditoria recente')).toBeTruthy();
+    expect(await screen.findByText('Acesso negado')).toBeTruthy();
+    expect(screen.getByText(/motivo revoked/)).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Carregar mais'));
+    expect(await screen.findByText('Chave criada')).toBeTruthy();
+    expect(apiMock.auditEvents).toHaveBeenLastCalledWith(1);
   });
 });
