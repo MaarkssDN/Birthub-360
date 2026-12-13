@@ -132,5 +132,8 @@ describe('critérios aprovados pelo Marcelo', () => {
         falsePositiveRate: 0.02,
       }).approved,
     ).toBe(true);
+    expect(assessEnforceCriteria({ ...ok, tier1Recall: 0 }).failures).toEqual([
+      'recall Tier 1 abaixo de 99%',
+    ]);
   });
 });
