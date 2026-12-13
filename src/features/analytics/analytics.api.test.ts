@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { formatMonthLabel, PERIOD_OPTIONS } from './analytics.api.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+const { get } = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('../../lib/api.js', () => ({ api: { get } }));
+
+import { analyticsApi, formatMonthLabel, PERIOD_OPTIONS } from './analytics.api.js';
 
 describe('formatMonthLabel', () => {
   it('formata YYYY-MM para rótulo curto pt-BR', () => {
@@ -19,5 +22,33 @@ describe('formatMonthLabel', () => {
 describe('PERIOD_OPTIONS', () => {
   it('períodos crescentes e sem duplicar', () => {
     expect([...PERIOD_OPTIONS]).toEqual([3, 6, 12, 24]);
+  });
+});
+
+describe('analyticsApi', () => {
+  beforeEach(() => {
+    get.mockReset();
+    get.mockResolvedValue({});
+  });
+
+  it('dashboard pede o período com timeout', async () => {
+    await analyticsApi.dashboard(12);
+    expect(get).toHaveBeenCalledWith('/api/analytics/dashboard?months=12', {
+      timeoutMs: 30_000,
+    });
+  });
+
+  it('timeline monta só os filtros informados', async () => {
+    await analyticsApi.unifiedTimeline({ period: '7d', search: 'ana maria', limit: 20 });
+    expect(get.mock.calls[0][0]).toBe(
+      '/api/analytics/unified-timeline?period=7d&search=ana+maria&limit=20',
+    );
+  });
+
+  it('url de exportação sem filtro não leva query vazia', () => {
+    expect(analyticsApi.exportUnifiedTimelineUrl()).toBe('/api/analytics/unified-timeline/export');
+    expect(analyticsApi.exportUnifiedTimelineUrl({ outcome: 'failed' })).toBe(
+      '/api/analytics/unified-timeline/export?outcome=failed',
+    );
   });
 });
