@@ -47,6 +47,17 @@ describe('TeamRankingWidget', () => {
     expect(screen.queryByText(/Ainda não há dados suficientes/)).toBeNull();
   });
 
+  it('único vendedor aparece no ranking', () => {
+    render(
+      <TeamRankingWidget
+        byOwner={[{ label: 'Carla', count: 4, won: 1 }]}
+        loading={false}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Carla')).toBeTruthy();
+  });
+
   it('vazio sem erro mostra estado honesto, sem ranking inventado', () => {
     render(<TeamRankingWidget byOwner={[]} loading={false} onRetry={vi.fn()} />);
     expect(screen.getByText(/Ainda não há dados suficientes/)).toBeTruthy();
