@@ -61,8 +61,20 @@ describe('parseOwnershipMatrix', () => {
       owner: 'Agente 94 (Tess)',
     });
     expect(entries).toContainEqual({
-      scope: 'infrastructure/**, charts/**, Dockerfile, docker-compose.yml',
+      scope: 'infrastructure/**, charts/**, Dockerfile',
       owner: 'Squad 90 (91 a 93)',
+    });
+    expect(entries).toContainEqual({
+      scope: 'docker-compose*.yml',
+      owner: 'Agente 93 (Max) (serviços de observabilidade revisados pelo Agente 95 Íon)',
+    });
+    expect(entries).toContainEqual({
+      scope: 'nginx/**, Caddyfile.oci, Caddyfile*',
+      owner: 'Agente 90 (Hélio) (ingress Helm em charts/** segue com o Agente 92 Kora)',
+    });
+    expect(entries).toContainEqual({
+      scope: 'src/features/lgpd/**, src/features/privacy/**, src/shared/services/dataSubject*.ts',
+      owner: 'Agente 08 (Dora) (documentação e governança em docs/lgpd/**: Agente 07 Íris)',
     });
     expect(entries).toContainEqual({ scope: '.agents/prompts/**', owner: 'Decisão humana' });
   });
@@ -134,6 +146,7 @@ describe('helpers de escopo', () => {
     expect(scopeExistsInRepo('src/App.tsx', ROOT)).toBe(true);
     expect(scopeExistsInRepo('Dockerfile', ROOT)).toBe(true);
     expect(scopeExistsInRepo('charts/**', ROOT)).toBe(true);
+    expect(scopeExistsInRepo('docker-compose*.yml', ROOT)).toBe(true);
     expect(scopeExistsInRepo('navegação principal', ROOT)).toBe(true); // prosa: não verificável
     expect(scopeExistsInRepo('path/que/nao/existe/**', ROOT)).toBe(false);
   });
