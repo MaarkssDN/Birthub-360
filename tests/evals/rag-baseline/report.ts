@@ -157,6 +157,10 @@ export function compareReports(
   deltas.groundingMean = groundingDelta;
   if (groundingDelta < 0) regressions.push('groundingMean');
   if (groundingDelta > 0) improvements.push('groundingMean');
+  // Delta não-finito (NaN/Infinity) não é neutro: número quebrado veta.
+  for (const [key, delta] of Object.entries(deltas)) {
+    if (!Number.isFinite(delta) && !regressions.includes(key)) regressions.push(key);
+  }
   return {
     comparable: true,
     deltas,

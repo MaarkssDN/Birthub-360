@@ -421,3 +421,19 @@ describe('rag-baseline README', () => {
     expect(readme).toContain('veta "candidato melhor"');
   });
 });
+
+describe('rag-baseline delta quebrado', () => {
+  it('NaN na comparação veta melhor', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const base = buildBaselineReport(dataset, run);
+    const broken = {
+      ...base,
+      metrics: { ...base.metrics, contextPrecision: base.metrics.contextPrecision + 0.1, mrr: Number.NaN },
+    };
+    const cmp = compareReports(base, broken);
+    expect(cmp.regressions).toContain('mrr');
+    expect(cmp.candidateBetter).toBe(false);
+  });
+});
