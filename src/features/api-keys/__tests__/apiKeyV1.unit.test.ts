@@ -147,6 +147,9 @@ import {
   apiKeyV1LeadRoutes,
   apiKeyV1ReportRoutes,
 } from '../apiKeyV1.routes.js';
+import { isApiKeyAccessGloballyEnabled } from '../apiKey.activation.js';
+import { API_KEY_SCOPES } from '../apiKey.scopes.js';
+import { FEATURE_FLAG_REGISTRY } from '../../feature-flags/domain/FeatureFlag.js';
 
 const KEY_A = 'bhk_chave-org-a';
 const KEY_B = 'bhk_chave-org-b';
@@ -665,5 +668,362 @@ describe('apiKeyAuth /api/v1 escrita (L4)', () => {
     expect(notMounted.status).toBe(404);
     expect(notMounted.body).toMatchObject({ success: false, code: 'NOT_FOUND', status: 404 });
     expect(writeEffects.createLead + writeEffects.addDealItem).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// R2 (parecer G4 Silas, ressalva 2): rate limit e auditoria POR CHAVE precisam
+// de prova no CI antes de a escrita ser liberada em qualquer escopo. Estes
+// testes são aditivos (nenhuma asserção anterior foi alterada) e usam só dados
+// sintéticos e o relógio injetável. Não ativam nada: as travas reais seguem
+// desligadas por padrão e é isso que o último bloco prova.
+// ---------------------------------------------------------------------------
+describe('R2 — rate limit por chave (leitura e escrita)', () => {
+  const idemFor = (n: number) => ({ 'x-idempotency-key': `r2-idem-${n}` });
+
+  it('escrita também consome o teto por chave: excedente → 429 + Retry-After, sem efeito e sem auditoria de escrita', async () => {
+    const { app } = buildApp({
+      rateLimit: { windowMs: 60_000, maxPerKey: 2, maxPerOrganization: 1_000 },
+    });
+    for (const n of [1, 2]) {
+      const ok = await request(app)
+        .post('/api/v1/leads')
+        .set('x-api-key', KEY_LEADS_WRITE)
+        .set(idemFor(n))
+        .send({ title: `Lead sintético ${n}` });
+      expect(ok.status).toBe(201);
+    }
+    const blocked = await request(app)
+      .post('/api/v1/leads')
+      .set('x-api-key', KEY_LEADS_WRITE)
+      .set(idemFor(3))
+      .send({ title: 'Lead sintético 3' });
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBeDefined();
+    expect(blocked.body).toMatchObject({ success: false, code: 'RATE_LIMITED', status: 429 });
+    expect(writeEffects.createLead).toBe(2);
+    const writeAudits = vi
+      .mocked(AuditService.log)
+      .mock.calls.filter(([entry]) => entry.action === 'API_KEY_WRITE');
+    expect(writeAudits).toHaveLength(2);
+  });
+
+  it('o teto é por chave: estourar uma chave não throttla outra chave (mesma org ou outra org)', async () => {
+    const { app } = buildApp({
+      rateLimit: { windowMs: 60_000, maxPerKey: 1, maxPerOrganization: 1_000 },
+    });
+    const first = await request(app)
+      .post('/api/v1/leads')
+      .set('x-api-key', KEY_LEADS_WRITE)
+      .set(idemFor(1))
+      .send({ title: 'x' });
+    expect(first.status).toBe(201);
+    const second = await request(app)
+      .post('/api/v1/leads')
+      .set('x-api-key', KEY_LEADS_WRITE)
+      .set(idemFor(2))
+      .send({ title: 'y' });
+    expect(second.status).toBe(429);
+    // outra chave da MESMA org segue livre
+    const sibling = await request(app)
+      .post('/api/v1/deals/deal-a/items')
+      .set('x-api-key', KEY_DEALS_WRITE)
+      .set(idemFor(3))
+      .send({ name: 'Item', unitPrice: 10 });
+    expect(sibling.status).toBe(201);
+    // chave de OUTRA org segue livre
+    expect((await request(app).get('/api/v1/leads').set('x-api-key', KEY_B)).status).toBe(200);
+  });
+
+  it('janela fixa: após windowMs o contador da chave reinicia (relógio injetado)', async () => {
+    let clock = 1_000_000;
+    const { app } = buildApp({
+      rateLimit: { windowMs: 60_000, maxPerKey: 1, maxPerOrganization: 1_000 },
+      now: () => clock,
+    });
+    expect((await request(app).get('/api/v1/leads').set('x-api-key', KEY_A)).status).toBe(200);
+    const blocked = await request(app).get('/api/v1/leads').set('x-api-key', KEY_A);
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBe('60');
+    clock += 60_001;
+    expect((await request(app).get('/api/v1/leads').set('x-api-key', KEY_A)).status).toBe(200);
+  });
+
+  it('negação por escopo vem ANTES do rate limit: não consome o teto da chave e é auditada por chave', async () => {
+    const { app, auditDenied } = buildApp({
+      rateLimit: { windowMs: 60_000, maxPerKey: 1, maxPerOrganization: 1_000 },
+    });
+    for (const n of [1, 2, 3]) {
+      const denied = await request(app)
+        .post('/api/v1/leads')
+        .set('x-api-key', KEY_A) // só leads:read + contacts:read
+        .set(idemFor(n))
+        .send({ title: 'x' });
+      expect(denied.status).toBe(403);
+    }
+    expect(auditDenied).toHaveBeenCalledTimes(3);
+    for (const [entry] of auditDenied.mock.calls as unknown as Array<
+      [
+        {
+          apiKeyId: string;
+          organizationId: string;
+          reason: string;
+          requiredScope: string;
+          route: string;
+          status: number;
+        },
+      ]
+    >) {
+      expect(entry).toMatchObject({
+        apiKeyId: 'key-a',
+        organizationId: 'org-a',
+        reason: 'insufficient_scope',
+        requiredScope: 'leads:write',
+        status: 403,
+      });
+      expect(entry.route).toContain('POST /api/v1/leads');
+    }
+    expect(writeEffects.createLead).toBe(0);
+    // o teto de 1 da chave segue intacto: a primeira leitura permitida passa
+    expect((await request(app).get('/api/v1/leads').set('x-api-key', KEY_A)).status).toBe(200);
+  });
+});
+
+describe('R2 — auditoria por chave (negação e escrita)', () => {
+  it('negação usa o auditor padrão do middleware: AuditLog por chave, ator apikey:<id>, org da chave, sem chave bruta', async () => {
+    // Sem override de auditDenied: exercita auditDeniedDefault → AuditService.log.
+    const app = express();
+    app.use(express.json());
+    app.use(
+      '/api/v1/leads',
+      apiKeyAuthByMethod(
+        { GET: 'leads:read', POST: 'leads:write' },
+        {
+          verify: fakeVerify,
+          isGloballyEnabled: () => true,
+          isEnabledForOrganization: async () => true,
+          rateLimit: { windowMs: 60_000, maxPerKey: 300, maxPerOrganization: 1_000 },
+        },
+      ),
+      apiKeyV1LeadRoutes,
+    );
+    app.use(errorHandler);
+
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/leads')
+          .set('x-api-key', KEY_A)
+          .set({ 'x-idempotency-key': 'r2-default-1' })
+          .send({ title: 'x' })
+      ).status,
+    ).toBe(403);
+    expect((await request(app).get('/api/v1/leads').set('x-api-key', KEY_REVOKED)).status).toBe(
+      401,
+    );
+
+    const calls = vi.mocked(AuditService.log).mock.calls.map(([entry]) => entry);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toMatchObject({
+      action: 'API_KEY_ACCESS_DENIED',
+      entity: 'APIKey',
+      entityId: 'key-a',
+      actorId: 'apikey:key-a',
+      tenantId: 'org-a',
+      afterState: expect.objectContaining({
+        reason: 'insufficient_scope',
+        requiredScope: 'leads:write',
+        status: 403,
+      }),
+    });
+    expect(calls[1]).toMatchObject({
+      action: 'API_KEY_ACCESS_DENIED',
+      entityId: 'key-revoked',
+      actorId: 'apikey:key-revoked',
+      afterState: expect.objectContaining({ reason: 'revoked', status: 401 }),
+    });
+    const serialized = JSON.stringify(calls);
+    expect(serialized).not.toContain(KEY_A);
+    expect(serialized).not.toContain(KEY_REVOKED);
+  });
+
+  it('escrita audita por chave (ator, org, escopo, rota, status, hash da idempotência) sem chave bruta nem payload', async () => {
+    const { app } = buildApp();
+    const secretPayload = 'PAYLOAD-SINTETICO-NAO-DEVE-VAZAR';
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/leads')
+          .set('x-api-key', KEY_LEADS_WRITE)
+          .set({ 'x-idempotency-key': 'r2-w-1' })
+          .send({ title: secretPayload })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/deals/deal-a/items')
+          .set('x-api-key', KEY_DEALS_WRITE)
+          .set({ 'x-idempotency-key': 'r2-w-2' })
+          .send({ name: secretPayload, unitPrice: 10 })
+      ).status,
+    ).toBe(201);
+
+    const entries = vi.mocked(AuditService.log).mock.calls.map(([entry]) => entry);
+    expect(entries).toHaveLength(2);
+    expect(entries.map((e) => e.actorId)).toEqual([
+      'apikey:key-leads-write',
+      'apikey:key-deals-write',
+    ]);
+    expect(entries.map((e) => e.action)).toEqual(['API_KEY_WRITE', 'API_KEY_WRITE']);
+    expect(entries.every((e) => e.tenantId === 'org-a')).toBe(true);
+    expect(entries.map((e) => (e.afterState as { scope: string }).scope)).toEqual([
+      'leads:write',
+      'deals:write',
+    ]);
+    for (const entry of entries) {
+      const after = entry.afterState as {
+        status: number;
+        route: string;
+        idempotencyKeyHash: string;
+      };
+      expect(after.status).toBeGreaterThanOrEqual(200);
+      expect(after.status).toBeLessThan(300);
+      expect(after.idempotencyKeyHash).toMatch(/^[0-9a-f]{64}$/);
+    }
+    const serialized = JSON.stringify(entries);
+    for (const forbidden of [secretPayload, KEY_LEADS_WRITE, KEY_DEALS_WRITE, 'r2-w-1', 'r2-w-2']) {
+      expect(serialized).not.toContain(forbidden);
+    }
+  });
+
+  it('escrita que não vira 2xx não grava API_KEY_WRITE (400 sem idempotência, 403 de escopo)', async () => {
+    const { app } = buildApp();
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/leads')
+          .set('x-api-key', KEY_LEADS_WRITE)
+          .send({ title: 'sem idempotência' })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/leads')
+          .set('x-api-key', KEY_DEALS)
+          .set({ 'x-idempotency-key': 'r2-w-3' })
+          .send({ title: 'sem escopo' })
+      ).status,
+    ).toBe(403);
+    const writes = vi
+      .mocked(AuditService.log)
+      .mock.calls.filter(([entry]) => entry.action === 'API_KEY_WRITE');
+    expect(writes).toHaveLength(0);
+    expect(writeEffects.createLead).toBe(0);
+  });
+});
+
+describe('R2 — escrita segue bloqueada por padrão em todos os escopos de escrita', () => {
+  const idem = { 'x-idempotency-key': 'r2-lock-1' };
+  const writeCalls = (app: express.Express) => [
+    () =>
+      request(app)
+        .post('/api/v1/leads')
+        .set('x-api-key', KEY_LEADS_WRITE)
+        .set(idem)
+        .send({ title: 'x' }),
+    () =>
+      request(app)
+        .put('/api/v1/leads/lead-a')
+        .set('x-api-key', KEY_LEADS_WRITE)
+        .set(idem)
+        .send({ title: 'x' }),
+    () =>
+      request(app)
+        .post('/api/v1/deals/deal-a/items')
+        .set('x-api-key', KEY_DEALS_WRITE)
+        .set(idem)
+        .send({ name: 'Item', unitPrice: 10 }),
+    () =>
+      request(app)
+        .put('/api/v1/deals/records/deal-a/stage')
+        .set('x-api-key', KEY_DEALS_WRITE)
+        .set(idem)
+        .send({ stageId: 'stage-1' }),
+  ];
+
+  it('catálogo: os únicos escopos de escrita são leads:write e deals:write (novo escopo de escrita exige revisar esta prova)', () => {
+    expect(API_KEY_SCOPES.filter((scope) => scope.endsWith(':write'))).toEqual([
+      'leads:write',
+      'deals:write',
+    ]);
+  });
+
+  it('padrões reais desligados: env sem "true" e flag de catálogo default false', () => {
+    expect(isApiKeyAccessGloballyEnabled({} as NodeJS.ProcessEnv)).toBe(false);
+    expect(
+      isApiKeyAccessGloballyEnabled({ API_KEY_ACCESS_ENABLED: 'false' } as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(
+      isApiKeyAccessGloballyEnabled({ API_KEY_ACCESS_ENABLED: 'TRUE' } as NodeJS.ProcessEnv),
+    ).toBe(false);
+    const flag = FEATURE_FLAG_REGISTRY.find((f) => f.key === 'API_KEY_ACCESS_ENABLED');
+    expect(flag?.enabledByDefault).toBe(false);
+  });
+
+  it('kill switch REAL (env não definida): as 4 rotas de escrita negam 403 sem verificar chave, sem efeito e sem auditoria', async () => {
+    vi.stubEnv('API_KEY_ACCESS_ENABLED', '');
+    try {
+      const verify = vi.fn(fakeVerify);
+      // Sem override de isGloballyEnabled: vale o default real (lê process.env).
+      const real = express();
+      real.use(express.json());
+      const deps = {
+        verify,
+        isEnabledForOrganization: async () => true,
+        rateLimit: { windowMs: 60_000, maxPerKey: 300, maxPerOrganization: 1_000 },
+      };
+      real.use(
+        '/api/v1/leads',
+        apiKeyAuthByMethod({ GET: 'leads:read', POST: 'leads:write', PUT: 'leads:write' }, deps),
+        apiKeyV1LeadRoutes,
+      );
+      real.use(
+        '/api/v1/deals',
+        apiKeyAuthByMethod({ GET: 'deals:read', POST: 'deals:write', PUT: 'deals:write' }, deps),
+        apiKeyV1DealRoutes,
+      );
+      real.use(errorHandler);
+      for (const call of writeCalls(real)) {
+        expect((await call()).status).toBe(403);
+      }
+      expect(verify).not.toHaveBeenCalled();
+      expect(writeEffects).toEqual({ createLead: 0, updateLead: 0, addDealItem: 0, moveRecord: 0 });
+      expect(AuditService.log).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('flag da organização desligada: as 4 rotas de escrita negam 403 com auditoria por chave e sem efeito', async () => {
+    const { app, auditDenied } = buildApp({ isEnabledForOrganization: async () => false });
+    for (const call of writeCalls(app)) {
+      expect((await call()).status).toBe(403);
+    }
+    expect(auditDenied).toHaveBeenCalledTimes(4);
+    const seen = (
+      auditDenied.mock.calls as unknown as Array<[{ apiKeyId: string; reason: string }]>
+    ).map(([entry]) => [entry.apiKeyId, entry.reason]);
+    expect(seen).toEqual([
+      ['key-leads-write', 'organization_not_enabled'],
+      ['key-leads-write', 'organization_not_enabled'],
+      ['key-deals-write', 'organization_not_enabled'],
+      ['key-deals-write', 'organization_not_enabled'],
+    ]);
+    expect(writeEffects).toEqual({ createLead: 0, updateLead: 0, addDealItem: 0, moveRecord: 0 });
+    expect(
+      vi.mocked(AuditService.log).mock.calls.filter(([e]) => e.action === 'API_KEY_WRITE'),
+    ).toHaveLength(0);
   });
 });
