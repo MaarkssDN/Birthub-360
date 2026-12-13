@@ -233,6 +233,8 @@ export function ApiKeysPanel() {
   const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
   const [copyIdError, setCopyIdError] = useState<string | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const auditSectionRef = useRef<HTMLElement | null>(null);
+  const auditHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
   useEffect(
     () => () => {
@@ -365,6 +367,26 @@ export function ApiKeysPanel() {
     void loadAudit(0, filters);
   };
   const auditFiltered = Boolean(auditFilters.action || auditFilters.apiKeyId);
+  // Atalho do aviso de negações já aplicado: só ação negada, sem chave.
+  const deniedAuditFilterActive =
+    auditFilters.action === 'API_KEY_ACCESS_DENIED' && !auditFilters.apiKeyId;
+
+  /**
+   * Atalho do aviso de negações: filtra a auditoria por Acesso negado
+   * limpando o filtro de chave (mostra todas as negações do aviso),
+   * reinicia a paginação e leva foco/rolagem à seção. Se o filtro já
+   * estiver aplicado, não refaz a requisição.
+   */
+  const showDeniedInAudit = () => {
+    if (!deniedAuditFilterActive) {
+      applyAuditFilters({ action: 'API_KEY_ACCESS_DENIED' });
+    }
+    auditSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    // Não rouba o foco se ele já estiver dentro da seção de auditoria.
+    if (!auditSectionRef.current?.contains(document.activeElement)) {
+      auditHeadingRef.current?.focus({ preventScroll: true });
+    }
+  };
 
   const legacyInert = status?.legacySummary.legacyInert ?? 0;
   const expiration = status?.expirationSummary;
@@ -481,13 +503,24 @@ export function ApiKeysPanel() {
                 className="flex gap-3 p-4 rounded-card border border-line bg-surface-2"
               >
                 <AlertTriangle className="w-4 h-4 shrink-0 text-brand-ink dark:text-brand" />
-                <p className="text-sm text-ink">
-                  {deniedTotal} acesso(s) por chave foram negados nos últimos{' '}
-                  {denied?.windowDays ?? 7} dias
-                  {deniedBreakdown ? ` (${deniedBreakdown})` : ''}. Confira os detalhes na Auditoria
-                  recente filtrando por “Acesso negado”. Este aviso aparece só nesta tela — não há
-                  alerta automático.
-                </p>
+                <div className="space-y-2">
+                  <p className="text-sm text-ink">
+                    {deniedTotal} acesso(s) por chave foram negados nos últimos{' '}
+                    {denied?.windowDays ?? 7} dias
+                    {deniedBreakdown ? ` (${deniedBreakdown})` : ''}. Confira os detalhes na
+                    Auditoria recente filtrando por “Acesso negado”. Este aviso aparece só nesta
+                    tela — não há alerta automático.
+                  </p>
+                  {deniedAuditFilterActive ? (
+                    <p className="text-xs font-bold text-ink" role="status">
+                      Negações já filtradas na auditoria abaixo.
+                    </p>
+                  ) : (
+                    <Button type="button" variant="secondary" size="sm" onClick={showDeniedInAudit}>
+                      Ver negações na auditoria
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -749,8 +782,10 @@ export function ApiKeysPanel() {
               ))}
             </section>
 
-            <section aria-label="Auditoria recente" className="space-y-3">
-              <h3 className="text-sm font-bold text-ink">Auditoria recente</h3>
+            <section ref={auditSectionRef} aria-label="Auditoria recente" className="space-y-3">
+              <h3 ref={auditHeadingRef} tabIndex={-1} className="text-sm font-bold text-ink">
+                Auditoria recente
+              </h3>
               <p className="text-xs text-ink-2">
                 Emissão, revogação, negações e escritas via chave nesta organização. O motivo
                 interno da negação aparece só aqui, para o ADMIN.

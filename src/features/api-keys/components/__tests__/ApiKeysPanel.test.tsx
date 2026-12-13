@@ -190,6 +190,87 @@ describe('ApiKeysPanel', () => {
     expect(screen.getByText(/não há alerta automático/)).toBeTruthy();
   });
 
+  it('atalho do aviso de negações filtra a auditoria, limpa a chave e foca a seção', async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      value: scrollIntoView,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      apiMock.activationStatus.mockResolvedValue({
+        activation: {
+          ...statusOff,
+          deniedSummary: {
+            windowDays: 7,
+            total: 2,
+            byReason: {
+              revoked: 2,
+              expired: 0,
+              organization_not_enabled: 0,
+              insufficient_scope: 0,
+              invalid: 0,
+              other: 0,
+            },
+          },
+        },
+      });
+      const deniedEvent = {
+        id: 'e1',
+        action: 'API_KEY_ACCESS_DENIED',
+        entity: 'APIKey',
+        entityId: 'k-legacy',
+        actorId: 'apikey:k-legacy',
+        apiKeyId: 'k-legacy',
+        reason: 'revoked',
+        scope: 'leads:read',
+        route: 'GET /api/v1/leads',
+        status: 401,
+        keyName: null,
+        keyScopes: null,
+        timestamp: '2026-12-13T00:00:00.000Z',
+      };
+      apiMock.auditEvents.mockResolvedValue({
+        events: [deniedEvent],
+        pagination: { limit: 20, offset: 0, total: 2, hasMore: true },
+      });
+      render(<ApiKeysPanel />);
+      const shortcut = await screen.findByRole('button', { name: 'Ver negações na auditoria' });
+
+      // Avança a paginação e filtra por uma chave: o atalho deve reiniciar
+      // em offset 0 e limpar o filtro de chave.
+      fireEvent.click(await screen.findByText('Carregar mais'));
+      await waitFor(() => expect(apiMock.auditEvents).toHaveBeenLastCalledWith(1, 20, {}));
+      fireEvent.change(screen.getByLabelText('Chave'), { target: { value: 'k-legacy' } });
+      await waitFor(() =>
+        expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, { apiKeyId: 'k-legacy' }),
+      );
+
+      const callsBefore = apiMock.auditEvents.mock.calls.length;
+      fireEvent.click(shortcut);
+      await waitFor(() =>
+        expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, {
+          action: 'API_KEY_ACCESS_DENIED',
+        }),
+      );
+      // Uma única requisição nova: a da troca de filtro.
+      expect(apiMock.auditEvents.mock.calls.length).toBe(callsBefore + 1);
+      expect((screen.getByLabelText('Ação') as HTMLSelectElement).value).toBe(
+        'API_KEY_ACCESS_DENIED',
+      );
+      expect((screen.getByLabelText('Chave') as HTMLSelectElement).value).toBe('');
+      expect(scrollIntoView).toHaveBeenCalled();
+      expect(document.activeElement?.textContent).toBe('Auditoria recente');
+
+      // Filtro já aplicado: botão some e o estado é declarado, sem nova busca.
+      expect(screen.queryByRole('button', { name: 'Ver negações na auditoria' })).toBeNull();
+      expect(screen.getByText('Negações já filtradas na auditoria abaixo.')).toBeTruthy();
+    } finally {
+      // @ts-expect-error restaura o jsdom sem scrollIntoView
+      HTMLElement.prototype.scrollIntoView = undefined;
+    }
+  });
+
   it('chave bruta só aparece após criar, uma única vez', async () => {
     apiMock.create.mockResolvedValue({
       key: {
