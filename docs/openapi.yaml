@@ -4666,6 +4666,70 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /intelligence/observability/runtime:
+    get:
+      tags: [Intelligence]
+      summary: Status honesto do runtime do enxame para a organização autenticada
+      responses:
+        '200':
+          description: Kill switch, scheduler e ocupação do gate de concorrência (single-instance)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: object
+                    properties:
+                      checkedAt: { type: string, format: date-time }
+                      summary: { type: string }
+                      severity: { type: string, enum: [info, warning, critical] }
+                      recommendedAction: { type: string }
+                      needsAttention: { type: boolean }
+                      attentionReason: { type: string, nullable: true, enum: [runtime_disabled, capacity, queue, null] }
+                      canRetryLater: { type: boolean }
+                      retryHint: { type: string }
+                      operatorNote: { type: string }
+                      dataScope: { type: string, enum: [organization] }
+                      source: { type: string, enum: [runtime-state] }
+                      contractVersion: { type: integer, enum: [1] }
+                      generatedBy: { type: string, enum: [swarm-observability] }
+                      locale: { type: string, enum: [pt-BR] }
+                      timezone: { type: string, enum: [America/Sao_Paulo] }
+                      currency: { type: string, enum: [BRL] }
+                      dataMode: { type: string, enum: [organization-state] }
+                      health: { type: string, enum: [ok, degraded, disabled] }
+                      runtimeDisabled: { type: boolean }
+                      runtimeState: { type: string, enum: [enabled, disabled] }
+                      acceptingMissions: { type: boolean }
+                      acceptingState: { type: string, enum: [accepting, refusing] }
+                      refusalReason: { type: string, nullable: true, enum: [runtime_disabled, capacity, null] }
+                      schedulerEnabled: { type: boolean }
+                      schedulerState: { type: string, enum: [enabled, disabled] }
+                      concurrency:
+                        type: object
+                        properties:
+                          maxConcurrent: { type: integer }
+                          active: { type: integer }
+                          waiting: { type: integer }
+                          totalInSystem: { type: integer }
+                          idle: { type: boolean }
+                          hasQueue: { type: boolean }
+                          atCapacity: { type: boolean }
+                          nearCapacity: { type: boolean }
+                          headroomPercent: { type: integer, minimum: 0, maximum: 100 }
+                          loadLevel: { type: string, enum: [idle, low, medium, high, saturated] }
+                          available: { type: integer }
+                          saturated: { type: boolean }
+                          utilizationPercent: { type: integer, minimum: 0, maximum: 100 }
+                          queuePressurePercent: { type: integer, minimum: 0 }
+                          queueTimeoutMs: { type: integer }
+                          queueTimeoutSeconds: { type: integer }
+                          scope: { type: string, example: single-instance }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   # ─────────────────── Intelligence Suite (catálogo de 16 ações de IA) ───────────────────
   # Montado em intelligence.routes.ts (`router.use('/suite', aiSuiteRouter)`), restrito a
   # ADMIN/GESTOR/CLOSER/SDR (ver src/features/intelligence/routes/ai-suite.routes.ts). A maioria
@@ -5225,6 +5289,12 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: 'Missão já em execução para este sessionId na organização (idempotência)'
+        '429':
+          description: 'Capacidade de missões do enxame esgotada (fila do gate de concorrência)'
+        '503':
+          description: 'Runtime do enxame desligado para a organização (kill switch) ou auditoria indisponível'
 
   /agent/swarm/stream:
     post:
@@ -5246,6 +5316,12 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: 'Missão já em execução para este sessionId na organização (idempotência)'
+        '429':
+          description: 'Capacidade de missões do enxame esgotada (fila do gate de concorrência)'
+        '503':
+          description: 'Runtime do enxame desligado para a organização (kill switch) ou auditoria indisponível'
 
   /agent/swarm/learn:
     post:

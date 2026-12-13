@@ -264,6 +264,8 @@ const envSchema = z
       .transform((value) => value === 'true'),
     /** Ids de organização separados por vírgula. Vazio = ninguém, mesmo com a flag acima ligada. */
     SWARM_SCHEDULER_ORGANIZATIONS: z.string().optional(),
+    /** Kill switch do runtime do enxame: ids separados por vírgula (`*` = todas). Vazio = nenhuma desligada. */
+    SWARM_RUNTIME_DISABLED_ORGANIZATIONS: z.string().optional(),
     SWARM_SCHEDULER_MAX_LEADS_PER_RUN: z.coerce.number().int().positive().default(5),
     // supervised: analisa e deixa ações na caixa de aprovação. full: também pode executar o primeiro
     // e-mail, mas somente com organização autorizada, score mínimo e dentro da janela comercial.
@@ -273,6 +275,12 @@ const envSchema = z
     SWARM_STALE_PIPELINE_HOURS: z.coerce.number().int().positive().default(72),
     SWARM_STALE_PROPOSAL_HOURS: z.coerce.number().int().positive().default(48),
     SWARM_RECOMMENDATION_COOLDOWN_HOURS: z.coerce.number().int().positive().default(24),
+    /** Gate de concorrência por organização (swarmConcurrency.service): clamp 1–8 no código. */
+    SWARM_MAX_CONCURRENT_MISSIONS: z.coerce.number().int().min(1).max(8).default(4),
+    /** Timeout da fila FIFO de missões por organização antes de recusar com 429. */
+    SWARM_MISSION_QUEUE_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+    /** Só scripts/test-swarm.ts: organização sintética explícita da simulação. */
+    SWARM_TEST_ORGANIZATION_ID: z.string().optional(),
 
     // ── Envio real de e-mail (executor de AIPendingAction) ───────────────────
     // Todas opcionais: sem SMTP_HOST, o mailer fica inerte — "aprovar" volta a só abrir o cliente
