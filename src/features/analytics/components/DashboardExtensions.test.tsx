@@ -82,6 +82,12 @@ describe('DashboardExtensions', () => {
     expect(screen.getByText('dias')).toBeTruthy();
   });
 
+  it('TmqTile meio dia usa plural', () => {
+    render(<TmqTile value={0.5} />);
+    expect(screen.getByText(/0\.5/)).toBeTruthy();
+    expect(screen.getByText('dias')).toBeTruthy();
+  });
+
   it('TmqTile formata dias com uma casa', () => {
     render(<TmqTile value={3.26} />);
     expect(screen.getByText(/3\.3/)).toBeTruthy();
