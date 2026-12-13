@@ -18,6 +18,16 @@ vi.mock('../../../components/ui/useSellerScoreProfile.js', () => ({
   useSellerScoreProfile: () => ({ sellerScore: null, gamificationLoaded: true }),
 }));
 
+vi.mock('./RealtimeCockpitWidget.js', () => ({ RealtimeCockpitWidget: () => null }));
+vi.mock('./ProductivityHeatmapWidget.js', () => ({ ProductivityHeatmapWidget: () => null }));
+vi.mock('./UnifiedTimelineWidget.js', () => ({ UnifiedTimelineWidget: () => null }));
+vi.mock('../../../components/CommercialJourneyStream.js', () => ({
+  CommercialJourneyStream: () => null,
+}));
+vi.mock('../../../components/onboarding/FirstStepsChecklist.js', () => ({
+  FirstStepsChecklist: () => null,
+}));
+
 import { SinglePageDashboard } from './SinglePageDashboard.js';
 
 describe('SinglePageDashboard', () => {
@@ -38,6 +48,31 @@ describe('SinglePageDashboard', () => {
     expect(screen.getByText('servidor indisponível')).toBeTruthy();
     fireEvent.click(screen.getByText('Tentar novamente'));
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it('pronto mostra saudação e KPI real de pipeline', () => {
+    useAnalyticsDashboard.mockReturnValue({
+      data: {
+        overview: {
+          pipelineValue: 150000,
+          totalLeads: 12,
+          conversionRate: 25,
+          pendingActivities: 3,
+          closedThisMonth: 4,
+          totalCompanies: 8,
+          wonRevenueThisMonth: 50000,
+        },
+        funnel: [],
+        byTemperature: [],
+      },
+      loading: false,
+      error: null,
+      refetch,
+    });
+    render(<SinglePageDashboard />);
+    expect(screen.getByTestId('dashboard-greeting').textContent).toContain('Ana');
+    expect(screen.getByText(/150\.000/)).toBeTruthy();
+    expect(screen.getByText(/12 oportunidades ativas/)).toBeTruthy();
   });
 
   it('carregando mostra esqueleto sem KPI inventado', () => {
