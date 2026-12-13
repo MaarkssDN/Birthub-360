@@ -303,6 +303,57 @@ describe('ApiKeysPanel', () => {
     }
   });
 
+  it('atalho das escritas recentes filtra a auditoria, limpa a chave e foca a seção', async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      value: scrollIntoView,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      apiMock.activationStatus.mockResolvedValue({
+        activation: {
+          ...statusOff,
+          writeSummary: {
+            windowDays: 7,
+            total: 2,
+            byScope: { 'leads:write': 2, 'deals:write': 0, other: 0 },
+          },
+        },
+      });
+      apiMock.auditEvents.mockResolvedValue({
+        events: [],
+        pagination: { limit: 20, offset: 0, total: 0, hasMore: false },
+      });
+      render(<ApiKeysPanel />);
+      const shortcut = await screen.findByRole('button', { name: 'Ver escritas na auditoria' });
+
+      fireEvent.change(screen.getByLabelText('Chave'), { target: { value: 'k-legacy' } });
+      await waitFor(() =>
+        expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, { apiKeyId: 'k-legacy' }),
+      );
+
+      const callsBefore = apiMock.auditEvents.mock.calls.length;
+      fireEvent.click(shortcut);
+      await waitFor(() =>
+        expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, {
+          action: 'API_KEY_WRITE',
+        }),
+      );
+      expect(apiMock.auditEvents.mock.calls.length).toBe(callsBefore + 1);
+      expect((screen.getByLabelText('Ação') as HTMLSelectElement).value).toBe('API_KEY_WRITE');
+      expect((screen.getByLabelText('Chave') as HTMLSelectElement).value).toBe('');
+      expect(scrollIntoView).toHaveBeenCalled();
+      expect(document.activeElement?.textContent).toBe('Auditoria recente');
+
+      expect(screen.queryByRole('button', { name: 'Ver escritas na auditoria' })).toBeNull();
+      expect(screen.getByText('Escritas já filtradas na auditoria abaixo.')).toBeTruthy();
+    } finally {
+      // @ts-expect-error restaura o jsdom sem scrollIntoView
+      HTMLElement.prototype.scrollIntoView = undefined;
+    }
+  });
+
   it('chave bruta só aparece após criar, uma única vez', async () => {
     apiMock.create.mockResolvedValue({
       key: {

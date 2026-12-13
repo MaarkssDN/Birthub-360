@@ -367,19 +367,21 @@ export function ApiKeysPanel() {
     void loadAudit(0, filters);
   };
   const auditFiltered = Boolean(auditFilters.action || auditFilters.apiKeyId);
-  // Atalho do aviso de negações já aplicado: só ação negada, sem chave.
-  const deniedAuditFilterActive =
-    auditFilters.action === 'API_KEY_ACCESS_DENIED' && !auditFilters.apiKeyId;
+  // Atalho já aplicado: só a ação do aviso, sem filtro de chave.
+  const auditActionFilterActive = (action: string) =>
+    auditFilters.action === action && !auditFilters.apiKeyId;
+  const deniedAuditFilterActive = auditActionFilterActive('API_KEY_ACCESS_DENIED');
+  const writeAuditFilterActive = auditActionFilterActive('API_KEY_WRITE');
 
   /**
-   * Atalho do aviso de negações: filtra a auditoria por Acesso negado
-   * limpando o filtro de chave (mostra todas as negações do aviso),
+   * Atalho dos avisos (negações/escritas): filtra a auditoria pela ação
+   * limpando o filtro de chave (mostra todos os eventos do aviso),
    * reinicia a paginação e leva foco/rolagem à seção. Se o filtro já
    * estiver aplicado, não refaz a requisição.
    */
-  const showDeniedInAudit = () => {
-    if (!deniedAuditFilterActive) {
-      applyAuditFilters({ action: 'API_KEY_ACCESS_DENIED' });
+  const showActionInAudit = (action: string) => {
+    if (!auditActionFilterActive(action)) {
+      applyAuditFilters({ action });
     }
     auditSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     // Não rouba o foco se ele já estiver dentro da seção de auditoria.
@@ -522,7 +524,12 @@ export function ApiKeysPanel() {
                       Negações já filtradas na auditoria abaixo.
                     </p>
                   ) : (
-                    <Button type="button" variant="secondary" size="sm" onClick={showDeniedInAudit}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => showActionInAudit('API_KEY_ACCESS_DENIED')}
+                    >
                       Ver negações na auditoria
                     </Button>
                   )}
@@ -531,10 +538,26 @@ export function ApiKeysPanel() {
             )}
 
             {writesTotal > 0 && (
-              <p className="text-sm text-ink-2" role="status">
-                {writesTotal} escrita(s) via chave nos últimos {writes?.windowDays ?? 7} dias
-                {writesBreakdown ? ` (${writesBreakdown})` : ''}.
-              </p>
+              <div className="space-y-2">
+                <p className="text-sm text-ink-2" role="status">
+                  {writesTotal} escrita(s) via chave nos últimos {writes?.windowDays ?? 7} dias
+                  {writesBreakdown ? ` (${writesBreakdown})` : ''}.
+                </p>
+                {writeAuditFilterActive ? (
+                  <p className="text-xs font-bold text-ink" role="status">
+                    Escritas já filtradas na auditoria abaixo.
+                  </p>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => showActionInAudit('API_KEY_WRITE')}
+                  >
+                    Ver escritas na auditoria
+                  </Button>
+                )}
+              </div>
             )}
 
             {createdRawKey && (
