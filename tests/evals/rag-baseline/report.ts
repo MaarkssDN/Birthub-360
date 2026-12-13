@@ -107,6 +107,18 @@ export function compareReports(
   deltas.ingestionFailureRate = failureDelta;
   if (failureDelta > 0) regressions.push('ingestionFailureRate');
   if (failureDelta < 0) improvements.push('ingestionFailureRate');
+  // Contaminação é menor-é-melhor; relatório antigo sem o campo não
+  // inventa delta — só compara quando os dois lados mediram.
+  if (
+    baseline.distractorContamination !== undefined &&
+    candidate.distractorContamination !== undefined
+  ) {
+    const contaminationDelta =
+      candidate.distractorContamination - baseline.distractorContamination;
+    deltas.distractorContamination = contaminationDelta;
+    if (contaminationDelta > 0) regressions.push('distractorContamination');
+    if (contaminationDelta < 0) improvements.push('distractorContamination');
+  }
   const groundingDelta = candidate.groundingMean - baseline.groundingMean;
   deltas.groundingMean = groundingDelta;
   if (groundingDelta < 0) regressions.push('groundingMean');

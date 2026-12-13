@@ -285,3 +285,20 @@ describe('rag-baseline contaminação no relatório', () => {
     expect(validateBaselineReport({ ...report, distractorContamination: 2 }).valid).toBe(false);
   });
 });
+
+describe('rag-baseline comparação com contaminação', () => {
+  it('mais contaminação veta melhor, mesmo com métrica subindo', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const base = buildBaselineReport(dataset, run);
+    const worse = {
+      ...base,
+      metrics: { ...base.metrics, contextPrecision: base.metrics.contextPrecision + 0.1 },
+      distractorContamination: base.distractorContamination + 0.1,
+    };
+    const cmp = compareReports(base, worse);
+    expect(cmp.regressions).toContain('distractorContamination');
+    expect(cmp.candidateBetter).toBe(false);
+  });
+});
