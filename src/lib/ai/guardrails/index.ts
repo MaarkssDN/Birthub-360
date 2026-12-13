@@ -41,6 +41,7 @@ export {
 export {
   appendShadowLedgerEntry,
   assessShadowLedger,
+  meetsShadowCriteria,
   type ShadowLedgerAssessment,
   type ShadowLedgerEntry,
 } from './pii-shadow-ledger.js';
