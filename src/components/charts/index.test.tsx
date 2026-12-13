@@ -109,3 +109,53 @@ describe('SankeyChart e BarChart (ECharts)', () => {
     expect(option.xAxis.type).toBe('value');
   });
 });
+
+import { HeatmapChart, LineChart } from './index.js';
+
+describe('HeatmapChart e LineChart (ECharts)', () => {
+  beforeEach(() => {
+    setOption.mockReset();
+  });
+
+  it('heatmap passa células, visualMap e tooltip formatado', () => {
+    const data: [number, number, number][] = [[10, 2, 9]];
+    render(<HeatmapChart data={data} maxValue={20} />);
+    expect(screen.getByLabelText('Heatmap de atividades')).toBeTruthy();
+    const option = setOption.mock.calls.at(-1)?.[0] as {
+      visualMap: { max: number };
+      series: Array<{ type: string; data: unknown }>;
+      tooltip: { formatter: (p: { data: number[] }) => string };
+    };
+    expect(option.series[0]).toMatchObject({ type: 'heatmap', data });
+    expect(option.visualMap.max).toBe(20);
+    expect(option.tooltip.formatter({ data: [10, 2, 9] })).toBe('Ter 10h: 9 atividades');
+  });
+
+  it('linha mapeia séries com smooth padrão', () => {
+    render(
+      <LineChart data={{ categories: ['jan'], series: [{ name: 'Receita', data: [42] }] }} />,
+    );
+    expect(screen.getByLabelText('Gráfico de linha')).toBeTruthy();
+    const option = setOption.mock.calls.at(-1)?.[0] as {
+      series: Array<{ name: string; type: string; data: number[]; smooth: boolean }>;
+    };
+    expect(option.series[0]).toMatchObject({
+      name: 'Receita',
+      type: 'line',
+      data: [42],
+      smooth: true,
+    });
+  });
+
+  it('linha respeita smooth falso explícito', () => {
+    render(
+      <LineChart
+        data={{ categories: ['jan'], series: [{ name: 'S', data: [1], smooth: false }] }}
+      />,
+    );
+    const option = setOption.mock.calls.at(-1)?.[0] as {
+      series: Array<{ smooth: boolean }>;
+    };
+    expect(option.series[0].smooth).toBe(false);
+  });
+});
