@@ -26,6 +26,11 @@ describe('CallVolumeChart', () => {
     expect(screen.getByText(/Nenhuma chamada registrada no período/)).toBeTruthy();
   });
 
+  it('total de uma chamada usa singular', () => {
+    render(<CallVolumeChart series={[{ date: '2026-12-12', calls: 1 }]} />);
+    expect(screen.getByText(/1 chamada registrada no período/)).toBeTruthy();
+  });
+
   it('resume o total real do período quando há chamadas', () => {
     render(
       <CallVolumeChart
