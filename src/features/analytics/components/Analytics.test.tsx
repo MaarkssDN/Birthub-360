@@ -146,4 +146,12 @@ describe('Analytics', () => {
     fireEvent.click(screen.getByText('12m'));
     expect(dashboard).toHaveBeenCalledWith(12);
   });
+
+  it('período de 3 meses busca 3', async () => {
+    dashboard.mockResolvedValue({ isEmpty: true, monthly: [] });
+    render(<Analytics />);
+    await screen.findByText('Ainda não há dados para analisar');
+    fireEvent.click(screen.getByText('3m'));
+    expect(dashboard).toHaveBeenCalledWith(3);
+  });
 });
