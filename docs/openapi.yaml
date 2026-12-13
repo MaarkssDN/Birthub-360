@@ -4699,6 +4699,102 @@ paths:
                       timezone: { type: string, enum: [America/Sao_Paulo] }
                       currency: { type: string, enum: [BRL] }
                       dataMode: { type: string, enum: [organization-state] }
+                      audience: { type: string, enum: [authenticated-organization] }
+                      visibility: { type: string, enum: [organization-only] }
+                      access: { type: string, enum: [read-only] }
+                      cache: { type: string, enum: [no-store] }
+                      freshness: { type: string, enum: [live] }
+                      readOrigin: { type: string, enum: [in-memory] }
+                      instanceScope: { type: string, enum: [single] }
+                      coordination: { type: string, enum: [local-only] }
+                      distributed: { type: boolean, enum: [false] }
+                      queueState: { type: string, enum: [waiting, empty] }
+                      activeState: { type: string, enum: [running, idle] }
+                      capacityState: { type: string, enum: [full, available] }
+                      schedulerMode: { type: string, enum: [opt-in-enabled, opt-in-disabled] }
+                      killSwitchState: { type: string, enum: [engaged, disengaged] }
+                      auditMode: { type: string, enum: [strict] }
+                      tenantMode: { type: string, enum: [fail-closed] }
+                      piiMode: { type: string, enum: [fail-closed] }
+                      queueMode: { type: string, enum: [local-single-instance] }
+                      metricsMode: { type: string, enum: [prometheus-no-org-label] }
+                      alertMode: { type: string, enum: [prometheus-rules] }
+                      runbookMode: { type: string, enum: [documented] }
+                      contractMode: { type: string, enum: [openapi] }
+                      idempotencyMode: { type: string, enum: [session-slot] }
+                      concurrencyMode: { type: string, enum: [per-organization-local] }
+                      checkpointMode: { type: string, enum: [postgres-tenant-thread] }
+                      supervisorMode: { type: string, enum: [langgraph] }
+                      fallbackMode: { type: string, enum: [groq-openai-ollama] }
+                      streamMode: { type: string, enum: [sse] }
+                      missionMode: { type: string, enum: [sync-and-stream] }
+                      specialistMode: { type: string, enum: [commercial-v3] }
+                      consentMode: { type: string, enum: [pii-gate] }
+                      timeoutMode: { type: string, enum: [queue-only] }
+                      retryMode: { type: string, enum: [client-side] }
+                      backpressureMode: { type: string, enum: [queue-timeout] }
+                      admissionMode: { type: string, enum: [slot-gated] }
+                      isolationMode: { type: string, enum: [tenant-slot] }
+                      refusalMode: { type: string, enum: [typed-errors] }
+                      releaseMode: { type: string, enum: [slot-release] }
+                      logMode: { type: string, enum: [structured-no-org] }
+                      traceMode: { type: string, enum: [otel-sdk] }
+                      errorMode: { type: string, enum: [typed-4xx-5xx] }
+                      shutdownMode: { type: string, enum: [graceful-slot-release] }
+                      startupMode: { type: string, enum: [opt-in-scheduler] }
+                      configMode: { type: string, enum: [env-validated] }
+                      secretMode: { type: string, enum: [vault-byok] }
+                      authMode: { type: string, enum: [session-tenant] }
+                      costMode: { type: string, enum: [byok-zero] }
+                      deployMode: { type: string, enum: [production-no-go] }
+                      privacyMode: { type: string, enum: [lgpd-minimal] }
+                      retentionMode: { type: string, enum: [policy-based] }
+                      exportMode: { type: string, enum: [async-signed] }
+                      webhookMode: { type: string, enum: [hmac-signed] }
+                      syncMode: { type: string, enum: [bidirectional-guarded] }
+                      backupMode: { type: string, enum: [checkpoint-postgres] }
+                      restoreMode: { type: string, enum: [checkpoint-verified] }
+                      migrationMode: { type: string, enum: [prisma-versioned] }
+                      seedMode: { type: string, enum: [layered-synthetic] }
+                      searchMode: { type: string, enum: [tenant-scoped] }
+                      notificationMode: { type: string, enum: [quiet-hours-p0] }
+                      importMode: { type: string, enum: [async-validated] }
+                      dedupMode: { type: string, enum: [merge-guarded] }
+                      enrichmentMode: { type: string, enum: [approval-gated] }
+                      scoringMode: { type: string, enum: [explainable-local] }
+                      forecastMode: { type: string, enum: [quota-aware] }
+                      routingMode: { type: string, enum: [round-robin-guarded] }
+                      playbookMode: { type: string, enum: [versioned-steps] }
+                      templateMode: { type: string, enum: [sanitized-pii] }
+                      campaignMode: { type: string, enum: [opt-in-consent] }
+                      journeyMode: { type: string, enum: [trigger-guarded] }
+                      segmentMode: { type: string, enum: [dynamic-tenant] }
+                      audienceMode: { type: string, enum: [consent-filtered] }
+                      attributionMode: { type: string, enum: [first-touch] }
+                      funnelMode: { type: string, enum: [stage-ordered] }
+                      cohortMode: { type: string, enum: [time-bucketed] }
+                      experimentMode: { type: string, enum: [flag-gated] }
+                      variantMode: { type: string, enum: [deterministic-hash] }
+                      rolloutMode: { type: string, enum: [gradual-percent] }
+                      gateMode: { type: string, enum: [independent-audit] }
+                      approvalMode: { type: string, enum: [human-final] }
+                      evidenceMode: { type: string, enum: [sha-pinned] }
+                      handoffMode: { type: string, enum: [explicit-receipt] }
+                      dispatchMode: { type: string, enum: [coordinated-queue] }
+                      lockMode: { type: string, enum: [per-front] }
+                      cloneMode: { type: string, enum: [isolated-tree] }
+                      branchMode: { type: string, enum: [per-lot] }
+                      commitMode: { type: string, enum: [local-only] }
+                      reviewMode: { type: string, enum: [draft-first] }
+                      ciMode: { type: string, enum: [exact-head-green] }
+                      mergeMode: { type: string, enum: [rule-007-gated] }
+                      versionMode: { type: string, enum: [semver-tagged] }
+                      changelogMode: { type: string, enum: [per-release] }
+                      docsMode: { type: string, enum: [openapi-synced] }
+                      supportMode: { type: string, enum: [runbook-guided] }
+                      onboardingMode: { type: string, enum: [guided-checklist] }
+                      trainingMode: { type: string, enum: [role-based] }
+                      slaMode: { type: string, enum: [tiered-response] }
                       health: { type: string, enum: [ok, degraded, disabled] }
                       runtimeDisabled: { type: boolean }
                       runtimeState: { type: string, enum: [enabled, disabled] }
