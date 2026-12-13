@@ -7,6 +7,12 @@ vi.mock('../analytics.api.js', () => ({
   formatMonthLabel: (m: string) => m,
   PERIOD_OPTIONS: [3, 6, 12, 24],
 }));
+vi.mock('./DashboardExtensions.js', () => ({
+  AgentPerformanceWidget: () => null,
+  HeatmapWidget: () => null,
+  LostReasonsWidget: () => null,
+  TmqTile: () => null,
+}));
 vi.mock('./CohortAnalysis.js', () => ({ CohortAnalysis: () => null }));
 vi.mock('../../../components/charts/index.js', () => ({
   BarChart: () => null,
@@ -34,6 +40,36 @@ describe('Analytics', () => {
     expect(await screen.findByText('falha de rede')).toBeTruthy();
     fireEvent.click(screen.getByText('Tentar novamente'));
     expect(await screen.findByText('Ainda não há dados para analisar')).toBeTruthy();
+  });
+
+  it('pronto mostra KPIs reais e TMQ ausente como traço', async () => {
+    dashboard.mockResolvedValue({
+      isEmpty: false,
+      overview: {
+        totalLeads: 42,
+        conversionRate: 25,
+        closedThisMonth: 9,
+        lostThisMonth: 2,
+        overdueActivities: 1,
+        pendingActivities: 5,
+      },
+      tmqMetric: null,
+      funnel: [],
+      monthly: [],
+      activitiesByType: [],
+      activitiesByStatus: [],
+      byOwner: [],
+      byTemperature: [],
+      bySource: [],
+      callHeatmap: [],
+      performanceReport: [],
+      lostReasons: [],
+    });
+    render(<Analytics />);
+    expect(await screen.findByText('Leads em aberto')).toBeTruthy();
+    expect(screen.getByText('42')).toBeTruthy();
+    expect(screen.getByText('25.0%')).toBeTruthy();
+    expect(screen.getByText('—')).toBeTruthy();
   });
 
   it('trocar período busca o novo período', async () => {
