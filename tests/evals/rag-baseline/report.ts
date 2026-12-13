@@ -205,9 +205,9 @@ export function validateBaselineReport(value: unknown): ReportValidation {
   }
   const report = value as Partial<BaselineReport>;
   if (report.schemaVersion !== '1.0.0') errors.push('schemaVersion ≠ 1.0.0');
-  if (!report.datasetVersion) errors.push('datasetVersion ausente');
-  if (!report.method) errors.push('method ausente (método deve ser declarado)');
-  if (!report.codeSha) errors.push('codeSha ausente');
+  if (!report.datasetVersion?.trim()) errors.push('datasetVersion ausente');
+  if (!report.method?.trim()) errors.push('method ausente (método deve ser declarado)');
+  if (!report.codeSha?.trim()) errors.push('codeSha ausente');
   // Número sem ressalva vira alegação de qualidade: caveat é obrigatório.
   if (!report.caveat?.trim()) errors.push('caveat ausente (ressalva de corpus)');
   const metrics = report.metrics;

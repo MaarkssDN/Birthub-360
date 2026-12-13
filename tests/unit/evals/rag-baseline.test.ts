@@ -579,3 +579,13 @@ describe('rag-baseline quebra não-vazia', () => {
     expect(validateBaselineReport({ ...report, breakdown: [] }).valid).toBe(false);
   });
 });
+
+describe('rag-baseline identificação não-vazia', () => {
+  it('method só com espaços é inválido', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const report = buildBaselineReport(dataset, run);
+    expect(validateBaselineReport({ ...report, method: '  ' }).valid).toBe(false);
+  });
+});
