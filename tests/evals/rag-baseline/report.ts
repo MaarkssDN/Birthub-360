@@ -133,7 +133,11 @@ export function compareReports(
   if (baseline.breakdown && candidate.breakdown) {
     for (const baseEntry of baseline.breakdown) {
       const candEntry = candidate.breakdown.find((b) => b.kind === baseEntry.kind);
-      if (!candEntry) continue;
+      // Tipo que some do candidato não é neutro: cobertura perdida veta.
+      if (!candEntry) {
+        regressions.push(`breakdown.${baseEntry.kind}.missing`);
+        continue;
+      }
       const hitDelta = candEntry.hitAt4 - baseEntry.hitAt4;
       deltas[`breakdown.${baseEntry.kind}.hitAt4`] = hitDelta;
       if (hitDelta < 0) regressions.push(`breakdown.${baseEntry.kind}.hitAt4`);

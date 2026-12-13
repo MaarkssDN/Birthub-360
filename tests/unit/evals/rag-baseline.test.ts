@@ -437,3 +437,20 @@ describe('rag-baseline delta quebrado', () => {
     expect(cmp.candidateBetter).toBe(false);
   });
 });
+
+describe('rag-baseline tipo sumindo', () => {
+  it('tipo ausente no candidato veta melhor', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const base = buildBaselineReport(dataset, run);
+    const missing = {
+      ...base,
+      metrics: { ...base.metrics, contextPrecision: base.metrics.contextPrecision + 0.1 },
+      breakdown: base.breakdown.slice(1),
+    };
+    const cmp = compareReports(base, missing);
+    expect(cmp.regressions.some((r) => r.endsWith('.missing'))).toBe(true);
+    expect(cmp.candidateBetter).toBe(false);
+  });
+});
