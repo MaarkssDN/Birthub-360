@@ -89,3 +89,26 @@ describe('75 Yara — tendência do sentimento do cliente', () => {
     ).toBe('SEM_DADOS');
   });
 });
+
+describe('75 Yara — tópicos comerciais da conversa', () => {
+  it('conta mensagens por tópico e ordena por frequência', () => {
+    const result = analyzeConversationPtBr([
+      { role: 'cliente', text: 'O preço da proposta ficou acima do orçamento.' },
+      { role: 'atendente', text: 'Consigo desconto no valor se fechar o contrato.' },
+      { role: 'cliente', text: 'E o prazo de implantação do contrato?' },
+    ]);
+    // Empate de frequência desempata por nome do tópico (contrato < preco).
+    expect(result.topics[0]).toEqual({ topic: 'contrato', messageCount: 2 });
+    expect(result.topics).toContainEqual({ topic: 'preco', messageCount: 2 });
+    expect(result.topics).toContainEqual({ topic: 'contrato', messageCount: 2 });
+    expect(result.topics).toContainEqual({ topic: 'prazo', messageCount: 1 });
+    expect(result.topics).toContainEqual({ topic: 'proposta', messageCount: 1 });
+  });
+
+  it('sem tópico comercial retorna lista vazia, sem inventar', () => {
+    const result = analyzeConversationPtBr([
+      { role: 'cliente', text: 'Bom dia, tudo bem por aí?' },
+    ]);
+    expect(result.topics).toEqual([]);
+  });
+});

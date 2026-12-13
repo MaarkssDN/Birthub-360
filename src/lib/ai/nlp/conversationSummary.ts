@@ -29,6 +29,8 @@ export interface ConversationAnalysis {
    * SEM_DADOS quando há menos de 2 mensagens do cliente.
    */
   sentimentTrend: 'MELHORANDO' | 'PIORANDO' | 'ESTAVEL' | 'SEM_DADOS';
+  /** Tópicos comerciais detectados, por nº de mensagens que os citam. */
+  topics: { topic: string; messageCount: number }[];
   highlights: string[];
   actionItems: string[];
   matchedColloquialisms: string[];
@@ -46,6 +48,16 @@ const TOPIC_WEIGHTS: readonly [RegExp, number][] = [
   [/\b(?:problema|erro|falha|cancelar|cancelamento|reclamação|reclamacao)\b/i, 3],
   [/\b(?:agendar|reunião|reuniao|retornar|ligar|enviar|mandar|aprovar|assinar)\b/i, 2],
   [/\b(?:aprovado|fechado|resolvido|confirmado)\b/i, 2],
+];
+
+const TOPIC_PATTERNS: readonly [string, RegExp][] = [
+  ['preco', /\b(?:preço|preco|valor|desconto|mensalidade)\b/i],
+  ['prazo', /\b(?:prazo|entrega|implantação|implantacao)\b/i],
+  ['contrato', /\b(?:contrato|assinatura|assinar|renovação|renovacao)\b/i],
+  ['proposta', /\b(?:proposta|orçamento|orcamento|cotação|cotacao)\b/i],
+  ['suporte', /\b(?:problema|erro|falha|suporte|chamado)\b/i],
+  ['agendamento', /\b(?:agendar|reunião|reuniao|remarcar|horário|horario)\b/i],
+  ['cancelamento', /\b(?:cancelar|cancelamento|encerrar|rescindir)\b/i],
 ];
 
 const ACTION_PATTERNS: readonly RegExp[] = [
@@ -147,6 +159,13 @@ export function analyzeConversationPtBr(
     sentimentTrend = delta > 0 ? 'MELHORANDO' : delta < 0 ? 'PIORANDO' : 'ESTAVEL';
   }
 
+  const topics = TOPIC_PATTERNS.map(([topic, pattern]) => ({
+    topic,
+    messageCount: analyzable.filter((message) => pattern.test(message.text)).length,
+  }))
+    .filter((entry) => entry.messageCount > 0)
+    .sort((a, b) => b.messageCount - a.messageCount || a.topic.localeCompare(b.topic));
+
   return {
     summary:
       highlights.length === 0
@@ -163,6 +182,7 @@ export function analyzeConversationPtBr(
     counts,
     sentimentCoverage: analyzable.length === 0 ? 0 : withMarkers / analyzable.length,
     sentimentTrend,
+    topics,
     highlights: highlights.map((sentence) => sentence.text),
     actionItems,
     matchedColloquialisms,
