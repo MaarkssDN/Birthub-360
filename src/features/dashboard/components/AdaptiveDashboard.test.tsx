@@ -31,6 +31,13 @@ describe('AdaptiveDashboard', () => {
     expect(document.body.textContent).toContain('Seu workspace — SDR');
   });
 
+  it('carregando workspace mantém base sem seção inventada', () => {
+    hook.mockReturnValue({ workspace: null, isLoading: true, error: null });
+    render(<AdaptiveDashboard />);
+    expect(screen.getByText('dashboard-base')).toBeTruthy();
+    expect(screen.queryByText('secao-workspace')).toBeNull();
+  });
+
   it('sem cargo não bloqueia nem inventa seção', () => {
     hook.mockReturnValue({
       workspace: { status: 'NO_JOB_ROLE', jobRole: null },
