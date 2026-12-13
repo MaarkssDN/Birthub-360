@@ -77,6 +77,23 @@ describe('DeferredRevenueSignalOrb', () => {
     expect(disconnect).toHaveBeenCalled();
   });
 
+  it('intersectar com zeros carrega orb zerado', async () => {
+    let callback: ((entries: Array<{ isIntersecting: boolean }>) => void) | null = null;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: typeof callback) {
+          callback = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(<DeferredRevenueSignalOrb conversionRate={0} pendingActivities={0} closedThisMonth={0} />);
+    act(() => callback?.([{ isIntersecting: true }]));
+    expect(await screen.findByText('orb-0')).toBeTruthy();
+  });
+
   it('sem IntersectionObserver carrega direto', async () => {
     // @ts-expect-error removendo a API para simular navegador sem suporte
     delete window.IntersectionObserver;
