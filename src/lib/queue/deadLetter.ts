@@ -79,16 +79,56 @@ export function buildFailureState(
   };
 }
 
-/** Nunca lança: failure-state não pode transformar a falha original numa segunda falha. */
-export async function recordDeadLetter(input: DeadLetterInput): Promise<void> {
+/** Sanitização reutilizável (escrita e leitura legada): segredos fora, PII mascarada, truncado. */
+export function sanitizeDeadLetterData(value: unknown): unknown {
+  return sanitize(value);
+}
+
+export type DeadLetterRecordResult =
+  | { recorded: true; reprocessKey: string }
+  | { recorded: false; reprocessKey: string; reason: 'missing_organization' | 'persist_failed' };
+
+function resolveOrganizationId(input: DeadLetterInput): string | null {
+  const direct = input.organizationId?.trim();
+  if (direct) return direct;
+  if (input.data && typeof input.data === 'object') {
+    const data = input.data as Record<string, unknown>;
+    for (const key of ['organizationId', 'tenantId']) {
+      const value = data[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+  }
+  return null;
+}
+
+/**
+ * Nunca lança: failure-state não pode transformar a falha original numa segunda falha.
+ * Item 27/R22: sem organização resolvível NÃO grava tenantId='' (linha órfã sob RLS,
+ * invisível e engolida) — falha honesta em log estruturado + resultado ao chamador.
+ */
+export async function recordDeadLetter(input: DeadLetterInput): Promise<DeadLetterRecordResult> {
   const failure = buildFailureState(input);
+  const organizationId = resolveOrganizationId(input);
+  if (!organizationId) {
+    logger.error(
+      {
+        queue: input.queue,
+        jobId: input.jobId,
+        jobName: input.jobName,
+        reprocessKey: failure.reprocessKey,
+        reason: 'missing_organization',
+      },
+      'Dead-letter NÃO registrada: job sem organizationId (tenantId vazio proibido)',
+    );
+    return { recorded: false, reprocessKey: failure.reprocessKey, reason: 'missing_organization' };
+  }
   try {
     await prisma.auditLog.create({
       data: {
         action: 'QUEUE_DEAD_LETTER',
         entity: 'Queue',
         entityId: input.jobId ?? null,
-        tenantId: input.organizationId ?? '',
+        tenantId: organizationId,
         details: JSON.stringify({
           queue: input.queue,
           jobName: input.jobName,
@@ -103,11 +143,13 @@ export async function recordDeadLetter(input: DeadLetterInput): Promise<void> {
         }),
       },
     });
+    return { recorded: true, reprocessKey: failure.reprocessKey };
   } catch (err: any) {
     logger.error(
-      { err, queue: input.queue, jobId: input.jobId },
+      { err, queue: input.queue, jobId: input.jobId, reprocessKey: failure.reprocessKey },
       'Falha ao registrar job na dead-letter',
     );
+    return { recorded: false, reprocessKey: failure.reprocessKey, reason: 'persist_failed' };
   }
 }
 
