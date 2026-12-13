@@ -96,3 +96,39 @@ describe('rag-baseline runner lexical (rodada de referência)', () => {
     expect(first.metrics.hitAt8).toBeGreaterThan(0);
   });
 });
+
+import { BASELINE_ACCEPTANCE } from '../../evals/rag-baseline/interfaces';
+import {
+  abstentionCorrect,
+  evaluateAcceptance,
+  snippetGrounding,
+} from '../../evals/rag-baseline/metrics';
+
+describe('rag-baseline fundamentação, abstenção e aceite', () => {
+  const read = (path: string) =>
+    readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+
+  it('trechos-gabarito estão fundamentados nos contextos da rodada lexical', () => {
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const scored = run.runs.filter(
+      (r) => dataset.questions.find((q) => q.id === r.questionId)?.kind !== 'sem-resposta',
+    );
+    for (const questionRun of scored) {
+      expect(snippetGrounding(dataset, questionRun), questionRun.questionId).toBe(1);
+    }
+  });
+
+  it('pergunta sem resposta não inventa fundamentação', () => {
+    expect(abstentionCorrect({ questionId: 'q07', contexts: [], answer: 'Não consta no corpus sintético.' })).toBe(true);
+    expect(abstentionCorrect({ questionId: 'q07', contexts: [], answer: 'O salário é 10000 reais.' })).toBe(false);
+  });
+
+  it('rodada lexical passa nos limiares declarados e regressão reprova', () => {
+    const { metrics } = runLexicalBaseline(dataset, read, 'teste');
+    expect(evaluateAcceptance(metrics, BASELINE_ACCEPTANCE)).toEqual({ passed: true, failures: [] });
+    const regressed = { ...metrics, mrr: 0.5, ingestionFailureRate: 0.2 };
+    const verdict = evaluateAcceptance(regressed, BASELINE_ACCEPTANCE);
+    expect(verdict.passed).toBe(false);
+    expect(verdict.failures).toHaveLength(2);
+  });
+});

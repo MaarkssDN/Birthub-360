@@ -67,3 +67,58 @@ export function computeDeterministicMetrics(
         : run.ingestionFailures.length / dataset.documents.length,
   };
 }
+
+/**
+ * Fundamentação determinística da resposta: fração dos trechos-gabarito
+ * presentes literalmente nos contextos recuperados. Não é faithfulness de
+ * juiz (Ragas) — é o piso verificável sem modelo: se o trecho nem foi
+ * recuperado, nenhuma resposta pode estar fundamentada nele.
+ */
+export function snippetGrounding(
+  dataset: BaselineDataset,
+  run: QuestionRun,
+): number {
+  const question = dataset.questions.find((q) => q.id === run.questionId);
+  if (!question || question.expectedSnippets.length === 0) return 0;
+  const corpus = run.contexts.map((c) => c.text).join('\n');
+  const found = question.expectedSnippets.filter((s) => corpus.includes(s)).length;
+  return found / question.expectedSnippets.length;
+}
+
+/**
+ * Abstenção correta em pergunta sem resposta: a rodada lexical não gera
+ * resposta, então o sinal é não haver contexto com score dominante —
+ * aqui medimos se a resposta declarada reconhece a ausência.
+ */
+export function abstentionCorrect(run: QuestionRun): boolean {
+  return /não consta/i.test(run.answer);
+}
+
+export interface AcceptanceVerdict {
+  passed: boolean;
+  failures: string[];
+}
+
+/** Avalia métricas contra os limiares declarados antes da comparação. */
+export function evaluateAcceptance(
+  metrics: DeterministicMetrics,
+  thresholds: {
+    minHitAt4: number;
+    minRecallAt8: number;
+    minMrr: number;
+    minContextPrecision: number;
+    maxIngestionFailureRate: number;
+  },
+): AcceptanceVerdict {
+  const failures: string[] = [];
+  if (metrics.hitAt4 < thresholds.minHitAt4) failures.push(`hitAt4 ${metrics.hitAt4} < ${thresholds.minHitAt4}`);
+  if (metrics.recallAt8 < thresholds.minRecallAt8) failures.push(`recallAt8 ${metrics.recallAt8} < ${thresholds.minRecallAt8}`);
+  if (metrics.mrr < thresholds.minMrr) failures.push(`mrr ${metrics.mrr} < ${thresholds.minMrr}`);
+  if (metrics.contextPrecision < thresholds.minContextPrecision) {
+    failures.push(`contextPrecision ${metrics.contextPrecision} < ${thresholds.minContextPrecision}`);
+  }
+  if (metrics.ingestionFailureRate > thresholds.maxIngestionFailureRate) {
+    failures.push(`ingestionFailureRate ${metrics.ingestionFailureRate} > ${thresholds.maxIngestionFailureRate}`);
+  }
+  return { passed: failures.length === 0, failures };
+}
