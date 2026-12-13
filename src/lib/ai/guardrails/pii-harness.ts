@@ -171,3 +171,75 @@ export function evaluateDetector(
     tier1FalseNegativeIds,
   };
 }
+
+/** Categoria de negativo duro para medir falso positivo por causa. */
+export interface FalsePositiveCategory {
+  name: string;
+  /** Textos sintéticos sem PII acionável. */
+  documents: string[];
+  /**
+   * `preserve`: nada pode cair na banda de ação nem na de revisão.
+   * `review`: banda de revisão é aceita e contada; ação automática é FP.
+   * `policy`: ação automática conhecida cuja preservação é decisão de
+   * política pendente (ex.: e-mail genérico, empresa, endereço comercial)
+   * — contada à parte para não maquiar o FP das demais categorias.
+   */
+  expected: 'preserve' | 'review' | 'policy';
+}
+
+export interface FalsePositiveCategoryResult {
+  name: string;
+  expected: FalsePositiveCategory['expected'];
+  documents: number;
+  /** Documentos com ao menos um span na banda de ação (FP acionável). */
+  actionDocuments: number;
+  actionSpans: number;
+  /** Documentos só na banda de revisão (custo de fila, não redação). */
+  reviewDocuments: number;
+  reviewSpans: number;
+  actionByEntity: Partial<Record<PiiEntityType, number>>;
+  reviewByEntity: Partial<Record<PiiEntityType, number>>;
+}
+
+/**
+ * Mede FP por categoria usando as duas bandas de limiar. O detector recebe
+ * o limiar explicitamente para o mesmo instrumento servir a variantes de
+ * calibração sem mudar o código medido.
+ */
+export function evaluateFalsePositives(
+  categories: FalsePositiveCategory[],
+  detect: (text: string, threshold: number) => PiiSpan[],
+  thresholds: { action: number; review: number },
+): FalsePositiveCategoryResult[] {
+  return categories.map((category) => {
+    const result: FalsePositiveCategoryResult = {
+      name: category.name,
+      expected: category.expected,
+      documents: category.documents.length,
+      actionDocuments: 0,
+      actionSpans: 0,
+      reviewDocuments: 0,
+      reviewSpans: 0,
+      actionByEntity: {},
+      reviewByEntity: {},
+    };
+    for (const text of category.documents) {
+      const action = detect(text, thresholds.action);
+      const actionKeys = new Set(action.map((s) => `${s.start}:${s.end}:${s.entity}`));
+      const review = detect(text, thresholds.review).filter(
+        (s) => !actionKeys.has(`${s.start}:${s.end}:${s.entity}`),
+      );
+      if (action.length > 0) result.actionDocuments += 1;
+      if (review.length > 0) result.reviewDocuments += 1;
+      result.actionSpans += action.length;
+      result.reviewSpans += review.length;
+      for (const span of action) {
+        result.actionByEntity[span.entity] = (result.actionByEntity[span.entity] ?? 0) + 1;
+      }
+      for (const span of review) {
+        result.reviewByEntity[span.entity] = (result.reviewByEntity[span.entity] ?? 0) + 1;
+      }
+    }
+    return result;
+  });
+}

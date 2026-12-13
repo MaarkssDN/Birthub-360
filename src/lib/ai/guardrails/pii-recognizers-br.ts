@@ -157,12 +157,22 @@ const RECOGNIZERS: Recognizer[] = [
   {
     entity: 'CREDIT_CARD',
     pattern: /(?<![0-9A-Za-z-])\d{4}[-.\s]?\d{4}[-.\s]?\d{4}[-.\s]?\d{4}(?![0-9A-Za-z-])/g,
-    score: (text, m) =>
-      isValidLuhn(m[0].replace(/\D/g, ''))
+    score: (text, m) => {
+      // Chave de NF-e/linha digitável agrupada em 4x4 passa no Luhn por
+      // acaso (~10%) e viraria cartão acionável: contexto fiscal rebaixa
+      // para a banda de revisão, salvo contexto explícito de cartão.
+      if (
+        hasContext(text, m.index, ['nota fiscal', 'nfe', 'danfe', 'chave de acesso'], 30) &&
+        !hasContext(text, m.index, ['cartão', 'cartao', 'fatura'])
+      ) {
+        return 0.3;
+      }
+      return isValidLuhn(m[0].replace(/\D/g, ''))
         ? 0.95
         : hasContext(text, m.index, ['cartão', 'cartao', 'fatura'])
           ? 0.65
-          : 0.3,
+          : 0.3;
+    },
   },
   {
     entity: 'PHONE_BR',

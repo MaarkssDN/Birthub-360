@@ -37,3 +37,26 @@ banda de revisão + correções da validação sintética), publicado em
 rascunho no PR #801 sobre a main `adab06b0`. Se o #801 mergear, este lote
 rebaseia sobre a main nova; o diff próprio são só os arquivos acima mais
 o export em `index.ts`.
+
+## Falsos positivos (corpus sintético, seed 20261213)
+
+`evaluateFalsePositives()` + `__tests__/pii-false-positives.test.ts`:
+300 documentos de negativos duros em 4 categorias + 4 de política pendente.
+
+- Comercial/operacional (pedido, protocolo, SKU, UUID interno, reunião,
+  valor, versão, rastreio, 0800, cidade): **0 ação, 0 revisão**.
+- Formato sem contexto (CEP/placa/RG) e checksum inválido sem contexto:
+  **0 ação**, só banda de revisão (custo de fila, não redação).
+- Documento fiscal: achado real do corpus — fragmento de chave NF-e em
+  grupos 4x4 passa no Luhn por acaso e virava `CREDIT_CARD` acionável.
+  Correção: contexto fiscal (`nota fiscal`/`nfe`/`danfe`/`chave de
+  acesso`) rebaixa para revisão, salvo contexto explícito de cartão.
+  Depois da correção: **0 ação** na categoria.
+- Política de preservação pendente, contada à parte: e-mail genérico/
+  placeholder (2), empresa após gatilho `cliente` virando `PERSON` (1) e
+  endereço comercial virando `ADDRESS` (1) caem na banda de ação hoje.
+  Preservar ou não é decisão do Marcelo; o harness não maquia o número.
+
+Ressalvas do G4 (`4a58344d`): R1 — report-only não vira permanente por
+inércia; critério/prazo de enforce volta ao Marcelo com estes números.
+R2 — métricas só com contadores, sem conteúdo PII (já é o desenho).
