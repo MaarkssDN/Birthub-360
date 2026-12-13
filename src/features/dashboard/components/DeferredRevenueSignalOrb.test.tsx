@@ -63,6 +63,20 @@ describe('DeferredRevenueSignalOrb', () => {
     expect(screen.queryByText('orb-5')).toBeNull();
   });
 
+  it('desmontar desconecta o observer', () => {
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe() {}
+        disconnect = disconnect;
+      },
+    );
+    const { unmount } = render(<DeferredRevenueSignalOrb {...props} />);
+    unmount();
+    expect(disconnect).toHaveBeenCalled();
+  });
+
   it('sem IntersectionObserver carrega direto', async () => {
     // @ts-expect-error removendo a API para simular navegador sem suporte
     delete window.IntersectionObserver;
