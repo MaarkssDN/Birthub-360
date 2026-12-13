@@ -204,9 +204,12 @@ separada — o kill switch é variável de ambiente do operador e a flag da
 organização é administrada em Feature Flags. Os mesmos resumos abaixo vêm
 de `GET /api/api-keys/activation-status` (somente leitura), que traz
 `generatedAt` — o instante em que a fotografia dos resumos foi gerada,
-exibido na tela como “Resumos atualizados em <data/hora local>”. Nenhum aviso
-do painel dispara notificação ou alerta automático: tudo aparece só nesta
-tela, e nenhuma revogação é automática.
+exibido na tela como “Resumos atualizados em <data/hora local>”. O botão
+**Atualizar** recarrega status, lista e auditoria mantendo busca e filtros
+vigentes (a auditoria volta à primeira página do filtro vigente); não há
+atualização automática. Nenhum aviso do painel dispara notificação ou
+alerta automático: tudo aparece só nesta tela, e nenhuma revogação é
+automática.
 
 ### Conceitos usados nos resumos
 

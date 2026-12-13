@@ -1123,4 +1123,178 @@ describe('ApiKeysPanel', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('atualizar recarrega status, lista e auditoria uma vez, preservando filtros', async () => {
+    const first = '2026-12-13T11:42:00.000Z';
+    const second = '2026-12-13T12:05:00.000Z';
+    const label = (iso: string) => {
+      const date = new Date(iso);
+      const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      return `Resumos atualizados em ${date.toLocaleDateString('pt-BR')} às ${time}.`;
+    };
+    const parceiro = {
+      ...legacyKey,
+      id: 'k-parceiro',
+      name: 'parceiro leads',
+      scopes: ['leads:read'],
+      legacyInert: false,
+      legacyReason: null,
+    };
+    const contatos = {
+      ...legacyKey,
+      id: 'k-contatos',
+      name: 'contatos leitura',
+      scopes: ['contacts:read'],
+      legacyInert: false,
+      legacyReason: null,
+    };
+    apiMock.list.mockResolvedValue({
+      keys: [parceiro, contatos],
+      legacySummary: { total: 2, legacyInert: 0 },
+    });
+    apiMock.activationStatus
+      .mockResolvedValueOnce({ activation: { ...statusOff, generatedAt: first } })
+      .mockResolvedValue({ activation: { ...statusOff, generatedAt: second } });
+    const event = {
+      id: 'e1',
+      action: 'API_KEY_WRITE',
+      entity: 'Lead',
+      entityId: 'l1',
+      actorId: 'apikey:k-parceiro',
+      apiKeyId: 'k-parceiro',
+      reason: null,
+      scope: 'leads:write',
+      route: 'POST /api/v1/leads',
+      status: 201,
+      keyName: null,
+      keyScopes: null,
+      timestamp: '2026-12-13T00:00:00.000Z',
+    };
+    const page = (events: unknown[], hasMore: boolean) => ({
+      events,
+      pagination: { limit: 20, offset: 0, total: events.length, hasMore },
+    });
+    apiMock.auditEvents
+      .mockResolvedValueOnce(page([event], true))
+      .mockResolvedValueOnce(page([event], true))
+      .mockResolvedValueOnce(page([event], true))
+      .mockResolvedValueOnce(page([{ ...event, id: 'e2' }], false))
+      .mockResolvedValue(page([event], false));
+    render(<ApiKeysPanel />);
+    expect(await screen.findByText(label(first))).toBeTruthy();
+
+    // Filtros vigentes da lista e da auditoria; auditoria avança de página.
+    fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'parceiro' } });
+    fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'active' } });
+    fireEvent.change(screen.getByLabelText('Escopo'), { target: { value: 'leads:read' } });
+    fireEvent.change(screen.getByLabelText('Ordenar por'), { target: { value: 'name' } });
+    fireEvent.change(screen.getByLabelText('Ação'), { target: { value: 'API_KEY_WRITE' } });
+    await waitFor(() =>
+      expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, { action: 'API_KEY_WRITE' }),
+    );
+    fireEvent.change(screen.getByLabelText('Chave'), { target: { value: 'k-parceiro' } });
+    await waitFor(() =>
+      expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, {
+        action: 'API_KEY_WRITE',
+        apiKeyId: 'k-parceiro',
+      }),
+    );
+    fireEvent.click(screen.getByText('Carregar mais'));
+    await waitFor(() =>
+      expect(apiMock.auditEvents).toHaveBeenLastCalledWith(1, 20, {
+        action: 'API_KEY_WRITE',
+        apiKeyId: 'k-parceiro',
+      }),
+    );
+    expect(screen.getAllByText('Escrita via chave')).toHaveLength(3);
+
+    const counts = {
+      list: apiMock.list.mock.calls.length,
+      status: apiMock.activationStatus.mock.calls.length,
+      audit: apiMock.auditEvents.mock.calls.length,
+    };
+    fireEvent.click(screen.getByRole('button', { name: /Atualizar/ }));
+
+    // Carimbo novo prova o status recarregado; cada fonte, uma única vez.
+    expect(await screen.findByText(label(second))).toBeTruthy();
+    expect(apiMock.list.mock.calls.length).toBe(counts.list + 1);
+    expect(apiMock.activationStatus.mock.calls.length).toBe(counts.status + 1);
+    expect(apiMock.auditEvents.mock.calls.length).toBe(counts.audit + 1);
+    // Auditoria volta à primeira página do filtro vigente.
+    expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, {
+      action: 'API_KEY_WRITE',
+      apiKeyId: 'k-parceiro',
+    });
+    expect(screen.getAllByText('Escrita via chave')).toHaveLength(2);
+
+    // Busca/estado/escopo/ordenação e filtros de auditoria preservados.
+    expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('parceiro');
+    expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('active');
+    expect((screen.getByLabelText('Escopo') as HTMLSelectElement).value).toBe('leads:read');
+    expect((screen.getByLabelText('Ordenar por') as HTMLSelectElement).value).toBe('name');
+    expect((screen.getByLabelText('Ação') as HTMLSelectElement).value).toBe('API_KEY_WRITE');
+    expect((screen.getByLabelText('Chave') as HTMLSelectElement).value).toBe('k-parceiro');
+    expect(screen.getByText('parceiro leads')).toBeTruthy();
+    expect(screen.queryByText('contatos leitura')).toBeNull();
+  });
+
+  it('atualizar com erro mantém dados e filtros e oferece retry', async () => {
+    render(<ApiKeysPanel />);
+    expect(await screen.findByText('chave antiga')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'antiga' } });
+    fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'legacy' } });
+
+    apiMock.list.mockRejectedValueOnce(new Error('Falha temporária.'));
+    fireEvent.click(screen.getByRole('button', { name: /Atualizar/ }));
+
+    expect(await screen.findByText(/Não foi possível atualizar: Falha temporária\./)).toBeTruthy();
+    expect(screen.getByText(/dados anteriores e os filtros foram mantidos/)).toBeTruthy();
+    // Tela e filtros intactos: nada foi apagado pela falha.
+    expect(screen.getByText('chave antiga')).toBeTruthy();
+    expect(screen.getByText('Kill switch global')).toBeTruthy();
+    expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('antiga');
+    expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('legacy');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar atualizar novamente' }));
+    await waitFor(() => expect(screen.queryByText(/Não foi possível atualizar/)).toBeNull());
+    expect(screen.getByText('chave antiga')).toBeTruthy();
+    expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('antiga');
+  });
+
+  it('clique repetido durante a atualização não duplica requisições', async () => {
+    render(<ApiKeysPanel />);
+    const button = await screen.findByRole('button', { name: /Atualizar/ });
+    expect(screen.getByText('chave antiga')).toBeTruthy();
+
+    let resolveList: (value: unknown) => void = () => undefined;
+    apiMock.list.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveList = resolve;
+        }),
+    );
+    const counts = {
+      list: apiMock.list.mock.calls.length,
+      status: apiMock.activationStatus.mock.calls.length,
+      audit: apiMock.auditEvents.mock.calls.length,
+    };
+
+    fireEvent.click(button);
+    const refreshing = await screen.findByRole('button', { name: /Atualizando/ });
+    expect((refreshing as HTMLButtonElement).disabled).toBe(true);
+    // Dados bons continuam na tela durante a carga, sem skeleton.
+    expect(screen.getByText('chave antiga')).toBeTruthy();
+    expect(screen.queryByLabelText('Carregando chaves de API')).toBeNull();
+
+    fireEvent.click(refreshing);
+    fireEvent.click(refreshing);
+    expect(apiMock.list.mock.calls.length).toBe(counts.list + 1);
+    expect(apiMock.activationStatus.mock.calls.length).toBe(counts.status + 1);
+    expect(apiMock.auditEvents.mock.calls.length).toBe(counts.audit + 1);
+
+    resolveList({ keys: [legacyKey], legacySummary: { total: 1, legacyInert: 1 } });
+    const done = await screen.findByRole('button', { name: /Atualizar/ });
+    await waitFor(() => expect((done as HTMLButtonElement).disabled).toBe(false));
+    expect(apiMock.list.mock.calls.length).toBe(counts.list + 1);
+  });
 });

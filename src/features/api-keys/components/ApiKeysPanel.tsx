@@ -1,4 +1,4 @@
-import { AlertTriangle, Copy, Download, KeyRound, Loader2, Trash2 } from 'lucide-react';
+import { AlertTriangle, Copy, Download, KeyRound, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import {
@@ -251,6 +251,10 @@ export function ApiKeysPanel() {
   const [status, setStatus] = useState<ApiKeyActivationStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Atualização manual: recarrega sem apagar os dados bons já exibidos.
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const refreshingRef = useRef(false);
   const [name, setName] = useState('');
   const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
   const [expiresInDays, setExpiresInDays] = useState('');
@@ -313,22 +317,51 @@ export function ApiKeysPanel() {
   const handleExportAuditCsv = () =>
     downloadCsv(buildAuditCsv(auditEvents), auditCsvFilename(new Date()));
 
+  // Busca lista + status e só substitui os dados quando as duas respondem:
+  // falha não apaga a fotografia boa já exibida.
+  const fetchPanel = useCallback(async () => {
+    const [list, activation] = await Promise.all([
+      apiKeysApi.list(),
+      apiKeysApi.activationStatus(),
+    ]);
+    setKeys(list.keys);
+    setStatus(activation.activation);
+  }, []);
+
   const load = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const [list, activation] = await Promise.all([
-        apiKeysApi.list(),
-        apiKeysApi.activationStatus(),
-      ]);
-      setKeys(list.keys);
-      setStatus(activation.activation);
+      await fetchPanel();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível carregar as chaves de API.');
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [fetchPanel]);
+
+  /**
+   * Atualizar manual (sem polling): recarrega status, lista e auditoria
+   * preservando busca/estado/escopo/ordenação e os filtros de auditoria
+   * vigentes. A paginação da auditoria volta à primeira página do filtro
+   * vigente (eventos além dela são recarregados com "Carregar mais").
+   * Durante a carga os dados bons continuam na tela; erro vira aviso com
+   * retry sem perder filtros; clique repetido durante a carga é ignorado.
+   */
+  const handleRefresh = useCallback(async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    setIsRefreshing(true);
+    setRefreshError(null);
+    try {
+      await Promise.all([fetchPanel(), loadAudit(0, auditFilters)]);
+    } catch (err) {
+      setRefreshError(err instanceof Error ? err.message : 'Não foi possível atualizar o painel.');
+    } finally {
+      refreshingRef.current = false;
+      setIsRefreshing(false);
+    }
+  }, [auditFilters, fetchPanel, loadAudit]);
 
   useEffect(() => {
     void load();
@@ -530,6 +563,42 @@ export function ApiKeysPanel() {
                 <p className="text-xs text-ink-2" role="status">
                   Resumos atualizados em {generatedAtLabel}.
                 </p>
+              )}
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={isRefreshing}
+                  aria-busy={isRefreshing}
+                  onClick={() => void handleRefresh()}
+                >
+                  <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                  {isRefreshing ? 'Atualizando…' : 'Atualizar'}
+                </Button>
+                <p className="text-xs text-ink-2">
+                  Recarrega status, lista e auditoria mantendo busca e filtros; a auditoria volta à
+                  primeira página do filtro vigente. Sem atualização automática.
+                </p>
+              </div>
+              {refreshError && (
+                <div
+                  role="alert"
+                  className="p-4 rounded-card border border-line bg-surface-2 space-y-3"
+                >
+                  <p className="text-sm text-ink">
+                    Não foi possível atualizar: {refreshError} Os dados anteriores e os filtros
+                    foram mantidos.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={isRefreshing}
+                    onClick={() => void handleRefresh()}
+                  >
+                    Tentar atualizar novamente
+                  </Button>
+                </div>
               )}
             </section>
 
