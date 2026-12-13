@@ -158,8 +158,8 @@ export async function listApiKeyAuditEvents(
   return { events: rows.map(toEvent), total };
 }
 
-/** Janela do aviso de negações recentes exibido ao ADMIN. */
-export const API_KEY_DENIED_WINDOW_DAYS = 7;
+/** Janela dos resumos de atividade recente (negações/escritas) do ADMIN. */
+export const API_KEY_RECENT_ACTIVITY_WINDOW_DAYS = 7;
 
 /**
  * Motivos internos de negação já auditados pelo middleware/serviço.
@@ -186,44 +186,94 @@ export interface ApiKeyDeniedSummary {
   byReason: Record<ApiKeyDenialReasonSummaryKey, number>;
 }
 
-export interface ApiKeyDeniedSummaryDeps {
-  findMany?: (args: unknown) => Promise<Array<{ details: string | null }>>;
+/** Escopos de escrita já auditados; fora da lista (ou ausente) cai em `other`. */
+export const API_KEY_WRITE_SCOPES = ['leads:write', 'deals:write', 'other'] as const;
+
+export type ApiKeyWriteScopeSummaryKey = (typeof API_KEY_WRITE_SCOPES)[number];
+
+export interface ApiKeyWriteSummary {
+  /** Janela, em dias, da contagem de escritas recentes. */
+  windowDays: number;
+  /** Eventos API_KEY_WRITE da organização dentro da janela. */
+  total: number;
+  /** Quebra por escopo auditado — só contagens, sem payload/PII/segredo. */
+  byScope: Record<ApiKeyWriteScopeSummaryKey, number>;
+}
+
+export interface ApiKeyRecentActivity {
+  deniedSummary: ApiKeyDeniedSummary;
+  writeSummary: ApiKeyWriteSummary;
+}
+
+export interface ApiKeyRecentActivityDeps {
+  findMany?: (args: unknown) => Promise<Array<{ action: string; details: string | null }>>;
 }
 
 /**
- * Negações recentes só da organização, reusando AuditLog e o índice
- * existente (tenantId, entity, action) — sem migração. O motivo interno
- * aparece só para ADMIN autenticado da própria org; o cliente da API v1
- * continua com 401/403 indistinguível.
+ * Negações e escritas recentes só da organização numa consulta só ao
+ * AuditLog (ações API_KEY_ACCESS_DENIED e API_KEY_WRITE, índice existente,
+ * sem migração). O motivo interno da negação aparece só para ADMIN
+ * autenticado da própria org; o cliente da API v1 continua com 401/403
+ * indistinguível. Select só de action/details: sem IP/PII/payload/segredo.
  */
-export async function summarizeApiKeyDenied(
+export async function summarizeApiKeyRecentActivity(
   organizationId: string,
   now: Date = new Date(),
-  deps: ApiKeyDeniedSummaryDeps = {},
-): Promise<ApiKeyDeniedSummary> {
-  const since = new Date(now.getTime() - API_KEY_DENIED_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  deps: ApiKeyRecentActivityDeps = {},
+): Promise<ApiKeyRecentActivity> {
+  const since = new Date(now.getTime() - API_KEY_RECENT_ACTIVITY_WINDOW_DAYS * 24 * 60 * 60 * 1000);
   const findMany =
     deps.findMany ??
     ((args: unknown) =>
-      prisma.auditLog.findMany(args as never) as Promise<Array<{ details: string | null }>>);
+      prisma.auditLog.findMany(args as never) as Promise<
+        Array<{ action: string; details: string | null }>
+      >);
   const rows = await findMany({
     where: {
       tenantId: organizationId,
-      action: 'API_KEY_ACCESS_DENIED',
+      action: { in: ['API_KEY_ACCESS_DENIED', 'API_KEY_WRITE'] },
       timestamp: { gte: since },
     },
-    select: { details: true },
+    select: { action: true, details: true },
   });
   const byReason = Object.fromEntries(API_KEY_DENIAL_REASONS.map((r) => [r, 0])) as Record<
     ApiKeyDenialReasonSummaryKey,
     number
   >;
+  const byScope = Object.fromEntries(API_KEY_WRITE_SCOPES.map((r) => [r, 0])) as Record<
+    ApiKeyWriteScopeSummaryKey,
+    number
+  >;
+  let deniedTotal = 0;
+  let writeTotal = 0;
   for (const row of rows) {
-    const reason = asString(parseAfterState(row.details).reason);
-    const key = (API_KEY_DENIAL_REASONS as readonly string[]).includes(reason ?? '')
-      ? (reason as ApiKeyDenialReasonSummaryKey)
-      : 'other';
-    byReason[key] += 1;
+    const after = parseAfterState(row.details);
+    if (row.action === 'API_KEY_ACCESS_DENIED') {
+      deniedTotal += 1;
+      const reason = asString(after.reason);
+      const key = (API_KEY_DENIAL_REASONS as readonly string[]).includes(reason ?? '')
+        ? (reason as ApiKeyDenialReasonSummaryKey)
+        : 'other';
+      byReason[key] += 1;
+    } else if (row.action === 'API_KEY_WRITE') {
+      writeTotal += 1;
+      const scope = asString(after.scope);
+      const key = (API_KEY_WRITE_SCOPES as readonly string[]).includes(scope ?? '')
+        ? (scope as ApiKeyWriteScopeSummaryKey)
+        : 'other';
+      byScope[key] += 1;
+    }
   }
-  return { windowDays: API_KEY_DENIED_WINDOW_DAYS, total: rows.length, byReason };
+  return {
+    deniedSummary: {
+      windowDays: API_KEY_RECENT_ACTIVITY_WINDOW_DAYS,
+      total: deniedTotal,
+      byReason,
+    },
+    writeSummary: {
+      windowDays: API_KEY_RECENT_ACTIVITY_WINDOW_DAYS,
+      total: writeTotal,
+      byScope,
+    },
+  };
 }

@@ -401,6 +401,12 @@ export function ApiKeysPanel() {
     .filter(([, count]) => count > 0)
     .map(([reason, count]) => `${count} por ${DENIAL_REASON_LABELS[reason] ?? reason}`)
     .join(', ');
+  const writes = status?.writeSummary;
+  const writesTotal = writes?.total ?? 0;
+  const writesBreakdown = Object.entries(writes?.byScope ?? {})
+    .filter(([, count]) => count > 0)
+    .map(([scope, count]) => `${count} ${scope === 'other' ? 'outro escopo' : scope}`)
+    .join(', ');
   const canCreate = name.trim().length > 0 && selectedScopes.length > 0 && !isCreating;
   const keyListFiltered = keySearch.trim().length > 0 || keyStateFilter !== 'all';
   const visibleKeys = sortKeys(
@@ -522,6 +528,13 @@ export function ApiKeysPanel() {
                   )}
                 </div>
               </div>
+            )}
+
+            {writesTotal > 0 && (
+              <p className="text-sm text-ink-2" role="status">
+                {writesTotal} escrita(s) via chave nos últimos {writes?.windowDays ?? 7} dias
+                {writesBreakdown ? ` (${writesBreakdown})` : ''}.
+              </p>
             )}
 
             {createdRawKey && (

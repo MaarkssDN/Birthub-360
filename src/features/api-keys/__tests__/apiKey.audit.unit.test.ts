@@ -23,7 +23,7 @@ vi.mock('../../../lib/audit/audit.service.js', () => ({
 
 import { errorHandler } from '../../../shared/middlewares/errorHandler.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
-import { summarizeApiKeyDenied } from '../apiKey.audit.js';
+import { summarizeApiKeyRecentActivity } from '../apiKey.audit.js';
 import { apiKeyRoutes } from '../apiKey.routes.js';
 
 interface Row {
@@ -196,15 +196,22 @@ describe('GET /api/api-keys/audit-events', () => {
   });
 });
 
-describe('summarizeApiKeyDenied', () => {
+describe('summarizeApiKeyRecentActivity', () => {
   const now = new Date('2026-12-13T00:00:00Z');
   const denied = (reason: unknown) => ({
+    action: 'API_KEY_ACCESS_DENIED',
     details: JSON.stringify({ afterState: { reason, ipAddress: '10.0.0.1' } }),
   });
+  const write = (scope: unknown) => ({
+    action: 'API_KEY_WRITE',
+    details: JSON.stringify({
+      afterState: { scope, route: 'POST /api/v1/leads', idempotencyKeyHash: 'hash-nao-expor' },
+    }),
+  });
 
-  it('janela de 7 dias escopada à org, agrupada por motivo, desconhecido em other', async () => {
+  it('uma consulta só: janela de 7 dias escopada à org, negações por motivo e escritas por escopo', async () => {
     let received: any;
-    const summary = await summarizeApiKeyDenied('org-a', now, {
+    const summary = await summarizeApiKeyRecentActivity('org-a', now, {
       findMany: async (args) => {
         received = args;
         return [
@@ -215,38 +222,54 @@ describe('summarizeApiKeyDenied', () => {
           denied('organization_not_enabled'),
           denied('invalid'),
           denied('motivo-novo'),
-          { details: null },
-          { details: 'json-quebrado' },
+          { action: 'API_KEY_ACCESS_DENIED', details: null },
+          { action: 'API_KEY_ACCESS_DENIED', details: 'json-quebrado' },
+          write('leads:write'),
+          write('leads:write'),
+          write('deals:write'),
+          write('contacts:write'),
+          { action: 'API_KEY_WRITE', details: null },
+          { action: 'API_KEY_WRITE', details: 'json-quebrado' },
         ];
       },
     });
-    // Consulta escopada: tenant da org, só negação, desde 7 dias atrás.
+    // Consulta única escopada: tenant da org, as duas ações, desde 7 dias atrás.
     expect(received.where).toEqual({
       tenantId: 'org-a',
-      action: 'API_KEY_ACCESS_DENIED',
+      action: { in: ['API_KEY_ACCESS_DENIED', 'API_KEY_WRITE'] },
       timestamp: { gte: new Date('2026-12-06T00:00:00Z') },
     });
-    expect(received.select).toEqual({ details: true });
+    expect(received.select).toEqual({ action: true, details: true });
     expect(summary).toEqual({
-      windowDays: 7,
-      total: 9,
-      byReason: {
-        revoked: 2,
-        expired: 1,
-        organization_not_enabled: 1,
-        insufficient_scope: 1,
-        invalid: 1,
-        other: 3,
+      deniedSummary: {
+        windowDays: 7,
+        total: 9,
+        byReason: {
+          revoked: 2,
+          expired: 1,
+          organization_not_enabled: 1,
+          insufficient_scope: 1,
+          invalid: 1,
+          other: 3,
+        },
+      },
+      writeSummary: {
+        windowDays: 7,
+        total: 6,
+        byScope: { 'leads:write': 2, 'deals:write': 1, other: 3 },
       },
     });
     expect(JSON.stringify(summary)).not.toContain('10.0.0.1');
+    expect(JSON.stringify(summary)).not.toContain('hash-nao-expor');
   });
 
   it('zero sem eventos na janela', async () => {
-    const summary = await summarizeApiKeyDenied('org-vazia', now, {
+    const summary = await summarizeApiKeyRecentActivity('org-vazia', now, {
       findMany: async () => [],
     });
-    expect(summary.total).toBe(0);
-    expect(Object.values(summary.byReason).every((n) => n === 0)).toBe(true);
+    expect(summary.deniedSummary.total).toBe(0);
+    expect(summary.writeSummary.total).toBe(0);
+    expect(Object.values(summary.deniedSummary.byReason).every((n) => n === 0)).toBe(true);
+    expect(Object.values(summary.writeSummary.byScope).every((n) => n === 0)).toBe(true);
   });
 });

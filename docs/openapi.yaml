@@ -1792,7 +1792,13 @@ paths:
         `insufficient_scope`, `invalid`, `other` para motivo
         desconhecido/ausente; só contagens, sem IP/PII/segredo; motivo
         interno só para ADMIN da própria organização, o cliente da API
-        v1 continua com 401/403 indistinguível). Requer role ADMIN.
+        v1 continua com 401/403 indistinguível) e as escritas recentes
+        (`writeSummary`, janela de 7 dias: total de eventos
+        `API_KEY_WRITE` da organização agrupados por escopo auditado —
+        `leads:write`, `deals:write`, `other` para escopo
+        desconhecido/ausente; só contagens, sem payload/PII/segredo;
+        negações e escritas vêm de uma consulta só ao log de auditoria).
+        Requer role ADMIN.
       responses:
         '200':
           description: OK
@@ -1853,6 +1859,17 @@ paths:
                               organization_not_enabled: { type: integer }
                               insufficient_scope: { type: integer }
                               invalid: { type: integer }
+                              other: { type: integer }
+                      writeSummary:
+                        type: object
+                        properties:
+                          windowDays: { type: integer, example: 7 }
+                          total: { type: integer }
+                          byScope:
+                            type: object
+                            properties:
+                              leads:write: { type: integer }
+                              deals:write: { type: integer }
                               other: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }

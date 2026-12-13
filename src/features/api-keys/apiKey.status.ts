@@ -19,7 +19,12 @@ import {
   classifyApiKeyScopes,
   summarizeLegacyApiKeys,
 } from './apiKey.scopes.js';
-import { type ApiKeyDeniedSummary, summarizeApiKeyDenied } from './apiKey.audit.js';
+import {
+  type ApiKeyDeniedSummary,
+  type ApiKeyRecentActivity,
+  type ApiKeyWriteSummary,
+  summarizeApiKeyRecentActivity,
+} from './apiKey.audit.js';
 import { listApiKeys } from './apiKey.service.js';
 
 /** Janela do aviso de expiração próxima exibido ao ADMIN. */
@@ -143,6 +148,8 @@ export interface ApiKeyActivationStatus {
   usageSummary: ApiKeyUsageSummary;
   /** Negações recentes (7 dias) por motivo interno, só desta organização. */
   deniedSummary: ApiKeyDeniedSummary;
+  /** Escritas recentes (7 dias) por escopo, só desta organização. */
+  writeSummary: ApiKeyWriteSummary;
 }
 
 export interface ApiKeyActivationStatusDeps {
@@ -151,7 +158,7 @@ export interface ApiKeyActivationStatusDeps {
   listKeys?: (organizationId: string) => Promise<ReadonlyArray<ApiKeyUsageFields>>;
   /** Relógio injetável para as janelas de expiração/uso (testes determinísticos). */
   now?: () => Date;
-  deniedSummary?: (organizationId: string, now: Date) => Promise<ApiKeyDeniedSummary>;
+  recentActivity?: (organizationId: string, now: Date) => Promise<ApiKeyRecentActivity>;
 }
 
 export async function getApiKeyActivationStatus(
@@ -160,10 +167,10 @@ export async function getApiKeyActivationStatus(
 ): Promise<ApiKeyActivationStatus> {
   const globalKillSwitchEnabled = isApiKeyAccessGloballyEnabled(deps.env);
   const now = deps.now?.() ?? new Date();
-  const [organizationFlagEnabled, keys, deniedSummary] = await Promise.all([
+  const [organizationFlagEnabled, keys, recentActivity] = await Promise.all([
     (deps.isOrganizationEnabled ?? isApiKeyAccessEnabledForOrganization)(organizationId),
     (deps.listKeys ?? listApiKeys)(organizationId),
-    (deps.deniedSummary ?? summarizeApiKeyDenied)(organizationId, now),
+    (deps.recentActivity ?? summarizeApiKeyRecentActivity)(organizationId, now),
   ]);
   return {
     globalKillSwitchEnabled,
@@ -177,6 +184,7 @@ export async function getApiKeyActivationStatus(
     legacySummary: summarizeLegacyApiKeys(keys),
     expirationSummary: summarizeApiKeyExpiration(keys, now),
     usageSummary: summarizeApiKeyUsage(keys, now),
-    deniedSummary,
+    deniedSummary: recentActivity.deniedSummary,
+    writeSummary: recentActivity.writeSummary,
   };
 }

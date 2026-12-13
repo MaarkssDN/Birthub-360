@@ -40,6 +40,11 @@ const statusOff = {
       other: 0,
     },
   },
+  writeSummary: {
+    windowDays: 7,
+    total: 0,
+    byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
+  },
 };
 
 const legacyKey = {
@@ -188,6 +193,33 @@ describe('ApiKeysPanel', () => {
     ).toBeTruthy();
     expect(screen.getByText(/2 por chave revogada, 1 por escopo insuficiente/)).toBeTruthy();
     expect(screen.getByText(/não há alerta automático/)).toBeTruthy();
+  });
+
+  it('linha de escritas recentes por escopo; some sem escritas', async () => {
+    apiMock.activationStatus.mockResolvedValue({
+      activation: {
+        ...statusOff,
+        writeSummary: {
+          windowDays: 7,
+          total: 4,
+          byScope: { 'leads:write': 3, 'deals:write': 1, other: 0 },
+        },
+      },
+    });
+    const { unmount } = render(<ApiKeysPanel />);
+
+    expect(
+      await screen.findByText(
+        /4 escrita\(s\) via chave nos últimos 7 dias \(3 leads:write, 1 deals:write\)/,
+      ),
+    ).toBeTruthy();
+    unmount();
+
+    // Zero não polui a tela: sem linha informativa.
+    apiMock.activationStatus.mockResolvedValue({ activation: statusOff });
+    render(<ApiKeysPanel />);
+    expect(await screen.findByText(/O acesso por chave está desligado/)).toBeTruthy();
+    expect(screen.queryByText(/escrita\(s\) via chave/)).toBeNull();
   });
 
   it('atalho do aviso de negações filtra a auditoria, limpa a chave e foca a seção', async () => {

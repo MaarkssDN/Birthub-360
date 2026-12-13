@@ -123,6 +123,11 @@ describe('GET /api/api-keys/activation-status', () => {
           other: 0,
         },
       },
+      writeSummary: {
+        windowDays: 7,
+        total: 0,
+        byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
+      },
     });
     expect(res.body.activation.scopes.grantable).not.toContain('webhooks:manage');
     expect(JSON.stringify(res.body)).not.toContain('segredo-nunca-expor');
@@ -188,11 +193,12 @@ describe('GET /api/api-keys/activation-status', () => {
     expect(b.body.activation.usageSummary).toEqual({ windowDays: 90, neverUsed: 0, stale: 0 });
     // Negações também escopadas: consulta com tenantId da org da sessão.
     expect(a.body.activation.deniedSummary.total).toBe(0);
+    expect(a.body.activation.writeSummary.total).toBe(0);
     expect(auditFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           tenantId: 'org-b',
-          action: 'API_KEY_ACCESS_DENIED',
+          action: { in: ['API_KEY_ACCESS_DENIED', 'API_KEY_WRITE'] },
         }),
       }),
     );
@@ -218,16 +224,23 @@ describe('GET /api/api-keys/activation-status', () => {
       env: { API_KEY_ACCESS_ENABLED: 'true' } as NodeJS.ProcessEnv,
       isOrganizationEnabled: async (org) => org === 'org-x',
       listKeys: async () => [{ scopes: ['webhooks:manage'] }],
-      deniedSummary: async () => ({
-        windowDays: 7,
-        total: 0,
-        byReason: {
-          revoked: 0,
-          expired: 0,
-          organization_not_enabled: 0,
-          insufficient_scope: 0,
-          invalid: 0,
-          other: 0,
+      recentActivity: async () => ({
+        deniedSummary: {
+          windowDays: 7,
+          total: 0,
+          byReason: {
+            revoked: 0,
+            expired: 0,
+            organization_not_enabled: 0,
+            insufficient_scope: 0,
+            invalid: 0,
+            other: 0,
+          },
+        },
+        writeSummary: {
+          windowDays: 7,
+          total: 0,
+          byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
         },
       }),
     });
@@ -242,16 +255,23 @@ describe('GET /api/api-keys/activation-status', () => {
     const status = await getApiKeyActivationStatus('org-x', {
       isOrganizationEnabled: async () => false,
       now: () => now,
-      deniedSummary: async () => ({
-        windowDays: 7,
-        total: 0,
-        byReason: {
-          revoked: 0,
-          expired: 0,
-          organization_not_enabled: 0,
-          insufficient_scope: 0,
-          invalid: 0,
-          other: 0,
+      recentActivity: async () => ({
+        deniedSummary: {
+          windowDays: 7,
+          total: 0,
+          byReason: {
+            revoked: 0,
+            expired: 0,
+            organization_not_enabled: 0,
+            insufficient_scope: 0,
+            invalid: 0,
+            other: 0,
+          },
+        },
+        writeSummary: {
+          windowDays: 7,
+          total: 0,
+          byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
         },
       }),
       listKeys: async () => [
@@ -276,16 +296,23 @@ describe('GET /api/api-keys/activation-status', () => {
     const status = await getApiKeyActivationStatus('org-x', {
       isOrganizationEnabled: async () => false,
       now: () => now,
-      deniedSummary: async () => ({
-        windowDays: 7,
-        total: 0,
-        byReason: {
-          revoked: 0,
-          expired: 0,
-          organization_not_enabled: 0,
-          insufficient_scope: 0,
-          invalid: 0,
-          other: 0,
+      recentActivity: async () => ({
+        deniedSummary: {
+          windowDays: 7,
+          total: 0,
+          byReason: {
+            revoked: 0,
+            expired: 0,
+            organization_not_enabled: 0,
+            insufficient_scope: 0,
+            invalid: 0,
+            other: 0,
+          },
+        },
+        writeSummary: {
+          windowDays: 7,
+          total: 0,
+          byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
         },
       }),
       listKeys: async () => [
