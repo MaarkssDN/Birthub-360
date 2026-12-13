@@ -1931,7 +1931,7 @@ paths:
           schema: { type: integer, minimum: 1, default: 1 }
         - name: limit
           in: query
-          schema: { type: integer, minimum: 1, default: 20 }
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
         - name: q
           in: query
           schema: { type: string }
@@ -1946,10 +1946,59 @@ paths:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
         '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '401':
+          description: Chave ausente, inválida, revogada ou expirada (genérico, sem distinguir o motivo)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: API key inválida, revogada ou expirada.
+                code: UNAUTHORIZED
+                retryable: false
+                type: https://api.birthhub360.com/errors/unauthorized
+                title: API key inválida, revogada ou expirada.
+                status: 401
+                detail: API key inválida, revogada ou expirada.
+                instance: /api/v1/leads
+        '403':
+          description: Trava de ativação desligada, organização não habilitada ou escopo insuficiente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: API key sem permissão para este recurso.
+                code: FORBIDDEN
+                retryable: false
+                type: https://api.birthhub360.com/errors/forbidden
+                title: API key sem permissão para este recurso.
+                status: 403
+                detail: API key sem permissão para este recurso.
+                instance: /api/v1/leads
         '429':
           description: Rate limit por chave/organização excedido (Retry-After presente)
+          headers:
+            Retry-After:
+              description: Segundos até a janela de 1 minuto reiniciar
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: Muitas requisições. Tente novamente mais tarde.
+                code: RATE_LIMITED
+                retryable: true
+                details: { retryAfterSeconds: 42 }
+                type: https://api.birthhub360.com/errors/rate-limited
+                title: Muitas requisições. Tente novamente mais tarde.
+                status: 429
+                detail: Muitas requisições. Tente novamente mais tarde.
+                instance: /api/v1/leads
 
     post:
       tags: [API v1]
@@ -2053,7 +2102,7 @@ paths:
           schema: { type: integer, minimum: 1, default: 1 }
         - name: limit
           in: query
-          schema: { type: integer, minimum: 1, default: 20 }
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
         - name: q
           in: query
           schema: { type: string }

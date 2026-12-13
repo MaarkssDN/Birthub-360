@@ -14,6 +14,9 @@ ou com `EXPOSE_API_DOCS=true`).
 - [`CHANGELOG.md`](CHANGELOG.md) — changelog do contrato público da API. Toda mudança
   de contrato (aditiva ou quebradora) deve registrar entrada aqui **e** em
   `docs/openapi.yaml` no mesmo commit.
+- [`GUIA-API-V1.md`](GUIA-API-V1.md) — guia de integração da superfície
+  máquina-a-máquina `/api/v1/*` por API key: ativação controlada, escopos,
+  rotas, idempotência, rate limit e envelope de erro.
 
 ## Estado atual (baseline v1, 2026-11-14; API keys atualizado em 2026-12-13)
 
