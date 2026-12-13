@@ -45,6 +45,19 @@ describe('analyticsApi', () => {
     );
   });
 
+  it('resumo, heatmap e cockpit usam as rotas próprias', async () => {
+    await analyticsApi.salesSummary();
+    await analyticsApi.productivityHeatmap();
+    await analyticsApi.productivityHeatmap(7);
+    await analyticsApi.realtimeCockpit();
+    expect(get.mock.calls.map((c) => c[0])).toEqual([
+      '/api/analytics/sales-summary',
+      '/api/analytics/productivity-heatmap?days=30',
+      '/api/analytics/productivity-heatmap?days=7',
+      '/api/analytics/realtime-cockpit',
+    ]);
+  });
+
   it('url de exportação sem filtro não leva query vazia', () => {
     expect(analyticsApi.exportUnifiedTimelineUrl()).toBe('/api/analytics/unified-timeline/export');
     expect(analyticsApi.exportUnifiedTimelineUrl({ outcome: 'failed' })).toBe(
