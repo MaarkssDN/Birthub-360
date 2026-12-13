@@ -618,3 +618,39 @@ describe('rag-baseline breakdown inteiro omitido no candidato (ressalva R2/R3 do
     expect(cmp.regressions).not.toContain('breakdown.missing');
   });
 });
+
+describe('rag-baseline faixa [0,1] exige número finito (ressalva R6 do G4)', () => {
+  const read = (path: string) =>
+    readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+  const { run } = runLexicalBaseline(dataset, read, 'teste');
+  const report = buildBaselineReport(dataset, run);
+  const invalidos: unknown[] = [null, undefined, Number.NaN, Number.POSITIVE_INFINITY, '0.5', {}, [], false];
+
+  it.each(invalidos.map((v) => [String(v), v]))(
+    'distractorContamination=%s é inválido',
+    (_label, valor) => {
+      const result = validateBaselineReport({ ...report, distractorContamination: valor });
+      expect(result.valid).toBe(false);
+      expect(result.errors).toContain('distractorContamination fora de [0,1]');
+    },
+  );
+
+  it.each(invalidos.map((v) => [String(v), v]))(
+    'breakdown hitAt4/groundingMean=%s é inválido',
+    (_label, valor) => {
+      const quebra = report.breakdown.map((entry, index) =>
+        index === 0 ? { ...entry, hitAt4: valor, groundingMean: valor } : entry,
+      );
+      const result = validateBaselineReport({ ...report, breakdown: quebra });
+      expect(result.valid).toBe(false);
+      expect(result.errors).toContain(`breakdown ${report.breakdown[0].kind} fora de [0,1]`);
+    },
+  );
+
+  it('null em métrica e em groundingMean já era recusado (typeof number)', () => {
+    expect(
+      validateBaselineReport({ ...report, metrics: { ...report.metrics, mrr: null } }).valid,
+    ).toBe(false);
+    expect(validateBaselineReport({ ...report, groundingMean: null }).valid).toBe(false);
+  });
+});

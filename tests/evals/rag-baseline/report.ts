@@ -83,6 +83,10 @@ export interface ReportComparison {
   candidateBetter: boolean;
 }
 
+/** Faixa [0,1] só para number finito: null/string/boolean não passam por coerção. */
+const isUnitInterval = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+
 const HIGHER_IS_BETTER = ['hitAt1', 'hitAt4', 'hitAt8', 'recallAt8', 'mrr', 'contextPrecision'] as const;
 
 /**
@@ -229,10 +233,7 @@ export function validateBaselineReport(value: unknown): ReportValidation {
   if (typeof report.groundingMean !== 'number' || !(report.groundingMean >= 0 && report.groundingMean <= 1)) {
     errors.push('groundingMean fora de [0,1]');
   }
-  if (
-    report.distractorContamination === undefined ||
-    !(report.distractorContamination >= 0 && report.distractorContamination <= 1)
-  ) {
+  if (!isUnitInterval(report.distractorContamination)) {
     errors.push('distractorContamination fora de [0,1]');
   }
   if (
@@ -259,7 +260,7 @@ export function validateBaselineReport(value: unknown): ReportValidation {
         if (!Number.isInteger(entry.questions) || entry.questions < 0) {
           errors.push(`breakdown ${entry.kind} questions inválido`);
         }
-        if (!(entry.hitAt4 >= 0 && entry.hitAt4 <= 1) || !(entry.groundingMean >= 0 && entry.groundingMean <= 1)) {
+        if (!isUnitInterval(entry.hitAt4) || !isUnitInterval(entry.groundingMean)) {
           errors.push(`breakdown ${entry.kind} fora de [0,1]`);
         }
       }
