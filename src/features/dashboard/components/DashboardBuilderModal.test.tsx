@@ -26,6 +26,13 @@ describe('DashboardBuilderModal', () => {
     expect(onSave).toHaveBeenCalledWith(['realtimeCockpit'], ['leadsToday']);
   });
 
+  it('restaurar chama onReset', () => {
+    const onReset = vi.fn();
+    render(<DashboardBuilderModal {...base} isOpen onReset={onReset} />);
+    fireEvent.click(screen.getByText('Restaurar Padrão do Cargo'));
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
   it('fechar chama onClose sem salvar', () => {
     const onClose = vi.fn();
     const onSave = vi.fn();
