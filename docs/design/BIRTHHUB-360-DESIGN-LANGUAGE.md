@@ -1,5 +1,17 @@
 # BirthHub 360 — Design Language v2.0
 
+> **REFERÊNCIA HISTÓRICA — não é autoridade visual (consolidação Genesis, 2026-12-12).**
+> Este documento descreve a linguagem navy/gold anterior e **não** é
+> autoridade visual máxima. Hierarquia vigente: deliberações D1–D12 >
+> `identidade-visual/v2/FONTE-DE-VERDADE.md` > manuais de
+> `identidade-visual/` > `identidade-visual/brand-system/` (biblioteca
+> oficial única) > `DESIGN.md` > skills/instruções. Identidade ratificada:
+> Birth Hub 360°, Neon `#00D4FF`/`#FF2D9B`/`#FFC107`/`#8B7DFF`, fundos
+> `#F4F7FB`/`#0D0D0D`, Sora/Inter/IBM Plex Mono. Ponteiros de skills que
+> ainda citam este arquivo como autoridade são o conflito C14, tratado na
+> onda 04.
+
+
 > *"Not just another SaaS. A Business Command Center."*
 
 ## 1. Brand DNA

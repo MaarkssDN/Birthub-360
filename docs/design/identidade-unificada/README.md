@@ -20,5 +20,5 @@ Operação em **NO-GO** até parecer do Agente 09/Silas.
 > Os docs 00–06 foram produzidos na frente de governança e residem no
 > repositório principal (branch `feat/squad-100-criacao-20261125`);
 > 07–08 são produzidos na worktree `integracao/identidade-unificada`.
-> Documentos de marca complementares: `docs/brand-system/**` e
+> Documentos de marca complementares: `identidade-visual/brand-system/**` e
 > `identidade-visual/**` (raiz do repo).

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Birth Hub 360° — Relatório Genesis Brand System, ondas 01–06</title>
+<style>
+:root{--bg:#F4F7FB;--surface:#fff;--ink:#0B132B;--muted:#475569;--cyan:#0284C7;--pink:#D91B7C;--gold:#92400E;--iris:#6D28D9;--line:#D8E2EE}
+@media(prefers-color-scheme:dark){:root{--bg:#0D0D0D;--surface:#14141A;--ink:#F8F9FF;--muted:#A1A1B5;--cyan:#00D4FF;--pink:#FF2D9B;--gold:#FFC107;--iris:#8B7DFF;--line:#2A2A35}}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 Inter,system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 20px 80px}
+h1{font:800 clamp(28px,5vw,44px)/1.1 Sora,system-ui,sans-serif;color:var(--cyan)}
+h2{font:700 22px Sora,system-ui,sans-serif;color:var(--pink);margin-top:2em}
+h3{color:var(--gold)}
+section,.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 24px;margin:18px 0}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92em;overflow-wrap:anywhere}
+.ok{color:var(--cyan);font-weight:700} .warn{color:var(--gold);font-weight:700} .bad{color:var(--pink);font-weight:700}
+.muted{color:var(--muted)} summary{cursor:pointer;color:var(--iris);font-weight:600}
+</style></head><body><main>
+<p class="muted">Genesis Brand System · consolidação aprovada por Marcelo em 2026-12-12 · clone <code>birthub360-genesis-brand-system-consolidacao</code> · sem push/PR/merge/deploy</p>
+<h1>Birth Hub 360° — Relatório consolidado, ondas 01–06</h1>
+<div class="card"><h2>Identidade ratificada e hierarquia</h2>
+<p><strong>Birth Hub 360°</strong> (identificadores técnicos preservados); Neon ciano <code>#00D4FF</code>, rosa <code>#FF2D9B</code>, dourado <code>#FFC107</code>, íris <code>#8B7DFF</code>; fundos <code>#F4F7FB</code>/<code>#0D0D0D</code>; Sora/Inter/IBM Plex Mono; 29 personagens; logo 30%/140×24/32×32; motion operacional 100–250ms; V2 = Referência Arquitetural Avançada.</p>
+<p>Hierarquia: (1) deliberações D1–D12 + decisões humanas posteriores; (2) <code>identidade-visual/v2/FONTE-DE-VERDADE.md</code>; (3) manuais de <code>identidade-visual/</code>; (4) <code>identidade-visual/brand-system/</code>; (5) <code>DESIGN.md</code>/docs operacionais; (6) skills/instruções. <code>globals.css</code> é a autoridade técnica dos tokens em execução.</p>
+<table><tr><th>Marco</th><th>SHA</th></tr>
+<tr><td>Base (main, merge PR #783)</td><td><code>29ee6a476efbd49f2318cfc5ef8e49b224b81e2e</code></td></tr>
+<tr><td>Ondas 01–02 (Tina 39)</td><td><code>c4a9e6b26152818a36f91d15b53091a9a62f9bd7</code></td></tr>
+<tr><td>Onda 03 (Célia 33)</td><td><code>15d2cbc1d2cbbbdcda343880c28273dc57c34ae5</code></td></tr>
+<tr><td>Ondas 04–05 (Tina 39) = HEAD auditado na onda 06</td><td><code>64c35a184c8a77646522d09e88a2cfbdfb1d4f72</code></td></tr></table>
+<p class="muted">Proveniência da base: clone direto do GitHub desconectou 2×; árvore materializada de clone local irmão que já continha 29ee6a47, resetada para esse SHA exato e conferida antes de editar, com objetos históricos via alternates. Marcelo confirmou expressamente prosseguir após alerta de risco de execução (2026-12-12 20:02/20:03 -03).</p></div>
+<section><h2>Ondas 01–02 — Inventário/reconciliação normativa e consolidação documental (Tina 39)</h2><p><strong>SHA de saída:</strong> <code>c4a9e6b26152818a36f91d15b53091a9a62f9bd7</code></p><p>20 arquivos, +1568/−55. FONTE-DE-VERDADE e Design Lab reconciliados com D1–D12; DESIGN.md canvas #F4F7FB; BrandConstitution grafia/hierarquia/logo D10; tokens.md reescrito Neon; biblioteca oficial única; conflitos/decisões reconciliados; docs/brand-system descontinuado com exclusivos consolidados; assets legado e DESIGN-LANGUAGE histórico marcados.</p><details><summary>Arquivos alterados</summary><table><tr><th>Status</th><th>Arquivo</th></tr><tr><td>M</td><td><code>DESIGN.md</code></td></tr>
+<tr><td>M</td><td><code>birthub-360-assets/README.md</code></td></tr>
+<tr><td>M</td><td><code>docs/BrandConstitution.md</code></td></tr>
+<tr><td>M</td><td><code>docs/brand-system/README.md</code></td></tr>
+<tr><td>M</td><td><code>docs/design/BIRTHHUB-360-DESIGN-LANGUAGE.md</code></td></tr>
+<tr><td>M</td><td><code>identidade-visual/README.md</code></td></tr>
+<tr><td>M</td><td><code>identidade-visual/brand-system/00-GOVERNANCA/conflitos-e-decisoes.md</code></td></tr>
+<tr><td>M</td><td><code>identidade-visual/brand-system/09-PLANO-DE-EVOLUCAO/decisoes-pendentes.md</code></td></tr>
+<tr><td>M</td><td><code>identidade-visual/brand-system/README.md</code></td></tr>
+<tr><td>A</td><td><code>identidade-visual/brand-system/_inventarios/assets-desktop.csv</code></td></tr>
+<tr><td>A</td><td><code>identidade-visual/brand-system/_inventarios/componentes.csv</code></td></tr>
+<tr><td>A</td><td><code>identidade-visual/brand-system/_inventarios/cores-hex-hardcoded.csv</code></td></tr>
+<tr><td>A</td><td><code>identidade-visual/brand-system/_inventarios/motion-metricas.csv</code></td></tr>
+<tr><td>A</td><td><code>identidade-visual/brand-system/_inventarios/rotas.csv</code></td></tr>
+<tr><td>A</td><td><code>identidade-visual/brand-system/_inventarios/svgs-repo.csv</code></td></tr>
+<tr><td>A</td><td><code>identidade-visual/brand-system/_tools/inventario.mjs</code></td></tr>
+<tr><td>A</td><td><code>identidade-visual/brand-system/_tools/variantes.mjs</code></td></tr>
+<tr><td>M</td><td><code>identidade-visual/tokens.md</code></td></tr>
+<tr><td>M</td><td><code>identidade-visual/v2/FONTE-DE-VERDADE.md</code></td></tr>
+<tr><td>M</td><td><code>public/design-lab/identidade-v2/FONTE-DE-VERDADE.md</code></td></tr></table></details></section>
+<section><h2>Onda 03 — Tokens/estilos (Célia 33)</h2><p><strong>SHA de saída:</strong> <code>15d2cbc1d2cbbbdcda343880c28273dc57c34ae5</code></p><p>2 arquivos CSS, +5/−4. Canvas light D7 #F4F7FB; texto secundário claro 4,43→7,05:1; heading-gold 3,19→7,09:1 (AA).</p><details><summary>Arquivos alterados</summary><table><tr><th>Status</th><th>Arquivo</th></tr><tr><td>M</td><td><code>identidade-visual/birthhub360/tokens/birthhub360.css</code></td></tr>
+<tr><td>M</td><td><code>src/styles/globals.css</code></td></tr></table></details></section>
+<section><h2>Ondas 04–05 — C14 skills/instruções e duplicatas governadas (Tina 39)</h2><p><strong>SHA de saída:</strong> <code>64c35a184c8a77646522d09e88a2cfbdfb1d4f72</code></p><p>55 arquivos, +97/−5523. 19 skills + CLAUDE.md + agente design-director + constituição visual + AGENTS.md apontando à hierarquia Genesis (C14 resolvido); docs/brand-system reduzido a tombstone; HTML mestre duplicado removido, mantido _OFICIAL_V5.</p><details><summary>Arquivos alterados</summary><table><tr><th>Status</th><th>Arquivo</th></tr><tr><td>M</td><td><code>.agents/BIRTH_HUB_DESIGN_CONSTITUTION.md</code></td></tr>
+<tr><td>M</td><td><code>.agents/skills/birthhub-accessibility/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.agents/skills/birthhub-design-director/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.agents/skills/birthhub-frontend-design/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.agents/skills/birthhub-impeccable/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.agents/skills/birthhub-motion-design-engineering/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.agents/skills/birthhub-shadcn-system/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.agents/skills/birthhub-taste/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.agents/skills/birthhub-ui-ux-pro-max/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.agents/skills/birthhub-visual-qa/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.agents/skills/birthhub-web-interface-guidelines/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.claude/CLAUDE.md</code></td></tr>
+<tr><td>M</td><td><code>.claude/agents/birthhub-design-director.md</code></td></tr>
+<tr><td>M</td><td><code>.claude/skills/birthhub-accessibility/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.claude/skills/birthhub-design-director/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.claude/skills/birthhub-frontend-design/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.claude/skills/birthhub-motion-design-engineering/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.claude/skills/birthhub-shadcn-system/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.claude/skills/birthhub-taste/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.claude/skills/birthhub-ui-ux-pro-max/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.claude/skills/birthhub-visual-qa/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>.claude/skills/birthhub-web-interface-guidelines/SKILL.md</code></td></tr>
+<tr><td>M</td><td><code>AGENTS.md</code></td></tr>
+<tr><td>D</td><td><code>BIRTHUB360_DOCUMENTO_MESTRE_50_PAGINAS.html</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/00-GOVERNANCA/conflitos-e-decisoes.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/00-GOVERNANCA/controle-de-versoes.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/00-GOVERNANCA/inventario-de-fontes.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/00-GOVERNANCA/matriz-de-evidencias.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/00-GOVERNANCA/relatorio-forense.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/01-MARCA/brandbook.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/02-IDENTIDADE-VISUAL/logotipo-e-assets.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/02-IDENTIDADE-VISUAL/paleta-de-cores.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/02-IDENTIDADE-VISUAL/tipografia-e-geometria.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/03-PRODUTO/identidade-do-produto.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/03-PRODUTO/inventario-de-rotas.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/03-PRODUTO/mapa-de-modulos.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/04-DESIGN-SYSTEM/componentes.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/04-DESIGN-SYSTEM/foundations-e-tokens.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/05-MOTION/manual-de-animacoes.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/06-EXPERIENCIA/estados-acessibilidade-responsividade.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/08-GUIAS-DE-IMPLEMENTACAO/agentes-de-ia.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/09-PLANO-DE-EVOLUCAO/backlog-priorizado.md</code></td></tr>
+<tr><td>M</td><td><code>docs/brand-system/README.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/RELATORIO-FINAL-GENESIS-BRAND-SYSTEM.md</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/_inventarios/assets-desktop.csv</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/_inventarios/componentes.csv</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/_inventarios/cores-hex-hardcoded.csv</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/_inventarios/motion-metricas.csv</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/_inventarios/rotas.csv</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/_inventarios/svgs-repo.csv</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/_tools/inventario.mjs</code></td></tr>
+<tr><td>D</td><td><code>docs/brand-system/_tools/variantes.mjs</code></td></tr>
+<tr><td>M</td><td><code>docs/design/identidade-unificada/08-BRANDBOOK-IDENTIDADE-UNIFICADA.md</code></td></tr>
+<tr><td>M</td><td><code>docs/design/identidade-unificada/README.md</code></td></tr>
+<tr><td>M</td><td><code>identidade-visual/brand-system/00-GOVERNANCA/conflitos-e-decisoes.md</code></td></tr></table></details></section>
+
+<section><h2>Onda 06 — Auditoria visual Impeccable (Luma 05)</h2>
+<p>HEAD auditado <code>64c35a184</code>, árvore limpa. Diff total vs base: 67 arquivos; runtime visual alterado: exatamente 2 arquivos CSS, só cor de token no tema claro. Nenhum layout/breakpoint/tipografia/motion tocado — geometria idêntica em desktop/tablet/mobile.</p>
+<table><tr><th>Token (claro)</th><th>Antes</th><th>Depois</th><th>Contraste</th><th>AA</th></tr>
+<tr><td><code>--bg</code></td><td>#F0EFE9</td><td>#F4F7FB</td><td>texto 15,50→16,61:1</td><td class="ok">Passa</td></tr>
+<tr><td><code>--color-text-secondary</code></td><td>#64748B</td><td>#475569</td><td>4,43→7,05:1 canvas</td><td class="ok">Corrigido</td></tr>
+<tr><td><code>--color-heading-gold</code></td><td>#D97706</td><td>#92400E</td><td>3,19→7,09:1 branco</td><td class="ok">Corrigido</td></tr></table>
+<p>Tema escuro inalterado e AA folgado (ink 11,80:1; ink-2 8,56:1; gold 11,92:1). Evidência antes/depois: <code>05-genesis-onda06-antes-depois.html</code> e auditoria <code>05-genesis-onda06-auditoria-visual.md</code> em <code>~/workspace/blueprint-45-repos/preparacao/</code>.</p>
+<p><strong>Veredito da onda 06: APTO COM RESSALVAS</strong> (auditoria, não G4). App renderizado: <span class="bad">NÃO EXECUTADO</span> localmente (clone sem node_modules); prova é o gate visual/axe no CI do PR.</p></section>
+<section><h2>Gates — executados × NÃO EXECUTADOS</h2>
+<table><tr><th>Gate</th><th>Estado</th><th>Evidência</th></tr>
+<tr><td>node --check nos scripts consolidados (_tools)</td><td class="ok">EXECUTADO — OK</td><td>ondas 01–02 e 04–05</td></tr>
+<tr><td>Links relativos dos documentos canônicos</td><td class="ok">EXECUTADO — nenhum quebrado</td><td>script de conferência, ondas 01–02/04–05</td></tr>
+<tr><td>Varredura de contradições normativas / ponteiros C14</td><td class="ok">EXECUTADO — limpo</td><td>grep nos canônicos, skills, CLAUDE/AGENTS</td></tr>
+<tr><td>Hashes de duplicatas antes de remover</td><td class="ok">EXECUTADO</td><td>CSV byte a byte; HTML mestre sha256 5dee4b78… idêntico</td></tr>
+<tr><td>Contraste WCAG AA claro/escuro (cálculo)</td><td class="ok">EXECUTADO</td><td>onda 03 (Célia) + onda 06 (Luma)</td></tr>
+<tr><td>typecheck / lint / build / testes</td><td class="bad">NÃO EXECUTADOS</td><td>clone sem node_modules; entregas documentais + 2 CSS</td></tr>
+<tr><td>App renderizado / axe / visual regression</td><td class="bad">NÃO EXECUTADO</td><td>prova pendente no CI do PR (anexo axe via #810)</td></tr></table>
+<p class="warn">Gate não executado não é verde.</p></section>
+<section><h2>Pendências e decisões</h2>
+<ul>
+<li><strong>redViolet canônico — DECIDIDO (007, 2026-12-12) e aplicado em <code>5d146c0661ce0692bb61487c9d2d183cbdaa204c</code></strong>: <code>#8B5CF6</code>; <code>#FF2D9B</code> só rosa neon; íris <code>#8B7DFF</code> token separado. G4 delta do Silas pendente antes da publicação pela Tess.</li>
+<li><strong>Semânticos crus — DECIDIDO (007) e documentado no mesmo SHA</strong>: só gráfico/badge/fundo; texto usa derivados AA <code>--color-*-active</code>.</li>
+<li><strong>Residual dourado claro</strong> — <code>--palette-gold</code>/<code>--color-brand-accent</code> seguem <code>#D97706</code> (3,19:1 branco / 2,96:1 canvas), usados em <code>AppTopbar.tsx</code> linhas 126/147/179/199; decidir alinhar ao <code>#92400E</code> ou declarar uso gráfico/decorativo sobre branco. Inclui <code>--light-gold</code> em globals.css. Donos: Célia 33/Tina 39.</li>
+<li><strong>App renderizado no CI</strong> — gate visual/axe e baselines (88) só no PR; revisar diff de fundo claro sem regenerar às cegas. Conferir também <code>--color-heading-cyan</code> color-mix no axe.</li>
+<li>Publicação (branch/PR rascunho via Tess) e merge seguem autorizações próprias de Marcelo; produção NO-GO.</li>
+</ul></section>
+<section><h2>Parecer do Silas (onda 07)</h2>
+<p>Onda 03: <strong>APROVADO COM RESSALVAS</strong> no SHA <code>15d2cbc1</code> (<code>09-silas-g4-genesis-onda03.md</code>), ressalvas de aceite visual/axe e auditoria final no SHA de saída.</p>
+<p id="silas-final"><strong>Parecer final (onda 07): APROVADO COM RESSALVAS</strong> sobre <code>64c35a184</code> — <code>09-silas-g4-genesis-onda07.md</code> (2026-12-12), sem reabrir D1–D12 e sem autorizar push/PR/merge; publicação/divulgação é decisão de Marcelo.</p>
+<ul>
+<li><strong>Tier de evidência:</strong> série e diff conferidos pelo Silas no clone (67 arquivos, +285/−4197); onda 06 visual é evidência da Luma; contraste AA da onda 03 já auditado por ele.</li>
+<li><strong>Critérios no tier de leitura:</strong> zero contradições normativas sem tratamento — atendido; zero autoridade concorrente — fonte única declarada, duplicatas tratadas; temas/viewports/WCAG — AA medido (onda 03) e apto com ressalvas (onda 06); gates completos NÃO EXECUTADOS — CI prova quando publicado.</li>
+<li><strong>R1:</strong> aceite visual final e axe completos pendentes antes de considerar a consolidação fechada para o cliente.</li>
+<li><strong>R2:</strong> remoção líquida de ~4,2 mil linhas exige conferência de links/referências quebradas no CI/publicação.</li>
+</ul></section>
+<p class="muted">Relatório montado pela Tina 39 fora da árvore Genesis (lock da auditoria), em 2026-12-12. Nenhum arquivo do clone foi editado para este relatório.</p>
+</main></body></html>

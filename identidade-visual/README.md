@@ -4,10 +4,26 @@ Este diretório reúne os documentos oficiais e os artefatos HTML de referência
 
 ## Fontes oficiais, em ordem de precedência
 
+Hierarquia normativa aprovada em 2026-12-12: (1) deliberações humanas D1–D12
+(2026-11-19, `.agents/runs/00-deliberacoes-humanas-genesis-brand-system-20261119.md`)
+e decisões posteriores; (2) [`v2/FONTE-DE-VERDADE.md`](v2/FONTE-DE-VERDADE.md);
+(3) os manuais oficiais abaixo; (4) [`brand-system/`](brand-system/) — biblioteca
+oficial única de consolidação; (5) `DESIGN.md` e docs operacionais; (6)
+skills/instruções/referências. `src/styles/globals.css` é a autoridade técnica
+dos tokens em execução e deve refletir o homologado.
+
 1. [Brandbook](BRANDBOOK-OFICIAL-BIRTH-HUB-360.html)
 2. [Manual de Identidade Visual](MANUAL-DE-IDENTIDADE-VISUAL.html)
 3. [Manual de Identidade do Produto](MANUAL-DE-IDENTIDADE-DO-PRODUTO.html)
 4. [Catálogo de Componentes](CATALOGO-DE-COMPONENTES.html)
+
+Identidade ratificada: **Birth Hub 360°**; Neon ciano `#00D4FF`, rosa
+`#FF2D9B`, dourado `#FFC107`, íris `#8B7DFF`; fundos `#F4F7FB` (claro) e
+`#0D0D0D` (escuro); Sora/Inter/IBM Plex Mono; 29 personagens oficiais;
+proteção do logo 30%, mínimos 140×24px (horizontal) e 32×32px (símbolo);
+motion operacional 100–250ms. O sistema `v2/` é Referência Arquitetural
+Avançada (D9). `docs/brand-system/` está descontinuado como duplicação (ver
+banner lá); `birthub-360-assets/` é acervo legado.
 
 ## Artefatos de referência
 

@@ -136,6 +136,8 @@ Ativo não significa que todos devam executar simultaneamente.
 - **38 — Nara**: Dashboards e Visualização de Dados (Gráficos, dashboards e telemetria visual).
 - **39 — Tina**: Marca, Ativos e Documentação de Produto (Identidade visual e manuais da aplicação).
 
+> **Hierarquia normativa de marca (Genesis, aprovada em 2026-12-12):** deliberações humanas D1–D12 (2026-11-19) e decisões posteriores > `identidade-visual/v2/FONTE-DE-VERDADE.md` > manuais oficiais de `identidade-visual/` > `identidade-visual/brand-system/` (biblioteca oficial única) > `DESIGN.md`/docs operacionais > skills/instruções/referências. `src/styles/globals.css` é a autoridade técnica dos tokens em execução. Identidade ratificada: Birth Hub 360°, Neon `#00D4FF`/`#FF2D9B`/`#FFC107`/`#8B7DFF`, fundos `#F4F7FB`/`#0D0D0D`, Sora/Inter/IBM Plex Mono, 29 personagens, logo 30%/140×24/32×32, motion operacional 100–250ms, V2 como Referência Arquitetural Avançada. Nenhum documento concorrente (inclusive `docs/design/BIRTHHUB-360-DESIGN-LANGUAGE.md`, referência histórica) é autoridade visual máxima. Esta nota não altera governança, propriedade, gates ou autorizações deste arquivo.
+
 ### Squad 40 · CRM, Pipeline e Ciclo de Receita
 - **40 — Ravi**: Coordenador de CRM & Receita (Orquestração do CRM e ciclo comercial).
 - **41 — Cadu**: Leads, Contatos e Contas (Gestão de perfis, empresas e timeline comercial).
@@ -562,17 +564,8 @@ src/lib/ai/**
 android/**, ios/**, capacitor.config.ts, src/mobile/**
 → Squad 80 (80 a 89)
 
-src/features/lgpd/**, src/features/privacy/**, src/shared/services/dataSubject*.ts
-→ Agente 08 (Dora) (documentação e governança em docs/lgpd/**: Agente 07 Íris)
-
-infrastructure/**, charts/**, Dockerfile
+infrastructure/**, charts/**, Dockerfile, docker-compose.yml
 → Squad 90 (91 a 93)
-
-docker-compose*.yml
-→ Agente 93 (Max) (serviços de observabilidade revisados pelo Agente 95 Íon)
-
-nginx/**, Caddyfile.oci, Caddyfile*
-→ Agente 90 (Hélio) (ingress Helm em charts/** segue com o Agente 92 Kora)
 
 .github/workflows/**, scripts/deploy/**
 → Agente 94 (Tess)

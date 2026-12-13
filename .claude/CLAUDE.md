@@ -1,4 +1,4 @@
-# Constituição de Design Engineering — Birth Hub 360º
+# Constituição de Design Engineering — Birth Hub 360°
 
 Este arquivo é a camada permanente de direção visual e de engenharia de frontend deste
 repositório. Qualquer sessão do Claude Code que crie, edite ou revise UI neste projeto deve ler
@@ -15,19 +15,23 @@ aprendizado incorporado aqui e um registro curto em `.claude/PILOTS.md`. Ver Pil
 
 ## 1. O que é este projeto
 
-- **Produto:** **Birth Hub 360º** — "sua central de comando inteligente: integrando dados,
+- **Produto:** **Birth Hub 360°** — "sua central de comando inteligente: integrando dados,
   potencializando decisões e acelerando a execução". Um CRM B2B com IA (prospecção, pipeline,
   roleplay de vendas, automações, analytics).
-  - **Marca única, paleta neon do Design Language v2.0 (autoridade visual máxima, ratificada pelo
-    usuário em 19/11/2026; ver `DESIGN.md` e `src/styles/official-identity.css`).** Azul Neon `#00D4FF` (cor
-    de marca e de ação), Rosa Neon `#FF2D9B` e Dourado Neon `#FFC107`, sobre `#0d0d0d` (dark) e
-    `#f0efe9` (light). Fonte da verdade: `docs/design/BIRTHHUB-360-DESIGN-LANGUAGE.md`,
-    `src/styles/official-identity.css`, `src/styles/globals.css` (tokens reais) e `src/config/brand.ts`;
-    `identidade-visual/birthhub360/` documenta identidades ANTERIORES e ainda não foi sincronizada
-    com a paleta neon — não usar como referência de cor até então.
+  - **Marca única, identidade Neon homologada (deliberações D1–D12 de 19/11/2026 e hierarquia
+    Genesis aprovada em 12/12/2026).** Grafia canônica **Birth Hub 360°** (identificadores técnicos
+    `birthub-360`/`birthhub360` preservados). Azul Neon `#00D4FF`, Rosa Neon `#FF2D9B`, Dourado
+    `#FFC107` e Íris `#8B7DFF`, sobre `#0D0D0D` (dark) e `#F4F7FB` (light, canvas ratificado na D7).
+    Hierarquia normativa: D1–D12 > `identidade-visual/v2/FONTE-DE-VERDADE.md` > manuais de
+    `identidade-visual/` > `identidade-visual/brand-system/` (biblioteca oficial única) >
+    `DESIGN.md` > skills/instruções. `src/styles/globals.css` é a autoridade técnica dos tokens em
+    execução; `src/config/brand.ts` e `identidade-visual/birthhub360/` (logos/personagens mestres)
+    são os espelhos oficiais. `docs/design/BIRTHHUB-360-DESIGN-LANGUAGE.md` é referência histórica,
+    não autoridade visual máxima; `docs/brand-system/` está descontinuado e `birthub-360-assets/`
+    é acervo legado.
   - **Contraste e acessibilidade sobre marca:** `bg-brand` sempre com `text-on-brand` (`#041c32`);
     branco sobre superfície sólida de marca é proibido. No tema claro, as cores neon de título do
-    Design Language não atingem AA sobre `#f0efe9` (A11Y-001): títulos no tema claro usam variantes
+    Neon não atingem AA sobre o canvas claro `#F4F7FB` (A11Y-001): títulos no tema claro usam variantes
     escurecidas que cumpram 4.5:1 (3:1 só para texto grande), com contraste validado em `tokens.test.ts`.
   - Até 09/2026 a plataforma trocava de marca em runtime entre Birth Hub 360
     (`BrandContext`, `data-brand` no `<html>`, `--brand` reescrito por JS). Isso não existe mais:

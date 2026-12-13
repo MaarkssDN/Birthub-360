@@ -1,10 +1,10 @@
 # Decisões Pendentes — Brand System Birth Hub 360°
 
-**Propósito:** detalhar as 12 pendências de decisão humana do §19 de `_FATOS-CANONICOS.md`, cada uma com contexto, evidências, opções, recomendação fundamentada, responsável pela decisão e impacto se adiada. **Nenhuma está decidida — todas permanecem PENDENTE.**
+**Propósito:** detalhar as 12 decisões humanas do §19 de `_FATOS-CANONICOS.md`, cada uma com contexto, evidências, opções e recomendação. **Todas foram homologadas em 2026-11-19 (D1–D12)** — ver `.agents/runs/00-deliberacoes-humanas-genesis-brand-system-20261119.md`. O corpo abaixo é o registro anterior à homologação; onde disser PENDENTE ou **[PROPOSTO]**, prevalece a deliberação homologada. Nome do arquivo mantido por estabilidade de links.
 
 **Escopo:** apenas as pendências §19 + itens de segurança/governança correlatos. Não inclui decisões técnicas já delegadas a agentes.
 
-**Estado da informação:** recomendações marcadas **[PROPOSTO]**; "quem decide" indica humano vs orquestrador vs especialista.
+**Estado da informação (reconciliado em 2026-12-12):** D1 grafia Birth Hub 360°; D2 29 personagens; D3 --module-accent; D4 contraste CTA light; D5 CSS morto descontinuado; D6 PR #368 fechado sem merge; D7 canvas #F4F7FB; D8 orbit5 deprecated; D9 V2 = Referência Arquitetural Avançada; D10 logo 30%/140×24/32×32; D11 motion operacional 100–250ms; D12 .env mitigado. Não reabrir D1–D12.
 
 **Data de referência:** 2026-11-19
 
