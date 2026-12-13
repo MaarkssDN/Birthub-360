@@ -28,7 +28,7 @@ export function PrevisibilidadeViewer({ theme = 'dark' }: PillarViewerProps) {
           <TrendingUp className="w-3.5 h-3.5" /> Modelagem Estatística • Forecast Mensal
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
             isDark
               ? 'bg-sky-500/10 text-sky-400 border-sky-500/30'
               : 'bg-sky-100 text-sky-800 border-sky-300'
@@ -45,14 +45,14 @@ export function PrevisibilidadeViewer({ theme = 'dark' }: PillarViewerProps) {
           }`}
         >
           <span
-            className={`text-[10px] block font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
+            className={`text-[11px] block font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
           >
             CONSERVADOR
           </span>
           <span className={`text-base font-bold ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>
             R$ 1.180.000
           </span>
-          <span className={`text-[9px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+          <span className={`text-[11px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
             95% probabilidade
           </span>
         </div>
@@ -64,7 +64,7 @@ export function PrevisibilidadeViewer({ theme = 'dark' }: PillarViewerProps) {
           }`}
         >
           <span
-            className={`text-[10px] font-bold block ${isDark ? 'text-sky-300' : 'text-sky-700'}`}
+            className={`text-[11px] font-bold block ${isDark ? 'text-sky-300' : 'text-sky-700'}`}
           >
             CENÁRIO PROVÁVEL
           </span>
@@ -72,7 +72,7 @@ export function PrevisibilidadeViewer({ theme = 'dark' }: PillarViewerProps) {
             R$ 1.450.000
           </span>
           <span
-            className={`text-[9px] block font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}
+            className={`text-[11px] block font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}
           >
             meta orçamentária
           </span>
@@ -83,21 +83,21 @@ export function PrevisibilidadeViewer({ theme = 'dark' }: PillarViewerProps) {
           }`}
         >
           <span
-            className={`text-[10px] block font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
+            className={`text-[11px] block font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
           >
             OTIMISTA
           </span>
           <span className={`text-base font-bold ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>
             R$ 1.720.000
           </span>
-          <span className={`text-[9px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+          <span className={`text-[11px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
             upside mapeado
           </span>
         </div>
       </div>
 
       <div
-        className={`p-2 rounded-lg border text-[10px] font-sans flex items-center justify-between ${
+        className={`p-2 rounded-lg border text-[11px] font-sans flex items-center justify-between ${
           isDark
             ? 'bg-sky-950/30 border-sky-500/20 text-sky-300'
             : 'bg-white border-slate-200 text-sky-800 shadow-sm'

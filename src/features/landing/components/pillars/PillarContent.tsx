@@ -104,14 +104,14 @@ export function PillarContent({
         {/* Badges superiores: Número, Categoria e Disponibilidade */}
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`px-3 py-1 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider border ${accent.badge}`}
+            className={`px-3 py-1 rounded-full font-mono text-xs uppercase font-bold tracking-wider border ${accent.badge}`}
           >
             {pillar.badge}
           </span>
-          <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500 font-semibold">
+          <span className="font-mono text-xs text-slate-400 dark:text-slate-500 font-semibold">
             Pilar {pillar.num} / 11
           </span>
-          <span className="ml-auto inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+          <span className="ml-auto inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             {pillar.availability}
           </span>
@@ -189,7 +189,7 @@ export function PillarContent({
                   </span>
                 </div>
                 <p
-                  className={`text-[11px] leading-normal font-sans ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}
+                  className={`text-xs leading-normal font-sans ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}
                 >
                   {cap.desc}
                 </p>
@@ -269,7 +269,7 @@ export function PillarContent({
               <Sparkles className="w-3.5 h-3.5 text-sky-400" /> Interface Operacional
             </span>
             <span
-              className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+              className={`text-xs font-mono px-2 py-0.5 rounded-full border ${
                 theme === 'dark'
                   ? 'bg-slate-900/80 text-slate-400 border-slate-700/60'
                   : 'bg-slate-100 text-slate-600 border-slate-300'
@@ -293,7 +293,7 @@ export function PillarContent({
             >
               Impacto & Benefícios Mensuráveis
             </h3>
-            <span className="text-[9px] font-mono text-slate-400">
+            <span className="text-xs font-mono text-slate-400">
               * Projeções baseadas em simulações
             </span>
           </div>
@@ -312,19 +312,19 @@ export function PillarContent({
                   {m.value}
                 </div>
                 <div
-                  className={`text-[11px] font-sans font-semibold mt-0.5 ${
+                  className={`text-xs font-sans font-semibold mt-0.5 ${
                     theme === 'dark' ? 'text-slate-200' : 'text-slate-800'
                   }`}
                 >
                   {m.label}
                 </div>
                 {m.trend && (
-                  <span className="text-[9px] font-mono text-slate-400 block mt-0.5">
+                  <span className="text-xs font-mono text-slate-400 block mt-0.5">
                     {m.trend}
                   </span>
                 )}
                 {m.context && (
-                  <span className="text-[8px] font-mono text-slate-500 block uppercase tracking-wider mt-0.5">
+                  <span className="text-xs font-mono text-slate-500 block uppercase tracking-wider mt-0.5">
                     ({m.context})
                   </span>
                 )}

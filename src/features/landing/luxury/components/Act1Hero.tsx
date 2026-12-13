@@ -47,7 +47,7 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
             {/* Subtítulo de Autoridade */}
             <SculpturalReveal delay={0.22}>
               <p className="max-w-xl text-base sm:text-lg lg:text-xl text-[#9EADC8] font-normal leading-relaxed">
-                Conectando dados dispersos, IA preditiva, automação e orquestração de vendas em uma
+                Conectando dados comerciais, copiloto de IA, automação e cadências em uma
                 única central executiva. Menos fragmentação. Decisões cirúrgicas. Execução
                 assistida.
               </p>
@@ -127,7 +127,7 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
 
       {/* Indicador sutil de rolagem */}
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 hidden md:flex flex-col items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity">
-        <span className="font-mono text-[10px] tracking-widest text-[#9EADC8] uppercase">
+        <span className="font-mono text-[11px] tracking-widest text-[#9EADC8] uppercase">
           Role para desconstruir
         </span>
         <ChevronDown className="w-4 h-4 text-[#00D4FF] animate-bounce" />
