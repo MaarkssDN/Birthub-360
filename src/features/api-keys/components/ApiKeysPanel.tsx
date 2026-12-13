@@ -28,6 +28,7 @@ import {
 } from '../apiKeys.api.js';
 import { auditCsvFilename, buildAuditCsv } from '../auditCsv.js';
 import { buildKeysCsv, keysCsvFilename } from '../keysCsv.js';
+import { buildApiKeySummaryText, DENIAL_REASON_LABELS } from '../summaryText.js';
 
 /**
  * Tela ADMIN de chaves de API (Configurações). Consome só os contratos reais
@@ -35,15 +36,6 @@ import { buildKeysCsv, keysCsvFilename } from '../keysCsv.js';
  * exibidas: esta tela não liga nada — kill switch é env do operador e a flag
  * da organização é administrada em Feature Flags. Ativar é decisão separada.
  */
-
-const DENIAL_REASON_LABELS: Record<string, string> = {
-  revoked: 'chave revogada',
-  expired: 'chave expirada',
-  organization_not_enabled: 'organização não habilitada',
-  insufficient_scope: 'escopo insuficiente',
-  invalid: 'chave inválida',
-  other: 'outro motivo',
-};
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
   API_KEY_CREATED: 'Chave criada',
@@ -367,6 +359,10 @@ export function ApiKeysPanel() {
   const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
   const [copyIdError, setCopyIdError] = useState<string | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Feedback de "Copiar resumo": só contagens/datas, temporário como o ID.
+  const [copiedSummary, setCopiedSummary] = useState(false);
+  const [copySummaryError, setCopySummaryError] = useState(false);
+  const copiedSummaryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const auditSectionRef = useRef<HTMLElement | null>(null);
   const auditHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const keySearchRef = useRef<HTMLInputElement | null>(null);
@@ -394,6 +390,7 @@ export function ApiKeysPanel() {
   useEffect(
     () => () => {
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      if (copiedSummaryTimer.current) clearTimeout(copiedSummaryTimer.current);
     },
     [],
   );
@@ -438,6 +435,9 @@ export function ApiKeysPanel() {
     ]);
     setKeys(list.keys);
     setStatus(activation.activation);
+    // Fotografia nova: feedback do resumo anterior não vale para esta.
+    setCopiedSummary(false);
+    setCopySummaryError(false);
   }, []);
 
   const load = useCallback(async () => {
@@ -536,6 +536,29 @@ export function ApiKeysPanel() {
       setCopiedKeyId(null);
       setCopyIdError(key.id);
       toast.error('Não foi possível copiar o ID. Copie manualmente.');
+    }
+  };
+
+  /**
+   * Copiar resumo: texto puro local dos summaries exibidos, só
+   * contagens/datas — nunca nome, id, segredo, hash ou PII. O botão só
+   * existe com status carregado (seção de ativação), então sem fotografia
+   * não há o que copiar.
+   */
+  const copySummary = async () => {
+    if (!status) return;
+    setCopySummaryError(false);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard indisponível');
+      await navigator.clipboard.writeText(buildApiKeySummaryText(status));
+      setCopiedSummary(true);
+      if (copiedSummaryTimer.current) clearTimeout(copiedSummaryTimer.current);
+      copiedSummaryTimer.current = setTimeout(() => setCopiedSummary(false), 2500);
+    } catch {
+      // Sem sucesso simulado: clipboard indisponível/negado vira erro visível.
+      setCopiedSummary(false);
+      setCopySummaryError(true);
+      toast.error('Não foi possível copiar o resumo. Copie manualmente.');
     }
   };
 
@@ -692,6 +715,22 @@ export function ApiKeysPanel() {
                   <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                   {isRefreshing ? 'Atualizando…' : 'Atualizar'}
                 </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void copySummary()}
+                >
+                  <Copy className="w-4 h-4" /> Copiar resumo
+                </Button>
+                <span aria-live="polite" className="text-xs text-ink-2">
+                  {copiedSummary ? 'Resumo copiado' : ''}
+                </span>
+                {copySummaryError && (
+                  <span role="alert" className="text-xs text-ink-2">
+                    Não foi possível copiar o resumo.
+                  </span>
+                )}
                 <p className="text-xs text-ink-2">
                   Recarrega status, lista e auditoria mantendo busca e filtros; a auditoria volta à
                   primeira página do filtro vigente. Sem atualização automática.

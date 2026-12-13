@@ -14,6 +14,7 @@ vi.mock('../../../../lib/toast.js', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
+import { buildApiKeySummaryText } from '../../summaryText.js';
 import { ApiKeysPanel } from '../ApiKeysPanel.js';
 
 const statusOff = {
@@ -1431,5 +1432,35 @@ describe('ApiKeysPanel', () => {
     expect(search.value).toBe('');
     expect(document.activeElement).toBe(search);
     expect(screen.getByText('chave antiga')).toBeTruthy();
+  });
+
+  it('copiar resumo: copia texto exato só de contagens; falha mostra erro sem sucesso', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    try {
+      render(<ApiKeysPanel />);
+      // Sem status carregado o botão ainda não existe (seção de ativação).
+      expect(screen.queryByRole('button', { name: /Copiar resumo/ })).toBeNull();
+      const button = await screen.findByRole('button', { name: /Copiar resumo/ });
+
+      fireEvent.click(button);
+      await waitFor(() =>
+        expect(writeText).toHaveBeenCalledWith(buildApiKeySummaryText(statusOff)),
+      );
+      const copied = writeText.mock.calls[0][0] as string;
+      expect(copied).toContain('Legadas inertes: 1 de 2');
+      expect(copied).not.toContain('chave antiga');
+      expect(copied).not.toContain('k-legacy');
+      expect(copied).not.toContain('bhk_');
+      expect(await screen.findByText('Resumo copiado')).toBeTruthy();
+      expect(screen.queryByText('Não foi possível copiar o resumo.')).toBeNull();
+
+      writeText.mockRejectedValueOnce(new Error('negado'));
+      fireEvent.click(button);
+      expect(await screen.findByText('Não foi possível copiar o resumo.')).toBeTruthy();
+      expect(screen.queryByText('Resumo copiado')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
