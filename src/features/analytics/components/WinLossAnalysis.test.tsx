@@ -45,6 +45,13 @@ describe('WinLossAnalysis', () => {
     expect(screen.queryByText('Ganhos no mês')).toBeNull();
   });
 
+  it('falha do snapshot não inventa contexto', async () => {
+    dashboard.mockRejectedValue(new Error('sem snapshot'));
+    render(<WinLossAnalysis />);
+    expect(await screen.findByText(/Análise Inteligente/)).toBeTruthy();
+    expect(screen.queryByText('Ganhos no mês')).toBeNull();
+  });
+
   it('rodar análise chama a API e mostra seções', async () => {
     dashboard.mockResolvedValue({ isEmpty: true, overview: {}, lostReasons: [] });
     post.mockResolvedValue({ analysis: '1. Vitórias\nFuncionou bem' });
