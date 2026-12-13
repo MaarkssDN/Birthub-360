@@ -654,3 +654,27 @@ describe('rag-baseline faixa [0,1] exige número finito (ressalva R6 do G4)', ()
     expect(validateBaselineReport({ ...report, groundingMean: null }).valid).toBe(false);
   });
 });
+
+describe('rag-baseline identificação exige string (ressalva R8 do G4)', () => {
+  const read = (path: string) =>
+    readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+  const { run } = runLexicalBaseline(dataset, read, 'teste');
+  const report = buildBaselineReport(dataset, run);
+  const campos = ['datasetVersion', 'method', 'codeSha', 'caveat'] as const;
+  const invalidos: unknown[] = ['  ', '', 123, 1, true, {}, [], null];
+
+  for (const campo of campos) {
+    it.each(invalidos.map((v) => [JSON.stringify(v), v]))(
+      `${campo}=%s é inválido e não lança`,
+      (_label, valor) => {
+        const result = validateBaselineReport({ ...report, [campo]: valor });
+        expect(result.valid).toBe(false);
+        expect(result.errors.length).toBeGreaterThan(0);
+      },
+    );
+  }
+
+  it('controle: strings válidas continuam validando', () => {
+    expect(validateBaselineReport(JSON.parse(JSON.stringify(report))).valid).toBe(true);
+  });
+});

@@ -83,6 +83,10 @@ export interface ReportComparison {
   candidateBetter: boolean;
 }
 
+/** String não-vazia de verdade: valor não-string (number/objeto truthy) não chama .trim. */
+const isNonBlankString = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
+
 /** Faixa [0,1] só para number finito: null/string/boolean não passam por coerção. */
 const isUnitInterval = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
@@ -214,11 +218,11 @@ export function validateBaselineReport(value: unknown): ReportValidation {
   }
   const report = value as Partial<BaselineReport>;
   if (report.schemaVersion !== '1.0.0') errors.push('schemaVersion ≠ 1.0.0');
-  if (!report.datasetVersion?.trim()) errors.push('datasetVersion ausente');
-  if (!report.method?.trim()) errors.push('method ausente (método deve ser declarado)');
-  if (!report.codeSha?.trim()) errors.push('codeSha ausente');
+  if (!isNonBlankString(report.datasetVersion)) errors.push('datasetVersion ausente');
+  if (!isNonBlankString(report.method)) errors.push('method ausente (método deve ser declarado)');
+  if (!isNonBlankString(report.codeSha)) errors.push('codeSha ausente');
   // Número sem ressalva vira alegação de qualidade: caveat é obrigatório.
-  if (!report.caveat?.trim()) errors.push('caveat ausente (ressalva de corpus)');
+  if (!isNonBlankString(report.caveat)) errors.push('caveat ausente (ressalva de corpus)');
   const metrics = report.metrics;
   if (!metrics) {
     errors.push('metrics ausente');
