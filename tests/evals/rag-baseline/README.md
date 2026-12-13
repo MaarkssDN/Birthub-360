@@ -6,7 +6,7 @@ interfaces versionadas e métricas determinísticas sem juiz.
 
 ## Contrato (não quebrar sem bump)
 
-- `interfaces.ts` — schema `1.0.0`, dataset `2026-12-13.1`. Mudança
+- `interfaces.ts` — schema `1.0.0`, dataset `2026-12-13.2`. Mudança
   incompatível de schema/gabarito exige bump de versão + entrada no changelog
   abaixo; rodada antiga não é comparável com gabarito novo.
 - `dataset.json` — documentos e perguntas (fato direto, tabela, síntese,
@@ -38,3 +38,14 @@ Hit@1/Hit@4/Hit@8/Recall@8/MRR = 1,0; precisão de contexto = 0,567;
 falha de ingestão = 0. Corpus pequeno por desenho — número perfeito aqui
 prova o encanamento, não qualidade de produção. A rodada pgvector/embeddings
 + juiz local (Ragas) é série separada e deve declarar o método ao comparar.
+
+- `2026-12-13.2` — corpus crescido (10 documentos, 12 perguntas, 2 distratores)
+  e limiares de aceite declarados antes de comparar candidatos
+  (`BASELINE_ACCEPTANCE` em `interfaces.ts`: Hit@4 ≥ 0,9; Recall@8 ≥ 0,9;
+  MRR ≥ 0,8; precisão de contexto ≥ 0,4; falha de ingestão = 0) — ressalvas
+  R1/R2 do G4 do Silas. Casos reais anonimizados só com base legal própria;
+  até lá, crescimento é sintético.
+
+Rodada dataset `2026-12-13.2` (10 perguntas pontuadas): Hit@1/Hit@4/Hit@8/
+Recall@8/MRR = 1,0; precisão de contexto = 0,442; falha de ingestão = 0 —
+acima de todos os limiares declarados, com a mesma ressalva de corpus pequeno.

@@ -92,7 +92,7 @@ describe('rag-baseline runner lexical (rodada de referência)', () => {
     const second = runLexicalBaseline(dataset, read, 'teste');
     expect(first.metrics).toEqual(second.metrics);
     expect(first.run.ingestionFailures).toEqual([]);
-    expect(first.metrics.questions).toBe(6);
+    expect(first.metrics.questions).toBe(10);
     expect(first.metrics.hitAt8).toBeGreaterThan(0);
   });
 });

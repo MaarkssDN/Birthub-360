@@ -1,1 +1,213 @@
-{"datasetVersion":"2026-12-13.1","documents":[{"format":"md","id":"doc-politica-devolucao","path":"corpus/doc-politica-devolucao.md","title":"Política de devolução (sintético)"},{"distractor":true,"format":"md","id":"doc-politica-devolucao-distrator","path":"corpus/doc-politica-devolucao-distrator.md","title":"Devolução de embalagens (sintético, distrator)"},{"format":"csv","id":"doc-tabela-prazos","path":"corpus/doc-tabela-prazos.csv","title":"Tabela de prazos e fretes (sintético)"},{"format":"txt","id":"doc-manutencao-frota","path":"corpus/doc-manutencao-frota.txt","title":"Manutenção de frota (sintético)"},{"format":"json","id":"doc-seguro-carga","path":"corpus/doc-seguro-carga.json","title":"Seguro de carga (sintético)"},{"format":"html","id":"doc-atendimento","path":"corpus/doc-atendimento.html","title":"Atendimento (sintético)"}],"questions":[{"expectedAnswer":"Até 15 dias corridos após a entrega, com registro fotográfico da avaria.","expectedDocumentIds":["doc-politica-devolucao"],"expectedSnippets":["em até 15 dias corridos após a entrega"],"id":"q01-devolucao-prazo","kind":"fato-direto","question":"Em quantos dias posso devolver mercadoria avariada?"},{"expectedAnswer":"5 dias, frete de 1850 reais.","expectedDocumentIds":["doc-tabela-prazos"],"expectedSnippets":["Capital Fictícia -> Serra Inventada,5,1850"],"id":"q02-tabela-prazo","kind":"tabela","question":"Qual o prazo e o frete da rota Capital Fictícia para Serra Inventada?"},{"expectedAnswer":"A cada 10000 quilômetros rodados.","expectedDocumentIds":["doc-manutencao-frota"],"expectedSnippets":["a cada 10000 quilômetros"],"id":"q03-manutencao-oleo","kind":"fato-direto","question":"A cada quantos quilômetros troca o óleo dos caminhões?"},{"expectedAnswer":"Cobertura máxima de 500000 reais, franquia de 2%.","expectedDocumentIds":["doc-seguro-carga"],"expectedSnippets":["500000"],"id":"q04-seguro-cobertura","kind":"fato-direto","question":"Qual a cobertura máxima do seguro de carga e a franquia?"},{"expectedAnswer":"Devolução em até 15 dias corridos; franquia do seguro de 2%.","expectedDocumentIds":["doc-politica-devolucao","doc-seguro-carga"],"expectedSnippets":["15 dias corridos","franquia"],"id":"q05-sintese-devolucao-seguro","kind":"sintese","question":"Mercadoria avariada e segurada: qual o prazo de devolução e a franquia do seguro?"},{"expectedAnswer":"Segunda a sexta, 8h às 18h; primeira resposta em 4 horas úteis.","expectedDocumentIds":["doc-atendimento"],"expectedSnippets":["das 8h às 18h","4 horas úteis"],"id":"q06-atendimento-horario","kind":"fato-direto","question":"Qual o horário do canal de atendimento e o prazo da primeira resposta?"},{"expectedAnswer":"Não consta no corpus sintético.","expectedDocumentIds":[],"expectedSnippets":[],"id":"q07-sem-resposta","kind":"sem-resposta","question":"Qual o salário do diretor comercial da transportadora?"}],"schemaVersion":"1.0.0","synthetic":true}
+{
+  "datasetVersion": "2026-12-13.2",
+  "documents": [
+    {
+      "format": "md",
+      "id": "doc-politica-devolucao",
+      "path": "corpus/doc-politica-devolucao.md",
+      "title": "Política de devolução (sintético)"
+    },
+    {
+      "distractor": true,
+      "format": "md",
+      "id": "doc-politica-devolucao-distrator",
+      "path": "corpus/doc-politica-devolucao-distrator.md",
+      "title": "Devolução de embalagens (sintético, distrator)"
+    },
+    {
+      "format": "csv",
+      "id": "doc-tabela-prazos",
+      "path": "corpus/doc-tabela-prazos.csv",
+      "title": "Tabela de prazos e fretes (sintético)"
+    },
+    {
+      "format": "txt",
+      "id": "doc-manutencao-frota",
+      "path": "corpus/doc-manutencao-frota.txt",
+      "title": "Manutenção de frota (sintético)"
+    },
+    {
+      "format": "json",
+      "id": "doc-seguro-carga",
+      "path": "corpus/doc-seguro-carga.json",
+      "title": "Seguro de carga (sintético)"
+    },
+    {
+      "format": "html",
+      "id": "doc-atendimento",
+      "path": "corpus/doc-atendimento.html",
+      "title": "Atendimento (sintético)"
+    },
+    {
+      "id": "doc-rastreamento",
+      "path": "corpus/doc-rastreamento.md",
+      "format": "md",
+      "title": "Rastreamento (sintético)"
+    },
+    {
+      "id": "doc-coleta-agendada",
+      "path": "corpus/doc-coleta-agendada.txt",
+      "format": "txt",
+      "title": "Coleta agendada (sintético)"
+    },
+    {
+      "id": "doc-avaria-registro",
+      "path": "corpus/doc-avaria-registro.md",
+      "format": "md",
+      "title": "Registro de avaria (sintético)"
+    },
+    {
+      "id": "doc-frete-distrator",
+      "path": "corpus/doc-frete-distrator.csv",
+      "format": "csv",
+      "title": "Frete expresso (sintético, distrator)",
+      "distractor": true
+    }
+  ],
+  "questions": [
+    {
+      "expectedAnswer": "Até 15 dias corridos após a entrega, com registro fotográfico da avaria.",
+      "expectedDocumentIds": [
+        "doc-politica-devolucao"
+      ],
+      "expectedSnippets": [
+        "em até 15 dias corridos após a entrega"
+      ],
+      "id": "q01-devolucao-prazo",
+      "kind": "fato-direto",
+      "question": "Em quantos dias posso devolver mercadoria avariada?"
+    },
+    {
+      "expectedAnswer": "5 dias, frete de 1850 reais.",
+      "expectedDocumentIds": [
+        "doc-tabela-prazos"
+      ],
+      "expectedSnippets": [
+        "Capital Fictícia -> Serra Inventada,5,1850"
+      ],
+      "id": "q02-tabela-prazo",
+      "kind": "tabela",
+      "question": "Qual o prazo e o frete da rota Capital Fictícia para Serra Inventada?"
+    },
+    {
+      "expectedAnswer": "A cada 10000 quilômetros rodados.",
+      "expectedDocumentIds": [
+        "doc-manutencao-frota"
+      ],
+      "expectedSnippets": [
+        "a cada 10000 quilômetros"
+      ],
+      "id": "q03-manutencao-oleo",
+      "kind": "fato-direto",
+      "question": "A cada quantos quilômetros troca o óleo dos caminhões?"
+    },
+    {
+      "expectedAnswer": "Cobertura máxima de 500000 reais, franquia de 2%.",
+      "expectedDocumentIds": [
+        "doc-seguro-carga"
+      ],
+      "expectedSnippets": [
+        "500000"
+      ],
+      "id": "q04-seguro-cobertura",
+      "kind": "fato-direto",
+      "question": "Qual a cobertura máxima do seguro de carga e a franquia?"
+    },
+    {
+      "expectedAnswer": "Devolução em até 15 dias corridos; franquia do seguro de 2%.",
+      "expectedDocumentIds": [
+        "doc-politica-devolucao",
+        "doc-seguro-carga"
+      ],
+      "expectedSnippets": [
+        "15 dias corridos",
+        "franquia"
+      ],
+      "id": "q05-sintese-devolucao-seguro",
+      "kind": "sintese",
+      "question": "Mercadoria avariada e segurada: qual o prazo de devolução e a franquia do seguro?"
+    },
+    {
+      "expectedAnswer": "Segunda a sexta, 8h às 18h; primeira resposta em 4 horas úteis.",
+      "expectedDocumentIds": [
+        "doc-atendimento"
+      ],
+      "expectedSnippets": [
+        "das 8h às 18h",
+        "4 horas úteis"
+      ],
+      "id": "q06-atendimento-horario",
+      "kind": "fato-direto",
+      "question": "Qual o horário do canal de atendimento e o prazo da primeira resposta?"
+    },
+    {
+      "expectedAnswer": "Não consta no corpus sintético.",
+      "expectedDocumentIds": [],
+      "expectedSnippets": [],
+      "id": "q07-sem-resposta",
+      "kind": "sem-resposta",
+      "question": "Qual o salário do diretor comercial da transportadora?"
+    },
+    {
+      "id": "q08-rastreamento",
+      "kind": "fato-direto",
+      "question": "De quanto em quanto tempo o rastreamento é atualizado?",
+      "expectedAnswer": "A cada 30 minutos durante o transporte.",
+      "expectedDocumentIds": [
+        "doc-rastreamento"
+      ],
+      "expectedSnippets": [
+        "a cada 30 minutos"
+      ]
+    },
+    {
+      "id": "q09-coleta-janela",
+      "kind": "fato-direto",
+      "question": "Qual a janela de coleta agendada e a antecedência de cancelamento?",
+      "expectedAnswer": "14h às 17h em dias úteis; cancelamento com 2 horas de antecedência.",
+      "expectedDocumentIds": [
+        "doc-coleta-agendada"
+      ],
+      "expectedSnippets": [
+        "das 14h às 17h",
+        "2 horas de antecedência"
+      ]
+    },
+    {
+      "id": "q10-avaria-oculta",
+      "kind": "fato-direto",
+      "question": "Em quantos dias posso reclamar avaria oculta?",
+      "expectedAnswer": "Até 7 dias corridos após a entrega.",
+      "expectedDocumentIds": [
+        "doc-avaria-registro"
+      ],
+      "expectedSnippets": [
+        "em até 7 dias corridos"
+      ]
+    },
+    {
+      "id": "q11-sintese-avaria-devolucao",
+      "kind": "sintese",
+      "question": "Avaria oculta reclamada: qual o prazo de reclamação e o de devolução?",
+      "expectedAnswer": "Reclamação em até 7 dias; devolução em até 15 dias corridos.",
+      "expectedDocumentIds": [
+        "doc-avaria-registro",
+        "doc-politica-devolucao"
+      ],
+      "expectedSnippets": [
+        "7 dias corridos",
+        "15 dias corridos"
+      ]
+    },
+    {
+      "id": "q12-sem-resposta-2",
+      "kind": "sem-resposta",
+      "question": "Qual a placa do caminhão que fará a coleta amanhã?",
+      "expectedAnswer": "Não consta no corpus sintético.",
+      "expectedDocumentIds": [],
+      "expectedSnippets": []
+    }
+  ],
+  "schemaVersion": "1.0.0",
+  "synthetic": true
+}

@@ -10,7 +10,7 @@
  */
 
 export const RAG_BASELINE_SCHEMA_VERSION = '1.0.0' as const;
-export const RAG_BASELINE_DATASET_VERSION = '2026-12-13.1' as const;
+export const RAG_BASELINE_DATASET_VERSION = '2026-12-13.2' as const;
 
 export type CorpusFormat = 'md' | 'txt' | 'csv' | 'json' | 'html' | 'pdf' | 'docx';
 
@@ -109,3 +109,18 @@ export function validateDataset(dataset: BaselineDataset): string[] {
   }
   return errors;
 }
+
+/**
+ * Limiares de aceite declarados ANTES de comparar candidatos (ressalva R2
+ * do G4 do Silas): candidato (ex.: Docling, pgvector) só é considerado
+ * melhor se não regredir nenhum limiar e melhorar ao menos um, na mesma
+ * versão de dataset e declarando o método. Mudar limiar depois de ver o
+ * resultado invalida a comparação.
+ */
+export const BASELINE_ACCEPTANCE = {
+  minHitAt4: 0.9,
+  minRecallAt8: 0.9,
+  minMrr: 0.8,
+  minContextPrecision: 0.4,
+  maxIngestionFailureRate: 0,
+} as const;
