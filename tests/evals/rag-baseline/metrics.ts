@@ -122,3 +122,42 @@ export function evaluateAcceptance(
   }
   return { passed: failures.length === 0, failures };
 }
+
+export interface KindBreakdown {
+  kind: string;
+  questions: number;
+  hitAt4: number;
+  groundingMean: number;
+}
+
+/**
+ * Quebra por tipo de pergunta: média global boa pode esconder um tipo
+ * quebrado (ex.: tabela). Candidato que melhora a média piorando um tipo
+ * aparece aqui, não some no agregado.
+ */
+export function breakdownByKind(
+  dataset: BaselineDataset,
+  run: BaselineRun,
+): KindBreakdown[] {
+  const kinds = [...new Set(dataset.questions.map((q) => q.kind))];
+  return kinds.map((kind) => {
+    const questions = dataset.questions.filter((q) => q.kind === kind);
+    const runs = run.runs.filter((r) => questions.some((q) => q.id === r.questionId));
+    const hit = runs.filter((r) => {
+      const expected = new Set(
+        questions.find((q) => q.id === r.questionId)?.expectedDocumentIds ?? [],
+      );
+      return r.contexts.slice(0, 4).some((c) => expected.has(c.documentId));
+    }).length;
+    const grounding =
+      runs.length === 0
+        ? 0
+        : runs.reduce((sum, r) => sum + snippetGrounding(dataset, r), 0) / runs.length;
+    return {
+      kind,
+      questions: questions.length,
+      hitAt4: runs.length === 0 ? 0 : hit / runs.length,
+      groundingMean: grounding,
+    };
+  });
+}

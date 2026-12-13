@@ -210,3 +210,20 @@ describe('rag-baseline validação de relatório externo', () => {
     expect(verdict.errors.join(' ')).toContain('inconsistente');
   });
 });
+
+import { breakdownByKind } from '../../evals/rag-baseline/metrics';
+
+describe('rag-baseline quebra por tipo de pergunta', () => {
+  it('cada tipo aparece com contagem e Hit@4 próprios', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const breakdown = breakdownByKind(dataset, run);
+    const byKind = Object.fromEntries(breakdown.map((b) => [b.kind, b]));
+    expect(byKind['fato-direto'].questions).toBeGreaterThan(0);
+    expect(byKind['sem-resposta'].questions).toBe(2);
+    for (const entry of breakdown) {
+      if (entry.kind !== 'sem-resposta') expect(entry.hitAt4, entry.kind).toBe(1);
+    }
+  });
+});
