@@ -19,6 +19,21 @@ describe('TeamRankingWidget', () => {
     expect(text.indexOf('Ana')).toBeLessThan(text.indexOf('Bruno'));
   });
 
+  it('empate de ganhos mantém ordem recebida', () => {
+    render(
+      <TeamRankingWidget
+        byOwner={[
+          { label: 'Bruno', count: 10, won: 3 },
+          { label: 'Ana', count: 8, won: 3 },
+        ]}
+        loading={false}
+        onRetry={vi.fn()}
+      />,
+    );
+    const text = document.body.textContent ?? '';
+    expect(text.indexOf('Bruno')).toBeLessThan(text.indexOf('Ana'));
+  });
+
   it('erro mostra alerta e retry chama onRetry', () => {
     const onRetry = vi.fn();
     render(<TeamRankingWidget byOwner={[]} loading={false} error="falhou" onRetry={onRetry} />);
