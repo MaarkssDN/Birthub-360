@@ -54,5 +54,7 @@ describe('shadow diário sintético do piloto', () => {
     expect(meetsShadowCriteria({ ...atLimit, tier1Recall: 0.989 })).toBe(false);
     expect(meetsShadowCriteria({ ...atLimit, syntheticCanaryLeakage: 0.001 })).toBe(false);
     expect(meetsShadowCriteria({ ...atLimit, legacyLossRate: 0.001 })).toBe(false);
+    expect(meetsShadowCriteria({ ...atLimit, evaluationLeakage: 0.011 })).toBe(false);
+    expect(meetsShadowCriteria({ ...atLimit, falsePositiveRate: 0.021 })).toBe(false);
   });
 });
