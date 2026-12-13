@@ -275,6 +275,121 @@ describe('ApiKeysPanel', () => {
     expect(screen.getByText('5 de 5 chaves')).toBeTruthy();
   });
 
+  it('ordenação da lista: cada critério, nulos por último, padrão e combinação com busca', async () => {
+    const base = { ...legacyKey, legacyInert: false, legacyReason: null };
+    // Ordem do servidor propositalmente diferente de qualquer ordenação.
+    // Duas "alfa" provam o desempate por id (k-a1 antes de k-a2 no nome).
+    apiMock.list.mockResolvedValue({
+      keys: [
+        {
+          ...base,
+          id: 'k-bravo',
+          name: 'bravo',
+          scopes: ['leads:read'],
+          createdAt: '2026-12-03T00:00:00.000Z',
+          expiresAt: '2027-01-10T00:00:00.000Z',
+          lastUsedAt: '2026-12-05T00:00:00.000Z',
+        },
+        {
+          ...base,
+          id: 'k-a2',
+          name: 'alfa',
+          scopes: ['deals:read'],
+          createdAt: '2026-12-04T00:00:00.000Z',
+          expiresAt: null,
+          lastUsedAt: null,
+        },
+        {
+          ...base,
+          id: 'k-charlie',
+          name: 'charlie',
+          scopes: ['contacts:read'],
+          createdAt: '2026-12-02T00:00:00.000Z',
+          expiresAt: '2026-12-20T00:00:00.000Z',
+          lastUsedAt: '2026-12-12T00:00:00.000Z',
+        },
+        {
+          ...base,
+          id: 'k-a1',
+          name: 'alfa',
+          scopes: ['leads:write'],
+          createdAt: '2026-12-01T00:00:00.000Z',
+          expiresAt: '2026-12-25T00:00:00.000Z',
+          lastUsedAt: '2026-12-10T00:00:00.000Z',
+        },
+        {
+          ...base,
+          id: 'k-delta',
+          name: 'delta',
+          scopes: ['deals:write'],
+          createdAt: '2026-12-05T00:00:00.000Z',
+          expiresAt: null,
+          lastUsedAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+      legacySummary: { total: 5, legacyInert: 0 },
+    });
+    render(<ApiKeysPanel />);
+    expect(await screen.findByText('bravo')).toBeTruthy();
+    expect(screen.getByText('5 de 5 chaves')).toBeTruthy();
+
+    // Ordem visível pelos botões Revogar; escopo distingue as duas "alfa".
+    const visibleOrder = () =>
+      screen.getAllByRole('button', { name: /Revogar chave/ }).map((button) => {
+        const card = button.parentElement?.textContent ?? '';
+        const scope = [
+          'leads:read',
+          'deals:read',
+          'contacts:read',
+          'leads:write',
+          'deals:write',
+        ].find((candidate) => card.includes(candidate));
+        return scope;
+      });
+
+    // Padrão preserva a ordem do servidor.
+    expect(visibleOrder()).toEqual([
+      'leads:read',
+      'deals:read',
+      'contacts:read',
+      'leads:write',
+      'deals:write',
+    ]);
+
+    const sortCases: [string, string[]][] = [
+      // Nome A–Z, desempate alfa por id: k-a1 (leads:write) antes de k-a2.
+      ['name', ['leads:write', 'deals:read', 'leads:read', 'contacts:read', 'deals:write']],
+      // Criação mais recente primeiro.
+      ['created', ['deals:write', 'deals:read', 'leads:read', 'contacts:read', 'leads:write']],
+      // Expiração mais próxima; sem expiração por último (desempate por nome).
+      ['expires', ['contacts:read', 'leads:write', 'leads:read', 'deals:read', 'deals:write']],
+      // Último uso mais recente; nunca usada por último.
+      ['lastUsed', ['contacts:read', 'leads:write', 'leads:read', 'deals:write', 'deals:read']],
+    ];
+    for (const [value, expected] of sortCases) {
+      fireEvent.change(screen.getByLabelText('Ordenar por'), { target: { value } });
+      expect(visibleOrder()).toEqual(expected);
+      expect(screen.getByText('5 de 5 chaves')).toBeTruthy();
+    }
+
+    // Combina com busca: ordenação vale sobre a lista filtrada.
+    fireEvent.change(screen.getByLabelText('Ordenar por'), { target: { value: 'name' } });
+    fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'alfa' } });
+    expect(screen.getByText('2 de 5 chaves')).toBeTruthy();
+    expect(visibleOrder()).toEqual(['leads:write', 'deals:read']);
+
+    // Voltar ao padrão restaura a ordem do servidor (array não mutado).
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
+    fireEvent.change(screen.getByLabelText('Ordenar por'), { target: { value: 'server' } });
+    expect(visibleOrder()).toEqual([
+      'leads:read',
+      'deals:read',
+      'contacts:read',
+      'leads:write',
+      'deals:write',
+    ]);
+  });
+
   it('filtros de auditoria: ação e chave reiniciam, carregar mais mantém, limpar volta', async () => {
     const event = {
       id: 'e1',

@@ -106,6 +106,59 @@ function matchesKeySearch(key: ApiKeyListItem, search: string): boolean {
   return normalizeSearch(`${key.name} ${key.scopes.join(' ')}`).includes(term);
 }
 
+type KeySort = 'server' | 'name' | 'created' | 'expires' | 'lastUsed';
+
+const KEY_SORT_OPTIONS: { value: KeySort; label: string }[] = [
+  { value: 'server', label: 'Padrão do servidor' },
+  { value: 'name', label: 'Nome A–Z' },
+  { value: 'created', label: 'Criação mais recente' },
+  { value: 'expires', label: 'Expiração mais próxima' },
+  { value: 'lastUsed', label: 'Último uso mais recente' },
+];
+
+/** Desempate estável de toda ordenação: nome (pt-BR) e depois id. */
+function compareKeyTieBreak(a: ApiKeyListItem, b: ApiKeyListItem): number {
+  return a.name.localeCompare(b.name, 'pt-BR') || a.id.localeCompare(b.id);
+}
+
+/** Timestamp válido ou null: sem data/inválida não finge data, vai por último. */
+function keyTimestamp(value: string | null): number | null {
+  if (!value) return null;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? null : time;
+}
+
+function compareKeyDates(
+  a: ApiKeyListItem,
+  b: ApiKeyListItem,
+  field: 'createdAt' | 'expiresAt' | 'lastUsedAt',
+  direction: 'asc' | 'desc',
+): number {
+  const timeA = keyTimestamp(a[field]);
+  const timeB = keyTimestamp(b[field]);
+  if (timeA === null && timeB === null) return compareKeyTieBreak(a, b);
+  if (timeA === null) return 1;
+  if (timeB === null) return -1;
+  const diff = direction === 'asc' ? timeA - timeB : timeB - timeA;
+  return diff || compareKeyTieBreak(a, b);
+}
+
+/** Ordena cópia da lista filtrada; o array original nunca é mutado. */
+function sortKeys(keys: ApiKeyListItem[], sort: KeySort): ApiKeyListItem[] {
+  if (sort === 'server') return keys;
+  const copy = [...keys];
+  switch (sort) {
+    case 'name':
+      return copy.sort(compareKeyTieBreak);
+    case 'created':
+      return copy.sort((a, b) => compareKeyDates(a, b, 'createdAt', 'desc'));
+    case 'expires':
+      return copy.sort((a, b) => compareKeyDates(a, b, 'expiresAt', 'asc'));
+    case 'lastUsed':
+      return copy.sort((a, b) => compareKeyDates(a, b, 'lastUsedAt', 'desc'));
+  }
+}
+
 function LockState({ label, enabled }: { label: string; enabled: boolean }) {
   return (
     <div className="flex items-center justify-between gap-4 p-3 rounded-card border border-line bg-surface-2">
@@ -143,6 +196,7 @@ export function ApiKeysPanel() {
   // Busca/filtro só em memória sobre a lista carregada; nada persiste.
   const [keySearch, setKeySearch] = useState('');
   const [keyStateFilter, setKeyStateFilter] = useState<KeyStateFilter>('all');
+  const [keySort, setKeySort] = useState<KeySort>('server');
 
   // Auditoria carrega à parte: falha nela não derruba a gestão de chaves.
   const loadAudit = useCallback(async (offset: number, filters: ApiKeyAuditFilters = {}) => {
@@ -247,8 +301,11 @@ export function ApiKeysPanel() {
   const expired = expiration?.expired ?? 0;
   const canCreate = name.trim().length > 0 && selectedScopes.length > 0 && !isCreating;
   const keyListFiltered = keySearch.trim().length > 0 || keyStateFilter !== 'all';
-  const visibleKeys = keys.filter(
-    (key) => matchesKeySearch(key, keySearch) && matchesKeyState(key, keyStateFilter, new Date()),
+  const visibleKeys = sortKeys(
+    keys.filter(
+      (key) => matchesKeySearch(key, keySearch) && matchesKeyState(key, keyStateFilter, new Date()),
+    ),
+    keySort,
   );
 
   return (
@@ -440,6 +497,23 @@ export function ApiKeysPanel() {
                       className="block bg-surface-2 border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     >
                       {KEY_STATE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="api-key-sort" className="text-xs font-bold text-ink">
+                      Ordenar por
+                    </label>
+                    <select
+                      id="api-key-sort"
+                      value={keySort}
+                      onChange={(event) => setKeySort(event.target.value as KeySort)}
+                      className="block bg-surface-2 border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                    >
+                      {KEY_SORT_OPTIONS.map((option) => (
                         <option key={option.value} value={option.value}>
                           {option.label}
                         </option>
