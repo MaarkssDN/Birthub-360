@@ -198,6 +198,43 @@ describe('selectTenantRoundRobinDeterministic', () => {
     expect(d.tenantOffset).toBe(0); // único elegível → offset sempre 0
     expect(d.nextCursor).toBe(4);
     expect(d.reason).toContain('cursor=3');
+    expect(d.strategy).toBe('tenant-round-robin-v1');
     expect(JSON.stringify(d)).not.toContain('Rep '); // sem nomes (PII fora da trilha)
+  });
+
+  it('rejeita cursor negativo', () => {
+    expect(() =>
+      selectTenantRoundRobinDeterministic({
+        tenantId: 'tenant-1',
+        candidates: threeReps,
+        cursor: -1,
+      }),
+    ).toThrow('Cursor de roteamento inválido');
+  });
+
+  it('ordem canônica createdAt-id: entrada mais antiga primeiro, empate por id', () => {
+    const candidates = [
+      rep('rep-z', { createdAt: new Date('2026-01-01') }),
+      rep('rep-a', { createdAt: new Date('2026-01-01') }),
+      rep('rep-m', { createdAt: new Date('2025-12-31') }),
+      rep('rep-sem-data'),
+    ];
+    const d = selectTenantRoundRobinDeterministic({
+      tenantId: 'tenant-1',
+      candidates,
+      cursor: 0,
+      canonicalOrder: 'createdAt-id',
+    });
+    expect(d.eligibleRepIds).toEqual(['rep-m', 'rep-a', 'rep-z', 'rep-sem-data']);
+    expect(d.reason).toContain('order=createdAt-id');
+  });
+
+  it('ids duplicados contam uma vez só', () => {
+    const d = selectTenantRoundRobinDeterministic({
+      tenantId: 'tenant-1',
+      candidates: [rep('rep-a'), rep('rep-a'), rep('rep-b')],
+      cursor: 0,
+    });
+    expect(d.eligibleRepIds).toEqual(['rep-a', 'rep-b']);
   });
 });
