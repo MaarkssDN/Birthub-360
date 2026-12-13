@@ -193,3 +193,106 @@ operador usa para rastrear a requisição.
   facilita revogar sem derrubar os demais.
 - Negações e escritas por chave ficam na trilha de auditoria da
   organização, consultável pelo ADMIN na mesma tela.
+
+## Painel do ADMIN (Configurações → Chaves de API)
+
+A aba **Chaves de API** é só do ADMIN da organização e mostra apenas dados
+da própria organização. Ela **não ativa nada**: exibe o estado das três
+travas (kill switch global do operador, flag da organização e acesso
+efetivo, que só é ligado com as duas), mas ligar qualquer uma é decisão
+separada — o kill switch é variável de ambiente do operador e a flag da
+organização é administrada em Feature Flags. Os mesmos resumos abaixo vêm
+de `GET /api/api-keys/activation-status` (somente leitura). Nenhum aviso
+do painel dispara notificação ou alerta automático: tudo aparece só nesta
+tela, e nenhuma revogação é automática.
+
+### Conceitos usados nos resumos
+
+- **Utilizável**: chave não revogada, não expirada (`expiresAt <= agora`
+  é expirada) e não legada inerte.
+- **Legada inerte**: chave sem nenhum escopo concedível — escopos vazios,
+  curinga `*` ou só escopos fora do catálogo/reservados. Não concede
+  acesso. Chave mista (um escopo válido + inválidos) **não** é inerte: o
+  válido concede e os inválidos aparecem sinalizados na lista, sem
+  conceder nada.
+
+### Resumos exibidos
+
+| Resumo | Janela | Semântica |
+|---|---|---|
+| Legadas inertes | — | Quantas chaves da organização são legadas inertes; orientação é revogar e recriar com escopos explícitos |
+| Expiração | 30 dias | Não revogadas expirando nos próximos 30 dias (limite incluso) e já expiradas ainda não revogadas; revogada não conta. Badge por chave: “Expira em X dias”/“Expirada” |
+| Sem uso recente | 90 dias | Só utilizáveis: nunca usadas criadas há **mais de** 90 dias (chave nova sem uso não conta) e com último uso anterior a 90 dias; exatamente 90 dias ainda não conta |
+| Negações recentes | 7 dias | Eventos de acesso negado da organização, agrupados por motivo interno: chave revogada, chave expirada, organização não habilitada, escopo insuficiente, chave inválida e outro motivo. Chave inexistente não entra (não tem organização). O motivo aparece só aqui; o cliente v1 recebe `401`/`403` genérico |
+| Escritas recentes | 7 dias | Escritas via chave agrupadas por escopo (`leads:write`, `deals:write`, outro escopo) |
+| Ciclo recente | 7 dias | Chaves criadas e revogadas no período |
+| Por escopo | — | Chaves utilizáveis e, por escopo concedível, quantas utilizáveis o possuem. Chave com dois escopos conta nos dois, então a soma pode passar do total de utilizáveis. `webhooks:manage` (reservado) fica fora da contagem |
+
+Resumos de atividade (negações, escritas, ciclo) só aparecem quando há
+movimento na janela; os demais avisos só aparecem com contagem maior que
+zero, exceto a linha de utilizáveis, que declara o zero.
+
+### Atalhos para a auditoria
+
+Os resumos de negações, escritas e ciclo têm atalhos — **Ver negações na
+auditoria**, **Ver escritas na auditoria**, **Ver criações** e **Ver
+revogações** (estes dois só quando a contagem do tipo é maior que zero).
+O atalho aplica o filtro de ação correspondente na seção **Auditoria
+recente**, limpa o filtro de chave, reinicia a paginação e leva o foco
+até a seção. Se o filtro já estiver aplicado, o botão some e a tela
+declara que já está filtrado, sem refazer a consulta.
+
+### Lista de chaves: busca, filtros e ordenação
+
+A lista carregada é a completa da organização; busca, filtros e
+ordenação são locais e combináveis entre si, com contagem “N de M
+chaves”:
+
+- **Buscar chave**: por nome ou escopo, sem distinguir acento nem caixa.
+- **Estado**: Todas, Ativas (= utilizáveis), Revogadas, Expiradas,
+  Legadas inertes, Expirando em 30 dias e Sem uso recente. Expirando
+  também conta como ativa; legada inerte não conta como ativa.
+- **Escopo**: Todos os escopos + os seis concedíveis; o reservado
+  `webhooks:manage` aparece desabilitado. O filtro é pelo escopo exato
+  gravado na chave — legada sem escopo não aparece em filtro específico
+  e chave mista só aparece se carrega o escopo exato.
+- **Ordenar por**: Padrão do servidor, Nome A–Z, Criação mais recente,
+  Expiração mais próxima e Último uso mais recente; sem data vai por
+  último.
+- **Limpar busca** restaura busca, estado e escopo.
+
+Cada chave mostra nome, escopos, badges (legada inerte, revogada,
+expiração), escopos inválidos quando houver, datas de criação, expiração
+e último uso, e o ID abreviado. **Copiar ID** copia o identificador da
+chave — não é o segredo e pode ser compartilhado para suporte. O segredo
+`bhk_…` é outra coisa: aparece uma única vez na criação, com botão
+**Copiar**, e depois disso não é recuperável (só o hash fica no
+servidor). Revogar pede confirmação e é imediato.
+
+### Auditoria recente
+
+Seção com os eventos de emissão, revogação, negações e escritas via
+chave da organização, do mais recente para o mais antigo. Filtros
+combináveis por **Ação** (Chave criada, Chave revogada, Acesso negado,
+Escrita via chave) e por **Chave** (inclui revogadas, marcadas);
+filtrar reinicia a paginação, **Carregar mais** continua no filtro
+vigente e **Limpar filtros** volta ao padrão. O motivo interno da
+negação é visível só aqui, para o ADMIN da organização.
+
+### Exports CSV (locais, sem segredo)
+
+Dois botões geram CSV no navegador (`;`, UTF-8 com BOM, proteção contra
+fórmula em planilha), sem segredo nem hash:
+
+- **Exportar lista CSV** (`chaves-api-AAAA-MM-DD.csv`): só as chaves
+  **visíveis** com busca/filtros/ordenação vigentes — não é o cadastro
+  completo do servidor. Colunas: `id;nome;escopos;estado;criada_iso;
+  expira_iso;ultimo_uso_iso;revogada_iso`, com estado derivado
+  (`revogada`, `legada_inerte`, `expirada`, `expirando`,
+  `sem_uso_recente` ou `ativa`, nessa precedência).
+- **Exportar auditoria CSV** (`auditoria-chaves-api-AAAA-MM-DD.csv`):
+  só os eventos **carregados na tela**, com o filtro vigente — não é o
+  histórico completo do servidor; carregue mais para incluir mais.
+  Colunas: `data_iso;acao;chave_id;chave_nome;motivo;escopo;rota;status`.
+
+Ambos ficam desabilitados quando não há linhas para exportar.
