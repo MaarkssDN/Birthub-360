@@ -33,6 +33,13 @@ describe('Analytics', () => {
     expect(dashboard).toHaveBeenCalledWith(6);
   });
 
+  it('carregando declara espera sem KPI', () => {
+    dashboard.mockReturnValue(new Promise(() => {}));
+    render(<Analytics />);
+    expect(screen.getByText(/Carregando métricas/)).toBeTruthy();
+    expect(screen.queryByText('Leads em aberto')).toBeNull();
+  });
+
   it('erro mostra mensagem e retry recarrega', async () => {
     dashboard.mockRejectedValueOnce(new Error('falha de rede'));
     dashboard.mockResolvedValue({ isEmpty: true, monthly: [] });
