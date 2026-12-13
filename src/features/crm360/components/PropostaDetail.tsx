@@ -225,35 +225,37 @@ export function PropostaDetail({ document, onBack, onEdit, onChanged }: Proposta
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
           <div className="rounded-card border border-line bg-surface overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-surface-2 text-ink-2 text-xs uppercase tracking-wide">
-                <tr>
-                  <th className="text-left p-3 font-bold">Item</th>
-                  <th className="text-right p-3 font-bold">Qtd</th>
-                  <th className="text-right p-3 font-bold">Preço unit.</th>
-                  <th className="text-right p-3 font-bold">Desc.</th>
-                  <th className="text-right p-3 font-bold">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {document.lineItems.map((item, idx) => (
-                  <tr key={idx} className="border-t border-line">
-                    <td className="p-3">
-                      <p className="font-semibold text-ink">{item.name}</p>
-                      {item.sku && <p className="text-xs text-ink-2">SKU {item.sku}</p>}
-                    </td>
-                    <td className="p-3 text-right text-ink-2">{item.quantity}</td>
-                    <td className="p-3 text-right text-ink-2">{money.format(item.unitPrice)}</td>
-                    <td className="p-3 text-right text-ink-2">
-                      {item.discountPercent > 0 ? `${item.discountPercent}%` : '—'}
-                    </td>
-                    <td className="p-3 text-right font-bold text-ink">
-                      {money.format(item.total ?? 0)}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-sm">
+                <thead className="bg-surface-2 text-ink-2 text-xs uppercase tracking-wide">
+                  <tr>
+                    <th scope="col" className="text-left p-3 font-bold">Item</th>
+                    <th scope="col" className="text-right p-3 font-bold">Qtd</th>
+                    <th scope="col" className="text-right p-3 font-bold">Preço unit.</th>
+                    <th scope="col" className="text-right p-3 font-bold">Desc.</th>
+                    <th scope="col" className="text-right p-3 font-bold">Total</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {document.lineItems.map((item, idx) => (
+                    <tr key={idx} className="border-t border-line">
+                      <td className="p-3">
+                        <p className="font-semibold text-ink">{item.name}</p>
+                        {item.sku && <p className="text-xs text-ink-2">SKU {item.sku}</p>}
+                      </td>
+                      <td className="p-3 text-right text-ink-2">{item.quantity}</td>
+                      <td className="p-3 text-right text-ink-2">{money.format(item.unitPrice)}</td>
+                      <td className="p-3 text-right text-ink-2">
+                        {item.discountPercent > 0 ? `${item.discountPercent}%` : '—'}
+                      </td>
+                      <td className="p-3 text-right font-bold text-ink">
+                        {money.format(item.total ?? 0)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <div className="p-4 border-t border-line bg-surface-2/50 flex flex-col items-end gap-1 text-sm">
               <span className="text-ink-2">
                 Subtotal:{' '}
@@ -523,16 +525,16 @@ export function PropostaDetail({ document, onBack, onEdit, onChanged }: Proposta
               >
                 <Copy className="w-3.5 h-3.5 mr-1.5" /> Copiar link
               </Button>
-              <a href={publicUrl} target="_blank" rel="noreferrer" className="shrink-0">
-                <Button type="button" variant="ghost" className="h-9 w-9 p-0">
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </Button>
+              <a
+                href={publicUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Abrir link público em nova aba"
+                className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-2xl border border-transparent text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </a>
             </div>
-            <p className="text-[11px] text-ink-2">
-              Retorna o JSON da API pública — ainda não existe uma página de visualização própria no
-              app.
-            </p>
           </div>
         </div>
       </div>

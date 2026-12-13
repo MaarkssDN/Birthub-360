@@ -59,7 +59,7 @@ export const KanbanColumn = React.memo(function KanbanColumn({
   return (
     <div
       ref={setNodeRef}
-      className={`relative flex max-h-full min-w-[320px] max-w-[320px] shrink-0 flex-col overflow-hidden rounded-card rounded-2xl border motion-safe:transition-colors motion-safe:duration-200 ${
+      className={`relative flex max-h-full min-w-[85vw] max-w-[85vw] sm:min-w-[320px] sm:max-w-[320px] shrink-0 flex-col overflow-hidden rounded-card rounded-2xl border motion-safe:transition-colors motion-safe:duration-200 ${
         isOver
           ? 'border-brand bg-brand/5 dark:bg-brand/10 ring-2 ring-brand/25'
           : 'border-line bg-surface-2/80 dark:bg-bg'

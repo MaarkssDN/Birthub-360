@@ -142,7 +142,7 @@ export function CharacterGalleryView() {
         fetch('/api/agent/characters', { credentials: 'include' }),
         fetch('/api/agent/characters/activity?limit=15', { credentials: 'include' }),
       ]);
-      if (!charsRes.ok) throw new Error(`HTTP ${charsRes.status}`);
+      if (!charsRes.ok) throw new Error('Não foi possível carregar o catálogo de personagens.');
       const charsJson = (await charsRes.json()) as {
         success: boolean;
         data: CharactersApiResponse;
@@ -159,12 +159,15 @@ export function CharacterGalleryView() {
         const errBody = (await actRes.json().catch(() => null)) as { error?: string } | null;
         setActivity([]);
         setActivityError(
-          errBody?.error || `Auditoria do enxame indisponível (HTTP ${actRes.status}).`,
+          errBody?.error && !/HTTP \d+/.test(errBody.error)
+            ? errBody.error
+            : 'Auditoria do enxame indisponível no momento.',
         );
       }
       setLoadError(null);
-    } catch (err: any) {
-      setLoadError(err?.message || 'Falha ao carregar a central de personagens.');
+    } catch {
+      // Mensagem amigável: nunca expor status HTTP/erro cru de rede na UI.
+      setLoadError('Não foi possível carregar o catálogo de personagens. Tente novamente.');
     }
   }, []);
 
@@ -314,7 +317,20 @@ export function CharacterGalleryView() {
       )}
 
       {!data && !loadError && (
-        <p className="text-sm text-white/50 font-mono">Carregando catálogo de personagens...</p>
+        <div role="status" className="space-y-3">
+          <p className="text-sm text-white/50 font-mono">Carregando catálogo de personagens...</p>
+          <div
+            aria-hidden="true"
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+          >
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="h-40 rounded-2xl border border-white/10 bg-white/[0.03] motion-safe:animate-pulse"
+              />
+            ))}
+          </div>
+        </div>
       )}
 
       {/* Grid por camada */}
@@ -350,7 +366,22 @@ export function CharacterGalleryView() {
       ))}
 
       {data && filtered.length === 0 && (
-        <p className="text-sm text-white/50">Nenhum personagem corresponde aos filtros.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-white/50">Nenhum personagem corresponde aos filtros.</p>
+          {(search.trim() !== '' || layerFilter !== 'all' || statusFilter !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setLayerFilter('all');
+                setStatusFilter('all');
+              }}
+              className="px-3 py-1.5 rounded-full border border-white/10 bg-white/5 text-xs text-white/70 hover:border-white/30 focus:outline-none focus:ring-2 focus:ring-brand"
+            >
+              Limpar filtros
+            </button>
+          )}
+        </div>
       )}
 
       {/* Atividade recente do enxame */}

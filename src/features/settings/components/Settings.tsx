@@ -194,7 +194,8 @@ export function Settings() {
                 SoundFX.play('navigate');
                 setActiveTab('profile');
               }}
-              className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer ${
+              aria-pressed={activeTab === 'profile'}
+              className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                 activeTab === 'profile'
                   ? 'border-brand text-brand-ink dark:text-brand'
                   : 'border-transparent text-ink-2 hover:text-ink hover:border-line'
@@ -209,7 +210,8 @@ export function Settings() {
                   SoundFX.play('navigate');
                   setActiveTab('users');
                 }}
-                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer ${
+                aria-pressed={activeTab === 'users'}
+                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   activeTab === 'users'
                     ? 'border-brand text-brand-ink dark:text-brand'
                     : 'border-transparent text-ink-2 hover:text-ink hover:border-line'
@@ -224,7 +226,8 @@ export function Settings() {
                 SoundFX.play('navigate');
                 setActiveTab('integrations');
               }}
-              className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer ${
+              aria-pressed={activeTab === 'integrations'}
+              className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                 activeTab === 'integrations'
                   ? 'border-brand text-brand-ink dark:text-brand'
                   : 'border-transparent text-ink-2 hover:text-ink hover:border-line'
@@ -239,7 +242,8 @@ export function Settings() {
                   SoundFX.play('navigate');
                   setActiveTab('featureFlags');
                 }}
-                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer ${
+                aria-pressed={activeTab === 'featureFlags'}
+                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   activeTab === 'featureFlags'
                     ? 'border-brand text-brand-ink dark:text-brand'
                     : 'border-transparent text-ink-2 hover:text-ink hover:border-line'
@@ -255,7 +259,8 @@ export function Settings() {
                   SoundFX.play('navigate');
                   setActiveTab('audit');
                 }}
-                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer ${
+                aria-pressed={activeTab === 'audit'}
+                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   activeTab === 'audit'
                     ? 'border-brand text-brand-ink dark:text-brand'
                     : 'border-transparent text-ink-2 hover:text-ink hover:border-line'
@@ -271,7 +276,8 @@ export function Settings() {
                   SoundFX.play('navigate');
                   setActiveTab('memory');
                 }}
-                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer ${
+                aria-pressed={activeTab === 'memory'}
+                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   activeTab === 'memory'
                     ? 'border-brand text-brand-ink dark:text-brand'
                     : 'border-transparent text-ink-2 hover:text-ink hover:border-line'
@@ -287,7 +293,8 @@ export function Settings() {
                   SoundFX.play('navigate');
                   setActiveTab('dedup');
                 }}
-                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer ${
+                aria-pressed={activeTab === 'dedup'}
+                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   activeTab === 'dedup'
                     ? 'border-brand text-brand-ink dark:text-brand'
                     : 'border-transparent text-ink-2 hover:text-ink hover:border-line'
@@ -303,7 +310,8 @@ export function Settings() {
                   SoundFX.play('navigate');
                   setActiveTab('resilience');
                 }}
-                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer ${
+                aria-pressed={activeTab === 'resilience'}
+                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   activeTab === 'resilience'
                     ? 'border-brand text-brand-ink dark:text-brand'
                     : 'border-transparent text-ink-2 hover:text-ink hover:border-line'

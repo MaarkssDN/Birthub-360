@@ -22,7 +22,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CommercialJourneyStream } from '../../../components/CommercialJourneyStream.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
@@ -78,6 +78,13 @@ export function SinglePageDashboard() {
     resetToRoleTemplate,
   } = useDashboardLayout();
 
+  // Hora da última carga bem-sucedida (stats só muda em sucesso — useFetch
+  // preserva os dados anteriores quando um refetch falha).
+  const [lastLoadedAt, setLastLoadedAt] = useState<Date | null>(null);
+  useEffect(() => {
+    if (stats) setLastLoadedAt(new Date());
+  }, [stats]);
+
   const overview = stats?.overview;
   const pipelineValue = overview?.pipelineValue ?? null;
   const totalLeads = overview?.totalLeads ?? 0;
@@ -97,7 +104,7 @@ export function SinglePageDashboard() {
   const maxFunnelCount = Math.max(...funnel.map((f) => f.count), 1);
   const byTemp = stats?.byTemperature ?? [];
 
-  if (error) {
+  if (error && !stats) {
     return (
       <div className="flex-1 overflow-y-auto bg-bg p-6 lg:p-8">
         <Card
@@ -130,12 +137,17 @@ export function SinglePageDashboard() {
     );
   }
 
-  if (loading) {
+  if (loading && !stats) {
     return (
       <div className="flex-1 overflow-y-auto bg-bg p-6 lg:p-8">
-        <div className="max-w-[96rem] mx-auto space-y-6 animate-pulse">
+        <div
+          className="max-w-[96rem] mx-auto space-y-6 animate-pulse"
+          role="status"
+          aria-busy="true"
+          aria-label="Carregando indicadores comerciais"
+        >
           <Skeleton className="h-6 w-36 rounded-full bg-surface-subtle" />
-          <Skeleton className="h-10 w-80 rounded-xl bg-surface-subtle" />
+          <Skeleton className="h-10 w-full max-w-xs rounded-xl bg-surface-subtle" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <Skeleton className="h-28 rounded-xl bg-surface-subtle" />
             <Skeleton className="h-28 rounded-xl bg-surface-subtle" />
@@ -621,12 +633,10 @@ export function SinglePageDashboard() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* Tile 1: Prospecção */}
-              <motion.div
-                whileHover={{ y: -3 }}
-                transition={{ duration: 0.15 }}
-                onClick={() => navigate('/app/prospect')}
+              <Link
+                to="/app/prospect"
                 data-accent="cyan"
-                className="bh-platform-card group p-5 transition-colors cursor-pointer flex flex-col justify-between"
+                className="bh-platform-card group p-5 transition-all duration-150 hover:-translate-y-[3px] cursor-pointer flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
                 <div className="space-y-3">
                   <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center group-hover:scale-105 transition-transform">
@@ -643,15 +653,13 @@ export function SinglePageDashboard() {
                   <span>Acessar busca</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
-              </motion.div>
+              </Link>
 
               {/* Tile 2: CRM 360 */}
-              <motion.div
-                whileHover={{ y: -3 }}
-                transition={{ duration: 0.15 }}
-                onClick={() => navigate('/app/crm')}
+              <Link
+                to="/app/crm"
                 data-accent="gold"
-                className="bh-platform-card group p-5 transition-colors cursor-pointer flex flex-col justify-between"
+                className="bh-platform-card group p-5 transition-all duration-150 hover:-translate-y-[3px] cursor-pointer flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
                 <div className="space-y-3">
                   <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center group-hover:scale-105 transition-transform">
@@ -669,15 +677,13 @@ export function SinglePageDashboard() {
                   <span>Abrir pipeline</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
-              </motion.div>
+              </Link>
 
               {/* Tile 3: Cadência */}
-              <motion.div
-                whileHover={{ y: -3 }}
-                transition={{ duration: 0.15 }}
-                onClick={() => navigate('/app/cadence')}
+              <Link
+                to="/app/cadence"
                 data-accent="iris"
-                className="bh-platform-card group p-5 transition-colors cursor-pointer flex flex-col justify-between"
+                className="bh-platform-card group p-5 transition-all duration-150 hover:-translate-y-[3px] cursor-pointer flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
                 <div className="space-y-3">
                   <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center group-hover:scale-105 transition-transform">
@@ -695,15 +701,13 @@ export function SinglePageDashboard() {
                   <span>Ver réguas</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
-              </motion.div>
+              </Link>
 
               {/* Tile 4: Copiloto IA */}
-              <motion.div
-                whileHover={{ y: -3 }}
-                transition={{ duration: 0.15 }}
-                onClick={() => navigate('/app/intelligence')}
+              <Link
+                to="/app/intelligence"
                 data-accent="iris"
-                className="bh-platform-card group p-5 transition-colors cursor-pointer flex flex-col justify-between"
+                className="bh-platform-card group p-5 transition-all duration-150 hover:-translate-y-[3px] cursor-pointer flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               >
                 <div className="space-y-3">
                   <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center group-hover:scale-105 transition-transform">
@@ -721,7 +725,7 @@ export function SinglePageDashboard() {
                   <span>Iniciar Copiloto</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
-              </motion.div>
+              </Link>
             </div>
           </div>
         );
@@ -847,6 +851,33 @@ export function SinglePageDashboard() {
   return (
     <div className="flex-1 overflow-y-auto bg-bg text-ink relative">
       <div className="w-full max-w-[98rem] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+        {error && stats && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-300"
+          >
+            <span className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              Não foi possível atualizar — dados de{' '}
+              {lastLoadedAt
+                ? lastLoadedAt.toLocaleTimeString('pt-BR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : '—'}
+              .
+            </span>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
+            >
+              <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+              Tentar novamente
+            </button>
+          </div>
+        )}
+
         {/* ── COMMAND CENTER HEADER ────────────────────────────────────────── */}
         <motion.header
           className="relative rounded-2xl border border-line bg-surface/80 backdrop-blur-xl p-6 sm:p-8 flex flex-col md:flex-row md:items-end md:justify-between gap-6 shadow-sm"

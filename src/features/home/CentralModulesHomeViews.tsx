@@ -393,7 +393,7 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
                 Birth Hub 360° — Command Engine
               </h2>
               <p className="text-xs text-ink-2 max-w-xl">
-                O centro neural sincroniza os 11 módulos em tempo real. Cada cluster abaixo agrupa
+                O centro neural reúne os 11 módulos do ecossistema. Cada cluster abaixo agrupa
                 capacidades convergentes do ecossistema comercial.
               </p>
             </div>
@@ -403,12 +403,6 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
             <div className="rounded-xl border border-line bg-surface/90 px-3.5 py-2 text-center">
               <span className="block font-mono text-[10px] text-ink-2 uppercase">Módulos</span>
               <span className="font-display text-lg font-bold text-ink">11</span>
-            </div>
-            <div className="rounded-xl border border-line bg-surface/90 px-3.5 py-2 text-center">
-              <span className="block font-mono text-[10px] text-ink-2 uppercase">Status</span>
-              <span className="font-display text-xs font-bold text-emerald-800 dark:text-emerald-400">
-                100% ONLINE
-              </span>
             </div>
           </div>
         </div>

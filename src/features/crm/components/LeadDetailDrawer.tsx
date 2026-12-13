@@ -387,22 +387,15 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
       {/* Backdrop de "clicar fora fecha" — não precisa de suporte a teclado próprio: Escape já
           fecha o drawer via listener global (window.addEventListener acima), então isto é
           conveniência de mouse/touch, não um alvo de interação que um usuário de teclado precise
-          alcançar. Elemento de backdrop com role="button" para fechar via teclado - sem aria-hidden
-          pois é focável. */}
+          alcançar. Por isso o backdrop não é focável nem exposto a leitores de tela
+          (aria-hidden); o fechamento por teclado é o Escape global. */}
       <motion.div
         variants={reduceMotion ? undefined : modalBackdropMotion}
         initial={reduceMotion ? undefined : 'hidden'}
         animate={reduceMotion ? undefined : 'show'}
         exit={reduceMotion ? undefined : 'exit'}
         className="fixed inset-0 bg-ink/40 backdrop-blur-xs transition-opacity"
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            e.currentTarget.click();
-          }
-        }}
+        aria-hidden="true"
         onClick={onClose}
       />
       <motion.div

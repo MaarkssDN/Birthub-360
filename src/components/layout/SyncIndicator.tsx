@@ -10,6 +10,8 @@ export interface SyncStateDetail {
   status: NetworkSyncStatus;
   pendingCount: number;
   lastSyncedAt: Date | null;
+  /** Última tentativa de sincronização falhou (estado anterior preservado). */
+  syncError: boolean;
 }
 
 export const SYNC_STATUS_EVENT = 'app:sync-status';
@@ -39,9 +41,10 @@ export function useNetworkSync(): SyncStateDetail & {
   const isOnline = useOnlineStatus();
   const [status, setStatus] = useState<NetworkSyncStatus>(() => (isOnline ? 'online' : 'offline'));
   const [pendingCount, setPendingCount] = useState<number>(0);
-  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(() =>
-    isOnline ? new Date() : null,
-  );
+  // Sem registro até uma sincronização real concluir nesta sessão — nunca
+  // inicializar como "agora", o que afirmaria um sync que não aconteceu.
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const [syncError, setSyncError] = useState(false);
   const isFirstRender = useRef(true);
 
   // Sincroniza com as mudanças do status de conectividade (online / offline)
@@ -53,27 +56,38 @@ export function useNetworkSync(): SyncStateDetail & {
 
     if (!isOnline) {
       setStatus('offline');
-      // Incrementa ou registra alterações pendentes ao operar offline
-      setPendingCount((prev) => (prev === 0 ? 1 : prev));
+      // Pendentes reais da fila local — nunca fabricar uma contagem.
+      try {
+        setPendingCount(offlineSyncService.getStats().pending);
+      } catch {
+        // Sem adapter de storage: mantém a última contagem conhecida.
+      }
     } else {
       // Ao reconectar vindo de offline, entra no estado transitório de sincronização das alterações
       setStatus('syncing');
-      try {
-        void offlineSyncService.sync().finally(() => {
+      offlineSyncService
+        .sync()
+        .then((result) => {
           const stats = offlineSyncService.getStats();
           setStatus(stats.pending > 0 && !stats.isOnline ? 'offline' : 'online');
           setPendingCount(stats.pending);
-          setLastSyncedAt(new Date());
-        });
-      } catch {
-        const timer = window.setTimeout(() => {
+          if (result.failed === 0 && result.remaining === 0) {
+            setLastSyncedAt(new Date());
+            setSyncError(false);
+          } else {
+            // Falha/incompleto: não carimba "sincronizado agora".
+            setSyncError(result.failed > 0);
+          }
+        })
+        .catch(() => {
           setStatus('online');
-          setPendingCount(0);
-          setLastSyncedAt(new Date());
-        }, 1500);
-
-        return () => window.clearTimeout(timer);
-      }
+          setSyncError(true);
+          try {
+            setPendingCount(offlineSyncService.getStats().pending);
+          } catch {
+            // Mantém a última contagem conhecida.
+          }
+        });
     }
   }, [isOnline]);
 
@@ -93,7 +107,12 @@ export function useNetworkSync(): SyncStateDetail & {
         } else if (event.type === 'sync_completed') {
           setStatus(currentStats.pending > 0 && !currentStats.isOnline ? 'offline' : 'online');
           setPendingCount(currentStats.pending);
-          setLastSyncedAt(new Date());
+          if (event.result.failed === 0 && event.result.remaining === 0) {
+            setLastSyncedAt(new Date());
+            setSyncError(false);
+          } else if (event.result.failed > 0) {
+            setSyncError(true);
+          }
         } else if (event.type === 'enqueued') {
           setPendingCount(currentStats.pending);
         } else if (event.type === 'network_change') {
@@ -120,9 +139,8 @@ export function useNetworkSync(): SyncStateDetail & {
         if (typeof customEvent.detail.pendingCount === 'number') {
           setPendingCount(customEvent.detail.pendingCount);
         }
-        if (customEvent.detail.status === 'online') {
-          setLastSyncedAt(new Date());
-        }
+        // Status 'online' via evento não comprova sincronização concluída:
+        // lastSyncedAt só muda com resultado real da fila (acima).
       }
     };
 
@@ -132,24 +150,37 @@ export function useNetworkSync(): SyncStateDetail & {
 
   const triggerManualSync = useCallback(() => {
     if (!isOnline) return;
+    const previousStatus = status;
+    const previousPending = pendingCount;
     setStatus('syncing');
-    try {
-      void offlineSyncService.sync().finally(() => {
+    offlineSyncService
+      .sync()
+      .then((result) => {
         const stats = offlineSyncService.getStats();
+        if (result.failed > 0) {
+          // Erro: mantém o estado anterior (status/pendentes/último sync)
+          // e sinaliza a falha — nada de "online, 0 pendentes, agora".
+          setStatus(previousStatus === 'syncing' ? 'online' : previousStatus);
+          // Pendentes reais pós-tentativa (parte pode ter sincronizado).
+          setPendingCount(stats.pending);
+          setSyncError(true);
+          return;
+        }
         setStatus(stats.pending > 0 && !stats.isOnline ? 'offline' : 'online');
         setPendingCount(stats.pending);
-        setLastSyncedAt(new Date());
+        setSyncError(false);
+        if (result.remaining === 0) {
+          setLastSyncedAt(new Date());
+        }
+      })
+      .catch(() => {
+        setStatus(previousStatus === 'syncing' ? 'online' : previousStatus);
+        setPendingCount(previousPending);
+        setSyncError(true);
       });
-    } catch {
-      window.setTimeout(() => {
-        setStatus('online');
-        setPendingCount(0);
-        setLastSyncedAt(new Date());
-      }, 1200);
-    }
-  }, [isOnline]);
+  }, [isOnline, status, pendingCount]);
 
-  return { status, pendingCount, lastSyncedAt, triggerManualSync };
+  return { status, pendingCount, lastSyncedAt, syncError, triggerManualSync };
 }
 
 /**
@@ -157,9 +188,9 @@ export function useNetworkSync(): SyncStateDetail & {
  * Badge visual conciso para sinalização do modo offline no header ou shell.
  */
 export function OfflineBadge({ className = '' }: { className?: string }) {
-  const { status, pendingCount } = useNetworkSync();
+  const { status, pendingCount, syncError } = useNetworkSync();
 
-  if (status === 'online') return null;
+  if (status === 'online' && !syncError) return null;
 
   return (
     <div
@@ -179,6 +210,11 @@ export function OfflineBadge({ className = '' }: { className?: string }) {
             {pendingCount > 0 ? ` (${pendingCount} pendente${pendingCount > 1 ? 's' : ''})` : ''}
           </span>
         </>
+      ) : status === 'online' && syncError ? (
+        <>
+          <CloudOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Erro ao sincronizar</span>
+        </>
       ) : (
         <>
           <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" aria-hidden="true" />
@@ -195,7 +231,10 @@ export function OfflineBadge({ className = '' }: { className?: string }) {
  * Integrado ao AppTopbar do CRM Birth Hub 360°.
  */
 export function SyncIndicator({ className = '' }: { className?: string }) {
-  const { status, pendingCount, triggerManualSync } = useNetworkSync();
+  const { status, pendingCount, lastSyncedAt, syncError, triggerManualSync } = useNetworkSync();
+  const lastSyncedLabel = lastSyncedAt
+    ? lastSyncedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    : null;
   const [showTooltip, setShowTooltip] = useState(false);
 
   return (
@@ -208,21 +247,34 @@ export function SyncIndicator({ className = '' }: { className?: string }) {
         onFocus={() => setShowTooltip(true)}
         onBlur={() => setShowTooltip(false)}
         aria-label={
-          status === 'online'
-            ? 'Conexão online e dados sincronizados'
-            : status === 'syncing'
-              ? 'Sincronizando alterações locais pendentes'
-              : `Modo offline ativo. ${pendingCount} alteraç${pendingCount === 1 ? 'ão' : 'ões'} salva${pendingCount === 1 ? 's' : 's'} localmente.`
+          status === 'syncing'
+            ? 'Sincronizando alterações locais pendentes'
+            : syncError
+              ? `Erro na última sincronização. ${pendingCount} alteraç${pendingCount === 1 ? 'ão pendente' : 'ões pendentes'}. Última sincronização: ${lastSyncedLabel ?? 'sem registro'}. Toque para tentar novamente.`
+              : status === 'online'
+                ? `Conexão online. Última sincronização: ${lastSyncedLabel ?? 'sem registro nesta sessão'}.`
+                : `Modo offline ativo. ${pendingCount} alteraç${pendingCount === 1 ? 'ão' : 'ões'} salva${pendingCount === 1 ? 's' : 's'} localmente.`
         }
         className={`group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-200 border cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-          status === 'online'
-            ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/15'
+          status === 'online' && syncError
+            ? 'border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-300 hover:bg-rose-500/15'
+            : status === 'online'
+              ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/15'
             : status === 'syncing'
               ? 'border-brand/30 bg-brand/10 text-brand-ink dark:text-brand hover:bg-brand/15'
               : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15 animate-pulse'
         }`}
       >
-        {status === 'online' && (
+        {status === 'online' && syncError && (
+          <>
+            <CloudOff className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+            <span className="font-mono text-[11px] font-semibold">
+              Erro ao sincronizar{pendingCount > 0 ? ` (${pendingCount})` : ''}
+            </span>
+          </>
+        )}
+
+        {status === 'online' && !syncError && (
           <>
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
@@ -270,17 +322,27 @@ export function SyncIndicator({ className = '' }: { className?: string }) {
               )}
               {status === 'offline' && <WifiOff className="w-3.5 h-3.5 text-amber-500" />}
               <span className="font-bold text-ink">
-                {status === 'online' && 'Conectado à nuvem'}
+                {status === 'online' && syncError && 'Erro ao sincronizar'}
+                {status === 'online' && !syncError && 'Conectado à nuvem'}
                 {status === 'syncing' && 'Sincronização em andamento'}
                 {status === 'offline' && 'Modo Offline Ativo'}
               </span>
             </div>
             <p className="text-[11px] text-ink-2 leading-relaxed">
               {status === 'online' &&
-                'Todos os dados e alterações estão sincronizados com o servidor.'}
+                syncError &&
+                'A última tentativa de sincronização falhou; o estado anterior foi mantido. Toque para tentar novamente.'}
+              {status === 'online' &&
+                !syncError &&
+                (lastSyncedLabel
+                  ? 'Conexão ativa com o servidor.'
+                  : 'Conexão ativa. Nenhuma sincronização registrada nesta sessão.')}
               {status === 'syncing' && 'Enviando alterações gravadas localmente para o backend…'}
               {status === 'offline' &&
                 'Suas ações no CRM serão armazenadas localmente no dispositivo e sincronizadas assim que a conexão retornar.'}
+            </p>
+            <p className="mt-1 text-[11px] text-ink-2">
+              Última sincronização: {lastSyncedLabel ?? '— sem registro'}
             </p>
           </motion.div>
         )}
