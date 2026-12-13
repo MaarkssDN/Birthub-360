@@ -32,3 +32,9 @@ export {
   type EnforcePilotOptions,
   type EnforcePilotResult,
 } from './pii-enforce-pilot.js';
+export {
+  runShadowDay,
+  runShadowWeek,
+  type ShadowDayReport,
+  type ShadowWeekReport,
+} from './pii-shadow-daily.js';

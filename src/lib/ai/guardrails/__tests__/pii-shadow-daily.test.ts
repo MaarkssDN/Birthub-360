@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { runShadowDay, runShadowWeek } from '../pii-shadow-daily.js';
+
+describe('shadow diário sintético do piloto', () => {
+  it('um dia satisfaz os critérios aprovados e só devolve taxas', () => {
+    const day = runShadowDay(20261214);
+    console.info('shadow day', JSON.stringify(day));
+    expect(day.documents).toBe(200);
+    expect(day.tier1Recall).toBeGreaterThanOrEqual(0.99);
+    expect(day.evaluationLeakage).toBeLessThanOrEqual(0.01);
+    expect(day.falsePositiveRate).toBeLessThanOrEqual(0.02);
+    expect(day.syntheticCanaryLeakage).toBe(0);
+    expect(day.legacyLossRate).toBe(0);
+    expect(day.satisfactory).toBe(true);
+    expect(JSON.stringify(day)).not.toMatch(/@|CPF|Pix/);
+  });
+
+  it('semana simulada de 7 seeds agrega sem fingir dias corridos', () => {
+    const week = runShadowWeek(20261214, true);
+    console.info(
+      'shadow week',
+      JSON.stringify({
+        satisfactoryDays: week.satisfactoryDays,
+        criteria: week.criteria,
+        divergence: week.days.map((d) => d.divergence),
+      }),
+    );
+    expect(week.days).toHaveLength(7);
+    expect(week.simulatedDays).toBe(true);
+    expect(week.satisfactoryDays).toBe(7);
+    expect(week.criteria).toEqual({ approved: true, failures: [] });
+    // Sem CI verde declarado, o critério não aprova.
+    expect(runShadowWeek(20261214, false).criteria.approved).toBe(false);
+  });
+});
