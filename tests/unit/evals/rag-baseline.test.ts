@@ -391,3 +391,21 @@ describe('rag-baseline fundamentação por tipo', () => {
     expect(cmp.candidateBetter).toBe(false);
   });
 });
+
+describe('rag-baseline abstenção na comparação', () => {
+  it('abstenção piorando veta melhor', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const built = buildBaselineReport(dataset, run);
+    const base = { ...built, abstention: { total: built.abstention.total, correct: built.abstention.total } };
+    const worse = {
+      ...base,
+      metrics: { ...base.metrics, contextPrecision: base.metrics.contextPrecision + 0.1 },
+      abstention: { total: base.abstention.total, correct: 0 },
+    };
+    const cmp = compareReports(base, worse);
+    expect(cmp.regressions).toContain('abstentionRate');
+    expect(cmp.candidateBetter).toBe(false);
+  });
+});

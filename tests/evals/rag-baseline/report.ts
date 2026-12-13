@@ -144,6 +144,15 @@ export function compareReports(
       if (groundingKindDelta > 0) improvements.push(`breakdown.${baseEntry.kind}.groundingMean`);
     }
   }
+  // Abstenção: responder sem fonte é regressão, mesmo com métrica subindo.
+  if (baseline.abstention && candidate.abstention && baseline.abstention.total > 0 && candidate.abstention.total > 0) {
+    const baseRate = baseline.abstention.correct / baseline.abstention.total;
+    const candRate = candidate.abstention.correct / candidate.abstention.total;
+    const abstentionDelta = candRate - baseRate;
+    deltas.abstentionRate = abstentionDelta;
+    if (abstentionDelta < 0) regressions.push('abstentionRate');
+    if (abstentionDelta > 0) improvements.push('abstentionRate');
+  }
   const groundingDelta = candidate.groundingMean - baseline.groundingMean;
   deltas.groundingMean = groundingDelta;
   if (groundingDelta < 0) regressions.push('groundingMean');
