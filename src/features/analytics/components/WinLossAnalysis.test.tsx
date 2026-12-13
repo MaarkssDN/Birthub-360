@@ -1,0 +1,56 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const get = vi.fn();
+const post = vi.fn();
+const dashboard = vi.fn();
+vi.mock('../../../lib/api.js', () => ({
+  api: {
+    get: (...args: unknown[]) => get(...args),
+    post: (...args: unknown[]) => post(...args),
+  },
+}));
+vi.mock('../analytics.api.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../analytics.api.js')>();
+  return { ...original, analyticsApi: { dashboard: (...args: unknown[]) => dashboard(...args) } };
+});
+
+import { WinLossAnalysis } from './WinLossAnalysis.js';
+
+describe('WinLossAnalysis', () => {
+  beforeEach(() => {
+    get.mockReset();
+    post.mockReset();
+    dashboard.mockReset();
+    get.mockResolvedValue({ success: true, data: null });
+  });
+
+  it('mostra contexto numérico real do snapshot sem rodar IA', async () => {
+    dashboard.mockResolvedValue({
+      isEmpty: false,
+      overview: { closedThisMonth: 7, lostThisMonth: 3 },
+      lostReasons: [{ label: 'Preço', count: 2 }],
+    });
+    render(<WinLossAnalysis />);
+    expect(await screen.findByText('Ganhos no mês')).toBeTruthy();
+    expect(screen.getByText('7')).toBeTruthy();
+    expect(screen.getByText('Preço (2)')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('snapshot vazio não inventa números', async () => {
+    dashboard.mockResolvedValue({ isEmpty: true, overview: {}, lostReasons: [] });
+    render(<WinLossAnalysis />);
+    expect(await screen.findByText(/Análise Inteligente/)).toBeTruthy();
+    expect(screen.queryByText('Ganhos no mês')).toBeNull();
+  });
+
+  it('rodar análise chama a API e mostra seções', async () => {
+    dashboard.mockResolvedValue({ isEmpty: true, overview: {}, lostReasons: [] });
+    post.mockResolvedValue({ analysis: '1. Vitórias\nFuncionou bem' });
+    render(<WinLossAnalysis />);
+    fireEvent.click(await screen.findByText(/Gerar Análise Agora/));
+    expect(await screen.findByText('Vitórias')).toBeTruthy();
+    expect(post).toHaveBeenCalledWith('/api/intelligence/win-loss-analysis', {});
+  });
+});
