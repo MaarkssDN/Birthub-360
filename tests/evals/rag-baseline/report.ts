@@ -138,6 +138,10 @@ export function compareReports(
         regressions.push(`breakdown.${baseEntry.kind}.missing`);
         continue;
       }
+      // Menos perguntas do tipo = cobertura encolhida, não ganho.
+      if (candEntry.questions < baseEntry.questions) {
+        regressions.push(`breakdown.${baseEntry.kind}.questions`);
+      }
       const hitDelta = candEntry.hitAt4 - baseEntry.hitAt4;
       deltas[`breakdown.${baseEntry.kind}.hitAt4`] = hitDelta;
       if (hitDelta < 0) regressions.push(`breakdown.${baseEntry.kind}.hitAt4`);

@@ -454,3 +454,20 @@ describe('rag-baseline tipo sumindo', () => {
     expect(cmp.candidateBetter).toBe(false);
   });
 });
+
+describe('rag-baseline cobertura do tipo', () => {
+  it('menos perguntas do tipo veta melhor', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const base = buildBaselineReport(dataset, run);
+    const shrunk = {
+      ...base,
+      metrics: { ...base.metrics, contextPrecision: base.metrics.contextPrecision + 0.1 },
+      breakdown: base.breakdown.map((b, i) => (i === 0 ? { ...b, questions: b.questions - 1 } : b)),
+    };
+    const cmp = compareReports(base, shrunk);
+    expect(cmp.regressions.some((r) => r.endsWith('.questions'))).toBe(true);
+    expect(cmp.candidateBetter).toBe(false);
+  });
+});
