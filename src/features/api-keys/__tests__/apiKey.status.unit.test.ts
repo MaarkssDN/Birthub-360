@@ -128,6 +128,18 @@ describe('GET /api/api-keys/activation-status', () => {
         total: 0,
         byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
       },
+      // k1 legada inerte fora; k2 utilizável com leads:read.
+      scopeSummary: {
+        usableKeys: 1,
+        byScope: {
+          'leads:read': 1,
+          'leads:write': 0,
+          'contacts:read': 0,
+          'deals:read': 0,
+          'deals:write': 0,
+          'reports:read': 0,
+        },
+      },
     });
     expect(res.body.activation.scopes.grantable).not.toContain('webhooks:manage');
     expect(JSON.stringify(res.body)).not.toContain('segredo-nunca-expor');
@@ -194,6 +206,9 @@ describe('GET /api/api-keys/activation-status', () => {
     // Negações também escopadas: consulta com tenantId da org da sessão.
     expect(a.body.activation.deniedSummary.total).toBe(0);
     expect(a.body.activation.writeSummary.total).toBe(0);
+    // Por escopo também isolado: org-a vazia, org-b só legada expirada.
+    expect(a.body.activation.scopeSummary.usableKeys).toBe(0);
+    expect(b.body.activation.scopeSummary.usableKeys).toBe(0);
     expect(auditFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -246,6 +261,17 @@ describe('GET /api/api-keys/activation-status', () => {
     });
     expect(status.effectiveEnabled).toBe(true);
     expect(status.legacySummary).toEqual({ total: 1, legacyInert: 1 });
+    expect(status.scopeSummary).toEqual({
+      usableKeys: 0,
+      byScope: {
+        'leads:read': 0,
+        'leads:write': 0,
+        'contacts:read': 0,
+        'deals:read': 0,
+        'deals:write': 0,
+        'reports:read': 0,
+      },
+    });
   });
 
   it('expiração: janela de 30 dias com limite incluso, revogada fora, expirada separada', async () => {
@@ -331,5 +357,56 @@ describe('GET /api/api-keys/activation-status', () => {
       ],
     });
     expect(status.usageSummary).toEqual({ windowDays: 90, neverUsed: 1, stale: 1 });
+  });
+
+  it('por escopo: só utilizáveis, multi-escopo conta nos dois, reservado fora', async () => {
+    const now = new Date('2026-12-13T00:00:00Z');
+    const day = 24 * 60 * 60 * 1000;
+    const at = (days: number) => new Date(now.getTime() + days * day);
+    const status = await getApiKeyActivationStatus('org-x', {
+      isOrganizationEnabled: async () => false,
+      now: () => now,
+      recentActivity: async () => ({
+        deniedSummary: {
+          windowDays: 7,
+          total: 0,
+          byReason: {
+            revoked: 0,
+            expired: 0,
+            organization_not_enabled: 0,
+            insufficient_scope: 0,
+            invalid: 0,
+            other: 0,
+          },
+        },
+        writeSummary: {
+          windowDays: 7,
+          total: 0,
+          byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
+        },
+      }),
+      listKeys: async () => [
+        { scopes: ['leads:read', 'deals:read'] }, // multi: conta nos dois
+        { scopes: ['leads:read', 'leads:read'] }, // duplicado: conta uma vez
+        { scopes: ['leads:write', 'webhooks:manage', '*'] }, // mista: só o concedível
+        { scopes: ['reports:read'], revokedAt: at(-1) }, // revogada fora
+        { scopes: ['contacts:read'], expiresAt: at(0) }, // expirada (<= agora) fora
+        { scopes: ['deals:write'], expiresAt: at(10) }, // utilizável expirando
+        { scopes: [] }, // legada inerte fora
+        { scopes: ['webhooks:manage'] }, // só reservado: inerte, fora
+      ],
+    });
+    expect(status.scopeSummary).toEqual({
+      usableKeys: 4,
+      byScope: {
+        'leads:read': 2,
+        'leads:write': 1,
+        'contacts:read': 0,
+        'deals:read': 1,
+        'deals:write': 1,
+        'reports:read': 0,
+      },
+    });
+    expect(status.scopeSummary.byScope).not.toHaveProperty('webhooks:manage');
   });
 });

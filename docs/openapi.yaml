@@ -1797,8 +1797,14 @@ paths:
         `API_KEY_WRITE` da organização agrupados por escopo auditado —
         `leads:write`, `deals:write`, `other` para escopo
         desconhecido/ausente; só contagens, sem payload/PII/segredo;
-        negações e escritas vêm de uma consulta só ao log de auditoria).
-        Requer role ADMIN.
+        negações e escritas vêm de uma consulta só ao log de auditoria) e
+        as chaves utilizáveis por escopo (`scopeSummary`: só chaves não
+        revogadas, não expiradas e não legadas inertes da organização;
+        `byScope` conta, por escopo concedível, quantas chaves utilizáveis
+        o possuem — chave com dois escopos conta nos dois, então a soma
+        pode passar de `usableKeys`; o reservado `webhooks:manage` fica
+        fora da contagem, sem conceder nada; só contagens). Requer role
+        ADMIN.
       responses:
         '200':
           description: OK
@@ -1871,6 +1877,19 @@ paths:
                               leads:write: { type: integer }
                               deals:write: { type: integer }
                               other: { type: integer }
+                      scopeSummary:
+                        type: object
+                        properties:
+                          usableKeys: { type: integer }
+                          byScope:
+                            type: object
+                            properties:
+                              leads:read: { type: integer }
+                              leads:write: { type: integer }
+                              contacts:read: { type: integer }
+                              deals:read: { type: integer }
+                              deals:write: { type: integer }
+                              reports:read: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 

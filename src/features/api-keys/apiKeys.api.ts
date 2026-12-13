@@ -47,6 +47,11 @@ export interface ApiKeyWriteSummary {
   byScope: Record<string, number>;
 }
 
+export interface ApiKeyScopeSummary {
+  usableKeys: number;
+  byScope: Record<string, number>;
+}
+
 export interface ApiKeyActivationStatus {
   globalKillSwitchEnabled: boolean;
   organizationFlagEnabled: boolean;
@@ -58,6 +63,7 @@ export interface ApiKeyActivationStatus {
   usageSummary: ApiKeyUsageSummary;
   deniedSummary: ApiKeyDeniedSummary;
   writeSummary: ApiKeyWriteSummary;
+  scopeSummary: ApiKeyScopeSummary;
 }
 
 export interface ApiKeyAuditEvent {

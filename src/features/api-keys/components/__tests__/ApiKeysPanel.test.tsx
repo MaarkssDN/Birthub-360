@@ -45,6 +45,17 @@ const statusOff = {
     total: 0,
     byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
   },
+  scopeSummary: {
+    usableKeys: 0,
+    byScope: {
+      'leads:read': 0,
+      'leads:write': 0,
+      'contacts:read': 0,
+      'deals:read': 0,
+      'deals:write': 0,
+      'reports:read': 0,
+    },
+  },
 };
 
 const legacyKey = {
@@ -220,6 +231,42 @@ describe('ApiKeysPanel', () => {
     render(<ApiKeysPanel />);
     expect(await screen.findByText(/O acesso por chave está desligado/)).toBeTruthy();
     expect(screen.queryByText(/escrita\(s\) via chave/)).toBeNull();
+  });
+
+  it('linha de chaves utilizáveis por escopo; zero declara estado', async () => {
+    apiMock.activationStatus.mockResolvedValue({
+      activation: {
+        ...statusOff,
+        scopes: {
+          grantable: ['leads:read', 'leads:write', 'contacts:read', 'deals:read'],
+          reserved: ['webhooks:manage'],
+        },
+        scopeSummary: {
+          usableKeys: 3,
+          byScope: {
+            'leads:read': 2,
+            'leads:write': 0,
+            'contacts:read': 1,
+            'deals:read': 2,
+            'deals:write': 0,
+            'reports:read': 0,
+          },
+        },
+      },
+    });
+    const { unmount } = render(<ApiKeysPanel />);
+
+    // Só escopos com contagem, na ordem do catálogo.
+    expect(
+      await screen.findByText(
+        /3 chave\(s\) utilizável\(is\) · leads:read 2, contacts:read 1, deals:read 2\./,
+      ),
+    ).toBeTruthy();
+    unmount();
+
+    apiMock.activationStatus.mockResolvedValue({ activation: statusOff });
+    render(<ApiKeysPanel />);
+    expect(await screen.findByText('Nenhuma chave utilizável nesta organização.')).toBeTruthy();
   });
 
   it('atalho do aviso de negações filtra a auditoria, limpa a chave e foca a seção', async () => {

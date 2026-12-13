@@ -409,6 +409,14 @@ export function ApiKeysPanel() {
     .filter(([, count]) => count > 0)
     .map(([scope, count]) => `${count} ${scope === 'other' ? 'outro escopo' : scope}`)
     .join(', ');
+  const scopeSummary = status?.scopeSummary;
+  const usableKeys = scopeSummary?.usableKeys ?? 0;
+  // Só escopos com contagem, na ordem do catálogo concedível do status.
+  const usableByScope = (status?.scopes.grantable ?? [])
+    .map((scope) => [scope, scopeSummary?.byScope[scope] ?? 0] as const)
+    .filter(([, count]) => count > 0)
+    .map(([scope, count]) => `${scope} ${count}`)
+    .join(', ');
   const canCreate = name.trim().length > 0 && selectedScopes.length > 0 && !isCreating;
   const keyListFiltered = keySearch.trim().length > 0 || keyStateFilter !== 'all';
   const visibleKeys = sortKeys(
@@ -559,6 +567,12 @@ export function ApiKeysPanel() {
                 )}
               </div>
             )}
+
+            <p className="text-sm text-ink-2" role="status">
+              {usableKeys > 0
+                ? `${usableKeys} chave(s) utilizável(is)${usableByScope ? ` · ${usableByScope}` : ''}.`
+                : 'Nenhuma chave utilizável nesta organização.'}
+            </p>
 
             {createdRawKey && (
               <div

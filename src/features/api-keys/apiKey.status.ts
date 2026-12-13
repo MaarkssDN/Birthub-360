@@ -16,7 +16,9 @@ import {
   API_KEY_SCOPES,
   RESERVED_API_KEY_SCOPES,
   type ApiKeyLegacySummary,
+  type ApiKeyScope,
   classifyApiKeyScopes,
+  isGrantableApiKeyScope,
   summarizeLegacyApiKeys,
 } from './apiKey.scopes.js';
 import {
@@ -125,6 +127,47 @@ export function summarizeApiKeyUsage(
   return { windowDays: API_KEY_STALE_USAGE_WINDOW_DAYS, neverUsed, stale };
 }
 
+export interface ApiKeyScopeSummary {
+  /** Chaves utilizáveis: não revogadas, não expiradas, não legadas inertes. */
+  usableKeys: number;
+  /**
+   * Por escopo concedível, quantas chaves utilizáveis o possuem — chave com
+   * dois escopos conta nos dois, então a soma pode passar de `usableKeys`.
+   * O reservado `webhooks:manage` fica fora da contagem: não é concedível
+   * e contá-lo sugeriria uma superfície que não existe.
+   */
+  byScope: Record<ApiKeyScope, number>;
+}
+
+/**
+ * Contagens por escopo só da lista recebida (já escopada à org pela
+ * listagem existente). Mesma semântica de utilizável do sem uso recente:
+ * revogada, expirada (expiresAt <= agora) e legada inerte não contam.
+ * Chave mista (válido + inválido/reservado) conta só nos escopos
+ * concedíveis que carrega; duplicado gravado conta uma vez. Só contagens,
+ * sem nome nem segredo.
+ */
+export function summarizeApiKeyScopes(
+  keys: ReadonlyArray<ApiKeyUsageFields>,
+  now: Date = new Date(),
+): ApiKeyScopeSummary {
+  const byScope = Object.fromEntries(API_KEY_SCOPES.map((scope) => [scope, 0])) as Record<
+    ApiKeyScope,
+    number
+  >;
+  let usableKeys = 0;
+  for (const key of keys) {
+    if (key.revokedAt || classifyApiKeyScopes(key.scopes).legacyInert) continue;
+    const expiresAt = validTime(key.expiresAt);
+    if (expiresAt !== null && expiresAt <= now.getTime()) continue;
+    usableKeys += 1;
+    for (const scope of new Set(key.scopes)) {
+      if (isGrantableApiKeyScope(scope)) byScope[scope] += 1;
+    }
+  }
+  return { usableKeys, byScope };
+}
+
 export interface ApiKeyActivationStatus {
   /** Kill switch global do operador (env API_KEY_ACCESS_ENABLED). */
   globalKillSwitchEnabled: boolean;
@@ -150,6 +193,8 @@ export interface ApiKeyActivationStatus {
   deniedSummary: ApiKeyDeniedSummary;
   /** Escritas recentes (7 dias) por escopo, só desta organização. */
   writeSummary: ApiKeyWriteSummary;
+  /** Chaves utilizáveis por escopo concedível, só desta organização. */
+  scopeSummary: ApiKeyScopeSummary;
 }
 
 export interface ApiKeyActivationStatusDeps {
@@ -186,5 +231,6 @@ export async function getApiKeyActivationStatus(
     usageSummary: summarizeApiKeyUsage(keys, now),
     deniedSummary: recentActivity.deniedSummary,
     writeSummary: recentActivity.writeSummary,
+    scopeSummary: summarizeApiKeyScopes(keys, now),
   };
 }
