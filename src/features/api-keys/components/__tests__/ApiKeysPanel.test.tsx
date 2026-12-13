@@ -423,6 +423,90 @@ describe('ApiKeysPanel', () => {
     }
   });
 
+  it('atalhos do ciclo filtram criações/revogações, limpam a chave e declaram já-filtrado', async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      value: scrollIntoView,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      apiMock.activationStatus.mockResolvedValue({
+        activation: {
+          ...statusOff,
+          lifecycleSummary: { windowDays: 7, created: 3, revoked: 1 },
+        },
+      });
+      apiMock.auditEvents.mockResolvedValue({
+        events: [],
+        pagination: { limit: 20, offset: 0, total: 0, hasMore: false },
+      });
+      render(<ApiKeysPanel />);
+      const createdShortcut = await screen.findByRole('button', { name: 'Ver criações' });
+      const revokedShortcut = screen.getByRole('button', { name: 'Ver revogações' });
+
+      fireEvent.change(screen.getByLabelText('Chave'), { target: { value: 'k-legacy' } });
+      await waitFor(() =>
+        expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, { apiKeyId: 'k-legacy' }),
+      );
+
+      let callsBefore = apiMock.auditEvents.mock.calls.length;
+      fireEvent.click(createdShortcut);
+      await waitFor(() =>
+        expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, {
+          action: 'API_KEY_CREATED',
+        }),
+      );
+      expect(apiMock.auditEvents.mock.calls.length).toBe(callsBefore + 1);
+      expect((screen.getByLabelText('Ação') as HTMLSelectElement).value).toBe('API_KEY_CREATED');
+      expect((screen.getByLabelText('Chave') as HTMLSelectElement).value).toBe('');
+      expect(scrollIntoView).toHaveBeenCalled();
+      expect(document.activeElement?.textContent).toBe('Auditoria recente');
+      expect(screen.queryByRole('button', { name: 'Ver criações' })).toBeNull();
+      expect(screen.getByText('Criações já filtradas na auditoria abaixo.')).toBeTruthy();
+
+      callsBefore = apiMock.auditEvents.mock.calls.length;
+      fireEvent.click(revokedShortcut);
+      await waitFor(() =>
+        expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, {
+          action: 'API_KEY_REVOKED',
+        }),
+      );
+      expect(apiMock.auditEvents.mock.calls.length).toBe(callsBefore + 1);
+      expect((screen.getByLabelText('Ação') as HTMLSelectElement).value).toBe('API_KEY_REVOKED');
+      expect(screen.queryByRole('button', { name: 'Ver revogações' })).toBeNull();
+      expect(screen.getByText('Revogações já filtradas na auditoria abaixo.')).toBeTruthy();
+      // Trocar de atalho restaura o botão do outro tipo.
+      expect(screen.getByRole('button', { name: 'Ver criações' })).toBeTruthy();
+    } finally {
+      // @ts-expect-error restaura o jsdom sem scrollIntoView
+      HTMLElement.prototype.scrollIntoView = undefined;
+    }
+  });
+
+  it('atalho do ciclo ausente quando o seu tipo está zerado', async () => {
+    apiMock.activationStatus.mockResolvedValue({
+      activation: {
+        ...statusOff,
+        lifecycleSummary: { windowDays: 7, created: 2, revoked: 0 },
+      },
+    });
+    const { unmount } = render(<ApiKeysPanel />);
+    expect(await screen.findByRole('button', { name: 'Ver criações' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ver revogações' })).toBeNull();
+    unmount();
+
+    apiMock.activationStatus.mockResolvedValue({
+      activation: {
+        ...statusOff,
+        lifecycleSummary: { windowDays: 7, created: 0, revoked: 2 },
+      },
+    });
+    render(<ApiKeysPanel />);
+    expect(await screen.findByRole('button', { name: 'Ver revogações' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ver criações' })).toBeNull();
+  });
+
   it('chave bruta só aparece após criar, uma única vez', async () => {
     apiMock.create.mockResolvedValue({
       key: {

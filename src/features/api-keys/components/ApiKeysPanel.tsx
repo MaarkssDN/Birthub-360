@@ -402,9 +402,11 @@ export function ApiKeysPanel() {
     auditFilters.action === action && !auditFilters.apiKeyId;
   const deniedAuditFilterActive = auditActionFilterActive('API_KEY_ACCESS_DENIED');
   const writeAuditFilterActive = auditActionFilterActive('API_KEY_WRITE');
+  const createdAuditFilterActive = auditActionFilterActive('API_KEY_CREATED');
+  const revokedAuditFilterActive = auditActionFilterActive('API_KEY_REVOKED');
 
   /**
-   * Atalho dos avisos (negações/escritas): filtra a auditoria pela ação
+   * Atalho dos avisos (negações/escritas/ciclo): filtra a auditoria pela ação
    * limpando o filtro de chave (mostra todos os eventos do aviso),
    * reinicia a paginação e leva foco/rolagem à seção. Se o filtro já
    * estiver aplicado, não refaz a requisição.
@@ -614,10 +616,44 @@ export function ApiKeysPanel() {
             )}
 
             {lifecycleCreated + lifecycleRevoked > 0 && (
-              <p className="text-sm text-ink-2" role="status">
-                {lifecycleCreated} chave(s) criada(s) e {lifecycleRevoked} revogada(s) nos últimos{' '}
-                {lifecycle?.windowDays ?? 7} dias.
-              </p>
+              <div className="space-y-2">
+                <p className="text-sm text-ink-2" role="status">
+                  {lifecycleCreated} chave(s) criada(s) e {lifecycleRevoked} revogada(s) nos últimos{' '}
+                  {lifecycle?.windowDays ?? 7} dias.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {lifecycleCreated > 0 &&
+                    (createdAuditFilterActive ? (
+                      <p className="text-xs font-bold text-ink" role="status">
+                        Criações já filtradas na auditoria abaixo.
+                      </p>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => showActionInAudit('API_KEY_CREATED')}
+                      >
+                        Ver criações
+                      </Button>
+                    ))}
+                  {lifecycleRevoked > 0 &&
+                    (revokedAuditFilterActive ? (
+                      <p className="text-xs font-bold text-ink" role="status">
+                        Revogações já filtradas na auditoria abaixo.
+                      </p>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => showActionInAudit('API_KEY_REVOKED')}
+                      >
+                        Ver revogações
+                      </Button>
+                    ))}
+                </div>
+              </div>
             )}
 
             <p className="text-sm text-ink-2" role="status">
