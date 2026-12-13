@@ -369,6 +369,8 @@ export function ApiKeysPanel() {
   const copiedSummaryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const auditSectionRef = useRef<HTMLElement | null>(null);
   const auditHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const keysSectionRef = useRef<HTMLElement | null>(null);
+  const keysHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const keySearchRef = useRef<HTMLInputElement | null>(null);
 
   /**
@@ -621,6 +623,23 @@ export function ApiKeysPanel() {
     // Não rouba o foco se ele já estiver dentro da seção de auditoria.
     if (!auditSectionRef.current?.contains(document.activeElement)) {
       auditHeadingRef.current?.focus({ preventScroll: true });
+    }
+  };
+
+  const revokedListFilterActive = keyStateFilter === 'revoked';
+
+  /**
+   * Atalho da linha de revogadas: aplica Estado=Revogadas na lista
+   * preservando busca, escopo e ordenação vigentes, e leva
+   * foco/rolagem à seção da lista. Se o filtro já estiver aplicado,
+   * o botão some e a linha declara o estado (sem reaplicar nada).
+   */
+  const showRevokedInList = () => {
+    setKeyStateFilter('revoked');
+    keysSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    // Não rouba o foco se ele já estiver dentro da seção da lista.
+    if (!keysSectionRef.current?.contains(document.activeElement)) {
+      keysHeadingRef.current?.focus({ preventScroll: true });
     }
   };
 
@@ -948,10 +967,21 @@ export function ApiKeysPanel() {
                 : `Nenhuma chave utilizável nesta organização (${totalKeys} chave(s) no total).`}
             </p>
             {revokedKeys > 0 && (
-              <p className="text-sm text-ink-2" role="status">
-                {revokedKeys} chave(s) revogada(s) de {totalKeys} chave(s) nesta organização — não
-                concedem acesso.
-              </p>
+              <div className="space-y-2">
+                <p className="text-sm text-ink-2" role="status">
+                  {revokedKeys} chave(s) revogada(s) de {totalKeys} chave(s) nesta organização — não
+                  concedem acesso.
+                </p>
+                {revokedListFilterActive ? (
+                  <p className="text-xs font-bold text-ink" role="status">
+                    Revogadas já filtradas na lista abaixo.
+                  </p>
+                ) : (
+                  <Button type="button" variant="secondary" size="sm" onClick={showRevokedInList}>
+                    Ver revogadas
+                  </Button>
+                )}
+              </div>
             )}
             {oldestUsableLabel && (
               <p className="text-sm text-ink-2" role="status">
@@ -1047,8 +1077,10 @@ export function ApiKeysPanel() {
               </Button>
             </section>
 
-            <section aria-label="Chaves existentes" className="space-y-3">
-              <h3 className="text-sm font-bold text-ink">Chaves existentes</h3>
+            <section ref={keysSectionRef} aria-label="Chaves existentes" className="space-y-3">
+              <h3 ref={keysHeadingRef} tabIndex={-1} className="text-sm font-bold text-ink">
+                Chaves existentes
+              </h3>
               {keys.length === 0 && (
                 <p className="text-sm text-ink-2 p-4 text-center">
                   Nenhuma chave de API criada ainda.

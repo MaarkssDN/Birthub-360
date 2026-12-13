@@ -325,6 +325,75 @@ describe('ApiKeysPanel', () => {
     render(<ApiKeysPanel />);
     expect(await screen.findByText(/O acesso por chave está desligado/)).toBeTruthy();
     expect(screen.queryByText(/chave\(s\) revogada\(s\) de/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ver revogadas' })).toBeNull();
+  });
+
+  it('atalho Ver revogadas filtra a lista preservando busca/escopo/ordenação', async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      value: scrollIntoView,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      const usable = {
+        ...legacyKey,
+        scopes: ['leads:read'],
+        legacyInert: false,
+        legacyReason: null,
+      };
+      apiMock.activationStatus.mockResolvedValue({
+        activation: { ...statusOff, legacySummary: { total: 3, legacyInert: 0, revoked: 2 } },
+      });
+      apiMock.list.mockResolvedValue({
+        keys: [
+          {
+            ...usable,
+            id: 'k-rev',
+            name: 'parceiro revogada',
+            revokedAt: '2026-12-10T00:00:00.000Z',
+          },
+          { ...usable, id: 'k-ativa', name: 'parceiro ativa' },
+          {
+            ...usable,
+            id: 'k-outra',
+            name: 'outra revogada',
+            scopes: ['contacts:read'],
+            revokedAt: '2026-12-11T00:00:00.000Z',
+          },
+        ],
+        legacySummary: { total: 3, legacyInert: 0, revoked: 2 },
+      });
+      render(<ApiKeysPanel />);
+
+      const shortcut = await screen.findByRole('button', { name: 'Ver revogadas' });
+      fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'parceiro' } });
+      fireEvent.change(screen.getByLabelText('Escopo'), { target: { value: 'leads:read' } });
+      fireEvent.change(screen.getByLabelText('Ordenar por'), { target: { value: 'name' } });
+      fireEvent.click(shortcut);
+
+      // Só o Estado muda: busca, escopo e ordenação vigentes são preservados.
+      expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('revoked');
+      expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('parceiro');
+      expect((screen.getByLabelText('Escopo') as HTMLSelectElement).value).toBe('leads:read');
+      expect((screen.getByLabelText('Ordenar por') as HTMLSelectElement).value).toBe('name');
+      expect(screen.getByText('1 de 3 chaves')).toBeTruthy();
+      expect(screen.queryByText('outra revogada')).toBeNull();
+      expect(scrollIntoView).toHaveBeenCalled();
+      expect(document.activeElement?.textContent).toBe('Chaves existentes');
+
+      // Já filtrado: botão some e a linha declara o estado.
+      expect(screen.queryByRole('button', { name: 'Ver revogadas' })).toBeNull();
+      expect(screen.getByText('Revogadas já filtradas na lista abaixo.')).toBeTruthy();
+
+      // Trocar o Estado restaura o botão.
+      fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'all' } });
+      expect(screen.getByRole('button', { name: 'Ver revogadas' })).toBeTruthy();
+      expect(screen.queryByText('Revogadas já filtradas na lista abaixo.')).toBeNull();
+    } finally {
+      // @ts-expect-error restaura o jsdom sem scrollIntoView
+      HTMLElement.prototype.scrollIntoView = undefined;
+    }
   });
 
   it('chave utilizável mais antiga: idade do generatedAt, só data sem carimbo, some ausente', async () => {
