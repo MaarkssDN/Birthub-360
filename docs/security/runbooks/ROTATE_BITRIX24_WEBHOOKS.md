@@ -32,15 +32,18 @@ Dois webhooks distintos estiveram versionados em texto claro (`connections.ts`,
 `extrator_bitrix (1).html`), remediados no working tree pelo commit `40a99c31`, mas recuperáveis no
 histórico do git:
 
-**Atualização — Portal Comercial (`public/tools/portal-comercial/`):** a ferramenta de referência
-standalone que sucedeu `extrator-bitrix.html` oferece um botão opt-in "Salvar webhook neste
-navegador" (`js/bitrix-api.js`, `CHAVE_WEBHOOK_LOCAL`), que grava o webhook ofuscado (XOR
-reversível, não criptografia real) no `localStorage` do navegador de quem usar o botão. Isso é uma
-credencial persistida **fora** de qualquer inventário centralizado (não é `BitrixConnection` nem
-env var) — nenhum comando de servidor a alcança. Sempre que rotacionar um webhook, avise quem usa
-essa ferramenta para clicar em "Esquecer webhook" (ou usar o DevTools para limpar
-`atlas-extrator-bitrix-webhook` do `localStorage`) e colar a URL nova; não há como forçar essa
-limpeza remotamente.
+**Atualização 2026-12-13 — Portal Comercial removido (S6 Safira 98, decisão de Marcelo):** a
+ferramenta standalone `public/tools/portal-comercial/` (sucessora do `extrator-bitrix.html`), que
+oferecia o botão opt-in "Salvar webhook neste navegador" gravando o webhook ofuscado por XOR
+reversível em `localStorage` (`atlas-extrator-bitrix-webhook`), foi aposentada em 09/2026 e o
+código não existe mais no repositório — verificado em 2026-12-13 (`public/tools/` contém só
+social-selling; guarda de regressão em
+`src/features/integrations/bitrix/service/__tests__/webhookSecretStorage.guard.test.ts`). Segredo
+de webhook não fica em `localStorage`. Resta só o resíduo nos navegadores de quem usou o botão:
+nenhum comando de servidor o alcança, então ao rotacionar avise os operadores para limpar a chave
+`atlas-extrator-bitrix-webhook` do `localStorage` (DevTools → Application → Local Storage) —
+**sem colar URL nova em ferramenta nenhuma**; a credencial válida vive só em `BitrixConnection`
+(cifrada) ou no env allowlisted.
 
 | Portal      | Env var                                                                         | URL exposta (padrão) |
 | ----------- | -------------------------------------------------------------------------------- | --------------------- |
@@ -152,12 +155,14 @@ Só recupere a URL antiga do histórico do git dentro de uma sessão privada, ex
 este teste — nunca cole em ticket/chat/log. Ver `DECIDE_GIT_HISTORY_REWRITE.md` para a decisão
 sobre remover essas URLs do histórico definitivamente.
 
-## Passo 6 — Avisar usuários do Portal Comercial (ferramenta standalone)
+## Passo 6 — Limpar resíduo do Portal Comercial nos navegadores
 
-Se algum operador comercial usa `public/tools/portal-comercial/` com o webhook salvo no navegador
-(botão "Salvar webhook"), avise-o para clicar em "Esquecer webhook" e colar a URL nova — ver nota
-no topo deste runbook. Isso não aparece em nenhum inventário de banco/env, então depende de aviso
-manual.
+A ferramenta foi aposentada e o "Salvar webhook" removido (S6, ver nota no topo). Se algum
+operador comercial usou o botão no passado, avise-o para limpar a chave
+`atlas-extrator-bitrix-webhook` do `localStorage` do navegador (DevTools → Application → Local
+Storage) e **não** salvar a URL nova em ferramenta alguma. Isso não aparece em nenhum inventário
+de banco/env, então depende de aviso manual; a rotação em si (Passos 2–5) é o que invalida o
+valor residual.
 
 ## Passo 7 — Registrar a rotação
 
