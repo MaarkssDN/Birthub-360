@@ -59,6 +59,27 @@ import { prisma } from '../../../lib/prisma.js';
  * mesclar) e `POST /api/leads/dedup/merge` (executa), ambos em
  * `src/features/crm/routes/leadDedup.routes.ts` — ver UI em `LeadDedupPanel.tsx`.
  */
+/**
+ * Agrupa as linhas de UMA query em lote pelos contactIds duplicados,
+ * preservando a ordem dos grupos do `groupBy` e, dentro de cada grupo, a
+ * ordem recebida (`amount desc` — sobrevivente primeiro). Cora 16 (P1-2):
+ * a descoberta era 1 `findMany` POR GRUPO (G grupos = G queries + groupBy);
+ * agora é groupBy + 1 findMany com `contactId IN (...)` e select enxuto.
+ * Os ~22 `updateMany` sequenciais por grupo no merge NÃO mudam: sequencial
+ * é intencional (transação RLS por chamada, idempotência em falha parcial —
+ * ver doc da classe).
+ */
+function groupLeadsByContactId<T extends { contactId: string | null }>(
+  rows: T[],
+  contactIds: string[],
+): Map<string, T[]> {
+  const groups = new Map<string, T[]>(contactIds.map((id) => [id, []]));
+  for (const row of rows) {
+    if (row.contactId) groups.get(row.contactId)?.push(row);
+  }
+  return groups;
+}
+
 export class LeadDeduplicationService {
   /**
    * Busca leads duplicados com o mesmo contato dentro de uma organização e os mescla,
@@ -83,19 +104,29 @@ export class LeadDeduplicationService {
           },
         });
 
-        if (duplicates.length === 0) {
+        const contactIds = duplicates
+          .map((dup) => dup.contactId)
+          .filter((id): id is string => id != null);
+        if (contactIds.length === 0) {
           return { merged: 0 };
         }
+
+        // Uma query em lote para TODOS os grupos (antes: 1 findMany de linhas
+        // inteiras por grupo). Só id/contactId são usados daqui em diante;
+        // amount só ordena (sobrevivente = maior valor comercial).
+        const duplicateRows = await prisma.lead.findMany({
+          where: { organizationId, contactId: { in: contactIds } },
+          select: { id: true, contactId: true },
+          orderBy: { amount: 'desc' },
+        });
+        const leadsByContact = groupLeadsByContactId(duplicateRows, contactIds);
 
         let mergedCount = 0;
 
         for (const dup of duplicates) {
           if (!dup.contactId) continue;
 
-          const leads = await prisma.lead.findMany({
-            where: { organizationId, contactId: dup.contactId },
-            orderBy: { amount: 'desc' }, // Mantém o lead com maior valor comercial
-          });
+          const leads = leadsByContact.get(dup.contactId) ?? [];
 
           if (leads.length > 1) {
             const [survivor, ...duplicateLeads] = leads;
@@ -246,21 +277,34 @@ export class LeadDeduplicationService {
         having: { contactId: { _count: { gt: 1 } } },
       });
 
+      const contactIds = duplicates
+        .map((dup) => dup.contactId)
+        .filter((id): id is string => id != null);
+      // Uma query em lote para TODOS os grupos (antes: 1 findMany por grupo).
+      const duplicateRows =
+        contactIds.length === 0
+          ? []
+          : await prisma.lead.findMany({
+              where: { organizationId, contactId: { in: contactIds } },
+              orderBy: { amount: 'desc' },
+              select: {
+                id: true,
+                contactId: true,
+                title: true,
+                amount: true,
+                currency: true,
+                status: true,
+                createdAt: true,
+              },
+            });
+      const leadsByContact = groupLeadsByContactId(duplicateRows, contactIds);
+
       const groups = [];
       for (const dup of duplicates) {
         if (!dup.contactId) continue;
-        const leads = await prisma.lead.findMany({
-          where: { organizationId, contactId: dup.contactId },
-          orderBy: { amount: 'desc' },
-          select: {
-            id: true,
-            title: true,
-            amount: true,
-            currency: true,
-            status: true,
-            createdAt: true,
-          },
-        });
+        const leads = (leadsByContact.get(dup.contactId) ?? []).map(
+          ({ contactId: _contactId, ...lead }) => lead,
+        );
         if (leads.length <= 1) continue;
         const [survivor, ...duplicateLeads] = leads;
         groups.push({
