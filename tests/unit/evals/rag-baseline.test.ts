@@ -515,3 +515,14 @@ describe('rag-baseline resumo da comparação', () => {
     expect(md).toContain('hitAt4');
   });
 });
+
+describe('rag-baseline ressalva obrigatória', () => {
+  it('relatório sem caveat é inválido', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const report = buildBaselineReport(dataset, run);
+    expect(validateBaselineReport({ ...report, caveat: '  ' }).valid).toBe(false);
+    expect(validateBaselineReport(report).valid).toBe(true);
+  });
+});
