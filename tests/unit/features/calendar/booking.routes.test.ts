@@ -31,6 +31,10 @@ const companyUpsert = vi.fn();
 const contactCreate = vi.fn();
 const leadCreate = vi.fn();
 const activityFindFirst = vi.fn();
+const activityFindMany = vi.fn();
+const contactFindFirst = vi.fn();
+const leadFindFirst = vi.fn();
+const executeRawMock = vi.fn().mockResolvedValue(1);
 const activityCreate = vi.fn();
 const activityUpdate = vi.fn();
 const sendEmailMock = vi.fn().mockResolvedValue({ messageId: null });
@@ -44,10 +48,11 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
     user: { findUnique: (...a: unknown[]) => userFindUnique(...a) },
     organization: { findUnique: (...a: unknown[]) => organizationFindUnique(...a) },
     company: { upsert: (...a: unknown[]) => companyUpsert(...a) },
-    contact: { create: (...a: unknown[]) => contactCreate(...a) },
-    lead: { create: (...a: unknown[]) => leadCreate(...a) },
+    contact: { create: (...a: unknown[]) => contactCreate(...a), findFirst: (...a: unknown[]) => contactFindFirst(...a) },
+    lead: { create: (...a: unknown[]) => leadCreate(...a), findFirst: (...a: unknown[]) => leadFindFirst(...a) },
     activity: {
       findFirst: (...a: unknown[]) => activityFindFirst(...a),
+      findMany: (...a: unknown[]) => activityFindMany(...a),
       create: (...a: unknown[]) => activityCreate(...a),
       update: (...a: unknown[]) => activityUpdate(...a),
     },
@@ -57,6 +62,23 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
     },
     cadenceCalendarEvent: { create: (...a: unknown[]) => cadenceCalendarEventCreate(...a) },
   },
+  runInTransaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+    fn({
+        $executeRaw: (...a: unknown[]) => executeRawMock(...a),
+        activity: {
+          findMany: (...a: unknown[]) => activityFindMany(...a),
+          create: (...a: unknown[]) => activityCreate(...a),
+        },
+        company: { upsert: (...a: unknown[]) => companyUpsert(...a) },
+        contact: {
+          create: (...a: unknown[]) => contactCreate(...a),
+          findFirst: (...a: unknown[]) => contactFindFirst(...a),
+        },
+        lead: {
+          create: (...a: unknown[]) => leadCreate(...a),
+          findFirst: (...a: unknown[]) => leadFindFirst(...a),
+        },
+    }),
 }));
 
 vi.mock('../../../../src/config/env.js', () => ({
@@ -101,13 +123,23 @@ beforeEach(() => {
   contactCreate.mockResolvedValue({ id: 'contact-1' });
   leadCreate.mockResolvedValue({ id: 'lead-1' });
   activityFindFirst.mockResolvedValue(null);
-  activityCreate.mockResolvedValue({ id: 'activity-1' });
+  activityFindMany.mockResolvedValue([]);
+  contactFindFirst.mockResolvedValue(null);
+  leadFindFirst.mockResolvedValue(null);
+  activityCreate.mockResolvedValue({ id: 'activity-1', observations: 'obs' });
   // Sem conflito de horário por padrão — os testes de conflito específicos sobrescrevem isto.
   activityFindFirst.mockResolvedValue(null);
   cadenceRunFindFirst.mockResolvedValue(null);
   cadenceRunUpdate.mockResolvedValue({});
   cadenceCalendarEventCreate.mockResolvedValue({});
 });
+
+// Data válida da Fatia 1: dia útil daqui a ~7 dias (antecedência 2h–60d).
+function nextBookingDate(): string {
+  const date = new Date(Date.now() + 7 * 24 * 60 * 60_000);
+  while ([0, 6].includes(date.getUTCDay())) date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
 
 describe('GET /public-book/:slug', () => {
   it('404 quando o link não existe — nunca lança', async () => {
@@ -154,7 +186,7 @@ describe('POST /public-book/:slug — agendamento real', () => {
     name: 'Cliente Teste',
     email: 'cliente@empresa.com',
     phone: '11999998888',
-    date: '2026-09-01',
+    date: nextBookingDate(),
     time: '10:00',
   };
 
@@ -215,7 +247,8 @@ describe('POST /public-book/:slug — agendamento real', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.data.meetUrl).toBeNull();
-    expect(sendEmailMock).not.toHaveBeenCalled();
+    // R6: confirmação desacoplada do Google — e-mail/ICS sai mesmo sem Meet.
+    expect(sendEmailMock).toHaveBeenCalledTimes(1);
     expect(activityUpdate).not.toHaveBeenCalled();
   });
 });
@@ -225,7 +258,7 @@ describe('POST /public-book/:slug — Meet + confirmação por e-mail (Meeting H
     name: 'Cliente Teste',
     email: 'cliente@empresa.com',
     phone: '11999998888',
-    date: '2026-09-01',
+    date: nextBookingDate(),
     time: '10:00',
   };
   const createCalendarEventMock = vi.fn();
@@ -268,14 +301,16 @@ describe('POST /public-book/:slug — Meet + confirmação por e-mail (Meeting H
     });
   });
 
-  it('Google Calendar falha: agendamento continua 201, e-mail não é enviado (sem Meet para oferecer)', async () => {
+  it('Google Calendar falha: agendamento continua 201 e confirmação por e-mail/ICS sai mesmo assim (R6)', async () => {
     createCalendarEventMock.mockRejectedValue(new Error('Google indisponível'));
 
     const res = await request(app).post('/public-book/joao-vendas').send(validBody);
 
     expect(res.status).toBe(201);
     expect(res.body.data.meetUrl).toBeNull();
-    expect(sendEmailMock).not.toHaveBeenCalled();
+    expect(sendEmailMock).toHaveBeenCalledWith(
+      expect.objectContaining({ icalEvent: expect.objectContaining({ method: 'REQUEST' }) }),
+    );
   });
 
   it('SMTP não configurado: evento é criado, mas o envio de e-mail é pulado sem erro', async () => {
@@ -326,5 +361,51 @@ describe('POST /public-book/:slug — Meet + confirmação por e-mail (Meeting H
       expect(res.status).toBe(201);
       expect(cadenceCalendarEventCreate.mock.calls[0][0].data.googleEventId).toBe('evt-real-3');
     });
+  });
+});
+
+describe('POST /public-book/:slug — Fatia 1 (deliberação 2026-12-13)', () => {
+  const body = {
+    name: 'Cliente Teste',
+    email: 'cliente@empresa.com',
+    phone: '11999998888',
+    date: nextBookingDate(),
+    time: '10:00',
+  };
+
+  it('dedup: contato e lead existentes são reaproveitados, sem Deal automático', async () => {
+    contactFindFirst.mockResolvedValue({ id: 'contact-existente' });
+    leadFindFirst.mockResolvedValue({ id: 'lead-existente' });
+
+    const res = await request(app).post('/public-book/joao-vendas').send(body);
+
+    expect(res.status).toBe(201);
+    expect(contactCreate).not.toHaveBeenCalled();
+    expect(leadCreate).not.toHaveBeenCalled();
+    expect(res.body.data.leadId).toBe('lead-existente');
+    expect(activityCreate).toHaveBeenCalledTimes(1);
+    expect(res.body.data.reminderPlan).toHaveLength(2);
+    expect(res.body.data.timeZone).toBe('America/Sao_Paulo');
+  });
+
+  it('fim de semana é recusado com 400 e nada é criado', async () => {
+    const saturday = new Date(Date.now() + 7 * 24 * 60 * 60_000);
+    while (saturday.getUTCDay() !== 6) saturday.setUTCDate(saturday.getUTCDate() + 1);
+
+    const res = await request(app)
+      .post('/public-book/joao-vendas')
+      .send({ ...body, date: saturday.toISOString().slice(0, 10) });
+
+    expect(res.status).toBe(400);
+    expect(activityCreate).not.toHaveBeenCalled();
+    expect(leadCreate).not.toHaveBeenCalled();
+  });
+
+  it('advisory lock por host+dia é tomado dentro da transação (R4)', async () => {
+    const res = await request(app).post('/public-book/joao-vendas').send(body);
+
+    expect(res.status).toBe(201);
+    expect(executeRawMock).toHaveBeenCalledTimes(1);
+    expect(String(executeRawMock.mock.calls[0][0])).toContain('pg_advisory_xact_lock');
   });
 });

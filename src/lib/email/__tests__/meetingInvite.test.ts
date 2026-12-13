@@ -62,6 +62,66 @@ describe('buildMeetingInviteEmail', () => {
     expect(invite.icalEvent.content).toContain('LOCATION:Google Meet');
   });
 
+  it('reminderOffsetsHours emite VALARM 24h e 1h no ICS (Google/Outlook)', () => {
+    const invite = buildMeetingInviteEmail({ ...baseInput, reminderOffsetsHours: [24, 1] });
+
+    expect(invite.icalEvent.content).toContain('BEGIN:VALARM');
+    expect(invite.icalEvent.content).toContain('TRIGGER:-PT24H');
+    expect(invite.icalEvent.content).toContain('TRIGGER:-PT1H');
+    expect(invite.icalEvent.content.match(/BEGIN:VALARM/g)).toHaveLength(2);
+    // VALARM dentro do VEVENT, antes do fechamento
+    expect(invite.icalEvent.content.indexOf('BEGIN:VALARM')).toBeLessThan(
+      invite.icalEvent.content.indexOf('END:VEVENT'),
+    );
+  });
+
+  it('sem reminderOffsetsHours não emite VALARM (comportamento anterior)', () => {
+    const invite = buildMeetingInviteEmail(baseInput);
+
+    expect(invite.icalEvent.content).not.toContain('VALARM');
+  });
+
+  it('descarta offsets inválidos/duplicados e ordena do maior para o menor', () => {
+    const invite = buildMeetingInviteEmail({
+      ...baseInput,
+      reminderOffsetsHours: [1, 24, 24, 0, -2, Number.NaN],
+    });
+
+    expect(invite.icalEvent.content.match(/BEGIN:VALARM/g)).toHaveLength(2);
+    expect(invite.icalEvent.content.indexOf('TRIGGER:-PT24H')).toBeLessThan(
+      invite.icalEvent.content.indexOf('TRIGGER:-PT1H'),
+    );
+  });
+
+  it('reschedule mantém UID e emite SEQUENCE incrementado', () => {
+    const invite = buildMeetingInviteEmail({
+      ...baseInput,
+      kind: 'reschedule',
+      sequence: 2,
+      reminderOffsetsHours: [24, 1],
+    });
+
+    expect(invite.icalEvent.method).toBe('REQUEST');
+    expect(invite.icalEvent.content).toContain('UID:evt-1@google.com');
+    expect(invite.icalEvent.content).toContain('SEQUENCE:2');
+    expect(invite.icalEvent.content).toContain('TRIGGER:-PT24H');
+  });
+
+  it('cancel emite METHOD:CANCEL, STATUS:CANCELLED e nenhum VALARM', () => {
+    const invite = buildMeetingInviteEmail({
+      ...baseInput,
+      kind: 'cancel',
+      sequence: 3,
+      reminderOffsetsHours: [24, 1],
+    });
+
+    expect(invite.icalEvent.method).toBe('CANCEL');
+    expect(invite.icalEvent.content).toContain('METHOD:CANCEL');
+    expect(invite.icalEvent.content).toContain('STATUS:CANCELLED');
+    expect(invite.icalEvent.content).toContain('SEQUENCE:3');
+    expect(invite.icalEvent.content).not.toContain('VALARM');
+  });
+
   it('assunto sempre no formato "Convite: <título>"', () => {
     const invite = buildMeetingInviteEmail(baseInput);
 
