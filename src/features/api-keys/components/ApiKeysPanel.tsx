@@ -38,16 +38,72 @@ function formatDate(value: string | null): string {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const EXPIRY_WINDOW_MS = 30 * DAY_MS;
 
-/** Badge de expiração da chave (janela de 30 dias, mesma do status). */
-function expiryBadge(key: ApiKeyListItem, now: Date = new Date()): string | null {
+/**
+ * Classificação de expiração compartilhada entre badge e filtro de estado
+ * (janela de 30 dias, mesma do expirationSummary do status). Revogada não
+ * entra: o estado dela é "revogada", não expirada/expirando.
+ */
+function expiryState(key: ApiKeyListItem, now: Date = new Date()): 'expired' | 'expiring' | null {
   if (key.revokedAt || !key.expiresAt) return null;
   const remainingMs = new Date(key.expiresAt).getTime() - now.getTime();
   if (Number.isNaN(remainingMs)) return null;
-  if (remainingMs <= 0) return 'Expirada';
-  if (remainingMs > 30 * DAY_MS) return null;
-  const days = Math.ceil(remainingMs / DAY_MS);
+  if (remainingMs <= 0) return 'expired';
+  return remainingMs <= EXPIRY_WINDOW_MS ? 'expiring' : null;
+}
+
+/** Badge de expiração da chave. */
+function expiryBadge(key: ApiKeyListItem, now: Date = new Date()): string | null {
+  const state = expiryState(key, now);
+  if (state === 'expired') return 'Expirada';
+  if (state !== 'expiring' || !key.expiresAt) return null;
+  const days = Math.ceil((new Date(key.expiresAt).getTime() - now.getTime()) / DAY_MS);
   return days === 1 ? 'Expira em 1 dia' : `Expira em ${days} dias`;
+}
+
+type KeyStateFilter = 'all' | 'active' | 'revoked' | 'expired' | 'legacy' | 'expiring';
+
+const KEY_STATE_OPTIONS: { value: KeyStateFilter; label: string }[] = [
+  { value: 'all', label: 'Todas' },
+  { value: 'active', label: 'Ativas' },
+  { value: 'revoked', label: 'Revogadas' },
+  { value: 'expired', label: 'Expiradas' },
+  { value: 'legacy', label: 'Legadas inertes' },
+  { value: 'expiring', label: 'Expirando em 30 dias' },
+];
+
+function matchesKeyState(key: ApiKeyListItem, state: KeyStateFilter, now: Date): boolean {
+  switch (state) {
+    case 'all':
+      return true;
+    // Ativa = utilizável: não revogada, não expirada e com escopo válido.
+    case 'active':
+      return !key.revokedAt && !key.legacyInert && expiryState(key, now) !== 'expired';
+    case 'revoked':
+      return Boolean(key.revokedAt);
+    case 'expired':
+      return expiryState(key, now) === 'expired';
+    case 'legacy':
+      return key.legacyInert;
+    case 'expiring':
+      return expiryState(key, now) === 'expiring';
+  }
+}
+
+/** Busca local sem acento/caixa sobre nome e escopos da lista já carregada. */
+function normalizeSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function matchesKeySearch(key: ApiKeyListItem, search: string): boolean {
+  const term = normalizeSearch(search);
+  if (!term) return true;
+  return normalizeSearch(`${key.name} ${key.scopes.join(' ')}`).includes(term);
 }
 
 function LockState({ label, enabled }: { label: string; enabled: boolean }) {
@@ -84,6 +140,9 @@ export function ApiKeysPanel() {
   const [auditError, setAuditError] = useState<string | null>(null);
   const [isLoadingAudit, setIsLoadingAudit] = useState(false);
   const [auditFilters, setAuditFilters] = useState<ApiKeyAuditFilters>({});
+  // Busca/filtro só em memória sobre a lista carregada; nada persiste.
+  const [keySearch, setKeySearch] = useState('');
+  const [keyStateFilter, setKeyStateFilter] = useState<KeyStateFilter>('all');
 
   // Auditoria carrega à parte: falha nela não derruba a gestão de chaves.
   const loadAudit = useCallback(async (offset: number, filters: ApiKeyAuditFilters = {}) => {
@@ -187,6 +246,10 @@ export function ApiKeysPanel() {
   const expiringSoon = expiration?.expiringSoon ?? 0;
   const expired = expiration?.expired ?? 0;
   const canCreate = name.trim().length > 0 && selectedScopes.length > 0 && !isCreating;
+  const keyListFiltered = keySearch.trim().length > 0 || keyStateFilter !== 'all';
+  const visibleKeys = keys.filter(
+    (key) => matchesKeySearch(key, keySearch) && matchesKeyState(key, keyStateFilter, new Date()),
+  );
 
   return (
     <Card>
@@ -353,7 +416,59 @@ export function ApiKeysPanel() {
                   Nenhuma chave de API criada ainda.
                 </p>
               )}
-              {keys.map((key) => (
+              {keys.length > 0 && (
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="space-y-1">
+                    <label htmlFor="api-key-search" className="text-xs font-bold text-ink">
+                      Buscar chave
+                    </label>
+                    <Input
+                      id="api-key-search"
+                      value={keySearch}
+                      onChange={(event) => setKeySearch(event.target.value)}
+                      placeholder="Nome ou escopo"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="api-key-state-filter" className="text-xs font-bold text-ink">
+                      Estado
+                    </label>
+                    <select
+                      id="api-key-state-filter"
+                      value={keyStateFilter}
+                      onChange={(event) => setKeyStateFilter(event.target.value as KeyStateFilter)}
+                      className="block bg-surface-2 border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                    >
+                      {KEY_STATE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {keyListFiltered && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        setKeySearch('');
+                        setKeyStateFilter('all');
+                      }}
+                    >
+                      Limpar busca
+                    </Button>
+                  )}
+                  <p className="text-xs text-ink-2" role="status">
+                    {visibleKeys.length} de {keys.length} chaves
+                  </p>
+                </div>
+              )}
+              {keys.length > 0 && visibleKeys.length === 0 && (
+                <p className="text-sm text-ink-2 p-4 text-center">
+                  Nenhuma chave para esta busca/filtro.
+                </p>
+              )}
+              {visibleKeys.map((key) => (
                 <div
                   key={key.id}
                   className="flex items-start justify-between gap-4 p-4 rounded-card border border-line bg-surface-2"

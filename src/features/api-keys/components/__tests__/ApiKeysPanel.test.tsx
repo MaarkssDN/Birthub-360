@@ -200,6 +200,81 @@ describe('ApiKeysPanel', () => {
     expect(apiMock.auditEvents).toHaveBeenLastCalledWith(1, 20, {});
   });
 
+  it('busca sem acento por nome/escopo e filtro de estado na lista de chaves', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const base = { ...legacyKey, legacyInert: false, legacyReason: null };
+    apiMock.list.mockResolvedValue({
+      keys: [
+        { ...base, id: 'k-active', name: 'Integração Parceiro', scopes: ['deals:write'] },
+        {
+          ...base,
+          id: 'k-revoked',
+          name: 'revogada um',
+          scopes: ['leads:read'],
+          revokedAt: '2026-12-10T00:00:00.000Z',
+        },
+        {
+          ...base,
+          id: 'k-expired',
+          name: 'expirada um',
+          scopes: ['leads:read'],
+          expiresAt: new Date(Date.now() - day).toISOString(),
+        },
+        { ...legacyKey, id: 'k-legacy2', name: 'legada um' },
+        {
+          ...base,
+          id: 'k-soon',
+          name: 'vencendo um',
+          scopes: ['contacts:read'],
+          expiresAt: new Date(Date.now() + 5 * day).toISOString(),
+        },
+      ],
+      legacySummary: { total: 5, legacyInert: 1 },
+    });
+    render(<ApiKeysPanel />);
+    expect(await screen.findByText('Integração Parceiro')).toBeTruthy();
+    expect(screen.getByText('5 de 5 chaves')).toBeTruthy();
+
+    // Busca por nome sem acento/caixa.
+    fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'INTEGRACAO' } });
+    expect(screen.getByText('1 de 5 chaves')).toBeTruthy();
+    expect(screen.queryByText('revogada um')).toBeNull();
+
+    // Busca por escopo.
+    fireEvent.change(screen.getByLabelText('Buscar chave'), {
+      target: { value: 'contacts:read' },
+    });
+    expect(screen.getByText('vencendo um')).toBeTruthy();
+    expect(screen.queryByText('Integração Parceiro')).toBeNull();
+
+    // Vazio filtrado distinto de sem chaves.
+    fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'nada-aqui' } });
+    expect(screen.getByText('Nenhuma chave para esta busca/filtro.')).toBeTruthy();
+    expect(screen.getByText('0 de 5 chaves')).toBeTruthy();
+
+    // Limpar volta à lista completa.
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
+    expect(screen.getByText('5 de 5 chaves')).toBeTruthy();
+    expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('');
+
+    // Cada estado filtra pela classificação existente. Ativas = utilizáveis
+    // (integração + vencendo); legada inerte não conta como ativa.
+    const stateCases: [string, string, string][] = [
+      ['active', '2 de 5 chaves', 'Integração Parceiro'],
+      ['revoked', '1 de 5 chaves', 'revogada um'],
+      ['expired', '1 de 5 chaves', 'expirada um'],
+      ['legacy', '1 de 5 chaves', 'legada um'],
+      ['expiring', '1 de 5 chaves', 'vencendo um'],
+    ];
+    for (const [value, count, visible] of stateCases) {
+      fireEvent.change(screen.getByLabelText('Estado'), { target: { value } });
+      expect(screen.getByText(count)).toBeTruthy();
+      expect(screen.getByText(visible)).toBeTruthy();
+    }
+    fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'all' } });
+    expect(screen.getByText('5 de 5 chaves')).toBeTruthy();
+  });
+
   it('filtros de auditoria: ação e chave reiniciam, carregar mais mantém, limpar volta', async () => {
     const event = {
       id: 'e1',
