@@ -1799,6 +1799,38 @@ paths:
         '429':
           description: Rate limit por chave/organização excedido (Retry-After presente)
 
+    post:
+      tags: [API v1]
+      summary: Cria lead na organização da chave (escopo leads:write; owner/organizationId no corpo são 400)
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: true
+          description: Obrigatório em escritas v1; mesma chave+payload repete a resposta sem novo efeito, payload diferente é 409.
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadInput'
+      responses:
+        '201':
+          description: Criado (ou replay idempotente da criação original)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: X-Idempotency-Key reutilizada com payload diferente
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
   /v1/leads/{id}:
     parameters:
       - name: id
@@ -1821,6 +1853,39 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+    put:
+      tags: [API v1]
+      summary: Atualiza lead da organização da chave (escopo leads:write; fechar negócio exige humano, 403)
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: true
+          description: Obrigatório em escritas v1; mesma chave+payload repete a resposta sem novo efeito, payload diferente é 409.
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadInputPartial'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: X-Idempotency-Key reutilizada com payload diferente
         '429':
           description: Rate limit por chave/organização excedido (Retry-After presente)
 
@@ -1932,6 +1997,96 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+    post:
+      tags: [API v1]
+      summary: Adiciona item a negócio da organização da chave (escopo deals:write)
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: true
+          description: Obrigatório em escritas v1; mesma chave+payload repete a resposta sem novo efeito, payload diferente é 409.
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, unitPrice]
+              properties:
+                productId: { type: string, nullable: true, maxLength: 128 }
+                name: { type: string, maxLength: 180 }
+                sku: { type: string, nullable: true, maxLength: 80 }
+                quantity: { type: number, minimum: 0.0001, maximum: 1000000, default: 1 }
+                unitPrice: { type: number, minimum: 0, maximum: 1000000000 }
+                discountPercent: { type: number, minimum: 0, maximum: 100, default: 0 }
+                taxPercent: { type: number, minimum: 0, maximum: 100, default: 0 }
+                sortOrder: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '201':
+          description: Criado (ou replay idempotente)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: X-Idempotency-Key reutilizada com payload diferente
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+  /v1/deals/records/{id}/stage:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [API v1]
+      summary: Move negócio da organização da chave de etapa (escopo deals:write; etapa de fechamento exige humano, 403)
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: true
+          description: Obrigatório em escritas v1; mesma chave+payload repete a resposta sem novo efeito, payload diferente é 409.
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stageId]
+              properties:
+                stageId: { type: string }
+                expectedCloseDate:
+                  oneOf:
+                    - { type: string }
+                    - { type: number }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: X-Idempotency-Key reutilizada com payload diferente
         '429':
           description: Rate limit por chave/organização excedido (Retry-After presente)
 

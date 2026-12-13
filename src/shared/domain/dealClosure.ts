@@ -57,7 +57,7 @@ export function isDeterministicCloseEvent(event: DealClosureEventInput): boolean
   if (!event.triggeredBy?.trim()) return false;
   // O Closer (agente de IA) nunca é um triggeredBy válido — fechamento sempre vem de um humano
   // (userId) ou de um webhook de provedor real, nunca do próprio enxame se autodeclarando.
-  if (/^(ai|agent|swarm|closer|bot)[:_-]/i.test(event.triggeredBy.trim())) return false;
+  if (/^(ai|agent|swarm|closer|bot|apikey)[:_-]/i.test(event.triggeredBy.trim())) return false;
   return true;
 }
 
@@ -78,7 +78,7 @@ function rejectionReason(event: DealClosureEventInput): DealClosureResult['rejec
   if (!event.evidenceRef?.trim()) return 'missing-evidence';
   if (
     !event.triggeredBy?.trim() ||
-    /^(ai|agent|swarm|closer|bot)[:_-]/i.test(event.triggeredBy.trim())
+    /^(ai|agent|swarm|closer|bot|apikey)[:_-]/i.test(event.triggeredBy.trim())
   ) {
     return 'untrusted-trigger';
   }

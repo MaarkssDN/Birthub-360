@@ -263,3 +263,29 @@ export function apiKeyAuth(requiredScope?: ApiKeyScope, depsOverride?: Partial<A
     next();
   };
 }
+
+/**
+ * Escopo por método no mesmo mount (L4): leitura e escrita do mesmo recurso
+ * exigem escopos distintos (leads:read ≠ leads:write). Método sem escopo
+ * mapeado não é montado — 404 sem verificar chave, fail-closed por
+ * construção (DELETE/export/etc. seguem fora da superfície v1).
+ */
+export function apiKeyAuthByMethod(
+  scopesByMethod: Partial<Record<string, ApiKeyScope>>,
+  depsOverride?: Partial<ApiKeyAuthDeps>,
+) {
+  const handlers = new Map(
+    Object.entries(scopesByMethod).map(([method, scope]) => [
+      method.toUpperCase(),
+      apiKeyAuth(scope, depsOverride),
+    ]),
+  );
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const handler = handlers.get(req.method.toUpperCase());
+    if (!handler) {
+      res.status(404).json({ success: false, error: 'Rota não encontrada.' });
+      return;
+    }
+    void handler(req, res, next);
+  };
+}

@@ -35,11 +35,28 @@ const dealItemsByLead: Record<string, Array<{ id: string; leadId: string }>> = {
   'deal-a': [{ id: 'item-a', leadId: 'deal-a' }],
   'deal-b': [{ id: 'item-b', leadId: 'deal-b' }],
 };
+const writeEffects = { createLead: 0, updateLead: 0, addDealItem: 0, moveRecord: 0 };
 vi.mock('../../../shared/di/container.js', () => ({
   container: {
     resolve: (name: string) => {
       if (name === 'LeadController') {
         return {
+          createLead: (req: any, res: any) => {
+            writeEffects.createLead++;
+            return res
+              .status(201)
+              .json({
+                success: true,
+                data: { id: 'lead-new', organizationId: req.user.organizationId },
+              });
+          },
+          updateLead: (req: any, res: any) => {
+            writeEffects.updateLead++;
+            return res.json({
+              success: true,
+              data: { id: req.params.id, organizationId: req.user.organizationId },
+            });
+          },
           getLeads: (req: any, res: any) =>
             res.json({ success: true, data: leadsByOrg[req.user.organizationId] ?? [] }),
           getLeadById: (req: any, res: any) => {
@@ -64,13 +81,27 @@ vi.mock('../../../shared/di/container.js', () => ({
             meta: { page, limit, funnel },
           }),
           findLeadById: async (org: string, id: string) =>
-            (dealsByOrg[org] ?? []).find((d) => d.id === id) ?? null,
+            [...(leadsByOrg[org] ?? []), ...(dealsByOrg[org] ?? [])].find((d) => d.id === id) ??
+            null,
         };
       }
       if (name === 'Crm360Controller') {
         return {
           getDealItems: (req: any, res: any) =>
             res.json({ success: true, data: dealItemsByLead[req.params.leadId] ?? [] }),
+          addDealItem: (req: any, res: any) => {
+            writeEffects.addDealItem++;
+            return res
+              .status(201)
+              .json({ success: true, data: { id: 'item-new', leadId: req.params.leadId } });
+          },
+          moveRecord: (req: any, res: any) => {
+            writeEffects.moveRecord++;
+            return res.json({
+              success: true,
+              data: { id: req.params.id, stageId: req.body.stageId },
+            });
+          },
         };
       }
       if (name === 'AnalyticsController') {
@@ -103,9 +134,12 @@ vi.mock('../../../shared/di/container.js', () => ({
 import { errorHandler } from '../../../shared/middlewares/errorHandler.js';
 import { UsageUseCases } from '../../billing/application/UsageUseCases.js';
 import type { UsageRepository } from '../../billing/domain/Usage.js';
+import { AuditService } from '../../../lib/audit/audit.service.js';
+import { __resetIdempotencyStoreForTests } from '../../../shared/middlewares/idempotencyKey.js';
 import {
   type ApiKeyAuthDeps,
   apiKeyAuth,
+  apiKeyAuthByMethod,
   resetApiKeyRateLimitForTests,
 } from '../apiKey.middleware.js';
 import type { ApiKeyVerification } from '../apiKey.service.js';
@@ -122,6 +156,8 @@ const KEY_DEALS = 'bhk_chave-deals-reports-org-a';
 const KEY_REVOKED = 'bhk_chave-revogada';
 const KEY_EXPIRED = 'bhk_chave-expirada';
 const KEY_NO_SCOPE = 'bhk_chave-sem-escopo';
+const KEY_LEADS_WRITE = 'bhk_chave-leads-write-org-a';
+const KEY_DEALS_WRITE = 'bhk_chave-deals-write-org-a';
 
 function fakeVerify(rawKey: string): Promise<ApiKeyVerification> {
   switch (rawKey) {
@@ -149,6 +185,14 @@ function fakeVerify(rawKey: string): Promise<ApiKeyVerification> {
         denialReason: 'expired',
         deniedKey: { id: 'key-expired', organizationId: 'org-a' },
       });
+    case KEY_LEADS_WRITE:
+      return Promise.resolve({
+        key: { id: 'key-leads-write', organizationId: 'org-a', scopes: ['leads:write'] },
+      });
+    case KEY_DEALS_WRITE:
+      return Promise.resolve({
+        key: { id: 'key-deals-write', organizationId: 'org-a', scopes: ['deals:write'] },
+      });
     case KEY_NO_SCOPE:
       return Promise.resolve({
         key: { id: 'key-no-scope', organizationId: 'org-a', scopes: [] },
@@ -169,9 +213,18 @@ function buildApp(overrides: Partial<ApiKeyAuthDeps> = {}) {
     ...overrides,
   };
   const app = express();
-  app.use('/api/v1/leads', apiKeyAuth('leads:read', deps), apiKeyV1LeadRoutes);
+  app.use(express.json());
+  app.use(
+    '/api/v1/leads',
+    apiKeyAuthByMethod({ GET: 'leads:read', POST: 'leads:write', PUT: 'leads:write' }, deps),
+    apiKeyV1LeadRoutes,
+  );
   app.use('/api/v1/contacts', apiKeyAuth('contacts:read', deps), apiKeyV1ContactRoutes);
-  app.use('/api/v1/deals', apiKeyAuth('deals:read', deps), apiKeyV1DealRoutes);
+  app.use(
+    '/api/v1/deals',
+    apiKeyAuthByMethod({ GET: 'deals:read', POST: 'deals:write', PUT: 'deals:write' }, deps),
+    apiKeyV1DealRoutes,
+  );
   app.use('/api/v1/reports', apiKeyAuth('reports:read', deps), apiKeyV1ReportRoutes);
   app.use(errorHandler);
   return { app, auditDenied };
@@ -179,6 +232,12 @@ function buildApp(overrides: Partial<ApiKeyAuthDeps> = {}) {
 
 beforeEach(() => {
   resetApiKeyRateLimitForTests();
+  __resetIdempotencyStoreForTests();
+  writeEffects.createLead = 0;
+  writeEffects.updateLead = 0;
+  writeEffects.addDealItem = 0;
+  writeEffects.moveRecord = 0;
+  vi.mocked(AuditService.log).mockClear();
 });
 
 describe('apiKeyAuth /api/v1 (L1+L2)', () => {
@@ -378,5 +437,220 @@ describe('R25 — resumo de uso do tenant sem contagem global', () => {
     expect(summary).not.toHaveProperty('unattributedCalls');
     expect(summary.totalCalls).toBe(2);
     expect(seenOrgs.every((org) => org === 'org-a')).toBe(true);
+  });
+});
+
+describe('apiKeyAuth /api/v1 escrita (L4)', () => {
+  const idem = { 'x-idempotency-key': 'idem-1' };
+
+  it('POST leads na própria org → 201 com auditoria API_KEY_WRITE', async () => {
+    const { app } = buildApp();
+    const res = await request(app)
+      .post('/api/v1/leads')
+      .set('x-api-key', KEY_LEADS_WRITE)
+      .set(idem)
+      .send({ title: 'Lead API' });
+    expect(res.status).toBe(201);
+    expect(res.body.data.organizationId).toBe('org-a');
+    expect(writeEffects.createLead).toBe(1);
+    expect(AuditService.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'API_KEY_WRITE',
+        entity: 'Lead',
+        entityId: 'lead-new',
+        actorId: 'apikey:key-leads-write',
+        tenantId: 'org-a',
+      }),
+    );
+  });
+
+  it('idempotência: mesma chave+payload repete resposta sem novo efeito nem nova auditoria', async () => {
+    const { app } = buildApp();
+    const first = await request(app)
+      .post('/api/v1/leads')
+      .set('x-api-key', KEY_LEADS_WRITE)
+      .set(idem)
+      .send({ title: 'Lead API' });
+    const replay = await request(app)
+      .post('/api/v1/leads')
+      .set('x-api-key', KEY_LEADS_WRITE)
+      .set(idem)
+      .send({ title: 'Lead API' });
+    expect(first.status).toBe(201);
+    expect(replay.status).toBe(201);
+    expect(replay.headers['x-idempotent-replay']).toBe('true');
+    expect(writeEffects.createLead).toBe(1);
+    expect(vi.mocked(AuditService.log)).toHaveBeenCalledTimes(1);
+    const conflict = await request(app)
+      .post('/api/v1/leads')
+      .set('x-api-key', KEY_LEADS_WRITE)
+      .set(idem)
+      .send({ title: 'Outro' });
+    expect(conflict.status).toBe(409);
+    expect(writeEffects.createLead).toBe(1);
+  });
+
+  it('escrita sem X-Idempotency-Key → 400 declarado, sem efeito', async () => {
+    const { app } = buildApp();
+    const res = await request(app)
+      .post('/api/v1/leads')
+      .set('x-api-key', KEY_LEADS_WRITE)
+      .send({ title: 'Lead API' });
+    expect(res.status).toBe(400);
+    expect(writeEffects.createLead).toBe(0);
+  });
+
+  it('escopo cruzado: leads:read não escreve; leads:write não escreve deals; write não lê', async () => {
+    const { app, auditDenied } = buildApp();
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/leads')
+          .set('x-api-key', KEY_A)
+          .set(idem)
+          .send({ title: 'x' })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/deals/deal-a/items')
+          .set('x-api-key', KEY_LEADS_WRITE)
+          .set(idem)
+          .send({ name: 'Item', unitPrice: 10 })
+      ).status,
+    ).toBe(403);
+    expect((await request(app).get('/api/v1/leads').set('x-api-key', KEY_LEADS_WRITE)).status).toBe(
+      403,
+    );
+    expect(auditDenied).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'insufficient_scope', requiredScope: 'leads:write' }),
+    );
+    expect(writeEffects.createLead + writeEffects.addDealItem).toBe(0);
+  });
+
+  it('cross-tenant: PUT lead da org B, items/stage de deal da org B → 404 sem efeito', async () => {
+    const { app } = buildApp();
+    expect(
+      (
+        await request(app)
+          .put('/api/v1/leads/lead-b')
+          .set('x-api-key', KEY_LEADS_WRITE)
+          .set(idem)
+          .send({ title: 'x' })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/deals/deal-b/items')
+          .set('x-api-key', KEY_DEALS_WRITE)
+          .set(idem)
+          .send({ name: 'Item', unitPrice: 10 })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(app)
+          .put('/api/v1/deals/records/deal-b/stage')
+          .set('x-api-key', KEY_DEALS_WRITE)
+          .set(idem)
+          .send({ stageId: 'stage-1' })
+      ).status,
+    ).toBe(404);
+    expect(writeEffects.updateLead + writeEffects.addDealItem + writeEffects.moveRecord).toBe(0);
+  });
+
+  it('PUT lead próprio, POST item e PUT stage na própria org → 2xx auditados', async () => {
+    const { app } = buildApp();
+    expect(
+      (
+        await request(app)
+          .put('/api/v1/leads/lead-a')
+          .set('x-api-key', KEY_LEADS_WRITE)
+          .set({ 'x-idempotency-key': 'idem-put' })
+          .send({ title: 'Atualizado' })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/deals/deal-a/items')
+          .set('x-api-key', KEY_DEALS_WRITE)
+          .set({ 'x-idempotency-key': 'idem-item' })
+          .send({ name: 'Item', unitPrice: 10 })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await request(app)
+          .put('/api/v1/deals/records/deal-a/stage')
+          .set('x-api-key', KEY_DEALS_WRITE)
+          .set({ 'x-idempotency-key': 'idem-stage' })
+          .send({ stageId: 'stage-1' })
+      ).status,
+    ).toBe(200);
+    expect(writeEffects).toEqual({ createLead: 0, updateLead: 1, addDealItem: 1, moveRecord: 1 });
+    expect(vi.mocked(AuditService.log)).toHaveBeenCalledTimes(3);
+  });
+
+  it('organizationId/owner forjados no corpo → 400; fechar negócio via chave → 403', async () => {
+    const { app } = buildApp();
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/leads')
+          .set('x-api-key', KEY_LEADS_WRITE)
+          .set(idem)
+          .send({ title: 'x', organizationId: 'org-b' })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/leads')
+          .set('x-api-key', KEY_LEADS_WRITE)
+          .set(idem)
+          .send({ title: 'x', owner: 'user-b' })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request(app)
+          .put('/api/v1/leads/lead-a')
+          .set('x-api-key', KEY_LEADS_WRITE)
+          .set(idem)
+          .send({ status: 'Negócios Ganhos' })
+      ).status,
+    ).toBe(403);
+    expect(writeEffects.createLead + writeEffects.updateLead).toBe(0);
+  });
+
+  it('travas desligadas negam escrita (montar não ativa) e DELETE não é montado', async () => {
+    const killOff = buildApp({ isGloballyEnabled: () => false });
+    expect(
+      (
+        await request(killOff.app)
+          .post('/api/v1/leads')
+          .set('x-api-key', KEY_LEADS_WRITE)
+          .set(idem)
+          .send({ title: 'x' })
+      ).status,
+    ).toBe(403);
+    const orgOff = buildApp({ isEnabledForOrganization: async () => false });
+    expect(
+      (
+        await request(orgOff.app)
+          .post('/api/v1/deals/deal-a/items')
+          .set('x-api-key', KEY_DEALS_WRITE)
+          .set(idem)
+          .send({ name: 'Item', unitPrice: 10 })
+      ).status,
+    ).toBe(403);
+    const { app } = buildApp();
+    expect(
+      (await request(app).delete('/api/v1/leads/lead-a').set('x-api-key', KEY_LEADS_WRITE)).status,
+    ).toBe(404);
+    expect(writeEffects.createLead + writeEffects.addDealItem).toBe(0);
   });
 });
