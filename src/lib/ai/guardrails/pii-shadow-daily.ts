@@ -92,6 +92,15 @@ export interface ShadowDayReport {
 }
 
 /** Um dia de shadow sintético: observação + canário do enforce piloto. */
+/** Critérios aprovados do dia satisfatório (decisão do Marcelo, 2026-12-13). */
+export function meetsShadowCriteria(r: ShadowDayReport): boolean {
+  return (
+    r.tier1Recall >= 0.99 && r.evaluationLeakage <= 0.01 && r.falsePositiveRate <= 0.02 &&
+    r.syntheticCanaryLeakage === 0 && r.legacyLossRate === 0 &&
+    (r.latencyMsP95 === undefined || r.latencyMsP95 <= 100)
+  );
+}
+
 export function runShadowDay(seed: number): ShadowDayReport {
   const docs = buildDay(seed);
   let tier1Total = 0;
@@ -154,13 +163,7 @@ export function runShadowDay(seed: number): ShadowDayReport {
     ],
     satisfactory: false,
   };
-  report.satisfactory =
-    report.tier1Recall >= 0.99 &&
-    report.evaluationLeakage <= 0.01 &&
-    report.falsePositiveRate <= 0.02 &&
-    report.syntheticCanaryLeakage === 0 &&
-    report.legacyLossRate === 0 &&
-    (report.latencyMsP95 ?? Infinity) <= 100;
+  report.satisfactory = meetsShadowCriteria(report);
   return report;
 }
 

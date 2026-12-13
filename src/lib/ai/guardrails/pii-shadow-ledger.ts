@@ -8,7 +8,9 @@
  * parecer até 7 dias após o último gate (decisão do Marcelo, 2026-12-13).
  * Só contadores/datas/SHA — nenhum texto ou valor de PII.
  */
-import type { ShadowDayReport } from './pii-shadow-daily.js';
+import { meetsShadowCriteria, type ShadowDayReport } from './pii-shadow-daily.js';
+
+export { meetsShadowCriteria } from './pii-shadow-daily.js';
 
 export interface ShadowLedgerEntry {
   /** Data local do dia de shadow, `YYYY-MM-DD`. */
@@ -39,15 +41,6 @@ function parseDate(date: string): number | null {
 }
 function formatDate(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
-}
-
-/** Critérios aprovados do dia satisfatório (decisão do Marcelo, 2026-12-13). */
-export function meetsShadowCriteria(r: ShadowDayReport): boolean {
-  return (
-    r.tier1Recall >= 0.99 && r.evaluationLeakage <= 0.01 && r.falsePositiveRate <= 0.02 &&
-    r.syntheticCanaryLeakage === 0 && r.legacyLossRate === 0 &&
-    (r.latencyMsP95 === undefined || r.latencyMsP95 <= 100)
-  );
 }
 
 /**
