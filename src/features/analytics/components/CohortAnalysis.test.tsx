@@ -45,6 +45,8 @@ describe('CohortAnalysis', () => {
     get.mockReturnValue(new Promise(() => {}));
     render(<CohortAnalysis />);
     expect(screen.getByText('Carregando cohort...')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(document.querySelector('table')).toBeNull();
   });
 
   it('vazio mostra estado honesto', async () => {
