@@ -38,6 +38,17 @@ describe('WinLossAnalysis', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it('mostra perdidos reais do snapshot', async () => {
+    dashboard.mockResolvedValue({
+      isEmpty: false,
+      overview: { closedThisMonth: 7, lostThisMonth: 3 },
+      lostReasons: [],
+    });
+    render(<WinLossAnalysis />);
+    expect(await screen.findByText('Perdidos no mês')).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
+  });
+
   it('snapshot vazio não inventa números', async () => {
     dashboard.mockResolvedValue({ isEmpty: true, overview: {}, lostReasons: [] });
     render(<WinLossAnalysis />);
