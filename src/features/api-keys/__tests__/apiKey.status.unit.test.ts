@@ -17,6 +17,7 @@ vi.mock('../../../lib/audit/audit.service.js', () => ({
   AuditService: { log: vi.fn(async () => undefined) },
 }));
 
+import { errorHandler } from '../../../shared/middlewares/errorHandler.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { apiKeyRoutes } from '../apiKey.routes.js';
 import { getApiKeyActivationStatus } from '../apiKey.status.js';
@@ -55,6 +56,7 @@ function buildApp() {
     next();
   });
   app.use('/api/api-keys', requireRole(['ADMIN']), apiKeyRoutes);
+  app.use(errorHandler);
   return app;
 }
 

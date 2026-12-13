@@ -8,6 +8,7 @@ import { type NextFunction, type Request, type Response, Router } from 'express'
 import { z } from 'zod';
 import { AuditService } from '../../lib/audit/audit.service.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
+import { AppError } from '../../shared/middlewares/errorHandler.js';
 import {
   API_KEY_SCOPES,
   InvalidApiKeyScopeError,
@@ -84,9 +85,7 @@ router.get('/audit-events', async (req: Request, res: Response, next: NextFuncti
     const user = (req as AuthRequest).user;
     const parsed = auditEventsQuerySchema.safeParse(req.query);
     if (!parsed.success) {
-      res
-        .status(400)
-        .json({ success: false, error: 'Query inválida.', issues: parsed.error.issues });
+      next(new AppError('Query inválida.', 400, parsed.error.issues));
       return;
     }
     const { limit, offset } = parsed.data;
@@ -106,9 +105,7 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
     const user = (req as AuthRequest).user;
     const parsed = createApiKeySchema.safeParse(req.body);
     if (!parsed.success) {
-      res
-        .status(400)
-        .json({ success: false, error: 'Payload inválido.', issues: parsed.error.issues });
+      next(new AppError('Payload inválido.', 400, parsed.error.issues));
       return;
     }
     const { key, rawKey } = await createApiKey({
@@ -132,7 +129,7 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
     res.status(201).json({ success: true, key, rawKey });
   } catch (error) {
     if (error instanceof InvalidApiKeyScopeError) {
-      res.status(400).json({ success: false, error: error.message });
+      next(new AppError(error.message, 400));
       return;
     }
     next(error);
@@ -144,7 +141,7 @@ router.delete('/:id', async (req: Request, res: Response, next: NextFunction) =>
     const user = (req as AuthRequest).user;
     const revoked = await revokeApiKey(user.organizationId, String(req.params.id));
     if (!revoked) {
-      res.status(404).json({ success: false, error: 'API key não encontrada ou já revogada.' });
+      next(new AppError('API key não encontrada ou já revogada.', 404));
       return;
     }
     await AuditService.log({

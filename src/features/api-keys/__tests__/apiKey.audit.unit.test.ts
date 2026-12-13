@@ -21,6 +21,7 @@ vi.mock('../../../lib/audit/audit.service.js', () => ({
   AuditService: { log: vi.fn(async () => undefined) },
 }));
 
+import { errorHandler } from '../../../shared/middlewares/errorHandler.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { apiKeyRoutes } from '../apiKey.routes.js';
 
@@ -110,6 +111,7 @@ function buildApp() {
     next();
   });
   app.use('/api/api-keys', requireRole(['ADMIN']), apiKeyRoutes);
+  app.use(errorHandler);
   return app;
 }
 
@@ -155,7 +157,14 @@ describe('GET /api/api-keys/audit-events', () => {
 
   it('paginação com teto: limit acima de 100 é 400, página seguinte via offset', async () => {
     const app = buildApp();
-    expect((await request(app).get('/api/api-keys/audit-events?limit=101')).status).toBe(400);
+    const tooBig = await request(app).get('/api/api-keys/audit-events?limit=101');
+    expect(tooBig.status).toBe(400);
+    expect(tooBig.body).toMatchObject({
+      success: false,
+      code: 'VALIDATION_ERROR',
+      status: 400,
+      error: 'Query inválida.',
+    });
     expect((await request(app).get('/api/api-keys/audit-events?limit=0')).status).toBe(400);
 
     const page = await request(app).get('/api/api-keys/audit-events?limit=2&offset=2');

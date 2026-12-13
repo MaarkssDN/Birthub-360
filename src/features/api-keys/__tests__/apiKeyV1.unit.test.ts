@@ -43,12 +43,10 @@ vi.mock('../../../shared/di/container.js', () => ({
         return {
           createLead: (req: any, res: any) => {
             writeEffects.createLead++;
-            return res
-              .status(201)
-              .json({
-                success: true,
-                data: { id: 'lead-new', organizationId: req.user.organizationId },
-              });
+            return res.status(201).json({
+              success: true,
+              data: { id: 'lead-new', organizationId: req.user.organizationId },
+            });
           },
           updateLead: (req: any, res: any) => {
             writeEffects.updateLead++;
@@ -284,6 +282,16 @@ describe('apiKeyAuth /api/v1 (L1+L2)', () => {
     const res = await request(app).get('/api/v1/leads').set('x-api-key', KEY_EXPIRED);
     expect(res.status).toBe(401);
     expect(res.body.error).toContain('inválida, revogada ou expirada');
+    // Envelope RFC 7807 da casa, sem vazar o motivo interno (expired).
+    expect(res.body).toMatchObject({
+      success: false,
+      code: 'UNAUTHORIZED',
+      status: 401,
+      title: res.body.error,
+      detail: res.body.error,
+      instance: '/api/v1/leads',
+    });
+    expect(JSON.stringify(res.body)).not.toContain('expired');
     expect(auditDenied).toHaveBeenCalledWith(
       expect.objectContaining({ apiKeyId: 'key-expired', reason: 'expired', status: 401 }),
     );
@@ -302,6 +310,7 @@ describe('apiKeyAuth /api/v1 (L1+L2)', () => {
     const { app, auditDenied } = buildApp();
     const res = await request(app).get('/api/v1/leads').set('x-api-key', KEY_NO_SCOPE);
     expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({ success: false, code: 'FORBIDDEN', status: 403 });
     expect(auditDenied).toHaveBeenCalledWith(
       expect.objectContaining({ reason: 'insufficient_scope', requiredScope: 'leads:read' }),
     );
@@ -333,6 +342,8 @@ describe('apiKeyAuth /api/v1 (L1+L2)', () => {
     const third = await request(app).get('/api/v1/leads').set('x-api-key', KEY_A);
     expect(third.status).toBe(429);
     expect(third.headers['retry-after']).toBeDefined();
+    expect(third.body).toMatchObject({ success: false, code: 'RATE_LIMITED', status: 429 });
+    expect(third.body.details.retryAfterSeconds).toBeGreaterThan(0);
   });
 
   it('rate limit por organização soma as chaves da org', async () => {
@@ -648,9 +659,11 @@ describe('apiKeyAuth /api/v1 escrita (L4)', () => {
       ).status,
     ).toBe(403);
     const { app } = buildApp();
-    expect(
-      (await request(app).delete('/api/v1/leads/lead-a').set('x-api-key', KEY_LEADS_WRITE)).status,
-    ).toBe(404);
+    const notMounted = await request(app)
+      .delete('/api/v1/leads/lead-a')
+      .set('x-api-key', KEY_LEADS_WRITE);
+    expect(notMounted.status).toBe(404);
+    expect(notMounted.body).toMatchObject({ success: false, code: 'NOT_FOUND', status: 404 });
     expect(writeEffects.createLead + writeEffects.addDealItem).toBe(0);
   });
 });

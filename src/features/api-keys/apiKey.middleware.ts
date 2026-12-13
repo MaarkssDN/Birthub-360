@@ -19,6 +19,7 @@ import { AuditService } from '../../lib/audit/audit.service.js';
 import { logger } from '../../lib/logger.js';
 import { requestContext } from '../../lib/async-context.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
+import { AppError } from '../../shared/middlewares/errorHandler.js';
 import {
   isApiKeyAccessEnabledForOrganization,
   isApiKeyAccessGloballyEnabled,
@@ -167,7 +168,9 @@ export function apiKeyAuth(requiredScope?: ApiKeyScope, depsOverride?: Partial<A
           })
           .catch(() => undefined);
       }
-      res.status(status).json({ success: false, error });
+      // Shape de erro é do handler global (envelope RFC 7807 da casa);
+      // aqui só status + mensagem genérica, sem vazar o motivo interno.
+      next(new AppError(error, status));
     };
 
     // 1. Kill switch global: nega sem nem verificar a chave (não vaza validade).
@@ -245,11 +248,11 @@ export function apiKeyAuth(requiredScope?: ApiKeyScope, depsOverride?: Partial<A
         'Rate limit de API key excedido',
       );
       res.setHeader('Retry-After', retryAfterSeconds);
-      res.status(429).json({
-        success: false,
-        error: 'Muitas requisições. Tente novamente mais tarde.',
-        retryAfterSeconds,
-      });
+      next(
+        new AppError('Muitas requisições. Tente novamente mais tarde.', 429, {
+          retryAfterSeconds,
+        }),
+      );
       return;
     }
 
@@ -283,7 +286,7 @@ export function apiKeyAuthByMethod(
   return (req: Request, res: Response, next: NextFunction): void => {
     const handler = handlers.get(req.method.toUpperCase());
     if (!handler) {
-      res.status(404).json({ success: false, error: 'Rota não encontrada.' });
+      next(new AppError('Rota não encontrada.', 404));
       return;
     }
     void handler(req, res, next);
