@@ -123,5 +123,14 @@ describe('critérios aprovados pelo Marcelo', () => {
     expect(assessEnforceCriteria({ ...ok, legacyLossRate: 0.01 }).approved).toBe(false);
     expect(assessEnforceCriteria({ ...ok, shadowDaysSatisfactory: 6 }).approved).toBe(false);
     expect(assessEnforceCriteria({ ...ok, ciGreen: false }).approved).toBe(false);
+    // Nos limiares exatos aprovados, aprova.
+    expect(
+      assessEnforceCriteria({
+        ...ok,
+        tier1Recall: 0.99,
+        evaluationLeakage: 0.01,
+        falsePositiveRate: 0.02,
+      }).approved,
+    ).toBe(true);
   });
 });
