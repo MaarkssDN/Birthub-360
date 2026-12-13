@@ -102,6 +102,22 @@ describe('SinglePageDashboard', () => {
     expect(screen.queryByText('Rede Conectada')).toBeNull();
   });
 
+  it('online declara Rede Conectada', () => {
+    useAnalyticsDashboard.mockReturnValue({
+      data: {
+        overview: { pipelineValue: 0, totalLeads: 0, conversionRate: 0, pendingActivities: 0, closedThisMonth: 0, totalCompanies: 0, wonRevenueThisMonth: 0 },
+        funnel: [],
+        byTemperature: [],
+      },
+      loading: false,
+      error: null,
+      refetch,
+    });
+    render(<SinglePageDashboard />);
+    expect(screen.getByText('Rede Conectada')).toBeTruthy();
+    expect(screen.queryByText('Modo Offline')).toBeNull();
+  });
+
   it('carregando mostra esqueleto sem KPI inventado', () => {
     useAnalyticsDashboard.mockReturnValue({ data: null, loading: true, error: null, refetch });
     const { container } = render(<SinglePageDashboard />);
