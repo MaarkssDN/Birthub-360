@@ -48,6 +48,19 @@ function formatDate(value: string | null): string {
   return value ? new Date(value).toLocaleDateString('pt-BR') : '—';
 }
 
+/**
+ * Carimbo da fotografia dos resumos (`generatedAt` do status) em data/hora
+ * local. Ausente ou inválido devolve null: a linha some em vez de inventar
+ * uma hora que o servidor não declarou.
+ */
+function formatGeneratedAt(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `${date.toLocaleDateString('pt-BR')} às ${time}`;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EXPIRY_WINDOW_MS = 30 * DAY_MS;
 
@@ -422,6 +435,7 @@ export function ApiKeysPanel() {
     }
   };
 
+  const generatedAtLabel = formatGeneratedAt(status?.generatedAt);
   const legacyInert = status?.legacySummary.legacyInert ?? 0;
   const expiration = status?.expirationSummary;
   const expiringSoon = expiration?.expiringSoon ?? 0;
@@ -512,6 +526,11 @@ export function ApiKeysPanel() {
                   ? 'O acesso por chave está efetivo para esta organização.'
                   : 'O acesso por chave está desligado. Esta tela não ativa nada: o kill switch é do operador e a flag da organização é administrada em Feature Flags. Ativar é uma decisão separada.'}
               </p>
+              {generatedAtLabel && (
+                <p className="text-xs text-ink-2" role="status">
+                  Resumos atualizados em {generatedAtLabel}.
+                </p>
+              )}
             </section>
 
             {legacyInert > 0 && (

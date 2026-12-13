@@ -59,6 +59,8 @@ export interface ApiKeyScopeSummary {
 }
 
 export interface ApiKeyActivationStatus {
+  /** Instante ISO da fotografia dos resumos; ausente em payload antigo. */
+  generatedAt?: string | null;
   globalKillSwitchEnabled: boolean;
   organizationFlagEnabled: boolean;
   effectiveEnabled: boolean;

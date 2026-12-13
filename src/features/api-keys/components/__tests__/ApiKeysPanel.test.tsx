@@ -102,6 +102,8 @@ describe('ApiKeysPanel', () => {
     expect(screen.queryByText(/Faça a rotação/)).toBeNull();
     // Sem contagem de sem uso, o aviso de chaves esquecidas não aparece.
     expect(screen.queryByText(/revogação não é automática/)).toBeNull();
+    // Sem generatedAt no payload, nenhum carimbo é inventado.
+    expect(screen.queryByText(/Resumos atualizados em/)).toBeNull();
   });
 
   it('aviso de expiração com rotação e badge por chave; some sem contagens', async () => {
@@ -545,6 +547,40 @@ describe('ApiKeysPanel', () => {
 
     expect(await screen.findByText('Sem permissão.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeTruthy();
+  });
+
+  it('carimbo dos resumos: formata generatedAt local e recarregar atualiza', async () => {
+    const first = '2026-12-13T11:42:00.000Z';
+    const second = '2026-12-13T12:05:00.000Z';
+    const label = (iso: string) => {
+      const date = new Date(iso);
+      const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      return `Resumos atualizados em ${date.toLocaleDateString('pt-BR')} às ${time}.`;
+    };
+    apiMock.activationStatus
+      .mockResolvedValueOnce({ activation: { ...statusOff, generatedAt: first } })
+      .mockResolvedValue({ activation: { ...statusOff, generatedAt: second } });
+    apiMock.revoke.mockResolvedValue({ success: true });
+    render(<ApiKeysPanel />);
+
+    expect(await screen.findByText(label(first))).toBeTruthy();
+
+    // Recarregar o painel (aqui via revogação) troca pelo novo carimbo.
+    fireEvent.click(screen.getByRole('button', { name: 'Revogar chave chave antiga' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar revogação' }));
+    expect(await screen.findByText(label(second))).toBeTruthy();
+    expect(screen.queryByText(label(first))).toBeNull();
+  });
+
+  it('carimbo dos resumos: generatedAt inválido não quebra nem inventa hora', async () => {
+    apiMock.activationStatus.mockResolvedValue({
+      activation: { ...statusOff, generatedAt: 'não-é-data' },
+    });
+    render(<ApiKeysPanel />);
+
+    expect(await screen.findByText('Kill switch global')).toBeTruthy();
+    expect(screen.queryByText(/Resumos atualizados em/)).toBeNull();
+    expect(screen.queryByText(/Invalid Date/)).toBeNull();
   });
 
   it('revogar exige confirmação', async () => {

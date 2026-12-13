@@ -93,6 +93,7 @@ describe('GET /api/api-keys/activation-status', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.activation).toEqual({
+      generatedAt: expect.any(String),
       globalKillSwitchEnabled: false,
       organizationFlagEnabled: false,
       effectiveEnabled: false,
@@ -142,6 +143,8 @@ describe('GET /api/api-keys/activation-status', () => {
         },
       },
     });
+    // Carimbo da fotografia: ISO válido gerado nesta requisição.
+    expect(Number.isNaN(Date.parse(res.body.activation.generatedAt))).toBe(false);
     expect(res.body.activation.scopes.grantable).not.toContain('webhooks:manage');
     expect(JSON.stringify(res.body)).not.toContain('segredo-nunca-expor');
     // Consultas escopadas à org da sessão.
@@ -417,5 +420,43 @@ describe('GET /api/api-keys/activation-status', () => {
       },
     });
     expect(status.scopeSummary.byScope).not.toHaveProperty('webhooks:manage');
+  });
+
+  it('generatedAt: mesmo relógio injetado das janelas e da atividade recente', async () => {
+    const now = new Date('2026-12-13T08:42:00.000Z');
+    let activityNow: Date | null = null;
+    const status = await getApiKeyActivationStatus('org-x', {
+      isOrganizationEnabled: async () => false,
+      now: () => now,
+      recentActivity: async (_org, activityAt) => {
+        activityNow = activityAt;
+        return {
+          deniedSummary: {
+            windowDays: 7,
+            total: 0,
+            byReason: {
+              revoked: 0,
+              expired: 0,
+              organization_not_enabled: 0,
+              insufficient_scope: 0,
+              invalid: 0,
+              other: 0,
+            },
+          },
+          writeSummary: {
+            windowDays: 7,
+            total: 0,
+            byScope: { 'leads:write': 0, 'deals:write': 0, other: 0 },
+          },
+          lifecycleSummary: { windowDays: 7, created: 0, revoked: 0 },
+        };
+      },
+      // Expira exatamente no instante injetado: conta expirada (<= agora),
+      // provando que a janela usa o mesmo `now` do carimbo.
+      listKeys: async () => [{ scopes: ['leads:read'], expiresAt: now }],
+    });
+    expect(status.generatedAt).toBe('2026-12-13T08:42:00.000Z');
+    expect(activityNow).toBe(now);
+    expect(status.expirationSummary).toEqual({ windowDays: 30, expiringSoon: 0, expired: 1 });
   });
 });

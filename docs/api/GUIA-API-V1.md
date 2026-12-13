@@ -202,7 +202,9 @@ travas (kill switch global do operador, flag da organização e acesso
 efetivo, que só é ligado com as duas), mas ligar qualquer uma é decisão
 separada — o kill switch é variável de ambiente do operador e a flag da
 organização é administrada em Feature Flags. Os mesmos resumos abaixo vêm
-de `GET /api/api-keys/activation-status` (somente leitura). Nenhum aviso
+de `GET /api/api-keys/activation-status` (somente leitura), que traz
+`generatedAt` — o instante em que a fotografia dos resumos foi gerada,
+exibido na tela como “Resumos atualizados em <data/hora local>”. Nenhum aviso
 do painel dispara notificação ou alerta automático: tudo aparece só nesta
 tela, e nenhuma revogação é automática.
 

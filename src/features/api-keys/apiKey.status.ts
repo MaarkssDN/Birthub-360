@@ -170,6 +170,12 @@ export function summarizeApiKeyScopes(
 }
 
 export interface ApiKeyActivationStatus {
+  /**
+   * Instante (ISO) em que este status foi gerado — o mesmo relógio
+   * injetável que alimenta todas as janelas dos resumos, para o ADMIN
+   * saber de quando é a fotografia exibida.
+   */
+  generatedAt: string;
   /** Kill switch global do operador (env API_KEY_ACCESS_ENABLED). */
   globalKillSwitchEnabled: boolean;
   /** Feature flag API_KEY_ACCESS_ENABLED resolvida para esta organização. */
@@ -221,6 +227,8 @@ export async function getApiKeyActivationStatus(
     (deps.recentActivity ?? summarizeApiKeyRecentActivity)(organizationId, now),
   ]);
   return {
+    // Mesmo `now` das janelas e da consulta de atividade recente.
+    generatedAt: now.toISOString(),
     globalKillSwitchEnabled,
     organizationFlagEnabled,
     effectiveEnabled: globalKillSwitchEnabled && organizationFlagEnabled,

@@ -1807,8 +1807,9 @@ paths:
         `byScope` conta, por escopo concedível, quantas chaves utilizáveis
         o possuem — chave com dois escopos conta nos dois, então a soma
         pode passar de `usableKeys`; o reservado `webhooks:manage` fica
-        fora da contagem, sem conceder nada; só contagens). Requer role
-        ADMIN.
+        fora da contagem, sem conceder nada; só contagens). `generatedAt`
+        é o instante ISO em que o status foi gerado, do mesmo relógio que
+        alimenta as janelas dos resumos. Requer role ADMIN.
       responses:
         '200':
           description: OK
@@ -1822,6 +1823,7 @@ paths:
                   activation:
                     type: object
                     properties:
+                      generatedAt: { type: string, format: date-time }
                       globalKillSwitchEnabled: { type: boolean }
                       organizationFlagEnabled: { type: boolean }
                       effectiveEnabled: { type: boolean }
