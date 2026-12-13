@@ -83,6 +83,7 @@ import {
 } from '../shared/http/methodNotAllowed.js';
 import { requireRole } from '../shared/middlewares/requireRole.js';
 import { unavailableLegacyModule } from './legacyModuleGate.js';
+import { mountSvixPortal } from './svixWiring.js';
 
 /**
  * Monta todas as rotas de API protegidas (autenticação + tenant + papel, conforme o módulo) e o
@@ -306,6 +307,9 @@ export function mountFeatureRoutes(app: Express): void {
   // middlewares (incluindo o apiLimiter) repetidamente para a mesma requisição,
   // estourando o rate limit em segundos com uma única chamada a um endpoint
   // inexistente (ex.: /api/analytics/overview, que nunca teve rota registrada).
+  // BFF do portal Svix outbound (Lia 29): dormente sem SVIX_SERVER_URL/SVIX_ADMIN_JWT.
+  mountSvixPortal(app);
+
   // Caminho que existe para outro método (ex.: QUERY/DELETE em rota só-GET) → 405 + Allow
   // (ST204 do Schemathesis); caminho inexistente continua 404.
   app.use('/api', apiNotFoundOrMethodNotAllowed(app));

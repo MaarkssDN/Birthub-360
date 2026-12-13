@@ -124,6 +124,7 @@ import { startSlaScheduler } from './src/lib/voice-hub/services/slaScheduler.js'
 // handlers locais e marca o registro DISPATCHED ao final.
 import { bitrixEventMeshBridge } from './src/features/integrations/bitrix/services/bitrixEventMeshBridge.service.js';
 import { startDomainEventOutboxRelay } from './src/lib/queue/outbox/prismaRuntime.js';
+import { registerSvixConsumer } from './src/bootstrap/svixWiring.js';
 
 async function start() {
   // Papel do banco com menor privilégio (sem superuser/BYPASSRLS/posse) — fatal em produção.
@@ -133,6 +134,8 @@ async function start() {
   // setupDI → bitrixEventMeshBridge.register) e o relay que reprocessa FAILED/PENDING.
   // Retorna null fora do modo DOMAIN_EVENT_OUTBOX=prisma (memória/dev) — no-op seguro.
   bitrixEventMeshBridge.register();
+  // Consumidor Svix outbound (Lia 29); dormente sem SVIX_SERVER_URL/SVIX_ADMIN_JWT.
+  registerSvixConsumer();
   const domainEventRelay = startDomainEventOutboxRelay();
   if (domainEventRelay) {
     logger.info('DomainEventOutbox relay iniciado no processo worker');
