@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { hashPasswordArgon2id } from '../src/lib/auth/password-hash.js';
-import { prisma } from '../src/lib/prisma.js';
-import { requestContext } from '../src/lib/async-context.js';
-import { assertProductionGuard } from './lib/prodGuard.js';
 import type { UserRole } from '@prisma/client';
+import { hashPassword } from 'better-auth/crypto';
+import { requestContext } from '../src/lib/async-context.js';
+import { prisma } from '../src/lib/prisma.js';
+import { assertAdminBootstrapProduction, isProductionTarget } from './lib/production-guard.js';
+import { logAuditEvent, resolveScriptActor } from './lib/script-audit.js';
 
 const ORG_NAME = 'Birth Hub 360';
 // Configurável por ambiente (ADMIN_EMAIL/ADMIN_NAME) porque o e-mail/nome do administrador único
@@ -34,8 +35,17 @@ function getAdminPassword(): string {
 }
 
 async function main() {
-  assertProductionGuard('seed-team');
   requestContext.enterWith({ bypassRls: true });
+
+  // Break-glass (desenho em camadas, decisão 007): em produção, bootstrap só sem
+  // ADMIN existente ou com flag one-shot; confirmação digitada do alvo sempre.
+  const existingAdminCount = isProductionTarget()
+    ? await prisma.user.count({ where: { role: 'ADMIN' } })
+    : 0;
+  const breakGlass = assertAdminBootstrapProduction('scripts/seed-team.ts', {
+    confirmationFlag: '--confirm-admin-bootstrap',
+    existingAdminCount,
+  });
 
   const adminPassword = getAdminPassword();
 
@@ -46,7 +56,7 @@ async function main() {
   });
   console.log(`Organização: ${org.name} (${org.id})`);
 
-  const passwordHash = await hashPasswordArgon2id(adminPassword);
+  const passwordHash = await hashPassword(adminPassword);
 
   // 1. Cria ou atualiza o usuário único administrador.
   const user = await prisma.user.upsert({
@@ -56,7 +66,7 @@ async function main() {
       role: DEFAULT_ADMIN_ROLE,
       organizationId: org.id,
       emailVerified: true,
-      mustChangePassword: false,
+      mustChangePassword: breakGlass.isProduction,
     },
     create: {
       name: DEFAULT_ADMIN_NAME,
@@ -64,7 +74,7 @@ async function main() {
       role: DEFAULT_ADMIN_ROLE,
       organizationId: org.id,
       emailVerified: true,
-      mustChangePassword: false,
+      mustChangePassword: breakGlass.isProduction,
     },
   });
 
@@ -100,7 +110,33 @@ async function main() {
     `OK  ${user.role.padEnd(10)} ${user.email} (usuário principal configurado com sucesso)`,
   );
 
-  // 2. Deleta todos os demais usuários.
+  // 2. Deleta todos os demais usuários. Em produção (break-glass) NUNCA deleta:
+  // bootstrap de admin não é faxina de usuários; remoção é pela tela de equipe.
+  if (breakGlass.isProduction) {
+    await prisma.auditLog.create({
+      data: {
+        action: 'ADMIN_BOOTSTRAP_BREAK_GLASS',
+        entity: 'User',
+        entityId: user.id,
+        tenantId: org.id,
+        details: JSON.stringify({
+          script: 'scripts/seed-team.ts',
+          actor: resolveScriptActor('SEED_TEAM_ACTOR'),
+          target: breakGlass.targetLabel,
+          existingAdminCount,
+        }),
+      },
+    });
+    logAuditEvent({
+      event: 'ADMIN_BOOTSTRAP_BREAK_GLASS',
+      script: 'scripts/seed-team.ts',
+      actor: resolveScriptActor('SEED_TEAM_ACTOR'),
+      target: breakGlass.targetLabel,
+      existingAdminCount,
+    });
+    console.log('Produção: deleção de outros usuários pulada (break-glass).');
+    return;
+  }
   const otherUsers = await prisma.user.findMany({
     where: { email: { not: DEFAULT_ADMIN_EMAIL } },
     select: { id: true, email: true },
