@@ -58,4 +58,20 @@ describe('buildDailyCallSeries', () => {
     const series = buildDailyCallSeries([], 1, lateNightUtc);
     expect(series).toEqual([{ date: '2026-12-12', calls: 0 }]);
   });
+
+  // R2 do G4 (Silas): virada de dia em America/Sao_Paulo.
+  it('meia-noite exata de SP (03:00 UTC) já é o dia novo; 02:59:59 UTC ainda é o anterior', () => {
+    expect(saoPauloDateKey(new Date('2026-12-13T02:59:59.000Z'))).toBe('2026-12-12');
+    expect(saoPauloDateKey(new Date('2026-12-13T03:00:00.000Z'))).toBe('2026-12-13');
+  });
+
+  it('janela atravessa a virada de ano sem buraco nem duplicar dia', () => {
+    const newYearSp = new Date('2027-01-01T04:00:00.000Z'); // 01:00 SP de 01/01/2027
+    const series = buildDailyCallSeries([{ date: '2026-12-31', calls: 2 }], 3, newYearSp);
+    expect(series).toEqual([
+      { date: '2026-12-30', calls: 0 },
+      { date: '2026-12-31', calls: 2 },
+      { date: '2027-01-01', calls: 0 },
+    ]);
+  });
 });
