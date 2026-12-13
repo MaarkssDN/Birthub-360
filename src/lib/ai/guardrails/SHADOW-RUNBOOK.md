@@ -40,3 +40,10 @@ Com 7/7 dias e `ciGreenOn` registrado, a minuta vira PRONTO PARA
 PARECER com prazo de 7 dias após o último gate. O parecer é do Silas
 (G4) e a decisão de produção/enforce real é do Marcelo — a minuta não
 aprova nada.
+
+## Critério único
+
+O dia satisfatório é definido por `meetsShadowCriteria`
+(`pii-shadow-daily.ts`), usado pelo relatório do dia, pelo append e pela
+avaliação do livro. Limiar não se duplica em outro módulo: mudar critério
+exige nova decisão registrada, não edição silenciosa.
