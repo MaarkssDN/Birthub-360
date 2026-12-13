@@ -112,3 +112,46 @@ export function compareReports(
     candidateBetter: regressions.length === 0 && improvements.length > 0,
   };
 }
+
+export interface ReportValidation {
+  valid: boolean;
+  errors: string[];
+}
+
+/**
+ * Valida um relatório vindo de fora (artefato de CI, candidato) antes de
+ * comparar: métrica fora de [0,1], schema errado ou aceite inconsistente
+ * com as métricas reprova — relatório adulterado não vira "melhora".
+ */
+export function validateBaselineReport(value: unknown): ReportValidation {
+  const errors: string[] = [];
+  if (typeof value !== 'object' || value === null) {
+    return { valid: false, errors: ['relatório não é objeto'] };
+  }
+  const report = value as Partial<BaselineReport>;
+  if (report.schemaVersion !== '1.0.0') errors.push('schemaVersion ≠ 1.0.0');
+  if (!report.datasetVersion) errors.push('datasetVersion ausente');
+  if (!report.method) errors.push('method ausente (método deve ser declarado)');
+  if (!report.codeSha) errors.push('codeSha ausente');
+  const metrics = report.metrics;
+  if (!metrics) {
+    errors.push('metrics ausente');
+    return { valid: false, errors };
+  }
+  for (const key of [...HIGHER_IS_BETTER, 'ingestionFailureRate'] as const) {
+    const metric = metrics[key];
+    if (typeof metric !== 'number' || metric < 0 || metric > 1) {
+      errors.push(`${key} fora de [0,1]: ${String(metric)}`);
+    }
+  }
+  if (typeof report.groundingMean !== 'number' || report.groundingMean < 0 || report.groundingMean > 1) {
+    errors.push('groundingMean fora de [0,1]');
+  }
+  if (errors.length === 0 && report.acceptance) {
+    const recomputed = evaluateAcceptance(metrics, BASELINE_ACCEPTANCE);
+    if (recomputed.passed !== report.acceptance.passed) {
+      errors.push('acceptance inconsistente com as métricas declaradas');
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}

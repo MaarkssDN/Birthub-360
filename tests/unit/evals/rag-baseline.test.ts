@@ -181,3 +181,32 @@ describe('rag-baseline comparação candidato × base', () => {
     expect(cmp.candidateBetter).toBe(false);
   });
 });
+
+import { validateBaselineReport } from '../../evals/rag-baseline/report';
+
+describe('rag-baseline validação de relatório externo', () => {
+  const read = (path: string) =>
+    readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+  const { run } = runLexicalBaseline(dataset, read, 'teste');
+  const report = buildBaselineReport(dataset, run);
+
+  it('relatório íntegro valida', () => {
+    expect(validateBaselineReport(JSON.parse(JSON.stringify(report)))).toEqual({
+      valid: true,
+      errors: [],
+    });
+  });
+
+  it('métrica impossível e aceite adulterado reprovam', () => {
+    const impossible = { ...report, metrics: { ...report.metrics, mrr: 1.5 } };
+    expect(validateBaselineReport(impossible).valid).toBe(false);
+    const forged = {
+      ...report,
+      metrics: { ...report.metrics, mrr: 0.1 },
+      acceptance: { passed: true, failures: [] },
+    };
+    const verdict = validateBaselineReport(forged);
+    expect(verdict.valid).toBe(false);
+    expect(verdict.errors.join(' ')).toContain('inconsistente');
+  });
+});
