@@ -59,6 +59,19 @@ describe('RealtimeCockpitWidget', () => {
     expect(screen.getByText('Atenção Operacional')).toBeTruthy();
   });
 
+  it('zeros de hoje são mostrados sem alerta inventado', () => {
+    hook.mockReturnValue({
+      data: { leadsToday: 0, dealsWonToday: 0, wonRevenueToday: 0, activitiesToday: 0, conversionRateToday: 0, anomaly: null },
+      loading: false,
+      error: null,
+      isLiveConnected: true,
+      refetch: vi.fn(),
+    });
+    render(<RealtimeCockpitWidget />);
+    expect(screen.queryByText('Atenção Operacional')).toBeNull();
+    expect(screen.getByText('SSE Live')).toBeTruthy();
+  });
+
   it('carregando sem dados não mostra métrica', () => {
     hook.mockReturnValue({ data: null, loading: true, error: null, isLiveConnected: false, refetch: vi.fn() });
     render(<RealtimeCockpitWidget />);
