@@ -33,6 +33,32 @@ describe('RealtimeCockpitWidget', () => {
     expect(screen.getByText('12')).toBeTruthy();
   });
 
+  it('anomalia detectada mostra alerta com desvio real', () => {
+    hook.mockReturnValue({
+      data: {
+        leadsToday: 2,
+        dealsWonToday: 0,
+        wonRevenueToday: 0,
+        activitiesToday: 3,
+        conversionRateToday: 0,
+        anomaly: {
+          detected: true,
+          severity: 'warning',
+          title: 'Queda de leads',
+          deviationPct: 42,
+          message: 'Volume abaixo do esperado.',
+        },
+      },
+      loading: false,
+      error: null,
+      isLiveConnected: true,
+      refetch: vi.fn(),
+    });
+    render(<RealtimeCockpitWidget />);
+    expect(screen.getByText(/Queda de leads \(42% de desvio\)/)).toBeTruthy();
+    expect(screen.getByText('Atenção Operacional')).toBeTruthy();
+  });
+
   it('carregando sem dados não mostra métrica', () => {
     hook.mockReturnValue({ data: null, loading: true, error: null, isLiveConnected: false, refetch: vi.fn() });
     render(<RealtimeCockpitWidget />);
