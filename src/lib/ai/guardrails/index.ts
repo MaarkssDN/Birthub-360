@@ -15,3 +15,11 @@ export {
   UNTRUSTED_FIELD_SYSTEM_NOTICE,
   type UntrustedPromptValue,
 } from './prompt-isolation.js';
+export {
+  observePii,
+  summarizeObservations,
+  PII_OBSERVATION_MAX_CHARS,
+  type PiiObservationOptions,
+  type PiiObservationReport,
+  type PiiObservationSummary,
+} from './pii-observation.js';
