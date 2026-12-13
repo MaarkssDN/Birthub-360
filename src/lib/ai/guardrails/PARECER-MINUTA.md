@@ -13,6 +13,7 @@ Parecer devido até: aguardando gates
 - Falsos positivos (pior dia): 0,00% — critério ≤ 2,00%
 - Canário sintético (pior dia): 0,00% — critério 0,00%
 - Perda vs. legado (pior dia): 0,00% — critério 0,00%
+- Latência p95 (pior dia registrado): NÃO REGISTRADO — critério ≤ 100 ms
 
 ## Pendências
 
