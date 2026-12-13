@@ -53,4 +53,12 @@ describe('WinLossAnalysis', () => {
     expect(await screen.findByText('Vitórias')).toBeTruthy();
     expect(post).toHaveBeenCalledWith('/api/intelligence/win-loss-analysis', {});
   });
+
+  it('falha ao rodar mostra erro, sem análise inventada', async () => {
+    dashboard.mockResolvedValue({ isEmpty: true, overview: {}, lostReasons: [] });
+    post.mockRejectedValue(new Error('IA indisponível'));
+    render(<WinLossAnalysis />);
+    fireEvent.click(await screen.findByText(/Gerar Análise Agora/));
+    expect(await screen.findByText('IA indisponível')).toBeTruthy();
+  });
 });
