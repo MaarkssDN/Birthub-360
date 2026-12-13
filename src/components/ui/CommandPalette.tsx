@@ -15,7 +15,10 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext.js';
 import { api } from '../../lib/api.js';
+import { hasRequiredRole } from '../../lib/auth/authorization.js';
+import { isTabVisibleInNav } from '../layout/moduleRegistry.js';
 import {
   OPEN_AI_CHAT_EVENT,
   OPEN_COMMAND_PALETTE_EVENT,
@@ -253,6 +256,19 @@ export function CommandPalette() {
     [navigate, close],
   );
 
+  const { currentUser, isAdmin, canAccessCommercialIntelligence, canAccessCopilotoIa } =
+    useAuth();
+  const navPermissions = useMemo(
+    () => ({
+      canAccessCommercialIntelligence,
+      canAccessCopilotoIa,
+      canManageOperations:
+        !!currentUser && hasRequiredRole(currentUser.role, ['ADMIN', 'GESTOR']),
+      isAdmin,
+    }),
+    [canAccessCommercialIntelligence, canAccessCopilotoIa, currentUser, isAdmin],
+  );
+
   const items = useMemo<ResultItem[]>(() => {
     const q = normalize(query.trim());
     const result: ResultItem[] = [];
@@ -279,16 +295,21 @@ export function CommandPalette() {
         icon: FileBarChart,
         onSelect: () => navigateAndClose('reports'),
       },
-      {
-        id: 'qa-ai',
-        group: 'Ações rápidas',
-        label: 'Chamar copiloto de IA',
-        icon: Bot,
-        onSelect: () => {
-          window.dispatchEvent(new Event(OPEN_AI_CHAT_EVENT));
-          close();
-        },
-      },
+      // Copiloto IA é gated (requires copilotoIa): ação rápida segue a mesma régua.
+      ...(navPermissions.canAccessCopilotoIa
+        ? [
+            {
+              id: 'qa-ai',
+              group: 'Ações rápidas' as const,
+              label: 'Chamar copiloto de IA',
+              icon: Bot,
+              onSelect: () => {
+                window.dispatchEvent(new Event(OPEN_AI_CHAT_EVENT));
+                close();
+              },
+            },
+          ]
+        : []),
       {
         id: 'qa-company',
         group: 'Ações rápidas',
@@ -444,7 +465,10 @@ export function CommandPalette() {
     result.push(...contextual.filter((a) => !q || normalize(a.label).includes(q)));
 
     const moduleItems: ResultItem[] = MODULE_ORDER.filter(
-      (tab) => !isNavHiddenTab(tab) && (!q || normalize(TAB_META[tab].label).includes(q)),
+      (tab) =>
+        !isNavHiddenTab(tab) &&
+        isTabVisibleInNav(tab, navPermissions) &&
+        (!q || normalize(TAB_META[tab].label).includes(q)),
     ).map((tab) => ({
       id: `mod-${tab}`,
       group: 'Navegar',
@@ -482,7 +506,7 @@ export function CommandPalette() {
     }
 
     return result;
-  }, [query, companies, contacts, navigateAndClose, close, pathname]);
+  }, [query, companies, contacts, navigateAndClose, close, pathname, navPermissions]);
 
   useEffect(() => {
     setActiveIndex(0);

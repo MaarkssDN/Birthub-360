@@ -17,8 +17,8 @@ const DailyClosingGate = lazy(() =>
 );
 
 const FullScreenLoader = () => (
-  <div className="min-h-screen bg-bg flex items-center justify-center">
-    <Loader2 className="animate-spin text-[var(--brand-primary)] w-8 h-8" />
+  <div role="status" aria-label="Carregando" className="min-h-screen bg-bg flex items-center justify-center">
+    <Loader2 aria-hidden="true" className="animate-spin text-[var(--brand-primary)] w-8 h-8" />
   </div>
 );
 

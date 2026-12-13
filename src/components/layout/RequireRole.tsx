@@ -26,7 +26,7 @@ export function RequireRole({ allowedRoles, children }: RequireRoleProps) {
     <div className="flex-1 flex items-center justify-center p-8">
       <div className="max-w-md text-center space-y-3">
         <div className="w-14 h-14 mx-auto rounded-2xl bg-soft border border-line flex items-center justify-center text-brand">
-          <ShieldAlert className="w-7 h-7" />
+          <ShieldAlert className="w-7 h-7" aria-hidden="true" />
         </div>
         <h2 className="text-lg font-bold text-ink">Acesso restrito</h2>
         <p className="text-sm text-ink-2">

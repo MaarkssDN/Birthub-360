@@ -207,6 +207,7 @@ export function SyncIndicator({ className = '' }: { className?: string }) {
         onMouseLeave={() => setShowTooltip(false)}
         onFocus={() => setShowTooltip(true)}
         onBlur={() => setShowTooltip(false)}
+        aria-busy={status === 'syncing'}
         aria-label={
           status === 'online'
             ? 'Conexão online e dados sincronizados'
@@ -264,11 +265,11 @@ export function SyncIndicator({ className = '' }: { className?: string }) {
             className="absolute top-full mt-2 right-0 z-50 min-w-[220px] max-w-xs p-2.5 rounded-xl bg-surface-elevated border border-line shadow-xl text-left text-xs pointer-events-none"
           >
             <div className="flex items-center gap-2 mb-1">
-              {status === 'online' && <Wifi className="w-3.5 h-3.5 text-emerald-500" />}
+              {status === 'online' && <Wifi className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />}
               {status === 'syncing' && (
-                <RefreshCw className="w-3.5 h-3.5 text-brand animate-spin" />
+                <RefreshCw className="w-3.5 h-3.5 text-brand animate-spin" aria-hidden="true" />
               )}
-              {status === 'offline' && <WifiOff className="w-3.5 h-3.5 text-amber-500" />}
+              {status === 'offline' && <WifiOff className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />}
               <span className="font-bold text-ink">
                 {status === 'online' && 'Conectado à nuvem'}
                 {status === 'syncing' && 'Sincronização em andamento'}

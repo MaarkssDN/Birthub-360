@@ -35,6 +35,8 @@ export function MobileNavDrawer({ isOpen, onClose, activeTab }: MobileNavDrawerP
 
       {/* Gaveta da Sidebar Mobile com suporte a Safe Area */}
       <aside
+        role="dialog"
+        aria-modal="true"
         aria-label="Navegação móvel"
         className="relative z-50 flex h-full w-64 max-w-[85vw] flex-col bg-surface-elevated border-r border-line shadow-2xl animate-slide-in-left pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
       >

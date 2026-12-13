@@ -570,7 +570,14 @@ export function AppLayout() {
                 </RequireRole>
               }
             />
-            <Route path="settings" element={<Settings />} />
+            <Route
+              path="settings"
+              element={
+                <RequireRole allowedRoles={['ADMIN']}>
+                  <Settings />
+                </RequireRole>
+              }
+            />
             <Route
               path="failover"
               element={
@@ -627,7 +634,14 @@ export function AppLayout() {
               path="settings/pillars"
               element={<Navigate to="/app/settings/pillars/hub" replace />}
             />
-            <Route path="settings/pillars/:pillar" element={<PillarSettingsHub />} />
+            <Route
+              path="settings/pillars/:pillar"
+              element={
+                <RequireRole allowedRoles={['ADMIN']}>
+                  <PillarSettingsHub />
+                </RequireRole>
+              }
+            />
             <Route
               path="settings_hub"
               element={<Navigate to="/app/settings/pillars/hub" replace />}

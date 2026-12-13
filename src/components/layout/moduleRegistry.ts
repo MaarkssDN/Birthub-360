@@ -341,7 +341,7 @@ export const PRODUCT_MODULES: ProductModule[] = [
       { tab: 'team', label: 'Equipe', requires: 'admin' },
       { tab: 'module-access', label: 'Acesso a Módulos', requires: 'admin' },
       { tab: 'usage', label: 'Consumo de IA', requires: 'admin' },
-      item('settings', 'Ajustes Globais'),
+      { tab: 'settings', label: 'Ajustes Globais', requires: 'admin' },
     ],
   },
   {
@@ -446,4 +446,21 @@ export function getActiveModuleId(pathname: string): ModuleId {
 
 export function getModuleById(id: ModuleId): ProductModule {
   return ALL_MODULES.find((m) => m.id === id) ?? HUB_MODULE;
+}
+
+/**
+ * Visibilidade de um tab pela mesma régua do rail/painel (`requires` do item).
+ * Tab sem item no registry (ex.: settings_* de pilar) segue visível — quem
+ * decide é a rota. Usado pela Command Palette para não expor item gated a
+ * papel sem acesso (achado Noa 31, 2026-12-13).
+ */
+export function isTabVisibleInNav(tab: TabType, permissions: ModuleNavPermissions): boolean {
+  // Ajustes por pilar (settings_*) são a mesma superfície administrativa de
+  // "Ajustes Globais": sem item próprio no registry, herdam o gate admin.
+  if (tab.startsWith('settings_')) return !!permissions.isAdmin;
+  for (const module of ALL_MODULES) {
+    const found = module.items.find((i) => i.tab === tab);
+    if (found) return itemVisible(found, permissions);
+  }
+  return true;
 }

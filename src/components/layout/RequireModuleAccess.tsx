@@ -20,8 +20,8 @@ export function RequireModuleAccess({ moduleKey, children }: RequireModuleAccess
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center p-8">
-        <Loader2 className="w-6 h-6 animate-spin text-ink-2" />
+      <div role="status" aria-label="Carregando acesso ao módulo" className="flex-1 flex items-center justify-center p-8">
+        <Loader2 className="w-6 h-6 animate-spin text-ink-2" aria-hidden="true" />
       </div>
     );
   }
@@ -32,7 +32,7 @@ export function RequireModuleAccess({ moduleKey, children }: RequireModuleAccess
     <div className="flex min-h-screen items-center justify-center bg-bg p-8">
       <div className="max-w-md text-center space-y-3">
         <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
-          <ShieldAlert className="w-7 h-7" />
+          <ShieldAlert className="w-7 h-7" aria-hidden="true" />
         </div>
         <h2 className="text-lg font-bold text-ink">Acesso Restrito</h2>
         <p className="text-sm text-ink-2">
