@@ -138,6 +138,10 @@ export function compareReports(
       deltas[`breakdown.${baseEntry.kind}.hitAt4`] = hitDelta;
       if (hitDelta < 0) regressions.push(`breakdown.${baseEntry.kind}.hitAt4`);
       if (hitDelta > 0) improvements.push(`breakdown.${baseEntry.kind}.hitAt4`);
+      const groundingKindDelta = candEntry.groundingMean - baseEntry.groundingMean;
+      deltas[`breakdown.${baseEntry.kind}.groundingMean`] = groundingKindDelta;
+      if (groundingKindDelta < 0) regressions.push(`breakdown.${baseEntry.kind}.groundingMean`);
+      if (groundingKindDelta > 0) improvements.push(`breakdown.${baseEntry.kind}.groundingMean`);
     }
   }
   const groundingDelta = candidate.groundingMean - baseline.groundingMean;

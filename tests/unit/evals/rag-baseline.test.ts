@@ -374,3 +374,20 @@ describe('rag-baseline comparação por tipo', () => {
     expect(cmp.candidateBetter).toBe(false);
   });
 });
+
+describe('rag-baseline fundamentação por tipo', () => {
+  it('fundamentação do tipo caindo veta melhor', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const base = buildBaselineReport(dataset, run);
+    const worse = {
+      ...base,
+      metrics: { ...base.metrics, contextPrecision: base.metrics.contextPrecision + 0.1 },
+      breakdown: base.breakdown.map((b, i) => (i === 0 ? { ...b, groundingMean: b.groundingMean - 0.5 } : b)),
+    };
+    const cmp = compareReports(base, worse);
+    expect(cmp.regressions.some((r) => r.endsWith('.groundingMean'))).toBe(true);
+    expect(cmp.candidateBetter).toBe(false);
+  });
+});
