@@ -525,6 +525,56 @@ describe('ApiKeysPanel', () => {
     expect(screen.getByRole('button', { name: 'Ver ativas' })).toBeTruthy();
   });
 
+  it('Limpar escopo volta a Todos os escopos preservando busca/estado/ordenação; ausente no padrão', async () => {
+    const usable = {
+      ...legacyKey,
+      scopes: ['leads:read'],
+      legacyInert: false,
+      legacyReason: null,
+    };
+    apiMock.activationStatus.mockResolvedValue({
+      activation: {
+        ...statusOff,
+        legacySummary: { total: 3, legacyInert: 0, revoked: 1 },
+        scopeSummary: { ...statusOff.scopeSummary, usableKeys: 2 },
+      },
+    });
+    apiMock.list.mockResolvedValue({
+      keys: [
+        { ...usable, id: 'k-ativa', name: 'parceiro ativa' },
+        {
+          ...usable,
+          id: 'k-rev',
+          name: 'parceiro revogada',
+          revokedAt: '2026-12-10T00:00:00.000Z',
+        },
+        { ...usable, id: 'k-outra', name: 'parceiro outra', scopes: ['contacts:read'] },
+      ],
+      legacySummary: { total: 3, legacyInert: 0, revoked: 1 },
+    });
+    render(<ApiKeysPanel />);
+
+    await screen.findByText('3 de 3 chaves');
+    // No padrão (Todos os escopos) o botão não existe.
+    expect(screen.queryByRole('button', { name: 'Limpar escopo' })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'parceiro' } });
+    fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'active' } });
+    fireEvent.change(screen.getByLabelText('Ordenar por'), { target: { value: 'name' } });
+    fireEvent.change(screen.getByLabelText('Escopo'), { target: { value: 'leads:read' } });
+    expect(screen.getByText('1 de 3 chaves')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar escopo' }));
+
+    // Só o Escopo volta ao padrão; busca, estado e ordenação são preservados.
+    expect((screen.getByLabelText('Escopo') as HTMLSelectElement).value).toBe('');
+    expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('parceiro');
+    expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('active');
+    expect((screen.getByLabelText('Ordenar por') as HTMLSelectElement).value).toBe('name');
+    expect(screen.getByText('2 de 3 chaves')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Limpar escopo' })).toBeNull();
+  });
+
   it('atalho Ver legadas inertes filtra a lista preservando busca/ordenação; zero sem botão', async () => {
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {

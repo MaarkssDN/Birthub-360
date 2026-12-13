@@ -1275,6 +1275,17 @@ export function ApiKeysPanel() {
                       Limpar estado
                     </Button>
                   )}
+                  {keyScopeFilter !== '' && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      // Limpa só o Escopo (volta a Todos os escopos),
+                      // preservando busca, estado e ordenação vigentes.
+                      onClick={() => setKeyScopeFilter('')}
+                    >
+                      Limpar escopo
+                    </Button>
+                  )}
                   {keyListFiltered && (
                     <Button
                       type="button"
