@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { runShadowDay } from '../pii-shadow-daily.js';
 import {
@@ -61,6 +62,28 @@ describe('livro dos 7 dias corridos de shadow', () => {
       appendShadowLedgerEntry(book, { ...day1, date: '2026-12-14', sha: 'outro' }),
     ).toThrow('SHA mudou');
     expect(appendShadowLedgerEntry(book, { ...day1, date: '2026-12-14' })).toHaveLength(2);
+  });
+
+  it('livro registrado em SHADOW-LEDGER.json confere com a avaliação', () => {
+    const ledger = JSON.parse(
+      readFileSync('src/lib/ai/guardrails/SHADOW-LEDGER.json', 'utf8'),
+    ) as {
+      codeSha: string;
+      ciGreenOn: string | null;
+      entries: ShadowLedgerEntry[];
+      assessment: { shadowComplete: boolean; consecutiveSatisfactoryDays: number };
+    };
+    // Só contadores/datas/SHA: nenhum campo de texto ou valor de PII.
+    expect(JSON.stringify(ledger)).not.toMatch(/@|texto|valor|span/i);
+    expect(ledger.entries.every((entry) => entry.sha === ledger.codeSha)).toBe(true);
+    const assessed = assessShadowLedger(ledger.entries, ledger.ciGreenOn ?? undefined);
+    expect(assessed.shadowComplete).toBe(ledger.assessment.shadowComplete);
+    expect(assessed.consecutiveSatisfactoryDays).toBe(
+      ledger.assessment.consecutiveSatisfactoryDays,
+    );
+    // Dia futuro não entra: última data registrada não passa de hoje (UTC).
+    const last = ledger.entries[ledger.entries.length - 1];
+    expect(last.date <= new Date().toISOString().slice(0, 10)).toBe(true);
   });
 
   it('sem data de CI verde o prazo do parecer não começa', () => {
