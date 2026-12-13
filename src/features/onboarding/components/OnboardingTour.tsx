@@ -5,6 +5,7 @@ import { BrandOrb } from '../../../components/ui/BrandOrb.js';
 import { Button } from '../../../components/ui/Button.js';
 import { useTheme } from '../../../contexts/ThemeContext.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
+import { hasSeenTour, markTourSeen } from '../tourStorage.js';
 
 type TourStep = {
   id: number;
@@ -39,7 +40,7 @@ const steps: TourStep[] = [
   },
 ];
 
-export function OnboardingTour() {
+export function OnboardingTour({ userId }: { userId: string }) {
   // R-Q6-1: com `prefers-reduced-motion: reduce`, o tour surge no estado
   // final imediato — sem o fade do overlay (300 ms), sem o scale-in do
   // cartão (spring ~600 ms) e sem a entrada da mensagem do passo (y 20).
@@ -52,9 +53,9 @@ export function OnboardingTour() {
   const { theme } = useTheme();
 
   useEffect(() => {
-    // Check if user has already seen the tour
-    const hasSeen = localStorage.getItem('@prospector:has_seen_tour');
-    if (!hasSeen) {
+    // "Já viu" é por usuário (tourStorage); o AppLayout já gateia a montagem,
+    // esta checagem é defesa em profundidade para montagens diretas.
+    if (!hasSeenTour(userId)) {
       // Delay before starting the tour
       // Sem chime aqui: tocar áudio sem nenhuma interação do usuário viola a regra de mídia da
       // Constituição (CLAUDE.md §9 — áudio nunca toca automaticamente por conveniência estética,
@@ -68,7 +69,7 @@ export function OnboardingTour() {
       return () => clearTimeout(timer);
     }
     return undefined;
-  }, []);
+  }, [userId]);
 
   const handleNext = () => {
     SoundFX.playClick();
@@ -81,7 +82,7 @@ export function OnboardingTour() {
 
   const handleClose = () => {
     setIsVisible(false);
-    localStorage.setItem('@prospector:has_seen_tour', 'true');
+    markTourSeen(userId);
   };
 
   if (!isVisible) return null;

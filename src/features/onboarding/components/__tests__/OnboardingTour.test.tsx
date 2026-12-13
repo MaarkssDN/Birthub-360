@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildTourStorageKey, LEGACY_TOUR_STORAGE_KEY } from '../../tourStorage.js';
+import { OnboardingTour } from '../OnboardingTour.js';
+
+vi.mock('../../../../components/ui/BrandOrb.js', () => ({
+  BrandOrb: () => <div>BRAND_ORB</div>,
+}));
+vi.mock('../../../../contexts/ThemeContext.js', () => ({
+  useTheme: () => ({ theme: 'dark' }),
+}));
+vi.mock('../../../../lib/soundEffects.js', () => ({
+  SoundFX: { playClick: vi.fn() },
+}));
+
+describe('OnboardingTour (Agente 37 Suri)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    window.localStorage.clear();
+  });
+
+  function renderTour(userId = 'user-1') {
+    const result = render(<OnboardingTour userId={userId} />);
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    return result;
+  }
+
+  it('aparece após o delay para usuário que ainda não viu', () => {
+    render(<OnboardingTour userId="user-1" />);
+    expect(screen.queryByText(/Bem-vindo/)).not.toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(screen.getByText(/Bem-vindo/)).toBeInTheDocument();
+  });
+
+  it('não aparece quando este usuário já viu', () => {
+    window.localStorage.setItem(buildTourStorageKey('user-1'), 'true');
+    renderTour();
+    expect(screen.queryByText(/Bem-vindo/)).not.toBeInTheDocument();
+  });
+
+  it('aparece para outro usuário mesmo se um já viu (chave por usuário)', () => {
+    window.localStorage.setItem(buildTourStorageKey('user-a'), 'true');
+    renderTour('user-b');
+    expect(screen.getByText(/Bem-vindo/)).toBeInTheDocument();
+  });
+
+  it('pular grava a chave do usuário e não grava a legada', () => {
+    renderTour();
+    fireEvent.click(screen.getByRole('button', { name: /Pular Tour/ }));
+    expect(window.localStorage.getItem(buildTourStorageKey('user-1'))).toBe('true');
+    expect(window.localStorage.getItem(LEGACY_TOUR_STORAGE_KEY)).toBeNull();
+    expect(screen.queryByText(/Bem-vindo/)).not.toBeInTheDocument();
+  });
+
+  it('avançar até o fim e concluir grava a chave do usuário', () => {
+    renderTour();
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(screen.getByRole('button', { name: /Avançar/ }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: /Começar/ }));
+    expect(window.localStorage.getItem(buildTourStorageKey('user-1'))).toBe('true');
+    expect(window.localStorage.getItem(LEGACY_TOUR_STORAGE_KEY)).toBeNull();
+  });
+});

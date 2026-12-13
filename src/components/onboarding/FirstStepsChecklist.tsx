@@ -26,13 +26,26 @@ function readCompletedIds(key: string): Set<string> {
   }
 }
 
-function readDismissed(key: string): boolean {
+const LEGACY_GLOBAL_DISMISSED_KEY = '@birthhub360:first-steps:dismissed';
+
+function readDismissed(key: string, canMigrateLegacy: boolean): boolean {
   if (typeof window === 'undefined') return false;
-  return (
-    window.localStorage.getItem(`${key}:dismissed`) === 'true' ||
-    window.localStorage.getItem('@birthhub360:first-steps:dismissed') === 'true' ||
-    window.localStorage.getItem('@prospector:has_seen_tour') === 'true'
-  );
+  try {
+    if (window.localStorage.getItem(`${key}:dismissed`) === 'true') return true;
+    // Dispensa global legada (sem usuário): migra para a chave deste usuário
+    // e remove a global, para o próximo usuário no mesmo browser ver o
+    // checklist. Tour visto/pulado NÃO dispensa o checklist (Agente 37 Suri:
+    // antes a chave global do tour suprimia os primeiros passos de quem
+    // justamente precisava deles).
+    if (canMigrateLegacy && window.localStorage.getItem(LEGACY_GLOBAL_DISMISSED_KEY) === 'true') {
+      window.localStorage.setItem(`${key}:dismissed`, 'true');
+      window.localStorage.removeItem(LEGACY_GLOBAL_DISMISSED_KEY);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 export function FirstStepsChecklist() {
@@ -44,12 +57,15 @@ export function FirstStepsChecklist() {
   const storageKey = storageKeyFor(userId, role);
 
   const [completedIds, setCompletedIds] = useState<Set<string>>(() => readCompletedIds(storageKey));
-  const [dismissed, setDismissed] = useState<boolean>(() => readDismissed(storageKey));
+  const canMigrateLegacy = Boolean(currentUser?.id);
+  const [dismissed, setDismissed] = useState<boolean>(() =>
+    readDismissed(storageKey, canMigrateLegacy),
+  );
 
   useEffect(() => {
     setCompletedIds(readCompletedIds(storageKey));
-    setDismissed(readDismissed(storageKey));
-  }, [storageKey]);
+    setDismissed(readDismissed(storageKey, canMigrateLegacy));
+  }, [storageKey, canMigrateLegacy]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

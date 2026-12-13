@@ -50,10 +50,29 @@ describe('FirstStepsChecklist', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('não renderiza quando o tour já foi visto (@prospector:has_seen_tour)', () => {
+  it('renderiza mesmo quando o tour já foi visto (tour não dispensa o checklist)', () => {
     window.localStorage.setItem('@prospector:has_seen_tour', 'true');
-    const { container } = renderChecklist();
+    window.localStorage.setItem('@birthhub360:tour:seen:user-1', 'true');
+    renderChecklist();
+    expect(screen.getByText('Primeiros passos')).toBeInTheDocument();
+  });
+
+  it('migra a dispensa global legada para o usuário e remove a global', () => {
+    window.localStorage.setItem('@birthhub360:first-steps:dismissed', 'true');
+    const { container, unmount } = renderChecklist();
     expect(container.firstChild).toBeNull();
+    expect(
+      window.localStorage.getItem('@birthhub360:first-steps:user-1:VISUALIZADOR:dismissed'),
+    ).toBe('true');
+    expect(window.localStorage.getItem('@birthhub360:first-steps:dismissed')).toBeNull();
+    unmount();
+
+    // Próximo usuário no mesmo browser vê o checklist.
+    mockUseAuth.mockReturnValue({
+      currentUser: { id: 'user-2', role: 'VISUALIZADOR' },
+    });
+    renderChecklist();
+    expect(screen.getByText('Primeiros passos')).toBeInTheDocument();
   });
 
   it('não renderiza quando dispensado globalmente ou por chave do usuário', () => {
