@@ -33,6 +33,26 @@ describe('UnifiedTimelineWidget', () => {
     expect(document.body.textContent).toContain('Concluído');
   });
 
+  it('evento falho mostra selo de falha', () => {
+    hook.mockReturnValue({
+      events: [
+        {
+          id: '2',
+          timestamp: new Date().toISOString(),
+          entityType: 'deal',
+          title: 'Envio falhou',
+          outcome: 'failed',
+        },
+      ],
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(<UnifiedTimelineWidget />);
+    expect(screen.getByText('Envio falhou')).toBeTruthy();
+    expect(document.body.textContent).toContain('Falha / Cancelado');
+  });
+
   it('carregando não mostra vazio nem evento', () => {
     hook.mockReturnValue({ events: [], loading: true, error: null, refetch: vi.fn() });
     render(<UnifiedTimelineWidget />);
