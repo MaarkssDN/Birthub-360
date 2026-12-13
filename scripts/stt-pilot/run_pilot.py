@@ -13,6 +13,8 @@ Saída: JSON em <workdir>/results.json e resumo no stdout.
 import argparse, json, os, re, resource, subprocess, sys, time, unicodedata, urllib.request, wave
 from pathlib import Path
 
+from normalize import normalize_tokens
+
 VOICE = "pt_BR-faber-medium"
 VOICE_BASE = ("https://huggingface.co/rhasspy/piper-voices/resolve/main/"
               "pt/pt_BR/faber/medium/")
@@ -40,6 +42,17 @@ def wer(ref: str, hyp: str) -> float:
 
 def cer(ref: str, hyp: str) -> float:
     r, h = " ".join(norm(ref)), " ".join(norm(hyp))
+    return edit_distance(list(r), list(h)) / len(r) if r else (0.0 if not h else 1.0)
+
+
+def wer_norm(ref: str, hyp: str) -> float:
+    """WER com normalização numérica igual p/ referência e hipótese (complementa o bruto)."""
+    r, h = normalize_tokens(ref), normalize_tokens(hyp)
+    return edit_distance(r, h) / len(r) if r else (0.0 if not h else 1.0)
+
+
+def cer_norm(ref: str, hyp: str) -> float:
+    r, h = " ".join(normalize_tokens(ref)), " ".join(normalize_tokens(hyp))
     return edit_distance(list(r), list(h)) / len(r) if r else (0.0 if not h else 1.0)
 
 
@@ -125,6 +138,8 @@ def main() -> int:
                        "rtf": round(elapsed / dur, 3) if dur else None,
                        "wer": round(wer(ref[fid], hyp), 4),
                        "cer": round(cer(ref[fid], hyp), 4),
+                       "wer_norm": round(wer_norm(ref[fid], hyp), 4),
+                       "cer_norm": round(cer_norm(ref[fid], hyp), 4),
                        "hypothesis": hyp}
                 results.append(row)
                 print(json.dumps(row, ensure_ascii=False), flush=True)

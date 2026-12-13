@@ -70,3 +70,54 @@ paga aguarda autorização financeira.
 - Typecheck/lint/build do repo: NÃO EXECUTADOS — nenhuma alteração em
   código TypeScript; só `scripts/stt-pilot/` (Python + JSON + Markdown).
 - Sem autoaprovação: G4 do Silas pendente sobre este commit.
+
+## Fechamento das ressalvas G4 (Silas) — execução local 63 Lira, 2026-12-13
+
+Não é aprovação: auditoria G4 delta pendente (outra IA/Silas). Sem push/PR/merge.
+Branch local `lira-g4-local` sobre `a3ae7131`; resultados originais
+(`results-*.json`) preservados sem alteração.
+
+### WER e formato numérico (fechado em código + teste)
+- `normalize.py`: normalização numérica pt-BR (cardinais por extenso até
+  bilhões, "1.250", "10%", "R$ 5") aplicada **igualmente** a referência e
+  hipótese. `run_pilot.py` passa a gravar `wer_norm`/`cer_norm` **ao lado** de
+  `wer`/`cer` (o WER bruto continua reportado, nada foi substituído).
+- Testes sem modelo: `cd scripts/stt-pilot && python -m unittest -v test_normalize`.
+- `recompute_normalized.py` recalcula a partir das hipóteses já salvas e grava
+  `results-sem-vad-normalizado.json` / `results-com-vad-normalizado.json`.
+- Antes → depois (média simples, mesmas hipóteses salvas; "limpas" = curta,
+  comercial, acentos, longa):
+
+| Rodada | Modelo | WER limpas bruto → norm | WER todas bruto → norm | fixture "numeros" bruto → norm |
+|---|---|---|---|---|
+| sem VAD | tiny | 0,282 → 0,234 | 0,272 → 0,156 | 0,500 → 0,133 |
+| sem VAD | base | 0,203 → 0,130 | 0,215 → 0,107 | 0,542 → 0,333 |
+| com VAD | base | 0,191 → 0,118 | 0,209 → 0,076 | 0,542 → 0,133 |
+| com VAD | small | 0,088 → 0,015 | 0,157 → 0,007 | 0,542 → 0,000 |
+
+  (pequena diferença de arredondamento no tiny/limpas: 0,282 recomputado vs
+  0,283 da tabela acima.) Erro de reconhecimento do número em si (ex.: base
+  "4.200 e 17" contra 4217) segue contando como erro: normaliza formato, não
+  conteúdo. Fora de escopo: decimais com vírgula, ordinais, "9h30".
+
+### Amostra sintética (ampliada; medição NÃO VÁLIDA neste ambiente)
+- `fixtures.json`: +8 frases pt-BR (valor-reais, data-quantidade,
+  cem-por-cento, milhao, hora-prazo, comando-cancelar, acentos-2,
+  resumo-ligacao); total 14 (6 originais + 8). Texto por extenso, com números.
+- Áudio/medição das novas: tentado em venv novo (/tmp) — o Piper 1.9.1 com
+  onnxruntime 1.32.0 (e também 1.22.1) gerou áudio **não inteligível** (hipóteses
+  vazias, WER 1,0). Resultado descartado, não incluído no repo. Geração de
+  áudio e medição das 8 frases novas: **NÃO EXECUTADA com validade**.
+
+### Benchmark RTF ≤ 0,5 (NÃO ATINGIDO / NÃO VALIDADO)
+- Critério mantido em RTF ≤ 0,5, ≤ 2 threads (limiar inalterado).
+- Esta máquina estava saturada por outros agentes (load average 50–128, ~1,3 GB
+  livres); além disso o áudio sintético acima ficou inválido. Nenhum RTF novo é
+  reportado como prova. Benchmark em CPU dedicada = dependência de hardware/Marcelo.
+
+### Gates
+- `python -m py_compile scripts/stt-pilot/*.py`: OK.
+- `python -m unittest -v test_normalize`: 12/12.
+- Nenhum workflow em `.github/workflows` cobre Python em `scripts/` (sem
+  setup-python/pytest/ruff): os testes novos não rodam em CI sem decisão do Marcelo.
+- Typecheck/lint/build do monorepo TS: NÃO EXECUTADOS (nenhum TS alterado; prova no CI).

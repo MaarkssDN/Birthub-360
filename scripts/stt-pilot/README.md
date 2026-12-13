@@ -16,3 +16,10 @@ python3 -m venv /tmp/venv-stt
 
 `--vad` (vad_filter Silero) é obrigatório na prática: sem ele, 10 s de
 silêncio custaram 118,7 s no modelo base (ver RESULTADOS.md).
+
+Testes (sem modelo, sem rede) e WER normalizado — ver `RESULTADOS.md`:
+
+```bash
+cd scripts/stt-pilot && python3 -m unittest -v test_normalize
+python3 recompute_normalized.py   # grava results-*-normalizado.json (originais intactos)
+```
