@@ -270,9 +270,11 @@ declara que já está filtrado, sem refazer a consulta.
 ### Atalhos para a lista de chaves
 
 Os avisos e linhas de resumo também têm atalhos para a lista — **Ver
-revogadas**, **Ver legadas inertes**, **Ver expirando**, **Ver expiradas**
-e **Ver sem uso recente** — cada um só quando a contagem correspondente é
-maior que zero (expirando e expiradas podem aparecer lado a lado). O
+ativas** (as utilizáveis: não revogadas, não expiradas e não legadas
+inertes), **Ver revogadas**, **Ver legadas inertes**, **Ver expirando**,
+**Ver expiradas** e **Ver sem uso recente** — cada um só quando a
+contagem correspondente é maior que zero (expirando e expiradas podem
+aparecer lado a lado). O
 atalho aplica o filtro **Estado** correspondente na seção **Chaves
 existentes**, **preservando busca, escopo e ordenação vigentes**, e leva
 rolagem e foco até a lista (sem roubar o foco se ele já estiver dentro da
