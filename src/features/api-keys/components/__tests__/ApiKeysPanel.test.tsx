@@ -705,6 +705,47 @@ describe('ApiKeysPanel', () => {
     expect(screen.getByText('5 de 5 chaves')).toBeTruthy();
   });
 
+  it('destaque da busca: <mark> sem acento/caixa em nome e escopos, texto original intacto', async () => {
+    const base = { ...legacyKey, legacyInert: false, legacyReason: null };
+    apiMock.list.mockResolvedValue({
+      keys: [
+        {
+          ...base,
+          id: 'k-integracao',
+          name: 'Integração Integração',
+          scopes: ['leads:read', 'deals:read'],
+          invalidScopes: ['foo:read'],
+        },
+        { ...base, id: 'k-outra', name: 'outra chave', scopes: ['contacts:read'] },
+      ],
+      legacySummary: { total: 2, legacyInert: 0 },
+    });
+    const { container } = render(<ApiKeysPanel />);
+    expect(await screen.findByText('Integração Integração')).toBeTruthy();
+    // Sem termo, nenhum destaque.
+    expect(container.querySelectorAll('mark')).toHaveLength(0);
+
+    // Nome com acento: duas ocorrências destacadas, original preservado.
+    fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'integracao' } });
+    expect(screen.getByText('1 de 2 chaves')).toBeTruthy();
+    let marks = [...container.querySelectorAll('mark')];
+    expect(marks.map((mark) => mark.textContent)).toEqual(['Integração', 'Integração']);
+    expect(marks[0].closest('p')?.textContent).toBe('Integração Integração');
+
+    // Escopos (incl. inválido exibido): caixa do termo não importa.
+    fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'READ' } });
+    expect(screen.getByText('2 de 2 chaves')).toBeTruthy();
+    marks = [...container.querySelectorAll('mark')];
+    expect(marks.map((mark) => mark.textContent)).toEqual(['read', 'read', 'read', 'read']);
+    expect(marks[0].closest('p')?.textContent).toBe('leads:read, deals:read');
+
+    // Só espaços: sem destaque e lista completa, como termo vazio.
+    fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: '   ' } });
+    expect(screen.getByText('2 de 2 chaves')).toBeTruthy();
+    expect(container.querySelectorAll('mark')).toHaveLength(0);
+    expect(screen.getByText('Integração Integração')).toBeTruthy();
+  });
+
   it('filtro por escopo: exato, combina com estado/busca, limpar restaura', async () => {
     const base = { ...legacyKey, legacyInert: false, legacyReason: null };
     // Catálogo completo do status: 6 concedíveis + reservado.
@@ -1234,7 +1275,9 @@ describe('ApiKeysPanel', () => {
     expect((screen.getByLabelText('Ordenar por') as HTMLSelectElement).value).toBe('name');
     expect((screen.getByLabelText('Ação') as HTMLSelectElement).value).toBe('API_KEY_WRITE');
     expect((screen.getByLabelText('Chave') as HTMLSelectElement).value).toBe('k-parceiro');
-    expect(screen.getByText('parceiro leads')).toBeTruthy();
+    expect(screen.getByText('parceiro', { selector: 'mark' }).closest('p')?.textContent).toBe(
+      'parceiro leads',
+    );
     expect(screen.queryByText('contatos leitura')).toBeNull();
   });
 
@@ -1249,15 +1292,20 @@ describe('ApiKeysPanel', () => {
 
     expect(await screen.findByText(/Não foi possível atualizar: Falha temporária\./)).toBeTruthy();
     expect(screen.getByText(/dados anteriores e os filtros foram mantidos/)).toBeTruthy();
-    // Tela e filtros intactos: nada foi apagado pela falha.
-    expect(screen.getByText('chave antiga')).toBeTruthy();
+    // Tela e filtros intactos: nada foi apagado pela falha. O nome segue
+    // inteiro, com o termo buscado destacado em <mark>.
+    expect(screen.getByText('antiga', { selector: 'mark' }).closest('p')?.textContent).toBe(
+      'chave antiga',
+    );
     expect(screen.getByText('Kill switch global')).toBeTruthy();
     expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('antiga');
     expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('legacy');
 
     fireEvent.click(screen.getByRole('button', { name: 'Tentar atualizar novamente' }));
     await waitFor(() => expect(screen.queryByText(/Não foi possível atualizar/)).toBeNull());
-    expect(screen.getByText('chave antiga')).toBeTruthy();
+    expect(screen.getByText('antiga', { selector: 'mark' }).closest('p')?.textContent).toBe(
+      'chave antiga',
+    );
     expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('antiga');
   });
 

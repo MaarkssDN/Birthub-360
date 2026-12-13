@@ -1,5 +1,5 @@
 import { AlertTriangle, Copy, Download, KeyRound, Loader2, RefreshCw, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import {
   Card,
@@ -174,6 +174,65 @@ function matchesKeySearch(key: ApiKeyListItem, search: string): boolean {
  */
 function matchesKeyScope(key: ApiKeyListItem, scope: string): boolean {
   return !scope || key.scopes.includes(scope);
+}
+
+/**
+ * Destaque do termo buscado com <mark>, casando sem acento/caixa como a
+ * busca, mas preservando o texto original (acentos e caixa intactos).
+ * O <mark> envolve o próprio texto, sem duplicá-lo: a leitura assistiva
+ * percorre o nome/escopo uma única vez, sem aria-label paralelo.
+ * Termo vazio ou só espaços não destaca nada.
+ */
+function highlightSearch(text: string, search: string): ReactNode {
+  const term = normalizeSearch(search);
+  if (!term) return text;
+
+  // Texto normalizado com mapa de volta aos índices do original.
+  let normalized = '';
+  const ranges: { start: number; end: number }[] = [];
+  for (let i = 0; i < text.length; ) {
+    const char = String.fromCodePoint(text.codePointAt(i) as number);
+    const folded = char
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    if (folded.length === 0 && ranges.length > 0) {
+      // Marca combinante solta: pertence ao caractere anterior.
+      ranges[ranges.length - 1].end = i + char.length;
+    }
+    for (let j = 0; j < folded.length; j += 1) {
+      normalized += folded[j];
+      ranges.push({ start: i, end: i + char.length });
+    }
+    i += char.length;
+  }
+
+  const matches: { start: number; end: number }[] = [];
+  for (
+    let at = normalized.indexOf(term);
+    at !== -1;
+    at = normalized.indexOf(term, at + term.length)
+  ) {
+    const start = ranges[at].start;
+    const end = ranges[at + term.length - 1].end;
+    const previous = matches[matches.length - 1];
+    if (previous && start < previous.end) {
+      previous.end = Math.max(previous.end, end);
+    } else {
+      matches.push({ start, end });
+    }
+  }
+  if (matches.length === 0) return text;
+
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  matches.forEach((match, index) => {
+    if (match.start > cursor) parts.push(text.slice(cursor, match.start));
+    parts.push(<mark key={index}>{text.slice(match.start, match.end)}</mark>);
+    cursor = match.end;
+  });
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return parts;
 }
 
 type KeySort = 'server' | 'name' | 'created' | 'expires' | 'lastUsed';
@@ -960,7 +1019,9 @@ export function ApiKeysPanel() {
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-bold text-ink">{key.name}</p>
+                      <p className="text-sm font-bold text-ink">
+                        {highlightSearch(key.name, keySearch)}
+                      </p>
                       {key.legacyInert && (
                         <span className="text-[10px] font-bold uppercase tracking-wide text-brand-ink dark:text-brand bg-brand/10 px-1.5 py-0.5 rounded">
                           Legada inerte
@@ -978,11 +1039,24 @@ export function ApiKeysPanel() {
                       )}
                     </div>
                     <p className="text-xs font-mono text-ink-2 break-all">
-                      {key.scopes.length > 0 ? key.scopes.join(', ') : 'sem escopos'}
+                      {key.scopes.length > 0
+                        ? key.scopes.map((scope, index) => (
+                            <Fragment key={`${scope}-${index}`}>
+                              {index > 0 ? ', ' : null}
+                              {highlightSearch(scope, keySearch)}
+                            </Fragment>
+                          ))
+                        : 'sem escopos'}
                     </p>
                     {key.invalidScopes.length > 0 && (
                       <p className="text-xs text-ink-2">
-                        Escopos inválidos (não concedem acesso): {key.invalidScopes.join(', ')}
+                        Escopos inválidos (não concedem acesso):{' '}
+                        {key.invalidScopes.map((scope, index) => (
+                          <Fragment key={`${scope}-${index}`}>
+                            {index > 0 ? ', ' : null}
+                            {highlightSearch(scope, keySearch)}
+                          </Fragment>
+                        ))}
                       </p>
                     )}
                     <p className="text-xs text-ink-2">
