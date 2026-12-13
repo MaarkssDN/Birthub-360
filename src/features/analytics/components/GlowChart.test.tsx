@@ -23,6 +23,11 @@ describe('GlowChart', () => {
     expect(button?.getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('série vazia declara sem dados, sem totais inventados', () => {
+    render(<GlowChart data={[]} />);
+    expect(screen.getByText('Sem dados suficientes ainda.')).toBeTruthy();
+  });
+
   it('erro mostra a mensagem em vez de série vazia', () => {
     render(<GlowChart data={[]} error="Falha ao buscar analytics" />);
     expect(screen.getByText('Falha ao buscar analytics')).toBeTruthy();
