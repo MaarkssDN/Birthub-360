@@ -70,6 +70,12 @@ describe('DashboardExtensions', () => {
     expect(screen.getByText(/0\.0/)).toBeTruthy();
   });
 
+  it('TmqTile um dia usa singular', () => {
+    render(<TmqTile value={1} />);
+    expect(screen.getByText(/1\.0/)).toBeTruthy();
+    expect(screen.getByText('dia')).toBeTruthy();
+  });
+
   it('TmqTile formata dias com uma casa', () => {
     render(<TmqTile value={3.26} />);
     expect(screen.getByText(/3\.3/)).toBeTruthy();

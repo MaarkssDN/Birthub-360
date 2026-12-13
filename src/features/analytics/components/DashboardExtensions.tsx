@@ -46,7 +46,8 @@ export function TmqTile({ value }: { value?: number | null }) {
   if (value == null) return null;
   return (
     <div className="text-4xl font-black text-slate-200">
-      {value.toFixed(1)} <span className="text-lg font-normal text-slate-400">dias</span>
+      {value.toFixed(1)}{' '}
+      <span className="text-lg font-normal text-slate-400">{value === 1 ? 'dia' : 'dias'}</span>
     </div>
   );
 }
