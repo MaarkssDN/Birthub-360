@@ -745,6 +745,28 @@ model Lead {
   @@index([savedSearchId])
   @@index([companyId])
   @@index([contactId])
+  // Cora 16 (P1-1/P1-3, migration 20261212220000_lead_scanner_indexes):
+  // scanners cross-tenant de Lead não têm organizationId no WHERE, então os
+  // índices org-liderados acima não servem e a varredura caía em Seq Scan.
+  // 1) Follow-up WhatsApp (followUp.worker.ts): lotes keyset
+  //    (lastInteraction, id) sobre status IN ('Lead Recebido', 'Qualificação (SDR)')
+  //    — rótulos físicos do enum via @map, não os nomes Prisma Lead_Recebido/
+  //    Qualificacao_SDR usados no código (correção Vera 12, 2026-12-12).
+  //    e deletedAt IS NULL. O predicado parcial vive só na migration SQL (a
+  //    DSL do Prisma não expressa WHERE parcial — mesmo precedente do
+  //    CadenceRun_leadId_idx); este @@index plano mapeia o nome real
+  //    "Lead_followup_scan_idx" para não virar drift não gerenciado. Mudar o
+  //    conjunto de status do scanner exige atualizar o predicado na migration.
+  //    NÃO rode `prisma db push` num banco novo sem aplicar as migrations:
+  //    sem elas o índice nasce sem o predicado (maior, mas funcional).
+  @@index([lastInteraction, id], map: "Lead_followup_scan_idx")
+  // 2) Retenção de landing (landingLeadRetention.worker.ts):
+  //    { source, status: 'Lead Recebido', updatedAt <= cutoff } take 100, sem
+  //    filtro de deletedAt — por isso este é geral, não parcial. Limita o
+  //    pior caso quando os elegíveis são raros (antes: Seq Scan até achar o
+  //    lote). Auto-anonimização por org já é servida por
+  //    (organizationId, status, funnel) e não depende deste índice.
+  @@index([status, updatedAt])
 }
 
 model Activity {
@@ -1771,8 +1793,8 @@ model Prompt {
   history   Json
   approved  Boolean  @default(false)
 
-  // Nulo só até a migração de contract (NOT NULL) entrar em PR próprio, após a pré-checagem humana
-  // de órfãos (DEM-20261211-010, parecer do 09 no #774). Todos os escritores já gravam o tenant.
+  // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
+  // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos.
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
@@ -1841,9 +1863,6 @@ model AgentMemory {
   updatedAt    DateTime          @updatedAt
 
   contactId      String?
-  /// DEM-20261211-010: vínculo estruturado com o lead (sem FK, como contactId) para localizar e apagar
-  /// a memória do titular (LGPD art. 18) sem varrer o JSON `messages`.
-  leadId         String?
 
   // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
   // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos. Como
@@ -1861,7 +1880,6 @@ model AgentMemory {
   @@unique([sessionId, agentType, organizationId])
   @@index([organizationId])
   @@index([organizationId, contactId])
-  @@index([organizationId, leadId])
 }
 
 enum AgentMemoryStatus {
@@ -1885,11 +1903,6 @@ model AILog {
   /// anteriores a esta coluna e chamadas de infraestrutura sem agente identificável não têm como
   /// ser atribuídos retroativamente. Mesmo conjunto de valores de `AIPendingAction.agentRole`.
   agentRole      String?
-  /// DEM-20261211-010: resultado da chamada. Linhas anteriores à coluna só existem porque a chamada
-  /// concluiu (falhas não eram registradas), então `true` é o valor real delas, não um chute.
-  success        Boolean       @default(true)
-  /// Código curto e sem PII da falha (ex.: 'timeout', 'rate_limited', 'provider_error'); nulo em sucesso.
-  errorCode      String?
   createdAt      DateTime      @default(now())
 
   @@index([organizationId, createdAt])
@@ -3307,8 +3320,6 @@ model AIPendingAction {
   outcomeNotes      String?
   outcomeMeasuredAt DateTime?
   outcomeMeasuredBy String?
-  /// Nulo só até a migração de contract (NOT NULL) entrar em PR próprio, após a pré-checagem humana
-  /// de órfãos (DEM-20261211-010). Todos os produtores (agentes, tools, scheduler) já gravam o tenant.
   organizationId    String?
   organization      Organization?          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdAt         DateTime               @default(now())

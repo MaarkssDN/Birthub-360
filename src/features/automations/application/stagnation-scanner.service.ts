@@ -83,27 +83,47 @@ function daysSince(date: Date, now: Date): number {
  * Reaproveita o AuditLog já usado por `automationHistoryService.record` (mesmo padrão de histórico
  * de execução da missão original — nenhum modelo novo).
  */
-async function alreadyNotifiedForStreak(
+/**
+ * Conjuntos (leadId, streakKey) já notificados por esta automação, numa
+ * única query por automação (Cora 16, P1-4). Antes era um `findFirst` com
+ * 3× `details contains` POR LEAD (até SCAN_LIMIT_PER_AUTOMATION substring
+ * scans por automação/org/tick sobre o histórico crescente). A semântica de
+ * substring é preservada exatamente: uma linha só marca o par se `details`
+ * contém `"entityId":"<leadId>"`, `"streakKey":"<streakKey>"` e
+ * `"status":"success"` — o OR por lead só reduz as linhas devolvidas.
+ */
+async function loadNotifiedStreaks(
   organizationId: string,
   automationId: string,
-  leadId: string,
-  streakKey: string,
-): Promise<boolean> {
-  const existing = await prisma.auditLog.findFirst({
+  candidates: Array<{ leadId: string; streakKey: string }>,
+): Promise<Set<string>> {
+  const notified = new Set<string>();
+  if (candidates.length === 0) return notified;
+
+  const rows = await prisma.auditLog.findMany({
     where: {
       tenantId: organizationId,
       entity: 'Automation',
       entityId: automationId,
       action: 'AUTOMATION_EXECUTION',
-      AND: [
-        { details: { contains: `"entityId":"${leadId}"` } },
-        { details: { contains: `"streakKey":"${streakKey}"` } },
-        { details: { contains: '"status":"success"' } },
-      ],
+      AND: [{ details: { contains: '"status":"success"' } }],
+      OR: candidates.map((c) => ({ details: { contains: `"entityId":"${c.leadId}"` } })),
     },
-    select: { id: true },
+    select: { details: true },
   });
-  return existing != null;
+
+  for (const row of rows) {
+    if (!row.details) continue;
+    for (const candidate of candidates) {
+      if (
+        row.details.includes(`"entityId":"${candidate.leadId}"`) &&
+        row.details.includes(`"streakKey":"${candidate.streakKey}"`)
+      ) {
+        notified.add(`${candidate.leadId}\n${candidate.streakKey}`);
+      }
+    }
+  }
+  return notified;
 }
 
 interface StagnationScanResult {
@@ -199,13 +219,20 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
             });
             leadsScanned += leads.length;
 
+            const notifiedStreaks = await loadNotifiedStreaks(
+              organizationId,
+              automation.id,
+              leads.map((lead) => ({
+                leadId: lead.id,
+                streakKey: lead.lastInteraction ? lead.lastInteraction.toISOString() : 'never',
+              })),
+            );
+
             for (const lead of leads) {
               const referenceDate = lead.lastInteraction ?? lead.createdAt;
               const streakKey = lead.lastInteraction ? lead.lastInteraction.toISOString() : 'never';
 
-              if (
-                await alreadyNotifiedForStreak(organizationId, automation.id, lead.id, streakKey)
-              ) {
+              if (notifiedStreaks.has(`${lead.id}\n${streakKey}`)) {
                 continue;
               }
 

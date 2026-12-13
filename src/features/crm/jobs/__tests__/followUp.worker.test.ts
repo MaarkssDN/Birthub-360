@@ -165,3 +165,51 @@ describe('runDailyFollowUpScan — opt-out oficial (LGPD B-13) e isolamento de t
     expect(sendWhatsAppMessageMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('runDailyFollowUpScan — paginação keyset em lotes (P1-1, Cora 16)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sendWhatsAppMessageMock.mockResolvedValue(true);
+    leadUpdateMock.mockResolvedValue({});
+    contactFindFirstMock.mockResolvedValue({ id: 'contact-1', whatsapp: '+5511999990000' });
+    checkOptOutMock.mockResolvedValue({ blocked: false, allowed: true, code: null, reason: null });
+  });
+
+  it('lote cheio busca o próximo com cursor (lastInteraction, id) e select enxuto', async () => {
+    const base = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    const batch = Array.from({ length: 200 }, (_, i) => ({
+      id: `lead-${String(i).padStart(3, '0')}`,
+      organizationId: 'org-1',
+      contactId: 'contact-1',
+      lastInteraction: new Date(base.getTime() + i * 1000),
+    }));
+    const tail = [
+      {
+        id: 'lead-200',
+        organizationId: 'org-1',
+        contactId: 'contact-1',
+        lastInteraction: new Date(base.getTime() + 200 * 1000),
+      },
+    ];
+    leadFindManyMock.mockResolvedValueOnce(batch).mockResolvedValueOnce(tail);
+
+    const result = await runDailyFollowUpScan();
+
+    expect(result).toEqual({ eligible: 201, sentCount: 201, skippedOptOut: 0 });
+    expect(leadFindManyMock).toHaveBeenCalledTimes(2);
+    const firstCall = leadFindManyMock.mock.calls[0][0];
+    expect(firstCall.take).toBe(200);
+    expect(firstCall.select).toEqual({
+      id: true,
+      organizationId: true,
+      contactId: true,
+      lastInteraction: true,
+    });
+    expect(firstCall.orderBy).toEqual([{ lastInteraction: 'asc' }, { id: 'asc' }]);
+    const secondCall = leadFindManyMock.mock.calls[1][0];
+    expect(secondCall.where.OR).toEqual([
+      { lastInteraction: { gt: batch[199].lastInteraction } },
+      { lastInteraction: batch[199].lastInteraction, id: { gt: 'lead-199' } },
+    ]);
+  });
+});
