@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { runShadowDay } from '../pii-shadow-daily.js';
+import { assessShadowLedger, type ShadowLedgerEntry } from '../pii-shadow-ledger.js';
+
+const SHA = 'f4c3a2ad3b85764d7d45d576c9b4b14ce7eea55b';
+function entries(dates: string[], sha = SHA): ShadowLedgerEntry[] {
+  return dates.map((date, i) => ({ date, sha, report: runShadowDay(20261214 + i) }));
+}
+const WEEK = [
+  '2026-12-14',
+  '2026-12-15',
+  '2026-12-16',
+  '2026-12-17',
+  '2026-12-18',
+  '2026-12-19',
+  '2026-12-20',
+];
+
+describe('livro dos 7 dias corridos de shadow', () => {
+  it('7 dias consecutivos satisfatórios no mesmo SHA completam e datam o parecer', () => {
+    const result = assessShadowLedger(entries(WEEK), '2026-12-18');
+    expect(result.shadowComplete).toBe(true);
+    expect(result.consecutiveSatisfactoryDays).toBe(7);
+    expect(result.shadowCompletedOn).toBe('2026-12-20');
+    // Parecer até 7 dias após o último gate (shadow 20/12 > CI 18/12).
+    expect(result.parecerDueOn).toBe('2026-12-27');
+    expect(result.failures).toEqual([]);
+  });
+
+  it('buraco, duplicidade, SHA trocado e dia ruim quebram a sequência', () => {
+    const buraco = assessShadowLedger(entries([...WEEK.slice(0, 3), ...WEEK.slice(4)]));
+    expect(buraco.shadowComplete).toBe(false);
+
+    const duplicado = assessShadowLedger(entries([...WEEK, '2026-12-20']), '2026-12-18');
+    expect(duplicado.failures).toContain('dia duplicado: 2026-12-20');
+
+    const trocado = entries(WEEK);
+    trocado[4] = { ...trocado[4], sha: 'outro-sha' };
+    expect(assessShadowLedger(trocado).shadowComplete).toBe(false);
+
+    const ruim = entries(WEEK);
+    ruim[2] = { ...ruim[2], report: { ...ruim[2].report, satisfactory: false } };
+    const result = assessShadowLedger(ruim);
+    expect(result.shadowComplete).toBe(false);
+    expect(result.failures).toContain('dia não satisfatório: 2026-12-16');
+  });
+
+  it('sem data de CI verde o prazo do parecer não começa', () => {
+    const result = assessShadowLedger(entries(WEEK));
+    expect(result.shadowComplete).toBe(true);
+    expect(result.parecerDueOn).toBeUndefined();
+    expect(result.failures).toContain('CI verde no head exato sem data registrada');
+  });
+});
