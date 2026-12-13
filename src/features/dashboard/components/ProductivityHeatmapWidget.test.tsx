@@ -29,6 +29,20 @@ describe('ProductivityHeatmapWidget', () => {
     expect(document.body.textContent).toContain('Terça-feira das 10:00 às 11:00');
   });
 
+  it('pico é o slot de maior atividade, não o primeiro', () => {
+    hook.mockReturnValue({
+      data: [
+        { ...slot, dayOfWeek: 1, hour: 9, totalActivities: 2 },
+        { ...slot, dayOfWeek: 4, hour: 15, totalActivities: 9 },
+      ],
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(<ProductivityHeatmapWidget />);
+    expect(document.body.textContent).toContain('Quinta-feira das 15:00 às 16:00');
+  });
+
   it('carregando mostra esqueleto sem pico', () => {
     hook.mockReturnValue({ data: null, loading: true, error: null, refetch: vi.fn() });
     const { container } = render(<ProductivityHeatmapWidget />);
