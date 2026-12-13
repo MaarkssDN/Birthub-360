@@ -58,3 +58,34 @@ describe('75 Yara — bordas (ampliação 2026-12-13)', () => {
     expect(result.sentimentCoverage).toBe(0.5);
   });
 });
+
+describe('75 Yara — tendência do sentimento do cliente', () => {
+  it('MELHORANDO quando cliente sai de reclamação para satisfação', () => {
+    const result = analyzeConversationPtBr([
+      { role: 'cliente', text: 'Isso foi um descaso, ninguém retornou.' },
+      { role: 'atendente', text: 'Vou enviar a solução ainda hoje.' },
+      { role: 'cliente', text: 'Agora sim, achei ótimo, muito bom.' },
+    ]);
+    expect(result.sentimentTrend).toBe('MELHORANDO');
+  });
+
+  it('PIORANDO quando cliente sai de satisfação para risco de churn', () => {
+    const result = analyzeConversationPtBr([
+      { role: 'cliente', text: 'Gostei da proposta inicial recebida.' },
+      { role: 'cliente', text: 'Cansei de esperar, vou cancelar tudo.' },
+    ]);
+    expect(result.sentimentTrend).toBe('PIORANDO');
+  });
+
+  it('ESTAVEL sem variação e SEM_DADOS com menos de 2 mensagens do cliente', () => {
+    expect(
+      analyzeConversationPtBr([
+        { role: 'cliente', text: 'Preciso do relatório mensal.' },
+        { role: 'cliente', text: 'Também preciso da nota do mês.' },
+      ]).sentimentTrend,
+    ).toBe('ESTAVEL');
+    expect(
+      analyzeConversationPtBr([{ role: 'cliente', text: 'Achei ótimo o retorno.' }]).sentimentTrend,
+    ).toBe('SEM_DADOS');
+  });
+});

@@ -23,6 +23,12 @@ export interface ConversationAnalysis {
   counts: Record<ConversationSentiment, number>;
   /** Fração de mensagens analisáveis com algum marcador de sentimento (0–1). */
   sentimentCoverage: number;
+  /**
+   * Tendência do sentimento do cliente: compara a média de score da
+   * primeira metade das mensagens do cliente com a segunda metade.
+   * SEM_DADOS quando há menos de 2 mensagens do cliente.
+   */
+  sentimentTrend: 'MELHORANDO' | 'PIORANDO' | 'ESTAVEL' | 'SEM_DADOS';
   highlights: string[];
   actionItems: string[];
   matchedColloquialisms: string[];
@@ -97,12 +103,14 @@ export function analyzeConversationPtBr(
     NEGATIVE: 0,
   };
   const matched = new Set<string>();
+  const customerScores: number[] = [];
   let score = 0;
   let withMarkers = 0;
 
   for (const message of analyzable) {
     const result = analyzeCalibratedPtBrSentiment(message.text);
     counts[result.sentiment] += 1;
+    if (message.role === 'cliente') customerScores.push(result.score);
     score += result.score * (message.role === 'cliente' ? 2 : 1);
     if (result.matchedColloquialisms.length > 0) withMarkers += 1;
     for (const tag of result.matchedColloquialisms) matched.add(tag);
@@ -129,6 +137,16 @@ export function analyzeConversationPtBr(
     .map((sentence) => sentence.text);
 
   const matchedColloquialisms = [...matched];
+
+  let sentimentTrend: ConversationAnalysis['sentimentTrend'] = 'SEM_DADOS';
+  if (customerScores.length >= 2) {
+    const middle = Math.floor(customerScores.length / 2);
+    const average = (values: number[]) =>
+      values.reduce((sum, value) => sum + value, 0) / values.length;
+    const delta = average(customerScores.slice(middle)) - average(customerScores.slice(0, middle));
+    sentimentTrend = delta > 0 ? 'MELHORANDO' : delta < 0 ? 'PIORANDO' : 'ESTAVEL';
+  }
+
   return {
     summary:
       highlights.length === 0
@@ -144,6 +162,7 @@ export function analyzeConversationPtBr(
     messageCount: analyzable.length,
     counts,
     sentimentCoverage: analyzable.length === 0 ? 0 : withMarkers / analyzable.length,
+    sentimentTrend,
     highlights: highlights.map((sentence) => sentence.text),
     actionItems,
     matchedColloquialisms,
