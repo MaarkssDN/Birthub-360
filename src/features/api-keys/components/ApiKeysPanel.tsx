@@ -14,6 +14,7 @@ import { toast } from '../../../lib/toast.js';
 import {
   type ApiKeyActivationStatus,
   type ApiKeyAuditEvent,
+  type ApiKeyAuditFilters,
   type ApiKeyListItem,
   apiKeysApi,
 } from '../apiKeys.api.js';
@@ -82,13 +83,14 @@ export function ApiKeysPanel() {
   const [auditHasMore, setAuditHasMore] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
   const [isLoadingAudit, setIsLoadingAudit] = useState(false);
+  const [auditFilters, setAuditFilters] = useState<ApiKeyAuditFilters>({});
 
   // Auditoria carrega à parte: falha nela não derruba a gestão de chaves.
-  const loadAudit = useCallback(async (offset: number) => {
+  const loadAudit = useCallback(async (offset: number, filters: ApiKeyAuditFilters = {}) => {
     setIsLoadingAudit(true);
     setAuditError(null);
     try {
-      const page = await apiKeysApi.auditEvents(offset);
+      const page = await apiKeysApi.auditEvents(offset, 20, filters);
       setAuditEvents((current) => (offset === 0 ? page.events : [...current, ...page.events]));
       setAuditHasMore(page.pagination.hasMore);
     } catch (err) {
@@ -141,7 +143,7 @@ export function ApiKeysPanel() {
       setSelectedScopes([]);
       setExpiresInDays('');
       await load();
-      await loadAudit(0);
+      await loadAudit(0, auditFilters);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não foi possível criar a chave.');
     } finally {
@@ -155,7 +157,7 @@ export function ApiKeysPanel() {
       await apiKeysApi.revoke(id);
       setConfirmRevokeId(null);
       await load();
-      await loadAudit(0);
+      await loadAudit(0, auditFilters);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não foi possível revogar a chave.');
     } finally {
@@ -172,6 +174,13 @@ export function ApiKeysPanel() {
       toast.error('Não foi possível copiar. Copie manualmente agora.');
     }
   };
+
+  // Aplicar filtro reinicia a paginação; "carregar mais" segue no filtro.
+  const applyAuditFilters = (filters: ApiKeyAuditFilters) => {
+    setAuditFilters(filters);
+    void loadAudit(0, filters);
+  };
+  const auditFiltered = Boolean(auditFilters.action || auditFilters.apiKeyId);
 
   const legacyInert = status?.legacySummary.legacyInert ?? 0;
   const expiration = status?.expirationSummary;
@@ -422,20 +431,79 @@ export function ApiKeysPanel() {
                 Emissão, revogação, negações e escritas via chave nesta organização. O motivo
                 interno da negação aparece só aqui, para o ADMIN.
               </p>
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="space-y-1">
+                  <label htmlFor="audit-action-filter" className="text-xs font-bold text-ink">
+                    Ação
+                  </label>
+                  <select
+                    id="audit-action-filter"
+                    value={auditFilters.action ?? ''}
+                    onChange={(event) =>
+                      applyAuditFilters({
+                        ...auditFilters,
+                        action: event.target.value || undefined,
+                      })
+                    }
+                    className="block bg-surface-2 border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    <option value="">Todas as ações</option>
+                    {Object.entries(AUDIT_ACTION_LABELS).map(([action, label]) => (
+                      <option key={action} value={action}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="audit-key-filter" className="text-xs font-bold text-ink">
+                    Chave
+                  </label>
+                  <select
+                    id="audit-key-filter"
+                    value={auditFilters.apiKeyId ?? ''}
+                    onChange={(event) =>
+                      applyAuditFilters({
+                        ...auditFilters,
+                        apiKeyId: event.target.value || undefined,
+                      })
+                    }
+                    className="block bg-surface-2 border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    <option value="">Todas as chaves</option>
+                    {keys.map((key) => (
+                      <option key={key.id} value={key.id}>
+                        {key.name} ({key.id.slice(0, 8)}){key.revokedAt ? ' — revogada' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {auditFiltered && (
+                  <Button type="button" variant="ghost" onClick={() => applyAuditFilters({})}>
+                    Limpar filtros
+                  </Button>
+                )}
+              </div>
               {auditError && (
                 <div
                   role="alert"
                   className="p-4 rounded-card border border-line bg-surface-2 space-y-3"
                 >
                   <p className="text-sm text-ink">{auditError}</p>
-                  <Button type="button" variant="secondary" onClick={() => void loadAudit(0)}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void loadAudit(0, auditFilters)}
+                  >
                     Tentar novamente
                   </Button>
                 </div>
               )}
               {!auditError && auditEvents.length === 0 && !isLoadingAudit && (
                 <p className="text-sm text-ink-2 p-4 text-center">
-                  Nenhum evento de auditoria de chaves ainda.
+                  {auditFiltered
+                    ? 'Nenhum evento de auditoria para este filtro.'
+                    : 'Nenhum evento de auditoria de chaves ainda.'}
                 </p>
               )}
               {auditEvents.map((event) => (
@@ -470,7 +538,7 @@ export function ApiKeysPanel() {
                   type="button"
                   variant="secondary"
                   disabled={isLoadingAudit}
-                  onClick={() => void loadAudit(auditEvents.length)}
+                  onClick={() => void loadAudit(auditEvents.length, auditFilters)}
                 >
                   {isLoadingAudit && <Loader2 className="w-4 h-4 animate-spin" />}
                   Carregar mais

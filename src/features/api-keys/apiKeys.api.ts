@@ -55,6 +55,11 @@ export interface ApiKeyAuditEvent {
   timestamp: string;
 }
 
+export interface ApiKeyAuditFilters {
+  action?: string;
+  apiKeyId?: string;
+}
+
 export interface ApiKeyAuditPage {
   events: ApiKeyAuditEvent[];
   pagination: { limit: number; offset: number; total: number; hasMore: boolean };
@@ -88,8 +93,12 @@ export const apiKeysApi = {
       method: 'POST',
       body: JSON.stringify(input),
     }),
-  auditEvents: (offset = 0, limit = 20) =>
-    request<ApiKeyAuditPage>(`/api/api-keys/audit-events?limit=${limit}&offset=${offset}`),
+  auditEvents: (offset = 0, limit = 20, filters: ApiKeyAuditFilters = {}) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (filters.action) params.set('action', filters.action);
+    if (filters.apiKeyId) params.set('apiKeyId', filters.apiKeyId);
+    return request<ApiKeyAuditPage>(`/api/api-keys/audit-events?${params.toString()}`);
+  },
   revoke: (id: string) =>
     request<{ success: true }>(`/api/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

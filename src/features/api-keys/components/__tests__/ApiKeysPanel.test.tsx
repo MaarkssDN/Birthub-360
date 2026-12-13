@@ -192,11 +192,71 @@ describe('ApiKeysPanel', () => {
     render(<ApiKeysPanel />);
 
     expect(await screen.findByText('Auditoria recente')).toBeTruthy();
-    expect(await screen.findByText('Acesso negado')).toBeTruthy();
+    expect(await screen.findAllByText('Acesso negado')).toHaveLength(2);
     expect(screen.getByText(/motivo revoked/)).toBeTruthy();
 
     fireEvent.click(screen.getByText('Carregar mais'));
     expect(await screen.findByText('Chave criada')).toBeTruthy();
-    expect(apiMock.auditEvents).toHaveBeenLastCalledWith(1);
+    expect(apiMock.auditEvents).toHaveBeenLastCalledWith(1, 20, {});
+  });
+
+  it('filtros de auditoria: ação e chave reiniciam, carregar mais mantém, limpar volta', async () => {
+    const event = {
+      id: 'e1',
+      action: 'API_KEY_ACCESS_DENIED',
+      entity: 'APIKey',
+      entityId: 'k-legacy',
+      actorId: 'apikey:k-legacy',
+      apiKeyId: 'k-legacy',
+      reason: 'revoked',
+      scope: 'leads:read',
+      route: 'GET /api/v1/leads',
+      status: 401,
+      keyName: null,
+      keyScopes: null,
+      timestamp: '2026-12-13T00:00:00.000Z',
+    };
+    const page = (events: unknown[], hasMore: boolean) => ({
+      events,
+      pagination: { limit: 20, offset: 0, total: events.length, hasMore },
+    });
+    apiMock.auditEvents
+      .mockResolvedValueOnce(page([event], true))
+      .mockResolvedValueOnce(page([], false))
+      .mockResolvedValueOnce(page([event], true))
+      .mockResolvedValueOnce(page([{ ...event, id: 'e2' }], false))
+      .mockResolvedValueOnce(page([event], false));
+    render(<ApiKeysPanel />);
+    expect(await screen.findAllByText('Acesso negado')).toHaveLength(2);
+    // Seletor de chave inclui a chave da listagem (nome + id curto).
+    expect(screen.getByRole('option', { name: /chave antiga/ })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Ação'), {
+      target: { value: 'API_KEY_WRITE' },
+    });
+    expect(await screen.findByText('Nenhum evento de auditoria para este filtro.')).toBeTruthy();
+    expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, { action: 'API_KEY_WRITE' });
+
+    fireEvent.change(screen.getByLabelText('Chave'), { target: { value: 'k-legacy' } });
+    await waitFor(() =>
+      expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, {
+        action: 'API_KEY_WRITE',
+        apiKeyId: 'k-legacy',
+      }),
+    );
+    expect(await screen.findAllByText('Acesso negado')).toHaveLength(2);
+
+    fireEvent.click(screen.getByText('Carregar mais'));
+    await waitFor(() =>
+      expect(apiMock.auditEvents).toHaveBeenLastCalledWith(1, 20, {
+        action: 'API_KEY_WRITE',
+        apiKeyId: 'k-legacy',
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+    await waitFor(() => expect(apiMock.auditEvents).toHaveBeenLastCalledWith(0, 20, {}));
+    expect((screen.getByLabelText('Ação') as HTMLSelectElement).value).toBe('');
+    expect((screen.getByLabelText('Chave') as HTMLSelectElement).value).toBe('');
   });
 });
