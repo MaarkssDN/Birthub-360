@@ -302,3 +302,19 @@ describe('rag-baseline comparação com contaminação', () => {
     expect(cmp.candidateBetter).toBe(false);
   });
 });
+
+import { evaluateContamination } from '../../evals/rag-baseline/metrics';
+import { BASELINE_ACCEPTANCE } from '../../evals/rag-baseline/interfaces';
+
+describe('rag-baseline teto de contaminação', () => {
+  it('rodada lexical passa no teto declarado; acima reprova nomeando', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const contamination = distractorContamination(dataset, run);
+    expect(evaluateContamination(contamination, BASELINE_ACCEPTANCE.maxDistractorContamination).passed).toBe(true);
+    const over = evaluateContamination(0.9, BASELINE_ACCEPTANCE.maxDistractorContamination);
+    expect(over.passed).toBe(false);
+    expect(over.failures[0]).toContain('distractorContamination');
+  });
+});

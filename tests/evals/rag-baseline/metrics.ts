@@ -185,3 +185,13 @@ export function distractorContamination(
   }
   return total === 0 ? 0 : contaminated / total;
 }
+
+/** Teto declarado de contaminação (R2): acima dele, aceite reprova. */
+export function evaluateContamination(
+  contamination: number,
+  max: number,
+): AcceptanceVerdict {
+  return contamination > max
+    ? { passed: false, failures: [`distractorContamination ${contamination} > ${max}`] }
+    : { passed: true, failures: [] };
+}

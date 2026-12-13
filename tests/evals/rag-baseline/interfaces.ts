@@ -123,4 +123,5 @@ export const BASELINE_ACCEPTANCE = {
   minMrr: 0.8,
   minContextPrecision: 0.4,
   maxIngestionFailureRate: 0,
+  maxDistractorContamination: 0.3,
 } as const;
