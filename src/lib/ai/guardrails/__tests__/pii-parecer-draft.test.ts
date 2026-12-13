@@ -17,6 +17,9 @@ describe('minuta do parecer do piloto', () => {
     expect(draft).toContain('CI verde no head exato: NÃO REGISTRADO');
     expect(draft).toContain('decisão do Marcelo');
     expect(draft).not.toMatch(/@|aprovado para produção/i);
+    // Minuta registrada no repo confere com a geração a partir do livro.
+    const recorded = readFileSync('src/lib/ai/guardrails/PARECER-MINUTA.md', 'utf8');
+    expect(recorded).toBe(draft);
   });
 
   it('7 dias + CI verde gera PRONTO PARA PARECER com prazo', () => {
