@@ -44,3 +44,4 @@ export {
   type ShadowLedgerAssessment,
   type ShadowLedgerEntry,
 } from './pii-shadow-ledger.js';
+export { renderParecerDraft, type ParecerDraftInput } from './pii-parecer-draft.js';
