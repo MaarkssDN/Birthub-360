@@ -60,3 +60,18 @@ o export em `index.ts`.
 Ressalvas do G4 (`4a58344d`): R1 — report-only não vira permanente por
 inércia; critério/prazo de enforce volta ao Marcelo com estes números.
 R2 — métricas só com contadores, sem conteúdo PII (já é o desenho).
+
+## Shadow replay sintético (3 rodadas)
+
+`__tests__/pii-shadow-replay.test.ts`, seeds 20261214–16, 150 documentos
+por rodada (60 Tier 1, 40 negativos, 30 review, 20 política), legado =
+`detectPII` atual, observação report-only. Resultado idêntico nas 3
+rodadas: 150/150 observações ok, 0 falhas, divergência 122 agree /
+28 p4Only / 0 legacyOnly por rodada. Divergência explicada por estrato:
+Tier 1 p4Only 15 = chave Pix EVP que o legado não bloqueia; política
+p4Only 13 = `PERSON` 7 + `ADDRESS` 6 que o legado não detecta (preservação
+pendente); negativos e review 100% agree sem ação. Falha injetada no
+shadow não propaga nem altera o veredito legado. Isto cumpre o piso de
+3 rodadas de replay sintético do plano; shadow com tráfego real e
+enforce continuam decisão do Marcelo, com critério/prazo (R1 do G4)
+voltando a ele com estes números.
