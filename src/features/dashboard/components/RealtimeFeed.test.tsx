@@ -1,0 +1,43 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const readSseStream = vi.fn();
+vi.mock('../../../lib/sse.js', () => ({
+  readSseStream: (...args: unknown[]) => readSseStream(...args),
+}));
+vi.mock('../../../lib/soundEffects.js', () => ({ SoundFX: { play: vi.fn() } }));
+
+import { RealtimeFeed } from './RealtimeFeed.js';
+
+describe('RealtimeFeed', () => {
+  beforeEach(() => {
+    readSseStream.mockReset();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  it('sem eventos mostra vazio honesto e selo ao vivo', async () => {
+    readSseStream.mockResolvedValue(undefined);
+    render(<RealtimeFeed />);
+    expect(await screen.findByText('Nenhuma atividade recente.')).toBeTruthy();
+    expect(screen.getByText('Ao vivo')).toBeTruthy();
+  });
+
+  it('evento DEAL_LOST aparece com mensagem real', async () => {
+    readSseStream.mockImplementation(async (_res: unknown, onEvent: (e: unknown) => void) => {
+      onEvent({ event: 'crm_event', data: JSON.stringify({ type: 'DEAL_LOST' }) });
+    });
+    render(<RealtimeFeed />);
+    expect(await screen.findByText('Negócio perdido/desqualificado.')).toBeTruthy();
+  });
+
+  it('falha de conexão mostra offline com retry', async () => {
+    readSseStream.mockImplementation(() => Promise.reject(new Error('down')));
+    render(<RealtimeFeed />);
+    expect(await screen.findByText(/Feed em tempo real desconectado/)).toBeTruthy();
+    expect(screen.getByText('Offline')).toBeTruthy();
+    readSseStream.mockResolvedValue(undefined);
+    fireEvent.click(screen.getByText('Tentar novamente'));
+    expect(await screen.findByText('Nenhuma atividade recente.')).toBeTruthy();
+  });
+});
