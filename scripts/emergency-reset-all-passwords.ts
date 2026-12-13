@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { hashPasswordArgon2id } from '../src/lib/auth/password-hash.js';
-import { assertProductionGuard } from './lib/prodGuard.js';
+import { assertBreakGlassProduction } from './lib/production-guard.js';
+import { logAuditEvent, resolveScriptActor } from './lib/script-audit.js';
 
 const { Pool } = pg;
 const emergencyPassword = process.env.EMERGENCY_RESET_ALL_PASSWORDS_PASSWORD?.trim();
@@ -13,7 +14,12 @@ type CredentialRow = { id: string };
 const CONFIRMATION_FLAG = '--confirm-global-password-reset';
 
 async function main() {
-  assertProductionGuard('emergency-reset-all-passwords');
+  // Break-glass (desenho em camadas, decisão 007): em produção exige flag one-shot
+  // + confirmação digitada do alvo; sem --execute é dry-run (só contagem).
+  const breakGlass = assertBreakGlassProduction('scripts/emergency-reset-all-passwords.ts', {
+    confirmationFlag: CONFIRMATION_FLAG,
+    requireExecute: true,
+  });
   if (!emergencyPassword) {
     console.log('Emergency password reset disabled.');
     return;
@@ -23,7 +29,7 @@ async function main() {
   // não é, sozinha, autorização para executar novamente uma mutação global. Exigir um argumento
   // explícito torna cada execução deliberada e impede que a simples presença da variável (inclusive
   // em um manifesto antigo) transforme uma chamada acidental ao script em outro reset global.
-  if (process.argv.length !== 3 || process.argv[2] !== CONFIRMATION_FLAG) {
+  if (!process.argv.slice(2).includes(CONFIRMATION_FLAG)) {
     throw new Error(
       `Global password reset requires the explicit one-shot flag ${CONFIRMATION_FLAG}.`,
     );
@@ -50,6 +56,17 @@ async function main() {
   const client = await pool.connect();
 
   try {
+    if (breakGlass.dryRun) {
+      await client.query(`SELECT set_config('app.bypass_rls', 'on', false)`);
+      const count = await client.query<{ total: string }>(
+        `SELECT COUNT(*)::text AS total FROM "user"`,
+      );
+      console.log(
+        `EMERGENCY_AUTH_RESET dry-run target=${breakGlass.targetLabel} users=${count.rows[0]?.total ?? '0'} (nenhuma escrita; repita com --execute para aplicar)`,
+      );
+      return;
+    }
+
     const passwordHash = await hashPasswordArgon2id(emergencyPassword);
 
     await client.query('BEGIN');
@@ -112,7 +129,39 @@ async function main() {
       // para provar a execução; a trilha por usuário continua no banco via mustChangePassword.
     }
 
+    // AuditLog é por tenant (tenantId NOT NULL): uma linha por organização afetada,
+    // sem PII de titular — só totais operacionais e o ator do script.
+    const orgsResult = await client.query<{ organizationId: string }>(
+      `SELECT DISTINCT "organizationId" FROM "user" WHERE "organizationId" IS NOT NULL`,
+    );
+    for (const org of orgsResult.rows) {
+      await client.query(
+        `INSERT INTO "AuditLog" ("id", "action", "entity", "entityId", "actorId", "tenantId", "details", "timestamp")
+         VALUES ($1, 'EMERGENCY_PASSWORD_RESET', 'User', NULL, NULL, $2, $3, NOW())`,
+        [
+          randomUUID(),
+          org.organizationId,
+          JSON.stringify({
+            script: 'scripts/emergency-reset-all-passwords.ts',
+            actor: resolveScriptActor('EMERGENCY_RESET_ACTOR'),
+            target: breakGlass.targetLabel,
+            users: users.length,
+            revokedSessions,
+            removedDuplicateCredentials,
+          }),
+        ],
+      );
+    }
+
     await client.query('COMMIT');
+    logAuditEvent({
+      event: 'EMERGENCY_AUTH_RESET',
+      actor: resolveScriptActor('EMERGENCY_RESET_ACTOR'),
+      target: breakGlass.targetLabel,
+      users: users.length,
+      revokedSessions,
+      removedDuplicateCredentials,
+    });
     console.log(
       `EMERGENCY_AUTH_RESET completed users=${users.length} revokedSessions=${revokedSessions} removedDuplicateCredentials=${removedDuplicateCredentials}`,
     );

@@ -1,8 +1,8 @@
 import { prisma } from '../src/lib/prisma.js';
-import { assertProductionGuard } from './lib/prodGuard.js';
+import { assertScriptNotProduction } from './lib/production-guard.js';
 
 async function cleanAllLeads() {
-  assertProductionGuard('clean-leads');
+  assertScriptNotProduction('scripts/clean-leads.ts');
   console.log('🧹 Iniciando limpeza completa de leads no banco de dados...');
 
   // Contagem inicial
