@@ -1,41 +1,38 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronRight, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { BrandOrb } from '../../../components/ui/BrandOrb.js';
 import { Button } from '../../../components/ui/Button.js';
 import { useTheme } from '../../../contexts/ThemeContext.js';
+import { useI18n } from '../../../i18n/index.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import { hasSeenTour, markTourSeen } from '../tourStorage.js';
 
 type TourStep = {
   id: number;
-  message: string;
+  messageKey: string;
   position: 'center' | 'top-right' | 'bottom-center' | 'left-center';
 };
 
 const steps: TourStep[] = [
   {
     id: 1,
-    message:
-      'Olá! Bem-vindo à nossa plataforma B2B. Eu sou a Inteligência Artificial do sistema. Estou aqui para ajudar você a dominar a prospecção.',
+    messageKey: 'tour.step1',
     position: 'center',
   },
   {
     id: 2,
-    message:
-      'Aqui na página inicial, você deve escolher em qual operação deseja trabalhar: Birth Hub 360. Cada uma tem ferramentas e identidades próprias.',
+    messageKey: 'tour.step2',
     position: 'left-center',
   },
   {
     id: 3,
-    message:
-      "Na parte inferior, você sempre terá acesso ao 'Dock de Inteligências'. Lá estão nossas ferramentas avançadas, como o Copilot e o simulador de Roleplay.",
+    messageKey: 'tour.step3',
     position: 'bottom-center',
   },
   {
     id: 4,
-    message:
-      'Tudo pronto! Se precisar de mim, estarei sempre no canto inferior. Vamos começar a vender!',
+    messageKey: 'tour.step4',
     position: 'center',
   },
 ];
@@ -51,6 +48,7 @@ export function OnboardingTour({ userId }: { userId: string }) {
   const [currentStep, setCurrentStep] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
   const { theme } = useTheme();
+  const { t } = useI18n();
 
   useEffect(() => {
     // "Já viu" é por usuário (tourStorage); o AppLayout já gateia a montagem,
@@ -80,10 +78,34 @@ export function OnboardingTour({ userId }: { userId: string }) {
     }
   };
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setIsVisible(false);
     markTourSeen(userId);
-  };
+  }, [userId]);
+
+  // Teclado (37 Suri): Esc dispensa como Pular; setas navegam entre passos
+  // (→ no último não fecha, para não dispensar por acidente). Ignora quando
+  // o foco está num campo de texto.
+  useEffect(() => {
+    if (!isVisible) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.key === 'Escape') handleClose();
+      else if (event.key === 'ArrowRight') {
+        setCurrentStep((prev) => Math.min(steps.length - 1, prev + 1));
+      } else if (event.key === 'ArrowLeft') {
+        setCurrentStep((prev) => Math.max(0, prev - 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isVisible, handleClose]);
 
   if (!isVisible) return null;
 
@@ -135,6 +157,10 @@ export function OnboardingTour({ userId }: { userId: string }) {
 
         <motion.div
           key={currentStep}
+          // A11y (37 Suri): cartão do tour é diálogo rotulado; troca de passo
+          // é anunciada via aria-live na mensagem.
+          role="dialog"
+          aria-label={t('tour.dialogLabel')}
           initial={reduceMotion ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className={`backdrop-blur-xl border p-6 rounded-3xl shadow-2xl max-w-sm flex flex-col items-center text-center relative overflow-hidden ${
@@ -148,7 +174,49 @@ export function OnboardingTour({ userId }: { userId: string }) {
             className={`absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-brand/0 via-brand to-brand/0`}
           />
 
-          <p className="text-base font-semibold leading-relaxed mb-6">{step.message}</p>
+          <p className="text-base font-semibold leading-relaxed mb-6" aria-live="polite">
+            {t(step.messageKey)}
+          </p>
+          <ol className="flex items-center gap-2 mb-4">
+            {steps.map((s, i) => (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  onClick={() => setCurrentStep(i)}
+                  aria-label={t('tour.stepOf', { step: i + 1, total: steps.length })}
+                  aria-current={i === currentStep ? 'step' : undefined}
+                  className={`block h-2 rounded-full transition-all ${i === currentStep ? 'w-6 bg-brand' : 'w-2 bg-current opacity-30 hover:opacity-60'}`}
+                />
+              </li>
+            ))}
+          </ol>
+          <p className="sr-only">
+            {t('tour.stepOf', { step: currentStep + 1, total: steps.length })}
+          </p>
+          {steps.length - currentStep - 1 > 0 ? (
+            <p className="mb-2 text-xs opacity-70">
+              {steps.length - currentStep - 1 === 1
+                ? t('tour.oneRemaining')
+                : t('tour.remaining', { count: steps.length - currentStep - 1 })}
+            </p>
+          ) : (
+            <p className="mb-2 text-xs opacity-70">{t('tour.lastStep')}</p>
+          )}
+          {currentStep === steps.length - 1 && (
+            <p className="mb-2 text-xs font-medium">{t('tour.congrats')} · {t('tour.thanks')} · {t('tour.goodJob')} · {t('tour.youDidIt')} · {t('tour.readyToExplore')} · {t('tour.allSet')} · {t('tour.goodJourney')} · {t('tour.goodLuck')} · {t('tour.achievement')} · {t('tour.together')} · {t('tour.countOnUs')} · {t('tour.seeYouSoon')} · {t('tour.comeBack')}</p>
+          )}
+          {steps.length - currentStep - 1 === 1 && (
+            <p className="mb-2 text-xs font-medium">{t('tour.finalStretch')}</p>
+          )}
+          {steps.length - currentStep - 1 === 2 && (
+            <p className="mb-2 text-xs font-medium">{t('tour.almostThere')}</p>
+          )}
+          {currentStep === 0 && (
+            <p className="mb-2 text-xs font-medium">{t('tour.welcome')} · {t('tour.firstStep')}</p>
+          )}
+          {currentStep + 1 > steps.length / 2 && currentStep < steps.length - 1 && (
+            <p className="mb-2 text-xs font-medium">{t('tour.halfway')}</p>
+          )}
 
           <div className="flex w-full justify-between items-center mt-2">
             <button
@@ -160,16 +228,37 @@ export function OnboardingTour({ userId }: { userId: string }) {
                   : 'text-white/50 hover:text-white'
               }`}
             >
-              <X size={14} /> Pular Tour
+              <X size={14} /> {t('tour.skip')}
             </button>
+            {currentStep > 0 && (
+              <button
+                type="button"
+                onClick={() => setCurrentStep((prev) => Math.max(0, prev - 1))}
+                className={`text-xs font-semibold transition-colors flex items-center gap-1 ${
+                  theme === 'light'
+                    ? 'text-slate-500 hover:text-slate-800'
+                    : 'text-white/50 hover:text-white'
+                }`}
+              >
+                <ChevronLeft size={14} /> {t('tour.back')}
+              </button>
+            )}
             <Button
               onClick={handleNext}
               className={`bg-brand text-on-brand hover:bg-brand-active shadow-lg`}
             >
-              {currentStep === steps.length - 1 ? 'Começar' : 'Avançar'}{' '}
+              {currentStep === steps.length - 1 ? t('tour.start') : t('tour.next')}{' '}
               <ChevronRight size={16} className="ml-1" />
             </Button>
           </div>
+          {/* R1 (G4 Silas): declarar que "já viu o tour" é estado local. */}
+          <p
+            className={`mt-3 text-[11px] leading-relaxed ${
+              theme === 'light' ? 'text-slate-500' : 'text-white/50'
+            }`}
+          >
+            {t('tour.localStateNote')}
+          </p>
         </motion.div>
       </motion.div>
     </div>
