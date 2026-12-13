@@ -409,3 +409,15 @@ describe('rag-baseline abstenção na comparação', () => {
     expect(cmp.candidateBetter).toBe(false);
   });
 });
+
+describe('rag-baseline README', () => {
+  it('documenta limiares e regra de veto', () => {
+    const readme = readFileSync(
+      join(process.cwd(), 'tests/evals/rag-baseline/README.md'),
+      'utf8',
+    );
+    expect(readme).toContain('Hit@4 ≥ 0,9');
+    expect(readme).toContain('contaminação');
+    expect(readme).toContain('veta "candidato melhor"');
+  });
+});

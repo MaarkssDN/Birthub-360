@@ -49,3 +49,16 @@ prova o encanamento, não qualidade de produção. A rodada pgvector/embeddings
 Rodada dataset `2026-12-13.2` (10 perguntas pontuadas): Hit@1/Hit@4/Hit@8/
 Recall@8/MRR = 1,0; precisão de contexto = 0,442; falha de ingestão = 0 —
 acima de todos os limiares declarados, com a mesma ressalva de corpus pequeno.
+
+## Relatório e limiares declarados
+
+O `BaselineReport` (report.ts) carrega método, versão do conjunto, SHA do
+código, métricas, fundamentação média, abstenção, quebra por tipo,
+contaminação por distrator e a ressalva de corpus pequeno — o número nunca
+viaja sem a ressalva. Limiares de aceite declarados antes da comparação
+(`BASELINE_ACCEPTANCE` em interfaces.ts): Hit@4 ≥ 0,9; Recall@8 ≥ 0,9;
+MRR ≥ 0,8; precisão de contexto ≥ 0,4; falha de ingestão = 0; contaminação
+por distrator ≤ 0,3. Na comparação, qualquer regressão — métrica, tipo,
+fundamentação, abstenção ou contaminação subindo — veta "candidato melhor",
+mesmo com melhora em outra frente. Séries de métodos diferentes (lexical ×
+pgvector/Ragas) nunca se misturam: o método vai declarado no relatório.
