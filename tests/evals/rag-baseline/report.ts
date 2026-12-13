@@ -170,3 +170,28 @@ export function validateBaselineReport(value: unknown): ReportValidation {
   }
   return { valid: errors.length === 0, errors };
 }
+
+/**
+ * Resumo Markdown do relatório p/ sumário do job CI report-only.
+ * A ressalva de corpus vai sempre junto — número sem ressalva vira
+ * alegação de qualidade que o corpus pequeno não sustenta.
+ */
+export function renderReportMarkdown(report: BaselineReport): string {
+  const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+  const lines = [
+    `## Linha de base RAG — dataset ${report.datasetVersion}`,
+    '',
+    `- Método: ${report.method} · SHA: ${report.codeSha}`,
+    `- Hit@4 ${pct(report.metrics.hitAt4)} · Recall@8 ${pct(report.metrics.recallAt8)} · MRR ${report.metrics.mrr.toFixed(3)} · precisão de contexto ${pct(report.metrics.contextPrecision)}`,
+    `- Fundamentação média ${pct(report.groundingMean)} · abstenção ${report.abstention.correct}/${report.abstention.total} · falha de ingestão ${pct(report.metrics.ingestionFailureRate)}`,
+    `- Aceite: ${report.acceptance.passed ? 'PASSOU' : `REPROVOU (${report.acceptance.failures.join('; ')})`}`,
+  ];
+  if (report.breakdown?.length) {
+    lines.push('', '| Tipo | Perguntas | Hit@4 | Fundamentação |', '| --- | --- | --- | --- |');
+    for (const entry of report.breakdown) {
+      lines.push(`| ${entry.kind} | ${entry.questions} | ${pct(entry.hitAt4)} | ${pct(entry.groundingMean)} |`);
+    }
+  }
+  lines.push('', `> ${report.caveat}`);
+  return lines.join('\n');
+}

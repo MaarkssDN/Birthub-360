@@ -243,3 +243,18 @@ describe('rag-baseline relatório com quebra por tipo', () => {
     expect(validateBaselineReport(forged).valid).toBe(false);
   });
 });
+
+import { renderReportMarkdown } from '../../evals/rag-baseline/report';
+
+describe('rag-baseline resumo Markdown', () => {
+  it('sumário carrega método, aceite, quebra e ressalva', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const md = renderReportMarkdown(buildBaselineReport(dataset, run));
+    expect(md).toContain(dataset.datasetVersion);
+    expect(md).toContain('Aceite: PASSOU');
+    expect(md).toContain('| fato-direto |');
+    expect(md).toContain('não qualidade de produção');
+  });
+});
