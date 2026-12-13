@@ -70,8 +70,9 @@ describe('UnifiedTimelineWidget', () => {
 
   it('carregando não mostra vazio nem evento', () => {
     hook.mockReturnValue({ events: [], loading: true, error: null, refetch: vi.fn() });
-    render(<UnifiedTimelineWidget />);
+    const { container } = render(<UnifiedTimelineWidget />);
     expect(screen.queryByText('Nenhum evento localizado')).toBeNull();
+    expect(container.querySelectorAll('.aurora-skeleton')).toHaveLength(12);
   });
 
   it('vazio mostra estado honesto', () => {
