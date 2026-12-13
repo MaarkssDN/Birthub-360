@@ -396,6 +396,75 @@ describe('ApiKeysPanel', () => {
     }
   });
 
+  it('atalho Ver legadas inertes filtra a lista preservando busca/ordenação; zero sem botão', async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      value: scrollIntoView,
+      configurable: true,
+      writable: true,
+    });
+    try {
+      const usable = {
+        ...legacyKey,
+        scopes: ['leads:read'],
+        legacyInert: false,
+        legacyReason: null,
+      };
+      apiMock.activationStatus.mockResolvedValue({
+        activation: { ...statusOff, legacySummary: { total: 3, legacyInert: 2, revoked: 0 } },
+      });
+      apiMock.list.mockResolvedValue({
+        keys: [
+          { ...legacyKey, id: 'k-leg', name: 'parceiro legada' },
+          { ...usable, id: 'k-ativa', name: 'parceiro ativa' },
+          { ...legacyKey, id: 'k-outra', name: 'outra legada' },
+        ],
+        legacySummary: { total: 3, legacyInert: 2, revoked: 0 },
+      });
+      const { unmount } = render(<ApiKeysPanel />);
+
+      const shortcut = await screen.findByRole('button', { name: 'Ver legadas inertes' });
+      fireEvent.change(screen.getByLabelText('Buscar chave'), { target: { value: 'parceiro' } });
+      fireEvent.change(screen.getByLabelText('Ordenar por'), { target: { value: 'name' } });
+      fireEvent.click(shortcut);
+
+      // Só o Estado muda (mesmo helper do atalho de revogadas, que cobre
+      // também a preservação do escopo): busca e ordenação são mantidas.
+      expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('legacy');
+      expect((screen.getByLabelText('Buscar chave') as HTMLInputElement).value).toBe('parceiro');
+      expect((screen.getByLabelText('Ordenar por') as HTMLSelectElement).value).toBe('name');
+      expect(screen.getByText('1 de 3 chaves')).toBeTruthy();
+      expect(screen.queryByText('outra legada')).toBeNull();
+      expect(scrollIntoView).toHaveBeenCalled();
+      expect(document.activeElement?.textContent).toBe('Chaves existentes');
+
+      // Já filtrado: botão some e o aviso declara o estado.
+      expect(screen.queryByRole('button', { name: 'Ver legadas inertes' })).toBeNull();
+      expect(screen.getByText('Legadas inertes já filtradas na lista abaixo.')).toBeTruthy();
+
+      // Trocar o Estado restaura o botão.
+      fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'all' } });
+      expect(screen.getByRole('button', { name: 'Ver legadas inertes' })).toBeTruthy();
+      expect(screen.queryByText('Legadas inertes já filtradas na lista abaixo.')).toBeNull();
+      unmount();
+
+      // Zero legadas: sem aviso nem botão.
+      apiMock.activationStatus.mockResolvedValue({
+        activation: { ...statusOff, legacySummary: { total: 1, legacyInert: 0, revoked: 0 } },
+      });
+      apiMock.list.mockResolvedValue({
+        keys: [{ ...usable, id: 'k-ativa', name: 'parceiro ativa' }],
+        legacySummary: { total: 1, legacyInert: 0, revoked: 0 },
+      });
+      render(<ApiKeysPanel />);
+      expect(await screen.findByText(/O acesso por chave está desligado/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Ver legadas inertes' })).toBeNull();
+    } finally {
+      // @ts-expect-error restaura o jsdom sem scrollIntoView
+      HTMLElement.prototype.scrollIntoView = undefined;
+    }
+  });
+
   it('chave utilizável mais antiga: idade do generatedAt, só data sem carimbo, some ausente', async () => {
     const oldest = '2026-12-03T12:00:00.000Z';
     const oldestDate = new Date(oldest).toLocaleDateString('pt-BR');

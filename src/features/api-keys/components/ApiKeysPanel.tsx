@@ -627,15 +627,17 @@ export function ApiKeysPanel() {
   };
 
   const revokedListFilterActive = keyStateFilter === 'revoked';
+  const legacyListFilterActive = keyStateFilter === 'legacy';
 
   /**
-   * Atalho da linha de revogadas: aplica Estado=Revogadas na lista
-   * preservando busca, escopo e ordenação vigentes, e leva
-   * foco/rolagem à seção da lista. Se o filtro já estiver aplicado,
-   * o botão some e a linha declara o estado (sem reaplicar nada).
+   * Atalho dos avisos para a lista (revogadas/legadas inertes): aplica
+   * o Estado correspondente preservando busca, escopo e ordenação
+   * vigentes, e leva foco/rolagem à seção da lista. Se o filtro já
+   * estiver aplicado, o botão some e o aviso declara o estado (sem
+   * reaplicar nada).
    */
-  const showRevokedInList = () => {
-    setKeyStateFilter('revoked');
+  const showStateInList = (state: KeyStateFilter) => {
+    setKeyStateFilter(state);
     keysSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     // Não rouba o foco se ele já estiver dentro da seção da lista.
     if (!keysSectionRef.current?.contains(document.activeElement)) {
@@ -825,10 +827,26 @@ export function ApiKeysPanel() {
                 className="flex gap-3 p-4 rounded-card border border-line bg-surface-2"
               >
                 <AlertTriangle className="w-4 h-4 shrink-0 text-brand-ink dark:text-brand" />
-                <p className="text-sm text-ink">
-                  {legacyInert} chave(s) legada(s) sem escopo válido estão inertes e não concedem
-                  acesso. Revogue cada uma e crie uma nova com escopos explícitos.
-                </p>
+                <div className="space-y-2">
+                  <p className="text-sm text-ink">
+                    {legacyInert} chave(s) legada(s) sem escopo válido estão inertes e não concedem
+                    acesso. Revogue cada uma e crie uma nova com escopos explícitos.
+                  </p>
+                  {legacyListFilterActive ? (
+                    <p className="text-xs font-bold text-ink" role="status">
+                      Legadas inertes já filtradas na lista abaixo.
+                    </p>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => showStateInList('legacy')}
+                    >
+                      Ver legadas inertes
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -977,7 +995,12 @@ export function ApiKeysPanel() {
                     Revogadas já filtradas na lista abaixo.
                   </p>
                 ) : (
-                  <Button type="button" variant="secondary" size="sm" onClick={showRevokedInList}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => showStateInList('revoked')}
+                  >
                     Ver revogadas
                   </Button>
                 )}
