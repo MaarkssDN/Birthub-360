@@ -62,6 +62,18 @@ describe('livro dos 7 dias corridos de shadow', () => {
       appendShadowLedgerEntry(book, { ...day1, date: '2026-12-14', sha: 'outro' }),
     ).toThrow('SHA mudou');
     expect(appendShadowLedgerEntry(book, { ...day1, date: '2026-12-14' })).toHaveLength(2);
+    expect(() =>
+      appendShadowLedgerEntry([], {
+        ...day1,
+        report: { ...day1.report, tier1Recall: 0.5 },
+      }),
+    ).toThrow('satisfactory inconsistente');
+    expect(() =>
+      appendShadowLedgerEntry([], {
+        ...day1,
+        report: { ...day1.report, evaluationLeakage: 2 },
+      }),
+    ).toThrow('fora do intervalo');
   });
 
   it('livro registrado em SHADOW-LEDGER.json confere com a avaliação', () => {

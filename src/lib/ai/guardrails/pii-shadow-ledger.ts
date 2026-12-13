@@ -51,6 +51,16 @@ export function appendShadowLedgerEntry(
   entry: ShadowLedgerEntry,
 ): ShadowLedgerEntry[] {
   if (parseDate(entry.date) === null) throw new Error(`data inválida: ${entry.date}`);
+  const r = entry.report;
+  const rates = [r.tier1Recall, r.evaluationLeakage, r.falsePositiveRate, r.syntheticCanaryLeakage, r.legacyLossRate];
+  if (!Number.isInteger(r.documents) || r.documents <= 0 || rates.some((v) => !(v >= 0 && v <= 1))) {
+    throw new Error(`relatório fora do intervalo: ${entry.date}`);
+  }
+  const meets =
+    r.tier1Recall >= 0.99 && r.evaluationLeakage <= 0.01 && r.falsePositiveRate <= 0.02 &&
+    r.syntheticCanaryLeakage === 0 && r.legacyLossRate === 0 &&
+    (r.latencyMsP95 === undefined || r.latencyMsP95 <= 100);
+  if (r.satisfactory !== meets) throw new Error(`satisfactory inconsistente: ${entry.date}`);
   const last = entries[entries.length - 1];
   if (last) {
     if (entry.date === last.date) throw new Error(`dia duplicado: ${entry.date}`);
