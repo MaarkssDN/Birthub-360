@@ -57,6 +57,9 @@ docker compose up -d
 
 As migrations rodam antes de a aplicação nova subir. Faça um snapshot do disco antes.
 
+A imagem tem cerca de 7,5 GB. Depois de conferir a versão nova, apague as antigas com
+`docker image prune -a`, senão o disco de 40 GB enche em poucas atualizações.
+
 ## Backup
 
 Snapshot diário do disco pelo Data Lifecycle Manager da AWS, guardando 7. Guarde o `.env` fora do
@@ -64,5 +67,6 @@ servidor. Teste uma restauração antes de colocar dados reais.
 
 ## O que fica desligado
 
-Filas, workers, ligações automáticas e o enxame. Ligue um de cada vez, no `.env`, só depois de a
+Filas, workers, o relay de eventos (`DOMAIN_EVENT_OUTBOX_RELAY`), ligações automáticas e o enxame.
+Com o relay desligado, os eventos de domínio ficam guardados no banco sem serem processados. Ligue um de cada vez, no `.env`, só depois de a
 aplicação estar conferida.

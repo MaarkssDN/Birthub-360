@@ -18,7 +18,8 @@ Valores aproximados para Ohio (`us-east-2`). Conferir na calculadora da AWS ante
 | B | `c7i-flex.large`, 2 CPU, 4 GB | ~US$ 69 | menos de 3 meses |
 | C | `m7i-flex.large`, 2 CPU, 8 GB (igual à antiga) | ~US$ 77 | cerca de 2 meses e meio |
 
-A opção A só serve com o conjunto mínimo de serviços (seção 3). **Não foi testada**: 2 GB pode faltar.
+A opção A só serve com o conjunto mínimo de serviços (seção 3). Em teste local, parada e sem usuários, a pilha usou
+cerca de 700 MB; sob uso real, 2 GB ainda **não foi comprovado**.
 Se faltar, dá para trocar o tipo da máquina (parar, mudar, ligar) sem perder o disco.
 
 ## 3. O que sobe

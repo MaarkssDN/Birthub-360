@@ -17,7 +17,7 @@ tmp=$(mktemp .env.XXXXXX)
 trap 'rm -f "$tmp"' EXIT
 while IFS= read -r linha; do
   case "$linha" in
-    POSTGRES_PASSWORD=|APP_DB_PASSWORD=|MIGRATOR_DB_PASSWORD=|REDIS_PASSWORD=)
+    POSTGRES_PASSWORD=|APP_DB_PASSWORD=|MIGRATOR_DB_PASSWORD=|REDIS_PASSWORD=|MEILI_MASTER_KEY=)
       printf '%s%s\n' "$linha" "$(segredo_hex)" ;;
     BETTER_AUTH_SECRET=|CREDENTIALS_ENCRYPTION_KEY=|PII_BLIND_INDEX_KEY=)
       printf '%s%s\n' "$linha" "$(chave_base64)" ;;

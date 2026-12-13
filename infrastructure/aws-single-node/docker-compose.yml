@@ -107,6 +107,12 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # Exigida no boot mesmo sem Meilisearch (ENABLE_SEARCH desligado).
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?rode gerar-env.sh}
+      # Obrigatório em produção: a outbox em memória é recusada no boot.
+      DOMAIN_EVENT_OUTBOX: prisma
+      # Sem o relay, os eventos ficam guardados no banco até ele ser ligado.
+      DOMAIN_EVENT_OUTBOX_RELAY: ${DOMAIN_EVENT_OUTBOX_RELAY:-0}
       # Nada que aja sozinho (filas, ligações, enxame) liga na primeira subida.
       ENABLE_QUEUES: ${ENABLE_QUEUES:-false}
       ENABLE_EMBEDDED_WORKERS: ${ENABLE_EMBEDDED_WORKERS:-false}

@@ -184,3 +184,5 @@ terraform.rc
 # Chaves de acesso à nuvem (nunca versionar)
 *.pem
 *accessKeys*.csv
+# Chaves de integração do servidor de instalação
+infrastructure/aws-single-node/app.env

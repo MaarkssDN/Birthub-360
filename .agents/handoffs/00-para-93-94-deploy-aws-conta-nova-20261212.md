@@ -14,7 +14,13 @@ O Marcelo aprovou (2026-12-12) subir a plataforma numa conta AWS nova, com banco
 Escritos pelo 00 por ordem direta do Marcelo, fora da propriedade dele.
 
 ## Evidência
-`docker compose config` sem erro; `gerar-env.sh` testado. A pilha **não foi executada**.
+Teste local de 2026-12-13 (Docker, `DOMAIN=localhost`, volume novo): pilha no ar, `/health/ready` 200,
+164 migrations, papel `prospector_app` aceito, cadastro, login recusado sem confirmação, login após
+confirmar no banco, cadastro fechado no proxy (403). Cerca de 700 MB de RAM em repouso.
+Na `t3.small`, com domínio real e Let's Encrypt: **não testado**.
+
+A imagem tem 7,5 GB, dos quais 2,9 GB são a camada do `chown -R` no `Dockerfile` (93:
+`COPY --chown` evitaria).
 
 ## Alteração necessária
 93: revisar o compose e testar a subida completa. 94: publicar a imagem quando houver ordem.
