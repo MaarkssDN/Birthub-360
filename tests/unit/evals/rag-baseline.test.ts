@@ -526,3 +526,13 @@ describe('rag-baseline ressalva obrigatória', () => {
     expect(validateBaselineReport(report).valid).toBe(true);
   });
 });
+
+describe('rag-baseline aceite malformado', () => {
+  it('acceptance sem failures é inválido', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const report = buildBaselineReport(dataset, run);
+    expect(validateBaselineReport({ ...report, acceptance: { passed: true } }).valid).toBe(false);
+  });
+});

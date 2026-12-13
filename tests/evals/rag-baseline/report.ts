@@ -259,6 +259,14 @@ export function validateBaselineReport(value: unknown): ReportValidation {
       }
     }
   }
+  if (
+    !report.acceptance ||
+    typeof report.acceptance.passed !== 'boolean' ||
+    !Array.isArray(report.acceptance.failures) ||
+    report.acceptance.failures.some((f) => typeof f !== 'string')
+  ) {
+    errors.push('acceptance malformado');
+  }
   if (errors.length === 0 && report.acceptance) {
     const recomputedBase = evaluateAcceptance(metrics, BASELINE_ACCEPTANCE);
     const recomputedContamination =
