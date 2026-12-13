@@ -449,4 +449,54 @@ describe('ApiKeysPanel', () => {
     expect((screen.getByLabelText('Ação') as HTMLSelectElement).value).toBe('');
     expect((screen.getByLabelText('Chave') as HTMLSelectElement).value).toBe('');
   });
+
+  it('exportar CSV da auditoria: desabilitado sem eventos, clique baixa o carregado', async () => {
+    const createObjectURL = vi.fn(() => 'blob:auditoria');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    try {
+      const { unmount } = render(<ApiKeysPanel />);
+      const emptyButton = await screen.findByRole('button', { name: /Exportar CSV/ });
+      expect((emptyButton as HTMLButtonElement).disabled).toBe(true);
+      unmount();
+
+      apiMock.auditEvents.mockResolvedValue({
+        events: [
+          {
+            id: 'e1',
+            action: 'API_KEY_WRITE',
+            entity: 'Lead',
+            entityId: 'l1',
+            actorId: 'apikey:k1',
+            apiKeyId: 'k1',
+            reason: null,
+            scope: 'leads:write',
+            route: 'POST /api/v1/leads',
+            status: 201,
+            keyName: null,
+            keyScopes: null,
+            timestamp: '2026-12-13T00:00:00.000Z',
+          },
+        ],
+        pagination: { limit: 20, offset: 0, total: 1, hasMore: false },
+      });
+      render(<ApiKeysPanel />);
+      const button = await screen.findByRole('button', { name: /Exportar CSV/ });
+      await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+      expect(screen.getByText(/só os 1 evento\(s\) carregados/)).toBeTruthy();
+
+      fireEvent.click(button);
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      const blob = createObjectURL.mock.calls[0][0] as Blob;
+      expect(blob.type).toContain('text/csv');
+      expect(click).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:auditoria');
+    } finally {
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
 });

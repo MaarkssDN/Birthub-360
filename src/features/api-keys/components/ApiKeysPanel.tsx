@@ -1,4 +1,4 @@
-import { AlertTriangle, Copy, KeyRound, Loader2, Trash2 } from 'lucide-react';
+import { AlertTriangle, Copy, Download, KeyRound, Loader2, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import {
@@ -18,6 +18,7 @@ import {
   type ApiKeyListItem,
   apiKeysApi,
 } from '../apiKeys.api.js';
+import { auditCsvFilename, buildAuditCsv } from '../auditCsv.js';
 
 /**
  * Tela ADMIN de chaves de API (Configurações). Consome só os contratos reais
@@ -212,6 +213,18 @@ export function ApiKeysPanel() {
       setIsLoadingAudit(false);
     }
   }, []);
+
+  // Export local só dos eventos carregados na tela (filtro vigente incluído);
+  // não é export completo do servidor.
+  const handleExportAuditCsv = () => {
+    const blob = new Blob([buildAuditCsv(auditEvents)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = auditCsvFilename(new Date());
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -672,7 +685,20 @@ export function ApiKeysPanel() {
                     Limpar filtros
                   </Button>
                 )}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={auditEvents.length === 0}
+                  onClick={handleExportAuditCsv}
+                >
+                  <Download className="w-4 h-4" /> Exportar CSV
+                </Button>
               </div>
+              <p className="text-xs text-ink-2">
+                O CSV exporta só os {auditEvents.length} evento(s) carregados na tela, com o filtro
+                vigente — não é o histórico completo do servidor. Carregue mais para incluir mais
+                eventos.
+              </p>
               {auditError && (
                 <div
                   role="alert"
