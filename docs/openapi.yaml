@@ -1785,7 +1785,14 @@ paths:
         chaves utilizáveis — não revogadas, não expiradas, não legadas
         inertes; `neverUsed` = nunca usadas e criadas há mais da janela,
         chave nova sem uso não conta; `stale` = último uso anterior à
-        janela; revogação nunca é automática). Requer role ADMIN.
+        janela; revogação nunca é automática) e as negações recentes
+        (`deniedSummary`, janela de 7 dias: total de eventos
+        `API_KEY_ACCESS_DENIED` da organização agrupados por motivo
+        interno — `revoked`, `expired`, `organization_not_enabled`,
+        `insufficient_scope`, `invalid`, `other` para motivo
+        desconhecido/ausente; só contagens, sem IP/PII/segredo; motivo
+        interno só para ADMIN da própria organização, o cliente da API
+        v1 continua com 401/403 indistinguível). Requer role ADMIN.
       responses:
         '200':
           description: OK
@@ -1833,6 +1840,20 @@ paths:
                           windowDays: { type: integer, example: 90 }
                           neverUsed: { type: integer }
                           stale: { type: integer }
+                      deniedSummary:
+                        type: object
+                        properties:
+                          windowDays: { type: integer, example: 7 }
+                          total: { type: integer }
+                          byReason:
+                            type: object
+                            properties:
+                              revoked: { type: integer }
+                              expired: { type: integer }
+                              organization_not_enabled: { type: integer }
+                              insufficient_scope: { type: integer }
+                              invalid: { type: integer }
+                              other: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 

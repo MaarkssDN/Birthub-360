@@ -27,6 +27,15 @@ import { auditCsvFilename, buildAuditCsv } from '../auditCsv.js';
  * da organização é administrada em Feature Flags. Ativar é decisão separada.
  */
 
+const DENIAL_REASON_LABELS: Record<string, string> = {
+  revoked: 'chave revogada',
+  expired: 'chave expirada',
+  organization_not_enabled: 'organização não habilitada',
+  insufficient_scope: 'escopo insuficiente',
+  invalid: 'chave inválida',
+  other: 'outro motivo',
+};
+
 const AUDIT_ACTION_LABELS: Record<string, string> = {
   API_KEY_CREATED: 'Chave criada',
   API_KEY_REVOKED: 'Chave revogada',
@@ -364,6 +373,12 @@ export function ApiKeysPanel() {
   const usage = status?.usageSummary;
   const neverUsed = usage?.neverUsed ?? 0;
   const staleUsage = usage?.stale ?? 0;
+  const denied = status?.deniedSummary;
+  const deniedTotal = denied?.total ?? 0;
+  const deniedBreakdown = Object.entries(denied?.byReason ?? {})
+    .filter(([, count]) => count > 0)
+    .map(([reason, count]) => `${count} por ${DENIAL_REASON_LABELS[reason] ?? reason}`)
+    .join(', ');
   const canCreate = name.trim().length > 0 && selectedScopes.length > 0 && !isCreating;
   const keyListFiltered = keySearch.trim().length > 0 || keyStateFilter !== 'all';
   const visibleKeys = sortKeys(
@@ -456,6 +471,22 @@ export function ApiKeysPanel() {
                     `${staleUsage} chave(s) estão sem uso há mais de ${usage?.windowDays ?? 90} dias. `}
                   Revise as chaves esquecidas no filtro “Sem uso recente” e revogue as que não forem
                   mais necessárias — a revogação não é automática.
+                </p>
+              </div>
+            )}
+
+            {deniedTotal > 0 && (
+              <div
+                role="alert"
+                className="flex gap-3 p-4 rounded-card border border-line bg-surface-2"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 text-brand-ink dark:text-brand" />
+                <p className="text-sm text-ink">
+                  {deniedTotal} acesso(s) por chave foram negados nos últimos{' '}
+                  {denied?.windowDays ?? 7} dias
+                  {deniedBreakdown ? ` (${deniedBreakdown})` : ''}. Confira os detalhes na Auditoria
+                  recente filtrando por “Acesso negado”. Este aviso aparece só nesta tela — não há
+                  alerta automático.
                 </p>
               </div>
             )}

@@ -35,6 +35,12 @@ export interface ApiKeyUsageSummary {
   stale: number;
 }
 
+export interface ApiKeyDeniedSummary {
+  windowDays: number;
+  total: number;
+  byReason: Record<string, number>;
+}
+
 export interface ApiKeyActivationStatus {
   globalKillSwitchEnabled: boolean;
   organizationFlagEnabled: boolean;
@@ -44,6 +50,7 @@ export interface ApiKeyActivationStatus {
   legacySummary: ApiKeyLegacySummary;
   expirationSummary: ApiKeyExpirationSummary;
   usageSummary: ApiKeyUsageSummary;
+  deniedSummary: ApiKeyDeniedSummary;
 }
 
 export interface ApiKeyAuditEvent {

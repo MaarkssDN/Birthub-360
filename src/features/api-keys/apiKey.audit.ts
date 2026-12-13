@@ -157,3 +157,73 @@ export async function listApiKeyAuditEvents(
   ]);
   return { events: rows.map(toEvent), total };
 }
+
+/** Janela do aviso de negações recentes exibido ao ADMIN. */
+export const API_KEY_DENIED_WINDOW_DAYS = 7;
+
+/**
+ * Motivos internos de negação já auditados pelo middleware/serviço.
+ * `not_found` não entra: chave inexistente não tem organização, então não é
+ * auditada por tenant. Motivo fora desta lista (ou ausente) cai em `other`.
+ */
+export const API_KEY_DENIAL_REASONS = [
+  'revoked',
+  'expired',
+  'organization_not_enabled',
+  'insufficient_scope',
+  'invalid',
+  'other',
+] as const;
+
+export type ApiKeyDenialReasonSummaryKey = (typeof API_KEY_DENIAL_REASONS)[number];
+
+export interface ApiKeyDeniedSummary {
+  /** Janela, em dias, da contagem de negações recentes. */
+  windowDays: number;
+  /** Eventos API_KEY_ACCESS_DENIED da organização dentro da janela. */
+  total: number;
+  /** Quebra por motivo interno — só contagens, sem IP/PII/segredo. */
+  byReason: Record<ApiKeyDenialReasonSummaryKey, number>;
+}
+
+export interface ApiKeyDeniedSummaryDeps {
+  findMany?: (args: unknown) => Promise<Array<{ details: string | null }>>;
+}
+
+/**
+ * Negações recentes só da organização, reusando AuditLog e o índice
+ * existente (tenantId, entity, action) — sem migração. O motivo interno
+ * aparece só para ADMIN autenticado da própria org; o cliente da API v1
+ * continua com 401/403 indistinguível.
+ */
+export async function summarizeApiKeyDenied(
+  organizationId: string,
+  now: Date = new Date(),
+  deps: ApiKeyDeniedSummaryDeps = {},
+): Promise<ApiKeyDeniedSummary> {
+  const since = new Date(now.getTime() - API_KEY_DENIED_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  const findMany =
+    deps.findMany ??
+    ((args: unknown) =>
+      prisma.auditLog.findMany(args as never) as Promise<Array<{ details: string | null }>>);
+  const rows = await findMany({
+    where: {
+      tenantId: organizationId,
+      action: 'API_KEY_ACCESS_DENIED',
+      timestamp: { gte: since },
+    },
+    select: { details: true },
+  });
+  const byReason = Object.fromEntries(API_KEY_DENIAL_REASONS.map((r) => [r, 0])) as Record<
+    ApiKeyDenialReasonSummaryKey,
+    number
+  >;
+  for (const row of rows) {
+    const reason = asString(parseAfterState(row.details).reason);
+    const key = (API_KEY_DENIAL_REASONS as readonly string[]).includes(reason ?? '')
+      ? (reason as ApiKeyDenialReasonSummaryKey)
+      : 'other';
+    byReason[key] += 1;
+  }
+  return { windowDays: API_KEY_DENIED_WINDOW_DAYS, total: rows.length, byReason };
+}

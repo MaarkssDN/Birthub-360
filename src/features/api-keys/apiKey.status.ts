@@ -19,6 +19,7 @@ import {
   classifyApiKeyScopes,
   summarizeLegacyApiKeys,
 } from './apiKey.scopes.js';
+import { type ApiKeyDeniedSummary, summarizeApiKeyDenied } from './apiKey.audit.js';
 import { listApiKeys } from './apiKey.service.js';
 
 /** Janela do aviso de expiração próxima exibido ao ADMIN. */
@@ -140,6 +141,8 @@ export interface ApiKeyActivationStatus {
   expirationSummary: ApiKeyExpirationSummary;
   /** Contagens de chaves utilizáveis sem uso recente só desta organização. */
   usageSummary: ApiKeyUsageSummary;
+  /** Negações recentes (7 dias) por motivo interno, só desta organização. */
+  deniedSummary: ApiKeyDeniedSummary;
 }
 
 export interface ApiKeyActivationStatusDeps {
@@ -148,6 +151,7 @@ export interface ApiKeyActivationStatusDeps {
   listKeys?: (organizationId: string) => Promise<ReadonlyArray<ApiKeyUsageFields>>;
   /** Relógio injetável para as janelas de expiração/uso (testes determinísticos). */
   now?: () => Date;
+  deniedSummary?: (organizationId: string, now: Date) => Promise<ApiKeyDeniedSummary>;
 }
 
 export async function getApiKeyActivationStatus(
@@ -155,9 +159,11 @@ export async function getApiKeyActivationStatus(
   deps: ApiKeyActivationStatusDeps = {},
 ): Promise<ApiKeyActivationStatus> {
   const globalKillSwitchEnabled = isApiKeyAccessGloballyEnabled(deps.env);
-  const [organizationFlagEnabled, keys] = await Promise.all([
+  const now = deps.now?.() ?? new Date();
+  const [organizationFlagEnabled, keys, deniedSummary] = await Promise.all([
     (deps.isOrganizationEnabled ?? isApiKeyAccessEnabledForOrganization)(organizationId),
     (deps.listKeys ?? listApiKeys)(organizationId),
+    (deps.deniedSummary ?? summarizeApiKeyDenied)(organizationId, now),
   ]);
   return {
     globalKillSwitchEnabled,
@@ -169,7 +175,8 @@ export async function getApiKeyActivationStatus(
       reserved: [...RESERVED_API_KEY_SCOPES],
     },
     legacySummary: summarizeLegacyApiKeys(keys),
-    expirationSummary: summarizeApiKeyExpiration(keys, deps.now?.() ?? new Date()),
-    usageSummary: summarizeApiKeyUsage(keys, deps.now?.() ?? new Date()),
+    expirationSummary: summarizeApiKeyExpiration(keys, now),
+    usageSummary: summarizeApiKeyUsage(keys, now),
+    deniedSummary,
   };
 }

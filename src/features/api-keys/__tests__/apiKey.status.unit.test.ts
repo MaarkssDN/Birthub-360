@@ -6,12 +6,17 @@ import express from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { findMany, findUnique } = vi.hoisted(() => ({
+const { findMany, findUnique, auditFindMany } = vi.hoisted(() => ({
   findMany: vi.fn(),
   findUnique: vi.fn(),
+  auditFindMany: vi.fn(),
 }));
 vi.mock('../../../lib/prisma.js', () => ({
-  prisma: { aPIKey: { findMany }, featureFlag: { findUnique } },
+  prisma: {
+    aPIKey: { findMany },
+    featureFlag: { findUnique },
+    auditLog: { findMany: auditFindMany },
+  },
 }));
 vi.mock('../../../lib/audit/audit.service.js', () => ({
   AuditService: { log: vi.fn(async () => undefined) },
@@ -70,6 +75,8 @@ describe('GET /api/api-keys/activation-status', () => {
   beforeEach(() => {
     findMany.mockReset();
     findUnique.mockReset();
+    auditFindMany.mockReset();
+    auditFindMany.mockResolvedValue([]);
     delete process.env.API_KEY_ACCESS_ENABLED;
   });
 
@@ -104,6 +111,18 @@ describe('GET /api/api-keys/activation-status', () => {
       legacySummary: { total: 2, legacyInert: 1 },
       expirationSummary: { windowDays: 30, expiringSoon: 0, expired: 0 },
       usageSummary: { windowDays: 90, neverUsed: 0, stale: 0 },
+      deniedSummary: {
+        windowDays: 7,
+        total: 0,
+        byReason: {
+          revoked: 0,
+          expired: 0,
+          organization_not_enabled: 0,
+          insufficient_scope: 0,
+          invalid: 0,
+          other: 0,
+        },
+      },
     });
     expect(res.body.activation.scopes.grantable).not.toContain('webhooks:manage');
     expect(JSON.stringify(res.body)).not.toContain('segredo-nunca-expor');
@@ -167,6 +186,16 @@ describe('GET /api/api-keys/activation-status', () => {
     // Legada expirada da org-b não entra no sem uso; org-a vazia idem.
     expect(a.body.activation.usageSummary).toEqual({ windowDays: 90, neverUsed: 0, stale: 0 });
     expect(b.body.activation.usageSummary).toEqual({ windowDays: 90, neverUsed: 0, stale: 0 });
+    // Negações também escopadas: consulta com tenantId da org da sessão.
+    expect(a.body.activation.deniedSummary.total).toBe(0);
+    expect(auditFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId: 'org-b',
+          action: 'API_KEY_ACCESS_DENIED',
+        }),
+      }),
+    );
   });
 
   it('não colide com DELETE /:id e não-ADMIN é barrado pela montagem', async () => {
@@ -189,6 +218,18 @@ describe('GET /api/api-keys/activation-status', () => {
       env: { API_KEY_ACCESS_ENABLED: 'true' } as NodeJS.ProcessEnv,
       isOrganizationEnabled: async (org) => org === 'org-x',
       listKeys: async () => [{ scopes: ['webhooks:manage'] }],
+      deniedSummary: async () => ({
+        windowDays: 7,
+        total: 0,
+        byReason: {
+          revoked: 0,
+          expired: 0,
+          organization_not_enabled: 0,
+          insufficient_scope: 0,
+          invalid: 0,
+          other: 0,
+        },
+      }),
     });
     expect(status.effectiveEnabled).toBe(true);
     expect(status.legacySummary).toEqual({ total: 1, legacyInert: 1 });
@@ -201,6 +242,18 @@ describe('GET /api/api-keys/activation-status', () => {
     const status = await getApiKeyActivationStatus('org-x', {
       isOrganizationEnabled: async () => false,
       now: () => now,
+      deniedSummary: async () => ({
+        windowDays: 7,
+        total: 0,
+        byReason: {
+          revoked: 0,
+          expired: 0,
+          organization_not_enabled: 0,
+          insufficient_scope: 0,
+          invalid: 0,
+          other: 0,
+        },
+      }),
       listKeys: async () => [
         { scopes: ['leads:read'], expiresAt: at(1) }, // dentro
         { scopes: ['leads:read'], expiresAt: at(30) }, // limite incluso
@@ -223,6 +276,18 @@ describe('GET /api/api-keys/activation-status', () => {
     const status = await getApiKeyActivationStatus('org-x', {
       isOrganizationEnabled: async () => false,
       now: () => now,
+      deniedSummary: async () => ({
+        windowDays: 7,
+        total: 0,
+        byReason: {
+          revoked: 0,
+          expired: 0,
+          organization_not_enabled: 0,
+          insufficient_scope: 0,
+          invalid: 0,
+          other: 0,
+        },
+      }),
       listKeys: async () => [
         { scopes: usable, createdAt: at(-91), lastUsedAt: null }, // nunca usada antiga
         { scopes: usable, createdAt: at(-90), lastUsedAt: null }, // limite estrito: fora

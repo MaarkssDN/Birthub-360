@@ -28,6 +28,18 @@ const statusOff = {
   legacySummary: { total: 2, legacyInert: 1 },
   expirationSummary: { windowDays: 30, expiringSoon: 0, expired: 0 },
   usageSummary: { windowDays: 90, neverUsed: 0, stale: 0 },
+  deniedSummary: {
+    windowDays: 7,
+    total: 0,
+    byReason: {
+      revoked: 0,
+      expired: 0,
+      organization_not_enabled: 0,
+      insufficient_scope: 0,
+      invalid: 0,
+      other: 0,
+    },
+  },
 };
 
 const legacyKey = {
@@ -149,6 +161,33 @@ describe('ApiKeysPanel', () => {
     expect(screen.getByText('esquecida')).toBeTruthy();
     expect(screen.getByText('parada')).toBeTruthy();
     expect(screen.queryByText('nova')).toBeNull();
+  });
+
+  it('aviso de negações recentes com quebra por motivo; some sem negações', async () => {
+    apiMock.activationStatus.mockResolvedValue({
+      activation: {
+        ...statusOff,
+        deniedSummary: {
+          windowDays: 7,
+          total: 3,
+          byReason: {
+            revoked: 2,
+            expired: 0,
+            organization_not_enabled: 0,
+            insufficient_scope: 1,
+            invalid: 0,
+            other: 0,
+          },
+        },
+      },
+    });
+    render(<ApiKeysPanel />);
+
+    expect(
+      await screen.findByText(/3 acesso\(s\) por chave foram negados nos últimos 7 dias/),
+    ).toBeTruthy();
+    expect(screen.getByText(/2 por chave revogada, 1 por escopo insuficiente/)).toBeTruthy();
+    expect(screen.getByText(/não há alerta automático/)).toBeTruthy();
   });
 
   it('chave bruta só aparece após criar, uma única vez', async () => {
