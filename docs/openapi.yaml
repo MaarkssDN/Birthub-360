@@ -1780,7 +1780,12 @@ paths:
         resumo de chaves legadas inertes e as contagens de expiração da
         organização (`expirationSummary`: não revogadas expirando na
         janela de 30 dias, limite incluso, e já expiradas não revogadas;
-        só contagens, sem nome nem segredo). Requer role ADMIN.
+        só contagens, sem nome nem segredo) e as contagens de sem uso
+        recente (`usageSummary`, janela de 90 dias, limite estrito: só
+        chaves utilizáveis — não revogadas, não expiradas, não legadas
+        inertes; `neverUsed` = nunca usadas e criadas há mais da janela,
+        chave nova sem uso não conta; `stale` = último uso anterior à
+        janela; revogação nunca é automática). Requer role ADMIN.
       responses:
         '200':
           description: OK
@@ -1822,6 +1827,12 @@ paths:
                           windowDays: { type: integer, example: 30 }
                           expiringSoon: { type: integer }
                           expired: { type: integer }
+                      usageSummary:
+                        type: object
+                        properties:
+                          windowDays: { type: integer, example: 90 }
+                          neverUsed: { type: integer }
+                          stale: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 

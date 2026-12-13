@@ -103,6 +103,7 @@ describe('GET /api/api-keys/activation-status', () => {
       },
       legacySummary: { total: 2, legacyInert: 1 },
       expirationSummary: { windowDays: 30, expiringSoon: 0, expired: 0 },
+      usageSummary: { windowDays: 90, neverUsed: 0, stale: 0 },
     });
     expect(res.body.activation.scopes.grantable).not.toContain('webhooks:manage');
     expect(JSON.stringify(res.body)).not.toContain('segredo-nunca-expor');
@@ -163,6 +164,9 @@ describe('GET /api/api-keys/activation-status', () => {
       expiringSoon: 0,
       expired: 1,
     });
+    // Legada expirada da org-b não entra no sem uso; org-a vazia idem.
+    expect(a.body.activation.usageSummary).toEqual({ windowDays: 90, neverUsed: 0, stale: 0 });
+    expect(b.body.activation.usageSummary).toEqual({ windowDays: 90, neverUsed: 0, stale: 0 });
   });
 
   it('não colide com DELETE /:id e não-ADMIN é barrado pela montagem', async () => {
@@ -209,5 +213,31 @@ describe('GET /api/api-keys/activation-status', () => {
       ],
     });
     expect(status.expirationSummary).toEqual({ windowDays: 30, expiringSoon: 2, expired: 2 });
+  });
+
+  it('sem uso: janela de 90 dias estrita, só utilizáveis, chave nova fora', async () => {
+    const now = new Date('2026-12-13T00:00:00Z');
+    const day = 24 * 60 * 60 * 1000;
+    const at = (days: number) => new Date(now.getTime() + days * day);
+    const usable = ['leads:read'];
+    const status = await getApiKeyActivationStatus('org-x', {
+      isOrganizationEnabled: async () => false,
+      now: () => now,
+      listKeys: async () => [
+        { scopes: usable, createdAt: at(-91), lastUsedAt: null }, // nunca usada antiga
+        { scopes: usable, createdAt: at(-90), lastUsedAt: null }, // limite estrito: fora
+        { scopes: usable, createdAt: at(-1), lastUsedAt: null }, // nova sem uso: fora
+        { scopes: usable, createdAt: at(-200), lastUsedAt: at(-91) }, // stale
+        { scopes: usable, createdAt: at(-200), lastUsedAt: at(-90) }, // limite estrito: fora
+        { scopes: usable, createdAt: at(-200), lastUsedAt: at(-1) }, // uso recente: fora
+        { scopes: usable, createdAt: at(-200), lastUsedAt: null, revokedAt: at(-1) }, // revogada
+        { scopes: usable, createdAt: at(-200), lastUsedAt: at(-100), revokedAt: at(-1) }, // idem
+        { scopes: usable, createdAt: at(-200), lastUsedAt: null, expiresAt: at(-1) }, // expirada
+        { scopes: [], createdAt: at(-200), lastUsedAt: null }, // legada inerte
+        { scopes: ['*'], createdAt: at(-200), lastUsedAt: at(-100) }, // legada inerte
+        { scopes: usable, createdAt: 'data-invalida', lastUsedAt: null }, // não finge criação
+      ],
+    });
+    expect(status.usageSummary).toEqual({ windowDays: 90, neverUsed: 1, stale: 1 });
   });
 });

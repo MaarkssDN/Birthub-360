@@ -29,6 +29,12 @@ export interface ApiKeyExpirationSummary {
   expired: number;
 }
 
+export interface ApiKeyUsageSummary {
+  windowDays: number;
+  neverUsed: number;
+  stale: number;
+}
+
 export interface ApiKeyActivationStatus {
   globalKillSwitchEnabled: boolean;
   organizationFlagEnabled: boolean;
@@ -37,6 +43,7 @@ export interface ApiKeyActivationStatus {
   scopes: { grantable: string[]; reserved: string[] };
   legacySummary: ApiKeyLegacySummary;
   expirationSummary: ApiKeyExpirationSummary;
+  usageSummary: ApiKeyUsageSummary;
 }
 
 export interface ApiKeyAuditEvent {

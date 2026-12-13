@@ -27,6 +27,7 @@ const statusOff = {
   },
   legacySummary: { total: 2, legacyInert: 1 },
   expirationSummary: { windowDays: 30, expiringSoon: 0, expired: 0 },
+  usageSummary: { windowDays: 90, neverUsed: 0, stale: 0 },
 };
 
 const legacyKey = {
@@ -70,6 +71,8 @@ describe('ApiKeysPanel', () => {
     expect(screen.getByText(/webhooks:manage \(reservado\)/)).toBeTruthy();
     // Sem expiração próxima/expirada, o aviso de rotação não aparece.
     expect(screen.queryByText(/Faça a rotação/)).toBeNull();
+    // Sem contagem de sem uso, o aviso de chaves esquecidas não aparece.
+    expect(screen.queryByText(/revogação não é automática/)).toBeNull();
   });
 
   it('aviso de expiração com rotação e badge por chave; some sem contagens', async () => {
@@ -111,6 +114,41 @@ describe('ApiKeysPanel', () => {
     expect(screen.getByText(/não há notificação automática/)).toBeTruthy();
     expect(screen.getByText('Expira em 10 dias')).toBeTruthy();
     expect(screen.getByText('Expirada')).toBeTruthy();
+  });
+
+  it('aviso de sem uso recente e filtro Sem uso recente; chave nova fora', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const ago = (days: number) => new Date(Date.now() - days * day).toISOString();
+    const usable = {
+      ...legacyKey,
+      scopes: ['leads:read'],
+      legacyInert: false,
+      legacyReason: null,
+    };
+    apiMock.activationStatus.mockResolvedValue({
+      activation: { ...statusOff, usageSummary: { windowDays: 90, neverUsed: 1, stale: 1 } },
+    });
+    apiMock.list.mockResolvedValue({
+      keys: [
+        { ...usable, id: 'k-forgotten', name: 'esquecida', createdAt: ago(100) },
+        { ...usable, id: 'k-stale', name: 'parada', createdAt: ago(200), lastUsedAt: ago(100) },
+        { ...usable, id: 'k-fresh', name: 'nova', createdAt: ago(1) },
+      ],
+      legacySummary: { total: 3, legacyInert: 0 },
+    });
+    render(<ApiKeysPanel />);
+
+    expect(
+      await screen.findByText(/1 chave\(s\) nunca foram usadas e foram criadas há mais de 90 dias/),
+    ).toBeTruthy();
+    expect(screen.getByText(/1 chave\(s\) estão sem uso há mais de 90 dias/)).toBeTruthy();
+    expect(screen.getByText(/revogação não é automática/)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'stale' } });
+    expect(screen.getByText('2 de 3 chaves')).toBeTruthy();
+    expect(screen.getByText('esquecida')).toBeTruthy();
+    expect(screen.getByText('parada')).toBeTruthy();
+    expect(screen.queryByText('nova')).toBeNull();
   });
 
   it('chave bruta só aparece após criar, uma única vez', async () => {

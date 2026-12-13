@@ -63,7 +63,26 @@ function expiryBadge(key: ApiKeyListItem, now: Date = new Date()): string | null
   return days === 1 ? 'Expira em 1 dia' : `Expira em ${days} dias`;
 }
 
-type KeyStateFilter = 'all' | 'active' | 'revoked' | 'expired' | 'legacy' | 'expiring';
+const STALE_USAGE_WINDOW_MS = 90 * DAY_MS;
+
+/**
+ * Sem uso recente, mesma semântica do usageSummary do status: só chave
+ * utilizável (não revogada, não expirada, não legada inerte), nunca usada e
+ * criada há mais de 90 dias ou com último uso anterior a 90 dias. Chave nova
+ * ainda sem uso não entra.
+ */
+function isStaleUsage(key: ApiKeyListItem, now: Date = new Date()): boolean {
+  if (key.revokedAt || key.legacyInert || expiryState(key, now) === 'expired') return false;
+  const cutoff = now.getTime() - STALE_USAGE_WINDOW_MS;
+  if (key.lastUsedAt) {
+    const lastUsedAt = new Date(key.lastUsedAt).getTime();
+    return !Number.isNaN(lastUsedAt) && lastUsedAt < cutoff;
+  }
+  const createdAt = new Date(key.createdAt).getTime();
+  return !Number.isNaN(createdAt) && createdAt < cutoff;
+}
+
+type KeyStateFilter = 'all' | 'active' | 'revoked' | 'expired' | 'legacy' | 'expiring' | 'stale';
 
 const KEY_STATE_OPTIONS: { value: KeyStateFilter; label: string }[] = [
   { value: 'all', label: 'Todas' },
@@ -72,6 +91,7 @@ const KEY_STATE_OPTIONS: { value: KeyStateFilter; label: string }[] = [
   { value: 'expired', label: 'Expiradas' },
   { value: 'legacy', label: 'Legadas inertes' },
   { value: 'expiring', label: 'Expirando em 30 dias' },
+  { value: 'stale', label: 'Sem uso recente' },
 ];
 
 function matchesKeyState(key: ApiKeyListItem, state: KeyStateFilter, now: Date): boolean {
@@ -89,6 +109,8 @@ function matchesKeyState(key: ApiKeyListItem, state: KeyStateFilter, now: Date):
       return key.legacyInert;
     case 'expiring':
       return expiryState(key, now) === 'expiring';
+    case 'stale':
+      return isStaleUsage(key, now);
   }
 }
 
@@ -339,6 +361,9 @@ export function ApiKeysPanel() {
   const expiration = status?.expirationSummary;
   const expiringSoon = expiration?.expiringSoon ?? 0;
   const expired = expiration?.expired ?? 0;
+  const usage = status?.usageSummary;
+  const neverUsed = usage?.neverUsed ?? 0;
+  const staleUsage = usage?.stale ?? 0;
   const canCreate = name.trim().length > 0 && selectedScopes.length > 0 && !isCreating;
   const keyListFiltered = keySearch.trim().length > 0 || keyStateFilter !== 'all';
   const visibleKeys = sortKeys(
@@ -414,6 +439,23 @@ export function ApiKeysPanel() {
                   {expired > 0 && `${expired} chave(s) já expiraram e não concedem acesso. `}
                   Faça a rotação: crie uma chave nova, troque no cliente e revogue a antiga. Este
                   aviso aparece só nesta tela — não há notificação automática.
+                </p>
+              </div>
+            )}
+
+            {(neverUsed > 0 || staleUsage > 0) && (
+              <div
+                role="alert"
+                className="flex gap-3 p-4 rounded-card border border-line bg-surface-2"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 text-brand-ink dark:text-brand" />
+                <p className="text-sm text-ink">
+                  {neverUsed > 0 &&
+                    `${neverUsed} chave(s) nunca foram usadas e foram criadas há mais de ${usage?.windowDays ?? 90} dias. `}
+                  {staleUsage > 0 &&
+                    `${staleUsage} chave(s) estão sem uso há mais de ${usage?.windowDays ?? 90} dias. `}
+                  Revise as chaves esquecidas no filtro “Sem uso recente” e revogue as que não forem
+                  mais necessárias — a revogação não é automática.
                 </p>
               </div>
             )}

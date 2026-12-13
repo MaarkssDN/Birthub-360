@@ -2,7 +2,7 @@
 //
 // Contrato somente leitura do estado de ativação para o ADMIN (prepara UI e
 // runbook sem ativar nada): kill switch global + flag da organização +
-// catálogo de escopos + resumos de chaves legadas e de expiração, tudo
+// catálogo de escopos + resumos de chaves legadas, expiração e sem uso, tudo
 // escopado à org da sessão. Não existe endpoint para LIGAR as travas aqui — ativação é
 // decisão/lote separado; a flag por org é administrada pela rota genérica
 // /api/feature-flags e o kill switch é env do operador.
@@ -16,6 +16,7 @@ import {
   API_KEY_SCOPES,
   RESERVED_API_KEY_SCOPES,
   type ApiKeyLegacySummary,
+  classifyApiKeyScopes,
   summarizeLegacyApiKeys,
 } from './apiKey.scopes.js';
 import { listApiKeys } from './apiKey.service.js';
@@ -60,6 +61,64 @@ export function summarizeApiKeyExpiration(
   return { windowDays: API_KEY_EXPIRING_SOON_WINDOW_DAYS, expiringSoon, expired };
 }
 
+/** Janela do aviso de chave sem uso recente exibido ao ADMIN. */
+export const API_KEY_STALE_USAGE_WINDOW_DAYS = 90;
+
+export interface ApiKeyUsageSummary {
+  /** Janela, em dias, das contagens de sem uso recente. */
+  windowDays: number;
+  /**
+   * Chaves utilizáveis nunca usadas e criadas há mais da janela — chave
+   * nova ainda sem uso não conta (não é problema ainda).
+   */
+  neverUsed: number;
+  /** Chaves utilizáveis cujo último uso é anterior à janela. */
+  stale: number;
+}
+
+interface ApiKeyUsageFields extends ApiKeyExpirationFields {
+  scopes: string[];
+  createdAt?: Date | string | null;
+  lastUsedAt?: Date | string | null;
+}
+
+function validTime(value: Date | string | null | undefined): number | null {
+  if (!value) return null;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? null : time;
+}
+
+/**
+ * Contagens de sem uso recente só da lista recebida (já escopada à org).
+ * Só chaves utilizáveis contam — não revogadas, não expiradas e não legadas
+ * inertes (reusa classifyApiKeyScopes): chave esquecida que já não concede
+ * acesso não precisa de revisão, e a revogação nunca é automática.
+ * Limite estrito: exatamente na janela ainda não conta. Data inválida não
+ * finge uso nem criação. Só contagens, sem nome nem segredo.
+ */
+export function summarizeApiKeyUsage(
+  keys: ReadonlyArray<ApiKeyUsageFields>,
+  now: Date = new Date(),
+): ApiKeyUsageSummary {
+  const cutoff = now.getTime() - API_KEY_STALE_USAGE_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  let neverUsed = 0;
+  let stale = 0;
+  for (const key of keys) {
+    if (key.revokedAt || classifyApiKeyScopes(key.scopes).legacyInert) continue;
+    const expiresAt = validTime(key.expiresAt);
+    // Mesmo critério da verificação: expirada quando expiresAt <= agora.
+    if (expiresAt !== null && expiresAt <= now.getTime()) continue;
+    if (key.lastUsedAt) {
+      const lastUsedAt = validTime(key.lastUsedAt);
+      if (lastUsedAt !== null && lastUsedAt < cutoff) stale += 1;
+    } else {
+      const createdAt = validTime(key.createdAt);
+      if (createdAt !== null && createdAt < cutoff) neverUsed += 1;
+    }
+  }
+  return { windowDays: API_KEY_STALE_USAGE_WINDOW_DAYS, neverUsed, stale };
+}
+
 export interface ApiKeyActivationStatus {
   /** Kill switch global do operador (env API_KEY_ACCESS_ENABLED). */
   globalKillSwitchEnabled: boolean;
@@ -79,15 +138,15 @@ export interface ApiKeyActivationStatus {
   legacySummary: ApiKeyLegacySummary;
   /** Contagens de expiração (próxima/expirada) só desta organização. */
   expirationSummary: ApiKeyExpirationSummary;
+  /** Contagens de chaves utilizáveis sem uso recente só desta organização. */
+  usageSummary: ApiKeyUsageSummary;
 }
 
 export interface ApiKeyActivationStatusDeps {
   env?: NodeJS.ProcessEnv;
   isOrganizationEnabled?: (organizationId: string) => Promise<boolean>;
-  listKeys?: (
-    organizationId: string,
-  ) => Promise<ReadonlyArray<{ scopes: string[] } & ApiKeyExpirationFields>>;
-  /** Relógio injetável para a janela de expiração (testes determinísticos). */
+  listKeys?: (organizationId: string) => Promise<ReadonlyArray<ApiKeyUsageFields>>;
+  /** Relógio injetável para as janelas de expiração/uso (testes determinísticos). */
   now?: () => Date;
 }
 
@@ -111,5 +170,6 @@ export async function getApiKeyActivationStatus(
     },
     legacySummary: summarizeLegacyApiKeys(keys),
     expirationSummary: summarizeApiKeyExpiration(keys, deps.now?.() ?? new Date()),
+    usageSummary: summarizeApiKeyUsage(keys, deps.now?.() ?? new Date()),
   };
 }
