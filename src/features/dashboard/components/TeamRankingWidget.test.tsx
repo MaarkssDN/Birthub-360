@@ -43,8 +43,9 @@ describe('TeamRankingWidget', () => {
   });
 
   it('carregando não mostra ranking nem vazio', () => {
-    render(<TeamRankingWidget byOwner={[]} loading onRetry={vi.fn()} />);
+    const { container } = render(<TeamRankingWidget byOwner={[]} loading onRetry={vi.fn()} />);
     expect(screen.queryByText(/Ainda não há dados suficientes/)).toBeNull();
+    expect(container.querySelectorAll('.aurora-skeleton')).toHaveLength(3);
   });
 
   it('único vendedor aparece no ranking', () => {
