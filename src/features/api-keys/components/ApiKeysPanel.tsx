@@ -1,0 +1,352 @@
+import { AlertTriangle, Copy, KeyRound, Loader2, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Button } from '../../../components/ui/Button.js';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../../../components/ui/Card.js';
+import { Input } from '../../../components/ui/Input.js';
+import { Skeleton } from '../../../components/ui/Skeleton.js';
+import { toast } from '../../../lib/toast.js';
+import { type ApiKeyActivationStatus, type ApiKeyListItem, apiKeysApi } from '../apiKeys.api.js';
+
+/**
+ * Tela ADMIN de chaves de API (Configurações). Consome só os contratos reais
+ * /api/api-keys + /activation-status. As travas de ativação são somente
+ * exibidas: esta tela não liga nada — kill switch é env do operador e a flag
+ * da organização é administrada em Feature Flags. Ativar é decisão separada.
+ */
+
+function formatDate(value: string | null): string {
+  return value ? new Date(value).toLocaleDateString('pt-BR') : '—';
+}
+
+function LockState({ label, enabled }: { label: string; enabled: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-4 p-3 rounded-card border border-line bg-surface-2">
+      <span className="text-sm text-ink">{label}</span>
+      <span
+        className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${
+          enabled
+            ? 'text-brand-ink dark:text-brand bg-brand/10'
+            : 'text-ink-2 bg-surface border border-line'
+        }`}
+      >
+        {enabled ? 'Ligada' : 'Desligada'}
+      </span>
+    </div>
+  );
+}
+
+export function ApiKeysPanel() {
+  const [keys, setKeys] = useState<ApiKeyListItem[]>([]);
+  const [status, setStatus] = useState<ApiKeyActivationStatus | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
+  const [expiresInDays, setExpiresInDays] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
+  const [createdRawKey, setCreatedRawKey] = useState<string | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const [list, activation] = await Promise.all([
+        apiKeysApi.list(),
+        apiKeysApi.activationStatus(),
+      ]);
+      setKeys(list.keys);
+      setStatus(activation.activation);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível carregar as chaves de API.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const toggleScope = (scope: string) =>
+    setSelectedScopes((current) =>
+      current.includes(scope) ? current.filter((s) => s !== scope) : [...current, scope],
+    );
+
+  const handleCreate = async () => {
+    setIsCreating(true);
+    try {
+      const days = expiresInDays.trim() ? Number(expiresInDays) : null;
+      const created = await apiKeysApi.create({
+        name: name.trim(),
+        scopes: selectedScopes,
+        expiresInDays: days,
+      });
+      // Chave bruta só existe nesta resposta: fica só em memória do estado,
+      // nunca em storage/log, e some ao fechar o aviso.
+      setCreatedRawKey(created.rawKey);
+      setName('');
+      setSelectedScopes([]);
+      setExpiresInDays('');
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível criar a chave.');
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const handleRevoke = async (id: string) => {
+    setRevokingId(id);
+    try {
+      await apiKeysApi.revoke(id);
+      setConfirmRevokeId(null);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível revogar a chave.');
+    } finally {
+      setRevokingId(null);
+    }
+  };
+
+  const copyRawKey = async () => {
+    if (!createdRawKey) return;
+    try {
+      await navigator.clipboard.writeText(createdRawKey);
+      toast.success('Chave copiada.');
+    } catch {
+      toast.error('Não foi possível copiar. Copie manualmente agora.');
+    }
+  };
+
+  const legacyInert = status?.legacySummary.legacyInert ?? 0;
+  const canCreate = name.trim().length > 0 && selectedScopes.length > 0 && !isCreating;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-title-amber">Chaves de API</CardTitle>
+        <CardDescription>
+          Chaves com escopos explícitos para integrações máquina-a-máquina. Sem curinga: cada chave
+          só acessa os escopos concedidos, sempre dentro desta organização.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {isLoading && (
+          <div className="space-y-2" role="status" aria-label="Carregando chaves de API">
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
+          </div>
+        )}
+
+        {!isLoading && error && (
+          <div role="alert" className="p-4 rounded-card border border-line bg-surface-2 space-y-3">
+            <p className="text-sm text-ink">{error}</p>
+            <Button type="button" variant="secondary" onClick={() => void load()}>
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+
+        {!isLoading && !error && status && (
+          <>
+            <section aria-label="Estado de ativação" className="space-y-3">
+              <div className="grid gap-2 sm:grid-cols-3">
+                <LockState label="Kill switch global" enabled={status.globalKillSwitchEnabled} />
+                <LockState label="Flag da organização" enabled={status.organizationFlagEnabled} />
+                <LockState label="Acesso efetivo" enabled={status.effectiveEnabled} />
+              </div>
+              <p className="text-xs text-ink-2">
+                {status.effectiveEnabled
+                  ? 'O acesso por chave está efetivo para esta organização.'
+                  : 'O acesso por chave está desligado. Esta tela não ativa nada: o kill switch é do operador e a flag da organização é administrada em Feature Flags. Ativar é uma decisão separada.'}
+              </p>
+            </section>
+
+            {legacyInert > 0 && (
+              <div
+                role="alert"
+                className="flex gap-3 p-4 rounded-card border border-line bg-surface-2"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 text-brand-ink dark:text-brand" />
+                <p className="text-sm text-ink">
+                  {legacyInert} chave(s) legada(s) sem escopo válido estão inertes e não concedem
+                  acesso. Revogue cada uma e crie uma nova com escopos explícitos.
+                </p>
+              </div>
+            )}
+
+            {createdRawKey && (
+              <div
+                role="alert"
+                className="p-4 rounded-card border border-line bg-surface-2 space-y-3"
+              >
+                <p className="text-sm font-bold text-ink">
+                  Copie a chave agora. Ela não será mostrada novamente.
+                </p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 min-w-0 truncate text-xs font-mono text-ink bg-surface border border-line rounded px-2 py-2">
+                    {createdRawKey}
+                  </code>
+                  <Button type="button" variant="secondary" onClick={() => void copyRawKey()}>
+                    <Copy className="w-4 h-4" /> Copiar
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={() => setCreatedRawKey(null)}>
+                    Fechar
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <section aria-label="Nova chave" className="space-y-3">
+              <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                <KeyRound className="w-4 h-4" /> Nova chave
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label htmlFor="api-key-name" className="text-xs font-bold text-ink">
+                    Nome
+                  </label>
+                  <Input
+                    id="api-key-name"
+                    value={name}
+                    maxLength={80}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="Ex.: integração do parceiro"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="api-key-expires" className="text-xs font-bold text-ink">
+                    Expira em (dias, opcional)
+                  </label>
+                  <Input
+                    id="api-key-expires"
+                    type="number"
+                    min={1}
+                    max={3650}
+                    value={expiresInDays}
+                    onChange={(event) => setExpiresInDays(event.target.value)}
+                    placeholder="Sem expiração"
+                  />
+                </div>
+              </div>
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-bold text-ink">Escopos</legend>
+                <div className="flex flex-wrap gap-2">
+                  {status.scopes.grantable.map((scope) => (
+                    <label
+                      key={scope}
+                      className="flex items-center gap-2 text-xs font-mono text-ink border border-line rounded px-2 py-1.5 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedScopes.includes(scope)}
+                        onChange={() => toggleScope(scope)}
+                      />
+                      {scope}
+                    </label>
+                  ))}
+                  {status.scopes.reserved.map((scope) => (
+                    <span
+                      key={scope}
+                      className="flex items-center gap-2 text-xs font-mono text-ink-2 border border-line rounded px-2 py-1.5"
+                      aria-disabled="true"
+                    >
+                      <input type="checkbox" disabled aria-label={`${scope} reservado`} />
+                      {scope} (reservado)
+                    </span>
+                  ))}
+                </div>
+              </fieldset>
+              <Button type="button" disabled={!canCreate} onClick={() => void handleCreate()}>
+                {isCreating && <Loader2 className="w-4 h-4 animate-spin" />}
+                Criar chave
+              </Button>
+            </section>
+
+            <section aria-label="Chaves existentes" className="space-y-3">
+              <h3 className="text-sm font-bold text-ink">Chaves existentes</h3>
+              {keys.length === 0 && (
+                <p className="text-sm text-ink-2 p-4 text-center">
+                  Nenhuma chave de API criada ainda.
+                </p>
+              )}
+              {keys.map((key) => (
+                <div
+                  key={key.id}
+                  className="flex items-start justify-between gap-4 p-4 rounded-card border border-line bg-surface-2"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-bold text-ink">{key.name}</p>
+                      {key.legacyInert && (
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-brand-ink dark:text-brand bg-brand/10 px-1.5 py-0.5 rounded">
+                          Legada inerte
+                        </span>
+                      )}
+                      {key.revokedAt && (
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-ink-2 bg-surface border border-line px-1.5 py-0.5 rounded">
+                          Revogada
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-mono text-ink-2 break-all">
+                      {key.scopes.length > 0 ? key.scopes.join(', ') : 'sem escopos'}
+                    </p>
+                    {key.invalidScopes.length > 0 && (
+                      <p className="text-xs text-ink-2">
+                        Escopos inválidos (não concedem acesso): {key.invalidScopes.join(', ')}
+                      </p>
+                    )}
+                    <p className="text-xs text-ink-2">
+                      Criada em {formatDate(key.createdAt)} · Expira em {formatDate(key.expiresAt)}{' '}
+                      · Último uso {formatDate(key.lastUsedAt)}
+                      {key.revokedAt ? ` · Revogada em ${formatDate(key.revokedAt)}` : ''}
+                    </p>
+                  </div>
+                  {!key.revokedAt &&
+                    (confirmRevokeId === key.id ? (
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          disabled={revokingId === key.id}
+                          onClick={() => void handleRevoke(key.id)}
+                        >
+                          Confirmar revogação
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => setConfirmRevokeId(null)}
+                        >
+                          Cancelar
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="shrink-0"
+                        aria-label={`Revogar chave ${key.name}`}
+                        onClick={() => setConfirmRevokeId(key.id)}
+                      >
+                        <Trash2 className="w-4 h-4" /> Revogar
+                      </Button>
+                    ))}
+                </div>
+              ))}
+            </section>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
