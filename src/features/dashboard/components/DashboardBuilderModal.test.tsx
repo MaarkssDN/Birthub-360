@@ -40,6 +40,13 @@ describe('DashboardBuilderModal', () => {
     expect(onSelectRole).toHaveBeenCalledWith('GESTOR');
   });
 
+  it('perfil CLOSER também chama onSelectRole', () => {
+    const onSelectRole = vi.fn();
+    render(<DashboardBuilderModal {...base} isOpen onSelectRole={onSelectRole} />);
+    fireEvent.click(screen.getByText('CLOSER'));
+    expect(onSelectRole).toHaveBeenCalledWith('CLOSER');
+  });
+
   it('fechar chama onClose sem salvar', () => {
     const onClose = vi.fn();
     const onSave = vi.fn();
