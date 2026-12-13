@@ -273,3 +273,15 @@ describe('rag-baseline contaminação por distrator', () => {
     expect(distractorContamination(dataset, clean)).toBe(0);
   });
 });
+
+describe('rag-baseline contaminação no relatório', () => {
+  it('relatório carrega a contaminação e a validação a confere', () => {
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'tests/evals/rag-baseline', path), 'utf8');
+    const { run } = runLexicalBaseline(dataset, read, 'teste');
+    const report = buildBaselineReport(dataset, run);
+    expect(report.distractorContamination).toBe(distractorContamination(dataset, run));
+    expect(renderReportMarkdown(report)).toContain('contaminação por distrator');
+    expect(validateBaselineReport({ ...report, distractorContamination: 2 }).valid).toBe(false);
+  });
+});

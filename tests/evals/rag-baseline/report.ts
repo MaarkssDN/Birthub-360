@@ -3,6 +3,7 @@ import type { BaselineDataset, BaselineRun } from './interfaces';
 import {
   abstentionCorrect,
   breakdownByKind,
+  distractorContamination,
   computeDeterministicMetrics,
   evaluateAcceptance,
   snippetGrounding,
@@ -24,6 +25,7 @@ export interface BaselineReport {
   abstention: { total: number; correct: number };
   acceptance: ReturnType<typeof evaluateAcceptance>;
   breakdown: KindBreakdown[];
+  distractorContamination: number;
   caveat: string;
 }
 
@@ -55,6 +57,7 @@ export function buildBaselineReport(
     },
     acceptance: evaluateAcceptance(metrics, BASELINE_ACCEPTANCE),
     breakdown: breakdownByKind(dataset, run),
+    distractorContamination: distractorContamination(dataset, run),
     caveat:
       'Corpus sintético pequeno mede regressão e encanamento, não qualidade de produção; comparar só mesma versão de dataset declarando o método.',
   };
@@ -151,6 +154,12 @@ export function validateBaselineReport(value: unknown): ReportValidation {
   if (typeof report.groundingMean !== 'number' || report.groundingMean < 0 || report.groundingMean > 1) {
     errors.push('groundingMean fora de [0,1]');
   }
+  if (
+    report.distractorContamination !== undefined &&
+    !(report.distractorContamination >= 0 && report.distractorContamination <= 1)
+  ) {
+    errors.push('distractorContamination fora de [0,1]');
+  }
   if (report.breakdown !== undefined) {
     if (!Array.isArray(report.breakdown)) {
       errors.push('breakdown não é lista');
@@ -183,7 +192,7 @@ export function renderReportMarkdown(report: BaselineReport): string {
     '',
     `- Método: ${report.method} · SHA: ${report.codeSha}`,
     `- Hit@4 ${pct(report.metrics.hitAt4)} · Recall@8 ${pct(report.metrics.recallAt8)} · MRR ${report.metrics.mrr.toFixed(3)} · precisão de contexto ${pct(report.metrics.contextPrecision)}`,
-    `- Fundamentação média ${pct(report.groundingMean)} · abstenção ${report.abstention.correct}/${report.abstention.total} · falha de ingestão ${pct(report.metrics.ingestionFailureRate)}`,
+    `- Fundamentação média ${pct(report.groundingMean)} · abstenção ${report.abstention.correct}/${report.abstention.total} · falha de ingestão ${pct(report.metrics.ingestionFailureRate)} · contaminação por distrator ${pct(report.distractorContamination ?? 0)}`,
     `- Aceite: ${report.acceptance.passed ? 'PASSOU' : `REPROVOU (${report.acceptance.failures.join('; ')})`}`,
   ];
   if (report.breakdown?.length) {
