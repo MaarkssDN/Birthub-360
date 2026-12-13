@@ -86,6 +86,8 @@ export interface ShadowDayReport {
   syntheticCanaryLeakage: number;
   legacyLossRate: number;
   divergence: { agree: number; p4Only: number; legacyOnly: number };
+  /** Latência p95 da observação por documento; critério v2 ≤ 100 ms. */
+  latencyMsP95?: number;
   satisfactory: boolean;
 }
 
@@ -101,10 +103,13 @@ export function runShadowDay(seed: number): ShadowDayReport {
   let legacyBlockedTier1 = 0;
   let legacyLost = 0;
   const divergence = { agree: 0, p4Only: 0, legacyOnly: 0 };
+  const latencies: number[] = [];
 
   for (const doc of docs) {
     const legacy = detectPII(doc.text);
+    const started = performance.now();
     const report = observePii(doc.text, { legacyBlocked: legacy.blocked });
+    latencies.push(performance.now() - started);
     if (report.divergence) divergence[report.divergence] += 1;
     if (doc.kind === 'tier1') {
       tier1Total += 1;
@@ -144,6 +149,9 @@ export function runShadowDay(seed: number): ShadowDayReport {
     syntheticCanaryLeakage: canaryTotal ? canaryLeaked / canaryTotal : 0,
     legacyLossRate: legacyBlockedTier1 ? legacyLost / legacyBlockedTier1 : 0,
     divergence,
+    latencyMsP95: [...latencies].sort((a, b) => a - b)[
+      Math.min(latencies.length - 1, Math.floor(latencies.length * 0.95))
+    ],
     satisfactory: false,
   };
   report.satisfactory =
@@ -151,7 +159,8 @@ export function runShadowDay(seed: number): ShadowDayReport {
     report.evaluationLeakage <= 0.01 &&
     report.falsePositiveRate <= 0.02 &&
     report.syntheticCanaryLeakage === 0 &&
-    report.legacyLossRate === 0;
+    report.legacyLossRate === 0 &&
+    (report.latencyMsP95 ?? Infinity) <= 100;
   return report;
 }
 

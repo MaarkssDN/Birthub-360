@@ -12,6 +12,7 @@ describe('shadow diário sintético do piloto', () => {
     expect(day.syntheticCanaryLeakage).toBe(0);
     expect(day.legacyLossRate).toBe(0);
     expect(day.satisfactory).toBe(true);
+    expect(day.latencyMsP95).toBeLessThanOrEqual(100);
     expect(JSON.stringify(day)).not.toMatch(/@|CPF|Pix/);
   });
 
