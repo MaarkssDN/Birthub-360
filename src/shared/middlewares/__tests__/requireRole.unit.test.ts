@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
-import { requireRole } from '../requireRole.js';
+import { assertUnambiguousRoleList, requireRole } from '../requireRole.js';
 
 function makeRes() {
   return {
@@ -11,7 +11,7 @@ function makeRes() {
 
 describe('requireRole middleware', () => {
   it('chama next quando o papel do usuário está na lista permitida', () => {
-    const req = { user: { role: 'ADMIN' } } as unknown as Request;
+    const req = { user: { role: 'ADMIN', organizationId: 'org-a' } } as unknown as Request;
     const res = makeRes();
     const next = vi.fn();
 
@@ -22,7 +22,7 @@ describe('requireRole middleware', () => {
   });
 
   it('chama next quando o papel do usuário tem nível maior que o mínimo exigido', () => {
-    const req = { user: { role: 'ADMIN' } } as unknown as Request;
+    const req = { user: { role: 'ADMIN', organizationId: 'org-a' } } as unknown as Request;
     const res = makeRes();
     const next = vi.fn();
 
@@ -32,7 +32,7 @@ describe('requireRole middleware', () => {
   });
 
   it('retorna 403 quando o papel do usuário não satisfaz a lista permitida (role negado)', () => {
-    const req = { user: { role: 'SDR' } } as unknown as Request;
+    const req = { user: { role: 'SDR', organizationId: 'org-a' } } as unknown as Request;
     const res = makeRes();
     const next = vi.fn();
 
@@ -44,7 +44,7 @@ describe('requireRole middleware', () => {
   });
 
   it('retorna 403 para papel desconhecido/inexistente na hierarquia', () => {
-    const req = { user: { role: 'SUPER_ADMIN' } } as unknown as Request;
+    const req = { user: { role: 'SUPER_ADMIN', organizationId: 'org-a' } } as unknown as Request;
     const res = makeRes();
     const next = vi.fn();
 
@@ -66,5 +66,92 @@ describe('requireRole middleware', () => {
       expect.objectContaining({ success: false, error: 'Authentication required.' }),
     );
     expect(next).not.toHaveBeenCalled();
+  });
+});
+
+describe('requireRole — envelope único e defesa de tenant (DEM-20261211-009 b)', () => {
+  it('403 usa o envelope único: code FORBIDDEN, requiredRoles e userRole, mantendo a mensagem', () => {
+    const req = { user: { role: 'CLOSER', organizationId: 'org-a' } } as unknown as Request;
+    const res = makeRes();
+    const next = vi.fn();
+
+    requireRole(['ADMIN', 'GESTOR'])(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith({
+      success: false,
+      code: 'FORBIDDEN',
+      error: 'Insufficient permissions. Required: ADMIN or GESTOR. Your role: CLOSER.',
+      requiredRoles: ['ADMIN', 'GESTOR'],
+      userRole: 'CLOSER',
+    });
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('401 usa o envelope único com code UNAUTHORIZED', () => {
+    const res = makeRes();
+    requireRole(['ADMIN'])({} as Request, res, vi.fn());
+    expect(res.json).toHaveBeenCalledWith({
+      success: false,
+      code: 'UNAUTHORIZED',
+      error: 'Authentication required.',
+    });
+  });
+
+  it('nega (403) usuário sem organizationId mesmo com papel suficiente — herdado do enforceRole', () => {
+    const req = { user: { role: 'ADMIN' } } as unknown as Request;
+    const res = makeRes();
+    const next = vi.fn();
+
+    requireRole(['ADMIN'])(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('papel único é piso explícito: GESTOR libera GESTOR e ADMIN, nega CLOSER', () => {
+    for (const [role, allowed] of [
+      ['ADMIN', true],
+      ['GESTOR', true],
+      ['CLOSER', false],
+    ] as const) {
+      const next = vi.fn();
+      requireRole(['GESTOR'])(
+        { user: { role, organizationId: 'org-a' } } as unknown as Request,
+        makeRes(),
+        next,
+      );
+      expect(next.mock.calls.length > 0).toBe(allowed);
+    }
+  });
+});
+
+describe('assertUnambiguousRoleList — listas não adjacentes são recusadas no boot', () => {
+  it("recusa ['SDR', 'ADMIN'] porque também liberaria CLOSER e GESTOR", () => {
+    expect(() => requireRole(['SDR', 'ADMIN'])).toThrow(/ambígua.*GESTOR, CLOSER/);
+  });
+
+  it("recusa ['ADMIN', 'CLOSER'] (pula GESTOR)", () => {
+    expect(() => assertUnambiguousRoleList(['ADMIN', 'CLOSER'])).toThrow(/GESTOR/);
+  });
+
+  it('recusa papel fora da hierarquia e lista vazia', () => {
+    expect(() => requireRole(['admin'])).toThrow(/desconhecido/);
+    expect(() => requireRole(['SUPER_ADMIN'])).toThrow(/desconhecido/);
+    expect(() => requireRole([])).toThrow(/vazia/);
+  });
+
+  it('aceita piso único e conjuntos completos do piso para cima', () => {
+    for (const list of [
+      ['VISUALIZADOR'],
+      ['GESTOR'],
+      ['ADMIN'],
+      ['ADMIN', 'GESTOR'],
+      ['GESTOR', 'ADMIN'],
+      ['ADMIN', 'GESTOR', 'CLOSER', 'SDR'],
+      ['ADMIN', 'GESTOR', 'CLOSER', 'SDR', 'VISUALIZADOR'],
+    ]) {
+      expect(() => assertUnambiguousRoleList(list)).not.toThrow();
+    }
   });
 });
