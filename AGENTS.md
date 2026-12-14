@@ -562,17 +562,8 @@ src/lib/ai/**
 android/**, ios/**, capacitor.config.ts, src/mobile/**
 → Squad 80 (80 a 89)
 
-src/features/lgpd/**, src/features/privacy/**, src/shared/services/dataSubject*.ts
-→ Agente 08 (Dora) (documentação e governança em docs/lgpd/**: Agente 07 Íris)
-
-infrastructure/**, charts/**, Dockerfile
+infrastructure/**, charts/**, Dockerfile, docker-compose.yml
 → Squad 90 (91 a 93)
-
-docker-compose*.yml
-→ Agente 93 (Max) (serviços de observabilidade revisados pelo Agente 95 Íon)
-
-nginx/**, Caddyfile.oci, Caddyfile*
-→ Agente 90 (Hélio) (ingress Helm em charts/** segue com o Agente 92 Kora)
 
 .github/workflows/**, scripts/deploy/**
 → Agente 94 (Tess)

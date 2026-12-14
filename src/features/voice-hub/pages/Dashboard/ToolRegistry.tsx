@@ -77,7 +77,6 @@ export default function ToolRegistry() {
               </div>
               <button
                 type="button"
-                aria-label={`Configurações de ${tool.title}`}
                 className="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
               >
                 <Settings className="h-4 w-4" />

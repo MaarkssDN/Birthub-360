@@ -13,7 +13,7 @@
 | `05` | `tests/e2e/**`, `cypress/**`, `playwright.config.ts` |
 | `06` | Acesso de leitura global (Auditoria de persistência) |
 | `07` | `docs/lgpd/**` |
-| `08` | `src/features/lgpd/**`, `src/features/privacy/**`, `src/shared/services/dataSubject*.ts` (governança/documentação LGPD: `07`) |
+| `08` | `src/features/privacy/**`, `src/shared/services/dataSubject*.ts` |
 | `09` | `.agents/reviews/**` |
 
 ## Squad 10 — Dados e Multi-Tenancy
@@ -131,10 +131,10 @@
 ## Squad 90 — Infraestrutura e SecOps
 | ID | Diretórios e Ficheiros OBRIGATÓRIOS |
 |:---|:---|
-| `90` | `infrastructure/README.md`, `src/config/network.ts`, `nginx/**`, `Caddyfile.oci`, `Caddyfile*` (ingress Helm em `charts/**`: `92`) |
+| `90` | `infrastructure/README.md`, `src/config/network.ts` |
 | `91` | `infrastructure/terraform/**`, `infrastructure/aws/**` |
 | `92` | `charts/**`, `infrastructure/k8s/**` |
-| `93` | `Dockerfile`, `docker-compose*.yml`, `infrastructure/docker/**` (serviços de observabilidade revisados por `95`) |
+| `93` | `Dockerfile`, `docker-compose.yml`, `infrastructure/docker/**` |
 | `94` | `.github/workflows/**`, `scripts/deploy/**` |
 | `95` | `infrastructure/observability/**` |
 | `96` | `src/lib/auth/**` |

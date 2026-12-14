@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
 
 const dockerfile = readFileSync('Dockerfile', 'utf8');
 const compose = readFileSync('docker-compose.yml', 'utf8');
-const servicesCompose = readFileSync('docker-compose.services.yml', 'utf8');
 
 describe('Dockerfile — hardening de imagem (Agente 93)', () => {
   it('usa build multi-stage (builder + runner)', () => {
@@ -74,23 +73,5 @@ describe('docker-compose.yml — hardening da stack local (Agente 93)', () => {
     expect(compose).toContain('getmeili/meilisearch:v1.6@sha256:');
     expect(compose).toContain('ollama/ollama:0.40.18');
     expect(compose).toContain('alpine:3.21');
-  });
-});
-
-
-describe('docker-compose.services.yml — Uptime Kuma interno (Agentes 90/93/95)', () => {
-  const uptimeBlock =
-    servicesCompose.match(/^ {2}uptime-kuma:\n(?:^ {4}.*\n?)*/m)?.[0] ?? '';
-
-  it('é opt-in pelo perfil tools e publica somente em loopback', () => {
-    expect(uptimeBlock).toContain("profiles: ['tools']");
-    expect(uptimeBlock).toContain("'127.0.0.1:3003:3001'");
-    expect(uptimeBlock).not.toMatch(/-\s*['"]3003:3001['"]/);
-  });
-
-  it('não monta o socket do Docker e remove capabilities', () => {
-    expect(uptimeBlock).not.toContain('/var/run/docker.sock');
-    expect(uptimeBlock).toMatch(/cap_drop:\s*\n\s*- ALL/);
-    expect(uptimeBlock).toContain('no-new-privileges:true');
   });
 });

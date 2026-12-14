@@ -87,28 +87,10 @@
       "justification": "Fora do grafo do depcruise (lint:architecture só cruza src/, server.ts e worker.ts); projetos nativos Capacitor/mobile; proteção real: revisão de diff contra .agents/MATRIZ_PROPRIEDADE.md e handoff do dono (AGENTS.md §15/§16)."
     },
     {
-      "scope": "src/features/lgpd/**, src/features/privacy/**, src/shared/services/dataSubject*.ts",
-      "owner": "Agente 08 (Dora) (documentação e governança em docs/lgpd/**: Agente 07 Íris)",
-      "coverage": "review",
-      "justification": "Dentro do grafo do depcruise, mas nenhuma regra forbidden modela propriedade de arquivo; direitos do titular e anonimização são do Agente 08, com governança/documentação LGPD do Agente 07; proteção real: revisão de diff contra .agents/MATRIZ_PROPRIEDADE.md e handoff do dono (AGENTS.md §15/§16)."
-    },
-    {
-      "scope": "infrastructure/**, charts/**, Dockerfile",
+      "scope": "infrastructure/**, charts/**, Dockerfile, docker-compose.yml",
       "owner": "Squad 90 (91 a 93)",
       "coverage": "review",
-      "justification": "Fora do grafo do depcruise (lint:architecture só cruza src/, server.ts e worker.ts); IaC, Helm e imagem; proteção real: revisão de diff contra .agents/MATRIZ_PROPRIEDADE.md e handoff do dono (AGENTS.md §15/§16)."
-    },
-    {
-      "scope": "docker-compose*.yml",
-      "owner": "Agente 93 (Max) (serviços de observabilidade revisados pelo Agente 95 Íon)",
-      "coverage": "review",
-      "justification": "Fora do grafo do depcruise; todos os arquivos Compose da raiz são do Agente 93, e serviços de observabilidade exigem revisão do Agente 95; proteção real: revisão de diff contra .agents/MATRIZ_PROPRIEDADE.md e handoff do dono (AGENTS.md §15/§16)."
-    },
-    {
-      "scope": "nginx/**, Caddyfile.oci, Caddyfile*",
-      "owner": "Agente 90 (Hélio) (ingress Helm em charts/** segue com o Agente 92 Kora)",
-      "coverage": "review",
-      "justification": "Fora do grafo do depcruise; borda Nginx/Caddy do host é do Agente 90, sem transferir o ingress Helm do Agente 92; proteção real: revisão de diff contra .agents/MATRIZ_PROPRIEDADE.md e handoff do dono (AGENTS.md §15/§16)."
+      "justification": "Fora do grafo do depcruise (lint:architecture só cruza src/, server.ts e worker.ts); IaC, Helm e containers; proteção real: revisão de diff contra .agents/MATRIZ_PROPRIEDADE.md e handoff do dono (AGENTS.md §15/§16)."
     },
     {
       "scope": ".github/workflows/**, scripts/deploy/**",

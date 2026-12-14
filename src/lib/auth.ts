@@ -7,9 +7,7 @@ import { parseAllowedOrigins } from '../config/network.js';
 import { requestContext } from './async-context.js';
 import { AuditService } from './audit/audit.service.js';
 import { hashPasswordArgon2id, verifyPasswordHash } from './auth/password-hash.js';
-import { rehashLegacyPasswordOnLogin } from './auth/rehash-on-login.js';
 import { resolveSecureCookiesEnabled } from './auth/cookie-security.js';
-import { logAuthMailerMissing } from './auth/mailer-alert.js';
 import { MailerNotConfiguredError, sendEmail } from './email/mailer.js';
 import { logger } from './logger.js';
 import { prisma } from './prisma.js';
@@ -157,11 +155,11 @@ export const auth = betterAuth({
         });
       } catch (error: any) {
         if (error instanceof MailerNotConfiguredError) {
-          // DEM-20261211-012 (c): em produção vira `error` (alerta), não mais `warn` silencioso.
-          logAuthMailerMissing(
-            process.env.NODE_ENV,
-            logger,
-            { userId: user.id, flow: 'password-reset' },
+          logger.warn(
+            {
+              userId: user.id,
+              reason: 'MAILER_NOT_CONFIGURED',
+            },
             'Reset de senha solicitado, mas SMTP não está configurado. Resposta neutra preservada contra enumeração.',
           );
           await AuditService.log({
@@ -215,10 +213,8 @@ export const auth = betterAuth({
         // e-mail de verificação" (POST /api/auth/send-verification-email) continua disponível
         // depois, e `sendOnSignIn` acima tenta de novo na primeira tentativa de login.
         if (error instanceof MailerNotConfiguredError) {
-          logAuthMailerMissing(
-            process.env.NODE_ENV,
-            logger,
-            { userId: user.id, flow: 'email-verification' },
+          logger.warn(
+            { userId: user.id, reason: 'MAILER_NOT_CONFIGURED' },
             'Verificação de e-mail solicitada, mas SMTP não está configurado.',
           );
           return;
@@ -298,41 +294,6 @@ export const auth = betterAuth({
           where: { id: user.id },
           data: { failedLoginAttempts: 0, lockedUntil: null },
         });
-      }
-
-      // DEM-20261211-012 (a): login bem-sucedido com hash scrypt legado migra para Argon2id.
-      // Nunca lança (ver src/lib/auth/rehash-on-login.ts) — o login já foi aceito.
-      if (!failed) {
-        const outcome = await rehashLegacyPasswordOnLogin(
-          { userId: user.id, password: ctx.body?.password },
-          {
-            findCredentialAccount: (userId) =>
-              prisma.account.findFirst({
-                where: { userId, providerId: 'credential' },
-                select: { id: true, password: true },
-              }),
-            replacePasswordHash: async ({ accountId, expectedHash, newHash }) =>
-              (
-                await prisma.account.updateMany({
-                  where: { id: accountId, password: expectedHash },
-                  data: { password: newHash },
-                })
-              ).count,
-            onError: (error) =>
-              logger.warn(
-                {
-                  userId: user.id,
-                  reason: 'PASSWORD_REHASH_FAILED',
-                  // Só o nome: a mensagem de erro do Prisma pode ecoar os argumentos (hash).
-                  errorName: error instanceof Error ? error.name : typeof error,
-                },
-                'Falha ao migrar hash de senha legado para Argon2id; login mantido.',
-              ),
-          },
-        );
-        if (outcome === 'rehashed') {
-          logger.info({ userId: user.id }, 'Hash de senha legado (scrypt) migrado para Argon2id.');
-        }
       }
     }),
   },

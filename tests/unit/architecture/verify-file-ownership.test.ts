@@ -26,18 +26,9 @@ describe('verify-file-ownership (AGENTS.md §15 — TAREFA-SANEAMENTO-011)', () 
         ['src/components/layout/Sidebar.tsx', 'agente-02-app'],
         ['src/components/layout/AGENTS.md', 'agente-02-app'],
         ['src/bootstrap/routes.ts', 'agente-02-app'],
-        ['.github/workflows/ci.yml', 'agente-94-ci'],
-        ['scripts/deploy/release.sh', 'agente-94-ci'],
-        ['Dockerfile', 'agente-93-containers'],
-        ['docker-compose.yml', 'agente-93-containers'],
-        ['docker-compose.services.yml', 'agente-93-containers'],
-        ['docker-compose.opensource.yml', 'agente-93-containers'],
-        ['nginx/birthhub360.conf', 'agente-90-edge'],
-        ['Caddyfile.oci', 'agente-90-edge'],
-        ['Caddyfile', 'agente-90-edge'],
-        ['src/features/lgpd/dsrRequest.routes.ts', 'agente-08-lgpd'],
-        ['src/features/privacy/export.ts', 'agente-08-lgpd'],
-        ['src/shared/services/dataSubjectErasure.service.ts', 'agente-08-lgpd'],
+        ['.github/workflows/ci.yml', 'agente-08-ci'],
+        ['Dockerfile', 'agente-08-ci'],
+        ['docker-compose.yml', 'agente-08-ci'],
         ['k8s/deployment.yaml', 'agente-10-infra'],
         ['argocd/app.yaml', 'agente-10-infra'],
         ['charts/birthhub/values.yaml', 'agente-10-infra'],
@@ -68,6 +59,11 @@ describe('verify-file-ownership (AGENTS.md §15 — TAREFA-SANEAMENTO-011)', () 
         'AGENTS.md',
         'tsconfig.json',
         'ios/App/App.xcodeproj', // §15 lista android/** e capacitor.config.ts; ios não é slot do 09
+        // §15 reserva "docker-compose.yml" literal — os auxiliares não são slot do 08
+        'docker-compose.services.yml',
+        'docker-compose.postgres-local.yml',
+        'docker-compose.qdrant.yml',
+        'docker-compose.opensource.yml',
         // fora do layout/navegação — não é "navegação principal" do slot 02
         'src/features/crm/pages/LeadPage.tsx',
       ]) {
@@ -215,11 +211,11 @@ describe('verify-file-ownership (AGENTS.md §15 — TAREFA-SANEAMENTO-011)', () 
     });
 
     it('regra de agente cobre por caminho exato mesmo sem ownerRe/areaRe', () => {
-      const rule = OWNERSHIP_RULES.find((r) => r.id === 'agente-94-ci')!;
+      const rule = OWNERSHIP_RULES.find((r) => r.id === 'agente-08-ci')!;
       expect(handoffCovers(handoff('ajuste em .github/workflows/ci.yml'), '.github/workflows/ci.yml', rule)).toBe(
         true,
       );
-      expect(handoffCovers(handoff('De: Agente 94\nworkflow de CI'), '.github/workflows/ci.yml', rule)).toBe(
+      expect(handoffCovers(handoff('De: Agente 08\nworkflow de CI'), '.github/workflows/ci.yml', rule)).toBe(
         true,
       );
     });

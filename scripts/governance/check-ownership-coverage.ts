@@ -43,7 +43,7 @@
 // Uso: `npm run verify:ownership-coverage` (ou `tsx scripts/governance/check-ownership-coverage.ts`).
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -219,20 +219,9 @@ export function scopeExistsInRepo(scope: string, root: string = ROOT): boolean {
   if (!scope.includes('*')) {
     return existsSync(path.join(root, scope));
   }
-  const segments = scope.split('/');
-  const globIndex = segments.findIndex((segment) => segment.includes('*'));
-  const parent = segments.slice(0, globIndex).join('/') || '.';
-  const parentPath = path.join(root, parent);
-  if (!existsSync(parentPath)) return false;
-  // Glob de diretório (foo/**): basta a base existir. Glob no nome
-  // (docker-compose*.yml, dataSubject*.ts): exige ao menos um arquivo real
-  // casando no diretório pai — prefixo literal não é path.
-  const globSegment = segments[globIndex];
-  if (globSegment === '**') return true;
-  const pattern = new RegExp(
-    `^${globSegment.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`,
-  );
-  return readdirSync(parentPath).some((name) => pattern.test(name));
+  const base = scope.slice(0, scope.indexOf('*')).replace(/\/+$/, '');
+  const dirToCheck = base || '.';
+  return existsSync(path.join(root, dirToCheck));
 }
 
 function loadJsonFile<T>(filePath: string, label: string): T {

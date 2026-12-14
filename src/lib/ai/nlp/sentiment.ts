@@ -17,23 +17,12 @@ const PT_BR_NEGATIVE_SLANGS: readonly [RegExp, string][] = [
     /\b(?:não\s+resolve\s+nada|nao\s+resolve\s+nada|cansei\s+de\s+esperar|vou\s+cancelar)\b/i,
     'risco_churn',
   ],
-  [
-    // Negação de satisfação: peso negativo sobrepõe o marcador positivo
-    // embutido (ex.: "não gostei" casa "gostei" +1 e este padrão -2).
-    /\b(?:não\s+gostei|nao\s+gostei|não\s+foi\s+ótimo|nao\s+foi\s+otimo|insatisfeito|insatisfeita|decepcionado|decepcionada|frustrado|frustrada)\b/i,
-    'negacao_insatisfacao',
-  ],
 ];
 
 const PT_BR_POSITIVE_SLANGS: readonly [RegExp, string][] = [
   [
     /\b(?:show\s+de\s+bola|excelente|perfeito|maravilha|muito\s+bom|top\s+demais|resolvido)\b/i,
     'elogio_comercial',
-  ],
-  [
-    // Lookarounds Unicode: \b é ASCII e não casa antes de "ó" em "ótimo".
-    /(?<![\p{L}])(?:ótimo|otimo|ótima|otima|gostei|adorei|satisfeito|satisfeita)(?![\p{L}])/iu,
-    'satisfacao_direta',
   ],
 ];
 
