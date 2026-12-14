@@ -34,7 +34,7 @@ function isDsrError(err: unknown): err is { statusCode: number; code: string } {
 }
 
 // POST / — registra a solicitação. 202 idêntico exista ou não o titular.
-dsrRequestRoutes.post('/', async (req: Request, res: Response): Promise<void> => {
+async function handleCreate(req: Request, res: Response): Promise<void> {
   try {
     const parsed = dsrRequestSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -46,7 +46,7 @@ dsrRequestRoutes.post('/', async (req: Request, res: Response): Promise<void> =>
       return;
     }
 
-    await createDataSubjectRequest(parsed.data);
+    await createDataSubjectRequest(parsed.data, req.params.slug as string | undefined);
     // 'created' e 'no_subject' colapsam na MESMA resposta — a existência do
     // titular nunca é revelada no submit (o e-mail de verificação é o único
     // sinal, e ele só sai para e-mails realmente cadastrados).
@@ -59,10 +59,10 @@ dsrRequestRoutes.post('/', async (req: Request, res: Response): Promise<void> =>
     logger.error({ err, event: 'dsr_request_unexpected' }, 'DSR request failed');
     res.status(503).json({ ok: false, error: 'unavailable' });
   }
-});
+}
 
 // POST /verify — confere o token de uso único e executa o direito na hora.
-dsrRequestRoutes.post('/verify', async (req: Request, res: Response): Promise<void> => {
+async function handleVerify(req: Request, res: Response): Promise<void> {
   try {
     const parsed = dsrVerifySchema.safeParse(req.body);
     if (!parsed.success) {
@@ -70,7 +70,7 @@ dsrRequestRoutes.post('/verify', async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    const result = await verifyDataSubjectRequest(parsed.data);
+    const result = await verifyDataSubjectRequest(parsed.data, req.params.slug as string | undefined);
     res.json({ ok: true, ...result });
   } catch (err: unknown) {
     if (isDsrError(err)) {
@@ -80,13 +80,13 @@ dsrRequestRoutes.post('/verify', async (req: Request, res: Response): Promise<vo
     logger.error({ err, event: 'dsr_verify_unexpected' }, 'DSR verify failed');
     res.status(503).json({ ok: false, error: 'unavailable' });
   }
-});
+}
 
 // GET /status/:statusToken — acompanhamento pelo token opaco (só metadados).
-dsrRequestRoutes.get('/status/:statusToken', async (req: Request, res: Response): Promise<void> => {
+async function handleStatus(req: Request, res: Response): Promise<void> {
   try {
     const { statusToken } = req.params as { statusToken: string };
-    const status = await getDataSubjectRequestStatus(statusToken);
+    const status = await getDataSubjectRequestStatus(statusToken, req.params.slug as string | undefined);
     res.json({
       ok: true,
       protocol: status.protocol,
@@ -103,4 +103,14 @@ dsrRequestRoutes.get('/status/:statusToken', async (req: Request, res: Response)
     logger.error({ err, event: 'dsr_status_unexpected' }, 'DSR status failed');
     res.status(503).json({ ok: false, error: 'unavailable' });
   }
-});
+}
+
+// Canal por slug público da org (Fatia 1): /:slug, /:slug/verify,
+// /:slug/status/:statusToken. Slug inválido/inexistente colapsa nas mesmas
+// respostas genéricas do canal sem slug (anti-enumeração de cliente e titular).
+dsrRequestRoutes.post('/', handleCreate);
+dsrRequestRoutes.post('/verify', handleVerify);
+dsrRequestRoutes.post('/:slug/verify', handleVerify);
+dsrRequestRoutes.post('/:slug', handleCreate);
+dsrRequestRoutes.get('/status/:statusToken', handleStatus);
+dsrRequestRoutes.get('/:slug/status/:statusToken', handleStatus);

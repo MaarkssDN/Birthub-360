@@ -946,6 +946,9 @@ model User {
 model Organization {
   id                       String                    @id @default(cuid())
   name                     String                    @unique
+  /// Slug público da página de privacidade/DSR da org (Fatia 1, Opção B).
+  /// Único, validado no servidor (privacySlug.ts), imutável após o 1º pedido DSR.
+  privacySlug              String?                   @unique
   users                    User[]
   companies                Company[]
   contacts                 Contact[]
