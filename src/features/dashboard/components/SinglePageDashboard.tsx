@@ -21,7 +21,6 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CommercialJourneyStream } from '../../../components/CommercialJourneyStream.js';
 import { Button } from '../../../components/ui/Button.js';

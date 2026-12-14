@@ -38,7 +38,7 @@ function buildApp(userContext?: { id: string; organizationId: string; role: stri
   app.use(express.json());
 
   // Simulação de autenticação
-  app.use((req: Request, res: Response, next: NextFunction) => {
+  app.use((req: Request, _res: Response, next: NextFunction) => {
     if (userContext) {
       (req as any).user = userContext;
     }

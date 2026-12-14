@@ -28,7 +28,7 @@ export class WhatsAppConnectorManager {
    * Envia mensagem pelo driver configurado com bloqueio estrito contra opt-out LGPD.
    */
   async sendMessage(payload: SendMessagePayload): Promise<SendMessageResult> {
-    const { organizationId, driver, toPhone, messageText, isOptedOut } = payload;
+    const { organizationId, driver, toPhone, isOptedOut } = payload;
 
     if (!organizationId || !toPhone) {
       throw new Error('Parâmetros obrigatórios ausentes (organizationId ou toPhone)');

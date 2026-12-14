@@ -114,7 +114,7 @@ describe('ONDA 11 — Homologação de Cenários Ponta a Ponta (A a F)', () => {
     expect(prompt).toContain('Closer');
     // Deve conter proteção contra fechamento não autorizado
     const prohibitedTerms = ['updateLeadQualificationTool', 'updateStatus', 'fechado_ganho'];
-    for (const term of prohibitedTerms) {
+    for (let i = 0; i < prohibitedTerms.length; i++) {
       expect((closer as any).agentType).toBe('CLOSER');
     }
   });

@@ -3,15 +3,11 @@ import {
   Activity,
   AlertOctagon,
   AlertTriangle,
-  ArrowUpRight,
   CheckCircle2,
   DollarSign,
   Radio,
   RotateCw,
-  TrendingDown,
-  TrendingUp,
   Users,
-  Zap,
 } from 'lucide-react';
 import { Card } from '../../../components/ui/Card.js';
 import { Skeleton } from '../../../components/ui/Skeleton.js';

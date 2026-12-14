@@ -17,7 +17,6 @@ describe('Opt-out Multicanal & LGPD (B-13 e §27)', () => {
   const ORG_A = 'org-tenant-a';
   const ORG_B = 'org-tenant-b';
   const CONTACT_ID = 'contact-123';
-  const OTHER_CONTACT_ID = 'contact-999';
 
   let mockPrisma: any;
 

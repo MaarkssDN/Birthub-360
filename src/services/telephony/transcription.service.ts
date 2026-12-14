@@ -2,8 +2,6 @@
  * src/services/telephony/transcription.service.ts
  * Servico de higienizacao e mascaramento de PII em transcricoes de telefonia (Handoff 15-para-12 / LGPD B-13).
  */
-import { redactResidualPii } from '../../shared/security/piiRedaction.js';
-import { piiTokenizer } from '../../lib/security/piiTokenizer.service.js';
 
 export interface MaskTranscriptionResult {
   sanitizedText: string;

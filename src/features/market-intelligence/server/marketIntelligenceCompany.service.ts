@@ -414,7 +414,7 @@ export async function listMarketIntelligenceCompanies(query: CompanyCatalogQuery
       }),
       prisma.marketIntelligenceCompany.count({ where }),
     ]);
-  } catch (err: unknown) {
+  } catch {
     useFallback = true;
   }
 
@@ -582,7 +582,7 @@ export async function getMarketIntelligenceCompany(cnpjInput: string) {
       where: { datasetId: dataset.id, cnpj },
       select: DETAIL_SELECT,
     });
-  } catch (err: unknown) {
+  } catch {
     // DB offline ou sem tabela, segue para amostra/receita
   }
 

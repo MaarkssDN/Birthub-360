@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
 
 export interface MotionWrapperProps {

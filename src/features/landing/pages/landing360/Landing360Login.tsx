@@ -12,7 +12,6 @@ import {
   Sun,
 } from 'lucide-react';
 
-import { Link } from 'react-router-dom';
 
 import { authClient } from '@/lib/auth-client';
 import { SoundFX } from '@/lib/soundEffects';

@@ -1,11 +1,10 @@
-import { ArrowRight, Sparkles, X } from 'lucide-react';
-import React from 'react';
+
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { SoundFX } from '@/lib/soundEffects';
 import { PillarContent } from './pillars/PillarContent.js';
 import { PillarDetailDialog } from './pillars/PillarDetailDialog.js';
-import { PILLARS_EDITORIAL_DATA, PillarData, PillarThemeColor } from './pillars/PillarRegistry.js';
+import { PILLARS_EDITORIAL_DATA, type PillarData, type PillarThemeColor } from './pillars/PillarRegistry.js';
 
 export { PILLARS_EDITORIAL_DATA, type PillarData, type PillarThemeColor };
 
