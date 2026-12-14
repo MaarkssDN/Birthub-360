@@ -72,16 +72,11 @@ const envSchema = z
     // de orçamento (src/lib/ai/budget.ts): ao atingir este teto (soma de AILog.cost do mês corrente,
     // em todas as organizações), toda nova chamada de IA passa a lançar `AiBudgetExceededError` em vez
     // de contatar um provedor — decisão de produto (bloquear, não degradar nem só notificar) tomada
-    // explicitamente nesta rodada. Opcional e sem default: sem configurar, a métrica não é publicada
+    // explicitamente nesta rodada. Opcional e sem default: sem configurar, nem a métrica é publicada
     // em /metrics (evita um "0" fabricado que faria a divisão custo/orçamento do alerta virar +Inf a
-    // qualquer custo real), mas o circuit breaker NÃO fica "sem teto": desde DEM-20261211-002 ele
-    // aplica `AI_DEFAULT_MONTHLY_BUDGET_USD` (abaixo).
+    // qualquer custo real) nem o circuit breaker de orçamento bloqueia nada — mesmo comportamento
+    // "sem teto" de antes.
     AI_MONTHLY_BUDGET_USD: z.coerce.number().positive().optional(),
-    // Tetos PADRÃO (USD/mês) aplicados quando NÃO há teto explícito — nunca "sem limite" (DEM-20261211-002).
-    // Global: vale quando `AI_MONTHLY_BUDGET_USD` não está definida. Por organização: vale quando
-    // `Organization.monthlyAiBudgetUsd` é nulo. Um teto explícito (env ou coluna) sempre prevalece.
-    AI_DEFAULT_MONTHLY_BUDGET_USD: z.coerce.number().positive().default(1000),
-    AI_DEFAULT_ORG_MONTHLY_BUDGET_USD: z.coerce.number().positive().default(100),
     // 20/15min por IP é apertado o bastante pra conter força bruta/credential stuffing, mas também
     // apertado demais pra uma suíte E2E que cria uma conta real por teste sequencialmente a partir
     // do mesmo IP (ver server.ts authLimiter) — configurável para o ambiente de CI poder abrir a
@@ -296,6 +291,12 @@ const envSchema = z
      * (/api/public/lead-capture). Vazio = cai para SMTP_FROM/SMTP_USER; sem nenhum
      * dos três a rota responde 503 (nunca finge captura). */
     LEAD_CAPTURE_EMAIL: z.string().optional(),
+    /** Sync IMAP de caixa por organização (Ícaro 55 F2). Desligado por padrão;
+     * ligar exige decisão de Marcelo + custódia da credencial (Safira 98). */
+    IMAP_MAILBOX_SYNC_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
 
     // Segredo do webhook /api/webhooks/email/inbound (CYC-003, onda 26) — transporte de e-mail de
     // ENTRADA, hoje um stub (nenhum provedor real de inbound-parse plugado, ver

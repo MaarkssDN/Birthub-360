@@ -9,6 +9,9 @@ const sendEmailMock = vi.fn();
 const { FakeMailerNotConfiguredError } = vi.hoisted(() => ({
   FakeMailerNotConfiguredError: class FakeMailerNotConfiguredError extends Error {},
 }));
+vi.mock('../../../../src/config/env.js', () => ({
+  env: { SMTP_FROM: 'vendas@empresa.com', SMTP_USER: undefined },
+}));
 vi.mock('../../../../src/lib/email/mailer.js', () => ({
   sendEmail: (...args: unknown[]) => sendEmailMock(...args),
   MailerNotConfiguredError: FakeMailerNotConfiguredError,
@@ -55,6 +58,7 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
       findUnique: (...args: unknown[]) => emailMessageFindUniqueMock(...args),
       create: (...args: unknown[]) => emailMessageCreateMock(...args),
     },
+    lead: { findFirst: async (a: any) => ({ id: a.where.id }) },
     activity: {
       create: (...args: unknown[]) => activityCreateMock(...args),
     },
