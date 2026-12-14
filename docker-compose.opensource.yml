@@ -143,9 +143,17 @@ services:
     command: ['--config.file=/etc/alertmanager/alertmanager.yml']
     volumes:
       - ./infrastructure/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-    ports: ['9093:9093']
+    ports: ['127.0.0.1:9093:9093']
     environment:
-      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}
+      # Fiação R2/R3 (G4-0796): variáveis que o alertmanager.yml expande.
+      # Defaults inertes; valores reais só por ambiente na implantação
+      # (custódia SMTP Marcelo/Safira), nunca neste arquivo.
+      - ALERT_SMTP_SMARTHOST=${ALERT_SMTP_SMARTHOST:-localhost:1025}
+      - ALERT_SMTP_FROM=${ALERT_SMTP_FROM:-alertas@birthhub.local}
+      - ALERT_SMTP_USERNAME=${ALERT_SMTP_USERNAME:-}
+      - ALERT_SMTP_PASSWORD=${ALERT_SMTP_PASSWORD:-}
+      - ALERT_EMAIL_TO=${ALERT_EMAIL_TO:-alertas@birthhub.local}
+      - CENTRAL_NOTIFICACOES_WEBHOOK_URL=${CENTRAL_NOTIFICACOES_WEBHOOK_URL:-http://localhost:9/central-notificacoes}
     security_opt:
       - no-new-privileges:true
   prometheus:
