@@ -91,7 +91,13 @@ router.post(
   validateRequest(studioGenerationSchema),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const result = await studioService.generate(req.body as StudioGenerationRequest);
+      // Missão 84 (Ada 72): organização/papel da sessão autenticada no
+      // servidor (authenticateToken), nunca do corpo — base do toolContext.
+      const { organizationId, role } = (req as AuthRequest).user;
+      const result = await studioService.generate(req.body as StudioGenerationRequest, {
+        organizationId,
+        role,
+      });
       res.json({ result });
     } catch (error: any) {
       logger.error({ err: error }, 'Error generating AI studio artifact');

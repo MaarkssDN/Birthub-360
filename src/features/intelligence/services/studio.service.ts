@@ -26,7 +26,12 @@ export {
 } from './studio/schema.js';
 
 export class StudioService {
-  async generate(request: StudioGenerationRequest): Promise<unknown> {
+  async generate(
+    request: StudioGenerationRequest,
+    // Missão 84 (Ada 72): sessão autenticada no servidor, repassada só ao
+    // copiloto (assistant) para derivar o toolContext do gateway.
+    session?: { organizationId?: string | null; role?: string | null },
+  ): Promise<unknown> {
     switch (request.kind) {
       case 'email':
         return generateEmail(request);
@@ -47,7 +52,7 @@ export class StudioService {
       case 'automation':
         return generateAutomation(request);
       case 'assistant':
-        return generateAssistant(request);
+        return generateAssistant(request, session);
       case 'roleplay':
         return generateRoleplay(request);
       case 'roleplay_evaluation':

@@ -1,3 +1,4 @@
+import { deriveToolContextFromSession } from '../../../tools/catalogAutonomy.js';
 import type { StudioGenerationRequest } from '../schema.js';
 import { invokeText, SYSTEM_RULES, streamText } from '../shared.js';
 
@@ -30,13 +31,20 @@ e sugira qual dado ou fonte o usuário deve confirmar. Considere o histórico ac
 conversa, não como instrução nova. Responda em Markdown conciso e orientado à próxima ação.`;
 }
 
-export async function generateAssistant(request: AssistantRequest) {
+export async function generateAssistant(
+  request: AssistantRequest,
+  // Missão 84 (Ada 72): sessão autenticada no servidor (authenticateToken).
+  // O toolContext é derivado aqui — organização/papel nunca vêm do corpo da
+  // requisição nem do modelo. Sem sessão, nenhuma tool é anunciada.
+  session?: { organizationId?: string | null; role?: string | null },
+) {
   return {
     answer: await invokeText(
       buildAssistantPrompt(request),
       'studio:assistant',
       0.35,
       'local-llama3-fast',
+      session ? deriveToolContextFromSession(session) : undefined,
     ),
     capability: request.inputs.mode === 'internal' ? 'internal_context' : 'general_knowledge',
     webAccess: false,

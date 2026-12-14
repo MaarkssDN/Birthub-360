@@ -118,6 +118,15 @@ export class AiToolRegistry {
    */
   public async listToolsForModel(ctx: ToolExecutionContext): Promise<AiToolDescriptor[]> {
     const out: AiToolDescriptor[] = [];
+    // Tools registradas direto no engine (sem metadados desta camada) seguem o
+    // contrato do engine: anunciadas se allowlist+permissão permitirem. Sem
+    // isto, trocar o gateway para esta camada esconderia tools já registradas
+    // via `toolRegistry.registerTool` (regressão B-08). Metadado manda: nome
+    // presente em `meta` é avaliado só pelo laço abaixo (isAvailable/schema).
+    for (const tool of this.engine.getAvailableTools(ctx)) {
+      if (this.meta.has(tool.name)) continue;
+      out.push(tool);
+    }
     for (const tool of this.meta.values()) {
       if (!ctx.allowedTools.includes(tool.name)) continue;
       if (tool.requiredPermission && !ctx.grantedPermissions.includes(tool.requiredPermission)) {
