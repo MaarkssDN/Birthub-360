@@ -24,7 +24,7 @@ import * as budgetModule from '../budget.js';
 import { __resetLatencyCacheForTests } from '../gateway/dynamic-routing.js';
 import { __resetCircuitBreakerForTests, getAiModel } from '../gateway.js';
 import { registerAiTool } from '../tools/executor.js';
-import { toolRegistry } from '../tools/registry.js';
+import { ToolTimeoutError, toolRegistry } from '../tools/registry.js';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -402,5 +402,130 @@ describe('B-08 — Gateway tool calling ponta a ponta com registry unificado', (
     expect(budgetSpy).toHaveBeenCalledTimes(2);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(executeSpy).toHaveBeenCalledOnce();
+  });
+
+  it('Sonar908: erros tipados not_found/timeout/genérico e args não-objeto voltam ao modelo', async () => {
+    toolRegistry.registerTool({
+      name: 'ada_timeout_tool',
+      description: 'Estoura timeout.',
+      parameters: { type: 'object', properties: {} },
+      execute: vi.fn(async () => {
+        throw new ToolTimeoutError('ada_timeout_tool', 15000);
+      }),
+    });
+    toolRegistry.registerTool({
+      name: 'ada_generic_fail',
+      description: 'Falha genérica.',
+      parameters: { type: 'object', properties: {} },
+      execute: vi.fn(async () => {
+        throw new Error('boom interno');
+      }),
+    });
+    const capturedPayloads: Array<Record<string, unknown>> = [];
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(async (_url, init) => {
+        capturedPayloads.push(JSON.parse(String(init?.body)));
+        return jsonResponse({
+          model: 'litellm/local',
+          choices: [
+            {
+              message: {
+                content: null,
+                tool_calls: [
+                  {
+                    id: 'c1',
+                    type: 'function',
+                    function: { name: 'ada_missing_tool', arguments: '{}' },
+                  },
+                  {
+                    id: 'c2',
+                    type: 'function',
+                    function: { name: 'ada_timeout_tool', arguments: '{}' },
+                  },
+                  {
+                    id: 'c3',
+                    type: 'function',
+                    function: { name: 'ada_generic_fail', arguments: '[1,2]' },
+                  },
+                  {
+                    id: 'c4',
+                    type: 'function',
+                    function: { name: 'ada_generic_fail', arguments: '{}' },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      })
+      .mockImplementationOnce(async (_url, init) => {
+        capturedPayloads.push(JSON.parse(String(init?.body)));
+        return jsonResponse({
+          model: 'litellm/local',
+          choices: [{ message: { content: 'Sem acesso às ferramentas.' } }],
+        });
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    const model = getAiModel('local-llama3-fast', 0, 'ada:sonar908', {
+      sessionId: 'session-ada-sonar908',
+      toolContext: {
+        tenantId: 'tenant-ada',
+        allowedTools: ['ada_missing_tool', 'ada_timeout_tool', 'ada_generic_fail'],
+        grantedPermissions: [],
+      },
+    });
+    const result = await model.invoke([new HumanMessage('Use as tools')]);
+    expect(result.content).toBe('Sem acesso às ferramentas.');
+    const codes = (capturedPayloads[1].messages as Array<Record<string, unknown>>)
+      .filter((m) => m.role === 'tool')
+      .map((m) => JSON.parse(String(m.content)).error.code);
+    expect(codes).toEqual([
+      'tool_not_found',
+      'tool_timeout',
+      'invalid_arguments_json',
+      'tool_execution_failed',
+    ]);
+  });
+
+  it('Sonar908: limite de rodadas de tool calling excedido falha fechado', async () => {
+    toolRegistry.registerTool({
+      name: 'ada_loop_tool',
+      description: 'Loop.',
+      parameters: { type: 'object', properties: {} },
+      execute: vi.fn(async () => ({ ok: true })),
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          model: 'litellm/local',
+          choices: [
+            {
+              message: {
+                content: null,
+                tool_calls: [
+                  {
+                    id: 'c_loop',
+                    type: 'function',
+                    function: { name: 'ada_loop_tool', arguments: '{}' },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    const model = getAiModel('local-llama3-fast', 0, 'ada:sonar908-loop', {
+      sessionId: 'session-ada-loop',
+      maxToolRounds: 1,
+      toolContext: {
+        tenantId: 'tenant-ada',
+        allowedTools: ['ada_loop_tool'],
+        grantedPermissions: [],
+      },
+    });
+    await expect(model.invoke([new HumanMessage('Loop')])).rejects.toThrow(/Limite de rodadas/);
   });
 });

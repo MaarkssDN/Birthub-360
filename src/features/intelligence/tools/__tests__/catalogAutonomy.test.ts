@@ -188,3 +188,31 @@ describe('deriveToolContextFromSession (bootstrap + RBAC no servidor)', () => {
     expect(deriveToolContextFromSession({}).allowedTools).toEqual([]);
   });
 });
+
+describe('Sonar908 — caminhos de falha do adaptador', () => {
+  it('tool desconhecida e ação não mapeada resolvem blocked', () => {
+    expect(resolveCatalogPolicy('tool_inexistente', {}).autonomy).toBe('blocked');
+    expect(resolveCatalogPolicy('multi_crm_sync', { action: 'acao_inventada' }).autonomy).toBe(
+      'blocked',
+    );
+    expect(resolveCatalogPolicy('multi_crm_sync', {}).autonomy).toBe('blocked');
+  });
+
+  it('sem organização no contexto não executa', async () => {
+    const func = vi.fn(async () => 'ok');
+    const adapted = adaptCatalogTool(fakeTool('search_leads', func));
+    await expect(adapted.execute({}, ctx({ tenantId: '  ' }))).rejects.toThrow(
+      /organization context/,
+    );
+    expect(func).not.toHaveBeenCalled();
+  });
+
+  it('rate limit por organização+tool bloqueia após o teto da autonomia', async () => {
+    const func = vi.fn(async () => 'ok');
+    const adapted = adaptCatalogTool(fakeTool('search_leads', func));
+    const c = ctx({ tenantId: 'org-rate-sonar908' });
+    for (let i = 0; i < 60; i++) await adapted.execute({}, c);
+    await expect(adapted.execute({}, c)).rejects.toThrow(/rate limit exceeded/);
+    expect(func).toHaveBeenCalledTimes(60);
+  });
+});
