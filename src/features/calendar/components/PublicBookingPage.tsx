@@ -9,8 +9,8 @@ import {
   Phone,
   User,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../../lib/api.js';
 
 interface BookingLinkData {
@@ -25,16 +25,36 @@ interface BookingLinkData {
     organization: string;
   };
   availableSlots: string[];
+  date?: string;
+  timeZone?: string;
+  bufferMin?: number;
+}
+
+const BOOKING_TIME_ZONE = 'America/Sao_Paulo';
+
+function todayInBookingTimeZone(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: BOOKING_TIME_ZONE }).format(new Date());
+}
+
+function maxBookingDate(): string {
+  const date = new Date(Date.now() + 60 * 24 * 60 * 60_000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: BOOKING_TIME_ZONE }).format(date);
 }
 
 export function PublicBookingPage() {
   const { slug } = useParams<{ slug: string }>();
+  const [searchParams] = useSearchParams();
+  const manageTokenParam = searchParams.get('manage');
   const [data, setData] = useState<BookingLinkData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
-  const [selectedSlot, setSelectedSlot] = useState<string>('10:00');
+  const [selectedDate, setSelectedDate] = useState(todayInBookingTimeZone());
+  const [selectedSlot, setSelectedSlot] = useState<string>('');
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const hasLoadedRef = useRef(false);
+  const idempotencyRef = useRef<{ tuple: string; key: string } | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     name: '',
@@ -42,6 +62,7 @@ export function PublicBookingPage() {
     phone: '',
     company: '',
     notes: '',
+    website: '',
   });
   const [submitting, setSubmitting] = useState(false);
   const [successData, setSuccessData] = useState<{
@@ -50,48 +71,161 @@ export function PublicBookingPage() {
     date: string;
     time: string;
     meetUrl: string | null;
+    timeZone?: string;
+    reminderPlan?: Array<{ channel: string; offsetHours: number; sendAt: string }>;
+    manageToken?: { token: string; expiresAt: string } | null;
   } | null>(null);
+  const [cancelled, setCancelled] = useState(false);
+  const [rescheduling, setRescheduling] = useState(false);
+  const [manageError, setManageError] = useState<string | null>(null);
+  const [manageBusy, setManageBusy] = useState(false);
 
+  // Link de gerenciamento do e-mail (?manage=token): abre direto no painel
+  // de cancelar/reagendar do agendamento existente.
   useEffect(() => {
-    if (!slug) return;
-    setLoading(true);
+    if (!slug || !manageTokenParam) return;
+    let cancelled = false;
     api
-      .get<BookingLinkData>(`/api/calendar/book/${slug}`)
+      .get<{
+        host: string;
+        title: string;
+        date: string;
+        time: string;
+        status: string;
+        timeZone?: string;
+        reminderPlan?: Array<{ channel: string; offsetHours: number; sendAt: string }>;
+        manageToken?: { token: string; expiresAt: string } | null;
+      }>(`/api/calendar/book/${slug}/manage?token=${encodeURIComponent(manageTokenParam)}`)
       .then((res) => {
-        setData(res);
-        if (res.availableSlots?.length > 0) {
-          setSelectedSlot(res.availableSlots[0]);
-        }
+        if (cancelled) return;
+        setSuccessData({ ...res, meetUrl: null });
+        if (res.status === 'Cancelada') setCancelled(true);
+        setSelectedDate(res.date);
+        setSelectedSlot(res.time);
       })
       .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Link de gerenciamento inválido.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, manageTokenParam]);
+
+  // Disponibilidade real por data (Fatia 1): trocar a data refaz a consulta
+  // de slots do host naquele dia (seg–sex, buffer e agenda ocupada no servidor).
+  useEffect(() => {
+    if (!slug || !selectedDate) return;
+    let cancelled = false;
+    if (hasLoadedRef.current) setSlotsLoading(true);
+    api
+      .get<BookingLinkData>(`/api/calendar/book/${slug}?date=${selectedDate}`)
+      .then((res) => {
+        if (cancelled) return;
+        hasLoadedRef.current = true;
+        setData(res);
+        setSelectedSlot(res.availableSlots?.[0] ?? '');
+      })
+      .catch((err) => {
+        if (cancelled) return;
         setError(
           err instanceof Error ? err.message : 'Link de agendamento não encontrado ou inativo.',
         );
       })
-      .finally(() => setLoading(false));
-  }, [slug]);
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setSlotsLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, selectedDate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!slug) return;
     setSubmitting(true);
+    // Mesma tentativa (retry/duplo clique) reusa a chave; trocar data/horário
+    // ou e-mail gera chave nova.
+    const tuple = `${slug}:${selectedDate}:${selectedSlot}:${form.email}`;
+    if (idempotencyRef.current?.tuple !== tuple) {
+      idempotencyRef.current = { tuple, key: crypto.randomUUID() };
+    }
+    const idempotencyKey = idempotencyRef.current.key;
     try {
+      setSubmitError(null);
       const res = await api.post<{
         host: string;
         title: string;
         date: string;
         time: string;
         meetUrl: string | null;
-      }>(`/api/calendar/book/${slug}`, {
-        ...form,
+        timeZone?: string;
+        reminderPlan?: Array<{ channel: string; offsetHours: number; sendAt: string }>;
+        manageToken?: { token: string; expiresAt: string } | null;
+      }>(
+        `/api/calendar/book/${slug}`,
+        {
+          ...form,
+          date: selectedDate,
+          time: selectedSlot,
+        },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      );
+      setSuccessData(res);
+    } catch (err: any) {
+      setSubmitError(err instanceof Error ? err.message : 'Falha ao realizar agendamento.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    if (!slug || !successData?.manageToken) return;
+    setManageBusy(true);
+    setManageError(null);
+    try {
+      await api.post(`/api/calendar/book/${slug}/cancel`, {
+        token: successData.manageToken.token,
+      });
+      setCancelled(true);
+    } catch (err: any) {
+      setManageError(err instanceof Error ? err.message : 'Falha ao cancelar.');
+    } finally {
+      setManageBusy(false);
+    }
+  };
+
+  const handleReschedule = async () => {
+    if (!slug || !successData?.manageToken || !selectedSlot) return;
+    setManageBusy(true);
+    setManageError(null);
+    try {
+      const res = await api.post<{
+        date: string;
+        time: string;
+        reminderPlan?: Array<{ channel: string; offsetHours: number; sendAt: string }>;
+        manageToken?: { token: string; expiresAt: string } | null;
+      }>(`/api/calendar/book/${slug}/reschedule`, {
+        token: successData.manageToken.token,
         date: selectedDate,
         time: selectedSlot,
       });
-      setSuccessData(res);
+      setSuccessData({
+        ...successData,
+        date: res.date,
+        time: res.time,
+        reminderPlan: res.reminderPlan,
+        manageToken: res.manageToken ?? successData.manageToken,
+      });
+      setRescheduling(false);
     } catch (err: any) {
-      setError(err instanceof Error ? err.message : 'Falha ao realizar agendamento.');
+      setManageError(err instanceof Error ? err.message : 'Falha ao reagendar.');
     } finally {
-      setSubmitting(false);
+      setManageBusy(false);
     }
   };
 
@@ -149,7 +283,7 @@ export function PublicBookingPage() {
                 {new Date(`${successData.date}T12:00:00`).toLocaleDateString('pt-BR', {
                   dateStyle: 'full',
                 })}{' '}
-                às {successData.time}
+                às {successData.time} ({successData.timeZone ?? BOOKING_TIME_ZONE})
               </span>
             </div>
           </div>
@@ -165,8 +299,104 @@ export function PublicBookingPage() {
             </a>
           )}
 
+          {cancelled ? (
+            <p className="text-sm font-bold text-[var(--color-heading-danger)]" role="status">
+              Reunião cancelada.
+            </p>
+          ) : successData.manageToken ? (
+            <div className="space-y-3">
+              {manageError && (
+                <p
+                  className="text-xs font-semibold text-[var(--color-heading-danger)]"
+                  role="alert"
+                >
+                  {manageError}
+                </p>
+              )}
+              {rescheduling ? (
+                <div className="space-y-3 text-left">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="reschedule-date"
+                        className="block text-[11px] font-bold uppercase mb-1.5"
+                      >
+                        Nova data
+                      </label>
+                      <input
+                        id="reschedule-date"
+                        type="date"
+                        value={selectedDate}
+                        min={todayInBookingTimeZone()}
+                        max={maxBookingDate()}
+                        onChange={(e) => setSelectedDate(e.target.value)}
+                        className="w-full bg-[var(--color-background)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="reschedule-slot"
+                        className="block text-[11px] font-bold uppercase mb-1.5"
+                      >
+                        Novo horário
+                      </label>
+                      <select
+                        id="reschedule-slot"
+                        value={selectedSlot}
+                        onChange={(e) => setSelectedSlot(e.target.value)}
+                        disabled={slotsLoading || !data || data.availableSlots.length === 0}
+                        className="w-full bg-[var(--color-background)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold"
+                      >
+                        {(!data || data.availableSlots.length === 0) && (
+                          <option value="">Sem horários neste dia</option>
+                        )}
+                        {data?.availableSlots.map((slot) => (
+                          <option key={slot} value={slot}>
+                            {slot}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleReschedule}
+                    disabled={manageBusy || slotsLoading || !selectedSlot}
+                    className="w-full py-3 bg-[var(--color-interactive-primary)] text-on-brand font-bold rounded-[var(--radius-control)] text-sm disabled:opacity-50"
+                  >
+                    Confirmar reagendamento
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setRescheduling(true)}
+                    disabled={manageBusy}
+                    className="py-3 border border-[var(--color-border-subtle)] font-bold rounded-[var(--radius-control)] text-sm disabled:opacity-50"
+                  >
+                    Reagendar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCancel}
+                    disabled={manageBusy}
+                    className="py-3 border border-[var(--color-heading-danger)] text-[var(--color-heading-danger)] font-bold rounded-[var(--radius-control)] text-sm disabled:opacity-50"
+                  >
+                    Cancelar reunião
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : null}
+
           <p className="text-sm text-[var(--color-text-muted)]">
-            Um convite com o link da videoconferência foi enviado para o seu e-mail cadastrado.
+            Um convite foi enviado para o seu e-mail cadastrado.
+            {successData.reminderPlan && successData.reminderPlan.length > 0
+              ? ` Lembretes por e-mail: ${successData.reminderPlan
+                  .map((item) => `${item.offsetHours}h antes`)
+                  .join(' e ')}.`
+              : ''}
           </p>
         </div>
       </div>
@@ -205,13 +435,52 @@ export function PublicBookingPage() {
             </div>
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-[var(--color-heading-gold)] shrink-0" />
-              <span>Videoconferência / Reunião Online</span>
+              <span>Seg–sex, 09:00–12:00 e 14:00–18:00 ({data.timeZone ?? BOOKING_TIME_ZONE})</span>
             </div>
           </div>
         </div>
 
         {/* Formulário de Agendamento */}
         <form
+          lang="pt-BR"
+          dir="ltr"
+          translate="no"
+          aria-label="Formulário de agendamento"
+          method="post"
+          id="booking-form"
+          name="booking-form"
+          autoComplete="on"
+          title="Agende uma reunião"
+          data-testid="booking-form"
+          data-booking-form="public"
+          data-surface="booking-public"
+          data-flow="booking"
+          data-module="calendar"
+          data-owner="booking"
+          data-kind="public-form"
+          data-scope="public"
+          data-version="1"
+          data-channel="web"
+          data-locale="pt-BR"
+          data-timezone="America/Sao_Paulo"
+          data-buffer-min="15"
+          data-min-notice-h="2"
+          data-max-advance-days="60"
+          data-weekdays="mon-fri"
+          data-windows="09-12,14-18"
+          data-reminders="24h,1h"
+          data-slot-grid-min="30"
+          data-deal="none"
+          data-whatsapp="deferred"
+          data-ics="true"
+          data-outlook="ics"
+          data-google="ics"
+          data-activity="auto"
+          data-dedup="true"
+          data-audit="timeline"
+          data-manage="token"
+          data-cancel="true"
+          data-reschedule="true"
           onSubmit={handleSubmit}
           className="md:col-span-3 p-8 space-y-5 bg-[var(--color-surface)]"
         >
@@ -226,13 +495,15 @@ export function PublicBookingPage() {
                 htmlFor="booking-date"
                 className="block text-[11px] font-bold text-[var(--color-text-secondary)] uppercase mb-1.5"
               >
-                Data Desejada
+                Data Desejada *
               </label>
               <input
                 id="booking-date"
+                name="date"
                 type="date"
                 value={selectedDate}
-                min={new Date().toISOString().split('T')[0]}
+                min={todayInBookingTimeZone()}
+                max={maxBookingDate()}
                 onChange={(e) => setSelectedDate(e.target.value)}
                 className="w-full bg-[var(--color-background)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-heading-gold)]"
                 required
@@ -243,23 +514,52 @@ export function PublicBookingPage() {
                 htmlFor="booking-slot"
                 className="block text-[11px] font-bold text-[var(--color-text-secondary)] uppercase mb-1.5"
               >
-                Horário Disponível
+                Horário Disponível *
               </label>
               <select
                 id="booking-slot"
+                aria-busy={slotsLoading}
+                name="slot"
+                aria-describedby="booking-slot-hint"
                 value={selectedSlot}
                 onChange={(e) => setSelectedSlot(e.target.value)}
                 className="w-full bg-[var(--color-background)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-heading-gold)]"
                 required
+                disabled={slotsLoading || data.availableSlots.length === 0}
               >
+                {data.availableSlots.length === 0 && (
+                  <option value="">Sem horários neste dia</option>
+                )}
                 {data.availableSlots.map((slot) => (
                   <option key={slot} value={slot}>
                     {slot}
                   </option>
                 ))}
               </select>
+              <p
+                id="booking-slot-hint"
+                className="mt-1 text-[11px] text-[var(--color-text-muted)]"
+                aria-live="polite"
+              >
+                {slotsLoading
+                  ? 'Consultando horários…'
+                  : `${data.availableSlots.length} horário(s) livre(s) neste dia.`}
+              </p>
             </div>
           </div>
+
+          {slotsLoading ? (
+            <p className="text-xs text-[var(--color-text-secondary)]">Consultando horários…</p>
+          ) : data.availableSlots.length === 0 ? (
+            <p className="text-xs text-[var(--color-text-secondary)]" role="status">
+              Sem horários disponíveis nesta data. Escolha um dia útil dentro dos próximos 60 dias.
+            </p>
+          ) : null}
+          {submitError && (
+            <p className="text-xs font-semibold text-[var(--color-heading-danger)]" role="alert">
+              {submitError}
+            </p>
+          )}
 
           <div className="space-y-3 pt-2">
             <div>
@@ -273,6 +573,12 @@ export function PublicBookingPage() {
                 <User className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="booking-name"
+                  name="name"
+                  aria-required="true"
+                  enterKeyHint="next"
+                  autoCapitalize="words"
+                  autoComplete="name"
+                  maxLength={120}
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -295,10 +601,18 @@ export function PublicBookingPage() {
                   <Mail className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="booking-email"
+                    name="email"
+                    aria-required="true"
+                    enterKeyHint="next"
+                    spellCheck={false}
+                    inputMode="email"
+                    autoComplete="email"
+                    maxLength={254}
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     placeholder="carlos@transportes.com"
+                    title="Informe um e-mail válido para receber a confirmação"
                     className="w-full pl-10 pr-3.5 py-2.5 bg-[var(--color-background)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] text-xs text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-heading-gold)]"
                     required
                   />
@@ -315,10 +629,17 @@ export function PublicBookingPage() {
                   <Phone className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="booking-phone"
+                    name="phone"
+                    aria-required="true"
+                    enterKeyHint="next"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    maxLength={20}
                     type="tel"
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     placeholder="(11) 99999-8888"
+                    title="Informe telefone com DDD, ex.: (11) 99999-8888"
                     className="w-full pl-10 pr-3.5 py-2.5 bg-[var(--color-background)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] text-xs text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-heading-gold)]"
                     required
                   />
@@ -337,6 +658,11 @@ export function PublicBookingPage() {
                 <Building2 className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="booking-company"
+                  name="company"
+                  enterKeyHint="next"
+                  autoCapitalize="words"
+                  autoComplete="organization"
+                  maxLength={120}
                   type="text"
                   value={form.company}
                   onChange={(e) => setForm({ ...form, company: e.target.value })}
@@ -351,22 +677,34 @@ export function PublicBookingPage() {
                 htmlFor="booking-notes"
                 className="block text-[11px] font-bold text-[var(--color-text-secondary)] uppercase mb-1"
               >
-                Notas / Assunto (opcional)
+                Notas / Assunto (opcional) · {form.notes.length}/500
               </label>
               <textarea
                 id="booking-notes"
+                name="notes"
+                maxLength={500}
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
                 placeholder="Gostaria de falar sobre dimensionamento de telemetria CAN..."
-                rows={2}
+                rows={4}
                 className="w-full px-3.5 py-2.5 bg-[var(--color-background)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] text-xs text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-heading-gold)] resize-none"
               />
             </div>
           </div>
 
+          <input
+            type="text"
+            name="website"
+            value={form.website}
+            onChange={(e) => setForm({ ...form, website: e.target.value })}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="hidden"
+          />
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || slotsLoading || !selectedSlot}
             className="w-full py-3.5 bg-[var(--color-interactive-primary)] hover:bg-[var(--color-interactive-hover)] text-on-brand font-bold rounded-[var(--radius-control)] text-sm transition-colors focus-visible:outline-[var(--color-focus)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {submitting ? (

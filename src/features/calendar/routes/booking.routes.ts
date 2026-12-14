@@ -6,7 +6,7 @@ import { hasRequiredRole } from '../../../lib/auth/authorization.js';
 import { MailerNotConfiguredError, sendEmail } from '../../../lib/email/mailer.js';
 import { buildMeetingInviteEmail } from '../../../lib/email/meetingInvite.js';
 import { logger } from '../../../lib/logger.js';
-import { prisma } from '../../../lib/prisma.js';
+import { prisma, runInTransaction } from '../../../lib/prisma.js';
 import { container } from '../../../shared/di/container.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import {
@@ -15,6 +15,22 @@ import {
 } from '../../../shared/middlewares/authenticateToken.js';
 import { requireTenant } from '../../../shared/middlewares/authorization.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
+import {
+  BOOKING_BUFFER_MIN,
+  BOOKING_TIMEZONE,
+  type BookingSlotRejection,
+  type BusyInterval,
+  bookingWallTimeToUtc,
+  computeAvailableSlots,
+  computeBookingReminderPlan,
+  validateBookingSlot,
+} from '../booking-availability.js';
+import { publicBookingIdempotency } from '../booking-idempotency.js';
+import { bookingLockKey } from '../booking-lock.js';
+import { issueBookingManageToken, verifyBookingManageToken } from '../booking-manage-token.js';
+import { publicBookingGetLimiter, publicBookingPostLimiter } from '../booking-rate-limit.js';
+import { planBookingReminders } from '../booking-reminders.js';
+import { resolveBookingSlug } from '../booking-slug.js';
 
 // Estrutural, não importado de src/features/integrations/** (no-cross-feature-imports) — espelha
 // só o método que este router consome de `google.service.ts`, resolvido via DI container
@@ -26,7 +42,7 @@ interface GoogleCalendarServiceContract {
   ): Promise<{ googleEventId: string; meetUrl: string | null; iCalUID: string | null }>;
 }
 
-const DEFAULT_BOOKING_TIMEZONE = 'America/Sao_Paulo';
+const DEFAULT_BOOKING_TIMEZONE = BOOKING_TIMEZONE;
 
 // Schema para criação/atualização de link de agendamento
 const bookingLinkSchema = z.object({
@@ -82,13 +98,29 @@ async function setBookingLinkActive(
 
 // Schema para realização pública de agendamento
 const publicBookSchema = z.object({
-  name: z.string().min(2, 'Nome é obrigatório'),
-  email: z.string().email('E-mail inválido'),
-  phone: z.string().min(8, 'Telefone é obrigatório'),
-  company: z.string().optional(),
+  name: z
+    .string()
+    .transform((v) => v.trim().replace(/\s+/g, ' '))
+    .pipe(z.string().min(2, 'Nome é obrigatório').max(120)),
+  email: z.string().trim().toLowerCase().email('E-mail inválido'),
+  phone: z
+    .string()
+    .transform((value) => {
+      const digits = value.replace(/\D/g, '');
+      // BR sem DDI: 10/11 dígitos ganham +55; já com DDI fica como está.
+      return digits.length === 10 || digits.length === 11 ? `+55${digits}` : `+${digits}`;
+    })
+    .refine((value) => value.length >= 12, 'Telefone é obrigatório'),
+  company: z
+    .string()
+    .transform((v) => v.trim().replace(/\s+/g, ' '))
+    .pipe(z.string().max(120))
+    .optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data deve estar no formato YYYY-MM-DD'),
   time: z.string().regex(/^\d{2}:\d{2}$/, 'Horário deve estar no formato HH:mm'),
   notes: z.string().max(500).optional(),
+  // Honeypot anti-spam: campo invisível p/ humanos; bot que preenche é recusado.
+  website: z.string().max(200).optional(),
 });
 
 // ── Rotas Autenticadas (Gerenciamento de Links pelo Vendedor) ──────────────────
@@ -121,13 +153,17 @@ privateBookingRouter.post(
       const { organizationId, id: userId } = (req as AuthRequest).user;
       const parsed = bookingLinkSchema.parse(req.body);
 
-      // Verifica se o slug já existe
-      const existing = await prisma.publicBookingLink.findUnique({
-        where: { slug: parsed.slug },
-      });
-      if (existing) {
+      // Isolamento entre orgs: colisão com outra organização não vaza
+      // existência (sufixo automático); 409 só dentro da própria org.
+      const resolution = await resolveBookingSlug(parsed.slug, organizationId, (slug) =>
+        prisma.publicBookingLink.findUnique({
+          where: { slug },
+          select: { organizationId: true },
+        }),
+      );
+      if (resolution.kind === 'conflict-own-org') {
         throw new AppError(
-          `O link personalizado "/book/${parsed.slug}" já está em uso. Escolha outro slug.`,
+          `O link personalizado "/book/${parsed.slug}" já está em uso na sua organização. Escolha outro slug.`,
           409,
         );
       }
@@ -135,11 +171,14 @@ privateBookingRouter.post(
       const link = await prisma.publicBookingLink.create({
         data: {
           ...parsed,
+          slug: resolution.slug,
           userId,
           organizationId,
         },
       });
-      res.status(201).json({ success: true, data: link });
+      res
+        .status(201)
+        .json({ success: true, data: { ...link, slugAdjusted: resolution.slugAdjusted } });
     } catch (err: any) {
       next(err);
     }
@@ -233,9 +272,53 @@ async function findPublicBookingLinkBySlug(slug: string) {
   );
 }
 
+const SLOT_REJECTION_MESSAGES: Record<BookingSlotRejection, string> = {
+  invalid_date: 'Data inválida.',
+  weekend: 'Não há horários disponíveis em fins de semana.',
+  outside_window: 'Horário fora da janela de atendimento (seg–sex, 09:00–12:00 e 14:00–18:00).',
+  too_soon: 'Escolha um horário com pelo menos 2 horas de antecedência.',
+  too_far: 'Escolha um horário dentro dos próximos 60 dias.',
+  conflict: 'Este horário acabou de ser reservado por outra pessoa. Escolha outro horário.',
+};
+
+/**
+ * Intervalos ocupados do host no dia (Activity não cancelada). O fim é
+ * inferido do durationMin do link — Activity não persiste duração/fim
+ * (dívida R5 da spec; persistir exige schema do dono de schema).
+ */
+async function loadHostBusyIntervals(
+  client: Pick<typeof prisma, 'activity'>,
+  organizationId: string,
+  hostName: string,
+  date: string,
+  durationMin: number,
+  excludeActivityId?: string,
+): Promise<BusyInterval[]> {
+  const dayStart = bookingWallTimeToUtc(date, '00:00');
+  const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60_000);
+  const activities = await client.activity.findMany({
+    where: {
+      organizationId,
+      owner: hostName,
+      date: { gte: dayStart, lt: dayEnd },
+      status: { not: 'Cancelada' },
+    },
+    select: { id: true, date: true, time: true },
+  });
+  return activities
+    .filter((activity) => activity.id !== excludeActivityId)
+    .map((activity) => {
+      const start = activity.time
+        ? bookingWallTimeToUtc(date, activity.time)
+        : new Date(activity.date);
+      return { start, end: new Date(start.getTime() + durationMin * 60_000) };
+    });
+}
+
 // Consulta dados do link público e horários disponíveis
 publicBookingRouter.get(
   '/:slug',
+  publicBookingGetLimiter,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
@@ -259,22 +342,27 @@ publicBookingRouter.get(
         return;
       }
 
-      // Horários de atendimento padrão (09:00 às 18:00 de segunda a sexta)
-      const standardSlots = [
-        '09:00',
-        '09:30',
-        '10:00',
-        '10:30',
-        '11:00',
-        '11:30',
-        '14:00',
-        '14:30',
-        '15:00',
-        '15:30',
-        '16:00',
-        '16:30',
-        '17:00',
-      ];
+      // Disponibilidade real do dia pedido (Fatia 1): seg–sex 09–12/14–18
+      // America/Sao_Paulo, antecedência 2h–60d, buffer de 15min e agenda do
+      // host consultada — substitui a lista fixa que ignorava a agenda real.
+      const requestedDate =
+        typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
+          ? req.query.date
+          : new Intl.DateTimeFormat('en-CA', { timeZone: BOOKING_TIMEZONE }).format(new Date());
+      const busy = await requestContext.run({ tenantId: link.organizationId }, () =>
+        loadHostBusyIntervals(
+          prisma,
+          link.organizationId,
+          user.name,
+          requestedDate,
+          link.durationMin,
+        ),
+      );
+      const availableSlots = computeAvailableSlots({
+        date: requestedDate,
+        durationMin: link.durationMin,
+        busy,
+      });
 
       res.json({
         success: true,
@@ -284,12 +372,15 @@ publicBookingRouter.get(
           title: link.title,
           description: link.description,
           durationMin: link.durationMin,
+          date: requestedDate,
+          timeZone: BOOKING_TIMEZONE,
+          bufferMin: BOOKING_BUFFER_MIN,
           host: {
             name: user.name,
             role: user.role,
             organization: organization.name,
           },
-          availableSlots: standardSlots,
+          availableSlots,
         },
       });
     } catch (err: any) {
@@ -301,6 +392,8 @@ publicBookingRouter.get(
 // Realiza o agendamento público pelo cliente
 publicBookingRouter.post(
   '/:slug',
+  publicBookingPostLimiter,
+  publicBookingIdempotency,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
@@ -325,135 +418,179 @@ publicBookingRouter.post(
       }
 
       const body = publicBookSchema.parse(req.body);
+      if (body.website?.trim()) {
+        throw new AppError('Não foi possível concluir o agendamento.', 400);
+      }
 
       // Todo o restante roda dentro do tenant real do link (`link.organizationId`, descoberto
       // pelo slug opaco acima — mesmo modelo de confiança do lookup de `BitrixConnection`/
       // `CrmCommercialDocument` por token) — nunca com bypass. `Company`/`Contact`/`Lead`/
       // `Activity` são `tenantModels` (ver `src/lib/prisma.ts`): a extensão do Prisma já injeta
       // `organizationId: link.organizationId` sozinha em cada `create`/`upsert` aqui dentro.
+      const activityDate = bookingWallTimeToUtc(body.date, body.time);
       const { lead, activity } = await requestContext.run(
         { tenantId: link.organizationId },
-        async () => {
-          // ACHADO REAL (Piloto 020): `standardSlots` (GET acima) é uma lista fixa que nunca
-          // consulta a agenda real do vendedor — nada impedia dois leads diferentes de agendar o
-          // mesmo horário com o mesmo host. Checagem de conflito antes de criar qualquer registro
-          // (Company/Contact/Lead seriam órfãos se a Activity final falhasse depois).
-          const activityDate = new Date(`${body.date}T${body.time}:00`);
-          const conflict = await prisma.activity.findFirst({
-            where: {
-              organizationId: link.organizationId,
-              owner: hostUser.name,
-              date: activityDate,
-              time: body.time,
-              status: { not: 'Cancelada' },
-            },
-          });
-          if (conflict) {
-            throw new AppError(
-              'Este horário acabou de ser reservado por outra pessoa. Escolha outro horário.',
-              409,
+        // Transação + advisory lock por host+dia (R4): dois POSTs simultâneos
+        // no mesmo slot serializam aqui; o segundo revalida e recebe 409, sem
+        // criar Company/Contact/Lead órfãos.
+        () =>
+          runInTransaction(async (tx) => {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${bookingLockKey(link.organizationId, link.userId, body.date)}))`;
+            const busy = await loadHostBusyIntervals(
+              tx,
+              link.organizationId,
+              hostUser.name,
+              body.date,
+              link.durationMin,
             );
-          }
+            const rejection = validateBookingSlot({
+              date: body.date,
+              time: body.time,
+              durationMin: link.durationMin,
+              busy,
+            });
+            if (rejection) {
+              throw new AppError(
+                SLOT_REJECTION_MESSAGES[rejection],
+                rejection === 'conflict' ? 409 : 400,
+              );
+            }
 
-          // 1. Cria ou encontra a Empresa. `Contact.companyId` é obrigatório e é FK real para
-          // `Company` (@relation, onDelete: Cascade) — CORRIGIDO (Onda 2, Agente 04): quando o
-          // formulário público não pedia nome de empresa (`body.company` opcional), o código
-          // anterior deixava `companyId` undefined e caía no fallback
-          // `companyId || link.organizationId` logo abaixo — gravando o ID da ORGANIZATION
-          // (tabela completamente diferente) como se fosse um Company.id. Isso viola a
-          // constraint de FK do Postgres e SEMPRE lançava; o `.catch(() => null)` engolia esse
-          // erro silenciosamente, então toda reunião agendada sem nome de empresa perdia o
-          // Contact inteiro (nome/e-mail/telefone reais do cliente) — a única sobra era o texto
-          // livre em `Activity.observations`. Agora sempre existe uma Company real por trás do
-          // Contact, com nome de empresa quando informado, ou um rótulo derivado do nome da
-          // pessoa quando não.
-          const companyLabel = body.company?.trim() || `Contato via agendamento — ${body.name}`;
-          const companySlugSource = (body.company?.trim() || body.name)
-            .toLowerCase()
-            .replace(/\s+/g, '-');
-          const company = await prisma.company.upsert({
-            where: { id: `auto-${link.organizationId}-${companySlugSource}` },
-            update: {},
-            create: {
-              id: `auto-${link.organizationId}-${companySlugSource}`,
-              legalName: companyLabel,
-              tradeName: companyLabel,
-              organizationId: link.organizationId,
-              status: 'Ativo',
-              phones: [body.phone],
-              emails: [body.email],
-              tags: ['Agendamento Público'],
-            },
-          });
-          const companyId = company.id;
-
-          // Cria o contato. Erro aqui não é mais engolido em silêncio (ver AGENTS.md > "erros
-          // relevantes ficam visíveis/observáveis") — o agendamento em si ainda não falha por
-          // causa disso (o cliente já confirmou o horário), mas fica registrado para
-          // investigação real.
-          const contact = await prisma.contact
-            .create({
-              data: {
-                name: body.name,
-                email: body.email,
-                phone: body.phone,
+            // 1. Cria ou encontra a Empresa. `Contact.companyId` é obrigatório e é FK real para
+            // `Company` (@relation, onDelete: Cascade) — CORRIGIDO (Onda 2, Agente 04): quando o
+            // formulário público não pedia nome de empresa (`body.company` opcional), o código
+            // anterior deixava `companyId` undefined e caía no fallback
+            // `companyId || link.organizationId` logo abaixo — gravando o ID da ORGANIZATION
+            // (tabela completamente diferente) como se fosse um Company.id. Isso viola a
+            // constraint de FK do Postgres e SEMPRE lançava; o `.catch(() => null)` engolia esse
+            // erro silenciosamente, então toda reunião agendada sem nome de empresa perdia o
+            // Contact inteiro (nome/e-mail/telefone reais do cliente) — a única sobra era o texto
+            // livre em `Activity.observations`. Agora sempre existe uma Company real por trás do
+            // Contact, com nome de empresa quando informado, ou um rótulo derivado do nome da
+            // pessoa quando não.
+            const companyLabel = body.company?.trim() || `Contato via agendamento — ${body.name}`;
+            const companySlugSource = (body.company?.trim() || body.name)
+              .toLowerCase()
+              .replace(/\s+/g, '-');
+            const company = await tx.company.upsert({
+              where: { id: `auto-${link.organizationId}-${companySlugSource}` },
+              update: {},
+              create: {
+                id: `auto-${link.organizationId}-${companySlugSource}`,
+                legalName: companyLabel,
+                tradeName: companyLabel,
                 organizationId: link.organizationId,
                 status: 'Ativo',
-                companyId,
+                phones: [body.phone],
+                emails: [body.email],
+                tags: ['Agendamento Público'],
               },
-            })
-            .catch((err) => {
-              logger.error(
-                { err, slug: routeParam(req.params.slug, 'slug') },
-                'Falha ao criar contato via agendamento público',
-              );
-              return null;
+            });
+            const companyId = company.id;
+
+            // Cria o contato. Erro aqui não é mais engolido em silêncio (ver AGENTS.md > "erros
+            // relevantes ficam visíveis/observáveis") — o agendamento em si ainda não falha por
+            // causa disso (o cliente já confirmou o horário), mas fica registrado para
+            // investigação real.
+            // Dedup de contato (deliberação Fatia 1): mesmo e-mail na mesma org
+            // reaproveita o Contact existente em vez de duplicar a cada booking.
+            const existingContact = await tx.contact.findFirst({
+              where: {
+                organizationId: link.organizationId,
+                email: { equals: body.email, mode: 'insensitive' },
+              },
+            });
+            const contact =
+              existingContact ??
+              (await tx.contact
+                .create({
+                  data: {
+                    name: body.name,
+                    email: body.email,
+                    phone: body.phone,
+                    organizationId: link.organizationId,
+                    status: 'Ativo',
+                    companyId,
+                  },
+                })
+                .catch((err) => {
+                  logger.error(
+                    { err, slug: routeParam(req.params.slug, 'slug') },
+                    'Falha ao criar contato via agendamento público',
+                  );
+                  return null;
+                }));
+
+            // Cria o Lead no CRM
+            //
+            // CORRIGIDO (Onda 2, Agente 04): `owner` gravava `link.user.name` (nome de exibição),
+            // não `link.userId` (o `User.id` real). `Lead.owner` é o identificador usado por toda
+            // a atribuição de posse/RBAC do CRM (round-robin em `assignment.service.ts`,
+            // checagem de posse em `requireLeadOwnership.ts`, agregação "por vendedor" em
+            // `AnalyticsUseCases`/`commercial-intelligence`) — gravar um nome em vez do id é a
+            // mesma classe de bug já documentada para importações Bitrix
+            // (`.agents/handoffs/onda-7/04-para-06-owner-bitrix-nome-nao-id.md`): o vendedor real
+            // dono do link público nunca via essa reunião como sua em nenhuma tela filtrada por
+            // `owner === meuUserId`, e relatórios "por vendedor" ganhavam um grupo estranho,
+            // chave por nome em vez de id.
+            // Dedup de lead: lead aberto do mesmo contato com o mesmo host é
+            // reaproveitado (sem Deal automático — deliberação Fatia 1; Deal
+            // condicional é evolução futura).
+            const existingLead = contact
+              ? await tx.lead.findFirst({
+                  where: {
+                    organizationId: link.organizationId,
+                    contactId: contact.id,
+                    owner: link.userId,
+                    status: 'Reuniao_Agendada',
+                    closedAt: null,
+                  },
+                })
+              : null;
+            const lead =
+              existingLead ??
+              (await tx.lead.create({
+                data: {
+                  organizationId: link.organizationId,
+                  status: 'Reuniao_Agendada',
+                  owner: link.userId,
+                  companyId,
+                  contactId: contact?.id,
+                  title: `Reunião: ${body.company || body.name}`,
+                  customFields: { tags: ['Agendamento Calendly'] },
+                },
+              }));
+
+            // 2. Cria a Atividade na Agenda do Vendedor. Ao contrário de `Lead.owner` acima,
+            // `Activity.owner` é texto livre por convenção real do produto (nome de exibição,
+            // não FK — ver `ActivityList.tsx`/`ownerGuard.ts`: filtro "minhas atividades",
+            // exibição na lista e o feed iCal já comparam/mostram por nome), então aqui o nome é
+            // o valor correto.
+            const activity = await tx.activity.create({
+              data: {
+                type: 'Reuniao',
+                owner: hostUser.name,
+                date: activityDate,
+                time: body.time,
+                status: 'Pendente',
+                observations: `Reunião agendada via link público (${link.title})\nCliente: ${body.name} (${body.email} / ${body.phone})\nNotas: ${body.notes || 'Sem observações'}`,
+                leadId: lead.id,
+                organizationId: link.organizationId,
+              },
             });
 
-          // Cria o Lead no CRM
-          //
-          // CORRIGIDO (Onda 2, Agente 04): `owner` gravava `link.user.name` (nome de exibição),
-          // não `link.userId` (o `User.id` real). `Lead.owner` é o identificador usado por toda
-          // a atribuição de posse/RBAC do CRM (round-robin em `assignment.service.ts`,
-          // checagem de posse em `requireLeadOwnership.ts`, agregação "por vendedor" em
-          // `AnalyticsUseCases`/`commercial-intelligence`) — gravar um nome em vez do id é a
-          // mesma classe de bug já documentada para importações Bitrix
-          // (`.agents/handoffs/onda-7/04-para-06-owner-bitrix-nome-nao-id.md`): o vendedor real
-          // dono do link público nunca via essa reunião como sua em nenhuma tela filtrada por
-          // `owner === meuUserId`, e relatórios "por vendedor" ganhavam um grupo estranho,
-          // chave por nome em vez de id.
-          const lead = await prisma.lead.create({
-            data: {
-              organizationId: link.organizationId,
-              status: 'Reuniao_Agendada',
-              owner: link.userId,
-              companyId,
-              contactId: contact?.id,
-              title: `Reunião: ${body.company || body.name}`,
-              customFields: { tags: ['Agendamento Calendly'] },
-            },
-          });
+            // Auditoria do fluxo na timeline do lead (mesma transação):
+            // quem agendou, p/ quando e com qual host — sem e-mail/telefone.
+            await tx.timelineEvent.create({
+              data: {
+                type: 'activity',
+                description: `Reunião agendada via link público "${link.title}" para ${body.date} às ${body.time} (${DEFAULT_BOOKING_TIMEZONE}) com ${hostUser.name}.`,
+                leadId: lead.id,
+              },
+            });
 
-          // 2. Cria a Atividade na Agenda do Vendedor. Ao contrário de `Lead.owner` acima,
-          // `Activity.owner` é texto livre por convenção real do produto (nome de exibição,
-          // não FK — ver `ActivityList.tsx`/`ownerGuard.ts`: filtro "minhas atividades",
-          // exibição na lista e o feed iCal já comparam/mostram por nome), então aqui o nome é
-          // o valor correto.
-          const activity = await prisma.activity.create({
-            data: {
-              type: 'Reuniao',
-              owner: hostUser.name,
-              date: activityDate,
-              time: body.time,
-              status: 'Pendente',
-              observations: `Reunião agendada via link público (${link.title})\nCliente: ${body.name} (${body.email} / ${body.phone})\nNotas: ${body.notes || 'Sem observações'}`,
-              leadId: lead.id,
-              organizationId: link.organizationId,
-            },
-          });
-
-          return { lead, activity };
-        },
+            return { lead, activity };
+          }),
       );
 
       // Cria o evento no Google Calendar (com Meet, quando possível) e envia a confirmação por
@@ -462,7 +599,7 @@ publicBookingRouter.post(
       // agendamento em si (o registro no CRM já está feito). ACHADO REAL: até esta mudança, a
       // mensagem de sucesso abaixo já prometia "você receberá os detalhes em seu e-mail" sem que
       // nada fosse enviado de verdade.
-      const meetingStart = new Date(`${body.date}T${body.time}:00`);
+      const meetingStart = activityDate;
       const meetingEnd = new Date(meetingStart.getTime() + link.durationMin * 60_000);
       let meetUrl: string | null = null;
       let googleEventId: string | null = null;
@@ -481,29 +618,6 @@ publicBookingRouter.post(
         meetUrl = event.meetUrl;
         googleEventId = event.googleEventId;
         iCalUID = event.iCalUID;
-
-        const organizerEmail = env.SMTP_FROM || env.SMTP_USER;
-        if (organizerEmail) {
-          const invite = buildMeetingInviteEmail({
-            uid: event.iCalUID || event.googleEventId,
-            title: link.title,
-            notes: body.notes || '',
-            start: meetingStart,
-            end: meetingEnd,
-            timeZone: DEFAULT_BOOKING_TIMEZONE,
-            organizerEmail,
-            attendeeEmails: [body.email],
-            meetUrl: event.meetUrl,
-          });
-          await sendEmail({
-            to: body.email,
-            subject: invite.subject,
-            text: invite.text,
-            html: invite.html,
-            icalEvent: invite.icalEvent,
-          });
-        }
-
         if (meetUrl) {
           await requestContext.run({ tenantId: link.organizationId }, () =>
             prisma.activity.update({
@@ -513,10 +627,55 @@ publicBookingRouter.post(
           );
         }
       } catch (err: any) {
+        logger.error(
+          { err, linkId: link.id, bookingId: activity.id },
+          'Falha ao criar evento no Google Calendar do agendamento público (confirmação segue por e-mail/ICS).',
+        );
+      }
+
+      const manageToken = issueBookingManageToken(
+        activity.id,
+        meetingStart,
+        env.BETTER_AUTH_SECRET,
+      );
+      const manageUrl = manageToken
+        ? `${req.protocol}://${req.get('host')}/book/${link.slug}?manage=${encodeURIComponent(manageToken.token)}`
+        : null;
+
+      // Confirmação desacoplada do Google (R6): ICS próprio com UID estável
+      // (compatível Google/Outlook) sai mesmo se o Google falhar.
+      try {
+        const organizerEmail = env.SMTP_FROM || env.SMTP_USER;
+        if (organizerEmail) {
+          const invite = buildMeetingInviteEmail({
+            uid: iCalUID || googleEventId || `booking-${activity.id}@birthhub360`,
+            title: link.title,
+            notes: [
+              body.notes || '',
+              manageUrl ? `Gerenciar (cancelar/reagendar): ${manageUrl}` : '',
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            start: meetingStart,
+            end: meetingEnd,
+            timeZone: DEFAULT_BOOKING_TIMEZONE,
+            organizerEmail,
+            attendeeEmails: [body.email],
+            meetUrl,
+          });
+          await sendEmail({
+            to: body.email,
+            subject: invite.subject,
+            text: invite.text,
+            html: invite.html,
+            icalEvent: invite.icalEvent,
+          });
+        }
+      } catch (err: any) {
         if (!(err instanceof MailerNotConfiguredError)) {
           logger.error(
             { err, linkId: link.id, bookingId: activity.id },
-            'Falha ao criar evento no Google Calendar ou enviar confirmação de agendamento público.',
+            'Falha ao enviar confirmação por e-mail do agendamento público.',
           );
         }
       }
@@ -588,7 +747,205 @@ publicBookingRouter.post(
           host: hostUser.name,
           title: link.title,
           meetUrl,
+          timeZone: BOOKING_TIMEZONE,
+          reminderPlan: planBookingReminders({
+            bookingId: activity.id,
+            start: meetingStart,
+            recipientEmail: body.email,
+          }),
+          manageToken,
           message: 'Reunião confirmada com sucesso! Você receberá os detalhes em seu e-mail.',
+        },
+      });
+    } catch (err: any) {
+      next(err);
+    }
+  },
+);
+
+const bookingCancelSchema = z.object({ token: z.string().min(10).max(500) });
+
+// Cancelamento público pelo token assinado emitido na confirmação (R7).
+publicBookingRouter.post(
+  '/:slug/cancel',
+  publicBookingPostLimiter,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { token } = bookingCancelSchema.parse(req.body);
+      const verified = verifyBookingManageToken(token, env.BETTER_AUTH_SECRET);
+      if (!verified) {
+        throw new AppError('Link de cancelamento inválido ou expirado.', 400);
+      }
+      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      if (!link?.active) {
+        throw new AppError('Link de agendamento não encontrado ou inativo.', 404);
+      }
+      const cancelled = await requestContext.run({ tenantId: link.organizationId }, async () => {
+        const activity = await prisma.activity.findFirst({
+          where: { id: verified.activityId, organizationId: link.organizationId },
+        });
+        if (!activity || activity.status === 'Cancelada') return null;
+        const updated = await prisma.activity.update({
+          where: { id: activity.id },
+          data: { status: 'Cancelada' },
+        });
+        if (activity.leadId) {
+          await prisma.timelineEvent.create({
+            data: {
+              type: 'activity',
+              description: `Reunião do link público "${link.title}" cancelada pelo visitante.`,
+              leadId: activity.leadId,
+            },
+          });
+        }
+        return updated;
+      });
+      if (!cancelled) {
+        throw new AppError('Agendamento não encontrado ou já cancelado.', 404);
+      }
+      res.json({ success: true, data: { cancelled: true, bookingId: cancelled.id } });
+    } catch (err: any) {
+      next(err);
+    }
+  },
+);
+
+const bookingRescheduleSchema = z.object({
+  token: z.string().min(10).max(500),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data deve estar no formato YYYY-MM-DD'),
+  time: z.string().regex(/^\d{2}:\d{2}$/, 'Horário deve estar no formato HH:mm'),
+});
+
+// Reagendamento público pelo token assinado: revalida janela/conflito com
+// lock do novo dia, exclui a própria Activity do conflito e recalcula
+// lembretes/token p/ o novo início.
+publicBookingRouter.post(
+  '/:slug/reschedule',
+  publicBookingPostLimiter,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const body = bookingRescheduleSchema.parse(req.body);
+      const verified = verifyBookingManageToken(body.token, env.BETTER_AUTH_SECRET);
+      if (!verified) {
+        throw new AppError('Link de reagendamento inválido ou expirado.', 400);
+      }
+      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      if (!link?.active) {
+        throw new AppError('Link de agendamento não encontrado ou inativo.', 404);
+      }
+      const hostUser = await requestContext.run({ bypassRls: true }, () =>
+        prisma.user.findUnique({
+          where: { id: link.userId },
+          select: { name: true, email: true, image: true, role: true },
+        }),
+      );
+      if (!hostUser) throw new AppError('Anfitrião não encontrado.', 404);
+
+      const updated = await requestContext.run({ tenantId: link.organizationId }, () =>
+        runInTransaction(async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${bookingLockKey(link.organizationId, link.userId, body.date)}))`;
+          const activity = await tx.activity.findFirst({
+            where: { id: verified.activityId, organizationId: link.organizationId },
+          });
+          if (!activity || activity.status === 'Cancelada') return null;
+          const busy = await loadHostBusyIntervals(
+            tx,
+            link.organizationId,
+            hostUser.name,
+            body.date,
+            link.durationMin,
+            activity.id,
+          );
+          const rejection = validateBookingSlot({
+            date: body.date,
+            time: body.time,
+            durationMin: link.durationMin,
+            busy,
+          });
+          if (rejection) {
+            throw new AppError(
+              SLOT_REJECTION_MESSAGES[rejection],
+              rejection === 'conflict' ? 409 : 400,
+            );
+          }
+          const moved = await tx.activity.update({
+            where: { id: activity.id },
+            data: { date: bookingWallTimeToUtc(body.date, body.time), time: body.time },
+          });
+          if (activity.leadId) {
+            await tx.timelineEvent.create({
+              data: {
+                type: 'activity',
+                description: `Reunião do link público "${link.title}" reagendada pelo visitante para ${body.date} às ${body.time} (${BOOKING_TIMEZONE}).`,
+                leadId: activity.leadId,
+              },
+            });
+          }
+          return moved;
+        }),
+      );
+      if (!updated) {
+        throw new AppError('Agendamento não encontrado ou já cancelado.', 404);
+      }
+      const meetingStart = bookingWallTimeToUtc(body.date, body.time);
+      res.json({
+        success: true,
+        data: {
+          rescheduled: true,
+          bookingId: updated.id,
+          date: body.date,
+          time: body.time,
+          timeZone: BOOKING_TIMEZONE,
+          reminderPlan: computeBookingReminderPlan(meetingStart),
+          manageToken: issueBookingManageToken(updated.id, meetingStart, env.BETTER_AUTH_SECRET),
+        },
+      });
+    } catch (err: any) {
+      next(err);
+    }
+  },
+);
+
+// Leitura do agendamento pelo token (link do e-mail de confirmação).
+publicBookingRouter.get(
+  '/:slug/manage',
+  publicBookingGetLimiter,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const token = typeof req.query.token === 'string' ? req.query.token : '';
+      const verified = verifyBookingManageToken(token, env.BETTER_AUTH_SECRET);
+      if (!verified) {
+        throw new AppError('Link de gerenciamento inválido ou expirado.', 400);
+      }
+      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      if (!link?.active) {
+        throw new AppError('Link de agendamento não encontrado ou inativo.', 404);
+      }
+      const hostUser = await requestContext.run({ bypassRls: true }, () =>
+        prisma.user.findUnique({
+          where: { id: link.userId },
+          select: { name: true, email: true, image: true, role: true },
+        }),
+      );
+      const activity = await requestContext.run({ tenantId: link.organizationId }, () =>
+        prisma.activity.findFirst({
+          where: { id: verified.activityId, organizationId: link.organizationId },
+        }),
+      );
+      if (!activity) throw new AppError('Agendamento não encontrado.', 404);
+      const start = new Date(activity.date);
+      res.json({
+        success: true,
+        data: {
+          bookingId: activity.id,
+          host: hostUser?.name ?? '',
+          title: link.title,
+          date: new Intl.DateTimeFormat('en-CA', { timeZone: BOOKING_TIMEZONE }).format(start),
+          time: activity.time ?? '',
+          status: activity.status,
+          timeZone: BOOKING_TIMEZONE,
+          reminderPlan: computeBookingReminderPlan(start),
+          manageToken: { token, expiresAt: start.toISOString() },
         },
       });
     } catch (err: any) {
