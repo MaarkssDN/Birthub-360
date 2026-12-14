@@ -247,7 +247,7 @@ describe('ressalva R2 do G4 — todos os caminhos de detecção do alvo', () => 
         envVars,
         argv: ['--confirm-global-password-reset', '--confirm-target=localhost', '--execute'],
       }),
-    ).toThrow(new RegExp(`--confirm-target=${PROD_TARGET.replaceAll('.', '\\.')}`));
+    ).toThrow(`--confirm-target=${PROD_TARGET}`);
   });
 
   it('NODE_ENV=production sem URL exige --confirm-target=production', () => {
