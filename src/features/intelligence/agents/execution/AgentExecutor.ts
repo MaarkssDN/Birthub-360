@@ -479,7 +479,7 @@ export class AgentExecutor {
       const { buildModelWithFallback } = await import('../fallback.util.js');
       const { createReactAgent } = await import('@langchain/langgraph/prebuilt');
 
-      const model = buildModelWithFallback(toolsModelName, tools);
+      const model = buildModelWithFallback(toolsModelName, tools, agentType);
       const agent = createReactAgent({ llm: model, tools: tools as any });
 
       const governanceCallback = new ReactLoopGovernanceCallbackHandler({

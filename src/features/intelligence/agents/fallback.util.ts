@@ -1,7 +1,50 @@
 import type { BindToolsInput } from '@langchain/core/language_models/chat_models';
 import { ChatOpenAI } from '@langchain/openai';
+import { logAiUsage } from '../../../lib/ai/usage-log.js';
 
-function buildCandidates(modelName: string): ChatOpenAI[] {
+/**
+ * Fecha a lacuna AILog=0 do enxame: especialistas invocam o modelo direto
+ * (fora do gateway), então nenhum AILog era gravado e a observabilidade
+ * ficava cega. Callback registra uso real de cada chamada bem-sucedida;
+ * logAiUsage nunca derruba a resposta (telemetria best-effort).
+ */
+export function buildUsageLogCallback(modelName: string, agentRole?: string) {
+  let startedAt = 0;
+  return {
+    handleLLMStart: () => {
+      startedAt = Date.now();
+    },
+    handleLLMEnd: (output: any) => {
+      const genUsage = output?.generations?.[0]?.[0]?.message?.usage_metadata;
+      const usage =
+        output?.llmOutput?.tokenUsage ??
+        output?.llmOutput?.usage ??
+        (genUsage
+          ? {
+              promptTokens: genUsage.input_tokens,
+              completionTokens: genUsage.output_tokens,
+              totalTokens: genUsage.total_tokens,
+            }
+          : undefined);
+      const total = usage?.totalTokens ?? usage?.total_tokens ?? 0;
+      // Sem uso reportado pelo provedor, não grava linha zerada (dado falso na observabilidade).
+      if (!total) return;
+      void logAiUsage({
+        model: modelName,
+        usage: {
+          promptTokens: usage?.promptTokens ?? usage?.prompt_tokens ?? 0,
+          completionTokens: usage?.completionTokens ?? usage?.completion_tokens ?? 0,
+          totalTokens: total,
+        },
+        latencyMs: startedAt ? Date.now() - startedAt : 0,
+        promptId: 'swarm-specialist',
+        agentRole,
+      });
+    },
+  };
+}
+
+function buildCandidates(modelName: string, agentRole?: string): ChatOpenAI[] {
   const candidates = [
     new ChatOpenAI({
       modelName,
@@ -38,7 +81,10 @@ function buildCandidates(modelName: string): ChatOpenAI[] {
     );
   }
 
-  return candidates;
+  return candidates.map((llm) => {
+    llm.callbacks = [buildUsageLogCallback(llm.modelName ?? modelName, agentRole) as any];
+    return llm;
+  });
 }
 
 /**
@@ -47,8 +93,12 @@ function buildCandidates(modelName: string): ChatOpenAI[] {
  * antes do fallback ser montado — sem isso, um fallback assumindo o lugar do primário no meio de
  * uma execução perderia acesso às ferramentas do agente.
  */
-export function buildModelWithFallback(modelName: string, tools?: BindToolsInput[]) {
-  const candidates = buildCandidates(modelName);
+export function buildModelWithFallback(
+  modelName: string,
+  tools?: BindToolsInput[],
+  agentRole?: string,
+) {
+  const candidates = buildCandidates(modelName, agentRole);
   const available = candidates.filter((llm) => llm.apiKey !== 'missing-key');
 
   // Fail-fast: sem nenhuma chave configurada, o candidato "cru" chamaria Groq/OpenAI com
