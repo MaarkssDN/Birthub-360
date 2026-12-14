@@ -40,6 +40,11 @@ describe('resolveBypassRls', () => {
     expect(resolveBypassRls(true, 'AILog', true)).toBe(true);
   });
 
+  it('em produção permite TeamInvite e TwoFactor (aceite por tokenHash e plugin MFA)', () => {
+    expect(resolveBypassRls(true, 'TeamInvite', true)).toBe(true);
+    expect(resolveBypassRls(true, 'TwoFactor', true)).toBe(true);
+  });
+
   it('em produção NEGA bypass para model fora da allowlist (guarda de segurança)', () => {
     // Company é o caso canônico: foi explicitamente excluído do bypass (migration
     // 20260825120000, ITEM-02) — dado comercial sensível, nunca deve rodar com RLS off.

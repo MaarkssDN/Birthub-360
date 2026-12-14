@@ -2,12 +2,13 @@
 //
 // Gestão de API Keys de tenant (DEM-20261113-002 / MEL-07).
 // A chave bruta (`bhk_...`) é mostrada UMA vez na criação; no banco fica só o
-// hash SHA-256. Escopos são strings livres (`crm:read`, `export`, ...) —
-// a verificação por escopo é feita no middleware que consumir a chave.
+// hash SHA-256. Escopos vêm do catálogo versionado em apiKey.scopes.ts —
+// lista vazia não dá acesso e curinga '*' é proibido (lote A3, 2026-12-12).
 
 import { createHash, randomBytes } from 'node:crypto';
 import { requestContext } from '../../lib/async-context.js';
 import { prisma } from '../../lib/prisma.js';
+import { apiKeyScopesGrant, validateApiKeyScopes } from './apiKey.scopes.js';
 
 const KEY_PREFIX = 'bhk_';
 const KEY_BYTES = 32;
@@ -43,6 +44,9 @@ export async function createApiKey(input: {
   scopes: string[];
   expiresInDays?: number | null;
 }): Promise<{ key: ApiKeyPublic; rawKey: string }> {
+  // Defesa em profundidade: a rota já valida com zod, mas nenhum chamador
+  // interno cria chave sem escopo explícito do catálogo.
+  const scopes = validateApiKeyScopes(input.scopes);
   const rawKey = `${KEY_PREFIX}${randomBytes(KEY_BYTES).toString('base64url')}`;
   const expiresAt =
     input.expiresInDays && input.expiresInDays > 0
@@ -53,7 +57,7 @@ export async function createApiKey(input: {
       organizationId: input.organizationId,
       keyHash: hashKey(rawKey),
       name: input.name,
-      scopes: input.scopes,
+      scopes,
       createdByUserId: input.createdByUserId,
       expiresAt,
     },
@@ -132,6 +136,7 @@ export async function verifyApiKey(rawKey: string): Promise<VerifiedApiKey | nul
 }
 
 export function apiKeyMatchesScope(key: VerifiedApiKey, scope: string): boolean {
-  // Escopo '*' ou lista vazia = acesso total (compatível com chaves legadas).
-  return key.scopes.length === 0 || key.scopes.includes('*') || key.scopes.includes(scope);
+  // Só escopo explícito do catálogo concede. Chave legada sem escopo ou com
+  // '*' gravado fica inerte (não apagada) até o ADMIN recriá-la com escopos.
+  return apiKeyScopesGrant(key.scopes, scope);
 }
