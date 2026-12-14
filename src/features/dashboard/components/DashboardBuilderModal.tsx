@@ -3,7 +3,6 @@ import { motion, Reorder } from 'framer-motion';
 import {
   ArrowDown,
   ArrowUp,
-  Briefcase,
   Check,
   CheckCircle2,
   Eye,
@@ -12,13 +11,9 @@ import {
   LayoutDashboard,
   RotateCcw,
   SlidersHorizontal,
-  Sparkles,
-  Target,
-  Users,
   X,
 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button.js';
-import { Card } from '../../../components/ui/Card.js';
 import {
   type DashboardRole,
   type KpiId,

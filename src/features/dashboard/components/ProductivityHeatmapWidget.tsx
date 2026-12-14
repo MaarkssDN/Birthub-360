@@ -2,14 +2,11 @@ import { useState } from 'react';
 import {
   Calendar,
   Clock,
-  Flame,
-  HelpCircle,
   MessageSquare,
   PhoneCall,
   RotateCw,
   Sparkles,
   Trophy,
-  Users,
   Video,
 } from 'lucide-react';
 import { Card } from '../../../components/ui/Card.js';

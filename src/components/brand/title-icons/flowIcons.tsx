@@ -265,7 +265,7 @@ export function Pillar8EngIcon({
 // 6. Fluxo Operacional: Continuous Stream Infinity Wave
 export function FlowSectionIcon({
   size = 26,
-  color = '#F59E0B',
+  color: _color = '#F59E0B',
   className = '',
   style,
 }: TitleIconProps) {

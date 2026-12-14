@@ -45,7 +45,9 @@ const updateMany = vi.fn(
         r.organizationId === where.organizationId &&
         r.companyId === where.companyId,
     );
-    hits.forEach((r) => Object.assign(r, data));
+    hits.forEach((r) => {
+      Object.assign(r, data);
+    });
     return { count: hits.length };
   },
 );

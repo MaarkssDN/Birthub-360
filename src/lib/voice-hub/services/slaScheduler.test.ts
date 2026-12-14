@@ -6,7 +6,6 @@ const {
   mockWorkerClose,
   mockOn,
   mockRedisDisconnect,
-  mockRedisOn,
   RedisMock,
 } = vi.hoisted(() => {
   const mockAdd = vi.fn().mockResolvedValue(undefined);

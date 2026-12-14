@@ -6,13 +6,12 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  Mail,
   Moon,
   Sun,
 } from 'lucide-react';
 import { motion, useInView, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import type React from 'react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { BirthHubLogo } from '@/components/brand/BirthHubLogo';
 import { isAuthorizedLoginEmail } from '@/config/access-policy';
@@ -210,7 +209,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
     return (
       <main className="lp">
         <div className="lp-login">
-          <button className="lp-btn lp-btn-i lp-login-back" onClick={goHome} aria-label="Voltar">
+          <button type="button" className="lp-btn lp-btn-i lp-login-back" onClick={goHome} aria-label="Voltar">
             <ArrowLeft className="w-5 h-5" />
           </button>
           <motion.div
@@ -223,7 +222,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               <BirthHubLogo className="w-9 h-9" /> Birth Hub 360°
             </div>
             <div className="lp-login-tabs" role="tablist">
-              <button
+              <button type="button"
                 role="tab"
                 aria-selected={authMethod === 'email'}
                 className="lp-login-tab"
@@ -231,7 +230,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               >
                 E-mail
               </button>
-              <button
+              <button type="button"
                 role="tab"
                 aria-selected={authMethod === 'sso'}
                 className="lp-login-tab"
@@ -402,7 +401,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
                     placeholder="empresa.com.br"
                   />
                 </div>
-                <button
+                <button type="button"
                   className="lp-btn lp-btn-p lp-login-sub"
                   onClick={handleSso}
                   disabled={busy}
@@ -442,13 +441,13 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
             <a href="#security">Segurança</a>
           </nav>
           <div className="lp-hdr-acts">
-            <button className="lp-btn lp-btn-i" onClick={toggleTheme} aria-label="Alternar tema">
+            <button type="button" className="lp-btn lp-btn-i" onClick={toggleTheme} aria-label="Alternar tema">
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
-            <button className="lp-btn lp-btn-g lp-btn-sm" onClick={goLogin}>
+            <button type="button" className="lp-btn lp-btn-g lp-btn-sm" onClick={goLogin}>
               Entrar
             </button>
-            <button className="lp-btn lp-btn-p lp-btn-sm" onClick={goLogin}>
+            <button type="button" className="lp-btn lp-btn-p lp-btn-sm" onClick={goLogin}>
               Começar
             </button>
           </div>
@@ -492,10 +491,10 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.5 }}
           >
-            <button className="lp-btn lp-btn-p" onClick={goLogin}>
+            <button type="button" className="lp-btn lp-btn-p" onClick={goLogin}>
               Acessar plataforma
             </button>
-            <button className="lp-btn lp-btn-g" onClick={openSim}>
+            <button type="button" className="lp-btn lp-btn-g" onClick={openSim}>
               Simular ROI
             </button>
           </motion.div>
@@ -758,10 +757,10 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.3 }}
           >
-            <button className="lp-btn lp-btn-p" onClick={goLogin}>
+            <button type="button" className="lp-btn lp-btn-p" onClick={goLogin}>
               Começar agora
             </button>
-            <button className="lp-btn lp-btn-g" onClick={openSim}>
+            <button type="button" className="lp-btn lp-btn-g" onClick={openSim}>
               Calcular ROI
             </button>
           </motion.div>
@@ -790,7 +789,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
                   <a href="#how">Como funciona</a>
                 </li>
                 <li>
-                  <button onClick={openSim}>Simulador ROI</button>
+                  <button type="button" onClick={openSim}>Simulador ROI</button>
                 </li>
               </ul>
             </div>
@@ -831,7 +830,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
       </footer>
 
       {/* Scroll to top */}
-      <button
+      <button type="button"
         className={`lp-scroll-top${showTop ? ' lp-scroll-top--vis' : ''}`}
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         aria-label="Voltar ao topo"

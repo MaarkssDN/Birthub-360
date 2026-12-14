@@ -358,8 +358,8 @@ function applyToolFallback(state: WorkflowRuntimeState, node: RuntimeNode, reaso
   state.variables.tool_ok = 'false';
   state.variables.tool_status = reason;
   state.variables.tool_error = reason;
-  // biome-ignore lint/performance/noDelete: variables é Record<string,string> — `= undefined` não
-  // compila; delete é a única forma de remover a chave e preservar a semântica de "ausente".
+  // variables é Record<string,string> — `= undefined` não compila; delete é a única
+  // forma de remover a chave e preservar a semântica de "ausente".
   delete state.variables.tool_result;
   state.variables[`tool_${node.id}_ok`] = 'false';
   state.variables[`tool_${node.id}_error`] = reason;

@@ -67,7 +67,7 @@ export function CommercialAgentCellPanel() {
     playbook: CommercialPlaybookMetadata;
     content: string;
   } | null>(null);
-  const [loadingPlaybook, setLoadingPlaybook] = useState(false);
+  const [, setLoadingPlaybook] = useState(false);
 
   // Playground Consultivo
   const [missionInput, setMissionInput] = useState('');

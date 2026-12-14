@@ -204,7 +204,9 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
   useEffect(() => {
     const newAlerts = alerts.filter((a) => !announcedAlertIds.current.has(a.id));
     if (newAlerts.length === 0) return;
-    newAlerts.forEach((a) => announcedAlertIds.current.add(a.id));
+    newAlerts.forEach((a) => {
+      announcedAlertIds.current.add(a.id);
+    });
 
     const newCritical = newAlerts.filter((a) => a.level === 'critical');
     if (newCritical.length > 0) {

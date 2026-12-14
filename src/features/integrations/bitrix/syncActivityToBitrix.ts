@@ -31,7 +31,7 @@ export class BitrixActivitySyncService {
    * Sincroniza atividade garantindo que versões mais recentes do CRM remoto não sejam sobrescritas.
    */
   async syncActivity(input: SyncActivityInput): Promise<SyncActivityResult> {
-    const { activityId, localUpdatedAt, remoteUpdatedAt } = input;
+    const { localUpdatedAt, remoteUpdatedAt } = input;
 
     // Detecção de conflito: se a versão remota for mais recente que a alteração local
     if (remoteUpdatedAt && remoteUpdatedAt > localUpdatedAt) {

@@ -30,7 +30,9 @@ vi.mock('socket.io-client', () => {
       emit: vi.fn(),
       disconnect: vi.fn(),
       trigger: (event: string, data?: unknown) => {
-        (handlers.get(event) ?? []).forEach((cb) => cb(data));
+        (handlers.get(event) ?? []).forEach((cb) => {
+          cb(data);
+        });
       },
     };
     lastSocket = socket;

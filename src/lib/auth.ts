@@ -38,11 +38,6 @@ const ACCOUNT_LOCKED_ERROR_CODE = 'ACCOUNT_LOCKED';
 // proxies de dev e o comportamento anterior a esta mudança. `process.env.SECURE_COOKIES`
 // cobre o caminho de fallback de env.ts (parse falho em NODE_ENV=test, onde `env` é o
 // process.env cru e o valor continua string).
-const SECURE_COOKIES_ENABLED =
-  env.SECURE_COOKIES === true ||
-  process.env.SECURE_COOKIES === 'true' ||
-  process.env.BETTER_AUTH_URL?.startsWith('https://') === true;
-
 const socialProviders = {
   ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
     ? {

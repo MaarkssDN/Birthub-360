@@ -50,7 +50,10 @@ export default function PlaygroundPage() {
   useEffect(() => {
     return () => {
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-      if (streamRef.current) streamRef.current.getTracks().forEach((track) => track.stop());
+      if (streamRef.current)
+        streamRef.current.getTracks().forEach((track) => {
+          track.stop();
+        });
       if (audioContextRef.current && audioContextRef.current.state !== 'closed')
         audioContextRef.current.close();
     };
@@ -138,7 +141,9 @@ export default function PlaygroundPage() {
   const stopAudioWave = () => {
     if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current.getTracks().forEach((track) => {
+        track.stop();
+      });
     }
     if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
       audioContextRef.current.close();

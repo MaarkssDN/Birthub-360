@@ -27,7 +27,6 @@ export class PromiseGuardianAgent implements IPromiseGuardianPort {
     }
 
     const detectedCommitments: CommercialPromiseCommitment[] = [];
-    const text = params.content.toLowerCase();
 
     // Padrões heurísticos e determinísticos de detecção de promessas comerciais
     const patterns: Array<{
