@@ -1,0 +1,4 @@
+Janela de entrega programada (sintético fictício)
+A janela de entrega programada ocorre entre 8h e 12h nos dias úteis fictícios.
+Reagendamento da janela exige aviso com 24 horas de antecedência.
+Entrega fora da janela programada gera taxa fictícia de retorno.

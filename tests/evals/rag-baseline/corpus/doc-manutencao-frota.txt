@@ -1,0 +1,4 @@
+Manual sintético de manutenção da frota fictícia.
+A troca de óleo dos caminhões exemplo ocorre a cada 10000 quilômetros rodados.
+A inspeção de freios ocorre a cada 5000 quilômetros ou 90 dias, o que vencer primeiro.
+Pneus devem ser calibrados semanalmente com 110 psi nos eixos de tração.
