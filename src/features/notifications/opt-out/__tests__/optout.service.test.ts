@@ -198,7 +198,7 @@ describe('cancelPendingJobsForOptOut — cobertura de estados e resiliência (Ag
     });
   });
 
-  it('opt-out por e-mail sem lead: purga job que carrega o e-mail no payload/context', async () => {
+  it('opt-out global identificado só por e-mail (sem lead): purga job que carrega o e-mail no payload/context', async () => {
     const mockRepo: OptOutRepository = {
       create: vi
         .fn()
@@ -220,7 +220,7 @@ describe('cancelPendingJobsForOptOut — cobertura de estados e resiliência (Ag
       mockRepo,
       {
         organizationId: 'org-1',
-        scope: 'email',
+        scope: 'global',
         originChannel: 'email',
         subject: { email: '  titular@example.com' },
       },

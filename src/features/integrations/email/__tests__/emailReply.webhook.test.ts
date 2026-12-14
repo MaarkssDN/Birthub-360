@@ -57,9 +57,16 @@ vi.mock('@/features/cadence/infra/PrismaConversationSignalPort', () => ({
   prismaConversationSignalPort: { record: vi.fn().mockResolvedValue(undefined) },
 }));
 
+const { isOptOutKeywordMock, purgeMock } = vi.hoisted(() => ({
+  isOptOutKeywordMock: vi.fn().mockReturnValue(false),
+  purgeMock: vi.fn().mockResolvedValue({ cancelledJobsCount: 1, jobIds: ['j1'] }),
+}));
 vi.mock('@/shared/services/optOutService', () => ({
-  isOptOutKeyword: vi.fn().mockReturnValue(false),
+  isOptOutKeyword: isOptOutKeywordMock,
   recordOptOut: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('@/lib/queue/optOutPurge', () => ({
+  purgePendingJobsForOptOutScope: purgeMock,
 }));
 
 vi.mock('@/shared/infra/PrismaOptOutRepository', () => ({
@@ -74,6 +81,7 @@ describe('[55 · Ícaro] Sanitização de e-mail inbound (emailSanitizer + email
     prismaMock.emailMessage.findMany.mockResolvedValue([]);
     prismaMock.lead.findFirst.mockResolvedValue({ id: 'lead-1' });
     prismaMock.timelineEvent.create.mockResolvedValue({});
+    isOptOutKeywordMock.mockReturnValue(false);
   });
 
   it('remove tags <script>, <iframe>, handlers on* e URIs javascript: preservando texto legítimo', () => {
@@ -146,5 +154,44 @@ describe('[55 · Ícaro] Sanitização de e-mail inbound (emailSanitizer + email
     expect(prismaMock.emailMessage.create).toHaveBeenCalledTimes(1);
     const persistedBody = prismaMock.emailMessage.create.mock.calls[0][0].data.body as string;
     expect(persistedBody).toBe('<div>Segue retorno.</div>');
+  });
+
+  it('réplica de descadastro (opt-out global) dispara purga de jobs enfileirados', async () => {
+    isOptOutKeywordMock.mockReturnValue(true);
+    prismaMock.lead.findFirst.mockResolvedValue({
+      id: 'lead-1',
+      contactId: null,
+      customFields: {},
+    });
+    prismaMock.lead.update.mockResolvedValue({});
+    const { emailReplyWebhookRoutes } = await import('../emailReply.webhook.js');
+    const app = express();
+    app.use(emailReplyWebhookRoutes);
+
+    const payload = {
+      organizationId: 'org-1',
+      leadId: 'lead-1',
+      providerMessageId: 'msg-optout-1',
+      fromEmail: 'cliente@empresa.com.br',
+      toEmail: 'vendas@birthhub.com.br',
+      subject: 'descadastro',
+      body: 'descadastro',
+    };
+    const raw = JSON.stringify(payload);
+    const sig = createHmac('sha256', SECRET).update(Buffer.from(raw, 'utf8')).digest('hex');
+
+    const res = await request(app)
+      .post('/webhook')
+      .set('Content-Type', 'application/json')
+      .set('x-email-inbound-signature', sig)
+      .set('x-email-timestamp', String(Math.floor(Date.now() / 1000)))
+      .send(raw);
+
+    expect(res.status).toBe(200);
+    expect(purgeMock).toHaveBeenCalledWith({
+      organizationId: 'org-1',
+      scope: 'global',
+      subject: { leadId: 'lead-1', email: 'cliente@empresa.com.br' },
+    });
   });
 });

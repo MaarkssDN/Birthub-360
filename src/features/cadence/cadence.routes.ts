@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
+import { purgePendingJobsForOptOutScope } from '../../lib/queue/optOutPurge.js';
 import { prismaOptOutRepository } from '../../shared/infra/PrismaOptOutRepository.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
 import { AppError } from '../../shared/middlewares/errorHandler.js';
@@ -161,6 +162,13 @@ router.post(
           reason: reason ?? null,
           evidence: evidence ?? null,
           requestedBy: userId,
+        });
+        // Purga jobs já enfileirados quando o escopo alcança o WhatsApp (global/whatsapp);
+        // com contactId a purga já acontece dentro de recordContactOptOut.
+        await purgePendingJobsForOptOutScope({
+          organizationId,
+          scope,
+          subject: { leadId: leadId ?? null, email: email ?? null, phoneE164: phone ?? null },
         });
       }
 

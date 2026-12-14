@@ -6,6 +6,7 @@ import { findOpenLeadByEmail } from '../../../lib/integrations/email/leadByEmail
 import type { SenderAuthResults } from '../../../lib/integrations/email/rawEmailParser.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { purgePendingJobsForOptOutScope } from '../../../lib/queue/optOutPurge.js';
 import {
   handleEmailReply,
   type InboundEmailReply,
@@ -143,6 +144,15 @@ async function recordInboundEmail(
           { err, leadId: lead?.id, email: email.fromEmail },
           'Falha ao registrar opt-out vindo de e-mail.',
         );
+      });
+
+      // Escopo global também cancela envios de WhatsApp já enfileirados (Eli — purga por
+      // canal); antes só o STOP do WhatsApp purgava. Roda mesmo se o registro acima falhou:
+      // cancelar o que já está na fila é a direção segura e o gate de envio segue como trava.
+      await purgePendingJobsForOptOutScope({
+        organizationId,
+        scope: 'global',
+        subject: { leadId: lead?.id ?? null, email: email.fromEmail },
       });
 
       if (lead) {
