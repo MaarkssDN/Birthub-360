@@ -24,15 +24,21 @@ export class WebRTCChannelService {
   ): Promise<BridgeHandshakeResponse> {
     logger.info({ sessionId, targetNumber }, 'Connecting WebRTC channel (LiveKit)...');
 
-    const callId = sipOptions?.callId || `sip-call-${sessionId}`;
-    const organizationId = sipOptions?.organizationId || 'default-org';
+    // Fail-closed: sem tenant/chamada/ramal/PBX reais não há handshake.
+    // Nenhum default fabricado (tenant padrão silencioso é proibido).
+    const { callId, organizationId, extension, pbxUrl } = sipOptions ?? {};
+    if (!callId || !organizationId || !extension || !pbxUrl) {
+      throw new Error(
+        'Canal WebRTC recusado: callId, organizationId, extension e pbxUrl reais são obrigatórios.',
+      );
+    }
 
     const handshakeRes = await sipWebRtcBridgeService.handshake({
       sessionId,
       sipInfo: {
         callId,
-        extension: sipOptions?.extension || '100',
-        pbxUrl: sipOptions?.pbxUrl || 'https://pbx.internal.birthub.local',
+        extension,
+        pbxUrl,
         destinationNumber: targetNumber,
         organizationId,
         leadId: sipOptions?.leadId,

@@ -8433,6 +8433,95 @@ paths:
           }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /voice/livekit/token:
+    post:
+      tags: [Voice]
+      summary: >-
+        Emite token de sala LiveKit para o navegador (WebRTC navegador-agente, sem
+        SIP/PSTN e sem gravação). Tenant e usuário vêm da sessão; fail-closed com
+        kill switch (LIVEKIT_WEBRTC_ENABLED) e configuração obrigatória — sem
+        configuração, responde 503 em vez de fabricar token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId]
+              properties:
+                sessionId: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          {
+            description: OK,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
+          }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { description: Limite de emissão de tokens por organização atingido }
+        '503': { description: LiveKit desligado (kill switch) ou não configurado }
+  /voice/livekit/agent-token:
+    post:
+      tags: [Voice]
+      summary: >-
+        Emite token do participante agente (worker de voz) para a mesma sala
+        tenant/sessão do navegador. Somente ADMIN/GESTOR, mesmas travas
+        fail-closed do token do navegador e sem grant de gravação.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId]
+              properties:
+                sessionId: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          {
+            description: OK,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
+          }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { description: Limite de emissão de tokens por organização atingido }
+        '503': { description: LiveKit desligado (kill switch) ou não configurado }
+  /voice/livekit/webhook:
+    post:
+      tags: [Voice]
+      summary: >-
+        Webhook de eventos do servidor LiveKit (sala/participante). Sem
+        sessão: autentica pela assinatura HS256 e pelo hash do corpo bruto,
+        fail-closed. Nenhum áudio é persistido.
+      responses:
+        '200':
+          {
+            description: OK,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
+          }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { description: LiveKit desligado (kill switch) ou não configurado }
+  /voice/livekit/status:
+    get:
+      tags: [Voice]
+      summary: >-
+        Status de configuração do LiveKit para homologação (somente
+        ADMIN/GESTOR). Retorna apenas booleanos: nunca chave, segredo ou URL.
+      responses:
+        '200':
+          {
+            description: OK,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
+          }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /integrations/birth-voice/connect:
     post:
       tags: [Birth Voice]
