@@ -102,9 +102,7 @@ export function validateVoiceOnda2Config(
     errors.push(`vadProvider: esperado "silero", recebido "${config.vadProvider}"`);
   }
   if (config.sttProvider !== 'faster-whisper-local') {
-    errors.push(
-      `sttProvider: esperado "faster-whisper-local", recebido "${config.sttProvider}"`,
-    );
+    errors.push(`sttProvider: esperado "faster-whisper-local", recebido "${config.sttProvider}"`);
   }
 
   const transport = config.transport.toLowerCase();
@@ -114,9 +112,7 @@ export function validateVoiceOnda2Config(
       `transport: "${config.transport}" contém "${forbidden}" — SIP/PSTN/telefonia proibidos na Onda 2`,
     );
   } else if (transport !== 'browser-webrtc-livekit') {
-    errors.push(
-      `transport: esperado "browser-webrtc-livekit", recebido "${config.transport}"`,
-    );
+    errors.push(`transport: esperado "browser-webrtc-livekit", recebido "${config.transport}"`);
   }
 
   validateLoopbackUrl('livekitUrl', config.livekitUrl, ['ws:', 'wss:'], errors);
@@ -134,8 +130,7 @@ export function validateVoiceOnda2Config(
       errors.push(`${field}: deve ser positivo`);
     }
   }
-  const totalTimeoutMs =
-    config.vadTimeoutMs + config.sttTimeoutMs + config.livekitTimeoutMs;
+  const totalTimeoutMs = config.vadTimeoutMs + config.sttTimeoutMs + config.livekitTimeoutMs;
   if (totalTimeoutMs > 5_000) {
     errors.push(`timeouts: soma ${totalTimeoutMs}ms acima do teto do piloto (5000ms)`);
   }
@@ -153,8 +148,7 @@ export function validateVoiceOnda2Config(
 export function validateVoiceOnda2Pipeline(stages: readonly string[]): string[] {
   const expected: readonly string[] = VOICE_ONDA2_PIPELINE;
   const same =
-    stages.length === expected.length &&
-    stages.every((stage, index) => stage === expected[index]);
+    stages.length === expected.length && stages.every((stage, index) => stage === expected[index]);
   return same
     ? []
     : [`pipeline: esperado ${expected.join(' -> ')}, recebido ${stages.join(' -> ')}`];
