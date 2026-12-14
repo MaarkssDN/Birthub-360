@@ -108,9 +108,9 @@ describe('expurgo 30/90', () => {
     const now = new Date('2026-12-13T00:00:00.000Z');
     const client = {
       listAllMessages: vi.fn(async () => [
-          { id: 'old-ok', timestamp: '2026-10-01T00:00:00.000Z' },
-          { id: 'old-fail', timestamp: '2026-10-01T00:00:00.000Z' },
-          { id: 'recent-ok', timestamp: '2026-12-10T00:00:00.000Z' },
+        { id: 'old-ok', timestamp: '2026-10-01T00:00:00.000Z' },
+        { id: 'old-fail', timestamp: '2026-10-01T00:00:00.000Z' },
+        { id: 'recent-ok', timestamp: '2026-12-10T00:00:00.000Z' },
       ]),
       listAttempts: vi.fn(async (_org: string, id: string) => ({
         data: [{ id: 'a1', status: id === 'old-fail' ? 2 : 0 }],

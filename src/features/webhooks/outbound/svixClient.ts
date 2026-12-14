@@ -179,10 +179,7 @@ export class SvixClient {
   }
 
   /** Rotaciona o segredo de assinatura do endpoint (o antigo segue válido na janela do Svix). */
-  async rotateEndpointSecret(
-    organizationId: string,
-    endpointId: string,
-  ): Promise<unknown> {
+  async rotateEndpointSecret(organizationId: string, endpointId: string): Promise<unknown> {
     const uid = applicationUid(organizationId);
     return this.request(
       'POST',
@@ -196,17 +193,12 @@ export class SvixClient {
     iterator?: string,
   ): Promise<{ data: SvixMessageSummary[]; iterator?: string | null; done?: boolean }> {
     const uid = applicationUid(organizationId);
-    const query = iterator
-      ? `?limit=250&iterator=${encodeURIComponent(iterator)}`
-      : '?limit=250';
+    const query = iterator ? `?limit=250&iterator=${encodeURIComponent(iterator)}` : '?limit=250';
     return this.request('GET', `/api/v1/app/${encodeURIComponent(uid)}/msg${query}`);
   }
 
   /** Percorre todas as páginas de mensagens (teto de segurança de páginas). */
-  async listAllMessages(
-    organizationId: string,
-    maxPages = 40,
-  ): Promise<SvixMessageSummary[]> {
+  async listAllMessages(organizationId: string, maxPages = 40): Promise<SvixMessageSummary[]> {
     const all: SvixMessageSummary[] = [];
     let iterator: string | undefined;
     for (let page = 0; page < maxPages; page += 1) {

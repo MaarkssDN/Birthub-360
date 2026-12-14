@@ -7,13 +7,13 @@
  * Agente 29 Lia.
  */
 import type { Router } from 'express';
-import type { DomainEventEnvelope, DomainEventType } from '../../../shared/contracts/domainEventMesh.contract.js';
+import type {
+  DomainEventEnvelope,
+  DomainEventType,
+} from '../../../shared/contracts/domainEventMesh.contract.js';
 import { createSvixPortalRouter } from './portal.routes.js';
 import { svixClientFromEnv, type SvixClient } from './svixClient.js';
-import {
-  registerSvixOutboundConsumer,
-  type SvixOutboundMode,
-} from './svixConsumer.js';
+import { registerSvixOutboundConsumer, type SvixOutboundMode } from './svixConsumer.js';
 
 export interface FlagChecker {
   isEnabled: (key: string, organizationId: string) => Promise<boolean>;

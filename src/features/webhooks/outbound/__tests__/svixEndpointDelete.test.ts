@@ -10,9 +10,7 @@ describe('exclusão de endpoint', () => {
       fetchFn: fetchFn as unknown as typeof fetch,
     });
     await client.deleteEndpoint('org-a', 'ep-1');
-    expect(String(fetchFn.mock.calls[0][0])).toContain(
-      '/api/v1/app/bh360-org-org-a/endpoint/ep-1',
-    );
+    expect(String(fetchFn.mock.calls[0][0])).toContain('/api/v1/app/bh360-org-org-a/endpoint/ep-1');
     expect(fetchFn.mock.calls[0][1].method).toBe('DELETE');
   });
 });

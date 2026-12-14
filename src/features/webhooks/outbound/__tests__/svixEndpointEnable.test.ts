@@ -10,9 +10,7 @@ describe('reativação de endpoint', () => {
       fetchFn: fetchFn as unknown as typeof fetch,
     });
     await client.enableEndpoint('org-a', 'ep-1');
-    expect(String(fetchFn.mock.calls[0][0])).toContain(
-      '/api/v1/app/bh360-org-org-a/endpoint/ep-1',
-    );
+    expect(String(fetchFn.mock.calls[0][0])).toContain('/api/v1/app/bh360-org-org-a/endpoint/ep-1');
     expect(fetchFn.mock.calls[0][1].method).toBe('PATCH');
     expect(JSON.parse(String(fetchFn.mock.calls[0][1].body))).toEqual({
       disabled: false,

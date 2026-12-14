@@ -1,4 +1,5 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createOperationalWebhookRouter } from '../operationalWebhook.js';
@@ -12,14 +13,22 @@ const handler = vi.fn();
 
 beforeAll(async () => {
   const app = express();
-  app.use('/op', express.text({ type: '*/*' }), createOperationalWebhookRouter({
-    secret: SECRET,
-    handler,
-  }));
-  app.use('/off', express.text({ type: '*/*' }), createOperationalWebhookRouter({
-    secret: undefined,
-    handler,
-  }));
+  app.use(
+    '/op',
+    express.text({ type: '*/*' }),
+    createOperationalWebhookRouter({
+      secret: SECRET,
+      handler,
+    }),
+  );
+  app.use(
+    '/off',
+    express.text({ type: '*/*' }),
+    createOperationalWebhookRouter({
+      secret: undefined,
+      handler,
+    }),
+  );
   server = app.listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const address = server.address();
@@ -54,9 +63,7 @@ describe('operational webhook do Svix', () => {
     expect(replay.status).toBe(200);
     expect(await replay.json()).toMatchObject({ duplicate: true });
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'endpoint.disabled' }),
-    );
+    expect(handler).toHaveBeenCalledWith(expect.objectContaining({ type: 'endpoint.disabled' }));
   });
 
   it('rejeita assinatura inválida com 401', async () => {
@@ -76,5 +83,42 @@ describe('operational webhook do Svix', () => {
   it('sem segredo configurado responde 503 (fail-closed)', async () => {
     const res = await signedPost('/off', JSON.stringify({ type: 'endpoint.disabled' }), 'msg_op_3');
     expect(res.status).toBe(503);
+  });
+
+  it('aplica rate limiting por IP (CodeQL missing-rate-limiting)', async () => {
+    const app = express();
+    app.use(
+      '/limited',
+      express.text({ type: '*/*' }),
+      createOperationalWebhookRouter({
+        secret: SECRET,
+        handler,
+        limiter: rateLimit({ windowMs: 60_000, max: 1, legacyHeaders: false }),
+      }),
+    );
+    const limited = app.listen(0, '127.0.0.1');
+    await new Promise<void>((resolve) => limited.once('listening', resolve));
+    try {
+      const address = limited.address();
+      const url = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/limited`;
+      const body = JSON.stringify({ type: 'endpoint.disabled', data: {} });
+      const post = (id: string) => {
+        const ts = Math.floor(Date.now() / 1000);
+        return fetch(url, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'webhook-id': id,
+            'webhook-timestamp': String(ts),
+            'webhook-signature': signPayload(SECRET, id, ts, body),
+          },
+          body,
+        });
+      };
+      expect((await post('msg_op_rl_1')).status).toBe(200);
+      expect((await post('msg_op_rl_2')).status).toBe(429);
+    } finally {
+      limited.close();
+    }
   });
 });

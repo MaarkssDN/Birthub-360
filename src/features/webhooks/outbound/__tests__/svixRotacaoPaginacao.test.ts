@@ -24,9 +24,7 @@ describe('rotação de segredo e paginação de mensagens', () => {
       { data: [{ id: 'm1' }], iterator: 'cur-2', done: false },
       { data: [{ id: 'm2' }], iterator: null, done: true },
     ];
-    const fetchFn = vi.fn(
-      async () => new Response(JSON.stringify(pages.shift()), { status: 200 }),
-    );
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify(pages.shift()), { status: 200 }));
     const all = await clientWith(fetchFn).listAllMessages('org-a');
     expect(all.map((m) => m.id)).toEqual(['m1', 'm2']);
     expect(String(fetchFn.mock.calls[1][0])).toContain('iterator=cur-2');
@@ -35,10 +33,9 @@ describe('rotação de segredo e paginação de mensagens', () => {
   it('listAllMessages respeita o teto de páginas', async () => {
     const fetchFn = vi.fn(
       async () =>
-        new Response(
-          JSON.stringify({ data: [{ id: 'm' }], iterator: 'next', done: false }),
-          { status: 200 },
-        ),
+        new Response(JSON.stringify({ data: [{ id: 'm' }], iterator: 'next', done: false }), {
+          status: 200,
+        }),
     );
     const all = await clientWith(fetchFn).listAllMessages('org-a', 3);
     expect(all).toHaveLength(3);

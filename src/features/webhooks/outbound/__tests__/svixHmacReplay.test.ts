@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SvixClient } from '../svixClient.js';
-import {
-  ReplayGuard,
-  signPayload,
-  verifyWebhook,
-  WebhookVerificationError,
-} from '../verify.js';
+import { ReplayGuard, signPayload, verifyWebhook, WebhookVerificationError } from '../verify.js';
 
 // Segredo sintético de teste (nunca um segredo real).
 const SECRET = `whsec_${Buffer.from('segredo-sintetico-de-teste-32b!!').toString('base64')}`;
@@ -28,9 +23,9 @@ describe('prova HMAC sintética (Standard Webhooks)', () => {
   });
 
   it('rejeita payload adulterado', () => {
-    expect(() =>
-      verifyWebhook(SECRET, headersFor(), `${PAYLOAD} `, { nowSeconds: NOW }),
-    ).toThrow(WebhookVerificationError);
+    expect(() => verifyWebhook(SECRET, headersFor(), `${PAYLOAD} `, { nowSeconds: NOW })).toThrow(
+      WebhookVerificationError,
+    );
   });
 
   it('rejeita segredo errado e timestamp fora da janela (replay antigo)', () => {
@@ -38,9 +33,9 @@ describe('prova HMAC sintética (Standard Webhooks)', () => {
     expect(() =>
       verifyWebhook(SECRET, headersFor(PAYLOAD, NOW, wrong), PAYLOAD, { nowSeconds: NOW }),
     ).toThrow(WebhookVerificationError);
-    expect(() =>
-      verifyWebhook(SECRET, headersFor(), PAYLOAD, { nowSeconds: NOW + 301 }),
-    ).toThrow(/janela/);
+    expect(() => verifyWebhook(SECRET, headersFor(), PAYLOAD, { nowSeconds: NOW + 301 })).toThrow(
+      /janela/,
+    );
   });
 
   it('aceita rotação: header com assinatura antiga e nova', () => {

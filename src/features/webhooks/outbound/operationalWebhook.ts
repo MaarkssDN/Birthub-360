@@ -5,7 +5,8 @@
  * bootstrap é do Agente 22. Sem segredo configurado, a rota responde 503
  * (fail-closed), nunca aceita sem verificar. Agente 29 Lia.
  */
-import { type Request, type Response, Router } from 'express';
+import { type Request, type RequestHandler, type Response, Router } from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { ReplayGuard, verifyWebhook, WebhookVerificationError } from './verify.js';
 
 export interface OperationalEvent {
@@ -29,17 +30,32 @@ export function createOperationalWebhookRouter(deps: {
   secret: string | undefined;
   handler: OperationalHandler;
   guard?: ReplayGuard;
+  /** Limitador injetável (testes); padrão: 300 req/15min por IP. */
+  limiter?: RequestHandler;
 }): Router {
   const router = Router();
   const guard = deps.guard ?? new ReplayGuard();
+  // CodeQL js/missing-rate-limiting: rota que autentica por assinatura também
+  // precisa de teto por IP — sem ele, flood de assinaturas inválidas consome
+  // CPU de HMAC sem limite. 300/15min é folgado para eventos operacionais
+  // legítimos (baixo volume, com retry do Svix) e contém abuso.
+  const limiter =
+    deps.limiter ??
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 300,
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: (req) => ipKeyGenerator(req.ip || 'unknown'),
+      message: { error: 'rate_limited' },
+    });
 
-  router.post('/', async (req: Request, res: Response) => {
+  router.post('/', limiter, async (req: Request, res: Response) => {
     if (!deps.secret) {
       res.status(503).json({ error: 'operational_webhook_disabled' });
       return;
     }
-    const rawBody =
-      typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
+    const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
     try {
       verifyWebhook(
         deps.secret,

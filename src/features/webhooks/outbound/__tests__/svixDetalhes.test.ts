@@ -11,12 +11,8 @@ describe('detalhes de endpoint e mensagem', () => {
     });
     await client.getEndpoint('org-a', 'ep-1');
     await client.getMessage('org-a', 'msg-1');
-    expect(String(fetchFn.mock.calls[0][0])).toContain(
-      '/api/v1/app/bh360-org-org-a/endpoint/ep-1',
-    );
-    expect(String(fetchFn.mock.calls[1][0])).toContain(
-      '/api/v1/app/bh360-org-org-a/msg/msg-1',
-    );
+    expect(String(fetchFn.mock.calls[0][0])).toContain('/api/v1/app/bh360-org-org-a/endpoint/ep-1');
+    expect(String(fetchFn.mock.calls[1][0])).toContain('/api/v1/app/bh360-org-org-a/msg/msg-1');
     expect(fetchFn.mock.calls[0][1].method).toBe('GET');
   });
 });

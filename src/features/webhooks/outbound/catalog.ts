@@ -50,9 +50,7 @@ export function findCatalogEntry(
 }
 
 /** Monta a mensagem externa ou devolve null se o tipo não está no catálogo. */
-export function toExternalMessage(
-  event: DomainEventEnvelope,
-): ExternalWebhookMessage | null {
+export function toExternalMessage(event: DomainEventEnvelope): ExternalWebhookMessage | null {
   const entry = findCatalogEntry(event.eventType);
   if (!entry) return null;
   const source =

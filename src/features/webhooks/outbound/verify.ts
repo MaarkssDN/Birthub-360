@@ -31,9 +31,7 @@ export function signPayload(
   payload: string,
 ): string {
   const signed = `${messageId}.${timestampSeconds}.${payload}`;
-  const signature = createHmac('sha256', secretBytes(secret))
-    .update(signed)
-    .digest('base64');
+  const signature = createHmac('sha256', secretBytes(secret)).update(signed).digest('base64');
   return `v1,${signature}`;
 }
 

@@ -13,9 +13,7 @@ describe('atualização de endpoint e tentativas', () => {
       url: 'https://cliente.example.com/hook',
       filterTypes: ['deal.won'],
     });
-    expect(String(fetchFn.mock.calls[0][0])).toContain(
-      '/api/v1/app/bh360-org-org-a/endpoint/ep-1',
-    );
+    expect(String(fetchFn.mock.calls[0][0])).toContain('/api/v1/app/bh360-org-org-a/endpoint/ep-1');
     expect(fetchFn.mock.calls[0][1].method).toBe('PATCH');
     expect(JSON.parse(String(fetchFn.mock.calls[0][1].body))).toEqual({
       url: 'https://cliente.example.com/hook',

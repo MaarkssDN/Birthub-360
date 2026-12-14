@@ -49,8 +49,7 @@ describe('preparação de ativação Svix', () => {
 
   it('modeResolver: on vence shadow, shadow vence off', async () => {
     const flags = (on: boolean, shadow: boolean) => ({
-      isEnabled: async (key: string) =>
-        key === 'webhooks_svix_outbound' ? on : shadow,
+      isEnabled: async (key: string) => (key === 'webhooks_svix_outbound' ? on : shadow),
     });
     await expect(modeResolver(flags(true, true))('org-a')).resolves.toBe('on');
     await expect(modeResolver(flags(false, true))('org-a')).resolves.toBe('shadow');
