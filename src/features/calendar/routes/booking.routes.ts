@@ -189,8 +189,9 @@ privateBookingRouter.delete(
 export const publicBookingRouter = Router();
 
 /**
- * CORRIGIDO (Onda 2, Agente 04, achado real): `PublicBookingLink` não tem RLS (não está em
- * nenhuma migration `ENABLE ROW LEVEL SECURITY`), mas `User`/`Organization` têm FORCE ROW LEVEL
+ * CORRIGIDO (Onda 2, Agente 04, achado real): na época `PublicBookingLink` ainda não tinha RLS
+ * (passou a ter na migration `20260908090000_public_booking_link_create_and_rls` — ver
+ * `findPublicBookingLinkBySlug` abaixo), mas `User`/`Organization` já tinham FORCE ROW LEVEL
  * SECURITY (`prisma/migrations/20260722020322_enable_rls`) e a policy exige `app.current_tenant_id`
  * OU `app.bypass_rls` setados. As duas rotas públicas abaixo faziam `include: { user: ...,
  * organization: ... }` numa query SEM NENHUM `requestContext.run` — sem tenant conhecido (é
@@ -199,14 +200,21 @@ export const publicBookingRouter = Router();
  * lança (`Cannot read properties of null`), capturado só pelo `catch(err){next(err)}` genérico —
  * ou seja, TODO agendamento público (GET e POST) devolvia erro 500 em produção, sempre, sem
  * nenhum log específico apontando a causa. Mesma classe de bug já documentada e corrigida em
- * `followUp.worker.ts`/`syncRules.ts` para descoberta cross-tenant via credencial opaca (slug não
- * adivinhável, mesmo modelo de confiança do `BitrixConnection`/`CrmCommercialDocument` — ver
- * `BYPASS_RLS_ALLOWED_MODELS` em `src/lib/prisma.ts`, que já inclui `User`/`Organization` para
- * exatamente este bootstrap). Corrigido carregando `user`/`organization` como consultas próprias
+ * `followUp.worker.ts`/`syncRules.ts` para descoberta cross-tenant pré-tenant. ATENÇÃO (correção
+ * categoria E, 13 Nilo, 2026-12-14): o slug NÃO é credencial opaca nem não-adivinhável — é
+ * escolhido pelo usuário (`bookingLinkSchema`: 3–50 chars `[a-z0-9-]`), ou seja, é um endereço
+ * público enumerável por desenho, diferente do `publicToken` uuid de `CrmCommercialDocument`.
+ * O bypass aqui não se apoia em segredo do slug: apoia-se em `User`/`Organization` estarem em
+ * `BYPASS_RLS_ALLOWED_MODELS` (`src/lib/prisma-interceptors.ts`) para este bootstrap, em os ids
+ * virem do link já resolvido (nunca do payload público) e no `select` estreito
+ * (name/email/image/role + name), do qual a resposta pública expõe só name/role/organization.
+ * Risco residual de enumeração de slug registrado no plano Semgrep PR-C (categoria E).
+ * Corrigido carregando `user`/`organization` como consultas próprias
  * sob bypass (nunca via `include` na mesma chamada de `PublicBookingLink`, cujo model não está no
  * allowlist e não propagaria o bypass para o JOIN em produção).
  */
 async function loadBookingHost(userId: string, organizationId: string) {
+  // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- categoria E | models User+Organization (BYPASS_RLS_ALLOWED_MODELS) | rota publica pre-tenant: ids vindos do link resolvido, select estreito, resposta expoe so name/role/organization | dono 13 Nilo + 99 Vito | revisao 2027-01-13
   return requestContext.run({ bypassRls: true }, async () => {
     const [user, organization] = await Promise.all([
       prisma.user.findUnique({
@@ -221,13 +229,18 @@ async function loadBookingHost(userId: string, organizationId: string) {
 
 /**
  * Achado real (auditoria de release-readiness, database-integrity): `PublicBookingLink` passou a
- * ter RLS real (ver `BYPASS_RLS_ALLOWED_MODELS` em `src/lib/prisma.ts` e a migration
+ * ter RLS real (ver `BYPASS_RLS_ALLOWED_MODELS` em `src/lib/prisma-interceptors.ts` e a migration
  * `20260908090000_public_booking_link_create_and_rls`). Mesmo padrão de `loadBookingHost` acima —
- * o lookup pelo slug opaco roda ANTES de qualquer tenant conhecido (é exatamente esse o ponto de
+ * o lookup pelo slug roda ANTES de qualquer tenant conhecido (é exatamente esse o ponto de
  * uma rota pública), então precisa do mesmo bypass; o restante do fluxo de cada rota já escopa por
- * `link.organizationId` normalmente.
+ * `link.organizationId` normalmente. O slug é endereço público escolhido pelo usuário
+ * (`bookingLinkSchema`), NÃO credencial opaca: quem conhece/adivinha o slug vê a página pública
+ * de agendamento (host/organização/horários) e pode agendar — exposição intencional do produto,
+ * com risco residual de enumeração/spam registrado no plano Semgrep PR-C (categoria E); nenhuma
+ * escrita roda sob este bypass.
  */
 async function findPublicBookingLinkBySlug(slug: string) {
+  // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- categoria E | model PublicBookingLink (BYPASS_RLS_ALLOWED_MODELS) | rota publica pre-tenant: lookup unico por slug publico (endereco enumeravel, nao credencial), sem escrita sob bypass, restante escopado por link.organizationId | dono 13 Nilo + 99 Vito | revisao 2027-01-13
   return requestContext.run({ bypassRls: true }, () =>
     prisma.publicBookingLink.findUnique({ where: { slug } }),
   );
