@@ -96,6 +96,63 @@ export function toAllowHeader(methods: Iterable<string>): string {
 }
 
 /**
+ * Envelope RFC 7807 idêntico ao de `errorHandler.sendError` (mesmo `type`, `code`, `instance`
+ * sem query e `requestId` do observability/header — nunca um segundo mecanismo de id), mantendo
+ * `success`/`error` por compatibilidade. Respondido aqui, e não via `next(AppError)`, porque o
+ * `errorHandler` loga todo erro em nível `error`: 404/405 de rota são erro do pedido, não do
+ * servidor, e devem logar em `info` (requisito do dono de `src/bootstrap/**`).
+ */
+export function sendProblem(
+  req: Request,
+  res: Response,
+  status: 400 | 401 | 403 | 404 | 405 | 409 | 422 | 429 | 500 | 502 | 503,
+  error: string,
+): void {
+  const codes = {
+    400: 'VALIDATION_ERROR',
+    401: 'UNAUTHORIZED',
+    403: 'FORBIDDEN',
+    404: 'NOT_FOUND',
+    405: 'METHOD_NOT_ALLOWED',
+    409: 'CONFLICT',
+    422: 'UNPROCESSABLE_ENTITY',
+    429: 'RATE_LIMITED',
+    500: 'INTERNAL_ERROR',
+    502: 'BAD_GATEWAY',
+    503: 'SERVICE_UNAVAILABLE',
+  } as const;
+  const code = codes[status];
+  const observability = (req as { observability?: { requestId?: unknown } }).observability;
+  const headerId = res.getHeader('x-request-id');
+  const requestId =
+    typeof observability?.requestId === 'string' && observability.requestId
+      ? observability.requestId
+      : typeof headerId === 'string' && headerId
+        ? headerId
+        : undefined;
+  const instance = fullPath(req) || '/';
+  if (status < 500) {
+    logger.info({ status, method: req.method, instance, requestId }, 'API_ROUTE_NOT_MATCHED');
+  }
+  const accept = req.header?.('accept') ?? req.headers?.accept;
+  if (accept?.includes('application/problem+json')) {
+    res.setHeader('Content-Type', 'application/problem+json; charset=utf-8');
+  }
+  res.status(status).json({
+    success: false,
+    error,
+    code,
+    retryable: status >= 500 || status === 429,
+    requestId,
+    type: `https://api.birthhub360.com/errors/${code.toLowerCase().replace(/_/g, '-')}`,
+    title: error,
+    status,
+    detail: error,
+    instance,
+  });
+}
+
+/**
  * Se o caminho existe para outros métodos mas não para `req.method`, responde 405 + `Allow`
  * (RFC 9110 §15.5.6) e devolve true. Caminho inexistente ou método permitido → false (o chamador
  * segue o fluxo normal, inclusive o 404). OPTIONS nunca é bloqueado (preflight CORS).
@@ -110,7 +167,7 @@ export function respondIfMethodNotAllowed(
   if (effective.has('GET')) effective.add('HEAD');
   if (effective.has(req.method)) return false;
   res.setHeader('Allow', toAllowHeader(effective));
-  res.status(405).json({ success: false, error: 'Método não permitido.' });
+  sendProblem(req, res, 405, 'Método não permitido.');
   return true;
 }
 
@@ -123,9 +180,15 @@ export function fullPath(req: Request): string {
 
 /** Fallback de `/api`: 405 quando o caminho existe para outro método; senão 404. */
 export function apiNotFoundOrMethodNotAllowed(app: Application) {
-  return (req: Request, res: Response, _next: NextFunction): void => {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    // OPTIONS/preflight nunca é capturado aqui: o CORS responde antes na cadeia real;
+    // se chegar até o fallback, segue o fluxo normal em vez de virar 404 do guard.
+    if (req.method === 'OPTIONS') {
+      next();
+      return;
+    }
     if (respondIfMethodNotAllowed(req, res, expressAllowedMethods(app, fullPath(req)))) return;
-    res.status(404).json({ success: false, error: 'Not found' });
+    sendProblem(req, res, 404, 'Not found');
   };
 }
 
