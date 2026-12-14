@@ -3923,13 +3923,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
-        '500':
-          description: Falha ao obter a telemetria
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-
   /intelligence/studio/stream:
     post:
       tags: [Intelligence]
@@ -5531,13 +5524,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. `getFullSwarmModelBenchmark` consulta `AILog` filtrando por `modelName` e selecionando `success`, `costUsd`, `promptTokens` e `completionTokens`, campos que não existem no modelo (ele tem `tokens`, `cost`, `latencyMs` e `model`), o que lança PrismaClientValidationError antes de qualquer retorno.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '501':
           description: Planejado — não implementado; hoje responde 500.
           content:
@@ -5583,13 +5569,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. Depois da validação do corpo (que responde 400), `predictMissionSuccess` chama primeiro `getHistoricalMissionData`, que seleciona `success` e `costUsd` em `AILog`, campos inexistentes no modelo (ele tem `cost` e `tokens`), o que lança PrismaClientValidationError.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -5609,13 +5588,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. `checkAgentHealthAndCreateAlerts` chama `calculateAgentHealthMetrics` para o primeiro papel (SDR), que seleciona `success` e `costUsd` em `AILog`, campos inexistentes no modelo (ele tem `cost` e `tokens`); a PrismaClientValidationError ocorre antes de qualquer alerta ser criado.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '501':
           description: Planejado — não implementado; hoje responde 500.
           content:
@@ -5644,13 +5616,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. `listPromptExperiments` chama `prisma.promptExperiment.findMany`, mas não existe model `PromptExperiment` em `prisma/schema.prisma`; o client não tem esse delegate e a chamada lança TypeError (Cannot read properties of undefined (reading 'findMany')).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '501':
           description: Planejado — não implementado; hoje responde 500.
           content:
@@ -5680,13 +5645,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. Depois da consulta (válida) a `AgentMemory`, `getSwarmRealtimeStatus` seleciona `costUsd` e `success` em `AILog`, campos inexistentes no modelo (ele tem `cost` e `tokens`), o que lança PrismaClientValidationError. Mesmo corrigido isso, a consulta seguinte filtra `AgentMemory` por `status: 'Running'`, valor fora do enum `AgentMemoryStatus` (só `Completed` e `Failed`), e também falharia.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -5723,13 +5681,6 @@ paths:
                     properties:
                       logs: { type: array, items: { type: object } }
                       total: { type: integer }
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. `getSwarmAuditLogs` chama `prisma.swarmAuditLog.findMany`/`count`, mas não existe model `SwarmAuditLog` em `prisma/schema.prisma`; o client não tem esse delegate e a chamada lança TypeError (Cannot read properties of undefined (reading 'findMany')).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '501':
           description: Planejado — não implementado; hoje responde 500.
           content:
@@ -5977,8 +5928,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: Contexto de organização (tenant) não inicializado na requisição
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: 'Sem permissão, ou organização sem consentimento/base legal LGPD para enviar dado pessoal a provedor de IA externo' }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -9326,9 +9275,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
   /roleplay/sessions/{id}/messages:
     parameters:
       - $ref: '#/components/parameters/IdParam'
@@ -9414,9 +9360,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
   # ───────────────────────────── Playbook (Matrizes) ─────────────────────────────
   # Fase 4 do roadmap de melhorias: Matriz de Qualificação/Objeções saíram do arquivo estático
   # brandMatrices.ts pro banco (QualificationMatrixItem/ObjectionMatrixItem), com CRUD real.
