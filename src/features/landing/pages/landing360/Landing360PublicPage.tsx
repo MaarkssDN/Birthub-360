@@ -65,14 +65,14 @@ export function Landing360PublicPage({
       {/* Hero Section — N1 Neon Editorial Cinematic */}
       <LandingHero
         abVariant={abVariant}
-        onPrimaryCtaClick={() => trackHeroCtaPrimaryClick(abVariant, 'Agendar demonstração')}
+        onPrimaryCtaClick={() => trackHeroCtaPrimaryClick(abVariant, 'Solicitar contato')}
         onGoToLogin={handleGoToLogin}
         onOpenRoiSimulator={handleOpenRoiSimulator}
         onOpenCommandSandbox={() => handleSwitchView('command')}
       />
 
       {/* 11 Módulos — Bento Cinematográfico Refinado (8 Pilares + 3 Complementares) */}
-      <section id="destaques" className="b360-pillars-stage">
+      <section id="destaques" className="b360-pillars-stage" aria-label="Destaques da plataforma">
         <div className="b360-stage-lights" aria-hidden="true" />
         <div className="b360-pillars-head">
           <div>
@@ -153,7 +153,7 @@ export function Landing360PublicPage({
                     </span>
                     <span className="b360-card-action">
                       <span>Inspecionar capacidades</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
                   </div>
                 </div>
@@ -164,7 +164,7 @@ export function Landing360PublicPage({
       </section>
 
       {/* Problema / Contexto */}
-      <section className="b360-section" id="problema">
+      <section className="b360-section" id="problema" aria-label="Problema que resolvemos">
         <div className="b360-sectionhead">
           <div className="b360-eyebrow">ELIMINAÇÃO DE SILOS</div>
           <h2>Sua equipe precisa de contexto para avançar.</h2>
@@ -188,7 +188,7 @@ export function Landing360PublicPage({
               <div className="b360-problem-row">
                 <span className="b360-label-flag red">Problema</span>
                 <p>
-                  CRM, telefonia, e-mails e WhatsApp desconectados forçam os vendedores a caçar
+                  CRM, e-mails e WhatsApp desconectados forçam os vendedores a caçar
                   informações e retrabalhar contatos.
                 </p>
               </div>
@@ -201,14 +201,14 @@ export function Landing360PublicPage({
               </div>
             </div>
             <div className="b360-problem-kpi">
-              <TrendingUp className="w-4 h-4 text-[#00D4FF]" />
+              <TrendingUp className="w-4 h-4 text-[#00D4FF]" aria-hidden="true" />
               <span>
                 <b>Benefício esperado:</b> menos retrabalho e preparação comercial contextualizada.
               </span>
             </div>
             <div className="b360-card-action">
               <span>Inspecionar impacto</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
           </article>
 
@@ -233,20 +233,20 @@ export function Landing360PublicPage({
               <div className="b360-problem-row">
                 <span className="b360-label-flag cyan">Solução Birth Hub</span>
                 <p>
-                  Telemetria operacional com alertas preditivos de gargalos e desvios de velocidade
+                  Telemetria operacional com alertas de gargalos e desvios de velocidade
                   de ciclo em D+0.
                 </p>
               </div>
             </div>
             <div className="b360-problem-kpi">
-              <TrendingUp className="w-4 h-4 text-[#FF2D9B]" />
+              <TrendingUp className="w-4 h-4 text-[#FF2D9B]" aria-hidden="true" />
               <span>
                 <b>Benefício esperado:</b> mais visibilidade de gargalos para priorizar ações.
               </span>
             </div>
             <div className="b360-card-action">
               <span>Inspecionar impacto</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
           </article>
 
@@ -264,34 +264,34 @@ export function Landing360PublicPage({
               <div className="b360-problem-row">
                 <span className="b360-label-flag red">Problema</span>
                 <p>
-                  Falta de rigor no cumprimento de SLAs faz negócios quentes esfriarem sem
+                  Falta de acompanhamento faz negócios quentes esfriarem sem
                   acompanhamento ou ação definida.
                 </p>
               </div>
               <div className="b360-problem-row">
                 <span className="b360-label-flag cyan">Solução Birth Hub</span>
                 <p>
-                  Orquestração automática de follow-ups com regras de SLA configuráveis e
-                  recomendação da Próxima Melhor Ação (NBA).
+                  Cadências de follow-up com fila priorizada e recomendação da Próxima Melhor
+                  Ação (NBA).
                 </p>
               </div>
             </div>
             <div className="b360-problem-kpi">
-              <TrendingUp className="w-4 h-4 text-[#FFC107]" />
+              <TrendingUp className="w-4 h-4 text-[#FFC107]" aria-hidden="true" />
               <span>
-                <b>Benefício esperado:</b> acompanhamento de próximos passos conforme regras e SLAs.
+                <b>Benefício esperado:</b> acompanhamento de próximos passos com fila priorizada.
               </span>
             </div>
             <div className="b360-card-action">
               <span>Inspecionar impacto</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
           </article>
         </div>
       </section>
 
       {/* Arquitetura da Plataforma */}
-      <section className="b360-section" id="plataforma">
+      <section className="b360-section" id="plataforma" aria-label="A plataforma">
         <div className="b360-sectionhead">
           <div className="b360-eyebrow">SISTEMA OPERACIONAL COMERCIAL</div>
           <h2>Um centro de comando para a sua receita.</h2>
@@ -301,13 +301,12 @@ export function Landing360PublicPage({
         <div className="b360-platform-grid">
           <article className="b360-platform-card">
             <div className="b360-platform-icon bg-[#00D4FF]/10 text-[#00D4FF] border border-[#00D4FF]/30">
-              <Database className="w-6 h-6" />
+              <Database className="w-6 h-6" aria-hidden="true" />
             </div>
-            <h3>Dados e conectividade Multi-CRM</h3>
+            <h3>Dados e conectores</h3>
             <p>
-              Conexões via APIs abertas e webhooks mantêm os conectores em produção (Bitrix24,
-              WhatsApp Official API, VoiceHub e Webhooks/REST) sincronizados sem duplicação;
-              HubSpot, Salesforce e Pipedrive seguem em homologação.
+              Integrações do catálogo (Bitrix24, WhatsApp Official API e Webhooks/REST) para
+              conectar dados por APIs e webhooks, com deduplicação no desenho do módulo.
             </p>
             <div className="b360-platform-badge">
               <span className="w-1.5 h-1.5 rounded-full bg-[#00D4FF] animate-pulse" />
@@ -315,18 +314,17 @@ export function Landing360PublicPage({
             </div>
             <div className="b360-card-action">
               <span>Inspecionar capacidades</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
           </article>
 
           <article className="b360-platform-card">
             <div className="b360-platform-icon bg-[#FF2D9B]/10 text-[#FF2D9B] border border-[#FF2D9B]/30">
-              <Sparkles className="w-6 h-6" />
+              <Sparkles className="w-6 h-6" aria-hidden="true" />
             </div>
             <h3>Diagnóstico e inteligência</h3>
             <p>
-              Analise a saúde das contas, identifique riscos de estagnação e receba recomendações
-              preditivas fundamentadas no histórico real de negociações para destravar o fechamento.
+              Acompanhe contas e negociações e receba recomendações no contexto registrado para destravar o fechamento.
             </p>
             <div className="b360-platform-badge">
               <span className="w-1.5 h-1.5 rounded-full bg-[#FF2D9B] animate-pulse" />
@@ -334,33 +332,33 @@ export function Landing360PublicPage({
             </div>
             <div className="b360-card-action">
               <span>Inspecionar capacidades</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
           </article>
 
           <article className="b360-platform-card">
             <div className="b360-platform-icon bg-[#FFC107]/10 text-[#FFC107] border border-[#FFC107]/30">
-              <Workflow className="w-6 h-6" />
+              <Workflow className="w-6 h-6" aria-hidden="true" />
             </div>
             <h3>Execução e orquestração</h3>
             <p>
-              Coordene a rotina de SDRs, Closers e liderança com cadências multicanal, regras
-              rígidas de SLA e supervisão autônoma para garantir passagens de bastão sem fricção.
+              Coordene a rotina de SDRs, Closers e liderança com cadências multicanal e
+              passagens de bastão registradas.
             </p>
             <div className="b360-platform-badge">
               <span className="w-1.5 h-1.5 rounded-full bg-[#FFC107] animate-pulse" />
-              <span>Passagem de Bastão com SLA</span>
+              <span>Passagem de bastão registrada</span>
             </div>
             <div className="b360-card-action">
               <span>Inspecionar capacidades</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
           </article>
         </div>
       </section>
 
       {/* Fluxo */}
-      <section className="b360-section" id="fluxo">
+      <section className="b360-section" id="fluxo" aria-label="Fluxo de trabalho">
         <div className="b360-sectionhead">
           <div className="b360-eyebrow">JORNADA COMPLETA</div>
           <h2>Da prospecção ao fechamento.</h2>
@@ -371,7 +369,7 @@ export function Landing360PublicPage({
           <div className="b360-flow-card">
             <div className="b360-flow-num-badge">01</div>
             <div className="b360-flow-icon">
-              <Building2 className="w-5 h-5 text-[#00D4FF]" />
+              <Building2 className="w-5 h-5 text-[#00D4FF]" aria-hidden="true" />
             </div>
             <h3>Entrada e captura</h3>
             <p>
@@ -383,17 +381,17 @@ export function Landing360PublicPage({
 
           <div className="b360-flow-connector" aria-hidden="true">
             <div className="b360-flow-line" />
-            <ArrowRight className="w-4 h-4 b360-flow-arrow" />
+            <ArrowRight className="w-4 h-4 b360-flow-arrow" aria-hidden="true" />
           </div>
 
           <div className="b360-flow-card">
             <div className="b360-flow-num-badge">02</div>
             <div className="b360-flow-icon">
-              <Target className="w-5 h-5 text-[#FF2D9B]" />
+              <Target className="w-5 h-5 text-[#FF2D9B]" aria-hidden="true" />
             </div>
             <h3>Enriquecimento B2B</h3>
             <p>
-              Dados de empresas, decisores e CNAE apoiam a validação imediata do ICP e priorização
+              Dados cadastrais da empresa apoiam a priorização
               inteligente de contas.
             </p>
             <div className="b360-flow-kpi">Match ICP & QSA</div>
@@ -401,31 +399,31 @@ export function Landing360PublicPage({
 
           <div className="b360-flow-connector" aria-hidden="true">
             <div className="b360-flow-line" />
-            <ArrowRight className="w-4 h-4 b360-flow-arrow" />
+            <ArrowRight className="w-4 h-4 b360-flow-arrow" aria-hidden="true" />
           </div>
 
           <div className="b360-flow-card">
             <div className="b360-flow-num-badge">03</div>
             <div className="b360-flow-icon">
-              <GitBranch className="w-5 h-5 text-[#FFC107]" />
+              <GitBranch className="w-5 h-5 text-[#FFC107]" aria-hidden="true" />
             </div>
-            <h3>Cadência e SLA</h3>
+            <h3>Cadência e próxima ação</h3>
             <p>
-              Distribuição automática e contato ágil entre SDR e Closer seguindo regras operacionais
-              rígidas de SLA.
+              Distribuição e contato entre SDR e Closer com fila priorizada e próxima ação
+              definida.
             </p>
             <div className="b360-flow-kpi">Toques Multicanal</div>
           </div>
 
           <div className="b360-flow-connector" aria-hidden="true">
             <div className="b360-flow-line" />
-            <ArrowRight className="w-4 h-4 b360-flow-arrow" />
+            <ArrowRight className="w-4 h-4 b360-flow-arrow" aria-hidden="true" />
           </div>
 
           <div className="b360-flow-card">
             <div className="b360-flow-num-badge">04</div>
             <div className="b360-flow-icon">
-              <Bot className="w-5 h-5 text-[#8B7DFF]" />
+              <Bot className="w-5 h-5 text-[#8B7DFF]" aria-hidden="true" />
             </div>
             <h3>Apoio com IA</h3>
             <p>
@@ -437,13 +435,13 @@ export function Landing360PublicPage({
 
           <div className="b360-flow-connector" aria-hidden="true">
             <div className="b360-flow-line" />
-            <ArrowRight className="w-4 h-4 b360-flow-arrow" />
+            <ArrowRight className="w-4 h-4 b360-flow-arrow" aria-hidden="true" />
           </div>
 
           <div className="b360-flow-card">
             <div className="b360-flow-num-badge">05</div>
             <div className="b360-flow-icon">
-              <LineChart className="w-5 h-5 text-[#00D4FF]" />
+              <LineChart className="w-5 h-5 text-[#00D4FF]" aria-hidden="true" />
             </div>
             <h3>Fechamento e dados</h3>
             <p>
@@ -456,22 +454,21 @@ export function Landing360PublicPage({
       </section>
 
       {/* Seção IA */}
-      <section className="b360-section" id="ia">
+      <section className="b360-section" id="ia" aria-label="Copiloto comercial">
         <div className="b360-ai-grid">
           <div>
-            <div className="b360-eyebrow">COPILOTO COMERCIAL & SUPERVISOR</div>
+            <div className="b360-eyebrow">COPILOTO COMERCIAL</div>
             <h2 className="text-3xl font-extrabold landing-title-gradient mb-4">
               Inteligência que compreende seu pipeline.
             </h2>
             <p className="text-slate-400 text-base mb-6">
               O copiloto analisa o estágio de cada negociação, o histórico das interações e as
-              objeções recorrentes para apoiar sua equipe durante a negociação com supervisão
-              contínua.
+              objeções recorrentes para apoiar sua equipe durante a negociação.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-6">
               <div className="p-4 rounded-2xl border border-cyan-500/20 bg-slate-900 b360-dark-card dark:bg-[#0B1A2E]/80">
                 <div className="flex items-center gap-2 mb-1.5">
-                  <Sparkles className="w-4 h-4 text-[#00D4FF]" />
+                  <Sparkles className="w-4 h-4 text-[#00D4FF]" aria-hidden="true" />
                   <h3 className="text-sm font-bold text-[#00D4FF]">Diagnóstico de entraves</h3>
                 </div>
                 <p className="text-slate-300 dark:text-slate-400 text-xs leading-relaxed">
@@ -482,32 +479,32 @@ export function Landing360PublicPage({
 
               <div className="p-4 rounded-2xl border border-pink-500/20 bg-slate-900 b360-dark-card dark:bg-[#0B1A2E]/80">
                 <div className="flex items-center gap-2 mb-1.5">
-                  <Target className="w-4 h-4 text-[#FF2D9B]" />
+                  <Target className="w-4 h-4 text-[#FF2D9B]" aria-hidden="true" />
                   <h3 className="text-sm font-bold text-[#FF2D9B]">Próxima melhor ação (NBA)</h3>
                 </div>
                 <p className="text-slate-300 dark:text-slate-400 text-xs leading-relaxed">
-                  Receba recomendações táticas preditivas para avançar negociações e contornar
+                  Receba recomendações no contexto registrado para avançar negociações e contornar
                   objeções.
                 </p>
               </div>
 
               <div className="p-4 rounded-2xl border border-amber-500/20 bg-slate-900 b360-dark-card dark:bg-[#0B1A2E]/80">
                 <div className="flex items-center gap-2 mb-1.5">
-                  <Clock className="w-4 h-4 text-[#FFC107]" />
+                  <Clock className="w-4 h-4 text-[#FFC107]" aria-hidden="true" />
                   <h3 className="text-sm font-bold text-[#FFC107]">Contexto histórico</h3>
                 </div>
                 <p className="text-slate-300 dark:text-slate-400 text-xs leading-relaxed">
-                  Leitura instantânea de chamadas gravadas, e-mails trocados e propostas enviadas.
+                  Histórico de interações, e-mails trocados e propostas enviadas no contexto da conta.
                 </p>
               </div>
 
               <div className="p-4 rounded-2xl border border-indigo-500/20 bg-slate-900 b360-dark-card dark:bg-[#0B1A2E]/80">
                 <div className="flex items-center gap-2 mb-1.5">
-                  <Bot className="w-4 h-4 text-[#8B7DFF]" />
-                  <h3 className="text-sm font-bold text-[#8B7DFF]">Supervisor On-line</h3>
+                  <Bot className="w-4 h-4 text-[#8B7DFF]" aria-hidden="true" />
+                  <h3 className="text-sm font-bold text-[#8B7DFF]">Aprovação humana</h3>
                 </div>
                 <p className="text-slate-300 dark:text-slate-400 text-xs leading-relaxed">
-                  Orquestração autônoma de missões operacionais e alocação dinâmica de agentes.
+                  Ações de alto impacto passam por aprovação humana antes de executar.
                 </p>
               </div>
             </div>
@@ -531,7 +528,7 @@ export function Landing360PublicPage({
             </div>
             <div className="b360-suggestion-box">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#00D4FF] mb-1">
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Próxima Ação Sugerida (NBA):</span>
               </div>
               <p>
@@ -551,7 +548,7 @@ export function Landing360PublicPage({
                 className="b360-copilot-apply-btn"
               >
                 <span>Aplicar recomendação na oportunidade</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -559,89 +556,91 @@ export function Landing360PublicPage({
       </section>
 
       {/* Ecossistema / Integrações */}
-      <section className="b360-section" id="ecossistema">
+      <section className="b360-section" id="ecossistema" aria-label="Ecossistema">
         <div className="b360-sectionhead">
-          <div className="b360-eyebrow">CONECTIVIDADE TOTAL</div>
-          <h2>Conectado ao seu ecossistema.</h2>
+          <div className="b360-eyebrow">INTEGRAÇÕES DO CATÁLOGO</div>
+          <h2>Integrações do catálogo.</h2>
           <p>
-            Uma operação aberta e compatível com as ferramentas comerciais e produtividade que sua
-            empresa já utiliza.
+            Módulos de integração do catálogo, apresentados sem promessa de disponibilidade
+            até a comprovação de cada integração.
           </p>
         </div>
 
         {/* Visualização de Pipeline Unificado — Fluxo de Pacotes Luminosos com Desvio Fluido */}
         <B360UnifiedPipelineFlow />
 
-        <div className="b360-integrations">
+        <ul className="b360-integrations" aria-label="Integrações do catálogo">
           {ADAPTIVE_INTEGRATIONS.map((integ) => (
-            <article key={integ.name} className="b360-integration-card">
+            <li key={integ.name} className="b360-integration-card">
               <div className="b360-integration-header">
                 <div className="b360-integration-title">
-                  <img src={integ.icon} alt={`${integ.name} logo`} />
+                  <img src={integ.icon} alt={`Logotipo ${integ.name}`} loading="lazy" decoding="async" />
                   <h3>{integ.name}</h3>
                 </div>
-                <span className={`b360-status-pill ${integ.status}`}>
-                  {integ.status === 'active' && <span className="b360-status-dot green" />}
-                  {integ.status === 'in_dev' && <span className="b360-status-dot amber" />}
-                  {integ.status === 'planned' && <span className="b360-status-dot slate" />}
-                  <span>{integ.statusLabel}</span>
-                </span>
+                {integ.statusLabel ? (
+                  <span className={`b360-status-pill ${integ.status}`}>
+                    {integ.status === 'active' && <span className="b360-status-dot green" />}
+                    {integ.status === 'in_dev' && <span className="b360-status-dot amber" />}
+                    {integ.status === 'planned' && <span className="b360-status-dot slate" />}
+                    <span>{integ.statusLabel}</span>
+                  </span>
+                ) : null}
               </div>
               <p>{integ.desc}</p>
-            </article>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
       {/* ================================================================= */}
       {/* SEÇÃO 5: PROVAS SOCIAIS, CASOS DE SUCESSO & SELOS DE SEGURANÇA   */}
       {/* ================================================================= */}
-      <section className="b360-section b360-proof-stage" id="provas-sociais">
+      <section className="b360-section b360-proof-stage" id="provas-sociais" aria-label="Provas sociais">
         <div className="b360-sectionhead">
           <div className="b360-eyebrow">CONFIANÇA E SEGURANÇA</div>
-          <h2>Garantias reais de plataforma, não promessas de marketing.</h2>
+          <h2>Segurança e governança da plataforma.</h2>
           <p>
-            Isolamento multi-tenant, criptografia de dados e conformidade LGPD fazem parte da
-            arquitetura do Birth Hub 360°.
+            Isolamento por organização, controle de acesso por papel e gestão de
+            consentimento fazem parte da arquitetura do Birth Hub 360°.
           </p>
         </div>
 
         {/* Selos de Segurança e Certificações */}
         <div className="b360-trust-seals" aria-label="Garantias de segurança e conformidade">
           <div className="b360-seal-item">
-            <ShieldCheck className="w-5 h-5 text-emerald-400" />
-            <span>Criptografia AES-256 Ponta a Ponta</span>
+            <ShieldCheck className="w-5 h-5 text-emerald-400" aria-hidden="true" />
+            <span>Controle de acesso por papel</span>
           </div>
           <div className="b360-seal-item">
-            <Lock className="w-5 h-5 text-cyan-400" />
-            <span>Isolamento Multi-Tenant via Postgres RLS</span>
+            <Lock className="w-5 h-5 text-cyan-400" aria-hidden="true" />
+            <span>Isolamento por organização</span>
           </div>
           <div className="b360-seal-item">
-            <CheckCircle2 className="w-5 h-5 text-purple-400" />
-            <span>Conformidade LGPD por design (Audit Ledger)</span>
+            <CheckCircle2 className="w-5 h-5 text-purple-400" aria-hidden="true" />
+            <span>Consentimento e opt-out registrados</span>
           </div>
           <div className="b360-seal-item">
-            <Award className="w-5 h-5 text-amber-400" />
-            <span>Controles alinhados a ISO 27001 (Ready)</span>
+            <Award className="w-5 h-5 text-amber-400" aria-hidden="true" />
+            <span>Trilha de auditoria de ações</span>
           </div>
         </div>
       </section>
 
       {/* ================================================================= */}
-      {/* SEÇÃO 4: FORMULÁRIO OBJETIVO DE CONVERSÃO (DEMONSTRAÇÃO PRÁTICA)  */}
+      {/* SEÇÃO 4: FORMULÁRIO DE CONTATO (sem compromisso de demonstração) */}
       {/* ================================================================= */}
-      <section className="b360-lead-capture-wrapper" id="demonstracao">
+      <section className="b360-lead-capture-wrapper" id="demonstracao" aria-label="Solicitar contato">
         <div className="b360-lead-card">
           <div className="b360-lead-grid">
             {/* Bloco de Benefícios da Sessão */}
             <div>
-              <div className="b360-eyebrow">SESSÃO PRÁTICA EXCLUSIVA</div>
+              <div className="b360-eyebrow">SOLICITAR CONTATO</div>
               <h2 className="text-2xl sm:text-3xl font-extrabold mb-3">
                 Veja sua operação comercial operando em 360°.
               </h2>
               <p className="text-sm text-slate-300 dark:text-slate-400 leading-relaxed mb-6">
-                Em 25 minutos, nosso arquiteto de receita mostrará como identificar gargalos no seu
-                funil, recuperar propostas e implantar copilotos de IA com total controle.
+                Conte sobre a sua operação comercial. O retorno é pelo canal informado, para
+                alinhar os próximos passos — sem compromisso de demonstração.
               </p>
 
               <div className="space-y-3.5 mb-6">
@@ -651,10 +650,10 @@ export function Landing360PublicPage({
                   </span>
                   <div>
                     <strong className="text-xs font-bold text-slate-200 block">
-                      Demonstração sem slides genéricos
+                      Conversa sobre a sua operação
                     </strong>
                     <span className="text-xs text-slate-400">
-                      Análise direta de cenários aplicados ao seu modelo de negócio.
+                      Entendimento dos cenários e gargalos do seu modelo de negócio.
                     </span>
                   </div>
                 </div>
@@ -682,24 +681,24 @@ export function Landing360PublicPage({
                       Retorno por canal informado
                     </strong>
                     <span className="text-xs text-slate-400">
-                      Nossa equipe contata você para alinhar o melhor horário da agenda.
+                      Nossa equipe contata você para alinhar os próximos passos.
                     </span>
                   </div>
                 </div>
               </div>
 
               <div className="p-3.5 rounded-xl border border-cyan-500/20 bg-cyan-950/20 text-xs text-cyan-200 flex items-center gap-2">
-                <Clock className="w-4 h-4 shrink-0 text-[#00D4FF]" />
-                <span>Sessão assistida por um especialista de operações comerciais.</span>
+                <Clock className="w-4 h-4 shrink-0 text-[#00D4FF]" aria-hidden="true" />
+                <span>Retorno pelo e-mail ou WhatsApp informado, quando o canal estiver ativo.</span>
               </div>
             </div>
 
             {/* Bloco do Formulário ou Sucesso */}
             <div>
               {leadSubmitted ? (
-                <div className="text-center py-8 space-y-4 rounded-2xl bg-slate-900/80 dark:bg-[#071322]/90 p-6 border border-emerald-500/30">
+                <div role="status" className="text-center py-8 space-y-4 rounded-2xl bg-slate-900/80 dark:bg-[#071322]/90 p-6 border border-emerald-500/30">
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400">
-                    <CheckCircle2 className="h-8 w-8" />
+                    <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
                   </div>
                   <h3 className="text-xl font-bold text-cyan-400">
                     Solicitação Recebida! · Sessão Solicitada com Sucesso
@@ -707,21 +706,20 @@ export function Landing360PublicPage({
                   <p className="text-xs text-slate-300 leading-relaxed max-w-sm mx-auto">
                     Recebemos sua solicitação para <strong>{leadForm.email}</strong>. Nossa equipe
                     entrará em contato pelo e-mail informado
-                    {leadForm.whatsapp.trim() !== '' ? ' ou WhatsApp' : ''} para agendar a
-                    demonstração.
+                    {leadForm.whatsapp.trim() !== '' ? ' ou WhatsApp' : ''} para alinhar os próximos passos.
                   </p>
                   <div className="pt-2 flex flex-col gap-2.5">
                     <button
                       type="button"
                       onClick={() => setLeadSubmitted(false)}
-                      className="text-[11px] font-mono text-slate-400 hover:text-slate-200 underline"
+                      className="text-xs font-mono text-slate-400 hover:text-slate-200 underline"
                     >
                       Editar dados enviados
                     </button>
                   </div>
                 </div>
               ) : (
-                <form onSubmit={handleLeadSubmit} className="space-y-3.5">
+                <form onSubmit={handleLeadSubmit} className="space-y-3.5" aria-label="Formulário de solicitação de contato">
                   {/* Honeypot anti-spam: invisível para humanos, bots preenchem. */}
                   <input
                     type="text"
@@ -735,10 +733,10 @@ export function Landing360PublicPage({
                   />
                   <div className="mb-2">
                     <h3 className="text-base font-bold text-cyan-400">
-                      Reserve sua Demonstração Técnica
+                      Solicitar contato
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Preencha os dados essenciais para receber o acesso seguro:
+                      Preencha os dados essenciais para receber o retorno:
                     </p>
                   </div>
 
@@ -751,8 +749,14 @@ export function Landing360PublicPage({
                     </label>
                     <input
                       id="lead-nome"
+                      name="nome"
                       type="text"
+                      autoComplete="name"
+                      enterKeyHint="next"
                       required
+                      aria-required="true"
+                      minLength={2}
+                      maxLength={120}
                       value={leadForm.nome}
                       onChange={(e) => setLeadForm({ ...leadForm, nome: e.target.value })}
                       placeholder="Ex: Mariana Albuquerque"
@@ -769,8 +773,15 @@ export function Landing360PublicPage({
                     </label>
                     <input
                       id="lead-email"
+                      name="email"
                       type="email"
+                      autoComplete="email"
+                      spellCheck={false}
+                      autoCapitalize="none"
+                      enterKeyHint="next"
                       required
+                      aria-required="true"
+                      maxLength={254}
                       value={leadForm.email}
                       onChange={(e) => setLeadForm({ ...leadForm, email: e.target.value })}
                       placeholder="voce@suaempresa.com.br"
@@ -787,7 +798,14 @@ export function Landing360PublicPage({
                     </label>
                     <input
                       id="lead-whatsapp"
+                      name="whatsapp"
                       type="tel"
+                      autoComplete="tel"
+                      inputMode="tel"
+                      enterKeyHint="done"
+                      pattern="[0-9()\-\s]{10,20}"
+                      title="Informe DDD e número, ex.: (11) 99999-9999"
+                      maxLength={20}
                       value={leadForm.whatsapp}
                       onChange={(e) => setLeadForm({ ...leadForm, whatsapp: e.target.value })}
                       placeholder="(11) 99999-9999"
@@ -796,15 +814,16 @@ export function Landing360PublicPage({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-mono text-slate-300 mb-1.5">
+                    <span id="lead-equipe-label" className="block text-xs font-mono text-slate-300 mb-1.5">
                       Tamanho da Equipe Comercial
-                    </label>
-                    <div className="b360-team-chips">
+                    </span>
+                    <div className="b360-team-chips" role="group" aria-labelledby="lead-equipe-label">
                       {['1 a 5', '6 a 15', '16 a 50', '50+'].map((sz) => (
                         <button
                           key={sz}
                           type="button"
                           onClick={() => setLeadForm({ ...leadForm, equipe: sz })}
+                          aria-pressed={leadForm.equipe === sz}
                           className={`b360-chip-btn ${leadForm.equipe === sz ? 'active' : ''}`}
                         >
                           {sz}
@@ -814,12 +833,14 @@ export function Landing360PublicPage({
                   </div>
 
                   <div className="pt-1">
-                    <label className="flex items-start gap-2 text-[11px] text-slate-400 cursor-pointer">
+                    <label className="flex items-start gap-2 text-xs text-slate-400 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={leadForm.consent}
+                        name="consent"
                         onChange={(e) => setLeadForm({ ...leadForm, consent: e.target.checked })}
                         required
+                        aria-required="true"
                         className="mt-0.5 rounded border-slate-700 text-[#00D4FF] focus:ring-[#00D4FF]"
                       />
                       <span>{LANDING_DEMO_CONSENT_TEXT}</span>
@@ -827,18 +848,18 @@ export function Landing360PublicPage({
                   </div>
 
                   {leadError && (
-                    <p role="alert" className="text-[11px] font-mono text-red-400 text-center">
+                    <p role="alert" className="text-xs font-mono text-red-400 text-center">
                       {leadError}
                     </p>
                   )}
 
                   <div className="pt-2">
-                    <button type="submit" disabled={leadLoading} className="b360-submit-cta">
+                    <button type="submit" disabled={leadLoading} aria-busy={leadLoading} className="b360-submit-cta">
                       {leadLoading
                         ? 'Enviando Solicitação...'
-                        : 'SOLICITAR DEMONSTRAÇÃO GRATUITA →'}
+                        : 'SOLICITAR CONTATO →'}
                     </button>
-                    <p className="mt-2 text-center text-[10px] font-mono text-slate-400">
+                    <p className="mt-2 text-center text-xs font-mono text-slate-400">
                       <Lock className="inline w-3 h-3 mr-1" aria-hidden="true" />
                       Cancelamento a qualquer momento · Dados protegidos
                     </p>
@@ -851,23 +872,23 @@ export function Landing360PublicPage({
       </section>
 
       {/* Final CTA */}
-      <section className="b360-final-cta">
-        <div className="b360-eyebrow">CONTROLE TOTAL DE RECEITA</div>
+      <section className="b360-final-cta" aria-label="Chamada final">
+        <div className="b360-eyebrow">OPERAÇÃO COMERCIAL CONECTADA</div>
         <h2>Coloque sua operação comercial sob comando.</h2>
         <p>
           Explore a experiência do Birth Hub 360° e descubra como dados, equipe e execução se
-          potencializam mutuamente em uma única plataforma soberana.
+          trabalham juntos em uma única plataforma.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4">
           <a
             href="#demonstracao"
             className="b360-aurora"
             onClick={() =>
-              trackHeroCtaPrimaryClick(abVariant, 'Garantir Demonstração Gratuita - Final')
+              trackHeroCtaPrimaryClick(abVariant, 'Solicitar contato - Final')
             }
           >
             <span className="b360-aurora-inner">
-              Garantir Demonstração Gratuita <span aria-hidden="true">→</span>
+              Solicitar contato <span aria-hidden="true">→</span>
             </span>
           </a>
           <button type="button" onClick={handleOpenRoiSimulator} className="b360-hero-pill-btn">

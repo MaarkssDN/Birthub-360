@@ -27,11 +27,11 @@ export function Landing360Topbar({
   handleOpenRoiSimulator,
 }: Landing360TopbarProps) {
   return (
-    <header className="b360-topbar">
+    <header className="b360-topbar" aria-label="Cabeçalho principal">
       <div className="b360-shell">
         <div className="b360-toprow">
           <a href="#inicio" className="b360-brand" aria-label="Birth Hub 360">
-            <BH360LogoMark size={38} />
+            <span aria-hidden="true"><BH360LogoMark size={38} /></span>
             <span>
               Birth Hub <strong>360°</strong>
             </span>
@@ -55,7 +55,7 @@ export function Landing360Topbar({
               aria-pressed={viewMode === 'command'}
               onClick={() => handleSwitchView('command')}
             >
-              Command Center
+              Centro de comando
             </button>
           </nav>
 
@@ -63,15 +63,15 @@ export function Landing360Topbar({
           <nav className="b360-topnav" aria-label="Navegação principal">
             <a href="#destaques">11 módulos</a>
             <a href="#ia">IA Comercial</a>
-            <a href="#provas-sociais">Casos & Métricas</a>
-            <a href="#demonstracao">Agendar Demo</a>
+            <a href="#provas-sociais">Confiança</a>
+            <a href="#demonstracao">Solicitar contato</a>
             <a href="#ecossistema">Integrações</a>
             <button
               type="button"
               onClick={handleOpenRoiSimulator}
               className="text-xs font-mono font-bold uppercase tracking-wider text-sky-600 dark:text-[#00D4FF] hover:text-[#FF2D9B] transition-colors"
             >
-              Simular ROI
+              Simular retorno
             </button>
           </nav>
 
@@ -99,10 +99,10 @@ export function Landing360Topbar({
                 IA Comercial
               </a>
               <a href="#provas-sociais" onClick={() => setMobileNavOpen(false)}>
-                Casos & Métricas
+                Confiança
               </a>
               <a href="#demonstracao" onClick={() => setMobileNavOpen(false)}>
-                Agendar Demo
+                Solicitar contato
               </a>
               <a href="#ecossistema" onClick={() => setMobileNavOpen(false)}>
                 Integrações
@@ -114,7 +114,7 @@ export function Landing360Topbar({
                   handleOpenRoiSimulator();
                 }}
               >
-                Simular ROI
+                Simular retorno
               </button>
             </nav>
           )}
@@ -128,9 +128,9 @@ export function Landing360Topbar({
               title={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
             >
               {theme === 'dark' ? (
-                <Sun className="w-4 h-4 text-[#FFC107]" />
+                <Sun className="w-4 h-4 text-[#FFC107]" aria-hidden="true" />
               ) : (
-                <Moon className="w-4 h-4 text-[#0284c7] dark:text-[#00D4FF]" />
+                <Moon className="w-4 h-4 text-[#0284c7] dark:text-[#00D4FF]" aria-hidden="true" />
               )}
             </button>
 

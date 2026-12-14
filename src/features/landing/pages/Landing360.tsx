@@ -180,7 +180,7 @@ export function Landing360({
   const auth = useLanding360Auth({ navigate, postLoginTarget, searchParams });
 
   useEffect(() => {
-    document.title = 'Birth Hub 360° · Revenue Command Center & Multi-CRM';
+    document.title = 'Birth Hub 360° · Operação Comercial Conectada';
   }, []);
 
   // Scroll reveals cinematográficos — IntersectionObserver adiciona .b360-reveal-in

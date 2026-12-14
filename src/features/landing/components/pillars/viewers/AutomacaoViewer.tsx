@@ -28,7 +28,7 @@ export function AutomacaoViewer({ theme = 'dark' }: PillarViewerProps) {
           <Network className="w-3.5 h-3.5" /> Gateway de APIs & Webhooks • Telemetria ilustrativa
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
             isDark
               ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
               : 'bg-emerald-100 text-emerald-800 border-emerald-300'
@@ -49,7 +49,7 @@ export function AutomacaoViewer({ theme = 'dark' }: PillarViewerProps) {
               API Bitrix24
             </span>
             <span
-              className={`text-[10px] font-sans ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
+              className={`text-[11px] font-sans ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
             >
               Via REST / Webhook
             </span>
@@ -67,7 +67,7 @@ export function AutomacaoViewer({ theme = 'dark' }: PillarViewerProps) {
               Webhooks REST
             </span>
             <span
-              className={`text-[10px] font-sans ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
+              className={`text-[11px] font-sans ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
             >
               Retry Exponencial
             </span>
@@ -85,7 +85,7 @@ export function AutomacaoViewer({ theme = 'dark' }: PillarViewerProps) {
               Event Bus
             </span>
             <span
-              className={`text-[10px] font-sans ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
+              className={`text-[11px] font-sans ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
             >
               Latência simulada: 120ms
             </span>
@@ -95,13 +95,13 @@ export function AutomacaoViewer({ theme = 'dark' }: PillarViewerProps) {
       </div>
 
       <div
-        className={`p-2 rounded border text-[10px] font-sans ${
+        className={`p-2 rounded border text-[11px] font-sans ${
           isDark
             ? 'bg-amber-950/30 border-amber-500/20 text-amber-200'
             : 'bg-amber-50 border-amber-200 text-amber-900'
         }`}
       >
-        <strong>Conectores disponíveis:</strong> Integração via API REST aberta, fila idempotente e
+        <strong>Integrações do catálogo:</strong> Integração via API REST, fila idempotente e
         webhooks seguros autenticados com chave HMAC.
       </div>
     </div>

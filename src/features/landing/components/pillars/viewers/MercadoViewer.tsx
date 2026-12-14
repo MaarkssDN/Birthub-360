@@ -31,7 +31,7 @@ export function MercadoViewer({ theme = 'dark' }: PillarViewerProps) {
           QSA
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
             isDark
               ? 'bg-pink-500/10 text-pink-400 border-pink-500/30'
               : 'bg-pink-100 text-pink-800 border-pink-300'
@@ -55,12 +55,12 @@ export function MercadoViewer({ theme = 'dark' }: PillarViewerProps) {
             >
               TechLog Logística Integrada S/A
             </h4>
-            <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               CNPJ: 14.288.901/0001-44 • Matriz São Paulo/SP
             </span>
           </div>
           <span
-            className={`px-2.5 py-0.5 rounded-full border text-[10px] font-semibold w-fit ${
+            className={`px-2.5 py-0.5 rounded-full border text-[11px] font-semibold w-fit ${
               isDark
                 ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                 : 'bg-emerald-100 text-emerald-800 border-emerald-300'
@@ -76,7 +76,7 @@ export function MercadoViewer({ theme = 'dark' }: PillarViewerProps) {
           }`}
         >
           <div>
-            <span className={`text-[10px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+            <span className={`text-[11px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
               CNAE Principal
             </span>
             <span className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
@@ -84,7 +84,7 @@ export function MercadoViewer({ theme = 'dark' }: PillarViewerProps) {
             </span>
           </div>
           <div>
-            <span className={`text-[10px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+            <span className={`text-[11px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
               Decisor no QSA
             </span>
             <span className={`font-semibold ${isDark ? 'text-pink-300' : 'text-pink-700'}`}>
@@ -92,7 +92,7 @@ export function MercadoViewer({ theme = 'dark' }: PillarViewerProps) {
             </span>
           </div>
           <div className="col-span-2 sm:col-span-1">
-            <span className={`text-[10px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+            <span className={`text-[11px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
               Canal Corporativo
             </span>
             <span className={`font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
@@ -102,7 +102,7 @@ export function MercadoViewer({ theme = 'dark' }: PillarViewerProps) {
         </div>
 
         <div
-          className={`p-2 rounded border text-[10px] font-sans ${
+          className={`p-2 rounded border text-[11px] font-sans ${
             isDark
               ? 'bg-pink-950/30 border-pink-500/20 text-pink-200'
               : 'bg-pink-50 border-pink-200 text-pink-900'

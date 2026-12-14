@@ -109,7 +109,7 @@ export function Act5SovereigntyMetrics() {
 
           <div className="flex flex-col items-center gap-2">
             <Lock className="w-6 h-6 text-[#FFC107]" />
-            <span className="text-xs font-bold text-[#F8F9FF]">Conformidade LGPD Nativa</span>
+            <span className="text-xs font-bold text-[#F8F9FF]">Consentimento e opt-out registrados</span>
             <span className="text-[11px] font-mono text-[#9EADC8]">
               Anonimização &amp; Retenção
             </span>
