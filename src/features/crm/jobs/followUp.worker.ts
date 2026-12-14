@@ -63,6 +63,7 @@ export async function runDailyFollowUpScan(): Promise<{
   // lastInteraction anterior ao cursor fica para o próximo dia.
   let cursor: { lastInteraction: Date; id: string } | null = null;
   for (;;) {
+    // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- categoria B (worker cross-tenant) | model Lead (BYPASS_RLS_ALLOWED_MODELS) | scanner diario sem tenant previo: descoberta keyset com select enxuto (id/organizationId/contactId/lastInteraction), deletedAt+status+cutoff; todo o trabalho por lead roda depois em run({ tenantId }) com opt-out fail-closed | dono 16 Cora + 13 Nilo/99 Vito | revisao 2027-03-14 (prazo categoria B do plano PR-C)
     const leadsToFollowUp = await requestContext.run({ bypassRls: true }, () =>
       prisma.lead.findMany({
         where: {
