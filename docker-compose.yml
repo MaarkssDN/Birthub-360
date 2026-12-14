@@ -4,7 +4,7 @@
 # aponta DATABASE_URL DIRETAMENTE para o Postgres remoto — ver
 # .env.example. O serviço antigo (porta 5434) vive em
 # docker-compose.postgres-local.yml, opt-in, só para testes de integração locais e para os overlays
-# opcionais que guardam metadata próprio nele (langfuse, n8n, superset...).
+# opcionais que guardam metadata próprio nele (langfuse, superset...).
 services:
   redis:
     # Digest pinado (2026-11-24): tag `7-alpine` é móvel; o sha256 fixa o manifest list exato.

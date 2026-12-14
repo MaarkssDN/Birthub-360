@@ -194,18 +194,6 @@ const envSchema = z
     TEMPORAL_ADDRESS: z.string().default('localhost:7233'),
     TEMPORAL_NAMESPACE: z.string().default('default'),
 
-    // ── n8n — disparo de workflow de saída (OS-4, docker-compose.services.yml) ──
-    // Helper genérico em src/features/automations/infra/N8nWebhookDispatcher.ts, também sem
-    // nenhum gatilho de negócio ligado a ele ainda — decidir QUAL evento do sistema deve disparar
-    // qual workflow n8n é decisão de produto, não escopo desta integração de infraestrutura.
-    // Default false: chamar uma URL de webhook configurada errado/apontando pra fora não deve
-    // acontecer só porque N8N_WEBHOOK_URL ficou setada em algum .env esquecido.
-    ENABLE_N8N_WEBHOOKS: z
-      .enum(['true', 'false'])
-      .default('false')
-      .transform((value) => value === 'true'),
-    N8N_WEBHOOK_URL: z.string().url().optional(),
-
     // ── SDR de voz (Birth Voices Hub) ────────────────────────────────────────
     // Todas opcionais: sem elas a integração fica inerte (nenhuma ligação é disparada e o webhook
     // responde 503), em vez de impedir a aplicação inteira de subir.
