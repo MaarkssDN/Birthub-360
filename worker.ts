@@ -18,6 +18,7 @@ import { createEnrichmentCascadeWorker } from './src/lib/queue/enrichmentCascade
 import { createSearchWorker } from './src/lib/queue/search.queue.js';
 import { createKnowledgeIngestionWorker } from './src/lib/queue/knowledgeIngestion.worker.js';
 import { createCheckpointerPruneWorker, scheduleCheckpointerPrune } from './src/lib/queue/checkpointerPrune.worker.js';
+import { createNotificationDigestWorker, scheduleNotificationDigest } from './src/lib/queue/notificationDigest.worker.js';
 import { initMeiliIndexes } from './src/lib/search/index.js';
 import {
   createColdCallWorker,
@@ -146,6 +147,7 @@ async function start() {
   const whatsappCommandWorker = createWhatsAppCommandWorker();
   const knowledgeIngestionWorker = createKnowledgeIngestionWorker();
   const checkpointerPruneWorker = createCheckpointerPruneWorker();
+  const notificationDigestWorker = createNotificationDigestWorker();
   const bitrixSyncWorker = createBitrixSyncWorker();
   const bitrixOutboundWorker = createBitrixOutboundWorker();
   const bitrixWebhookWorker = createBitrixWebhookWorker();
@@ -203,6 +205,7 @@ async function start() {
     { name: 'whatsapp-command', worker: whatsappCommandWorker },
     { name: 'knowledge-ingestion-queue', worker: knowledgeIngestionWorker },
     { name: 'checkpointer-prune', worker: checkpointerPruneWorker },
+    { name: 'notification-digest', worker: notificationDigestWorker },
     { name: 'bitrix-sync', worker: bitrixSyncWorker },
     { name: 'bitrix-outbound-sync', worker: bitrixOutboundWorker },
     { name: 'bitrix-webhook-inbound', worker: bitrixWebhookWorker },
@@ -251,6 +254,7 @@ async function start() {
       await scheduleBitrixDriftScanJob();
       await scheduleGlobalNewsScan();
       await scheduleCheckpointerPrune();
+      await scheduleNotificationDigest();
       await scheduleAccountIntelligenceInsightsJob();
       await scheduleForecastSnapshotJob();
       await accountIntelligenceSchedulerQueue.upsertJobScheduler(

@@ -1,6 +1,8 @@
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
 import type { NotificationKind } from '../../shared/contracts/notification.contract.js';
+import { listPreferences, resolvePreference } from './preferences/preference.service.js';
+import { sseService } from './sse.service.js';
 
 export type { NotificationKind };
 
@@ -111,6 +113,23 @@ export class NotificationService {
     return newlyMarked;
   }
 
+  /**
+   * Retenção (ressalva Pietro): expurga notificações JÁ LIDAS mais antigas que
+   * `retentionDays` (padrão 180). Não lidas nunca são apagadas por idade.
+   * Roda dentro do contexto do tenant (worker de digest).
+   */
+  async pruneReadNotifications(
+    organizationId: string,
+    retentionDays = 180,
+    now = new Date(),
+  ): Promise<number> {
+    const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
+    const result = await prisma.notification.deleteMany({
+      where: { organizationId, readAt: { not: null, lt: cutoff } },
+    });
+    return result.count;
+  }
+
   /** Limpa o cache em memória de leituras broadcast (útil em testes). */
   clearBroadcastReadsCache(): void {
     this.broadcastReadsCache.clear();
@@ -125,12 +144,19 @@ export class NotificationService {
    */
   async create(input: CreateNotificationInput): Promise<{ id: string } | null> {
     try {
-      return await prisma.notification.create({
+      const kind = input.kind ?? 'Info';
+      // Preferência in-app desligada do destinatário: não grava nem emite realtime.
+      // Broadcast (userId nulo) não passa por preferência individual (DEBT-NOT-001).
+      if (input.userId) {
+        const rows = await listPreferences(input.organizationId, input.userId);
+        if (!resolvePreference(rows, 'in_app', kind).enabled) return null;
+      }
+      const created = await prisma.notification.create({
         data: {
           organizationId: input.organizationId,
           title: input.title,
           body: input.body ?? null,
-          kind: input.kind ?? 'Info',
+          kind,
           entity: input.entity ?? null,
           entityId: input.entityId ?? null,
           userId: input.userId ?? null,
@@ -138,6 +164,13 @@ export class NotificationService {
         },
         select: { id: true },
       });
+      sseService.notifyNotification({
+        organizationId: input.organizationId,
+        userId: input.userId ?? null,
+        notificationId: created.id,
+        kind,
+      });
+      return created;
     } catch (err: any) {
       logger.error({ err, title: input.title }, 'Falha ao criar notificação');
       return null;
@@ -149,16 +182,35 @@ export class NotificationService {
    * inteira (`userId` nulo). Para broadcasts (`userId: null`), o estado `readAt` é resolvido
    * individualmente por usuário (DEBT-NOT-001).
    */
-  async list(organizationId: string, userId: string, onlyUnread = false) {
+  async list(
+    organizationId: string,
+    userId: string,
+    onlyUnread = false,
+    page: { limit?: number; offset?: number; kind?: string; q?: string } = {},
+  ) {
+    const limit = Math.min(Math.max(Math.trunc(page.limit ?? LIST_LIMIT), 1), 100);
+    const offset = Math.max(Math.trunc(page.offset ?? 0), 0);
     const [rows, broadcastReads] = await Promise.all([
       prisma.notification.findMany({
         where: {
           organizationId,
           OR: [{ userId }, { userId: null }],
           ...(onlyUnread ? { readAt: null } : {}),
+          ...(page.q?.trim()
+            ? {
+                OR: [
+                  { title: { contains: page.q.trim().slice(0, 80), mode: 'insensitive' as const } },
+                  { body: { contains: page.q.trim().slice(0, 80), mode: 'insensitive' as const } },
+                ],
+              }
+            : {}),
+          ...(['Info', 'Sucesso', 'Alerta', 'Erro'].includes(page.kind ?? '')
+            ? { kind: page.kind as 'Info' | 'Sucesso' | 'Alerta' | 'Erro' }
+            : {}),
         },
         orderBy: { createdAt: 'desc' },
-        take: LIST_LIMIT,
+        take: limit,
+        skip: offset,
         select: {
           id: true,
           title: true,
