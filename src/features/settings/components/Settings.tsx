@@ -38,6 +38,7 @@ import { AuditLogs } from '../../lgpd/components/AuditLogs.js';
 import { DataSubjectRights } from '../../lgpd/components/DataSubjectRights.js';
 import { Team } from '../../team/components/Team.js';
 import { CompanyDedupPanel } from './CompanyDedupPanel.js';
+import { ContactDedupPanel } from './ContactDedupPanel.js';
 import { LeadDedupPanel } from './LeadDedupPanel.js';
 import { LearningProfilePanel } from './LearningProfilePanel.js';
 import { MemoryGovernancePanel } from './MemoryGovernancePanel.js';
@@ -677,6 +678,7 @@ export function Settings() {
               <div className="space-y-6">
                 <LeadDedupPanel />
                 <CompanyDedupPanel />
+                <ContactDedupPanel />
               </div>
             )}
 

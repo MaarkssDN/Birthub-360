@@ -506,6 +506,14 @@ model Contact {
   whatsappIndex       String?
   whatsappLast8Index  String?
   whatsappLast9Index  String?
+  // Índice cego E.164 (dedup fatia 1b, Pietro 11/Jade 48): HMAC-SHA256 do
+  // telefone normalizado (+55...), domínio "contact-phone-e164:v1:" — casa
+  // "(16) 99999-0000" com "+5516999990000", que phoneIndex (valor cru) não
+  // casa; mesmo domínio p/ phone e whatsapp (phone de um casa whatsapp do
+  // duplicado). Null quando não normaliza. Sem unicidade: telefone
+  // compartilhado é caso legítimo. E.164 em claro nunca é gravado.
+  phoneE164Index      String?
+  whatsappE164Index   String?
   linkedin            String?
   birthDate           DateTime?
   observations        String?
@@ -568,6 +576,10 @@ model Contact {
   @@index([whatsappIndex])
   @@index([whatsappLast8Index])
   @@index([whatsappLast9Index])
+  // Agrupamento dedup por tenant (worker/preview): composto com
+  // organizationId de propósito, divergência consciente dos *Index simples.
+  @@index([organizationId, phoneE164Index], map: "Contact_org_phone_e164_idx")
+  @@index([organizationId, whatsappE164Index], map: "Contact_org_whatsapp_e164_idx")
   // Onda 3 / MEL-17 (DEM-20261113-004): listagem paginada de contatos
   // (PrismaContactRepository.findAll → where {organizationId,...} orderBy createdAt desc).
   @@index([organizationId, createdAt])
@@ -1040,6 +1052,9 @@ model Organization {
   copilotoConsentRecords        CopilotoConsentRecord[]
   copilotoBitrixFieldMappings   CopilotoBitrixFieldMapping[]
   copilotoCoachingEvaluations   CopilotoCoachingEvaluation[]
+  dedupMergeJournals            DedupMergeJournal[]
+  dedupExternalAliases          DedupExternalAlias[]
+  dedupIgnores                  DedupIgnore[]
   createdAt                     DateTime                       @default(now())
   updatedAt                     DateTime                       @updatedAt
   threeCXCallEvents             ThreeCXCallEvent[]
@@ -6182,4 +6197,124 @@ model SwarmAuditLog {
   createdAt     DateTime     @default(now())
 
   @@index([organizationId, createdAt])
+}
+
+// ─── Dedup CRM fatia 1b (Jade 48 executor, Pietro 11 schema, Vera 12
+// migração, Nilo 13 RLS) ────────────────────────────────────────────────────
+// Journal persistido de merge (um duplicado por journal), relações movidas,
+// alias externo anti-recriação e ignore por fingerprint SHA-256 (executor
+// calcula; schema só guarda String). Preview é stateless (sem DedupPlan).
+// survivorId/duplicateId SEM FK: journal é auditoria e sobrevive a delete
+// dos registros. FK de organização do journal é RESTRICT (trilha não some
+// em cascata; expurgo de tenant é explícito); filhas Cascade do journal com
+// FK composta (journalId, organizationId) — relação de outro tenant é
+// impossível no banco. Snapshots são JSON minimizado CIFRADO (enc:v1:) e
+// nullable: expurgo pós-janela (30d) zera e marca snapshotPurgedAt, visível
+// no dado, sem placeholder.
+
+enum DedupEntityType {
+  CONTACT
+  LEAD
+  COMPANY
+}
+
+enum DedupJournalStatus {
+  PLANNED
+  EXECUTING
+  EXECUTED
+  REVERTED
+  REVERT_CONFLICT
+  FAILED
+  EXPIRED
+}
+
+model DedupMergeJournal {
+  id                    String             @id @default(cuid())
+  organizationId        String
+  organization          Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  entityType            DedupEntityType
+  survivorId            String
+  duplicateId           String
+  planHash              String
+  idempotencyKey        String
+  status                DedupJournalStatus @default(PLANNED)
+  currentStep           String?
+  actorId               String?
+  tier                  String?
+  reasons               String[]
+  conflicts             String[]
+  survivorBeforeEnc     String?            @db.Text
+  duplicateBeforeEnc    String?            @db.Text
+  survivorAfterEnc      String?            @db.Text
+  absorbedExternalIds   String[]
+  errorCode             String?
+  errorMessage          String?            @db.Text
+  executedAt            DateTime?
+  revertedAt            DateTime?
+  revertExpiresAt       DateTime?
+  snapshotPurgedAt      DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  movedRelations        DedupMovedRelation[]
+  externalAliases       DedupExternalAlias[]
+
+  @@unique([organizationId, idempotencyKey], map: "DedupJournal_org_idempotency_key")
+  @@unique([id, organizationId], map: "DedupJournal_id_org_key")
+  @@index([organizationId, status, createdAt], map: "DedupJournal_org_status_created_idx")
+  @@index([organizationId, entityType, survivorId], map: "DedupJournal_org_entity_survivor_idx")
+  @@index([organizationId, entityType, duplicateId], map: "DedupJournal_org_entity_duplicate_idx")
+  @@index([status, revertExpiresAt], map: "DedupJournal_status_revert_expires_idx")
+}
+
+model DedupMovedRelation {
+  id             String            @id @default(cuid())
+  organizationId String
+  journalId      String
+  journal        DedupMergeJournal @relation(fields: [journalId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  relationType   String
+  relationId     String
+  fromId         String
+  toId           String
+  movedAt        DateTime?
+  revertedAt     DateTime?
+  createdAt      DateTime          @default(now())
+
+  @@unique([journalId, relationType, relationId], map: "DedupMoved_journal_type_relation_key")
+  @@index([organizationId, relationType, relationId], map: "DedupMoved_org_type_relation_idx")
+}
+
+model DedupExternalAlias {
+  id             String            @id @default(cuid())
+  organizationId String
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entityType     DedupEntityType
+  source         String
+  externalId     String
+  survivorId     String
+  journalId      String
+  journal        DedupMergeJournal @relation(fields: [journalId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  active         Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@unique([organizationId, entityType, source, externalId], map: "DedupAlias_org_entity_source_ext_key")
+  @@index([organizationId, survivorId], map: "DedupAlias_org_survivor_idx")
+}
+
+model DedupIgnore {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entityType     DedupEntityType
+  fingerprint    String
+  memberIds      String[]
+  // Chaves fortes como índices cegos/ids externos — nunca email/phone em claro.
+  strongKeys     String[]
+  reason         String?
+  actorId        String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([organizationId, entityType, fingerprint], map: "DedupIgnore_org_entity_fingerprint_key")
+  @@index([organizationId, entityType], map: "DedupIgnore_org_entity_idx")
 }

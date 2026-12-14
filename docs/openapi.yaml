@@ -2101,6 +2101,229 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /contacts/dedup/preview:
+    get:
+      tags: [Contacts]
+      summary: Prévia de grupos duplicados de contatos do tenant (somente ADMIN/GESTOR)
+      description: >-
+        Organização e ator vêm da sessão, nunca do payload. A prévia é stateless:
+        cada grupo traz planHash/fingerprint e os updatedAt dos membros para o
+        merge conferir TOCTOU. Nenhum dado é alterado.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Teto de contatos varridos (padrão 2000, máximo 5000; inválido usa o padrão)
+          schema: { type: integer, minimum: 1, maximum: 5000 }
+      responses:
+        '200':
+          description: Grupos duplicados detectados
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      groups:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            memberIds: { type: array, items: { type: string } }
+                            tier: { type: string }
+                            preselected: { type: boolean }
+                            suggestedSurvivorId: { type: string }
+                            reasons: { type: array, items: { type: string } }
+                            planHash: { type: string }
+                            fingerprint: { type: string }
+                            strongKeys: { type: array, items: { type: string } }
+                            expiresAt: { type: string, format: date-time }
+                            members:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  id: { type: string }
+                                  updatedAt: { type: string, format: date-time }
+                                  companyId: { type: string }
+                      truncated: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /contacts/dedup/merge:
+    post:
+      tags: [Contacts]
+      summary: Mescla um contato duplicado no sobrevivente (somente ADMIN/GESTOR)
+      description: >-
+        Idempotente por idempotencyKey dentro do tenant: repetir a mesma chave
+        devolve o journal existente sem duplicar o efeito. expectedUpdatedAt
+        confere os updatedAt vistos na prévia (TOCTOU).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [survivorId, duplicateId, idempotencyKey, expectedUpdatedAt]
+              properties:
+                survivorId: { type: string, minLength: 1 }
+                duplicateId: { type: string, minLength: 1 }
+                idempotencyKey: { type: string, minLength: 1, maxLength: 200 }
+                expectedUpdatedAt:
+                  type: object
+                  required: [survivor, duplicate]
+                  properties:
+                    survivor: { type: string, minLength: 1 }
+                    duplicate: { type: string, minLength: 1 }
+                reasons:
+                  type: array
+                  maxItems: 20
+                  items: { type: string }
+      responses:
+        '200':
+          description: Journal da mesclagem (executada ou já existente pela idempotencyKey)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400':
+          description: Payload inválido (code VALIDATION_ERROR)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  error: { type: string }
+                  code: { type: string, enum: [VALIDATION_ERROR] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Contato não encontrado no tenant (code NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  error: { type: string }
+                  code: { type: string, enum: [NOT_FOUND] }
+        '409':
+          description: Conflito de estado (PLAN_STALE, ALREADY_DELETED, CROSS_COMPANY_DECISION_MAKER ou CROSS_TENANT_RELATION)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  error: { type: string }
+                  code:
+                    type: string
+                    enum: [PLAN_STALE, ALREADY_DELETED, CROSS_COMPANY_DECISION_MAKER, CROSS_TENANT_RELATION]
+        '422':
+          description: survivorId igual a duplicateId (code SELF_MERGE)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  error: { type: string }
+                  code: { type: string, enum: [SELF_MERGE] }
+
+  /contacts/dedup/journals/{journalId}/revert:
+    parameters:
+      - name: journalId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [Contacts]
+      summary: Reverte uma mesclagem de contato pelo journal (somente ADMIN/GESTOR)
+      description: >-
+        Só journals EXECUTED dentro da janela de reversão e com snapshot
+        presente revertem; fora disso responde 409 com o code específico.
+      responses:
+        '200':
+          description: Journal após a reversão (ou REVERT_CONFLICT quando o sobrevivente mudou)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Journal ou sobrevivente não encontrado no tenant (code NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  error: { type: string }
+                  code: { type: string, enum: [NOT_FOUND] }
+        '409':
+          description: Não revertível (NOT_REVERTIBLE, REVERT_WINDOW_EXPIRED ou SNAPSHOT_PURGED)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  error: { type: string }
+                  code:
+                    type: string
+                    enum: [NOT_REVERTIBLE, REVERT_WINDOW_EXPIRED, SNAPSHOT_PURGED]
+
+  /contacts/dedup/ignore:
+    post:
+      tags: [Contacts]
+      summary: Marca um grupo de contatos como não-duplicado (somente ADMIN/GESTOR)
+      description: >-
+        Idempotente por fingerprint (tenant + membros + strongKeys): repetir
+        devolve o registro existente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [memberIds, strongKeys]
+              properties:
+                memberIds:
+                  type: array
+                  minItems: 2
+                  maxItems: 100
+                  items: { type: string, minLength: 1 }
+                strongKeys:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items: { type: string, minLength: 1 }
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Registro de ignore (criado ou já existente)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400':
+          description: Payload inválido (code VALIDATION_ERROR)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  error: { type: string }
+                  code: { type: string, enum: [VALIDATION_ERROR] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   # ───────────────────────────── Leads ─────────────────────────────
   /leads:
     get:
