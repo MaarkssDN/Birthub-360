@@ -8,13 +8,49 @@ import { type Request, type Response, Router } from 'express';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { EXTERNAL_EVENT_CATALOG } from './catalog.js';
-import { SvixHttpError, type SvixClient } from './svixClient.js';
+import { type SvixClient, SvixHttpError } from './svixClient.js';
 
 const writeRoles = requireRole(['ADMIN', 'GESTOR']);
 const readRoles = requireRole(['ADMIN', 'GESTOR', 'CLOSER', 'SDR']);
 
-const PRIVATE_HOST =
-  /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|\[::1\])/i;
+/**
+ * Host literal privado/reservado/loopback. O parser de URL já normaliza
+ * formas numéricas de IPv4 (hex/octal/decimal) para dotted-quad, então basta
+ * avaliar o hostname normalizado. Espelha a política de
+ * src/shared/security/urlGuard.ts (que faz DNS+pinning para fetch nosso;
+ * aqui quem conecta é o servidor Svix, então a checagem é só do literal).
+ */
+function isPrivateLiteralHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  if (host.startsWith('[')) {
+    const ip = host.slice(1, -1);
+    if (ip === '::1' || ip === '::') return true;
+    if (/^fe[89ab]/.test(ip)) return true; // link-local fe80::/10
+    if (/^f[cd]/.test(ip)) return true; // unique-local fc00::/7
+    // IPv4-mapeado ::ffff:a.b.c.d (parser normaliza p/ ::ffff:7f00:1):
+    const mapped = ip.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (mapped) {
+      const hi = Number.parseInt(mapped[1], 16);
+      const lo = Number.parseInt(mapped[2], 16);
+      return isPrivateLiteralHost(`${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`);
+    }
+    return ip.startsWith('::ffff:');
+  }
+  const parts = host.split('.');
+  if (parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p))) {
+    const [a, b, c] = parts.map(Number);
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT RFC 6598
+    if (a === 192 && b === 0 && c === 0) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a >= 224) return true;
+  }
+  return false;
+}
 
 /** Defesa em profundidade; a filtragem SSRF do servidor Svix continua valendo. */
 export function validateEndpointUrl(raw: unknown): string | null {
@@ -27,7 +63,7 @@ export function validateEndpointUrl(raw: unknown): string | null {
   }
   if (url.protocol !== 'https:') return null;
   if (url.username || url.password) return null;
-  if (PRIVATE_HOST.test(url.hostname)) return null;
+  if (isPrivateLiteralHost(url.hostname)) return null;
   return url.toString();
 }
 
@@ -135,9 +171,7 @@ export function createSvixPortalRouter(client: SvixClient): Router {
   router.post(
     '/endpoints/:endpointId/rotate-secret',
     writeRoles,
-    handle((req) =>
-      client.rotateEndpointSecret(orgOf(req), String(req.params.endpointId)),
-    ),
+    handle((req) => client.rotateEndpointSecret(orgOf(req), String(req.params.endpointId))),
   );
 
   router.get(
