@@ -90,6 +90,7 @@ export function LoginPage() {
                 id="sign-in-email"
                 type="email"
                 name="email"
+                autoComplete="email"
                 value={formData.email}
                 onChange={handleInputChange}
                 placeholder="Email Address"
@@ -111,6 +112,7 @@ export function LoginPage() {
                   id="sign-in-password"
                   type={showPassword ? 'text' : 'password'}
                   name="password"
+                  autoComplete="current-password"
                   value={formData.password}
                   onChange={handleInputChange}
                   placeholder="Password"

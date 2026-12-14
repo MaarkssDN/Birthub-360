@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { Monitor, Moon, Sun, Sparkles } from 'lucide-react';
+import { Monitor, Moon, Sparkles, Sun } from 'lucide-react';
 import type React from 'react';
 import { SoundFX } from '../../lib/soundEffects.js';
 import { cn } from '../../lib/utils.js';
@@ -18,17 +18,17 @@ export function ThemeSwitcher({ currentStyle, onStyleChange, className }: ThemeS
   const styles: { value: ThemeStyle; icon: React.ReactNode; label: string }[] = [
     {
       value: 'classic',
-      icon: <Sun size={16} />,
+      icon: <Sun size={16} aria-hidden="true" />,
       label: 'Clássico',
     },
     {
       value: 'futuristic',
-      icon: <Sparkles size={16} />,
+      icon: <Sparkles size={16} aria-hidden="true" />,
       label: 'Futurista',
     },
     {
       value: 'neon',
-      icon: <Moon size={16} />,
+      icon: <Moon size={16} aria-hidden="true" />,
       label: 'Neon',
     },
   ];
@@ -60,6 +60,8 @@ export function ThemeSwitcher({ currentStyle, onStyleChange, className }: ThemeS
           )}
           whileHover={!shouldReduceMotion ? { scale: 1.05 } : undefined}
           whileTap={!shouldReduceMotion ? { scale: 0.95 } : undefined}
+          aria-label={`Estilo ${style.label}`}
+          aria-pressed={currentStyle === style.value}
           title={style.label}
         >
           {style.icon}
@@ -106,13 +108,13 @@ export function QuickThemeToggle({
   const getIcon = () => {
     switch (currentStyle) {
       case 'classic':
-        return <Sun size={20} />;
+        return <Sun size={20} aria-hidden="true" />;
       case 'futuristic':
-        return <Sparkles size={20} />;
+        return <Sparkles size={20} aria-hidden="true" />;
       case 'neon':
-        return <Moon size={20} />;
+        return <Moon size={20} aria-hidden="true" />;
       default:
-        return <Monitor size={20} />;
+        return <Monitor size={20} aria-hidden="true" />;
     }
   };
 
@@ -126,6 +128,7 @@ export function QuickThemeToggle({
       )}
       whileHover={!shouldReduceMotion ? { scale: 1.1, rotate: 15 } : undefined}
       whileTap={!shouldReduceMotion ? { scale: 0.9 } : undefined}
+      aria-label={`Mudar estilo visual (atual: ${{ classic: 'Clássico', futuristic: 'Futurista', neon: 'Neon' }[currentStyle]})`}
       title={`Mudar estilo (atual: ${currentStyle})`}
     >
       {getIcon()}

@@ -34,8 +34,10 @@ const iconButtonVariants = cva(
 );
 
 export interface IconButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'>,
     VariantProps<typeof iconButtonVariants> {
+  /** Nome acessível obrigatório: botão só-ícone sem rótulo é invisível p/ leitor de tela. */
+  'aria-label': string;
   magnetic?: boolean;
   soundClick?: boolean;
 }
@@ -60,7 +62,9 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
         onClick={handleClick}
         {...props}
       >
-        {children}
+        <span aria-hidden="true" className="inline-flex">
+          {children}
+        </span>
       </button>
     );
 

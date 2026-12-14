@@ -38,8 +38,8 @@ export function CopilotTrigger() {
         <button
           type="button"
           onClick={handleOpenClick}
-          aria-label={`Abrir copiloto comercial ${BRAND.shortName}`}
-          className={`group relative flex items-center justify-center w-11 h-11 rounded-2xl bg-gradient-to-br ${accent.gradient} text-on-brand ${accent.glow} hover:scale-105 active:scale-95 transition-all duration-300 border border-brand/40 shadow-[0_6px_25px_rgba(212,175,55,0.4)] hover:shadow-[0_8px_30px_rgba(212,175,55,0.6)] cursor-pointer overflow-hidden`}
+          aria-label={`Abrir copiloto comercial ${BRAND.shortName} (disponível)`}
+          className={`group relative flex items-center justify-center w-11 h-11 rounded-2xl bg-gradient-to-br ${accent.gradient} text-on-brand ${accent.glow} hover:scale-105 active:scale-95 transition-all duration-300 border border-brand/40 shadow-[0_6px_25px_rgba(212,175,55,0.4)] hover:shadow-[0_8px_30px_rgba(212,175,55,0.6)] cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring`}
         >
           {/* Luz especular interna */}
           <div className="absolute inset-x-0 top-0 h-1/2 rounded-t-2xl bg-gradient-to-b from-white/30 to-transparent pointer-events-none" />
@@ -47,13 +47,18 @@ export function CopilotTrigger() {
           <Bot className="w-5 h-5 group-hover:rotate-12 group-hover:scale-110 transition-transform duration-300 relative z-10" />
 
           {/* Indicador de disponibilidade do copiloto */}
-          <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3 z-20">
+          <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 flex h-3 w-3 z-20">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75" />
             <span className="relative inline-flex rounded-full h-3 w-3 bg-success border-2 border-surface" />
           </span>
 
-          {/* Tooltip Hover */}
-          <div className="absolute right-16 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-surface-elevated/95 backdrop-blur-md text-ink text-xs font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-xl border border-line flex items-center gap-1.5">
+          {/* Tooltip Hover — também em foco de teclado; aria-hidden porque
+              o botão já tem aria-label. Nota: overflow-hidden do botão
+              recorta esta dica hoje (registrado na varredura). */}
+          <div
+            aria-hidden="true"
+            className="absolute right-16 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-surface-elevated/95 backdrop-blur-md text-ink text-xs font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity pointer-events-none shadow-xl border border-line flex items-center gap-1.5"
+          >
             <Sparkles className={`w-3.5 h-3.5 ${accent.text} animate-pulse`} />
             <span>{BRAND.shortName} Copilot · IA 2026</span>
           </div>

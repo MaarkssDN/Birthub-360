@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import * as React from 'react';
 
 import { cn } from '../../lib/utils.js';
+import { usePointerCancelOutside } from './pointerCancelOutside.js';
 
 export interface DialogProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root> {
   isOpen?: boolean;
@@ -12,6 +13,11 @@ export interface DialogProps extends React.ComponentPropsWithoutRef<typeof Dialo
   variant?: string;
   maxWidth?: string;
   preventClose?: boolean;
+  /** Confirmações destrutivas: role="alertdialog" (anúncio assertivo, padrão WAI-ARIA). */
+  alert?: boolean;
+  /** id do elemento de descrição no corpo, ligado via aria-describedby. */
+  describedById?: string;
+  onOpenAutoFocus?: (event: Event) => void;
   footer?: React.ReactNode;
   children?: React.ReactNode;
 }
@@ -75,10 +81,7 @@ const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 DialogHeader.displayName = 'DialogHeader';
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn('flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2', className)}
-    {...props}
-  />
+  <div className={cn('flex flex-col gap-2 sm:flex-row sm:justify-end', className)} {...props} />
 );
 DialogFooter.displayName = 'DialogFooter';
 
@@ -121,6 +124,9 @@ function Dialog({
   variant: _variant,
   maxWidth,
   preventClose,
+  alert,
+  describedById,
+  onOpenAutoFocus,
   footer,
   children,
   ...props
@@ -131,14 +137,6 @@ function Dialog({
     title !== undefined ||
     subtitle !== undefined ||
     footer !== undefined;
-  if (!isConvenienceMode) {
-    return (
-      <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props}>
-        {children}
-      </DialogPrimitive.Root>
-    );
-  }
-
   const effectiveOpen = open ?? isOpen ?? false;
   const handleOpenChange = (newOpen: boolean) => {
     // A03-P1-05: preventClose bloqueia qualquer fechamento iniciado pelo usuário (Esc/overlay),
@@ -147,17 +145,31 @@ function Dialog({
     if (onOpenChange) onOpenChange(newOpen);
     if (!newOpen && onClose) onClose();
   };
+  // WCAG 2.5.2: fechar fora só no pointerup (cancelável arrastando p/ dentro).
+  const { contentRef, onPointerDownOutside } = usePointerCancelOutside(
+    isConvenienceMode && effectiveOpen,
+  );
+  if (!isConvenienceMode) {
+    return (
+      <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props}>
+        {children}
+      </DialogPrimitive.Root>
+    );
+  }
 
   return (
     <DialogPrimitive.Root open={effectiveOpen} onOpenChange={handleOpenChange} {...props}>
       <DialogPortal>
         <DialogOverlay />
         <DialogPrimitive.Content
+          ref={contentRef}
           aria-modal="true"
-          // Sem subtitle, desliga o aria-describedby automático do Radix (evita referência vazia).
-          {...(subtitle ? {} : { 'aria-describedby': undefined })}
+          {...(alert ? { role: 'alertdialog' } : {})}
+          onOpenAutoFocus={onOpenAutoFocus}
+          // Sem subtitle/descrição, desliga o aria-describedby automático do Radix (evita referência vazia).
+          {...(subtitle ? {} : { 'aria-describedby': describedById })}
           onEscapeKeyDown={preventClose ? (event) => event.preventDefault() : undefined}
-          onPointerDownOutside={preventClose ? (event) => event.preventDefault() : undefined}
+          onPointerDownOutside={onPointerDownOutside}
           onInteractOutside={preventClose ? (event) => event.preventDefault() : undefined}
           className={cn(DIALOG_SURFACE, 'shadow-[var(--shadow-elevated)]', maxWidth || 'max-w-lg')}
         >

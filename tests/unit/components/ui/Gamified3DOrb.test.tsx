@@ -23,22 +23,22 @@ vi.mock('@/lib/soundEffects', () => ({ SoundFX: { play: vi.fn() } }));
 afterEach(cleanup);
 
 describe('Gamified3DOrb', () => {
-  it('renderiza o botão com dimensões e estado desabilitado quando não interativo', () => {
-    render(<Gamified3DOrb size={120} interactive={false} />);
-    const btn = screen.getByRole('button');
-    expect(btn).toBeDisabled();
-    expect(btn).toHaveStyle({ width: '120px', height: '120px' });
-    expect(btn).not.toHaveAttribute('title');
+  it('não-interativo é decorativo: sem botão desabilitado anunciado', () => {
+    const { container } = render(<Gamified3DOrb size={120} interactive={false} />);
+    expect(screen.queryByRole('button')).toBeNull();
+    const orb = container.firstElementChild;
+    expect(orb).toHaveAttribute('aria-hidden', 'true');
+    expect(orb).toHaveStyle({ width: '120px', height: '120px' });
   });
 
-  it('expõe nome acessível nos dois estados (axe button-name)', () => {
+  it('expõe nome acessível quando interativo (axe button-name)', () => {
     const { rerender } = render(<Gamified3DOrb interactive />);
     expect(
       screen.getByRole('button', { name: 'Interagir com o cristal de energia 3D' }),
     ).toBeEnabled();
 
     rerender(<Gamified3DOrb interactive={false} />);
-    expect(screen.getByRole('button', { name: 'Cristal de energia 3D' })).toBeDisabled();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('clique dispara som, confete e callback quando interativo', async () => {

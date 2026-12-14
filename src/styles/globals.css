@@ -1144,6 +1144,17 @@
 }
 
 @layer base {
+  /* WCAG 2.4.11 (foco não obscurecido): widgets fixos no rodapé
+     (VoiceCommandWidget/CopilotTrigger/ModuleAgentWidget/AssistantsDock,
+     bottom-4 + 44–48px, dock empilha) cobriam o elemento focado ao tabular
+     até o fim do conteúdo. scroll-padding reserva a faixa inferior no
+     contêiner de rolagem (documento e <main> do MainLayout) p/ o navegador
+     rolar o foco p/ cima dos widgets. */
+  html,
+  main {
+    scroll-padding-bottom: 7.5rem;
+  }
+
   body {
     overflow-x: hidden;
     font-family: var(--font-sans);

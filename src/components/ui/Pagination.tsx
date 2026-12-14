@@ -18,6 +18,8 @@ export interface PaginationProps {
   pageSizeOptions?: number[];
   /** Indica se os dados estão sendo carregados assincronamente. */
   loading?: boolean;
+  /** Nome do landmark quando há mais de uma paginação na tela (ex.: "Paginação de contatos"). */
+  ariaLabel?: string;
 }
 
 /**
@@ -35,16 +37,22 @@ export function Pagination({
   onPageSizeChange,
   pageSizeOptions = [20, 50, 100],
   loading = false,
+  ariaLabel = 'Paginação',
 }: PaginationProps) {
   const [jumpPage, setJumpPage] = useState(String(page));
+  const [jumpError, setJumpError] = useState<string | null>(null);
   // IDs únicos por instância — duas paginações na mesma página não podem colidir
   // no htmlFor/id (axe duplicate-id / label association).
   const instanceId = useId();
   const pageSizeId = `${instanceId}-page-size`;
+  const pageSizeHintId = `${instanceId}-page-size-hint`;
   const jumpInputId = `${instanceId}-jump`;
+  const jumpHintId = `${instanceId}-jump-hint`;
+  const jumpErrorId = `${instanceId}-jump-erro`;
 
   useEffect(() => {
     setJumpPage(String(page));
+    setJumpError(null);
   }, [page]);
 
   if (totalPages <= 1) return null;
@@ -52,15 +60,18 @@ export function Pagination({
   const handleJumpSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = parseInt(jumpPage, 10);
-    if (!Number.isNaN(parsed)) {
-      const clamped = Math.max(1, Math.min(totalPages, parsed));
-      if (clamped !== page) {
-        onPageChange(clamped);
-      }
-      setJumpPage(String(clamped));
-    } else {
-      setJumpPage(String(page));
+    // Erro identificado com sugestão de correção (WCAG 3.3.1/3.3.3): antes
+    // o valor era clampado/resetado em silêncio e a pessoa não sabia que
+    // a página pedida não existia. Mantém o digitado p/ corrigir.
+    if (Number.isNaN(parsed) || parsed < 1 || parsed > totalPages) {
+      setJumpError(`Página inválida. Informe um número entre 1 e ${totalPages}.`);
+      return;
     }
+    setJumpError(null);
+    if (parsed !== page) {
+      onPageChange(parsed);
+    }
+    setJumpPage(String(parsed));
   };
 
   const formattedTotal = typeof totalItems === 'number' ? totalItems.toLocaleString('pt-BR') : null;
@@ -68,7 +79,8 @@ export function Pagination({
   return (
     // <nav> nomeado: landmark de navegação para teclado/leitor de tela (WCAG 1.3.1/4.1.2).
     <nav
-      aria-label="Paginação"
+      aria-label={ariaLabel}
+      aria-busy={loading || undefined}
       className="p-4 border-t border-line bg-surface-2/50 flex flex-wrap items-center justify-between gap-4"
     >
       {/* Informações da página e total */}
@@ -76,6 +88,11 @@ export function Pagination({
         {loading && (
           <Loader2 className="w-3.5 h-3.5 animate-spin text-brand shrink-0" aria-hidden="true" />
         )}
+        {/* Região viva sempre montada: anuncia "Carregando…" uma vez ao
+            ligar, sem nascer junto com o conteúdo. */}
+        <span className="sr-only" role="status">
+          {loading ? 'Carregando…' : ''}
+        </span>
         <span className="text-xs text-ink-2 font-semibold">
           Página {page} de {Math.max(1, totalPages)}
           {typeof totalItems === 'number' && itemLabel ? ` · ${formattedTotal} ${itemLabel}` : ''}
@@ -91,8 +108,9 @@ export function Pagination({
               id={pageSizeId}
               value={pageSize}
               disabled={loading}
+              aria-describedby={pageSizeHintId}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="bg-surface border border-line rounded-lg px-2 py-1 text-xs font-semibold text-ink focus:outline-none focus:ring-1 focus:ring-brand cursor-pointer"
+              className="bg-surface border border-input rounded-lg px-2 py-1 text-xs font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface cursor-pointer"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -100,17 +118,24 @@ export function Pagination({
                 </option>
               ))}
             </select>
+            {/* Trocar o tamanho recarrega a lista na hora: avisar antes do
+                uso é a exceção do WCAG 3.2.2 p/ mudança em input. */}
+            <span id={pageSizeHintId} className="sr-only">
+              A lista atualiza ao escolher.
+            </span>
           </div>
         )}
       </div>
 
       {/* Controles de navegação */}
       <div className="flex items-center gap-2">
-        {/* Formulário de pulo direto de página para grandes volumes */}
+        {/* Formulário de pulo direto de página para grandes volumes.
+            Sem submit no blur: sair do campo não muda a página sem aviso
+            (WCAG 3.2.2) — o salto é só no Enter/envio explícito. */}
         {totalPages > 3 && (
           <form
             onSubmit={handleJumpSubmit}
-            className="flex items-center gap-1.5 mr-2 text-xs text-ink-2"
+            className="flex flex-wrap items-center gap-1.5 mr-2 text-xs text-ink-2"
           >
             <label htmlFor={jumpInputId} className="sr-only">
               Ir para a página
@@ -119,20 +144,42 @@ export function Pagination({
             <input
               id={jumpInputId}
               type="number"
+              inputMode="numeric"
+              autoComplete="off"
+              aria-describedby={jumpError ? `${jumpHintId} ${jumpErrorId}` : jumpHintId}
+              aria-invalid={jumpError ? true : undefined}
               min={1}
               max={totalPages}
               value={jumpPage}
               disabled={loading}
-              onChange={(e) => setJumpPage(e.target.value)}
+              onChange={(e) => {
+                setJumpPage(e.target.value);
+                setJumpError(null);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
                   handleJumpSubmit(e);
                 }
               }}
-              onBlur={handleJumpSubmit}
-              className="w-14 bg-surface border border-line rounded-lg px-2 py-1 text-xs font-semibold text-ink text-center focus:outline-none focus:ring-1 focus:ring-brand [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              className={`w-14 bg-surface border rounded-lg px-2 py-1 text-xs font-semibold text-ink text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                jumpError
+                  ? 'border-danger focus-visible:ring-danger'
+                  : 'border-input focus-visible:ring-focus-ring'
+              }`}
             />
+            <span id={jumpHintId} className="sr-only">
+              Página entre 1 e {totalPages}. Pressione Enter para ir.
+            </span>
+            {jumpError && (
+              <span
+                id={jumpErrorId}
+                role="alert"
+                className="w-full text-[11px] font-medium text-danger"
+              >
+                {jumpError}
+              </span>
+            )}
             <button type="submit" className="sr-only">
               Pular
             </button>
@@ -147,7 +194,7 @@ export function Pagination({
             onClick={() => onPageChange(1)}
             title="Primeira página"
             aria-label="Primeira página"
-            className="p-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm active:scale-95 disabled:hover:scale-100 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs font-semibold"
+            className="p-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm active:scale-95 disabled:hover:scale-100 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
             <ChevronsLeft className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -160,7 +207,7 @@ export function Pagination({
           type="button"
           disabled={page === 1 || loading}
           onClick={() => onPageChange(Math.max(1, page - 1))}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm active:scale-95 disabled:hover:scale-100 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs font-semibold"
+          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm active:scale-95 disabled:hover:scale-100 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         >
           <ChevronLeft className="w-4 h-4" aria-hidden="true" />{' '}
           <span className="sr-only sm:not-sr-only">Anterior</span>
@@ -171,7 +218,7 @@ export function Pagination({
           type="button"
           disabled={page === totalPages || totalPages === 0 || loading}
           onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm active:scale-95 disabled:hover:scale-100 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs font-semibold"
+          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm active:scale-95 disabled:hover:scale-100 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         >
           <span className="sr-only sm:not-sr-only">Próxima</span>{' '}
           <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -185,7 +232,7 @@ export function Pagination({
             onClick={() => onPageChange(totalPages)}
             title="Última página"
             aria-label="Última página"
-            className="p-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm active:scale-95 disabled:hover:scale-100 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs font-semibold"
+            className="p-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm active:scale-95 disabled:hover:scale-100 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
             <ChevronsRight className="w-4 h-4" aria-hidden="true" />
           </button>

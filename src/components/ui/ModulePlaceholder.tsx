@@ -1,5 +1,5 @@
 import { Target, LineChart, Layers, Settings } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 
 interface PlaceholderProps {
   title: string;
@@ -16,11 +16,13 @@ const iconMap = {
 
 export function ModulePlaceholder({ title, description, icon }: PlaceholderProps) {
   const Icon = iconMap[icon];
+  const reduceMotion = Boolean(useReducedMotion());
   return (
     <div className="flex-1 w-full h-full p-8 flex items-center justify-center bg-gray-50 dark:bg-midnight/20">
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: reduceMotion ? 0 : 20 }}
         animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: reduceMotion ? 0 : 0.3 }}
         className="max-w-md w-full text-center space-y-6 p-10 bg-white dark:bg-[var(--surface)] border border-[var(--line)] rounded-2xl shadow-xl"
       >
         <div className="w-16 h-16 mx-auto bg-brand/10 text-brand rounded-xl flex items-center justify-center">

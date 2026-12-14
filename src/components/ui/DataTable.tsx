@@ -142,13 +142,14 @@ export function DataTable<T>({
                         <button
                           type="button"
                           onClick={header.column.getToggleSortingHandler()}
-                          aria-label={`Ordenar por ${label}${
+                          // WCAG 2.5.3: nome começa pelo rótulo visível da coluna.
+                          aria-label={`${label} (ordenar${
                             sorted === 'asc'
                               ? ', atualmente crescente'
                               : sorted === 'desc'
                                 ? ', atualmente decrescente'
                                 : ''
-                          }`}
+                          })`}
                           className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-1 uppercase tracking-widest transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
                             meta?.align === 'right' ? 'flex-row-reverse' : ''
                           }`}

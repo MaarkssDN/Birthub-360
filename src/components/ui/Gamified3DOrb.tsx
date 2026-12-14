@@ -3,7 +3,7 @@ import { Float, MeshDistortMaterial, Sparkles } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
 import confetti from 'canvas-confetti';
 import { useReducedMotion } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import { BRAND } from '../../config/brand.js';
 import { SoundFX } from '../../lib/soundEffects.js';
@@ -127,7 +127,7 @@ export function Gamified3DOrb({
   onOrbClick,
   className,
 }: Gamified3DOrbProps) {
-  const containerRef = useRef<HTMLButtonElement>(null);
+  const containerRef = useRef<HTMLElement>(null);
   const reduceMotion = Boolean(useReducedMotion());
   const [isIntersecting, setIsIntersecting] = useState(true);
   const [isTabVisible, setIsTabVisible] = useState(
@@ -163,6 +163,8 @@ export function Gamified3DOrb({
 
     // Celebração com confetes em leque
     confetti({
+      // canvas-confetti lê a media query e não dispara p/ quem pede menos movimento.
+      disableForReducedMotion: true,
       particleCount: 35,
       spread: 55,
       origin: { y: 0.7 },
@@ -181,28 +183,47 @@ export function Gamified3DOrb({
     }, 1200);
   };
 
+  const canvas = (
+    <Canvas
+      camera={{ position: [0, 0, 4.2], fov: 45 }}
+      frameloop={shouldAnimate ? 'always' : 'demand'}
+      dpr={[1, 1.5]}
+    >
+      <ambientLight intensity={0.65} />
+      <pointLight position={[4, 4, 4]} intensity={2.8} color={BRAND.colors.brandAccent} />
+      <pointLight position={[-4, -3, 2]} intensity={2} color={BRAND.colors.iris} />
+      <directionalLight position={[0, 5, 2]} intensity={1.2} />
+      <GemScene animate={shouldAnimate} onClick={handleInteract} isBoosting={isBoosting} />
+    </Canvas>
+  );
+
+  // Não-interativo é decorativo: botão desabilitado sairia da ordem de
+  // Tab mas continuaria anunciado como controle morto no leitor de tela.
+  // O contexto (nível/XP, título da tela) já está em texto ao redor.
+  if (!interactive) {
+    return (
+      <div
+        ref={containerRef as RefObject<HTMLDivElement>}
+        style={{ width: size, height: size }}
+        className={`relative select-none ${className || ''}`}
+        aria-hidden="true"
+      >
+        {canvas}
+      </div>
+    );
+  }
+
   return (
     <button
       type="button"
-      ref={containerRef}
+      ref={containerRef as RefObject<HTMLButtonElement>}
       style={{ width: size, height: size }}
       className={`relative select-none appearance-none border-0 bg-transparent p-0 ${className || ''}`}
       onClick={handleInteract}
-      disabled={!interactive}
-      title={interactive ? 'Clique no Cristal 3D para obter impulso de energia!' : undefined}
-      aria-label={interactive ? 'Interagir com o cristal de energia 3D' : 'Cristal de energia 3D'}
+      title="Clique no Cristal 3D para obter impulso de energia!"
+      aria-label="Interagir com o cristal de energia 3D"
     >
-      <Canvas
-        camera={{ position: [0, 0, 4.2], fov: 45 }}
-        frameloop={shouldAnimate ? 'always' : 'demand'}
-        dpr={[1, 1.5]}
-      >
-        <ambientLight intensity={0.65} />
-        <pointLight position={[4, 4, 4]} intensity={2.8} color={BRAND.colors.brandAccent} />
-        <pointLight position={[-4, -3, 2]} intensity={2} color={BRAND.colors.iris} />
-        <directionalLight position={[0, 5, 2]} intensity={1.2} />
-        <GemScene animate={shouldAnimate} onClick={handleInteract} isBoosting={isBoosting} />
-      </Canvas>
+      {canvas}
     </button>
   );
 }

@@ -1,52 +1,15 @@
-import { motion, useReducedMotion } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
-import type React from 'react';
-import { Button } from './Button.js';
-
-interface EmptyStateProps {
-  title: string;
-  description: string;
-  actionLabel?: string;
-  onAction?: () => void;
-  icon?: React.ReactNode;
-}
-
-export function EmptyState({ title, description, actionLabel, onAction, icon }: EmptyStateProps) {
-  const reduceMotion = useReducedMotion();
-
-  return (
-    <motion.div
-      initial={reduceMotion ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.2, ease: 'easeOut' }}
-      className="relative my-6 flex flex-col items-center justify-center overflow-hidden rounded-card border border-line bg-surface p-12 text-center shadow-card"
-    >
-      {/* Ícone puramente decorativo — o título/descrição já carregam a informação
-          (evita anúncio redundante por leitor de tela). */}
-      <div
-        aria-hidden="true"
-        className="icon-3d icon-3d-cyan relative z-10 mb-4 text-[color:var(--color-brand-accent)]"
-        style={{ width: 48, height: 48, borderRadius: '9999px' }}
-      >
-        {icon || <Sparkles className="h-5 w-5" strokeWidth={1.5} />}
-      </div>
-
-      <h3 className="relative z-10 mb-2 font-display text-xl font-semibold tracking-[-0.02em] text-ink">
-        {title}
-      </h3>
-      <p className="relative z-10 text-ink-2 max-w-md mb-6 text-sm leading-relaxed">
-        {description}
-      </p>
-
-      {actionLabel && onAction && (
-        <Button
-          onClick={onAction}
-          variant="primary"
-          className="relative z-10 cursor-pointer text-xs font-bold"
-        >
-          {actionLabel}
-        </Button>
-      )}
-    </motion.div>
-  );
-}
+/**
+ * Adaptador de compatibilidade — fonte única é o EmptyState canônico de
+ * `components/feedback` (S30-03, role="status" + aria-live="polite").
+ *
+ * Deduplicação (Agente 33 Célia): existiam dois EmptyState com a mesma API
+ * (title/description/actionLabel/onAction/icon; o canônico ainda aceita
+ * className). Os 27 consumidores deste caminho passam a renderizar o
+ * canônico sem mudar código, ganhando a semântica de anúncio para leitores
+ * de tela. Diferença visual registrada p/ snapshot do CI: sai o cartão
+ * sólido p-12 com ícone 3D/Sparkles e botão primary; entra o canônico
+ * tracejado p-8 com Inbox e botão vancouver.
+ *
+ * Código novo deve importar de `components/feedback/EmptyState` direto.
+ */
+export { EmptyState, type EmptyStateProps } from '../feedback/EmptyState.js';

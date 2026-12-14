@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useId, useRef, useState } from 'react';
 import { Button } from './Button.js';
 import { Dialog } from './Dialog.js';
 
@@ -21,6 +21,8 @@ export interface ConfirmOptions {
 export function useConfirmDialog() {
   const [options, setOptions] = useState<ConfirmOptions | null>(null);
   const resolverRef = useRef<((value: boolean) => void) | null>(null);
+  const descriptionId = useId();
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   const confirm = useCallback((opts: ConfirmOptions) => {
     return new Promise<boolean>((resolve) => {
@@ -38,12 +40,19 @@ export function useConfirmDialog() {
   const dialog = options ? (
     <Dialog
       isOpen
+      alert
+      describedById={descriptionId}
+      // Foco inicial no Cancelar: Enter acidental não confirma ação destrutiva.
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        cancelRef.current?.focus();
+      }}
       onClose={() => settle(false)}
       title={options.title}
       variant={options.variant === 'danger' ? 'classic' : 'cosmic'}
       footer={
         <>
-          <Button variant="secondary" sound="click" onClick={() => settle(false)}>
+          <Button ref={cancelRef} variant="secondary" sound="click" onClick={() => settle(false)}>
             {options.cancelLabel ?? 'Cancelar'}
           </Button>
           <Button
@@ -57,7 +66,9 @@ export function useConfirmDialog() {
         </>
       }
     >
-      <p className="text-sm text-ink-2 leading-relaxed">{options.description}</p>
+      <p id={descriptionId} className="text-sm text-ink-2 leading-relaxed">
+        {options.description}
+      </p>
     </Dialog>
   ) : null;
 

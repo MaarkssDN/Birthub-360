@@ -44,8 +44,11 @@ export const ToolTechPopover: React.FC<ToolTechPopoverProps> = ({
     // equivalente de teclado é o Escape (tratado no useEffect acima) — o padrão de dismiss
     // por overlay não-focável é o mesmo endossado pelas ARIA Authoring Practices para diálogos,
     // por isso o disable pontual abaixo (mesmo raciocínio já documentado em CrmBoard.tsx).
-    <button
-      type="button"
+    // Backdrop é div, não button: envolver o diálogo num <button> aninhava
+    // botões dentro de botão (HTML inválido, anúncio confuso no leitor).
+    // biome-ignore lint/a11y/noStaticElementInteractions: clique no backdrop é conveniência de mouse; equivalente de teclado é o Escape (useEffect acima)
+    // biome-ignore lint/a11y/useKeyWithClickEvents: idem — Escape fecha, foco inicial/restauração tratados no useEffect
+    <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
       onClick={(event) => {
         // Só fecha se o clique foi no próprio backdrop, não em algo dentro do painel.
@@ -110,7 +113,7 @@ export const ToolTechPopover: React.FC<ToolTechPopoverProps> = ({
             ref={closeButtonRef}
             onClick={onClose}
             aria-label="Fechar"
-            className="p-2 rounded-xl text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors"
+            className="p-2 rounded-xl text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
           >
             <X className="w-5 h-5" />
           </button>
@@ -143,6 +146,6 @@ export const ToolTechPopover: React.FC<ToolTechPopoverProps> = ({
           </button>
         </div>
       </div>
-    </button>
+    </div>
   );
 };

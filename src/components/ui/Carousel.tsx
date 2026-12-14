@@ -13,8 +13,16 @@
 
 import Autoplay from 'embla-carousel-autoplay';
 import useEmblaCarousel from 'embla-carousel-react';
+import { useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 interface CarouselProps {
   children: ReactNode;
@@ -39,7 +47,20 @@ export function Carousel({
   slideClassName = '',
   onSlideChange,
 }: CarouselProps) {
-  const plugins = autoPlay > 0 ? [Autoplay({ delay: autoPlay, stopOnInteraction: true })] : [];
+  const reduceMotion = useReducedMotion();
+  // Autoplay é movimento iniciado sem ação do usuário: quem pede menos
+  // movimento não recebe avanço automático, e hover/foco pausam (WCAG 2.2.2).
+  const plugins =
+    autoPlay > 0 && !reduceMotion
+      ? [
+          Autoplay({
+            delay: autoPlay,
+            stopOnInteraction: true,
+            stopOnMouseEnter: true,
+            stopOnFocusIn: true,
+          }),
+        ]
+      : [];
 
   const [emblaRef, emblaApi] = useEmblaCarousel(
     { loop, align: 'start', skipSnaps: false },
@@ -75,6 +96,20 @@ export function Carousel({
   const scrollPrev = useCallback(() => emblaApi?.scrollPrev(), [emblaApi]);
   const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi]);
   const scrollTo = useCallback((index: number) => emblaApi?.scrollTo(index), [emblaApi]);
+  const dotRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  // Dots como tabs: roving tabindex, setas/Home/End movem foco e slide.
+  const onDotKeyDown = (event: KeyboardEvent, index: number) => {
+    const last = scrollSnaps.length - 1;
+    let next: number | null = null;
+    if (event.key === 'ArrowRight') next = index === last ? 0 : index + 1;
+    else if (event.key === 'ArrowLeft') next = index === 0 ? last : index - 1;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = last;
+    if (next === null) return;
+    event.preventDefault();
+    dotRefs.current[next]?.focus();
+    scrollTo(next);
+  };
 
   return (
     // <section aria-label> produziria a mesma role region na árvore de acessibilidade que
@@ -102,7 +137,7 @@ export function Carousel({
             className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm transition-colors
               disabled:opacity-0 disabled:pointer-events-none hover:border-brand/40 hover:text-brand"
           >
-            <ChevronLeft className="h-5 w-5" />
+            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -112,7 +147,7 @@ export function Carousel({
             className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm transition-colors
               disabled:opacity-0 disabled:pointer-events-none hover:border-brand/40 hover:text-brand"
           >
-            <ChevronRight className="h-5 w-5" />
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
           </button>
         </>
       )}
@@ -131,10 +166,20 @@ export function Carousel({
               role="tab"
               aria-selected={idx === selectedIndex}
               aria-label={`Ir para slide ${idx + 1}`}
+              tabIndex={idx === selectedIndex ? 0 : -1}
+              ref={(el) => {
+                dotRefs.current[idx] = el;
+              }}
+              onKeyDown={(event) => onDotKeyDown(event, idx)}
               onClick={() => scrollTo(idx)}
-              className={`h-2 rounded-full transition-colors duration-300
-                ${idx === selectedIndex ? 'w-6 bg-brand' : 'w-2 bg-line hover:bg-ink-2'}`}
-            />
+              className="flex min-h-6 min-w-6 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            >
+              {/* Alvo de toque ≥24px (WCAG 2.5.8); o dot visual segue 8px. */}
+              <span
+                aria-hidden="true"
+                className={`h-2 rounded-full transition-colors duration-300 ${idx === selectedIndex ? 'w-6 bg-brand' : 'w-2 bg-line hover:bg-ink-2'}`}
+              />
+            </button>
           ))}
         </div>
       )}

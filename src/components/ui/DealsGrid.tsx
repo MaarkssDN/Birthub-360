@@ -46,7 +46,7 @@ export function DealCard({
         if (soundHover) SoundFX.play('hover');
       }}
       className={cn(
-        'group relative flex flex-col justify-between gap-2.5 rounded-2xl border border-l-[3.5px] bg-surface-elevated/85 p-4 shadow-sm backdrop-blur-md transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-card-hover overflow-hidden',
+        'group relative flex h-full flex-col justify-between gap-2.5 rounded-2xl border border-l-[3.5px] bg-surface-elevated/85 p-4 shadow-sm backdrop-blur-md transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-card-hover overflow-hidden',
         borderTone,
         isWon && 'shadow-[0_4px_20px_rgba(16,185,129,0.12)]',
       )}
@@ -82,6 +82,7 @@ export function DealCard({
             isWon ? 'text-ok' : 'text-ink',
           )}
         >
+          <span className="sr-only">Valor do negócio: </span>
           {formatValue(value)}
         </span>
       </div>
@@ -102,10 +103,12 @@ export function DealsGrid({
     return <p className="text-xs text-ink-2">{emptyLabel}</p>;
   }
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {deals.map((deal) => (
-        <DealCard key={deal.id} deal={deal} formatValue={formatValue} />
+        <li key={deal.id} className="min-w-0">
+          <DealCard deal={deal} formatValue={formatValue} />
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '../../lib/utils.js';
 import { SoundFX } from '../../lib/soundEffects.js';
 
@@ -31,8 +31,9 @@ export function ButtonGroup<T extends string = string>({
   soundFeedback = false,
   label,
 }: ButtonGroupProps<T>) {
+  const reduceMotion = Boolean(useReducedMotion());
   const sizeClasses = {
-    sm: 'text-xs py-1 px-3',
+    sm: 'min-h-6 text-xs py-1 px-3',
     default: 'text-sm py-1.5 px-4',
     lg: 'text-base py-2 px-5',
   };
@@ -72,7 +73,9 @@ export function ButtonGroup<T extends string = string>({
               <motion.div
                 layoutId="segmented-pill-active"
                 className="absolute inset-0 rounded-full bg-surface border border-brand/30 shadow-sm z-[-1]"
-                transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                transition={
+                  reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 450, damping: 35 }
+                }
               />
             )}
             {item.icon && <span className="shrink-0">{item.icon}</span>}

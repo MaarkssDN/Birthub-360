@@ -22,6 +22,7 @@ export function CopyButton({
   ...props
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
@@ -50,6 +51,7 @@ export function CopyButton({
       }
 
       SoundFX.play('confirm');
+      setCopyError(false);
       setCopied(true);
 
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -58,30 +60,49 @@ export function CopyButton({
       }, timeout);
     } catch {
       SoundFX.play('error');
+      // Falha antes era só som — sem anúncio, leitor de tela não sabia.
+      setCopied(false);
+      setCopyError(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
+        setCopyError(false);
+      }, timeout);
     }
   };
 
   return (
-    <button
-      type="button"
-      onClick={handleCopy}
-      aria-label={copied ? copiedLabel : label}
-      title={copied ? copiedLabel : label}
-      className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-2 shadow-sm transition-colors duration-200 hover:border-brand/30 hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer active:scale-95',
-        copied && 'border-ok/30 bg-ok/10 text-ok-active',
-        className,
-      )}
-      {...props}
-    >
-      <span className={cn('transition-transform duration-200', copied && 'scale-110')}>
-        {copied ? (
-          <Check className="h-3.5 w-3.5 text-ok-active animate-in zoom-in-50 duration-150" />
-        ) : (
-          <Copy className="h-3.5 w-3.5" />
-        )}
+    <>
+      {/* Live regions persistentes: trocar só o aria-label do botão focado
+          não é anunciado de forma confiável. */}
+      <span role="status" className="sr-only">
+        {copied ? copiedLabel : ''}
       </span>
-      {showText && <span>{copied ? copiedLabel : label}</span>}
-    </button>
+      {copyError && (
+        <span role="alert" className="sr-only">
+          Não foi possível copiar
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={handleCopy}
+        aria-label={copied ? copiedLabel : label}
+        title={copied ? copiedLabel : label}
+        className={cn(
+          'inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-2 shadow-sm transition-colors duration-200 hover:border-brand/30 hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer active:scale-95',
+          copied && 'border-ok/30 bg-ok/10 text-ok-active',
+          className,
+        )}
+        {...props}
+      >
+        <span className={cn('transition-transform duration-200', copied && 'scale-110')}>
+          {copied ? (
+            <Check className="h-3.5 w-3.5 text-ok-active animate-in zoom-in-50 duration-150" />
+          ) : (
+            <Copy className="h-3.5 w-3.5" />
+          )}
+        </span>
+        {showText && <span>{copied ? copiedLabel : label}</span>}
+      </button>
+    </>
   );
 }

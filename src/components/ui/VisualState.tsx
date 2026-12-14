@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
   Ban,
@@ -8,7 +9,6 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { cn } from '../../lib/utils.js';
 
 export type VisualStateType =
@@ -31,37 +31,37 @@ interface VisualStateMeta {
 
 const STATE_META: Record<VisualStateType, VisualStateMeta> = {
   LIVE: {
-    label: 'Live',
+    label: 'Ao vivo',
     color: 'text-[color:var(--color-heading-success)]',
     bgColor: 'bg-[color:var(--color-heading-success)]/10',
     borderColor: 'border-[color:var(--color-heading-success)]/30',
   },
   SYNCING: {
-    label: 'Syncing',
+    label: 'Sincronizando',
     color: 'text-[color:var(--color-heading-blue)]',
     bgColor: 'bg-[color:var(--color-heading-blue)]/10',
     borderColor: 'border-[color:var(--color-heading-blue)]/30',
   },
   PROCESSING: {
-    label: 'Processing',
+    label: 'Processando',
     color: 'text-[color:var(--color-heading-iris)]',
     bgColor: 'bg-[color:var(--color-heading-iris)]/10',
     borderColor: 'border-[color:var(--color-heading-iris)]/30',
   },
   RECOMMENDED: {
-    label: 'Recommended',
+    label: 'Recomendado',
     color: 'text-[color:var(--color-heading-gold)]',
     bgColor: 'bg-[color:var(--color-heading-gold)]/10',
     borderColor: 'border-[color:var(--color-heading-gold)]/30',
   },
   ACTION_REQUIRED: {
-    label: 'Action Required',
+    label: 'Ação necessária',
     color: 'text-[color:var(--color-heading-gold)]',
     bgColor: 'bg-[color:var(--color-heading-gold)]/10',
     borderColor: 'border-[color:var(--color-heading-gold)]/40',
   },
   BLOCKED: {
-    label: 'Blocked',
+    label: 'Bloqueado',
     color: 'text-[color:var(--color-heading-danger)]',
     bgColor: 'bg-[color:var(--color-heading-danger)]/10',
     borderColor: 'border-[color:var(--color-heading-danger)]/30',
@@ -73,16 +73,16 @@ const STATE_META: Record<VisualStateType, VisualStateMeta> = {
     borderColor: 'border-[color:var(--color-heading-iris)]/30',
   },
   PLANNED: {
-    label: 'Planned',
+    label: 'Planejado',
     color: 'text-[color:var(--color-text-muted)]',
     bgColor: 'bg-[color:var(--color-text-muted)]/10',
     borderColor: 'border-[color:var(--color-text-muted)]/30',
   },
   NO_DATA: {
-    label: 'No Data',
-    color: 'text-white/40',
-    bgColor: 'bg-white/5',
-    borderColor: 'border-white/10',
+    label: 'Sem dados',
+    color: 'text-ink-2',
+    bgColor: 'bg-ink-2/10',
+    borderColor: 'border-ink-2/30',
   },
 };
 
@@ -115,7 +115,7 @@ export function VisualState({ state, label, size = 'md', className }: VisualStat
         pill,
         textSize,
         // ACTION_REQUIRED gets a subtle pulsing border animation
-        state === 'ACTION_REQUIRED' && 'animate-pulse',
+        state === 'ACTION_REQUIRED' && 'animate-pulse motion-reduce:animate-none',
         className,
       )}
       role="status"
@@ -132,21 +132,24 @@ export function VisualState({ state, label, size = 'md', className }: VisualStat
 function LiveDot({ className }: { className?: string }) {
   return (
     <span className={cn('relative inline-flex', className)}>
-      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[color:var(--color-heading-success)] opacity-60" />
+      <span className="absolute inline-flex h-full w-full animate-ping motion-reduce:animate-none rounded-full bg-[color:var(--color-heading-success)] opacity-60" />
       <span className="relative inline-flex h-full w-full rounded-full bg-[color:var(--color-heading-success)]" />
     </span>
   );
 }
 
 function SpinIcon({ className }: { className?: string }) {
-  return <RotateCcw className={cn('animate-spin', className)} />;
+  return <RotateCcw className={cn('animate-spin motion-reduce:animate-none', className)} />;
 }
 
 function PulseLoader({ className }: { className?: string }) {
+  const reduceMotion = Boolean(useReducedMotion());
   return (
     <motion.span
-      animate={{ opacity: [0.4, 1, 0.4] }}
-      transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
+      animate={reduceMotion ? { opacity: 1 } : { opacity: [0.4, 1, 0.4] }}
+      transition={
+        reduceMotion ? { duration: 0 } : { duration: 1.4, repeat: Infinity, ease: 'easeInOut' }
+      }
       className={cn('inline-flex', className)}
     >
       <Loader2 className="h-full w-full" />

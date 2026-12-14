@@ -1,4 +1,9 @@
-/**
+/** @deprecated Sem nenhum consumidor (nem testes) e fora do barrel
+ * ui/index.ts. Use `Drawer` (ui/Drawer.tsx) p/ painel lateral/inferior;
+ * se um bottom sheet deslizável mobile virar requisito, reavaliar este
+ * wrapper (falta botão fechar próprio e anel ring-brand registrado).
+ * Migração: docs/design-system/dedup-modal-bottomsheet.md.
+ *
  * BottomSheet — wrapper sobre Vaul (https://github.com/emilkowalski/vaul)
  *
  * Substitui modais/drawers em viewports mobile (< 768px) por um bottom sheet

@@ -95,7 +95,7 @@ describe('AIEmailGenerator', () => {
     const mailto = screen.getByRole('link', { name: /Enviar/ });
     expect(mailto).toHaveAttribute('href', expect.stringContaining('mailto:'));
 
-    fireEvent.click(screen.getByRole('button', { name: /Copiar Texto/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Copiar texto/ }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Assunto: Assunto IA'));
 
     // edição do corpo reflete no estado

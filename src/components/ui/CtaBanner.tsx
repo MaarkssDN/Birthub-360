@@ -22,7 +22,7 @@ export function CtaBanner({
       className={cn(
         'relative w-full max-w-6xl mx-auto rounded-3xl sm:rounded-[36px] overflow-hidden p-8 sm:p-14 text-center',
         'border border-[#00D4FF]/30 dark:border-[#00D4FF]/25 bg-gradient-to-b from-white via-slate-50 to-sky-50/20 dark:from-[#181920] dark:via-[#14151A] dark:to-[#0B1120]',
-        'shadow-[0_20px_60px_rgba(0,212,255,0.08)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.8)]',
+        'shadow-[0_20px_60px_color-mix(in_srgb,var(--brand)_8%,transparent)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.8)]',
         className,
       )}
       {...props}

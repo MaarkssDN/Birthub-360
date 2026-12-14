@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, Command, Mic, Sparkles, Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { playbookInfo } from '../../config/playbooks.js';
@@ -14,6 +14,7 @@ import { voiceCommandBus } from '../../lib/voiceCommandBus.js';
 // src/types/speech-recognition.d.ts (Web Speech API não faz parte da lib "DOM" do TypeScript).
 
 export function VoiceCommandWidget() {
+  const reduceMotion = Boolean(useReducedMotion());
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [lastAction, setLastAction] = useState<string | null>(null);
@@ -105,6 +106,11 @@ export function VoiceCommandWidget() {
 
       rec.onerror = () => {
         setIsListening(false);
+        // Erro de mídia (ex.: microfone negado) não pode ser silencioso:
+        // mesmo canal textual do navegador sem suporte (WCAG 1.2/4.1.3).
+        toast.error(
+          'Não consegui ouvir pelo microfone. Verifique a permissão do navegador e tente de novo.',
+        );
       };
 
       rec.onend = () => {
@@ -157,7 +163,8 @@ export function VoiceCommandWidget() {
           type="button"
           onClick={toggleListening}
           aria-label="Comando de Voz por Microfone"
-          className={`relative flex items-center justify-center w-11 h-11 rounded-2xl text-[#F8F9FF] shadow-xl transition-all duration-300 border cursor-pointer ${
+          aria-pressed={isListening}
+          className={`relative flex items-center justify-center w-11 h-11 rounded-2xl text-[#F8F9FF] shadow-xl transition-all duration-300 border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
             isListening
               ? 'border-critical/60 bg-critical animate-pulse ring-4 ring-critical/40 shadow-[0_0_25px_rgba(239,68,68,0.5)]'
               : 'border-brand/40 bg-gradient-to-br from-brand via-brand-2 to-brand text-on-brand hover:scale-105 active:scale-95 shadow-[0_6px_25px_rgba(212,175,55,0.4)] hover:shadow-[0_8px_30px_rgba(212,175,55,0.55)]'
@@ -173,8 +180,12 @@ export function VoiceCommandWidget() {
           )}
         </button>
 
-        {/* Tooltip Hover */}
-        <div className="absolute right-16 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-surface-elevated/95 backdrop-blur-md text-ink text-xs font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-xl border border-line flex items-center gap-1.5">
+        {/* Tooltip Hover — também com foco dentro do grupo; aria-hidden
+            porque o botão já tem aria-label + aria-pressed. */}
+        <div
+          aria-hidden="true"
+          className="absolute right-16 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-surface-elevated/95 backdrop-blur-md text-ink text-xs font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none shadow-xl border border-line flex items-center gap-1.5"
+        >
           <Command className="w-3.5 h-3.5 text-brand" />
           <span>Comando por Voz ({isListening ? 'Ouvindo...' : 'Clique para Falar'})</span>
         </div>
@@ -184,9 +195,10 @@ export function VoiceCommandWidget() {
       <AnimatePresence>
         {(isListening || lastAction || transcript) && (
           <motion.div
-            initial={{ opacity: 0, y: 10, scale: 0.95 }}
+            initial={{ opacity: 0, y: reduceMotion ? 0 : 10, scale: reduceMotion ? 1 : 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.95 }}
+            exit={{ opacity: 0, y: reduceMotion ? 0 : 10, scale: reduceMotion ? 1 : 0.95 }}
+            transition={{ duration: reduceMotion ? 0 : 0.3 }}
             className="absolute bottom-16 right-0 w-80 p-4 rounded-2xl bg-surface-elevated/95 border border-brand/35 shadow-[0_20px_50px_rgba(0,0,0,0.45)] backdrop-blur-2xl text-xs space-y-3 z-50 relative overflow-hidden"
           >
             {/* Top specular highlight */}
@@ -202,7 +214,7 @@ export function VoiceCommandWidget() {
                   setTranscript('');
                   setLastAction(null);
                 }}
-                className="text-[10px] text-ink-2 hover:text-ink font-semibold"
+                className="inline-flex min-h-6 items-center rounded px-2 text-[10px] text-ink-2 hover:text-ink font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 Limpar
               </button>
@@ -211,19 +223,25 @@ export function VoiceCommandWidget() {
             {isListening && (
               <div className="space-y-2 text-center py-1">
                 {/* Visualizador de Onda Sonora 2026 */}
-                <div className="flex items-center justify-center gap-1 h-6">
+                <div aria-hidden="true" className="flex items-center justify-center gap-1 h-6">
                   {[0.4, 0.8, 1, 0.6, 0.9, 0.5, 0.7].map((height, i) => (
                     <motion.span
                       key={`sound-wave-${i}`}
                       className="w-1 rounded-full bg-brand"
-                      animate={{
-                        height: ['4px', `${height * 20}px`, '4px'],
-                      }}
-                      transition={{
-                        duration: 0.6 + i * 0.1,
-                        repeat: Infinity,
-                        ease: 'easeInOut' as const,
-                      }}
+                      animate={
+                        reduceMotion
+                          ? { height: `${height * 20}px` }
+                          : { height: ['4px', `${height * 20}px`, '4px'] }
+                      }
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : {
+                              duration: 0.6 + i * 0.1,
+                              repeat: Infinity,
+                              ease: 'easeInOut' as const,
+                            }
+                      }
                     />
                   ))}
                 </div>
@@ -241,7 +259,10 @@ export function VoiceCommandWidget() {
             )}
 
             {lastAction && (
-              <div className="p-3 rounded-xl bg-success/15 border border-success/35 text-success-active dark:text-success flex items-center gap-2.5 backdrop-blur-sm">
+              <div
+                role="status"
+                className="p-3 rounded-xl bg-success/15 border border-success/35 text-success-active dark:text-success flex items-center gap-2.5 backdrop-blur-sm"
+              >
                 <Check className="w-4 h-4 text-success-active dark:text-success shrink-0" />
                 <span className="font-bold">{lastAction}</span>
               </div>

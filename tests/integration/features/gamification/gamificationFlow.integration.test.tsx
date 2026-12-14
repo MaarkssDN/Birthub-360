@@ -197,7 +197,7 @@ describe('Capacidade 2 — Gamificação: Fluxo Integrado do Cockpit Comercial',
         />,
       );
 
-      const toggleButton = screen.getByRole('button', { name: /abrir missões e conquistas/i });
+      const toggleButton = screen.getByRole('button', { name: /Missões & Badges \(abrir\)/i });
       fireEvent.click(toggleButton);
 
       const achievementsTab = screen.getByRole('button', { name: /conquistas 3d/i });

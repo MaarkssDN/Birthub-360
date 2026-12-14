@@ -30,6 +30,7 @@ export function BugReportButton() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [severity, setSeverity] = useState<BugReportSeverity>('MEDIUM');
+  const [errors, setErrors] = useState<{ title?: string; description?: string }>({});
   const { playbook } = useActivePlaybook();
 
   const isVisible = useFeatureFlag('bug_report_module', true);
@@ -40,6 +41,7 @@ export function BugReportButton() {
     setTitle('');
     setDescription('');
     setSeverity('MEDIUM');
+    setErrors({});
   };
 
   const handleClose = () => {
@@ -50,7 +52,18 @@ export function BugReportButton() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !description.trim()) return;
+    // Whitespace-only passa no `required` nativo; sem isto o submit retornava
+    // em silêncio (WCAG 3.3.1). Erro identificado por campo e anunciado.
+    const nextErrors: typeof errors = {};
+    if (!title.trim()) nextErrors.title = 'Informe um título para o relato.';
+    if (!description.trim()) nextErrors.description = 'Descreva o que aconteceu.';
+    setErrors(nextErrors);
+    if (nextErrors.title || nextErrors.description) {
+      document
+        .getElementById(nextErrors.title ? 'bug-report-title' : 'bug-report-description')
+        ?.focus();
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -79,10 +92,15 @@ export function BugReportButton() {
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Reportar um problema"
-          className="group relative flex items-center justify-center w-9 h-9 rounded-xl bg-surface text-ink-2 hover:text-ink hover:scale-105 active:scale-95 transition-colors duration-300 border border-line shadow-card cursor-pointer"
+          className="group relative flex items-center justify-center w-9 h-9 rounded-xl bg-surface text-ink-2 hover:text-ink hover:scale-105 active:scale-95 transition-colors duration-300 border border-line shadow-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
           <Bug className="w-4 h-4" />
-          <div className="absolute right-12 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface text-ink text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-xl border border-line">
+          {/* Rótulo visual da dica: aparece em hover E foco de teclado;
+              aria-hidden porque o botão já tem aria-label equivalente. */}
+          <div
+            aria-hidden="true"
+            className="absolute right-12 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface text-ink text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity pointer-events-none shadow-xl border border-line"
+          >
             Reportar problema
           </div>
         </button>
@@ -111,7 +129,7 @@ export function BugReportButton() {
             </>
           }
         >
-          <form id="bug-report-form" onSubmit={handleSubmit} className="space-y-4">
+          <form id="bug-report-form" onSubmit={handleSubmit} noValidate className="space-y-4">
             <p className="text-xs text-ink-2">
               URL, navegador e os últimos avisos técnicos desta aba são anexados automaticamente —
               você só precisa descrever o que aconteceu.
@@ -119,18 +137,29 @@ export function BugReportButton() {
 
             <div>
               <label htmlFor="bug-report-title" className="block text-sm font-bold text-ink mb-1.5">
-                Título
+                Título <span className="sr-only">(obrigatório)</span>
               </label>
               <input
                 id="bug-report-title"
                 type="text"
                 required
+                autoComplete="off"
                 maxLength={200}
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                aria-invalid={errors.title ? true : undefined}
+                aria-describedby={errors.title ? 'bug-report-title-erro' : undefined}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  if (errors.title) setErrors((prev) => ({ ...prev, title: undefined }));
+                }}
                 placeholder="Ex.: Botão de salvar não responde na tela de Leads"
-                className="w-full rounded-card border border-line bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className={`w-full rounded-card border ${errors.title ? 'border-danger' : 'border-line'} bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring`}
               />
+              {errors.title && (
+                <p id="bug-report-title-erro" role="alert" className="mt-1.5 text-xs text-danger">
+                  {errors.title}
+                </p>
+              )}
             </div>
 
             <div>
@@ -138,18 +167,34 @@ export function BugReportButton() {
                 htmlFor="bug-report-description"
                 className="block text-sm font-bold text-ink mb-1.5"
               >
-                O que aconteceu?
+                O que aconteceu? <span className="sr-only">(obrigatório)</span>
               </label>
               <textarea
                 id="bug-report-description"
                 required
+                autoComplete="off"
                 maxLength={5000}
                 rows={4}
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                aria-invalid={errors.description ? true : undefined}
+                aria-describedby={errors.description ? 'bug-report-description-erro' : undefined}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  if (errors.description)
+                    setErrors((prev) => ({ ...prev, description: undefined }));
+                }}
                 placeholder="O que você esperava que acontecesse, e o que aconteceu de fato"
-                className="w-full rounded-card border border-line bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand resize-none"
+                className={`w-full rounded-card border ${errors.description ? 'border-danger' : 'border-line'} bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring resize-none`}
               />
+              {errors.description && (
+                <p
+                  id="bug-report-description-erro"
+                  role="alert"
+                  className="mt-1.5 text-xs text-danger"
+                >
+                  {errors.description}
+                </p>
+              )}
             </div>
 
             <div>
@@ -163,7 +208,7 @@ export function BugReportButton() {
                 id="bug-report-severity"
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value as BugReportSeverity)}
-                className="w-full rounded-card border border-line bg-surface-2 px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="w-full rounded-card border border-line bg-surface-2 px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 {SEVERITY_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
