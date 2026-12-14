@@ -32,6 +32,7 @@ import { useI18n } from '../../../i18n/index.js';
 import { hasRequiredRole } from '../../../lib/auth/authorization.js';
 import { authClient } from '../../../lib/auth-client.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
+import { ApiKeysPanel } from '../../api-keys/components/ApiKeysPanel.js';
 import { FeatureFlagsPanel } from '../../feature-flags/components/FeatureFlagsPanel.js';
 import { Integrations } from '../../integrations/components/Integrations.js';
 import { AuditLogs } from '../../lgpd/components/AuditLogs.js';
@@ -60,6 +61,7 @@ export function Settings() {
     | 'users'
     | 'integrations'
     | 'featureFlags'
+    | 'apiKeys'
     | 'audit'
     | 'memory'
     | 'dedup'
@@ -246,6 +248,22 @@ export function Settings() {
                 }`}
               >
                 <Flag size={16} /> Feature Flags
+              </button>
+            )}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  SoundFX.play('navigate');
+                  setActiveTab('apiKeys');
+                }}
+                className={`flex items-center gap-2 pb-3 border-b-2 font-bold text-sm transition-colors whitespace-nowrap cursor-pointer ${
+                  activeTab === 'apiKeys'
+                    ? 'border-brand text-brand-ink dark:text-brand'
+                    : 'border-transparent text-ink-2 hover:text-ink hover:border-line'
+                }`}
+              >
+                <KeyRound size={16} /> Chaves de API
               </button>
             )}
             {canViewAudit && (
@@ -657,6 +675,12 @@ export function Settings() {
             {activeTab === 'featureFlags' && isAdmin && (
               <div className="space-y-6">
                 <FeatureFlagsPanel />
+              </div>
+            )}
+
+            {activeTab === 'apiKeys' && isAdmin && (
+              <div className="space-y-6">
+                <ApiKeysPanel />
               </div>
             )}
 
