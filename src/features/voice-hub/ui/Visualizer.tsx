@@ -1,4 +1,4 @@
-import React from 'react';
+import type { FC } from 'react';
 
 export interface AudioStreamVisualizerProps {
   sampleRateHz: number;
@@ -28,7 +28,7 @@ export function evaluateRealMicrophoneSignal(props: AudioStreamVisualizerProps):
   };
 }
 
-export const VoiceAudioVisualizer: React.FC<AudioStreamVisualizerProps> = (props) => {
+export const VoiceAudioVisualizer: FC<AudioStreamVisualizerProps> = (props) => {
   const signal = evaluateRealMicrophoneSignal(props);
   return (
     <div
