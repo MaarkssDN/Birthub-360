@@ -49,9 +49,9 @@ describe('Superset Lote A — seed sintético de cohort', () => {
 
   it('rejeita dataset sem marcador sintético ou fora do tenant fictício', () => {
     const seedData = generateSyntheticCohortSeed();
-    expect(() =>
-      assertSyntheticCohortSeed({ ...seedData, synthetic: false as never }),
-    ).toThrow(/marcador sintético/);
+    expect(() => assertSyntheticCohortSeed({ ...seedData, synthetic: false as never })).toThrow(
+      /marcador sintético/,
+    );
     expect(() =>
       assertSyntheticCohortSeed({ ...seedData, tenantId: 'tenant-real' as never }),
     ).toThrow(/tenant sintético/);
