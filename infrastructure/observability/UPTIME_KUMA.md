@@ -68,6 +68,29 @@ novo/vazio. Depois suba o serviço, confira login, monitores e histórico e
 registre a evidência. Nunca versione o arquivo de backup: ele pode conter
 configuração de notificações e segredos.
 
+## Ensaio sintético de backup/restore (sem tocar o volume real)
+
+Para provar o procedimento sem risco e sem dado real, ensaie com um volume
+descartável e conteúdo falso, nunca sobre `birthhub_uptime_kuma_data`:
+
+1. Crie um volume temporário (ex.: `uptime_kuma_drill`) com um arquivo
+   sintético qualquer (texto falso, sem segredo, sem PII).
+2. Faça o backup desse volume com o mesmo comando `tar czf` acima,
+   trocando o nome do volume e do arquivo.
+3. Restaure o arquivo em um segundo volume temporário vazio
+   (ex.: `uptime_kuma_drill_restore`) e confira que o arquivo sintético
+   voltou idêntico (nome e conteúdo falso).
+4. Registre a evidência (data, comandos, resultado) e apague os dois
+   volumes temporários e o arquivo de ensaio.
+5. Critério de aceite: restore íntegro do conteúdo sintético e nenhum
+   acesso ao volume real durante o ensaio. Se o ensaio falhar, o
+   procedimento real está reprovado até a correção — não tente direto no
+   volume real.
+
+Este ensaio valida o mecanismo, não o conteúdo: backup/restore do volume
+real continua sendo operação do operador, com o serviço parado e cópia
+prévia preservada, conforme a seção anterior.
+
 ## Rollback
 
 Pare/remova apenas o serviço e seus monitores/status internos. A aplicação não
