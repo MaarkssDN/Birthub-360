@@ -45,6 +45,7 @@ export function FirstStepsChecklist() {
 
   const [completedIds, setCompletedIds] = useState<Set<string>>(() => readCompletedIds(storageKey));
   const [dismissed, setDismissed] = useState<boolean>(() => readDismissed(storageKey));
+  const [celebrate, setCelebrate] = useState(false);
 
   useEffect(() => {
     setCompletedIds(readCompletedIds(storageKey));
@@ -62,15 +63,17 @@ export function FirstStepsChecklist() {
   const completedCount = steps.filter((step) => completedIds.has(step.id)).length;
   const allCompleted = steps.length > 0 && completedCount === steps.length;
 
-  if (!currentUser || dismissed || allCompleted) return null;
+  // Concluir tudo na sessão não some em silêncio (37 Suri): celebra até dispensar.
+  if (!currentUser || dismissed || (allCompleted && !celebrate)) return null;
 
   const toggleCompleted = (id: string) => {
-    setCompletedIds((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    // B2-09 (37 Suri): nenhum efeito colateral dentro do updater — próximo
+    // estado calculado fora, celebrate deriva dele; desmarcar reseta.
+    const next = new Set(completedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setCompletedIds(next);
+    setCelebrate(steps.length > 0 && steps.every((step) => next.has(step.id)));
   };
 
   const progressPercent =
@@ -120,6 +123,11 @@ export function FirstStepsChecklist() {
           <p className="text-xs font-medium text-ink-2">
             {t('firstSteps.progress', { completed: completedCount, total: steps.length })}
           </p>
+          {celebrate && allCompleted && (
+            <p role="status" className="text-xs font-medium text-ok">
+              {t('firstSteps.celebrate')}
+            </p>
+          )}
         </div>
 
         <ul className="grid gap-3 md:grid-cols-2">
