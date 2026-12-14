@@ -72,11 +72,16 @@ const envSchema = z
     // de orçamento (src/lib/ai/budget.ts): ao atingir este teto (soma de AILog.cost do mês corrente,
     // em todas as organizações), toda nova chamada de IA passa a lançar `AiBudgetExceededError` em vez
     // de contatar um provedor — decisão de produto (bloquear, não degradar nem só notificar) tomada
-    // explicitamente nesta rodada. Opcional e sem default: sem configurar, nem a métrica é publicada
+    // explicitamente nesta rodada. Opcional e sem default: sem configurar, a métrica não é publicada
     // em /metrics (evita um "0" fabricado que faria a divisão custo/orçamento do alerta virar +Inf a
-    // qualquer custo real) nem o circuit breaker de orçamento bloqueia nada — mesmo comportamento
-    // "sem teto" de antes.
+    // qualquer custo real), mas o circuit breaker NÃO fica "sem teto": desde DEM-20261211-002 ele
+    // aplica `AI_DEFAULT_MONTHLY_BUDGET_USD` (abaixo).
     AI_MONTHLY_BUDGET_USD: z.coerce.number().positive().optional(),
+    // Tetos PADRÃO (USD/mês) aplicados quando NÃO há teto explícito — nunca "sem limite" (DEM-20261211-002).
+    // Global: vale quando `AI_MONTHLY_BUDGET_USD` não está definida. Por organização: vale quando
+    // `Organization.monthlyAiBudgetUsd` é nulo. Um teto explícito (env ou coluna) sempre prevalece.
+    AI_DEFAULT_MONTHLY_BUDGET_USD: z.coerce.number().positive().default(1000),
+    AI_DEFAULT_ORG_MONTHLY_BUDGET_USD: z.coerce.number().positive().default(100),
     // 20/15min por IP é apertado o bastante pra conter força bruta/credential stuffing, mas também
     // apertado demais pra uma suíte E2E que cria uma conta real por teste sequencialmente a partir
     // do mesmo IP (ver server.ts authLimiter) — configurável para o ambiente de CI poder abrir a
@@ -201,24 +206,6 @@ const envSchema = z
       .transform((value) => value === 'true'),
     N8N_WEBHOOK_URL: z.string().url().optional(),
 
-    // ── WhatsApp: transporte Baileys embutido (default) ou Evolution API 2.3.8 ──
-    // Blueprint 45 Onda 1 (Agente 56): a Evolution é só transporte atrás de
-    // whatsapp.service.ts; consentimento/opt-out/janela continuam no Birthub. Default
-    // 'baileys' = comportamento atual, rollback é voltar a flag. As EVOLUTION_* são
-    // opcionais aqui para a aplicação subir sem a Evolution; com WHATSAPP_TRANSPORT=evolution
-    // e sem URL/chave, o envio falha fechado (503) em vez de cair para o Baileys em silêncio.
-    WHATSAPP_TRANSPORT: z.enum(['baileys', 'evolution']).default('baileys'),
-    EVOLUTION_API_URL: z.string().url().optional(),
-    EVOLUTION_API_KEY: z.string().optional(),
-    // Segredo compartilhado do webhook de entrada da Evolution (header
-    // x-evolution-webhook-secret, comparado em tempo constante). Sem ele, o webhook
-    // responde 503 e nada é escrito.
-    EVOLUTION_WEBHOOK_SECRET: z.string().optional(),
-    // URL interna que a Evolution usa para devolver eventos ao Birthub
-    // (ex.: http://app:3005/api/whatsapp/evolution/webhook). Sem ela, a instância é
-    // criada sem webhook e a entrada não chega — configurar junto da flag.
-    EVOLUTION_WEBHOOK_URL: z.string().url().optional(),
-
     // ── SDR de voz (Birth Voices Hub) ────────────────────────────────────────
     // Todas opcionais: sem elas a integração fica inerte (nenhuma ligação é disparada e o webhook
     // responde 503), em vez de impedir a aplicação inteira de subir.
@@ -309,6 +296,13 @@ const envSchema = z
      * (/api/public/lead-capture). Vazio = cai para SMTP_FROM/SMTP_USER; sem nenhum
      * dos três a rota responde 503 (nunca finge captura). */
     LEAD_CAPTURE_EMAIL: z.string().optional(),
+    // 'baileys' = comportamento atual, rollback é voltar a flag. As EVOLUTION_* são
+    // opcionais aqui para a aplicação subir sem a Evolution; com WHATSAPP_TRANSPORT=evolution
+    WHATSAPP_TRANSPORT: z.enum(['baileys', 'evolution']).default('baileys'),
+    EVOLUTION_API_URL: z.string().url().optional(),
+    EVOLUTION_API_KEY: z.string().optional(),
+    EVOLUTION_WEBHOOK_SECRET: z.string().optional(),
+    EVOLUTION_WEBHOOK_URL: z.string().url().optional(),
 
     // Segredo do webhook /api/webhooks/email/inbound (CYC-003, onda 26) — transporte de e-mail de
     // ENTRADA, hoje um stub (nenhum provedor real de inbound-parse plugado, ver
