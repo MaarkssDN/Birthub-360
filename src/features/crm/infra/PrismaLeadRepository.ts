@@ -16,6 +16,14 @@ import { recordStageTransition } from '../../../shared/services/leadStageHistory
 import type { Lead, LeadRepository } from '../domain/Lead.js';
 
 /**
+ * Teto da timeline nativa no `findById` (Fatia 2 da timeline comercial, Cadu 41):
+ * lead antigo não pode crescer o payload sem limite. Buscamos LIMIT+1 para saber
+ * se truncou sem um COUNT extra; o excedente nunca vai para o cliente, só o
+ * sinal aditivo `timelineTruncated` (o drawer declara o corte, não o esconde).
+ */
+export const LEAD_TIMELINE_LIMIT = 50;
+
+/**
  * CRM-011 (`docs/audits/repository-debt-audit/agents/CRM.md`): `Lead.status` (o enum `LeadStatus`
  * fixo, mapeado 1:1 pro Kanban legado em `CrmBoard.tsx`) e `Lead.pipelineStageId` (a etapa de um
  * `CrmPipeline` configurável por organização, usada por CRM360 e pelos relatórios de
@@ -235,11 +243,24 @@ export class PrismaLeadRepository implements LeadRepository {
         company: true,
         contact: true,
         activities: { orderBy: { date: 'desc' } },
-        timeline: { orderBy: { createdAt: 'desc' } },
+        // Fatia 2 (D3/D4 do desenho): teto de leitura + soft-delete filtrado —
+        // evento expurgado/anônimo (deletedAt preenchido) nunca reaparece no
+        // feed (risco LGPD), e o payload para de crescer sem limite.
+        timeline: {
+          where: { deletedAt: null },
+          orderBy: { createdAt: 'desc' },
+          take: LEAD_TIMELINE_LIMIT + 1,
+        },
         internalNotes: { orderBy: { createdAt: 'desc' } },
       },
     });
-    return lead ? (serializeLead(lead) as unknown as Lead) : null;
+    if (!lead) return null;
+    const timelineTruncated = lead.timeline.length > LEAD_TIMELINE_LIMIT;
+    return serializeLead({
+      ...lead,
+      timeline: timelineTruncated ? lead.timeline.slice(0, LEAD_TIMELINE_LIMIT) : lead.timeline,
+      timelineTruncated,
+    }) as unknown as Lead;
   }
 
   async create(organizationId: string, data: Partial<Lead> & { status: string }): Promise<Lead> {
@@ -457,7 +478,7 @@ export class PrismaLeadRepository implements LeadRepository {
       include: {
         company: true,
         contact: true,
-        timeline: { orderBy: { createdAt: 'desc' }, take: 1 },
+        timeline: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' }, take: 1 },
       },
     });
     if (matchedStage && currentLead.pipelineStageId !== matchedStage.id) {

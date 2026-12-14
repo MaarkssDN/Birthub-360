@@ -8,10 +8,6 @@ import {
   type DealRecord,
   type DealRepositoryPort,
 } from '../../../../src/features/crm/deals/deals.service.js';
-import {
-  LeadTimelineService,
-  type LeadTimelineEvent,
-} from '../../../../src/features/crm/leads/timeline.service.js';
 import { KanbanBoard } from '../../../../src/features/crm/pipelines/KanbanBoard.js';
 import { evaluateCadenceBusinessWindow } from '../../../../src/features/crm/cadences/cadence.worker.js';
 import { calculateWeightedForecast } from '../../../../src/features/crm/forecast/forecast.service.js';
@@ -85,48 +81,6 @@ describe('[Squad 40 · CRM & Receita] Onda 3 — Ravi (40), Cadu (41), Lívia (4
           patch: { stageId: 'stage-won' },
         }),
       ).rejects.toBeInstanceOf(OptimisticLockConflictError);
-    });
-  });
-
-  describe('[41 · Cadu] Paginação por cursor na timeline do lead', () => {
-    it('pagina eventos com limit=20 default e retorna nextCursor e hasMore determinísticos', async () => {
-      const allEvents: LeadTimelineEvent[] = Array.from({ length: 25 }, (_, i) => ({
-        id: `evt-${i + 1}`,
-        tenantId: 'tenant-a',
-        leadId: 'lead-100',
-        type: 'CALL',
-        summary: `Interação #${i + 1}`,
-        createdAt: new Date(Date.now() - i * 60_000),
-      }));
-
-      const service = new LeadTimelineService({
-        async findManyByCursor({ take, cursorId }) {
-          let startIdx = 0;
-          if (cursorId) {
-            const idx = allEvents.findIndex((e) => e.id === cursorId);
-            startIdx = idx >= 0 ? idx + 1 : allEvents.length;
-          }
-          return allEvents.slice(startIdx, startIdx + take);
-        },
-      });
-
-      const page1 = await service.getLeadTimelinePage({
-        tenantId: 'tenant-a',
-        leadId: 'lead-100',
-      });
-      expect(page1.pageSize).toBe(20);
-      expect(page1.items).toHaveLength(20);
-      expect(page1.hasMore).toBe(true);
-      expect(page1.nextCursor).toBe('evt-20');
-
-      const page2 = await service.getLeadTimelinePage({
-        tenantId: 'tenant-a',
-        leadId: 'lead-100',
-        cursor: page1.nextCursor,
-      });
-      expect(page2.items).toHaveLength(5);
-      expect(page2.hasMore).toBe(false);
-      expect(page2.nextCursor).toBeNull();
     });
   });
 

@@ -368,3 +368,79 @@ describe('PrismaLeadRepository — validação de tenant das FKs (handoff 01A→
     });
   });
 });
+
+/**
+ * Fatia 2 da timeline comercial (Cadu 41, D3/D4 do desenho): o `findById`
+ * incluía a timeline inteira, sem teto e sem filtrar soft-delete — lead
+ * antigo crescia o payload sem limite e evento expurgado/anônimo
+ * (`deletedAt` preenchido) podia reaparecer no feed (risco LGPD).
+ */
+describe('PrismaLeadRepository.findById — teto e expurgo da timeline (Fatia 2)', () => {
+  const baseLead = {
+    id: 'lead-1',
+    status: 'Lead_Recebido',
+    company: null,
+    contact: null,
+    activities: [],
+    internalNotes: [],
+  };
+  const event = (i: number) => ({
+    id: `evt-${i}`,
+    type: 'edition',
+    description: `Evento sintético ${i}`,
+    leadId: 'lead-1',
+    createdAt: new Date(Date.UTC(2026, 11, 13, 12, 0, -i)),
+    deletedAt: null,
+  });
+
+  it('consulta a timeline com deletedAt: null e take teto+1, corta em 50 e sinaliza timelineTruncated', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({
+      ...baseLead,
+      timeline: Array.from({ length: 51 }, (_, i) => event(i)),
+    });
+
+    const repo = new PrismaLeadRepository();
+    const lead = (await repo.findById('org-1', 'lead-1')) as unknown as {
+      timeline: unknown[];
+      timelineTruncated: boolean;
+    };
+
+    expect(prismaMock.lead.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'lead-1', organizationId: 'org-1' },
+        include: expect.objectContaining({
+          timeline: {
+            where: { deletedAt: null },
+            orderBy: { createdAt: 'desc' },
+            take: 51,
+          },
+        }),
+      }),
+    );
+    expect(lead.timeline).toHaveLength(50);
+    expect(lead.timelineTruncated).toBe(true);
+  });
+
+  it('não sinaliza truncamento quando a timeline cabe no teto (inclusive exatamente 50)', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({
+      ...baseLead,
+      timeline: Array.from({ length: 50 }, (_, i) => event(i)),
+    });
+
+    const repo = new PrismaLeadRepository();
+    const lead = (await repo.findById('org-1', 'lead-1')) as unknown as {
+      timeline: unknown[];
+      timelineTruncated: boolean;
+    };
+
+    expect(lead.timeline).toHaveLength(50);
+    expect(lead.timelineTruncated).toBe(false);
+  });
+
+  it('lead inexistente ou de outro tenant continua null, sem sinal fabricado', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue(null);
+
+    const repo = new PrismaLeadRepository();
+    await expect(repo.findById('org-1', 'lead-de-outra-org')).resolves.toBeNull();
+  });
+});

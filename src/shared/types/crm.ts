@@ -164,6 +164,10 @@ export interface Lead<TDate = Date> {
 
   activities?: Activity<TDate>[];
   timeline?: TimelineEvent<TDate>[];
+  /** Fatia 2 da timeline comercial: `true` quando o `findById` cortou a timeline
+   * nativa no teto (50 eventos mais recentes) — campo aditivo, ausente nas
+   * leituras que não incluem timeline. */
+  timelineTruncated?: boolean;
   internalNotes?: Note<TDate>[];
 
   createdAt: TDate;
@@ -185,9 +189,39 @@ export interface Activity<TDate = Date> {
   updatedAt: TDate;
 }
 
+/**
+ * Contrato fechado de `TimelineEvent.type` (Fatia 3 da timeline comercial,
+ * Agente 41): os 10 valores que os produtores reais gravam hoje. Escrita é
+ * fechada — produtor novo importa `TimelineEventType` e valor fora da união
+ * não compila; tipo novo exige registro aqui + rótulo no mapa exaustivo do
+ * drawer. Leitura é tolerante: legado/produtor futuro com valor desconhecido
+ * continua renderizando (rótulo genérico), nunca quebra o feed. Sem enum/
+ * CHECK no banco nesta etapa (spec 41-timeline-fatia3, Pietro/Vera depois).
+ */
+export const TIMELINE_EVENT_TYPES = [
+  'creation',
+  'edition',
+  'movement',
+  'activity',
+  'comment',
+  'generic',
+  'conversion',
+  'social_selling',
+  'whatsapp',
+  'email',
+] as const;
+
+export type TimelineEventType = (typeof TIMELINE_EVENT_TYPES)[number];
+
+export function isTimelineEventType(value: string): value is TimelineEventType {
+  return (TIMELINE_EVENT_TYPES as readonly string[]).includes(value);
+}
+
 export interface TimelineEvent<TDate = Date> {
   id: string;
-  type: string;
+  /** Fechado para escrita (`TimelineEventType`); `(string & {})` mantém a
+   * leitura tolerante a valor legado/futuro vindo do banco. */
+  type: TimelineEventType | (string & {});
   description: string;
   leadId: string;
   createdAt: TDate;
