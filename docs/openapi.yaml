@@ -14215,6 +14215,95 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
 
+  /import/csv:
+    post:
+      tags: [Leads]
+      summary: >-
+        Importação CSV nativa etapa 1 (Agente 28 — Milo): lote já mapeado no
+        navegador para Lead ou Contato, com política de duplicados
+        ignore/update/manual_review. Tenant só da sessão; schema fechado.
+        ADMIN/GESTOR criam e atualizam; SDR/CLOSER só criam (dono = ator).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [batchId, target, rows]
+              properties:
+                batchId: { type: string, format: uuid }
+                target: { type: string, enum: [lead, contact] }
+                duplicatePolicy:
+                  type: string
+                  enum: [ignore, update, manual_review]
+                  default: ignore
+                rows:
+                  type: array
+                  minItems: 1
+                  maxItems: 5000
+                  items:
+                    type: object
+                    properties:
+                      name: { type: string }
+                      email: { type: string }
+                      phone: { type: string }
+                      whatsapp: { type: string }
+                      role: { type: string }
+                      companyName: { type: string }
+                      companyCnpj: { type: string }
+                      city: { type: string }
+                      state: { type: string }
+                      source: { type: string }
+                      observations: { type: string }
+      responses:
+        '200':
+          {
+            description: OK,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
+          }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /import/csv/history:
+    get:
+      tags: [Leads]
+      summary: Histórico/relatórios de lotes de importação CSV da organização (inclui VISUALIZADOR)
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          {
+            description: OK,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
+          }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /import/csv/{batchId}/revert:
+    post:
+      tags: [Leads]
+      summary: Reversão controlada do que o lote de importação CSV criou (soft-delete)
+      parameters:
+        - name: batchId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          {
+            description: OK,
+            content:
+              { application/json: { schema: { $ref: '#/components/schemas/DataEnvelope' } } },
+          }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /leads/enrich-batch:
     post:
       tags: [Leads]
