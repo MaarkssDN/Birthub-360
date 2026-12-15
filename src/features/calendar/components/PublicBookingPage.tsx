@@ -42,7 +42,11 @@ function maxBookingDate(): string {
 }
 
 export function PublicBookingPage() {
-  const { slug } = useParams<{ slug: string }>();
+  const { slug, organizationId } = useParams<{ slug: string; organizationId?: string }>();
+  // URL canônica escopada por org; rota legada /book/:slug segue aceita.
+  const bookBase = organizationId
+    ? `/api/calendar/book/org/${organizationId}/${slug}`
+    : `/api/calendar/book/${slug}`;
   const [searchParams] = useSearchParams();
   const manageTokenParam = searchParams.get('manage');
   const [data, setData] = useState<BookingLinkData | null>(null);
@@ -95,7 +99,7 @@ export function PublicBookingPage() {
         timeZone?: string;
         reminderPlan?: Array<{ channel: string; offsetHours: number; sendAt: string }>;
         manageToken?: { token: string; expiresAt: string } | null;
-      }>(`/api/calendar/book/${slug}/manage?token=${encodeURIComponent(manageTokenParam)}`)
+      }>(`${bookBase}/manage?token=${encodeURIComponent(manageTokenParam)}`)
       .then((res) => {
         if (cancelled) return;
         setSuccessData({ ...res, meetUrl: null });
@@ -111,7 +115,7 @@ export function PublicBookingPage() {
     return () => {
       cancelled = true;
     };
-  }, [slug, manageTokenParam]);
+  }, [slug, bookBase, manageTokenParam]);
 
   // Disponibilidade real por data (Fatia 1): trocar a data refaz a consulta
   // de slots do host naquele dia (seg–sex, buffer e agenda ocupada no servidor).
@@ -120,7 +124,7 @@ export function PublicBookingPage() {
     let cancelled = false;
     if (hasLoadedRef.current) setSlotsLoading(true);
     api
-      .get<BookingLinkData>(`/api/calendar/book/${slug}?date=${selectedDate}`)
+      .get<BookingLinkData>(`${bookBase}?date=${selectedDate}`)
       .then((res) => {
         if (cancelled) return;
         hasLoadedRef.current = true;
@@ -142,7 +146,7 @@ export function PublicBookingPage() {
     return () => {
       cancelled = true;
     };
-  }, [slug, selectedDate]);
+  }, [slug, bookBase, selectedDate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,7 +171,7 @@ export function PublicBookingPage() {
         reminderPlan?: Array<{ channel: string; offsetHours: number; sendAt: string }>;
         manageToken?: { token: string; expiresAt: string } | null;
       }>(
-        `/api/calendar/book/${slug}`,
+        `${bookBase}`,
         {
           ...form,
           date: selectedDate,
@@ -188,7 +192,7 @@ export function PublicBookingPage() {
     setManageBusy(true);
     setManageError(null);
     try {
-      await api.post(`/api/calendar/book/${slug}/cancel`, {
+      await api.post(`${bookBase}/cancel`, {
         token: successData.manageToken.token,
       });
       setCancelled(true);
@@ -209,7 +213,7 @@ export function PublicBookingPage() {
         time: string;
         reminderPlan?: Array<{ channel: string; offsetHours: number; sendAt: string }>;
         manageToken?: { token: string; expiresAt: string } | null;
-      }>(`/api/calendar/book/${slug}/reschedule`, {
+      }>(`${bookBase}/reschedule`, {
         token: successData.manageToken.token,
         date: selectedDate,
         time: selectedSlot,

@@ -18,19 +18,19 @@ import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import {
   BOOKING_BUFFER_MIN,
   BOOKING_TIMEZONE,
-  type BookingSlotRejection,
-  type BusyInterval,
   bookingWallTimeToUtc,
   computeAvailableSlots,
   computeBookingReminderPlan,
   validateBookingSlot,
+  type BookingSlotRejection,
+  type BusyInterval,
 } from '../booking-availability.js';
+import { planBookingReminders } from '../booking-reminders.js';
 import { publicBookingIdempotency } from '../booking-idempotency.js';
 import { bookingLockKey } from '../booking-lock.js';
 import { issueBookingManageToken, verifyBookingManageToken } from '../booking-manage-token.js';
 import { publicBookingGetLimiter, publicBookingPostLimiter } from '../booking-rate-limit.js';
-import { planBookingReminders } from '../booking-reminders.js';
-import { resolveBookingSlug } from '../booking-slug.js';
+import { publicBookingPath, resolveBookingSlug } from '../booking-slug.js';
 
 // Estrutural, não importado de src/features/integrations/** (no-cross-feature-imports) — espelha
 // só o método que este router consome de `google.service.ts`, resolvido via DI container
@@ -138,7 +138,14 @@ privateBookingRouter.get(
         where: { organizationId, userId },
         orderBy: { createdAt: 'desc' },
       });
-      res.json({ success: true, data: links });
+      // publicPath escopado: o modal copia/exibe a URL canônica, não a legada.
+      res.json({
+        success: true,
+        data: links.map((link) => ({
+          ...link,
+          publicPath: publicBookingPath(link.organizationId, link.slug),
+        })),
+      });
     } catch (err: any) {
       next(err);
     }
@@ -153,17 +160,20 @@ privateBookingRouter.post(
       const { organizationId, id: userId } = (req as AuthRequest).user;
       const parsed = bookingLinkSchema.parse(req.body);
 
-      // Isolamento entre orgs: colisão com outra organização não vaza
-      // existência (sufixo automático); 409 só dentro da própria org.
-      const resolution = await resolveBookingSlug(parsed.slug, organizationId, (slug) =>
-        prisma.publicBookingLink.findUnique({
-          where: { slug },
-          select: { organizationId: true },
-        }),
+      // Unicidade composta (organizationId, slug): o mesmo slug em outra
+      // organização coexiste sem sufixo nem vazamento; 409 só na própria org.
+      const resolution = await resolveBookingSlug(
+        parsed.slug,
+        organizationId,
+        (orgId, slug) =>
+          prisma.publicBookingLink.findUnique({
+            where: { organizationId_slug: { organizationId: orgId, slug } },
+            select: { id: true },
+          }),
       );
       if (resolution.kind === 'conflict-own-org') {
         throw new AppError(
-          `O link personalizado "/book/${parsed.slug}" já está em uso na sua organização. Escolha outro slug.`,
+          `O link personalizado "${publicBookingPath(organizationId, parsed.slug)}" já está em uso na sua organização. Escolha outro slug.`,
           409,
         );
       }
@@ -178,7 +188,7 @@ privateBookingRouter.post(
       });
       res
         .status(201)
-        .json({ success: true, data: { ...link, slugAdjusted: resolution.slugAdjusted } });
+        .json({ success: true, data: { ...link, slugAdjusted: resolution.slugAdjusted, publicPath: publicBookingPath(organizationId, link.slug) } });
     } catch (err: any) {
       next(err);
     }
@@ -266,10 +276,31 @@ async function loadBookingHost(userId: string, organizationId: string) {
  * uma rota pública), então precisa do mesmo bypass; o restante do fluxo de cada rota já escopa por
  * `link.organizationId` normalmente.
  */
-async function findPublicBookingLinkBySlug(slug: string) {
-  return requestContext.run({ bypassRls: true }, () =>
-    prisma.publicBookingLink.findUnique({ where: { slug } }),
-  );
+async function findPublicBookingLinkBySlug(slug: string, organizationId?: string) {
+  return requestContext.run({ bypassRls: true }, async () => {
+    if (organizationId) {
+      // URL canônica escopada: resolve só dentro da organização da URL.
+      return prisma.publicBookingLink.findUnique({
+        where: { organizationId_slug: { organizationId, slug } },
+      });
+    }
+    // Rota legada /book/:slug: só resolve se o slug for inequívoco. Com o
+    // mesmo slug em duas orgs, devolve null (404) em vez de escolher uma
+    // organização arbitrariamente ou vazar a existência das outras.
+    const matches = await prisma.publicBookingLink.findMany({
+      where: { slug },
+      take: 2,
+    });
+    return matches.length === 1 ? matches[0] : null;
+  });
+}
+
+function bookingLinkParams(req: Request): { slug: string; organizationId?: string } {
+  return {
+    slug: routeParam(req.params.slug, 'slug'),
+    organizationId:
+      typeof req.params.organizationId === 'string' ? req.params.organizationId : undefined,
+  };
 }
 
 const SLOT_REJECTION_MESSAGES: Record<BookingSlotRejection, string> = {
@@ -317,11 +348,12 @@ async function loadHostBusyIntervals(
 
 // Consulta dados do link público e horários disponíveis
 publicBookingRouter.get(
-  '/:slug',
+  ['/:slug', '/org/:organizationId/:slug'],
   publicBookingGetLimiter,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      const { slug: linkSlug, organizationId: linkOrgId } = bookingLinkParams(req);
+      const link = await findPublicBookingLinkBySlug(linkSlug, linkOrgId);
 
       if (!link?.active) {
         res
@@ -369,6 +401,7 @@ publicBookingRouter.get(
         data: {
           id: link.id,
           slug: link.slug,
+          publicPath: publicBookingPath(link.organizationId, link.slug),
           title: link.title,
           description: link.description,
           durationMin: link.durationMin,
@@ -391,12 +424,13 @@ publicBookingRouter.get(
 
 // Realiza o agendamento público pelo cliente
 publicBookingRouter.post(
-  '/:slug',
+  ['/:slug', '/org/:organizationId/:slug'],
   publicBookingPostLimiter,
   publicBookingIdempotency,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      const { slug: linkSlug, organizationId: linkOrgId } = bookingLinkParams(req);
+      const link = await findPublicBookingLinkBySlug(linkSlug, linkOrgId);
 
       if (!link?.active) {
         res
@@ -639,7 +673,7 @@ publicBookingRouter.post(
         env.BETTER_AUTH_SECRET,
       );
       const manageUrl = manageToken
-        ? `${req.protocol}://${req.get('host')}/book/${link.slug}?manage=${encodeURIComponent(manageToken.token)}`
+        ? `${req.protocol}://${req.get('host')}${publicBookingPath(link.organizationId, link.slug)}?manage=${encodeURIComponent(manageToken.token)}`
         : null;
 
       // Confirmação desacoplada do Google (R6): ICS próprio com UID estável
@@ -767,7 +801,7 @@ const bookingCancelSchema = z.object({ token: z.string().min(10).max(500) });
 
 // Cancelamento público pelo token assinado emitido na confirmação (R7).
 publicBookingRouter.post(
-  '/:slug/cancel',
+  ['/:slug/cancel', '/org/:organizationId/:slug/cancel'],
   publicBookingPostLimiter,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -776,7 +810,8 @@ publicBookingRouter.post(
       if (!verified) {
         throw new AppError('Link de cancelamento inválido ou expirado.', 400);
       }
-      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      const { slug: linkSlug, organizationId: linkOrgId } = bookingLinkParams(req);
+      const link = await findPublicBookingLinkBySlug(linkSlug, linkOrgId);
       if (!link?.active) {
         throw new AppError('Link de agendamento não encontrado ou inativo.', 404);
       }
@@ -820,7 +855,7 @@ const bookingRescheduleSchema = z.object({
 // lock do novo dia, exclui a própria Activity do conflito e recalcula
 // lembretes/token p/ o novo início.
 publicBookingRouter.post(
-  '/:slug/reschedule',
+  ['/:slug/reschedule', '/org/:organizationId/:slug/reschedule'],
   publicBookingPostLimiter,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -829,7 +864,8 @@ publicBookingRouter.post(
       if (!verified) {
         throw new AppError('Link de reagendamento inválido ou expirado.', 400);
       }
-      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      const { slug: linkSlug, organizationId: linkOrgId } = bookingLinkParams(req);
+      const link = await findPublicBookingLinkBySlug(linkSlug, linkOrgId);
       if (!link?.active) {
         throw new AppError('Link de agendamento não encontrado ou inativo.', 404);
       }
@@ -908,7 +944,7 @@ publicBookingRouter.post(
 
 // Leitura do agendamento pelo token (link do e-mail de confirmação).
 publicBookingRouter.get(
-  '/:slug/manage',
+  ['/:slug/manage', '/org/:organizationId/:slug/manage'],
   publicBookingGetLimiter,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -917,7 +953,8 @@ publicBookingRouter.get(
       if (!verified) {
         throw new AppError('Link de gerenciamento inválido ou expirado.', 400);
       }
-      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      const { slug: linkSlug, organizationId: linkOrgId } = bookingLinkParams(req);
+      const link = await findPublicBookingLinkBySlug(linkSlug, linkOrgId);
       if (!link?.active) {
         throw new AppError('Link de agendamento não encontrado ou inativo.', 404);
       }

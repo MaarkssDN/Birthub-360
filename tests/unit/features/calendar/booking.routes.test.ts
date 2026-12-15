@@ -25,6 +25,7 @@ import express from 'express';
  */
 
 const publicBookingLinkFindUnique = vi.fn();
+const publicBookingLinkFindMany = vi.fn();
 const userFindUnique = vi.fn();
 const organizationFindUnique = vi.fn();
 const companyUpsert = vi.fn();
@@ -45,7 +46,10 @@ const timelineEventCreate = vi.fn().mockResolvedValue({ id: 'timeline-1' });
 
 vi.mock('../../../../src/lib/prisma.js', () => ({
   prisma: {
-    publicBookingLink: { findUnique: (...a: unknown[]) => publicBookingLinkFindUnique(...a) },
+    publicBookingLink: {
+      findUnique: (...a: unknown[]) => publicBookingLinkFindUnique(...a),
+      findMany: (...a: unknown[]) => publicBookingLinkFindMany(...a),
+    },
     user: { findUnique: (...a: unknown[]) => userFindUnique(...a) },
     organization: { findUnique: (...a: unknown[]) => organizationFindUnique(...a) },
     company: { upsert: (...a: unknown[]) => companyUpsert(...a) },
@@ -122,6 +126,7 @@ const HOST_ORG = { name: 'Birth Hub 360' };
 beforeEach(() => {
   vi.clearAllMocks();
   publicBookingLinkFindUnique.mockResolvedValue(LINK);
+  publicBookingLinkFindMany.mockResolvedValue([LINK]);
   userFindUnique.mockResolvedValue(HOST_USER);
   organizationFindUnique.mockResolvedValue(HOST_ORG);
   companyUpsert.mockResolvedValue({ id: 'company-1' });
@@ -148,7 +153,7 @@ function nextBookingDate(): string {
 
 describe('GET /public-book/:slug', () => {
   it('404 quando o link não existe — nunca lança', async () => {
-    publicBookingLinkFindUnique.mockResolvedValue(null);
+    publicBookingLinkFindMany.mockResolvedValue([]);
 
     const res = await request(app).get('/public-book/inexistente');
 
@@ -174,11 +179,44 @@ describe('GET /public-book/:slug', () => {
       organization: 'Birth Hub 360',
     });
     // A query do link em si nunca usa `include` — os dois lookups acima são chamadas próprias.
-    expect(publicBookingLinkFindUnique).toHaveBeenCalledWith({ where: { slug: 'joao-vendas' } });
+    // Rota legada: lookup por slug com take 2 p/ detectar ambiguidade entre orgs.
+    expect(publicBookingLinkFindMany).toHaveBeenCalledWith({
+      where: { slug: 'joao-vendas' },
+      take: 2,
+    });
   });
 
   it('404 (não 500) quando o link aponta para usuário/organização que não existe mais', async () => {
     userFindUnique.mockResolvedValue(null);
+
+    const res = await request(app).get('/public-book/joao-vendas');
+
+    expect(res.status).toBe(404);
+  });
+
+  it('URL escopada resolve só dentro da organização da URL (slug composto)', async () => {
+    const res = await request(app).get('/public-book/org/org-1/joao-vendas');
+
+    expect(res.status).toBe(200);
+    expect(publicBookingLinkFindUnique).toHaveBeenCalledWith({
+      where: { organizationId_slug: { organizationId: 'org-1', slug: 'joao-vendas' } },
+    });
+    expect(res.body.data.publicPath).toBe('/book/org/org-1/joao-vendas');
+  });
+
+  it('slug igual em outra org não resolve pela URL escopada errada', async () => {
+    publicBookingLinkFindUnique.mockResolvedValue(null);
+
+    const res = await request(app).get('/public-book/org/org-2/joao-vendas');
+
+    expect(res.status).toBe(404);
+    expect(publicBookingLinkFindUnique).toHaveBeenCalledWith({
+      where: { organizationId_slug: { organizationId: 'org-2', slug: 'joao-vendas' } },
+    });
+  });
+
+  it('rota legada com slug ambíguo entre orgs devolve 404, sem escolher uma', async () => {
+    publicBookingLinkFindMany.mockResolvedValue([LINK, { ...LINK, id: 'link-2', organizationId: 'org-2' }]);
 
     const res = await request(app).get('/public-book/joao-vendas');
 

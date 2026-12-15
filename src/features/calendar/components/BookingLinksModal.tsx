@@ -9,6 +9,8 @@ import { toast } from '../../../lib/toast.js';
 interface BookingLink {
   id: string;
   slug: string;
+  /** URL pública canônica escopada por org, vinda da API. */
+  publicPath?: string;
   title: string;
   description?: string | null;
   durationMin: number;
@@ -102,7 +104,7 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
       // (isolamento) — avisar o slug final p/ não compartilhar link errado.
       toast.success(
         created.slugAdjusted
-          ? `Link criado como /book/${created.slug} (slug ajustado automaticamente).`
+          ? `Link criado como ${created.publicPath ?? `/book/${created.slug}`} (slug ajustado automaticamente).`
           : 'Link de agendamento criado com sucesso!',
       );
       fetchLinks();
@@ -154,10 +156,11 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
     }
   };
 
-  const handleCopy = (slug: string) => {
-    const fullUrl = `${window.location.origin}/book/${slug}`;
+  const handleCopy = (link: BookingLink) => {
+    // Geração sempre pela URL escopada; legada só como fallback sem publicPath.
+    const fullUrl = `${window.location.origin}${link.publicPath ?? `/book/${link.slug}`}`;
     navigator.clipboard.writeText(fullUrl);
-    setCopiedSlug(slug);
+    setCopiedSlug(link.slug);
     toast.success('Link público copiado! Envie para o lead no WhatsApp.');
     setTimeout(() => setCopiedSlug(null), 2500);
   };
@@ -339,7 +342,7 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
                       </div>
                       <p className="text-[11px] text-ink-2 font-mono flex items-center gap-1">
                         <Globe className="w-3 h-3 text-ink-2" />
-                        /book/{link.slug}
+                        {link.publicPath ?? `/book/${link.slug}`}
                       </p>
                       {link.description && (
                         <p className="text-xs text-ink-2 line-clamp-1">{link.description}</p>
@@ -359,7 +362,7 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
                       />
                       <button
                         type="button"
-                        onClick={() => handleCopy(link.slug)}
+                        onClick={() => handleCopy(link)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 border ${
                           copiedSlug === link.slug
                             ? 'bg-success text-white border-success-active'

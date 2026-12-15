@@ -230,7 +230,9 @@ describe('Pipeline real de cadência — renderização de placeholders via Cade
 
     expect(outcome.result).toBe('sent');
     const sent = sendEmail.mock.calls[0][0] as { subject: string; text: string };
-    expect(sent.text).toContain('/book/demo-comercial-30min');
+    // Geração pela URL escopada por org, não pela legada /book/:slug.
+    expect(sent.text).toContain('/book/org/org-1/demo-comercial-30min');
+    expect(sent.text).not.toContain('/book/demo-comercial-30min');
     expect(sent.text).not.toContain('{{booking_link}}');
   });
 

@@ -9,7 +9,7 @@ Regras decididas por Marcelo em 2026-12-13. Sem motor paralelo, sem Cal.com.
 - Lembretes por e-mail 24h e 1h antes (plano; envio real é lote próprio).
 - WhatsApp adiado. Compatibilidade Google/Outlook via ICS próprio.
 
-## Rotas públicas (`/api/calendar/book/:slug`)
+## Rotas públicas (`/api/calendar/book/org/:organizationId/:slug`; legada `/:slug` só se inequívoca)
 - `GET /:slug?date=YYYY-MM-DD` — slots livres reais do host no dia.
 - `POST /:slug` — agenda; aceita `Idempotency-Key`; devolve `reminderPlan`
   e `manageToken` (HMAC, sem PII, expira no início da reunião).
@@ -21,7 +21,7 @@ Regras decididas por Marcelo em 2026-12-13. Sem motor paralelo, sem Cal.com.
 ## Garantias
 - Advisory lock transacional por org+host+dia: POSTs simultâneos no mesmo
   slot serializam; o segundo recebe 409 sem duplicar registros.
-- Slug de outra organização não vaza existência (sufixo automático).
+- Slug único por organização (@@unique composto): mesmo slug coexiste em orgs diferentes; URL canônica escopada; legada ambígua devolve 404.
 - Auditoria na timeline do lead, sem e-mail/telefone.
 - Confirmação por e-mail/ICS desacoplada do sucesso do Google Calendar.
 
@@ -29,7 +29,6 @@ Regras decididas por Marcelo em 2026-12-13. Sem motor paralelo, sem Cal.com.
 - Envio real de lembretes: persistência + worker (schema/fila).
 - Google update/delete/freebusy, busy externo, round-robin: Nico 57.
 - Duração/fim, ids do Google e timezone por usuário persistidos: schema.
-- Unicidade composta (organizationId, slug): schema/produto.
 - Chave dedicada do token: custódia Safira. APP_URL p/ link do e-mail.
 
 Suíte calendar: 62/62 (10 arquivos) na pilha até ae433af8.
