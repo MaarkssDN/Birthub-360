@@ -69,6 +69,7 @@
     "format:check": "biome format src",
     "test": "npm run test:unit && npm run test:security && npm run test:integration && npm run test:e2e",
     "test:unit": "vitest run -c vitest.unit.config.ts --no-file-parallelism",
+    "eval:promptfoo": "promptfoo eval -c tests/evals/promptfoo.config.yaml --no-cache",
     "test:security": "vitest run -c vitest.security.config.ts",
     "security:gate": "node scripts/ci/security-gate.mjs",
     "pretest:integration": "node scripts/test/prepare-integration-env.js && npx dotenv-cli -e .env.test -- npx prisma migrate deploy",
@@ -261,6 +262,12 @@
     "lodash": "^4.17.24",
     "react-router": "^7.18.7",
     "js-yaml": "^4.1.0",
+    "promptfoo": {
+      "js-yaml": "5.5.0"
+    },
+    "@apidevtools/json-schema-ref-parser": {
+      "js-yaml": "^5.5.0"
+    },
     "xcode": {
       "uuid": ">=11.1.1"
     },
@@ -372,6 +379,7 @@
     "playwright": "^1.63.0",
     "prettier": "^3.9.8",
     "prisma": "^7.10.0",
+    "promptfoo": "0.128.0",
     "storybook": "^10.6.3",
     "supertest": "^7.2.2",
     "tailwindcss": "^4.1.14",
