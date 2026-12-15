@@ -22,10 +22,13 @@ info:
     captação/agendamento/DSR (`/public/*`, `/calendar/book/{slug}`,
     `/public/proposals/{token}/view`), protegidos por rate limit e/ou token
     opaco na URL, montados sem `authenticateToken`/`requireTenant`.
-    `security: []` não significa acessível sem nenhum header: todo POST
-    não-webhook (público ou autenticado) passa pelo `csrfGuard` global e
-    responde 403 sem `Origin`/`Referer` permitido; os webhooks acima são a
-    exceção explícita dessa regra.
+    `security: []` não significa acessível sem nenhum header: todo método
+    não-seguro (POST/PUT/PATCH/DELETE) não-webhook passa pelo `csrfGuard`
+    global e responde 403 sem `Origin`/`Referer` permitido — com uma
+    exceção: requisição com `Authorization: Bearer` e sem cookie bypassa o
+    guard (não é vetor de CSRF, pois o navegador não anexa esse header
+    sozinho); com cookie presente, o guard vale mesmo havendo Bearer. Os
+    webhooks acima são a outra exceção explícita dessa regra.
 
     **Multi-tenant**: toda rota autenticada (exceto `/api/auth/*`) roda sob
     `requireTenant`, que resolve o `organizationId` da sessão. Recursos operacionais
@@ -1381,8 +1384,9 @@ paths:
           $ref: '#/components/responses/AuthBadRequest'
         '403':
           description: >-
-            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
-            válido para todo POST não-webhook, mesmo sem sessão)
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global;
+            vale mesmo sem sessão, exceto requisição com `Authorization: Bearer`
+            e sem cookie, que bypassa o guard)
           content:
             application/json:
               schema:
@@ -1412,9 +1416,13 @@ paths:
           description: Credenciais inválidas
         '403':
           description: >-
-            Conta temporariamente bloqueada por excesso de tentativas de login
-            malsucedidas (lockout de 5 falhas por 15 minutos, `code: ACCOUNT_LOCKED`).
-            Envelope do Better Auth: `{ message, code }`.
+            Dois casos: (a) conta temporariamente bloqueada por excesso de
+            tentativas de login malsucedidas (lockout de 5 falhas por 15 minutos,
+            `code: ACCOUNT_LOCKED`; envelope do Better Auth: `{ message, code }`);
+            (b) CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard`
+            global, antes do handler de login; exceto requisição com
+            `Authorization: Bearer` e sem cookie, que bypassa o guard; envelope
+            `{ success: false, error }`).
           content:
             application/json:
               schema:
@@ -1539,8 +1547,9 @@ paths:
           description: Domínio ou e-mail corporativo inválido
         '403':
           description: >-
-            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
-            válido para todo POST não-webhook, mesmo sem sessão)
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global;
+            vale mesmo sem sessão, exceto requisição com `Authorization: Bearer`
+            e sem cookie, que bypassa o guard)
           content:
             application/json:
               schema:
@@ -2847,8 +2856,9 @@ paths:
           description: Reunião agendada com sucesso
         '403':
           description: >-
-            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
-            válido para todo POST não-webhook, mesmo sem sessão)
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global;
+            vale mesmo sem sessão, exceto requisição com `Authorization: Bearer`
+            e sem cookie, que bypassa o guard)
           content:
             application/json:
               schema:
@@ -2945,8 +2955,9 @@ paths:
                       description: 'required | invalid | stale'
         '403':
           description: >-
-            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
-            válido para todo POST não-webhook, mesmo sem sessão)
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global;
+            vale mesmo sem sessão, exceto requisição com `Authorization: Bearer`
+            e sem cookie, que bypassa o guard)
           content:
             application/json:
               schema:
@@ -3056,8 +3067,9 @@ paths:
                     type: string
         '403':
           description: >-
-            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
-            válido para todo POST não-webhook, mesmo sem sessão)
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global;
+            vale mesmo sem sessão, exceto requisição com `Authorization: Bearer`
+            e sem cookie, que bypassa o guard)
           content:
             application/json:
               schema:
@@ -3131,8 +3143,9 @@ paths:
           description: Payload inválido
         '403':
           description: >-
-            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
-            válido para todo POST não-webhook, mesmo sem sessão)
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global;
+            vale mesmo sem sessão, exceto requisição com `Authorization: Bearer`
+            e sem cookie, que bypassa o guard)
           content:
             application/json:
               schema:
@@ -3178,8 +3191,9 @@ paths:
           description: Token ou protocolo inválido/expirado
         '403':
           description: >-
-            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global,
-            válido para todo POST não-webhook, mesmo sem sessão)
+            CSRF — `Origin`/`Referer` ausente ou não permitido (`csrfGuard` global;
+            vale mesmo sem sessão, exceto requisição com `Authorization: Bearer`
+            e sem cookie, que bypassa o guard)
           content:
             application/json:
               schema:
