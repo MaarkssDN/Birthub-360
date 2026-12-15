@@ -1,5 +1,6 @@
 import type { Application, NextFunction, Request, Response } from 'express';
 import { logger } from '../../lib/logger.js';
+import { sendProblem } from '../middlewares/errorHandler.js';
 
 /** Métodos que o roteador da API declara/atende. Qualquer outro (QUERY, PROPFIND...) é "não padrão". */
 export const STANDARD_METHODS = [
@@ -110,7 +111,7 @@ export function respondIfMethodNotAllowed(
   if (effective.has('GET')) effective.add('HEAD');
   if (effective.has(req.method)) return false;
   res.setHeader('Allow', toAllowHeader(effective));
-  res.status(405).json({ success: false, error: 'Método não permitido.' });
+  sendProblem(req, res, 405, 'Método não permitido.');
   return true;
 }
 
@@ -123,9 +124,15 @@ export function fullPath(req: Request): string {
 
 /** Fallback de `/api`: 405 quando o caminho existe para outro método; senão 404. */
 export function apiNotFoundOrMethodNotAllowed(app: Application) {
-  return (req: Request, res: Response, _next: NextFunction): void => {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    // OPTIONS/preflight nunca é capturado aqui: o CORS responde antes na cadeia real;
+    // se chegar até o fallback, segue o fluxo normal em vez de virar 404 do guard.
+    if (req.method === 'OPTIONS') {
+      next();
+      return;
+    }
     if (respondIfMethodNotAllowed(req, res, expressAllowedMethods(app, fullPath(req)))) return;
-    res.status(404).json({ success: false, error: 'Not found' });
+    sendProblem(req, res, 404, 'Not found');
   };
 }
 
