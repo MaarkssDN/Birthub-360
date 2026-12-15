@@ -86,6 +86,7 @@ export const prismaSignatureRequestRepository: SignatureRequestRepositoryPort = 
   },
 
   async findByProviderRequestId(provider, providerRequestId) {
+    // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- categoria E | model CrmDocumentSignatureRequest (BYPASS_RLS_ALLOWED_MODELS) | webhook sem tenant: HMAC fail-closed + replay guard antes do lookup estreito por provider+providerRequestId; escrita posterior escopada por tenant | dono 13 Nilo + 99 Vito | revisao 2027-01-13
     const request = await requestContext.run({ bypassRls: true }, () =>
       prisma.crmDocumentSignatureRequest.findFirst({
         where: { provider, providerRequestId },
