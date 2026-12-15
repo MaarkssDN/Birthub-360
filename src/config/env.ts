@@ -153,6 +153,12 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
+    // Terceira trava, só de escrita por API key (/api/v1). Default false: mesmo com as
+    // duas travas de acesso ligadas, nenhuma chave escreve sem esta env explicitamente 'true'.
+    API_KEY_WRITE_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     // SEC-001/SEC-002 (Sprint 01/Onda 13): segredo de "operador de plataforma", separado do papel
     // ADMIN de tenant. ADMIN de tenant já é exigido pelo próprio RBAC de negócio — este token é a
     // segunda trava de "isso é infraestrutura compartilhada entre TODAS as organizações, não uma

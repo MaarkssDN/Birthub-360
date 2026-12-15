@@ -10,6 +10,11 @@
 //      (catálogo em feature-flags/domain/FeatureFlag.ts, default false;
 //      ADMIN liga só o override da própria org).
 // Desligar qualquer trava nega toda chave sem apagar nada.
+//
+// Terceira trava, só de ESCRITA (aprovada pelo Marcelo em 2026-12-15):
+// kill switch global do operador API_KEY_WRITE_ENABLED=true (declarada em
+// src/config/env.ts, default false). Escrita em /api/v1 exige as duas travas
+// de acesso E esta; a leitura não a consulta. Ligá-la é decisão separada.
 
 import { PrismaFeatureFlagRepository } from '../feature-flags/infra/PrismaFeatureFlagRepository.js';
 
@@ -31,4 +36,9 @@ export async function isApiKeyAccessEnabledForOrganization(
   );
   if (!flag) return false;
   return flag.organizationOverride ? flag.organizationOverride.enabled : flag.enabled;
+}
+
+/** Terceira trava (só escrita): ligada apenas com API_KEY_WRITE_ENABLED exatamente 'true'. */
+export function isApiKeyWriteGloballyEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.API_KEY_WRITE_ENABLED === 'true';
 }

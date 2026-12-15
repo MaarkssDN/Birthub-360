@@ -67,6 +67,26 @@ R2) é:
 3. **Só então** o lote de ativação liga, por organização, as duas travas
    descritas acima.
 
+## Terceira trava: escrita (desligada por padrão)
+
+Além das duas travas de acesso acima, a **escrita** em `/api/v1`
+(`POST`/`PUT` com `leads:write` ou `deals:write`) exige uma terceira trava,
+também desligada por padrão:
+
+3. **Kill switch global de escrita do operador** — variável de ambiente
+   `API_KEY_WRITE_ENABLED=true` no servidor.
+
+Com a escrita desligada, as rotas de escrita respondem `403` no mesmo
+envelope de erro das demais negações, sem efeito, e a negação de chave
+identificável fica na auditoria como `API_KEY_ACCESS_DENIED` (motivo interno
+`write_not_enabled`). A **leitura não consulta** esta trava: com as duas
+travas de acesso ligadas e a de escrita desligada, a leitura funciona e a
+escrita continua negada. Ligar as duas travas de acesso não libera escrita.
+
+Ligar `API_KEY_WRITE_ENABLED` é **decisão separada** do responsável pelo
+produto, depois do inventário de chaves (abaixo) e da prova de rate limit e
+auditoria por chave no CI.
+
 ## Autenticação
 
 Envie a chave (`bhk_…`) em um dos headers:

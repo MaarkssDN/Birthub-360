@@ -23,6 +23,7 @@ import { AppError } from '../../shared/middlewares/errorHandler.js';
 import {
   isApiKeyAccessEnabledForOrganization,
   isApiKeyAccessGloballyEnabled,
+  isApiKeyWriteGloballyEnabled,
 } from './apiKey.activation.js';
 import { type ApiKeyScope, isGrantableApiKeyScope } from './apiKey.scopes.js';
 import {
@@ -43,6 +44,8 @@ export interface ApiKeyAuthDeps {
   verify: (rawKey: string) => Promise<ApiKeyVerification>;
   isGloballyEnabled: () => boolean;
   isEnabledForOrganization: (organizationId: string) => Promise<boolean>;
+  /** Terceira trava, só para escopos de escrita (default: env API_KEY_WRITE_ENABLED). */
+  isWriteEnabled: () => boolean;
   auditDenied: (params: {
     apiKeyId: string;
     organizationId: string;
@@ -95,6 +98,7 @@ const defaultDeps: ApiKeyAuthDeps = {
   verify: verifyApiKeyDetailed,
   isGloballyEnabled: () => isApiKeyAccessGloballyEnabled(),
   isEnabledForOrganization: isApiKeyAccessEnabledForOrganization,
+  isWriteEnabled: () => isApiKeyWriteGloballyEnabled(),
   auditDenied: auditDeniedDefault,
   rateLimit: DEFAULT_RATE_LIMIT,
   now: () => Date.now(),
@@ -223,6 +227,17 @@ export function apiKeyAuth(requiredScope?: ApiKeyScope, depsOverride?: Partial<A
         apiKeyId: key.id,
         organizationId: key.organizationId,
         reason: 'insufficient_scope',
+      });
+      return;
+    }
+
+    // 4b. Terceira trava, só de escrita: escopo de escrita exige também
+    // API_KEY_WRITE_ENABLED. Leitura não passa por aqui. Auditada por chave.
+    if (requiredScope?.endsWith(':write') && !deps.isWriteEnabled()) {
+      await deny(403, 'Escrita por API key desativada.', {
+        apiKeyId: key.id,
+        organizationId: key.organizationId,
+        reason: 'write_not_enabled',
       });
       return;
     }

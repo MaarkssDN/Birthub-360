@@ -147,7 +147,10 @@ import {
   apiKeyV1LeadRoutes,
   apiKeyV1ReportRoutes,
 } from '../apiKeyV1.routes.js';
-import { isApiKeyAccessGloballyEnabled } from '../apiKey.activation.js';
+import {
+  isApiKeyAccessGloballyEnabled,
+  isApiKeyWriteGloballyEnabled,
+} from '../apiKey.activation.js';
 import { API_KEY_SCOPES } from '../apiKey.scopes.js';
 import { FEATURE_FLAG_REGISTRY } from '../../feature-flags/domain/FeatureFlag.js';
 
@@ -209,6 +212,10 @@ function buildApp(overrides: Partial<ApiKeyAuthDeps> = {}) {
     verify: fakeVerify,
     isGloballyEnabled: () => true,
     isEnabledForOrganization: async () => true,
+    // Terceira trava (so escrita): os testes L4/R2 anteriores provam o comportamento
+    // COM a escrita liberada; aqui ela e ligada so no harness. O default real
+    // (desligado) e provado no bloco "trava de escrita" no fim do arquivo.
+    isWriteEnabled: () => true,
     auditDenied,
     rateLimit: { windowMs: 60_000, maxPerKey: 300, maxPerOrganization: 1_000 },
     ...overrides,
@@ -1025,5 +1032,169 @@ describe('R2 — escrita segue bloqueada por padrão em todos os escopos de escr
     expect(
       vi.mocked(AuditService.log).mock.calls.filter(([e]) => e.action === 'API_KEY_WRITE'),
     ).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Terceira trava, so de ESCRITA (API_KEY_WRITE_ENABLED, default desligado;
+// aprovada pelo Marcelo em 2026-12-15). Dados sinteticos. Nada e ligado fora
+// do harness de teste.
+// ---------------------------------------------------------------------------
+describe('trava de escrita — terceira trava (API_KEY_WRITE_ENABLED)', () => {
+  let idemSeq = 0;
+  const nextIdem = () => {
+    idemSeq += 1;
+    return { 'x-idempotency-key': `write-lock-${idemSeq}` };
+  };
+  beforeEach(() => {
+    idemSeq = 0;
+  });
+  const writeCalls = (app: express.Express) => [
+    () =>
+      request(app)
+        .post('/api/v1/leads')
+        .set('x-api-key', KEY_LEADS_WRITE)
+        .set(nextIdem())
+        .send({ title: 'x' }),
+    () =>
+      request(app)
+        .put('/api/v1/leads/lead-a')
+        .set('x-api-key', KEY_LEADS_WRITE)
+        .set(nextIdem())
+        .send({ title: 'x' }),
+    () =>
+      request(app)
+        .post('/api/v1/deals/deal-a/items')
+        .set('x-api-key', KEY_DEALS_WRITE)
+        .set(nextIdem())
+        .send({ name: 'Item', unitPrice: 10 }),
+    () =>
+      request(app)
+        .put('/api/v1/deals/records/deal-a/stage')
+        .set('x-api-key', KEY_DEALS_WRITE)
+        .set(nextIdem())
+        .send({ stageId: 'stage-1' }),
+  ];
+  const noEffects = { createLead: 0, updateLead: 0, addDealItem: 0, moveRecord: 0 };
+  const writeAudits = () =>
+    vi.mocked(AuditService.log).mock.calls.filter(([entry]) => entry.action === 'API_KEY_WRITE');
+
+  it('default real desligado: só "true" exato liga a trava de escrita', () => {
+    expect(isApiKeyWriteGloballyEnabled({} as NodeJS.ProcessEnv)).toBe(false);
+    expect(
+      isApiKeyWriteGloballyEnabled({ API_KEY_WRITE_ENABLED: 'false' } as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(
+      isApiKeyWriteGloballyEnabled({ API_KEY_WRITE_ENABLED: 'TRUE' } as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(isApiKeyWriteGloballyEnabled({ API_KEY_WRITE_ENABLED: '1' } as NodeJS.ProcessEnv)).toBe(
+      false,
+    );
+    expect(
+      isApiKeyWriteGloballyEnabled({ API_KEY_WRITE_ENABLED: 'true' } as NodeJS.ProcessEnv),
+    ).toBe(true);
+  });
+
+  it('leitura ligada e escrita desligada (default real da env): as 4 rotas de escrita negam 403 no envelope de sempre, auditadas por chave, sem efeito', async () => {
+    vi.stubEnv('API_KEY_WRITE_ENABLED', '');
+    try {
+      // Sem override de isWriteEnabled: vale o default real (lê process.env).
+      const auditDenied = vi.fn(async () => undefined);
+      const app = express();
+      app.use(express.json());
+      const deps = {
+        verify: fakeVerify,
+        isGloballyEnabled: () => true,
+        isEnabledForOrganization: async () => true,
+        auditDenied,
+        rateLimit: { windowMs: 60_000, maxPerKey: 300, maxPerOrganization: 1_000 },
+      };
+      app.use(
+        '/api/v1/leads',
+        apiKeyAuthByMethod({ GET: 'leads:read', POST: 'leads:write', PUT: 'leads:write' }, deps),
+        apiKeyV1LeadRoutes,
+      );
+      app.use(
+        '/api/v1/deals',
+        apiKeyAuthByMethod({ GET: 'deals:read', POST: 'deals:write', PUT: 'deals:write' }, deps),
+        apiKeyV1DealRoutes,
+      );
+      app.use(errorHandler);
+      for (const call of writeCalls(app)) {
+        const res = await call();
+        expect(res.status).toBe(403);
+        expect(res.body).toMatchObject({ success: false, code: 'FORBIDDEN', status: 403 });
+      }
+      expect(auditDenied).toHaveBeenCalledTimes(4);
+      const seen = (
+        auditDenied.mock.calls as unknown as Array<
+          [{ apiKeyId: string; organizationId: string; reason: string; status: number }]
+        >
+      ).map(([entry]) => [entry.apiKeyId, entry.organizationId, entry.reason, entry.status]);
+      expect(seen).toEqual([
+        ['key-leads-write', 'org-a', 'write_not_enabled', 403],
+        ['key-leads-write', 'org-a', 'write_not_enabled', 403],
+        ['key-deals-write', 'org-a', 'write_not_enabled', 403],
+        ['key-deals-write', 'org-a', 'write_not_enabled', 403],
+      ]);
+      expect(writeEffects).toEqual(noEffects);
+      expect(writeAudits()).toHaveLength(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('leitura segue funcionando com a trava de escrita desligada (4 rotas de leitura)', async () => {
+    const { app, auditDenied } = buildApp({ isWriteEnabled: () => false });
+    expect((await request(app).get('/api/v1/leads').set('x-api-key', KEY_A)).status).toBe(200);
+    expect((await request(app).get('/api/v1/contacts').set('x-api-key', KEY_A)).status).toBe(200);
+    expect((await request(app).get('/api/v1/deals').set('x-api-key', KEY_DEALS)).status).toBe(200);
+    expect(
+      (await request(app).get('/api/v1/reports/overview').set('x-api-key', KEY_DEALS)).status,
+    ).toBe(200);
+    expect(auditDenied).not.toHaveBeenCalled();
+  });
+
+  it('as 3 travas ligadas: as 4 rotas de escrita passam e gravam API_KEY_WRITE por chave', async () => {
+    const { app } = buildApp({ isWriteEnabled: () => true });
+    const statuses: number[] = [];
+    for (const call of writeCalls(app)) statuses.push((await call()).status);
+    expect(statuses).toEqual([201, 200, 201, 200]);
+    expect(writeEffects).toEqual({ createLead: 1, updateLead: 1, addDealItem: 1, moveRecord: 1 });
+    const audits = writeAudits().map(([entry]) => entry.actorId);
+    expect(audits).toEqual([
+      'apikey:key-leads-write',
+      'apikey:key-leads-write',
+      'apikey:key-deals-write',
+      'apikey:key-deals-write',
+    ]);
+  });
+
+  it('as 3 travas ligadas: a escrita continua sujeita ao rate limit por chave (429 + Retry-After, sem efeito)', async () => {
+    const { app } = buildApp({
+      isWriteEnabled: () => true,
+      rateLimit: { windowMs: 60_000, maxPerKey: 1, maxPerOrganization: 1_000 },
+    });
+    const calls = writeCalls(app);
+    expect((await calls[0]()).status).toBe(201);
+    const blocked = await calls[1]();
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBeDefined();
+    expect(blocked.body).toMatchObject({ success: false, code: 'RATE_LIMITED', status: 429 });
+    expect(writeEffects.updateLead).toBe(0);
+    expect(writeAudits()).toHaveLength(1);
+  });
+
+  it('trava de escrita não substitui as outras: escopo insuficiente continua 403 insufficient_scope antes dela', async () => {
+    const { app, auditDenied } = buildApp({ isWriteEnabled: () => false });
+    const res = await request(app)
+      .post('/api/v1/leads')
+      .set('x-api-key', KEY_A)
+      .set(nextIdem())
+      .send({ title: 'x' });
+    expect(res.status).toBe(403);
+    expect(auditDenied).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'insufficient_scope', apiKeyId: 'key-a' }),
+    );
   });
 });
