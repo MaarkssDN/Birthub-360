@@ -913,6 +913,16 @@ model User {
   // MESMA conta ainda é contido, o que o rate limit por IP sozinho não cobre.
   failedLoginAttempts      Int                       @default(0)
   lockedUntil              DateTime?
+  /// Roteamento de leads (Dante 47, decisões Ravi 2026-12-13): elegibilidade no rodízio.
+  /// routingActive=false tira do pool de atribuição — NÃO bloqueia login (isso é
+  /// lockedUntil/auth). performanceWeight 1–5 (CHECK na migration; fora da faixa é erro,
+  /// nunca clamp). Férias como período [vacationStartsAt, vacationEndsAt) em UTC; ambos
+  /// null = sem período (CHECK de par na migration). Defaults reproduzem o comportamento
+  /// anterior: todo CLOSER elegível salvo lockedUntil, peso igual.
+  routingActive            Boolean                   @default(true)
+  performanceWeight        Int                       @default(1)
+  vacationStartsAt         DateTime?
+  vacationEndsAt           DateTime?
   organizationId           String
   organization             Organization              @relation(fields: [organizationId], references: [id])
   createdAt                DateTime                  @default(now())
@@ -1074,6 +1084,11 @@ model Organization {
   /// organização. Nullable = SEM TETO, mesmo raciocínio do campo acima. Comparado contra o
   /// acumulado do mês corrente (Redis, ver providerBudget.ts) por assertProspectingBudgetNotExceeded.
   monthlyProspectingBudgetUsd Float?
+  /// Roteamento de leads (Dante 47, decisões Ravi 2026-12-13): faixa quente — lead com
+  /// score >= routingHotScoreThreshold vai preferencialmente a CLOSER com
+  /// performanceWeight >= routingHotWeightThreshold. CHECKs na migration (0–100 e 1–5).
+  routingHotScoreThreshold    Int    @default(75)
+  routingHotWeightThreshold   Int    @default(3)
 
   workflows                   Workflow[]
   callLogs                    CallLog[]
