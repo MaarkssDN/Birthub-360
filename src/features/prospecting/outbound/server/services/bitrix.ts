@@ -91,9 +91,15 @@ export async function checkBitrixDuplicate(
       if (data.error) return;
       reachedBitrix = true;
       const result = data.result || {};
-      (result.LEAD || []).forEach((id: any) => leadIds.add(id));
-      (result.CONTACT || []).forEach((id: any) => contactIds.add(id));
-      (result.COMPANY || []).forEach((id: any) => companyIds.add(id));
+      (result.LEAD || []).forEach((id: any) => {
+        leadIds.add(id);
+      });
+      (result.CONTACT || []).forEach((id: any) => {
+        contactIds.add(id);
+      });
+      (result.COMPANY || []).forEach((id: any) => {
+        companyIds.add(id);
+      });
     } catch (_err: any) {
       // Bitrix indisponível/timeout — segue sem bloquear a prospecção.
     } finally {

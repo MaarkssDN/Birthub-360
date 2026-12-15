@@ -109,8 +109,6 @@ export class RoiSimulatorService implements IRoiSimulatorPort {
     const id = `bc-${randomUUID().substring(0, 8)}`;
     const now = new Date().toISOString();
 
-    const base = simulationResult.baseScenario;
-
     return {
       id,
       organizationId: input.organizationId,

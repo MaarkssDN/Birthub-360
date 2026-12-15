@@ -1,5 +1,6 @@
-import React, { useId, useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import type React from 'react';
+import { useId, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   AlertCircle,
   Building2,
@@ -26,12 +27,11 @@ import { Card } from '../../../components/ui/Card.js';
 import { Skeleton } from '../../../components/ui/Skeleton.js';
 import {
   type UnifiedTimelineEntityType,
-  type UnifiedTimelineEvent,
   type UnifiedTimelineOutcome,
   type UnifiedTimelineQuery,
   useUnifiedTimeline,
 } from '../../../hooks/useDatabase.js';
-import { fadeIn, staggerContainer, staggerItem } from '../../../lib/motion.js';
+import { staggerContainer, staggerItem } from '../../../lib/motion.js';
 
 const PERIOD_LABELS: Record<NonNullable<UnifiedTimelineQuery['period']>, string> = {
   today: 'Hoje',

@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MultichannelCadenceEnrollment } from '../../contracts/multichannelCadence.contract.js';
 import { PrismaMultichannelCadenceEnrollmentStore } from '../PrismaMultichannelCadenceEnrollmentStore.js';
 
 /**
@@ -56,7 +55,7 @@ function createFakeDelegate() {
       return row;
     }),
     findFirst: vi.fn(
-      async ({ where, orderBy }: { where: Record<string, unknown>; orderBy?: unknown }) => {
+      async ({ where, orderBy: _orderBy }: { where: Record<string, unknown>; orderBy?: unknown }) => {
         const found = [...rows.values()].filter((r) => matches(r, where));
         found.sort((a, b) => b.enrolledAt.getTime() - a.enrolledAt.getTime());
         return found[0] ?? null;

@@ -263,7 +263,7 @@ function analyzeFactors(
  * Calcula probabilidade de conversão.
  */
 function calculateConversionProbability(
-  context: MissionContext,
+  _context: MissionContext,
   factors: PredictionFactor[],
   historical: { total: number; successful: number | null; avgCost: number; avgLatency: number },
 ): number {
@@ -290,7 +290,7 @@ function calculateConversionProbability(
  * Calcula probabilidade de erro.
  */
 function calculateErrorProbability(
-  context: MissionContext,
+  _context: MissionContext,
   factors: PredictionFactor[],
   historical: { total: number; successful: number | null; avgCost: number; avgLatency: number },
 ): number {
@@ -316,9 +316,9 @@ function calculateErrorProbability(
  * Calcula probabilidade de override humano.
  */
 function calculateOverrideProbability(
-  context: MissionContext,
+  _context: MissionContext,
   factors: PredictionFactor[],
-  historical: { total: number; successful: number | null; avgCost: number; avgLatency: number },
+  _historical: { total: number; successful: number | null; avgCost: number; avgLatency: number },
 ): number {
   let probability = 0.15; // Base
 

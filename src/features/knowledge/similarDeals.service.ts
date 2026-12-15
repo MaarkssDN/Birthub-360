@@ -30,7 +30,6 @@ export class SimilarDealsService {
     }
 
     const safeLimit = Math.min(Math.max(limit, 1), 3);
-    const normalizedSegment = targetSegment.trim().toLowerCase();
 
     try {
       // Executa sob contexto RLS e filtro explícito de WHERE para isolamento redundante

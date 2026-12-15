@@ -30,8 +30,8 @@ export const promoteAndEnrichTool = tool(
     autoEnrich,
     contactName,
     contactRole,
-    contactEmail,
-    contactPhone,
+    contactEmail: _contactEmail,
+    contactPhone: _contactPhone,
   }) => {
     const organizationId = getTenantId();
     if (!organizationId) {

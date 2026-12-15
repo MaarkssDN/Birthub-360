@@ -79,9 +79,9 @@ export async function generateAgentUsageHeatmap(
   }));
 
   const totalExecutions = agents.reduce((sum, a) => sum + a.executions, 0);
-  agents.forEach(
-    (a) => (a.percentage = totalExecutions > 0 ? (a.executions / totalExecutions) * 100 : 0),
-  );
+  agents.forEach((a) => {
+    a.percentage = totalExecutions > 0 ? (a.executions / totalExecutions) * 100 : 0;
+  });
 
   agents.sort((a, b) => b.executions - a.executions);
 

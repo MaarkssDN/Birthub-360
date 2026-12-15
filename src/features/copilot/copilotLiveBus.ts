@@ -42,7 +42,9 @@ let globalState: LiveCopilotState = {
 const listeners = new Set<(state: LiveCopilotState) => void>();
 
 function notify() {
-  listeners.forEach((listener) => listener({ ...globalState }));
+  listeners.forEach((listener) => {
+    listener({ ...globalState });
+  });
 }
 
 export const copilotLiveBus = {

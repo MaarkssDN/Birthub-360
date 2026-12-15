@@ -45,7 +45,7 @@ let eventOrder: string[];
 
 function LogoutButton() {
   const { logout } = useAuth();
-  return <button onClick={() => void logout()}>sair</button>;
+  return <button type="button" onClick={() => void logout()}>sair</button>;
 }
 
 beforeEach(() => {

@@ -1,4 +1,4 @@
-import type { AuditLog, Prisma } from '@prisma/client';
+import type { AuditLog, } from '@prisma/client';
 import { prisma } from '@/lib/prisma.js';
 import { sanitizeAuditPayload } from '../../security/auditSanitizer.js';
 

@@ -451,15 +451,21 @@ export function ProspectingHub() {
         if (target === 'complete') {
           const sheetEmpresas = workbook.addWorksheet('Empresas');
           sheetEmpresas.addRow(companyHeaders);
-          companyRows.forEach((row) => sheetEmpresas.addRow(row));
+          companyRows.forEach((row) => {
+            sheetEmpresas.addRow(row);
+          });
 
           const sheetDecisores = workbook.addWorksheet('Decisores');
           sheetDecisores.addRow(decisionMakerHeaders);
-          decisionMakerRows.forEach((row) => sheetDecisores.addRow(row));
+          decisionMakerRows.forEach((row) => {
+            sheetDecisores.addRow(row);
+          });
 
           const sheetHistorico = workbook.addWorksheet('Histórico de Enriquecimento');
           sheetHistorico.addRow(historyHeaders);
-          historyRows.forEach((row) => sheetHistorico.addRow(row));
+          historyRows.forEach((row) => {
+            sheetHistorico.addRow(row);
+          });
         } else {
           let headers = target === 'decisionMakers' ? decisionMakerHeaders : companyHeaders;
           let rows = target === 'decisionMakers' ? decisionMakerRows : companyRows;
@@ -473,7 +479,9 @@ export function ProspectingHub() {
             target === 'decisionMakers' ? 'Decisores' : 'Empresas',
           );
           sheet.addRow(headers);
-          rows.forEach((row) => sheet.addRow(row));
+          rows.forEach((row) => {
+            sheet.addRow(row);
+          });
         }
 
         blob = new Blob([await workbook.xlsx.writeBuffer()], {

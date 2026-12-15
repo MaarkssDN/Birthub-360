@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 
-import { type HeroVariant } from '@/lib/analytics/conversionTelemetry';
+import type { HeroVariant } from '@/lib/analytics/conversionTelemetry';
 
 import { B360FloatingNodes } from '../../components/CinematicFX.js';
 
