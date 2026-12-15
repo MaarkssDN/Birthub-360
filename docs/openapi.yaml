@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Birth Hub 360º API
-  version: '1.0.0'
+  version: '1.1.0'
   description: |
     Documentação da API do Birth Hub 360º (CRM comercial + prospecção + IA).
 
@@ -1667,6 +1667,12 @@ paths:
     get:
       tags: [API Keys]
       summary: Lista as API keys do tenant (somente metadados, nunca o segredo)
+      description: >-
+        Cada chave traz `legacyInert`/`legacyReason`/`invalidScopes`: chave
+        legada sem escopo concedível (vazia, curinga ou só
+        desconhecido/reservado) está inerte e deve ser revogada e recriada
+        com escopos explícitos. `legacySummary` resume total e inertes da
+        organização. Requer role ADMIN.
       responses:
         '200':
           description: OK
@@ -1681,6 +1687,30 @@ paths:
                     type: array
                     items:
                       type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        scopes:
+                          type: array
+                          items: { type: string }
+                        legacyInert: { type: boolean }
+                        legacyReason:
+                          type: string
+                          nullable: true
+                          enum: [empty, wildcard, no_grantable_scope, null]
+                        invalidScopes:
+                          type: array
+                          items: { type: string }
+                        createdAt: { type: string, format: date-time }
+                        expiresAt: { type: string, format: date-time, nullable: true }
+                        lastUsedAt: { type: string, format: date-time, nullable: true }
+                        revokedAt: { type: string, format: date-time, nullable: true }
+                  legacySummary:
+                    type: object
+                    properties:
+                      total: { type: integer }
+                      legacyInert: { type: integer }
+                      revoked: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
@@ -1695,7 +1725,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name]
+              required: [name, scopes]
               properties:
                 name:
                   type: string
@@ -1703,10 +1733,15 @@ paths:
                   maxLength: 80
                 scopes:
                   type: array
+                  description: >-
+                    Escopos explícitos do catálogo, ao menos um. Lista vazia e
+                    curinga '*' não dão acesso (lote A3).
                   items:
                     type: string
-                  maxItems: 30
-                  default: []
+                    enum: [leads:read, leads:write, contacts:read, deals:read, deals:write, reports:read]
+                  minItems: 1
+                  maxItems: 6
+                  uniqueItems: true
                 expiresInDays:
                   type: integer
                   minimum: 1
@@ -1728,6 +1763,223 @@ paths:
                     type: string
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api-keys/activation-status:
+    get:
+      tags: [API Keys]
+      summary: Estado de ativação do acesso por API key (somente leitura, ADMIN)
+      description: >-
+        Duas travas desligadas por padrão: kill switch global do operador
+        (env `API_KEY_ACCESS_ENABLED`) e feature flag
+        `API_KEY_ACCESS_ENABLED` da organização (administrada em
+        `/api/feature-flags`). `effectiveEnabled` só é verdadeiro com as
+        duas ligadas. Este endpoint não liga trava alguma — ativação é
+        decisão/lote separado. Inclui o catálogo de escopos concedíveis e
+        reservados (`webhooks:manage` é reservado, não concedível), o
+        resumo de chaves legadas inertes e as contagens de expiração da
+        organização (`expirationSummary`: não revogadas expirando na
+        janela de 30 dias, limite incluso, e já expiradas não revogadas;
+        só contagens, sem nome nem segredo) e as contagens de sem uso
+        recente (`usageSummary`, janela de 90 dias, limite estrito: só
+        chaves utilizáveis — não revogadas, não expiradas, não legadas
+        inertes; `neverUsed` = nunca usadas e criadas há mais da janela,
+        chave nova sem uso não conta; `stale` = último uso anterior à
+        janela; revogação nunca é automática) e as negações recentes
+        (`deniedSummary`, janela de 7 dias: total de eventos
+        `API_KEY_ACCESS_DENIED` da organização agrupados por motivo
+        interno — `revoked`, `expired`, `organization_not_enabled`,
+        `insufficient_scope`, `invalid`, `other` para motivo
+        desconhecido/ausente; só contagens, sem IP/PII/segredo; motivo
+        interno só para ADMIN da própria organização, o cliente da API
+        v1 continua com 401/403 indistinguível) e as escritas recentes
+        (`writeSummary`, janela de 7 dias: total de eventos
+        `API_KEY_WRITE` da organização agrupados por escopo auditado —
+        `leads:write`, `deals:write`, `other` para escopo
+        desconhecido/ausente; só contagens, sem payload/PII/segredo;
+        negações e escritas vêm de uma consulta só ao log de auditoria) e
+        as criações/revogações recentes (`lifecycleSummary`, janela de 7
+        dias: contagens de eventos `API_KEY_CREATED` e
+        `API_KEY_REVOKED` da organização, na mesma consulta combinada das
+        4 ações apiKey; só contagens, sem nome nem segredo) e
+        as chaves utilizáveis por escopo (`scopeSummary`: só chaves não
+        revogadas, não expiradas e não legadas inertes da organização;
+        `byScope` conta, por escopo concedível, quantas chaves utilizáveis
+        o possuem — chave com dois escopos conta nos dois, então a soma
+        pode passar de `usableKeys`; o reservado `webhooks:manage` fica
+        fora da contagem, sem conceder nada; `oldestUsableCreatedAt` é a
+        criação ISO da chave utilizável mais antiga da organização, ou
+        null sem utilizável com data válida — data inválida é ignorada;
+        sem nome, id nem segredo). `generatedAt`
+        é o instante ISO em que o status foi gerado, do mesmo relógio que
+        alimenta as janelas dos resumos. Requer role ADMIN.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  activation:
+                    type: object
+                    properties:
+                      generatedAt: { type: string, format: date-time }
+                      globalKillSwitchEnabled: { type: boolean }
+                      organizationFlagEnabled: { type: boolean }
+                      effectiveEnabled: { type: boolean }
+                      organizationFlagKey: { type: string }
+                      scopes:
+                        type: object
+                        properties:
+                          grantable:
+                            type: array
+                            items:
+                              type: string
+                              enum: [leads:read, leads:write, contacts:read, deals:read, deals:write, reports:read]
+                          reserved:
+                            type: array
+                            items:
+                              type: string
+                              enum: [webhooks:manage]
+                      legacySummary:
+                        type: object
+                        properties:
+                          total: { type: integer }
+                          legacyInert: { type: integer }
+                          revoked: { type: integer }
+                      expirationSummary:
+                        type: object
+                        properties:
+                          windowDays: { type: integer, example: 30 }
+                          expiringSoon: { type: integer }
+                          expired: { type: integer }
+                      usageSummary:
+                        type: object
+                        properties:
+                          windowDays: { type: integer, example: 90 }
+                          neverUsed: { type: integer }
+                          stale: { type: integer }
+                      deniedSummary:
+                        type: object
+                        properties:
+                          windowDays: { type: integer, example: 7 }
+                          total: { type: integer }
+                          byReason:
+                            type: object
+                            properties:
+                              revoked: { type: integer }
+                              expired: { type: integer }
+                              organization_not_enabled: { type: integer }
+                              insufficient_scope: { type: integer }
+                              invalid: { type: integer }
+                              other: { type: integer }
+                      writeSummary:
+                        type: object
+                        properties:
+                          windowDays: { type: integer, example: 7 }
+                          total: { type: integer }
+                          byScope:
+                            type: object
+                            properties:
+                              leads:write: { type: integer }
+                              deals:write: { type: integer }
+                              other: { type: integer }
+                      lifecycleSummary:
+                        type: object
+                        properties:
+                          windowDays: { type: integer, example: 7 }
+                          created: { type: integer }
+                          revoked: { type: integer }
+                      scopeSummary:
+                        type: object
+                        properties:
+                          usableKeys: { type: integer }
+                          oldestUsableCreatedAt: { type: string, format: date-time, nullable: true }
+                          byScope:
+                            type: object
+                            properties:
+                              leads:read: { type: integer }
+                              leads:write: { type: integer }
+                              contacts:read: { type: integer }
+                              deals:read: { type: integer }
+                              deals:write: { type: integer }
+                              reports:read: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api-keys/audit-events:
+    get:
+      tags: [API Keys]
+      summary: Trilha de auditoria apiKey da organização (somente leitura, ADMIN)
+      description: >-
+        Eventos `API_KEY_CREATED`, `API_KEY_REVOKED`,
+        `API_KEY_ACCESS_DENIED` e `API_KEY_WRITE` só da organização da
+        sessão, do mais recente ao mais antigo, paginados (`limit` padrão
+        20, máximo 100; `offset`). Filtros opcionais por `action` e
+        `apiKeyId`. Sem payload, PII, hash ou chave bruta — só campos já
+        auditados. O motivo interno da negação (`reason`, ex.: revogada vs
+        expirada) aparece só aqui, para ADMIN autenticado da organização;
+        o cliente da API v1 continua recebendo 401/403 indistinguível.
+        Requer role ADMIN. Não ativa trava alguma.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: action
+          in: query
+          schema:
+            type: string
+            enum: [API_KEY_CREATED, API_KEY_REVOKED, API_KEY_ACCESS_DENIED, API_KEY_WRITE]
+        - name: apiKeyId
+          in: query
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        action:
+                          type: string
+                          enum: [API_KEY_CREATED, API_KEY_REVOKED, API_KEY_ACCESS_DENIED, API_KEY_WRITE]
+                        entity: { type: string }
+                        entityId: { type: string, nullable: true }
+                        actorId: { type: string, nullable: true }
+                        apiKeyId: { type: string, nullable: true }
+                        reason: { type: string, nullable: true }
+                        scope: { type: string, nullable: true }
+                        route: { type: string, nullable: true }
+                        status: { type: integer, nullable: true }
+                        keyName: { type: string, nullable: true }
+                        keyScopes:
+                          type: array
+                          nullable: true
+                          items: { type: string }
+                        timestamp: { type: string, format: date-time }
+                  pagination:
+                    type: object
+                    properties:
+                      limit: { type: integer }
+                      offset: { type: integer }
+                      total: { type: integer }
+                      hasMore: { type: boolean }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -1755,6 +2007,464 @@ paths:
           $ref: '#/components/responses/NotFound'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ───────────────────── API v1 (máquina-a-máquina) ─────────────────────
+  # Superfície por API key (leitura L2+L3, escrita L4). Autenticação: header
+  # x-api-key ou Authorization: Bearer bhk_...; cada operação exige o escopo
+  # declarado. Ativação controlada: kill switch global
+  # API_KEY_ACCESS_ENABLED + feature flag por organização, ambos desligados
+  # por padrão — com qualquer trava desligada, responde 403.
+  /v1/leads:
+    get:
+      tags: [API v1]
+      summary: Lista leads da organização da chave (escopo leads:read)
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Chave ausente, inválida, revogada ou expirada (genérico, sem distinguir o motivo)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: API key inválida, revogada ou expirada.
+                code: UNAUTHORIZED
+                retryable: false
+                type: https://api.birthhub360.com/errors/unauthorized
+                title: API key inválida, revogada ou expirada.
+                status: 401
+                detail: API key inválida, revogada ou expirada.
+                instance: /api/v1/leads
+        '403':
+          description: Trava de ativação desligada, organização não habilitada ou escopo insuficiente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: API key sem permissão para este recurso.
+                code: FORBIDDEN
+                retryable: false
+                type: https://api.birthhub360.com/errors/forbidden
+                title: API key sem permissão para este recurso.
+                status: 403
+                detail: API key sem permissão para este recurso.
+                instance: /api/v1/leads
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+          headers:
+            Retry-After:
+              description: Segundos até a janela de 1 minuto reiniciar
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: Muitas requisições. Tente novamente mais tarde.
+                code: RATE_LIMITED
+                retryable: true
+                details: { retryAfterSeconds: 42 }
+                type: https://api.birthhub360.com/errors/rate-limited
+                title: Muitas requisições. Tente novamente mais tarde.
+                status: 429
+                detail: Muitas requisições. Tente novamente mais tarde.
+                instance: /api/v1/leads
+
+    post:
+      tags: [API v1]
+      summary: Cria lead na organização da chave (escopo leads:write; owner/organizationId no corpo são 400)
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: true
+          description: Obrigatório em escritas v1; mesma chave+payload repete a resposta sem novo efeito, payload diferente é 409.
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadInput'
+      responses:
+        '201':
+          description: Criado (ou replay idempotente da criação original)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: X-Idempotency-Key reutilizada com payload diferente
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+  /v1/leads/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [API v1]
+      summary: Detalhe de um lead da organização da chave (escopo leads:read)
+      security:
+        - apiKeyAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+    put:
+      tags: [API v1]
+      summary: Atualiza lead da organização da chave (escopo leads:write; fechar negócio exige humano, 403)
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: true
+          description: Obrigatório em escritas v1; mesma chave+payload repete a resposta sem novo efeito, payload diferente é 409.
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadInputPartial'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: X-Idempotency-Key reutilizada com payload diferente
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+  /v1/contacts:
+    get:
+      tags: [API v1]
+      summary: Lista contatos da organização da chave (escopo contacts:read)
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+  /v1/contacts/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [API v1]
+      summary: Detalhe de um contato da organização da chave (escopo contacts:read, acesso auditado)
+      security:
+        - apiKeyAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+  /v1/deals:
+    get:
+      tags: [API v1]
+      summary: Lista negócios da organização da chave (escopo deals:read, funil Negocio)
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+  /v1/deals/{leadId}/items:
+    parameters:
+      - name: leadId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [API v1]
+      summary: Itens de um negócio da organização da chave (escopo deals:read)
+      security:
+        - apiKeyAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+    post:
+      tags: [API v1]
+      summary: Adiciona item a negócio da organização da chave (escopo deals:write)
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: true
+          description: Obrigatório em escritas v1; mesma chave+payload repete a resposta sem novo efeito, payload diferente é 409.
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, unitPrice]
+              properties:
+                productId: { type: string, nullable: true, maxLength: 128 }
+                name: { type: string, maxLength: 180 }
+                sku: { type: string, nullable: true, maxLength: 80 }
+                quantity: { type: number, minimum: 0.0001, maximum: 1000000, default: 1 }
+                unitPrice: { type: number, minimum: 0, maximum: 1000000000 }
+                discountPercent: { type: number, minimum: 0, maximum: 100, default: 0 }
+                taxPercent: { type: number, minimum: 0, maximum: 100, default: 0 }
+                sortOrder: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '201':
+          description: Criado (ou replay idempotente)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: X-Idempotency-Key reutilizada com payload diferente
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+  /v1/deals/records/{id}/stage:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [API v1]
+      summary: Move negócio da organização da chave de etapa (escopo deals:write; etapa de fechamento exige humano, 403)
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: true
+          description: Obrigatório em escritas v1; mesma chave+payload repete a resposta sem novo efeito, payload diferente é 409.
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stageId]
+              properties:
+                stageId: { type: string }
+                expectedCloseDate:
+                  oneOf:
+                    - { type: string }
+                    - { type: number }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: X-Idempotency-Key reutilizada com payload diferente
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+  /v1/reports/overview:
+    get:
+      tags: [API v1]
+      summary: Agregados comerciais da organização da chave (escopo reports:read)
+      security:
+        - apiKeyAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+  /v1/reports/dashboard:
+    get:
+      tags: [API v1]
+      summary: Dashboard comercial da organização da chave (escopo reports:read)
+      security:
+        - apiKeyAuth: []
+      parameters:
+        - name: months
+          in: query
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+  /v1/reports/sales-summary:
+    get:
+      tags: [API v1]
+      summary: Resumo de vendas da organização da chave (escopo reports:read)
+      security:
+        - apiKeyAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
+
+  /v1/reports/cohort:
+    get:
+      tags: [API v1]
+      summary: Análise de cohort da organização da chave (escopo reports:read)
+      security:
+        - apiKeyAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429':
+          description: Rate limit por chave/organização excedido (Retry-After presente)
 
   # ───────────────────────────── Companies ─────────────────────────────
   /companies:
@@ -7440,6 +8150,10 @@ paths:
     get:
       tags: [Usage]
       summary: Consumo de IA da organização (custo, tokens, chamadas) numa janela de dias
+      description: >
+        Todos os números são escopados pela organização da sessão. Chamadas de
+        IA sem organização atribuída (dado global da plataforma) não entram no
+        resumo de nenhum tenant (R25).
       parameters:
         - name: days
           in: query
@@ -14498,6 +15212,16 @@ paths:
 
 components:
   securitySchemes:
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: |
+        API key de tenant (`bhk_...`, também aceita em
+        `Authorization: Bearer <redacted>`) para a superfície /v1. Cada operação
+        exige o escopo declarado no summary; a organização é resolvida da
+        chave, nunca de parâmetro. Ativação controlada (kill switch global +
+        flag por organização, desligados por padrão).
     sessionCookie:
       type: apiKey
       in: cookie
