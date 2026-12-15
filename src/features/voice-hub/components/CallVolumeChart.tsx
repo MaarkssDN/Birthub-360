@@ -84,10 +84,7 @@ export function CallVolumeChart({ series, loading = false, error = null }: CallV
             <Tooltip
               contentStyle={tooltipStyle}
               cursor={{ stroke: INK.axis }}
-              formatter={(value) => [
-                typeof value === 'number' ? value : value,
-                'Chamadas registradas',
-              ]}
+              formatter={(value) => [value, 'Chamadas registradas']}
             />
             <Area
               type="monotone"
