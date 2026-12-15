@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
+import { twoFactor } from 'better-auth/plugins';
 import { env } from '../config/env.js';
 import { parseAllowedOrigins } from '../config/network.js';
 import { requestContext } from './async-context.js';
@@ -238,7 +239,11 @@ export const auth = betterAuth({
       allowDifferentEmails: false,
     },
   },
-  plugins: [],
+  // MFA TOTP (lote A1): enrollment/desafio/backup codes pelo plugin oficial.
+  // Obrigatoriedade ADMIN/GESTOR é faseada via AUTH_MFA_ENFORCEMENT
+  // (src/lib/auth/mfa-policy.ts), default off. Conta só-social precisa
+  // definir senha antes de ativar (o enable exige password).
+  plugins: [twoFactor({ issuer: 'Birth Hub 360' })],
   hooks: {
     // Roda ANTES do better-auth verificar a senha — barra a tentativa (e evita o custo de
     // hashing) sem sequer chamar `password.verify` quando a conta já está bloqueada.

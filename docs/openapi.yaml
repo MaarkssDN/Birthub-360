@@ -1695,7 +1695,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name]
+              required: [name, scopes]
               properties:
                 name:
                   type: string
@@ -1703,10 +1703,15 @@ paths:
                   maxLength: 80
                 scopes:
                   type: array
+                  description: >-
+                    Escopos explícitos do catálogo, ao menos um. Lista vazia e
+                    curinga '*' não dão acesso (lote A3).
                   items:
                     type: string
-                  maxItems: 30
-                  default: []
+                    enum: [leads:read, leads:write, contacts:read, deals:read, deals:write, reports:read]
+                  minItems: 1
+                  maxItems: 6
+                  uniqueItems: true
                 expiresInDays:
                   type: integer
                   minimum: 1
@@ -10555,6 +10560,76 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '409': { $ref: '#/components/responses/Conflict' }
+
+  /team/invite/accept:
+    post:
+      tags: [Equipe]
+      summary: Aceita convite de equipe (autenticado, mesmo e-mail, uso único)
+      description: >-
+        Usuário de outra organização é bloqueado (409) sem consumir o convite;
+        convite expirado/revogado/usado retorna 410.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '200':
+          description: Convite aceito e papel aplicado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /team/invites:
+    get:
+      tags: [Equipe]
+      summary: Lista convites da organização (somente ADMIN, sem token)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /team/invites/{inviteId}:
+    delete:
+      tags: [Equipe]
+      summary: Revoga convite pendente (somente ADMIN)
+      parameters:
+        - in: path
+          name: inviteId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Convite revogado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /team/{memberId}/role:
     put:

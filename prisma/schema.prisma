@@ -921,6 +921,8 @@ model User {
   image                    String?
   sessions                 Session[]
   accounts                 Account[]
+  twoFactorEnabled         Boolean                   @default(false)
+  twoFactors               TwoFactor[]
   assistantMessages        AssistantMessage[]
   roleplaySessions         RoleplaySession[]
   publicBookingLinks       PublicBookingLink[]
@@ -938,6 +940,8 @@ model User {
 
   agentSessions  AgentSession[]
   createdApiKeys APIKey[]
+  sentTeamInvites     TeamInvite[] @relation("TeamInviteInvitedBy")
+  acceptedTeamInvites TeamInvite[] @relation("TeamInviteAcceptedBy")
 
   @@index([organizationId])
   @@map("user")
@@ -947,6 +951,7 @@ model Organization {
   id                       String                    @id @default(cuid())
   name                     String                    @unique
   users                    User[]
+  teamInvites              TeamInvite[]
   companies                Company[]
   contacts                 Contact[]
   leads                    Lead[]
@@ -1758,6 +1763,23 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+// MFA TOTP (lote A1): tabela do plugin twoFactor do Better Auth. Secret e
+// backupCodes são gravados pelo plugin (criptografados com o secret da app);
+// nunca expor em API/log. Acesso só sob o contexto de /api/auth (bypass RLS).
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+
+  @@index([userId])
+  @@map("twoFactor")
 }
 
 model Prompt {
@@ -5495,6 +5517,32 @@ model APIKey {
   @@index([organizationId])
   @@index([organizationId, createdAt])
   @@index([createdByUserId])
+}
+
+// Convite de equipe (lote A2, 2026-12-12): token bruto só aparece na resposta
+// da criação; no banco fica o SHA-256. Aceite é uso único (acceptedAt) e
+// nunca move usuário de outra organização — transferência silenciosa é
+// bloqueada na aplicação. RLS: SELECT com bypass (lookup por tokenHash antes
+// de conhecer o tenant, mesmo padrão da APIKey), escrita tenant-scoped.
+model TeamInvite {
+  id              String       @id @default(uuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email           String
+  role            String
+  tokenHash       String       @unique
+  invitedByUserId String?
+  invitedBy       User?        @relation("TeamInviteInvitedBy", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  acceptedByUserId String?
+  acceptedBy       User?        @relation("TeamInviteAcceptedBy", fields: [acceptedByUserId], references: [id], onDelete: SetNull)
+  revokedAt       DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, email])
 }
 
 model OrganizationWebhookEndpoint {
