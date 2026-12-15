@@ -7128,6 +7128,16 @@ paths:
                         description: { type: string }
                         enabled: { type: boolean }
                         isOverridden: { type: boolean }
+                        source:
+                          type: string
+                          enum: [kill-switch, override, rollout, default]
+                          description: Origem do valor efetivo (kill-switch > override > rollout > default). Somente leitura.
+                        rolloutPercentage:
+                          type: integer
+                          nullable: true
+                          minimum: 0
+                          maximum: 100
+                          description: Percentual de rollout por organização do catálogo; null = sem rollout. Nunca editável por ADMIN de tenant.
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
