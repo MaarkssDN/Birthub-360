@@ -390,7 +390,7 @@ describe('POST /api/agent/commercial-cell/ldr-intelligence/run', () => {
       .post('/api/agent/commercial-cell/ldr-intelligence/run')
       .send({ accountId: 'acc-1' });
 
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(503);
     expect(accountServiceFactoryCreate).not.toHaveBeenCalled();
     expect(ldrRun).not.toHaveBeenCalled();
   });
