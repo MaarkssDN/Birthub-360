@@ -702,6 +702,9 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 20px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .b360-integration-card {
@@ -1261,7 +1264,7 @@ html.light .b360-adaptive-landing .b360-topbar,
 html:not(.dark) .b360-adaptive-landing .b360-brand,
 html.light .b360-adaptive-landing .b360-brand,
 [data-theme="light"] .b360-adaptive-landing .b360-brand {
-  color: #38bdf8;
+  color: #0369a1;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-brand strong,

@@ -17,7 +17,6 @@ export function useLanding360Auth({
   searchParams: URLSearchParams;
 }) {
   const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
-  const [authMethod, setAuthMethod] = useState<'email' | 'sso'>('email');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -31,11 +30,7 @@ export function useLanding360Auth({
   useEffect(() => {
     const errorParam = searchParams.get('error');
     if (errorParam) {
-      if (errorParam === 'sso_failed' || errorParam === 'oauth_failed') {
-        setErrorMessage(
-          'Falha na autenticação via SSO Empresarial. Tente novamente ou use E-mail Corporativo.',
-        );
-      } else if (errorParam === 'unauthorized') {
+      if (errorParam === 'unauthorized') {
         setErrorMessage('Acesso não autorizado para esta organização.');
       } else {
         setErrorMessage(decodeURIComponent(errorParam));
@@ -131,59 +126,9 @@ export function useLanding360Auth({
     }
   };
 
-  const handleSsoSubmit = async () => {
-    SoundFX.play('confirm');
-    setErrorMessage('');
-    setSuccessMessage('');
-
-    const targetDomain = email.trim();
-    if (!targetDomain) {
-      setErrorMessage(
-        'Por favor, informe o domínio corporativo da sua organização (ex: empresa.com.br).',
-      );
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const res = await fetch('/api/auth/sso-discover', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ domain: targetDomain }),
-      });
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        setErrorMessage(
-          data.error || 'Provedor SSO corporativo não configurado para este domínio.',
-        );
-        setIsSubmitting(false);
-        return;
-      }
-
-      setSuccessMessage(`Conectando ao provedor empresarial ${data.providerName}...`);
-      await authClient.signIn.social({
-        provider: data.provider,
-        callbackURL: postLoginTarget,
-      });
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Falha ao contatar serviço de autenticação SSO.');
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleTabKeyDown = (e: React.KeyboardEvent, currentTab: 'email' | 'sso') => {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault();
-      const nextTab = currentTab === 'email' ? 'sso' : 'email';
-      setAuthMethod(nextTab);
-    }
-  };
   return {
     authMode,
     setAuthMode,
-    authMethod,
-    setAuthMethod,
     name,
     setName,
     email,
@@ -200,8 +145,6 @@ export function useLanding360Auth({
     successMessage,
     setSuccessMessage,
     handleAuthSubmit,
-    handleSsoSubmit,
-    handleTabKeyDown,
   };
 }
 

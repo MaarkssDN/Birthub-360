@@ -109,7 +109,7 @@ export function RoiSimulatorModal({
               >
                 Simulador Executivo de Previsibilidade & ROI
               </h2>
-              <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <span className="font-mono text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                 Auditoria de Vazamento de Pipeline Comercial
               </span>
             </div>
@@ -155,7 +155,7 @@ export function RoiSimulatorModal({
                 onChange={(e) => setDealsCount(Number(e.target.value))}
                 className="w-full accent-[#00D4FF] cursor-pointer"
               />
-              <div className="flex justify-between text-[10px] font-mono text-slate-500 dark:text-slate-300">
+              <div className="flex justify-between text-xs font-mono text-slate-500 dark:text-slate-300">
                 <span>10 deals</span>
                 <span>150 deals</span>
                 <span>300+ deals</span>
@@ -185,7 +185,7 @@ export function RoiSimulatorModal({
                 onChange={(e) => setAvgTicket(Number(e.target.value))}
                 className="w-full accent-[#FF2D9B] cursor-pointer"
               />
-              <div className="flex justify-between text-[10px] font-mono text-slate-500 dark:text-slate-300">
+              <div className="flex justify-between text-xs font-mono text-slate-500 dark:text-slate-300">
                 <span>R$ 5.000</span>
                 <span>R$ 75.000</span>
                 <span>R$ 150.000+</span>
@@ -216,7 +216,7 @@ export function RoiSimulatorModal({
                 onChange={(e) => setLeakRate(Number(e.target.value))}
                 className="w-full accent-[#F59E0B] cursor-pointer"
               />
-              <div className="flex justify-between text-[10px] font-mono text-slate-500 dark:text-slate-300">
+              <div className="flex justify-between text-xs font-mono text-slate-500 dark:text-slate-300">
                 <span>10% (Funil maduro)</span>
                 <span>35% (Cenário intermediário)</span>
                 <span>60% (Sem cadência)</span>
@@ -228,7 +228,7 @@ export function RoiSimulatorModal({
           <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-3.5 rounded-xl bg-rose-50/80 dark:bg-slate-900/60 border border-rose-200 dark:border-rose-500/30">
-                <div className="text-[11px] font-mono text-rose-400 uppercase font-semibold">
+                <div className="text-xs font-mono text-rose-400 uppercase font-semibold">
                   Receita mensal em risco estimado
                 </div>
                 <div className="font-display text-xl font-black text-rose-600 dark:text-rose-300 mt-1">
@@ -240,9 +240,9 @@ export function RoiSimulatorModal({
               </div>
 
               <div className="p-3.5 rounded-xl bg-emerald-50/80 dark:bg-slate-900/60 border border-emerald-200 dark:border-emerald-500/40 shadow-[0_0_15px_rgba(16,185,129,0.15)]">
-                <div className="text-[11px] font-mono text-emerald-400 uppercase font-semibold flex items-center gap-1.5">
+                <div className="text-xs font-mono text-emerald-400 uppercase font-semibold flex items-center gap-1.5">
                   <TrendingUp className="w-3.5 h-3.5" />
-                  Receita potencial com IA
+                  Receita potencial no cenário simulado
                 </div>
                 <div className="font-display text-xl font-black text-emerald-700 dark:text-emerald-300 mt-1">
                   {formatCurrency(monthlyRecoverableRevenue)}
@@ -256,14 +256,13 @@ export function RoiSimulatorModal({
             <div className="flex items-center gap-2 pt-2 border-t border-slate-200 dark:border-slate-800/80 text-xs font-mono text-slate-600 dark:text-slate-200">
               <Zap className="w-4 h-4 text-cyan-400 shrink-0" />
               <span>
-                <strong>Estimativa de +15 horas semanais</strong> por vendedor ao automatizar
-                preenchimento de CRM e cadências de contato.
+                Cenário ilustrativo de tempo economizado com cadências e registro organizado.
               </span>
             </div>
           </div>
 
           {/* Disclaimer de ilustração */}
-          <p className="text-center font-mono text-[11px] text-slate-500 dark:text-slate-300">
+          <p className="text-center font-mono text-xs text-slate-500 dark:text-slate-300">
             Cenário ilustrativo · projeções baseadas em premissas de simulação — não constituem
             garantia de resultados.
           </p>
@@ -275,19 +274,19 @@ export function RoiSimulatorModal({
               onClick={handleAction}
               className="btn-cta-light w-full py-4 rounded-xl font-mono text-sm sm:text-base font-bold uppercase tracking-wider flex items-center justify-center gap-3 cursor-pointer shadow-lg hover:shadow-[0_0_25px_rgba(0,212,255,0.4)] transition-all"
             >
-              <span>Recuperar Minha Receita no BirthHub 360°</span>
+              <span>Solicitar contato</span>
               <ArrowRight className="w-5 h-5 text-slate-950" />
             </button>
 
-            <div className="flex items-center justify-center gap-4 text-[11px] font-mono text-slate-500 dark:text-slate-200">
+            <div className="flex items-center justify-center gap-4 text-xs font-mono text-slate-500 dark:text-slate-200">
               <span className="inline-flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                 Sem compromisso
               </span>
               <span>•</span>
-              <span>Onboarding assistido</span>
+              <span>Sem garantia de resultado</span>
               <span>•</span>
-              <span>Multi-CRM Pronto</span>
+              <span>Integrações do catálogo</span>
             </div>
           </div>
         </div>

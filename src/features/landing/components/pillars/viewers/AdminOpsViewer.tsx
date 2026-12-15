@@ -34,7 +34,7 @@ export function AdminOpsViewer({ theme = 'dark' }: PillarViewerProps) {
           <Settings className="w-3.5 h-3.5" /> Governança · Admin & Operations
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
             isDark
               ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30'
               : 'bg-cyan-100 text-cyan-800 border-cyan-300'
@@ -56,7 +56,7 @@ export function AdminOpsViewer({ theme = 'dark' }: PillarViewerProps) {
             </span>
             <span className="flex items-center gap-2">
               <span
-                className={`text-[9px] font-sans ${isDark ? 'text-slate-500' : 'text-slate-400'}`}
+                className={`text-[11px] font-sans ${isDark ? 'text-slate-500' : 'text-slate-400'}`}
               >
                 {r.meta}
               </span>

@@ -28,7 +28,7 @@ export function IaCopilotViewer({ theme = 'dark' }: PillarViewerProps) {
           <Bot className="w-3.5 h-3.5" /> Copiloto IA • Recomendação Tática Contextual
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+          className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
             isDark
               ? 'bg-pink-500/15 text-pink-300 border-pink-500/30'
               : 'bg-pink-100 text-pink-800 border-pink-300'
@@ -59,7 +59,7 @@ export function IaCopilotViewer({ theme = 'dark' }: PillarViewerProps) {
       </div>
 
       <div
-        className={`flex items-center justify-between text-[10px] px-1 font-sans ${
+        className={`flex items-center justify-between text-[11px] px-1 font-sans ${
           isDark ? 'text-slate-400' : 'text-slate-600'
         }`}
       >

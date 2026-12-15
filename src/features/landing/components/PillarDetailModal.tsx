@@ -69,7 +69,7 @@ export function PillarDetailModal({
         /* Fallback estruturado para módulos gerais (ex: Command Center) */
         <div className="space-y-6 max-w-xl mx-auto py-4">
           <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+            <span className="px-3 py-1 rounded-full font-mono text-xs uppercase font-bold tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
               MÓDULO PLATAFORMA
             </span>
           </div>

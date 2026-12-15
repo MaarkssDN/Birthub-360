@@ -30,7 +30,7 @@ export function HubComercialViewer({ theme = 'dark' }: PillarViewerProps) {
           <Layers className="w-3.5 h-3.5" aria-hidden="true" /> Pipeline Ativo • R$ 1.040.000
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
             isDark
               ? 'bg-sky-500/10 text-sky-400 border-sky-500/30'
               : 'bg-sky-100 text-sky-800 border-sky-300'
@@ -47,7 +47,7 @@ export function HubComercialViewer({ theme = 'dark' }: PillarViewerProps) {
             isDark ? 'bg-slate-950/90 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
           }`}
         >
-          <div className="flex justify-between items-center text-[10px]">
+          <div className="flex justify-between items-center text-[11px]">
             <span className={`font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               QUALIFICAÇÃO
             </span>
@@ -63,11 +63,11 @@ export function HubComercialViewer({ theme = 'dark' }: PillarViewerProps) {
             >
               Indústria Alfa S/A
             </p>
-            <p className={`text-[9px] font-sans ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <p className={`text-[11px] font-sans ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               Score ICP: 94 • 2 decisores
             </p>
             <span
-              className={`mt-1 inline-block text-[8px] px-1.5 py-0.5 rounded ${
+              className={`mt-1 inline-block text-[11px] px-1.5 py-0.5 rounded ${
                 isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-700'
               }`}
             >
@@ -84,7 +84,7 @@ export function HubComercialViewer({ theme = 'dark' }: PillarViewerProps) {
               : 'bg-white border-sky-300 shadow-sm'
           }`}
         >
-          <div className="flex justify-between items-center text-[10px]">
+          <div className="flex justify-between items-center text-[11px]">
             <span className={`font-semibold ${isDark ? 'text-sky-300' : 'text-sky-700'}`}>
               PROPOSTA
             </span>
@@ -101,12 +101,12 @@ export function HubComercialViewer({ theme = 'dark' }: PillarViewerProps) {
               Varejo Global Ltda
             </p>
             <p
-              className={`text-[9px] font-semibold font-sans ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}
+              className={`text-[11px] font-semibold font-sans ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}
             >
               Próx: Reunião Diretoria
             </p>
             <span
-              className={`mt-1 inline-block text-[8px] px-1.5 py-0.5 rounded border ${
+              className={`mt-1 inline-block text-[11px] px-1.5 py-0.5 rounded border ${
                 isDark
                   ? 'bg-sky-950/80 text-sky-300 border-sky-500/30'
                   : 'bg-sky-100 text-sky-800 border-sky-300'
@@ -123,7 +123,7 @@ export function HubComercialViewer({ theme = 'dark' }: PillarViewerProps) {
             isDark ? 'bg-slate-950/90 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
           }`}
         >
-          <div className="flex justify-between items-center text-[10px]">
+          <div className="flex justify-between items-center text-[11px]">
             <span className={`font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               FECHAMENTO
             </span>
@@ -144,12 +144,12 @@ export function HubComercialViewer({ theme = 'dark' }: PillarViewerProps) {
               FinTech Horizons
             </p>
             <p
-              className={`text-[9px] font-semibold font-sans ${isDark ? 'text-amber-400' : 'text-amber-600'}`}
+              className={`text-[11px] font-semibold font-sans ${isDark ? 'text-amber-400' : 'text-amber-600'}`}
             >
               Minuta Jurídica (90%)
             </p>
             <span
-              className={`mt-1 inline-block text-[8px] px-1.5 py-0.5 rounded border ${
+              className={`mt-1 inline-block text-[11px] px-1.5 py-0.5 rounded border ${
                 isDark
                   ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/30'
                   : 'bg-emerald-100 text-emerald-800 border-emerald-300'

@@ -75,7 +75,7 @@ export const HeroEditorialHeadline: React.FC<HeroEditorialHeadlineProps> = ({
           className="bh-n1-btn-primary"
           onClick={(e) => handleAnchorScroll(e, 'demonstracao', onPrimaryCtaClick)}
         >
-          <span>Agendar demonstração</span>
+          <span>Solicitar contato</span>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path
               d="M3 8h10M9 4l4 4-4 4"
@@ -100,12 +100,12 @@ export const HeroEditorialHeadline: React.FC<HeroEditorialHeadlineProps> = ({
       <div className="bh-n1-context-strip">
         <p className="bh-n1-variant-note">
           {abVariant === 'B'
-            ? 'Multiplique a capacidade de vendas da sua equipe sem precisar dobrar o headcount comercial.'
-            : 'Acelere o ciclo de vendas e aumente a conversão do pipeline com IA aplicada ao dia a dia comercial.'}
+            ? 'Pipeline, cadências e copiloto de IA na mesma operação comercial.'
+            : 'Contexto de contas, próxima ação e histórico registrados para a equipe comercial.'}
         </p>
         <div className="bh-n1-meta-links">
           <span className="bh-n1-onboarding-tag">
-            <strong>Ciclo de Implantação Assistida</strong> · Setup guiado · LGPD Nativo
+            <strong>Isolamento por organização</strong> · Acesso por papel · Consentimento registrado
           </span>
           <span className="bh-n1-meta-sep" aria-hidden="true">
             ·

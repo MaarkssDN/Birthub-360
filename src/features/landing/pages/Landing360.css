@@ -1350,3 +1350,19 @@ html.dark .b360-orb,
 .animate-fadeIn {
   animation: fadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* A6 (aceite e9a431fc): contraste AA de texto pequeno na landing.
+   slate-500/#06111E = 3,99:1 e slate-400/#F8FAFC = 2,45:1 reprovam AA;
+   correções medidas: #94A3B8/#06111E = 7,40:1 e #475569/#F8FAFC = 7,24:1. */
+.b360-adaptive-landing.dark .text-slate-500,
+.landing-neon-root .dark .text-slate-500 {
+  color: #94a3b8;
+}
+.b360-adaptive-landing.light .text-slate-400,
+.landing-neon-root .light .text-slate-400 {
+  color: #475569;
+}
+.landing-neon-root :is(a, button):focus-visible {
+  outline: 2px solid #00d4ff;
+  outline-offset: 2px;
+}

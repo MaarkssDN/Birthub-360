@@ -256,11 +256,8 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               <form onSubmit={handleAuth}>
                 {authMode === 'signup' && (
                   <div className="lp-fld">
-                    <label htmlFor="landing-auth-name">Nome</label>
+                    <label>Nome</label>
                     <input
-                      id="landing-auth-name"
-                      name="name"
-                      autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Seu nome"
@@ -269,11 +266,8 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
                   </div>
                 )}
                 <div className="lp-fld">
-                  <label htmlFor="landing-auth-email">E-mail</label>
+                  <label>E-mail</label>
                   <input
-                    id="landing-auth-email"
-                    name="email"
-                    autoComplete="email"
                     type="email"
                     value={email}
                     onChange={(e) => {
@@ -286,12 +280,9 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
                 </div>
                 {authMode !== 'forgot' && (
                   <div className="lp-fld">
-                    <label htmlFor="landing-auth-password">Senha</label>
+                    <label>Senha</label>
                     <div className="lp-fld-pw">
                       <input
-                        id="landing-auth-password"
-                        name="password"
-                        autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
                         type={showPw ? 'text' : 'password'}
                         value={pw}
                         onChange={(e) => setPw(e.target.value)}
@@ -302,7 +293,6 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
                       <button
                         type="button"
                         className="lp-fld-pw-tog"
-                        aria-label={showPw ? 'Ocultar senha' : 'Mostrar senha'}
                         onClick={() => setShowPw(!showPw)}
                       >
                         {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -624,7 +614,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               <div className="lp-cmd-widget">
                 <h3>Métricas de Time</h3>
                 <p style={{ color: 'var(--muted)', fontSize: '.875rem' }}>
-                  Performance individual e coletiva com gamificação e coaching.
+                  Performance individual e coletiva da equipe.
                 </p>
               </div>
             </div>

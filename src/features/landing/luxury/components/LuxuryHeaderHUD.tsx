@@ -51,7 +51,7 @@ export function LuxuryHeaderHUD({ onOpenPrivateAccess }: LuxuryHeaderHUDProps) {
               <span className="font-extrabold text-base tracking-tight text-[#F8F9FF] group-hover:text-[#00D4FF] transition-colors">
                 BIRTH HUB <span className="text-[#FFC107]">360º</span>
               </span>
-              <span className="font-mono text-[10px] tracking-widest text-[#9EADC8] uppercase -mt-0.5">
+              <span className="font-mono text-[11px] tracking-widest text-[#9EADC8] uppercase -mt-0.5">
                 Central de Comando
               </span>
             </div>

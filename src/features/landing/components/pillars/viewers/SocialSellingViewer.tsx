@@ -7,7 +7,7 @@ import type { PillarViewerProps } from './types.js';
  */
 export function SocialSellingViewer({ theme = 'dark' }: PillarViewerProps) {
   const isDark = theme === 'dark';
-  const channels = ['LinkedIn', 'WhatsApp', 'E-mail'];
+  const channels = ['WhatsApp', 'E-mail'];
   return (
     <div
       className={`rounded-2xl border p-4 space-y-3 font-mono text-xs shadow-inner transition-colors ${
@@ -29,7 +29,7 @@ export function SocialSellingViewer({ theme = 'dark' }: PillarViewerProps) {
           <Share2 className="w-3.5 h-3.5" /> ApproachGenerator · Shadow Copy
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
             isDark
               ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
               : 'bg-amber-100 text-amber-800 border-amber-300'
@@ -42,7 +42,7 @@ export function SocialSellingViewer({ theme = 'dark' }: PillarViewerProps) {
         {channels.map((c, i) => (
           <span
             key={c}
-            className={`px-2 py-1 rounded-lg text-[9px] font-bold border ${
+            className={`px-2 py-1 rounded-lg text-[11px] font-bold border ${
               i === 0
                 ? isDark
                   ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
@@ -62,13 +62,13 @@ export function SocialSellingViewer({ theme = 'dark' }: PillarViewerProps) {
         }`}
       >
         <p
-          className={`text-[10px] leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
+          className={`text-[11px] leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
         >
           “Olá {'{nome}'}, vi que a {'{empresa}'} expandiu a operação comercial no Sul — exatamente
           o cenário em que ajudamos empresas como a sua a estruturar cadências multicanal em 30
           dias…”
         </p>
-        <div className="flex items-center justify-between text-[9px] font-sans">
+        <div className="flex items-center justify-between text-[11px] font-sans">
           <span className={isDark ? 'text-slate-500' : 'text-slate-400'}>
             Tom: consultivo · Personalização: conta + decisor
           </span>

@@ -1,9 +1,9 @@
-import { PhoneCall } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import type { PillarViewerProps } from './types.js';
 
 /**
  * 08 — Engajamento Comercial
- * Visualizador contextual de histórico multicanal, interações, telefonia e rastreabilidade.
+ * Visualizador contextual de histórico multicanal e interações (cena simulada, sem telefonia).
  */
 export function EngajamentoViewer({ theme = 'dark' }: PillarViewerProps) {
   const isDark = theme === 'dark';
@@ -25,10 +25,10 @@ export function EngajamentoViewer({ theme = 'dark' }: PillarViewerProps) {
             isDark ? 'text-violet-400' : 'text-violet-700'
           }`}
         >
-          <PhoneCall className="w-3.5 h-3.5" /> VoiceHub • Exemplo de transcrição
+          <MessageCircle className="w-3.5 h-3.5" /> WhatsApp • Exemplo de conversa
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
             isDark
               ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
               : 'bg-emerald-100 text-emerald-800 border-emerald-300'
@@ -45,10 +45,10 @@ export function EngajamentoViewer({ theme = 'dark' }: PillarViewerProps) {
       >
         <div className="flex items-center justify-between text-[11px]">
           <span className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>
-            Ligação: Diretor de Tecnologia
+            Conversa simulada: Diretor de Tecnologia
           </span>
           <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
-            Duração: 04:18 • WebRTC
+            Exemplo ilustrativo • sem telefonia
           </span>
         </div>
         <div
@@ -62,7 +62,7 @@ export function EngajamentoViewer({ theme = 'dark' }: PillarViewerProps) {
           Podemos agendar a demonstração técnica para quinta-feira às 14h.&quot;
         </div>
         <div
-          className={`flex items-center justify-between text-[10px] pt-1 font-sans ${
+          className={`flex items-center justify-between text-[11px] pt-1 font-sans ${
             isDark ? 'text-slate-400' : 'text-slate-500'
           }`}
         >
