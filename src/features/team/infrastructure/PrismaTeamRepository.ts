@@ -3,7 +3,9 @@
  * Clean Architecture Modular Prisma Implementation of ITeamRepository
  */
 
-import { prisma } from '../../../lib/prisma.js';
+import { createHash } from 'node:crypto';
+import { requestContext } from '../../../lib/async-context.js';
+import { prisma, runInTransaction } from '../../../lib/prisma.js';
 import {
   type ITeamRepository,
   type TeamMember,
@@ -86,25 +88,91 @@ export class PrismaTeamRepository implements ITeamRepository {
     });
   }
 
-  async createInvite(invite: Omit<MemberInvite, 'id' | 'createdAt'>): Promise<MemberInvite> {
+  async findMemberByEmailGlobal(email: string): Promise<TeamMember | null> {
+    // Bypass só para saber se o e-mail já pertence a outra organização e
+    // bloquear a transferência silenciosa — nenhum dado além disso é exposto.
+    const user = await requestContext.run({ bypassRls: true }, () =>
+      prisma.user.findFirst({ where: { email } }),
+    );
+    return user ? this.mapToDomain(user) : null;
+  }
+
+  async createInvite(
+    invite: Omit<MemberInvite, 'id' | 'createdAt' | 'acceptedAt' | 'revokedAt'>,
+  ): Promise<MemberInvite> {
+    const row = await prisma.teamInvite.create({
+      data: {
+        organizationId: invite.organizationId,
+        email: invite.email,
+        role: invite.role,
+        tokenHash: hashInviteToken(invite.token),
+        invitedByUserId: invite.invitedBy || null,
+        expiresAt: invite.expiresAt,
+      },
+    });
+    return { ...this.mapInvite(row), token: invite.token };
+  }
+
+  async findInviteByToken(token: string): Promise<MemberInvite | null> {
+    const row = await requestContext.run({ bypassRls: true }, () =>
+      prisma.teamInvite.findUnique({ where: { tokenHash: hashInviteToken(token) } }),
+    );
+    return row ? this.mapInvite(row) : null;
+  }
+
+  async listInvites(organizationId: string): Promise<MemberInvite[]> {
+    const rows = await prisma.teamInvite.findMany({
+      where: { organizationId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map((row) => this.mapInvite(row));
+  }
+
+  async revokeInvite(organizationId: string, inviteId: string): Promise<boolean> {
+    const result = await prisma.teamInvite.updateMany({
+      where: { id: inviteId, organizationId, acceptedAt: null, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return result.count > 0;
+  }
+
+  async consumeInvite(invite: MemberInvite, userId: string): Promise<boolean> {
+    return runInTransaction(
+      async (tx) => {
+        const consumed = await tx.teamInvite.updateMany({
+          where: {
+            id: invite.id,
+            organizationId: invite.organizationId,
+            acceptedAt: null,
+            revokedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+          data: { acceptedAt: new Date(), acceptedByUserId: userId },
+        });
+        if (consumed.count === 0) return false;
+        await tx.user.update({
+          where: { id: userId },
+          data: { role: invite.role as any },
+        });
+        return true;
+      },
+      { organizationId: invite.organizationId },
+    );
+  }
+
+  private mapInvite(row: any): MemberInvite {
     return {
-      id: crypto.randomUUID(),
-      organizationId: invite.organizationId,
-      email: invite.email,
-      role: invite.role,
-      invitedBy: invite.invitedBy,
-      token: invite.token,
-      expiresAt: invite.expiresAt,
-      createdAt: new Date(),
+      id: row.id,
+      organizationId: row.organizationId,
+      email: row.email,
+      role: row.role as TeamRole,
+      invitedBy: row.invitedByUserId ?? '',
+      token: '',
+      expiresAt: row.expiresAt,
+      acceptedAt: row.acceptedAt ?? null,
+      revokedAt: row.revokedAt ?? null,
+      createdAt: row.createdAt,
     };
-  }
-
-  async findInviteByToken(_token: string): Promise<MemberInvite | null> {
-    return null;
-  }
-
-  async deleteInvite(_token: string): Promise<void> {
-    // invite deletion logic
   }
 
   private mapToDomain(user: any): TeamMember {
@@ -122,4 +190,10 @@ export class PrismaTeamRepository implements ITeamRepository {
       updatedAt: user.updatedAt,
     };
   }
+}
+
+// Token de convite é segredo de alta entropia: SHA-256 determinístico para
+// lookup por hash, mesmo padrão das API keys. O bruto nunca é gravado.
+function hashInviteToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
 }

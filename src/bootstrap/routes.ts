@@ -81,6 +81,7 @@ import {
   apiNotFoundOrMethodNotAllowed,
   unsupportedMethodGuard,
 } from '../shared/http/methodNotAllowed.js';
+import { requireMfaEnrollment } from '../shared/middlewares/requireMfa.js';
 import { requireRole } from '../shared/middlewares/requireRole.js';
 import { unavailableLegacyModule } from './legacyModuleGate.js';
 
@@ -244,7 +245,7 @@ export function mountFeatureRoutes(app: Express): void {
   app.use('/api/integrations/external-crm', authenticateToken, requireTenant, externalCrmRoutes);
   app.use('/api/integrations', authenticateToken, requireTenant, integrationsPingRoutes);
   app.use('/api/bitrix', authenticateToken, requireTenant, hubTasksRoutes);
-  app.use('/api/team', authenticateToken, requireTenant, teamRoutes);
+  app.use('/api/team', authenticateToken, requireTenant, requireMfaEnrollment, teamRoutes);
   app.use('/api/module-access', authenticateToken, requireTenant, moduleAccessRoutes);
   // Módulos de produto da organização + conclusão do /setup (SetupWizard). Antes não existia rota
   // e o /setup caía no 404 catch-all de /api abaixo (P0 #693).
@@ -272,7 +273,14 @@ export function mountFeatureRoutes(app: Express): void {
   app.use('/api/agent-builder', authenticateToken, requireTenant, agentBuilderRoutes);
   app.use('/api/auth-extra', authenticateToken, requireTenant, authExtraRoutes);
   // Gestão de API keys do tenant — só ADMIN cria/lista/revoga (MEL-07).
-  app.use('/api/api-keys', authenticateToken, requireTenant, requireRole(['ADMIN']), apiKeyRoutes);
+  app.use(
+    '/api/api-keys',
+    authenticateToken,
+    requireTenant,
+    requireRole(['ADMIN']),
+    requireMfaEnrollment,
+    apiKeyRoutes,
+  );
   app.use('/api/agent', requireTenant, agentRoutes);
   app.use('/api/cadence', authenticateToken, requireTenant, cadenceRoutes);
   app.use('/api/calendar/booking-links', privateBookingRouter);

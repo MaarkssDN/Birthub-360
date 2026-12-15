@@ -47,15 +47,19 @@ export class TeamUseCases {
       throw new AppError('Papel (role) inválido', 400);
     }
     const normalizedEmail = email.trim().toLowerCase();
-    const existing = await this.teamRepository.findByEmail(normalizedEmail, organizationId);
-    if (existing) {
+    const existing = await this.teamRepository.findMemberByEmailGlobal(normalizedEmail);
+    if (existing?.organizationId === organizationId) {
       throw new AppError('Usuário já é membro desta organização', 409);
+    }
+    if (existing) {
+      // Decisão A2: nunca mover usuário de outra organização silenciosamente.
+      throw new AppError('Usuário já pertence a outra organização', 409);
     }
 
     const token = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 dias
 
-    return this.teamRepository.createInvite({
+    const invite = await this.teamRepository.createInvite({
       organizationId,
       invitedBy,
       email: normalizedEmail,
@@ -63,6 +67,69 @@ export class TeamUseCases {
       token,
       expiresAt,
     });
+    await AuditService.log({
+      action: 'TEAM_INVITE_CREATED',
+      entity: 'TeamInvite',
+      entityId: invite.id,
+      actorId: invitedBy,
+      tenantId: organizationId,
+      afterState: { email: normalizedEmail, role },
+    });
+    return invite;
+  }
+
+  async listInvites(organizationId: string): Promise<MemberInvite[]> {
+    return this.teamRepository.listInvites(organizationId);
+  }
+
+  async revokeInvite(organizationId: string, inviteId: string, actorId?: string): Promise<void> {
+    const revoked = await this.teamRepository.revokeInvite(organizationId, inviteId);
+    if (!revoked) {
+      throw new AppError('Convite não encontrado ou já utilizado/revogado', 404);
+    }
+    await AuditService.log({
+      action: 'TEAM_INVITE_REVOKED',
+      entity: 'TeamInvite',
+      entityId: inviteId,
+      actorId,
+      tenantId: organizationId,
+    });
+  }
+
+  /**
+   * Aceite autenticado, uso único, mesmo e-mail. Usuário de outra
+   * organização é bloqueado (A2) — o convite não é consumido.
+   */
+  async acceptInvite(
+    token: string,
+    user: { userId: string; email: string; organizationId: string },
+  ): Promise<MemberInvite> {
+    const invite = await this.teamRepository.findInviteByToken(token);
+    if (!invite) {
+      throw new AppError('Convite inválido', 404);
+    }
+    if (invite.acceptedAt || invite.revokedAt || invite.expiresAt.getTime() <= Date.now()) {
+      throw new AppError('Convite expirado, revogado ou já utilizado', 410);
+    }
+    if (invite.email !== user.email.trim().toLowerCase()) {
+      throw new AppError('Convite destinado a outro e-mail', 403);
+    }
+    if (invite.organizationId !== user.organizationId) {
+      throw new AppError('Usuário já pertence a outra organização', 409);
+    }
+    const consumed = await this.teamRepository.consumeInvite(invite, user.userId);
+    if (!consumed) {
+      throw new AppError('Convite expirado, revogado ou já utilizado', 410);
+    }
+    await AuditService.log({
+      action: 'TEAM_INVITE_ACCEPTED',
+      entity: 'TeamInvite',
+      entityId: invite.id,
+      actorId: user.userId,
+      tenantId: invite.organizationId,
+      afterState: { email: invite.email, role: invite.role },
+    });
+    return { ...invite, acceptedAt: new Date() };
   }
 
   /**
