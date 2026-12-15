@@ -4,6 +4,11 @@
  * único que também expõe `computeForecastConfidence`, reaproveitado por `alertsReport.ts`.
  */
 
+import { logger } from '../../../../lib/logger.js';
+import {
+  type ForecastShadowEmitter,
+  isForecastAuditShadowEnabled,
+} from '../../../../shared/contracts/forecastShadow.contract.js';
 import type {
   CommercialIntelligenceFilter,
   CommercialIntelligenceRepository,
@@ -21,6 +26,7 @@ import {
   weightedCompletenessScore,
 } from '../dataReadiness.js';
 import { monthLabelPt, shiftMonth } from '../executiveCalendar.js';
+import { FORECAST_RULES_VERSION } from '../forecastEngine.js';
 import { checkEligibility, isDealOpen } from '../pipelineEligibility.js';
 import { loadScoredDeals, type ScoredDeal } from '../scoring/dealScoring.js';
 import { applyScope } from '../scoring/scopeFilter.js';
@@ -87,9 +93,10 @@ export async function buildExecutiveOverview(
   organizationId: string,
   filter: CommercialIntelligenceFilter,
   now: Date,
+  deps: { forecastShadowEmitter?: ForecastShadowEmitter | null } = {},
 ): Promise<ExecutiveOverview> {
   const { start, end, daysInMonth } = monthRange(filter.month);
-  const { scored, history } = await loadScoredDeals(repository, organizationId, now);
+  const { scored, stages, history } = await loadScoredDeals(repository, organizationId, now);
   const inScope = applyScope(scored, filter);
   const historyLeadIds = new Set(history.map((h) => h.leadId));
 
@@ -236,7 +243,7 @@ export async function buildExecutiveOverview(
 
   const forecastConfidence = computeForecastConfidence(open, historyLeadIds);
 
-  return {
+  const overview: ExecutiveOverview = {
     period: filter.month,
     goal,
     closedAmount,
@@ -265,4 +272,63 @@ export async function buildExecutiveOverview(
     isEmpty: scored.length === 0,
     dataAsOf: now.toISOString(),
   };
+
+  // Shadow do envelope auditável (Sofia 46): observação interna atrás de flag
+  // desligada por padrão, com os MESMOS inputs em escopo que alimentaram os
+  // números acima. Nunca altera a resposta; falha do emissor vira warn sem
+  // PII e o overview segue idêntico.
+  if (deps.forecastShadowEmitter && isForecastAuditShadowEnabled()) {
+    try {
+      const enteredByStage = new Map<string, number>();
+      const wonByStage = new Map<string, number>();
+      for (const row of history) {
+        if (!row.stageId) continue;
+        enteredByStage.set(row.stageId, (enteredByStage.get(row.stageId) ?? 0) + 1);
+        if (row.isWon) wonByStage.set(row.stageId, (wonByStage.get(row.stageId) ?? 0) + 1);
+      }
+      deps.forecastShadowEmitter({
+        organizationId,
+        period: filter.month,
+        periodStart: start.toISOString(),
+        periodEnd: end.toISOString(),
+        asOf: now.toISOString(),
+        timezone: 'America/Sao_Paulo',
+        rulesVersion: FORECAST_RULES_VERSION,
+        currency: goal?.currency ?? 'BRL',
+        goalCents: goal ? Math.round(goal.amount * 100) : null,
+        // Escopo sem PII: owner/company viram só presença (owner pode ser
+        // e-mail, company é nome) — o hash registra o recorte sem expor quem.
+        scope: {
+          owner: filter.owner ? 'filtrado' : null,
+          product: filter.product ?? null,
+          source: filter.source ?? null,
+          icp: filter.icp ?? null,
+          company: filter.company ? 'filtrado' : null,
+        },
+        deals: inScope.map((s) => ({
+          id: s.deal.id,
+          stageId: s.deal.pipelineStageId ?? '',
+          valueCents: Math.round(s.deal.amount * 100),
+          status: s.deal.stageIsWon ? 'WON' : s.deal.stageIsLost ? 'LOST' : 'OPEN',
+          probabilityPercent: s.forecast.probability,
+          probabilityOrigin: 'forecastEngine',
+          expectedCloseAt: s.deal.expectedCloseAt?.toISOString() ?? null,
+          closedAt: s.deal.closedAt?.toISOString() ?? null,
+        })),
+        stages: stages.map((stage) => ({
+          stageId: stage.id,
+          defaultProbability: stage.probability / 100,
+          historicalEnteredCount: enteredByStage.get(stage.id) ?? 0,
+          historicalWonCount: wonByStage.get(stage.id) ?? 0,
+        })),
+      });
+    } catch (err) {
+      logger.warn(
+        { err, organizationId, period: filter.month },
+        'forecast_audit_shadow: emissor falhou; overview inalterado',
+      );
+    }
+  }
+
+  return overview;
 }
