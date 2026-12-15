@@ -647,7 +647,7 @@ describe('apiKeyAuth /api/v1 escrita (L4)', () => {
     expect(writeEffects.createLead + writeEffects.updateLead).toBe(0);
   });
 
-  it('travas desligadas negam escrita (montar não ativa) e DELETE não é montado', async () => {
+  it('travas desligadas negam escrita (montar não ativa) e DELETE não é montado (405)', async () => {
     const killOff = buildApp({ isGloballyEnabled: () => false });
     expect(
       (
@@ -672,8 +672,10 @@ describe('apiKeyAuth /api/v1 escrita (L4)', () => {
     const notMounted = await request(app)
       .delete('/api/v1/leads/lead-a')
       .set('x-api-key', KEY_LEADS_WRITE);
-    expect(notMounted.status).toBe(404);
-    expect(notMounted.body).toMatchObject({ success: false, code: 'NOT_FOUND', status: 404 });
+    // Contrato atualizado: método sem escopo mapeado responde 405 + Allow (antes 404).
+    expect(notMounted.status).toBe(405);
+    expect(notMounted.headers.allow).toBe('GET, POST, PUT, OPTIONS');
+    expect(notMounted.body).toMatchObject({ success: false, code: 'METHOD_NOT_ALLOWED', status: 405 });
     expect(writeEffects.createLead + writeEffects.addDealItem).toBe(0);
   });
 });
@@ -1196,5 +1198,20 @@ describe('trava de escrita — terceira trava (API_KEY_WRITE_ENABLED)', () => {
     expect(auditDenied).toHaveBeenCalledWith(
       expect.objectContaining({ reason: 'insufficient_scope', apiKeyId: 'key-a' }),
     );
+  });
+});
+
+describe('Schemathesis ST204 — método sem escopo mapeado responde 405 + Allow', () => {
+  it('PATCH /api/v1/leads e PATCH /api/v1/deals → 405, Allow com os métodos montados, sem verificar chave nem efeito', async () => {
+    const verify = vi.fn(fakeVerify);
+    const { app } = buildApp({ verify });
+    for (const path of ['/api/v1/leads', '/api/v1/deals']) {
+      const res = await request(app).patch(path).set('x-api-key', KEY_LEADS_WRITE);
+      expect(res.status).toBe(405);
+      expect(res.headers.allow).toBe('GET, POST, PUT, OPTIONS');
+      expect(res.body).toMatchObject({ success: false, code: 'METHOD_NOT_ALLOWED', status: 405 });
+    }
+    expect(verify).not.toHaveBeenCalled();
+    expect(writeEffects).toEqual({ createLead: 0, updateLead: 0, addDealItem: 0, moveRecord: 0 });
   });
 });

@@ -285,7 +285,7 @@ export function apiKeyAuth(requiredScope?: ApiKeyScope, depsOverride?: Partial<A
 /**
  * Escopo por método no mesmo mount (L4): leitura e escrita do mesmo recurso
  * exigem escopos distintos (leads:read ≠ leads:write). Método sem escopo
- * mapeado não é montado — 404 sem verificar chave, fail-closed por
+ * mapeado não é montado — 405 + Allow sem verificar chave, fail-closed por
  * construção (DELETE/export/etc. seguem fora da superfície v1).
  */
 export function apiKeyAuthByMethod(
@@ -301,7 +301,12 @@ export function apiKeyAuthByMethod(
   return (req: Request, res: Response, next: NextFunction): void => {
     const handler = handlers.get(req.method.toUpperCase());
     if (!handler) {
-      next(new AppError('Rota não encontrada.', 404));
+      // Método sem escopo mapeado continua fora da superfície v1 (fail-closed:
+      // não verifica chave, sem efeito), mas responde 405 + Allow com os
+      // métodos montados, como o contrato HTTP exige para método não suportado
+      // (Schemathesis ST204). Antes respondia 404.
+      res.setHeader('Allow', [...handlers.keys(), 'OPTIONS'].join(', '));
+      next(new AppError('Método não permitido.', 405));
       return;
     }
     void handler(req, res, next);
