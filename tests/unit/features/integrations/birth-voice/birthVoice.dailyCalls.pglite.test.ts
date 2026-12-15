@@ -177,3 +177,46 @@ describe('GET /calls/daily em banco real (PGlite) — fuso de São Paulo', () =>
     expect(series.at(-1)).toEqual({ date: '2026-12-11', calls: 1 });
   });
 });
+
+describe('GET /calls/daily em banco real (PGlite) — isolamento entre duas organizações (R1)', () => {
+  beforeEach(async () => {
+    await insertCall(ORG_A, '2026-12-10 15:00:00');
+    await insertCall(ORG_A, '2026-12-10 16:00:00');
+    await insertCall(ORG_B, '2026-12-10 15:00:00');
+    await insertCall(ORG_B, '2026-12-10 17:00:00');
+    await insertCall(ORG_B, '2026-12-10 18:00:00');
+    await insertCall(ORG_B, '2026-12-09 12:00:00');
+  });
+
+  it('cada organização vê só as próprias chamadas pelo endpoint', async () => {
+    const seriesA = await dailySeries(ORG_A);
+    const seriesB = await dailySeries(ORG_B);
+
+    expect(callsOn(seriesA, '2026-12-10')).toBe(2);
+    expect(callsOn(seriesA, '2026-12-09')).toBe(0);
+    expect(seriesA.reduce((s, p) => s + p.calls, 0)).toBe(2);
+
+    expect(callsOn(seriesB, '2026-12-10')).toBe(3);
+    expect(callsOn(seriesB, '2026-12-09')).toBe(1);
+    expect(seriesB.reduce((s, p) => s + p.calls, 0)).toBe(4);
+  });
+
+  it('defesa em profundidade: com a RLS desligada (bypass), o filtro explícito da rota ainda isola', async () => {
+    rlsState.bypassRls = true;
+
+    const seriesA = await dailySeries(ORG_A);
+
+    expect(seriesA.reduce((s, p) => s + p.calls, 0)).toBe(2);
+  });
+
+  it('a política tenant_isolation_policy, sozinha, esconde as linhas da outra organização', async () => {
+    const visible = await db.current.transaction(async (tx) => {
+      await tx.exec('SET LOCAL ROLE app_rls_sintetico');
+      await tx.query("SELECT set_config('app.bypass_rls', 'off', TRUE), set_config('app.current_tenant_id', $1, TRUE)", [ORG_A]);
+      return (await tx.query<{ organizationId: string }>('SELECT "organizationId" FROM "VoiceCallLog"')).rows;
+    });
+
+    expect(visible).toHaveLength(2);
+    expect(visible.every((r) => r.organizationId === ORG_A)).toBe(true);
+  });
+});
