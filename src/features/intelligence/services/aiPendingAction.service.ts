@@ -1,5 +1,10 @@
 import type { AIPendingAction } from '@prisma/client';
-import { MailerNotConfiguredError, sendEmail } from '../../../lib/email/mailer.js';
+import {
+  effectiveFromEmail,
+  MailerNotConfiguredError,
+  sendEmail,
+} from '../../../lib/email/mailer.js';
+import { recordSentEmailBestEffort } from '../../../lib/integrations/email/outboundEmailLog.js';
 import { toPrismaLeadStatus } from '../../../lib/enumMap.js';
 import { integrationSettingsRepository } from '../../../lib/integrations/integrationSettings.repository.js';
 import { logger } from '../../../lib/logger.js';
@@ -121,7 +126,22 @@ export async function executeAction(action: ExecutableAction): Promise<Execution
       if (!payload.to || !payload.subject || !payload.body) {
         return { sent: false, reason: 'unsupported_action' };
       }
-      await sendEmail({ to: payload.to, subject: payload.subject, text: payload.body });
+      const sendResult = await sendEmail({
+        to: payload.to,
+        subject: payload.subject,
+        text: payload.body,
+      });
+      // F1 (Agente 55): histórico outbound em EmailMessage (best-effort; lead resolvido
+      // pelo e-mail do destinatário dentro da porta). Sem organizationId, 'skipped'.
+      await recordSentEmailBestEffort({
+        organizationId: action.organizationId,
+        messageId: sendResult?.messageId ?? null,
+        fallbackKey: `ai-action:${action.id}`,
+        fromEmail: effectiveFromEmail(),
+        toEmail: payload.to,
+        subject: payload.subject,
+        body: payload.body,
+      });
       return { sent: true };
     }
 
