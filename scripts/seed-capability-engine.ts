@@ -14,7 +14,16 @@
 // schema).
 //
 // Uso: npx tsx scripts/seed-capability-engine.ts
+//
+// Classificação B-06 (Bia 14): CAMADA 2 — catálogo global idempotente (só
+// upserts por chave natural, nenhum delete), mesmo desenho do
+// seed-multi-cargo: em produção exige break-glass (flag one-shot +
+// confirmação digitada do alvo, override logado). Guarda só no caminho de
+// execução direta (CLI); runCapabilityEngineSeed() exportada é usada por
+// testes de integração/e2e fora de produção.
 import { prisma } from '../src/lib/prisma.js';
+import { assertBreakGlassProduction } from './lib/production-guard.js';
+import { logAuditEvent, resolveScriptActor } from './lib/script-audit.js';
 import { CAPABILITY_CATALOG } from '../src/config/capability-catalog.js';
 import { JOB_ROLE_CODES, type JobRoleCode } from '../src/config/job-role-catalog.js';
 import {
@@ -156,6 +165,17 @@ export async function runCapabilityEngineSeed(): Promise<CapabilityEngineSeedSum
 
 const isDirectExecution = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
 if (isDirectExecution) {
+  const breakGlass = assertBreakGlassProduction('scripts/seed-capability-engine.ts', {
+    confirmationFlag: '--confirm-capability-seed',
+  });
+  if (breakGlass.isProduction) {
+    logAuditEvent({
+      event: 'CAPABILITY_SEED_BREAK_GLASS',
+      script: 'scripts/seed-capability-engine.ts',
+      actor: resolveScriptActor('SEED_CAPABILITY_ACTOR'),
+      target: breakGlass.targetLabel,
+    });
+  }
   runCapabilityEngineSeed()
     .catch((error) => {
       console.error('Falha no seed do Capability & Permission Engine:', error);

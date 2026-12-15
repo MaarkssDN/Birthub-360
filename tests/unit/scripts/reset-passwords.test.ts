@@ -178,3 +178,34 @@ describe('resetPasswords', () => {
     });
   });
 });
+
+describe('resetPasswords — guarda de produção (R2 do G4 das seeds)', () => {
+  it('em produção, reset individual sem break-glass recusa antes de tocar o banco', async () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      await expect(resetPasswords(['alguem@birthhub360.com.br'])).rejects.toThrow(
+        /flag one-shot --confirm-production-password-reset/,
+      );
+      expect(prismaMock.user.findMany).not.toHaveBeenCalled();
+    } finally {
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+    }
+  });
+
+  it('em produção, --all com os dois fatores antigos mas sem break-glass também recusa', async () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    process.env.RESET_PASSWORDS_ALLOW_ALL = '1';
+    try {
+      await expect(resetPasswords(['--all', ALL_CONFIRMATION_FLAG])).rejects.toThrow(
+        /ProductionGuard\/B-06/,
+      );
+      expect(prismaMock.user.findMany).not.toHaveBeenCalled();
+    } finally {
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+    }
+  });
+});
