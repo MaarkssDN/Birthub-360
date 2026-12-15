@@ -296,6 +296,12 @@ const envSchema = z
      * (/api/public/lead-capture). Vazio = cai para SMTP_FROM/SMTP_USER; sem nenhum
      * dos três a rota responde 503 (nunca finge captura). */
     LEAD_CAPTURE_EMAIL: z.string().optional(),
+    /** Sync IMAP de caixa por organização (Ícaro 55 F2). Desligado por padrão;
+     * ligar exige decisão de Marcelo + custódia da credencial (Safira 98). */
+    IMAP_MAILBOX_SYNC_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
 
     // Segredo do webhook /api/webhooks/email/inbound (CYC-003, onda 26) — transporte de e-mail de
     // ENTRADA, hoje um stub (nenhum provedor real de inbound-parse plugado, ver

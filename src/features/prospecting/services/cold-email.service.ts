@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { env } from '../../../config/env.js';
 import { MailerNotConfiguredError, sendEmail } from '../../../lib/email/mailer.js';
+import { recordOutboundEmailMessage } from '../../../lib/integrations/email/outboundEmailLog.js';
 import { logger } from '../../../lib/logger.js';
 import { toE164BR } from '../../../lib/phone.js';
 import { prisma } from '../../../lib/prisma.js';
@@ -76,19 +77,30 @@ async function persistColdEmailDispatch(
 ): Promise<void> {
   // Mesmo remetente efetivo do mailer (`from: env.SMTP_FROM || env.SMTP_USER`).
   const fromEmail = env.SMTP_FROM || env.SMTP_USER || '';
-  await prisma.emailMessage.create({
-    data: {
-      organizationId: campaign.organizationId,
-      providerMessageId: coldEmailDedupeKey(campaign),
-      direction: 'outbound',
-      fromEmail,
-      toEmail: campaign.targetEmail,
-      subject: campaign.subject,
-      body: campaign.body,
-      leadId: campaign.leadId ?? null,
-      receivedAt: new Date(),
-    },
+  // F1 (Agente 55): mesma porta idempotente dos demais envios comerciais. A chave de
+  // dedupe campaignId+target segue como providerMessageId (trava durável DEBT-0011);
+  // 'duplicate' = corrida perdida — a linha já existe, não duplicar Activity/Timeline.
+  const outcome = await recordOutboundEmailMessage({
+    organizationId: campaign.organizationId,
+    providerMessageId: coldEmailDedupeKey(campaign),
+    fromEmail,
+    toEmail: campaign.targetEmail,
+    subject: campaign.subject,
+    body: campaign.body,
+    leadId: campaign.leadId ?? null,
   });
+  if (outcome === 'duplicate') {
+    logger.warn(
+      { campaignId: campaign.id },
+      'Cold email enviado, mas a linha de dedupe já existia (corrida) — histórico não duplicado.',
+    );
+    return;
+  }
+  if (outcome === 'invalid') {
+    // Sem remetente efetivo não há linha honesta; propaga para o caller registrar erro
+    // de trilha (sem a linha de dedupe, retry pode reenviar — mesmo alerta de antes).
+    throw new Error('Cold email sem remetente efetivo (SMTP_FROM/SMTP_USER) para o histórico.');
+  }
 
   if (!campaign.leadId) return; // Activity/TimelineEvent exigem leadId (FK NOT NULL no schema).
 

@@ -1,4 +1,9 @@
-import { MailerNotConfiguredError, sendEmail } from '../../../../lib/email/mailer.js';
+import {
+  effectiveFromEmail,
+  MailerNotConfiguredError,
+  sendEmail,
+} from '../../../../lib/email/mailer.js';
+import { recordSentEmailBestEffort } from '../../../../lib/integrations/email/outboundEmailLog.js';
 import { logger } from '../../../../lib/logger.js';
 import { prisma } from '../../../../lib/prisma.js';
 import {
@@ -367,7 +372,21 @@ export const emailCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
     // (`isOptOutKeyword` reconhece "SAIR"/"descadastrar" na réplica do lead).
     const body = `${renderedBody}${EMAIL_OPTOUT_SUFFIX}`;
     try {
-      const { messageId } = await sendEmail({ to: email, subject, text: body });
+      const sendResult = await sendEmail({ to: email, subject, text: body });
+      const messageId = sendResult?.messageId ?? null;
+
+      // F1 (Agente 55): histórico outbound real em EmailMessage — sem isto a classificação
+      // de resposta só enxergava inbound/cold. Best-effort: o e-mail já saiu.
+      await recordSentEmailBestEffort({
+        organizationId: run.organizationId,
+        messageId,
+        fallbackKey: `cadence:${run.id}:${touch.order}`,
+        fromEmail: effectiveFromEmail(),
+        toEmail: email,
+        subject,
+        body,
+        leadId: run.leadId,
+      });
 
       // Registra Activity e TimelineEvent de saída para visualização no CRM
       await prisma.activity
