@@ -96,10 +96,7 @@ describe('SankeyChart e BarChart (ECharts)', () => {
 
   it('barras horizontais trocam os eixos', () => {
     render(
-      <BarChart
-        horizontal
-        data={{ categories: ['A'], series: [{ name: 'S', data: [1] }] }}
-      />,
+      <BarChart horizontal data={{ categories: ['A'], series: [{ name: 'S', data: [1] }] }} />,
     );
     const option = setOption.mock.calls.at(-1)?.[0] as {
       yAxis: { type: string; data: string[] };
@@ -132,9 +129,7 @@ describe('HeatmapChart e LineChart (ECharts)', () => {
   });
 
   it('linha mapeia séries com smooth padrão', () => {
-    render(
-      <LineChart data={{ categories: ['jan'], series: [{ name: 'Receita', data: [42] }] }} />,
-    );
+    render(<LineChart data={{ categories: ['jan'], series: [{ name: 'Receita', data: [42] }] }} />);
     expect(screen.getByLabelText('Gráfico de linha')).toBeTruthy();
     const option = setOption.mock.calls.at(-1)?.[0] as {
       series: Array<{ name: string; type: string; data: number[]; smooth: boolean }>;

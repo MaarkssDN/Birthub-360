@@ -56,8 +56,20 @@ describe('UnifiedTimelineWidget', () => {
   it('dois eventos aparecem juntos', () => {
     hook.mockReturnValue({
       events: [
-        { id: '1', timestamp: new Date().toISOString(), entityType: 'deal', title: 'Negócio fechado', outcome: 'success' },
-        { id: '2', timestamp: new Date().toISOString(), entityType: 'deal', title: 'Envio falhou', outcome: 'failed' },
+        {
+          id: '1',
+          timestamp: new Date().toISOString(),
+          entityType: 'deal',
+          title: 'Negócio fechado',
+          outcome: 'success',
+        },
+        {
+          id: '2',
+          timestamp: new Date().toISOString(),
+          entityType: 'deal',
+          title: 'Envio falhou',
+          outcome: 'failed',
+        },
       ],
       loading: false,
       error: null,

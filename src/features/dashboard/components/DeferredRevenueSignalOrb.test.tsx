@@ -2,9 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./RevenueSignalOrb.js', () => ({
-  RevenueSignalOrb: (props: { closedThisMonth: number }) => (
-    <div>orb-{props.closedThisMonth}</div>
-  ),
+  RevenueSignalOrb: (props: { closedThisMonth: number }) => <div>orb-{props.closedThisMonth}</div>,
 }));
 
 import { DeferredRevenueSignalOrb } from './DeferredRevenueSignalOrb.js';
@@ -89,7 +87,9 @@ describe('DeferredRevenueSignalOrb', () => {
         disconnect() {}
       },
     );
-    render(<DeferredRevenueSignalOrb conversionRate={0} pendingActivities={0} closedThisMonth={0} />);
+    render(
+      <DeferredRevenueSignalOrb conversionRate={0} pendingActivities={0} closedThisMonth={0} />,
+    );
     act(() => callback?.([{ isIntersecting: true }]));
     expect(await screen.findByText('orb-0')).toBeTruthy();
   });

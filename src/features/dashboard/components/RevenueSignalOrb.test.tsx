@@ -16,7 +16,9 @@ import { RevenueSignalOrb } from './RevenueSignalOrb.js';
 
 describe('RevenueSignalOrb', () => {
   it('mostra as métricas reais recebidas', () => {
-    render(<RevenueSignalOrb conversionRate={12.34} pendingActivities={1234} closedThisMonth={7} />);
+    render(
+      <RevenueSignalOrb conversionRate={12.34} pendingActivities={1234} closedThisMonth={7} />,
+    );
     expect(screen.getByText('Pressão Comercial ao Vivo')).toBeTruthy();
     expect(screen.getByText('12.3%')).toBeTruthy();
     expect(screen.getByText('1.234')).toBeTruthy();

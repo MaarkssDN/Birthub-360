@@ -61,7 +61,14 @@ describe('RealtimeCockpitWidget', () => {
 
   it('zeros de hoje são mostrados sem alerta inventado', () => {
     hook.mockReturnValue({
-      data: { leadsToday: 0, dealsWonToday: 0, wonRevenueToday: 0, activitiesToday: 0, conversionRateToday: 0, anomaly: null },
+      data: {
+        leadsToday: 0,
+        dealsWonToday: 0,
+        wonRevenueToday: 0,
+        activitiesToday: 0,
+        conversionRateToday: 0,
+        anomaly: null,
+      },
       loading: false,
       error: null,
       isLiveConnected: true,
@@ -73,14 +80,27 @@ describe('RealtimeCockpitWidget', () => {
   });
 
   it('carregando sem dados não mostra métrica', () => {
-    hook.mockReturnValue({ data: null, loading: true, error: null, isLiveConnected: false, refetch: vi.fn() });
+    hook.mockReturnValue({
+      data: null,
+      loading: true,
+      error: null,
+      isLiveConnected: false,
+      refetch: vi.fn(),
+    });
     render(<RealtimeCockpitWidget />);
     expect(screen.queryByText('SSE Live')).toBeNull();
   });
 
   it('sem SSE mostra polling, sem fingir live', () => {
     hook.mockReturnValue({
-      data: { leadsToday: 0, dealsWonToday: 0, wonRevenueToday: 0, activitiesToday: 0, conversionRateToday: 0, anomaly: null },
+      data: {
+        leadsToday: 0,
+        dealsWonToday: 0,
+        wonRevenueToday: 0,
+        activitiesToday: 0,
+        conversionRateToday: 0,
+        anomaly: null,
+      },
       loading: false,
       error: null,
       isLiveConnected: false,
@@ -93,7 +113,13 @@ describe('RealtimeCockpitWidget', () => {
 
   it('erro mostra falha com retry', () => {
     const refetch = vi.fn();
-    hook.mockReturnValue({ data: null, loading: false, error: 'x', isLiveConnected: false, refetch });
+    hook.mockReturnValue({
+      data: null,
+      loading: false,
+      error: 'x',
+      isLiveConnected: false,
+      refetch,
+    });
     render(<RealtimeCockpitWidget />);
     expect(screen.getByText(/Falha ao sincronizar cockpit/)).toBeTruthy();
     fireEvent.click(screen.getByTitle('Tentar novamente'));

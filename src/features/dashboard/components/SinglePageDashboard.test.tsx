@@ -105,7 +105,15 @@ describe('SinglePageDashboard', () => {
   it('online declara Rede Conectada', () => {
     useAnalyticsDashboard.mockReturnValue({
       data: {
-        overview: { pipelineValue: 0, totalLeads: 0, conversionRate: 0, pendingActivities: 0, closedThisMonth: 0, totalCompanies: 0, wonRevenueThisMonth: 0 },
+        overview: {
+          pipelineValue: 0,
+          totalLeads: 0,
+          conversionRate: 0,
+          pendingActivities: 0,
+          closedThisMonth: 0,
+          totalCompanies: 0,
+          wonRevenueThisMonth: 0,
+        },
         funnel: [],
         byTemperature: [],
       },
