@@ -301,12 +301,15 @@ router.get(
       // Janela larga de propósito: o corte exato por dia civil é do
       // buildDailyCallSeries; aqui só evitamos varrer histórico além do pedido.
       const since = new Date(Date.now() - (days + 1) * 24 * 60 * 60 * 1000);
+      // "createdAt" é TIMESTAMP sem fuso gravado em UTC pelo Prisma: primeiro declara o valor
+      // como UTC e só então converte para o relógio de São Paulo (o inverso jogava chamadas
+      // depois das ~21h UTC/18h SP no dia seguinte — G4 delta Silas @ 62431757, ressalva 3).
       const rows = await withRlsContext(
         (tx) =>
           tx.$queryRaw<DailyCallPoint[]>`
             SELECT
               to_char(
-                date_trunc('day', "createdAt" AT TIME ZONE 'America/Sao_Paulo'),
+                date_trunc('day', ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo'),
                 'YYYY-MM-DD'
               ) AS date,
               COUNT(*)::int AS calls
