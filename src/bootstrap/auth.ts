@@ -5,12 +5,13 @@ import { auth } from '../lib/auth.js';
 import { checkAuthMailerAtBoot } from '../lib/auth/mailer-alert.js';
 import { logger } from '../lib/logger.js';
 import {
-  STANDARD_METHODS,
   expressAllowedMethods,
   fullPath,
   respondIfMethodNotAllowed,
+  STANDARD_METHODS,
   toAllowHeader,
 } from '../shared/http/methodNotAllowed.js';
+import { sendProblem } from '../shared/middlewares/errorHandler.js';
 
 /**
  * Monta o handler do Better Auth em /api/auth. As tabelas Organization/user/session/account/
@@ -123,19 +124,18 @@ export function mountAuthHandler(app: Express): void {
     const trimmed = rawInput.trim().toLowerCase();
 
     if (!trimmed) {
-      res.status(400).json({
-        success: false,
-        error: 'Informe um domínio corporativo válido (ex: empresa.com.br).',
-      });
+      sendProblem(req, res, 400, 'Informe um domínio corporativo válido (ex: empresa.com.br).');
       return;
     }
 
     const domain = parseCorporateDomain(trimmed);
     if (!domain) {
-      res.status(400).json({
-        success: false,
-        error: 'Domínio corporativo inválido. Formato esperado: suaempresa.com.br.',
-      });
+      sendProblem(
+        req,
+        res,
+        400,
+        'Domínio corporativo inválido. Formato esperado: suaempresa.com.br.',
+      );
       return;
     }
 
@@ -179,7 +179,7 @@ export function mountAuthHandler(app: Express): void {
     // Schemathesis, PR #567): devolvem 405 explícito, com `Allow`, sem tocar no handler de auth.
     if (req.method === 'TRACE' || req.method === 'CONNECT') {
       res.setHeader('Allow', 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
-      res.status(405).json({ success: false, error: 'Método não permitido.' });
+      sendProblem(req, res, 405, 'Método não permitido.');
       return;
     }
     // Método não declarado numa rota existente (QUERY /auth/sign-out, DELETE /auth/sso-providers...):
@@ -218,7 +218,7 @@ export function mountAuthHandler(app: Express): void {
           'MOUNT_AUTH_HANDLER_CAUGHT_ERROR',
         );
         if (!res.headersSent) {
-          res.status(500).json({ error: 'Erro interno no servidor' });
+          sendProblem(req, res, 500, 'Erro interno no servidor');
         }
       }
     });
