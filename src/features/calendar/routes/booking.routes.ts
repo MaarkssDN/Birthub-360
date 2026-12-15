@@ -207,6 +207,7 @@ export const publicBookingRouter = Router();
  * allowlist e não propagaria o bypass para o JOIN em produção).
  */
 async function loadBookingHost(userId: string, organizationId: string) {
+  // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- categoria E (PR-C, Vito+Nilo): bootstrap da rota pública, models User/Organization em BYPASS_RLS_ALLOWED_MODELS; dono 13 Nilo; vencimento 2027-01-11
   return requestContext.run({ bypassRls: true }, async () => {
     const [user, organization] = await Promise.all([
       prisma.user.findUnique({
@@ -228,6 +229,7 @@ async function loadBookingHost(userId: string, organizationId: string) {
  * `link.organizationId` normalmente.
  */
 async function findPublicBookingLinkBySlug(slug: string) {
+  // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- categoria E (PR-C, Vito+Nilo): lookup pelo slug opaco antes do tenant conhecido; model PublicBookingLink; dono 13 Nilo; vencimento 2027-01-11
   return requestContext.run({ bypassRls: true }, () =>
     prisma.publicBookingLink.findUnique({ where: { slug } }),
   );
