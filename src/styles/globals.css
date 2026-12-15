@@ -206,6 +206,7 @@
 }
 
 :root {
+  color-scheme: light;
   /* ==========================================================================
      PALETA OFICIAL DE CORES NEON — BIRTH HUB 360°
      Azul Neon:    #00D4FF (Tecnologia, confiança, inovação)
@@ -608,6 +609,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   /* Paleta Canônica de Títulos e Subtítulos — NUNCA BRANCO OU PRETO */
   --title-color-default: #00d4ff;
   --title-color-cyan: #00d4ff;
@@ -919,14 +921,8 @@
      com aquele caso. */
   --color-brand-2-active: color-mix(in srgb, var(--brand-2) 44%, black);
   --color-warn: var(--warn);
-  /* "gold" era um alias de --warn (#FFC500, "Amarelo Alerta" da marca anterior),
-     criado porque classes gold-* já existiam no código e renderizavam sem cor.
-     Com a Birth Hub 360 o ouro deixou de ser um amarelo de alerta e virou a cor
-     primária da marca: o alias agora aponta para --brand (Antique Gold), e
-     alerta continua em --warn. As classes gold-* que existiam sinalizavam
-     destaque/valor, não risco — que é exatamente o papel do ouro no brand book
-     ("reservar para valor, foco e assinatura"). */
-  --color-gold: var(--brand);
+  /* --color-gold: base #ffc107 na paleta oficial acima; official-identity.css
+     sobrescreve em runtime p/ --color-heading-gold (contraste por tema). */
   --color-ok: var(--ok);
   /* Reativos a tema — ver --ok-active/--warn-active/--info-active em :root/.dark acima. */
   --color-warn-active: var(--warn-active);
@@ -987,6 +983,8 @@
   --radius-card-lg: 20px;
   --radius-nav-item: var(--radius-nav-item-value);
   --radius-control: 12px;
+  --radius-modal: 20px;
+  --radius-pill: 9999px;
 
   /* Escala de tipografia responsiva (H1-H6), única fonte de verdade — antes só H1-H3 existiam,
      hardcoded direto no seletor de elemento em @layer base (débito documentado, à época, em
@@ -2060,4 +2058,23 @@ html
     .text-muted-foreground
   ) {
   color: var(--subtitle-color-default);
+}
+
+/* Windows High Contrast / forced-colors: o gradiente de texto (background-clip)
+   some e o texto transparente ficaria invisível; foco precisa de Highlight. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .text-gradient-coolors,
+  .text-gradient-coolors-warm,
+  .text-gradient-brand,
+  .grad-text {
+    background: none;
+    -webkit-background-clip: initial;
+    background-clip: initial;
+    -webkit-text-fill-color: CanvasText;
+    color: CanvasText;
+  }
 }

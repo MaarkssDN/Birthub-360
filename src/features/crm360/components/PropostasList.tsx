@@ -156,6 +156,7 @@ export function PropostasList() {
             <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-2" />
             <input
               type="text"
+              aria-label="Buscar por número ou título"
               placeholder="Buscar por número ou título..."
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
@@ -233,16 +234,16 @@ export function PropostasList() {
         ) : (
           <div className="bg-surface rounded-3xl border border-line overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full min-w-[720px] text-sm">
                 <thead className="bg-surface-2 text-ink-2 text-xs uppercase tracking-wide">
                   <tr>
-                    <th className="text-left p-4 font-bold">Número</th>
-                    <th className="text-left p-4 font-bold">Título</th>
-                    <th className="text-left p-4 font-bold">Tipo</th>
-                    <th className="text-left p-4 font-bold">Vinculado</th>
-                    <th className="text-left p-4 font-bold">Status</th>
-                    <th className="text-right p-4 font-bold">Total</th>
-                    <th className="text-right p-4 font-bold">Emitido em</th>
+                    <th scope="col" className="text-left p-4 font-bold">Número</th>
+                    <th scope="col" className="text-left p-4 font-bold">Título</th>
+                    <th scope="col" className="text-left p-4 font-bold">Tipo</th>
+                    <th scope="col" className="text-left p-4 font-bold">Vinculado</th>
+                    <th scope="col" className="text-left p-4 font-bold">Status</th>
+                    <th scope="col" className="text-right p-4 font-bold">Total</th>
+                    <th scope="col" className="text-right p-4 font-bold">Emitido em</th>
                   </tr>
                 </thead>
                 <tbody>

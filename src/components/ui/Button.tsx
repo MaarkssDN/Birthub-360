@@ -9,7 +9,7 @@ import { cn } from '../../lib/utils.js';
 import { Magnetic } from './Magnetic.js';
 
 const buttonVariants = cva(
-  'bh-official-control inline-flex items-center justify-center gap-2 whitespace-nowrap text-[13px] font-semibold tracking-[-0.015em] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-operational)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:bg-surface-subtle disabled:text-ink-2 disabled:border-transparent active:scale-[0.97]',
+  'bh-official-control inline-flex items-center justify-center gap-2 whitespace-nowrap text-[13px] font-semibold tracking-[-0.015em] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-operational)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-ink-2 disabled:border-transparent active:scale-[0.97]',
   {
     variants: {
       variant: {
@@ -32,19 +32,19 @@ const buttonVariants = cva(
 
         // Card Superfície / Secundário Flutuante
         secondary:
-          'aurora-glass-subtle rounded-2xl border border-line bg-surface/90 hover:bg-surface text-ink shadow-[var(--depth-1)] hover:border-line-strong hover:scale-[1.01]',
+          'aurora-glass-subtle rounded-2xl border border-[var(--border-input)] bg-surface/90 hover:bg-surface text-ink shadow-[var(--depth-1)] hover:border-line-strong hover:scale-[1.01]',
 
         tertiary:
-          'aurora-glass-subtle rounded-2xl bg-surface text-ink hover:bg-surface-interactive border border-line shadow-xs',
+          'aurora-glass-subtle rounded-2xl bg-surface text-ink hover:bg-surface-interactive border border-[var(--border-input)] shadow-xs',
 
         success:
-          'rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm hover:brightness-105 border-t border-t-white/20',
+          'rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm border-t border-t-white/20',
 
         destructive:
-          'rounded-2xl bg-gradient-to-b from-rose-600 to-rose-700 text-white shadow-sm hover:brightness-105 border-t border-t-white/20',
+          'rounded-2xl bg-gradient-to-b from-rose-600 to-rose-700 text-white shadow-sm border-t border-t-white/20',
 
         outline:
-          'aurora-glass-subtle rounded-2xl border border-line bg-transparent text-ink hover:bg-surface hover:border-line-strong',
+          'aurora-glass-subtle rounded-2xl border border-[var(--border-input)] bg-transparent text-ink hover:bg-surface hover:border-line-strong',
 
         ghost: 'rounded-2xl border border-transparent text-ink-2 hover:bg-surface-2 hover:text-ink',
 
@@ -54,7 +54,7 @@ const buttonVariants = cva(
           'rounded-2xl bg-gradient-to-r from-slate-900 via-neon-card to-slate-900 text-white border border-brand/30 shadow-[var(--depth-1),var(--halo-cyan)] hover:border-brand/60 hover:shadow-[var(--depth-2),var(--halo-cyan)]',
 
         vancouver:
-          'aurora-glass-subtle rounded-2xl border border-line bg-surface/40 hover:bg-surface/80 text-ink hover:border-brand/40 shadow-xs',
+          'aurora-glass-subtle rounded-2xl border border-[var(--border-input)] bg-surface/40 hover:bg-surface/80 text-ink hover:border-brand/40 shadow-xs',
       },
       size: {
         default: 'h-9 px-4 py-2',
@@ -110,9 +110,16 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const buttonContent = (
       <Comp
         {...(props as any)}
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={cn(
+          buttonVariants({ variant, size, className }),
+          // asChild: o filho (ex.: <a>) não tem disabled nativo — sem isto,
+          // um Button asChild disabled voltaria a ser clicável/focável.
+          asChild && (loading || disabled) && 'pointer-events-none cursor-not-allowed',
+        )}
         ref={ref}
         disabled={loading || disabled}
+        aria-disabled={asChild && (loading || disabled) ? true : undefined}
+        tabIndex={asChild && (loading || disabled) ? -1 : undefined}
         aria-busy={loading || undefined}
       >
         {asChild ? (
@@ -120,7 +127,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ) : (
           <>
             {loading && (
-              <Loader2 className="mr-2 h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+              <Loader2 className="mr-2 h-4 w-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
             )}
             {children}
           </>

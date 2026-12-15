@@ -225,7 +225,7 @@ export function CentralModulesHome() {
               >
                 <Layers className="h-3.5 w-3.5" />
                 <span>Alternativa B: Grid Modular</span>
-                <span className="rounded bg-neon-gold/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-neon-gold">
+                <span className="rounded bg-neon-gold/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[color:var(--color-heading-gold)]">
                   Balanceado
                 </span>
               </button>
@@ -274,7 +274,8 @@ export function CentralModulesHome() {
                   key={cat.id}
                   type="button"
                   onClick={() => setActiveCategory(cat.id)}
-                  className={`rounded-lg px-3 py-1 text-xs font-medium transition-all ${
+                  aria-pressed={activeCategory === cat.id}
+                  className={`min-h-10 rounded-lg px-3 py-1 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                     activeCategory === cat.id
                       ? 'bg-brand/15 text-brand border border-brand/40 font-semibold'
                       : 'bg-surface-2 text-ink-2 hover:bg-surface hover:text-ink border border-transparent'
@@ -293,7 +294,7 @@ export function CentralModulesHome() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filtrar módulos ou recursos..."
                 aria-label="Filtrar módulos ou recursos"
-                className="w-full rounded-xl border border-line bg-surface py-1.5 pl-9 pr-3 text-xs text-ink placeholder:text-ink-2/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
+                className="min-h-10 w-full rounded-xl border border-line bg-surface py-1.5 pl-9 pr-3 text-xs text-ink placeholder:text-ink-2/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand transition-all"
               />
             </div>
           </div>
@@ -303,7 +304,33 @@ export function CentralModulesHome() {
             RENDERIZAÇÃO DA PROPOSTA SELECIONADA
         ═════════════════════════════════════════════════════════════════════ */}
 
-        {layout === 'bento' && (
+        {filteredModules.length === 0 ? (
+          <div
+            role="status"
+            className="rounded-2xl border border-dashed border-line bg-surface/80 px-6 py-12 text-center"
+          >
+            <Search className="mx-auto h-8 w-8 text-ink-2" aria-hidden="true" />
+            <h2 className="mt-3 font-display text-base font-bold text-ink">
+              Nenhum módulo encontrado
+            </h2>
+            <p className="mx-auto mt-1 max-w-md text-sm text-ink-2">
+              Nenhum módulo corresponde à busca ou à categoria selecionada. Ajuste os termos ou
+              limpe os filtros para ver todos os módulos.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setActiveCategory('all');
+              }}
+              className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-on-brand transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 cursor-pointer"
+            >
+              Limpar filtros
+            </button>
+          </div>
+        ) : (
+          <>
+            {layout === 'bento' && (
           <BentoEditorialView
             modules={filteredModules}
             onNavigate={handleNavigateToModule}
@@ -328,12 +355,14 @@ export function CentralModulesHome() {
           />
         )}
 
-        {layout === 'flow' && (
-          <WorkflowPipelineView
-            modules={filteredModules}
-            onNavigate={handleNavigateToModule}
-            isDark={isDark}
-          />
+            {layout === 'flow' && (
+              <WorkflowPipelineView
+                modules={filteredModules}
+                onNavigate={handleNavigateToModule}
+                isDark={isDark}
+              />
+            )}
+          </>
         )}
       </div>
     </div>

@@ -46,6 +46,7 @@ export function SavedViewsPanel({
 }: SavedViewsPanelProps) {
   const [views, setViews] = useState<SavedViewItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
@@ -54,10 +55,12 @@ export function SavedViewsPanel({
   const loadViews = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const data = await api.get<SavedViewItem[]>('/api/crm/saved-views');
       setViews(data || []);
     } catch {
-      toast.error('Erro ao carregar views salvas');
+      setLoadError('Não foi possível carregar suas visões salvas.');
+      toast.error('Erro ao carregar visões salvas');
     } finally {
       setLoading(false);
     }
@@ -81,12 +84,12 @@ export function SavedViewsPanel({
         funnel: currentFunnel,
         filters: currentFilters,
       });
-      toast.success('View salva com sucesso!');
+      toast.success('Visão salva com sucesso!');
       setNewName('');
       setShowCreateForm(false);
       loadViews();
     } catch (err: any) {
-      toast.error(err instanceof Error ? err.message : 'Erro ao salvar view');
+      toast.error(err instanceof Error ? err.message : 'Erro ao salvar visão');
     } finally {
       setCreating(false);
     }
@@ -95,8 +98,8 @@ export function SavedViewsPanel({
   const handleDelete = async (view: SavedViewItem) => {
     if (
       !(await confirm({
-        title: 'Excluir view salva',
-        description: `Excluir a view "${view.name}"?`,
+        title: 'Excluir visão salva',
+        description: `Excluir a visão "${view.name}"?`,
         confirmLabel: 'Excluir',
         variant: 'danger',
       }))
@@ -104,10 +107,10 @@ export function SavedViewsPanel({
       return;
     try {
       await api.delete(`/api/crm/saved-views/${view.id}`);
-      toast.success('View removida');
+      toast.success('Visão removida');
       setViews((prev) => prev.filter((v) => v.id !== view.id));
     } catch {
-      toast.error('Erro ao excluir view');
+      toast.error('Erro ao excluir visão');
     }
   };
 
@@ -128,7 +131,7 @@ export function SavedViewsPanel({
         <Bookmark size={20} />
       </div>
       <div>
-        <div className="text-xl font-bold text-ink leading-tight">Views Salvas</div>
+        <div className="text-xl font-bold text-ink leading-tight">Visões salvas</div>
         <p className="text-xs text-ink-2 font-normal">
           Combinações de funil e filtros que você usa com frequência — pessoais, só você vê
         </p>
@@ -160,20 +163,20 @@ export function SavedViewsPanel({
               onClick={() => setShowCreateForm(true)}
               className="w-full py-3 px-4 rounded-2xl border-2 border-dashed border-line hover:border-brand/40 text-sm font-bold text-brand-ink dark:text-brand flex items-center justify-center gap-2 hover:bg-brand/5 transition-colors"
             >
-              <Plus size={18} /> Salvar Filtro Atual como Nova View
+              <Plus size={18} /> Salvar filtro atual como nova visão
             </button>
           ) : (
             <form
               onSubmit={handleCreate}
               className="p-4 rounded-2xl bg-surface-2/60 border border-line space-y-3"
             >
-              <h3 className="text-xs font-bold uppercase text-ink-2">Nova View</h3>
+              <h3 className="text-xs font-bold uppercase text-ink-2">Nova visão</h3>
               <div>
                 <label
                   htmlFor="saved-view-name"
                   className="text-xs font-medium text-ink block mb-1"
                 >
-                  Nome da View
+                  Nome da visão
                 </label>
                 <input
                   id="saved-view-name"
@@ -209,7 +212,7 @@ export function SavedViewsPanel({
                   className="px-4 py-1.5 rounded-xl bg-brand-active text-on-brand text-xs font-bold hover:brightness-110 flex items-center gap-1.5"
                 >
                   {creating ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}{' '}
-                  Salvar View
+                  Salvar visão
                 </button>
               </div>
             </form>
@@ -219,12 +222,42 @@ export function SavedViewsPanel({
             <div className="py-12 flex justify-center items-center">
               <Loader2 className="w-8 h-8 text-brand animate-spin" />
             </div>
+          ) : loadError && views.length === 0 ? (
+            <div
+              role="alert"
+              className="py-8 flex flex-col items-center gap-3 text-center text-ink-2 text-xs font-medium"
+            >
+              <p>{loadError}</p>
+              <button
+                type="button"
+                onClick={() => loadViews()}
+                className="px-4 py-1.5 rounded-xl bg-brand/10 hover:bg-brand/20 text-brand-ink dark:text-brand text-xs font-bold transition-colors"
+              >
+                Tentar de novo
+              </button>
+            </div>
           ) : views.length === 0 ? (
             <div className="py-8 text-center text-ink-2 text-xs font-medium">
-              Nenhuma view salva ainda. Configure seus filtros e clique acima para salvar!
+              Nenhuma visão salva ainda. Configure seus filtros e clique acima para salvar!
             </div>
           ) : (
-            views.map((v) => (
+            <>
+              {loadError && (
+                <div
+                  role="alert"
+                  className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium text-ink-2"
+                >
+                  <span>{loadError} Exibindo visões já carregadas.</span>
+                  <button
+                    type="button"
+                    onClick={() => loadViews()}
+                    className="shrink-0 rounded-lg bg-brand/10 px-2.5 py-1 font-bold text-brand-ink transition-colors hover:bg-brand/20 dark:text-brand"
+                  >
+                    Tentar de novo
+                  </button>
+                </div>
+              )}
+              {views.map((v) => (
               <div
                 key={v.id}
                 className="p-4 rounded-2xl bg-surface border border-line hover:border-brand/30 transition-colors flex items-center justify-between gap-4"
@@ -240,7 +273,7 @@ export function SavedViewsPanel({
                       onApply(v);
                       onClose();
                     }}
-                    title="Aplicar esta view"
+                    title="Aplicar esta visão"
                     className="px-3 py-1.5 rounded-xl bg-brand/10 hover:bg-brand/20 text-brand-ink dark:text-brand text-xs font-bold flex items-center gap-1.5 transition-colors"
                   >
                     <Play size={14} />
@@ -249,14 +282,16 @@ export function SavedViewsPanel({
                   <button
                     type="button"
                     onClick={() => handleDelete(v)}
-                    title="Excluir view salva"
+                    title="Excluir visão salva"
+                    aria-label={`Excluir visão salva ${v.name}`}
                     className="p-2 text-ink-2 hover:text-red-500 rounded-xl hover:bg-red-500/10 transition-colors"
                   >
                     <Trash2 size={16} />
                   </button>
                 </div>
               </div>
-            ))
+              ))}
+            </>
           )}
         </div>
       </Dialog>
