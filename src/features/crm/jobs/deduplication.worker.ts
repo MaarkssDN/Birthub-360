@@ -4,6 +4,7 @@ import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
+import { SCHEDULER_SCAN_DEFAULTS } from '../../../lib/queue/queueDefaults.js';
 import { connection } from '../../../lib/queue/redis.js';
 
 export const DEDUP_QUEUE_NAME = 'deduplication-queue';
@@ -133,8 +134,10 @@ export function createDeduplicationWorker() {
 }
 
 export async function scheduleDeduplicationJob() {
+  // Parte B (Ivo 24): scan somente leitura (detecta e loga duplicatas) — retry seguro.
   const queue = new Queue(DEDUP_QUEUE_NAME, {
     connection: connection as ConnectionOptions,
+    defaultJobOptions: SCHEDULER_SCAN_DEFAULTS,
   });
   registerQueueForMetrics(DEDUP_QUEUE_NAME, queue);
 
