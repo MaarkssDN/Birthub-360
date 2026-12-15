@@ -1,8 +1,6 @@
 import { ReportSource } from '@prisma/client';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
-import { reportRoutes } from './report.routes.js';
-import { swarmObservabilityRoutes } from './swarm-observability.routes.js';
 import {
   analyzeCompetitors,
   analyzeSentiment,
@@ -67,6 +65,8 @@ import {
 } from '../services/studio.service.js';
 import { analyzeOrgWinLoss, persistWinLossReport } from '../services/winLossAnalysis.worker.js';
 import { aiSuiteRouter } from './ai-suite.routes.js';
+import { reportRoutes } from './report.routes.js';
+import { swarmObservabilityRoutes } from './swarm-observability.routes.js';
 
 const router = Router();
 
@@ -91,7 +91,13 @@ router.post(
   validateRequest(studioGenerationSchema),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const result = await studioService.generate(req.body as StudioGenerationRequest);
+      // Missão 84 (Ada 72): organização/papel da sessão autenticada no
+      // servidor (authenticateToken), nunca do corpo — base do toolContext.
+      const { organizationId, role } = (req as AuthRequest).user;
+      const result = await studioService.generate(req.body as StudioGenerationRequest, {
+        organizationId,
+        role,
+      });
       res.json({ result });
     } catch (error: any) {
       logger.error({ err: error }, 'Error generating AI studio artifact');
