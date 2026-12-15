@@ -119,19 +119,19 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
  && chmod 755 /usr/local/bin/npm /usr/local/bin/npx
 
 # Copy necessary files from builder
-COPY --from=builder /app/package*.json ./
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/public/tools ./public/tools
-COPY --from=builder /app/public/design-lab ./public/design-lab
-COPY --from=builder /app/prisma ./prisma
+COPY --chown=node:node --from=builder /app/package*.json ./
+COPY --chown=node:node --from=builder /app/node_modules ./node_modules
+COPY --chown=node:node --from=builder /app/dist ./dist
+COPY --chown=node:node --from=builder /app/public/tools ./public/tools
+COPY --chown=node:node --from=builder /app/public/design-lab ./public/design-lab
+COPY --chown=node:node --from=builder /app/prisma ./prisma
 # prisma.config.ts fica na raiz do projeto (fora de prisma/) e o Prisma CLI (usado abaixo por
 # `prisma migrate deploy`, ver comentário mais adiante) depende dele pra resolver `datasource.url`
 # desde o Prisma 7 — sem essa cópia o container crash-loopava no boot com "The datasource.url
 # property is required in your Prisma config file when using prisma migrate deploy" (reproduzido
 # no deploy do Railway; a imagem buildava com SUCCESS mas nunca ficava saudável em runtime).
-COPY --from=builder /app/prisma.config.ts ./
-COPY --from=builder /app/scripts ./scripts
+COPY --chown=node:node --from=builder /app/prisma.config.ts ./
+COPY --chown=node:node --from=builder /app/scripts ./scripts
 # Achado real (Onda AC — deploy OCI): scripts/*.ts (seed-team.ts e ~20 outros ops scripts) importam
 # de "../src/lib/..." com tsx em runtime. Sem esta cópia, qualquer script rodado dentro do
 # container final falha com ERR_MODULE_NOT_FOUND — reproduzido rodando
@@ -140,10 +140,10 @@ COPY --from=builder /app/scripts ./scripts
 # deploy "tinha sucesso" com a tabela de usuários vazia). `dist/` é o bundle da aplicação em si
 # (server.cjs) e não inclui esses scripts — eles continuam rodando via tsx direto do TypeScript
 # fonte, não via o bundle.
-COPY --from=builder /app/src ./src
+COPY --chown=node:node --from=builder /app/src ./src
 
 # Usa o usuario nao-privilegiado 'node' (uid 1000) ja presente na imagem node:22-slim.
-RUN chown -R node:node /app
+RUN chown node:node /app
 USER node
 
 EXPOSE 3024
@@ -171,4 +171,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
 # `buildCommand`/`startCommand` próprios e nunca passa por este Dockerfile (ver render.yaml).
 # `exec` no fim troca o shell pelo processo Node como PID 1 do container, preservando o
 # encaminhamento correto de sinais (SIGTERM) para desligamento gracioso.
-CMD ["sh", "-c", "npx prisma migrate deploy && exec npm run start"]
+CMD ["sh", "-c", "npx prisma migrate deploy && exec node dist/server.cjs"]
