@@ -117,6 +117,17 @@ describe('POST /api/agent/swarm/mission', () => {
     expect(logSwarmActionMock).toHaveBeenCalled();
   });
 
+  it('auditoria de início falhando recusa a missão sem executar (trilha garantida)', async () => {
+    logSwarmActionMock.mockRejectedValueOnce(new Error('audit indisponível'));
+    const res = await request(buildApp()).post('/api/agent/swarm/mission').send(validBody);
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(executeMissionMock).not.toHaveBeenCalled();
+    expect(releaseSlotMock).toHaveBeenCalledWith('org-1', 'sess-1');
+    expect(logSwarmActionMock).toHaveBeenCalledWith(
+      expect.objectContaining({ strict: true, action: 'swarm_mission_start' }),
+    );
+  });
+
   it('gera sessionId quando não informado', async () => {
     const { sessionId: _omit, ...body } = validBody;
     const res = await request(buildApp()).post('/api/agent/swarm/mission').send(body);

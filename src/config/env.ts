@@ -269,6 +269,8 @@ const envSchema = z
       .transform((value) => value === 'true'),
     /** Ids de organização separados por vírgula. Vazio = ninguém, mesmo com a flag acima ligada. */
     SWARM_SCHEDULER_ORGANIZATIONS: z.string().optional(),
+    /** Kill switch do runtime do enxame: ids separados por vírgula (`*` = todas). Vazio = nenhuma desligada. */
+    SWARM_RUNTIME_DISABLED_ORGANIZATIONS: z.string().optional(),
     SWARM_SCHEDULER_MAX_LEADS_PER_RUN: z.coerce.number().int().positive().default(5),
     // supervised: analisa e deixa ações na caixa de aprovação. full: também pode executar o primeiro
     // e-mail, mas somente com organização autorizada, score mínimo e dentro da janela comercial.

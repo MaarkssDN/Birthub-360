@@ -19,10 +19,13 @@ vi.mock('../../../../lib/logger.js', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
-const { requestContext } = await import('../../../../lib/async-context.js');
+const { requestContext, TenantContextMissingError } = await import(
+  '../../../../lib/async-context.js'
+);
 const { SwarmOrchestrator } = await import('../supervisor.agent');
 const { PiiConsentRequiredError } = await import('../../services/guardrails.service');
 const checkpointerModule = await import('../../../../lib/ai/checkpointer.js');
+const { logger } = await import('../../../../lib/logger.js');
 
 afterEach(() => {
   mockEnv.AI_PII_EXTERNAL_CONSENT_ORGANIZATIONS = undefined;
@@ -58,6 +61,55 @@ describe('SwarmOrchestrator — trava de consentimento LGPD', () => {
       ),
     ).rejects.toThrow(new PiiConsentRequiredError('org-sem-consentimento').message);
 
+    expect(ensureSpy).not.toHaveBeenCalled();
+    expect(onChunk).not.toHaveBeenCalled();
+  });
+
+  it('sem tenant no contexto, rejeita antes do checkpointer mesmo com consentimento *', async () => {
+    mockEnv.AI_PII_EXTERNAL_CONSENT_ORGANIZATIONS = '*';
+    const ensureSpy = vi.spyOn(checkpointerModule, 'ensureCheckpointerReady');
+    const orchestrator = new SwarmOrchestrator();
+    const onChunk = vi.fn();
+
+    await expect(orchestrator.executeMission('Missão sem tenant.')).rejects.toBeInstanceOf(
+      TenantContextMissingError,
+    );
+    await expect(
+      orchestrator.executeMissionStream('Missão sem tenant.', 'session-x', onChunk),
+    ).rejects.toBeInstanceOf(TenantContextMissingError);
+
+    expect(ensureSpy).not.toHaveBeenCalled();
+    expect(onChunk).not.toHaveBeenCalled();
+    // Recusa observável sem vazar id de organização (ressalva R2 do G4).
+    expect(logger.warn).toHaveBeenCalledWith(
+      { event: 'swarm_tenant_refused', reason: 'missing' },
+      'Swarm mission refused',
+    );
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain('org-');
+  });
+
+  it('kill switch por org recusa missão/stream antes do checkpointer', async () => {
+    mockEnv.AI_PII_EXTERNAL_CONSENT_ORGANIZATIONS = '*';
+    const previous = process.env.SWARM_RUNTIME_DISABLED_ORGANIZATIONS;
+    process.env.SWARM_RUNTIME_DISABLED_ORGANIZATIONS = 'org-desligada';
+    const ensureSpy = vi.spyOn(checkpointerModule, 'ensureCheckpointerReady');
+    const orchestrator = new SwarmOrchestrator();
+    const onChunk = vi.fn();
+    try {
+      await expect(
+        requestContext.run({ tenantId: 'org-desligada' }, () =>
+          orchestrator.executeMission('Missão desligada.'),
+        ),
+      ).rejects.toThrow('Swarm runtime disabled for this organization');
+      await expect(
+        requestContext.run({ tenantId: 'org-desligada' }, () =>
+          orchestrator.executeMissionStream('Missão desligada.', 'session-x', onChunk),
+        ),
+      ).rejects.toThrow('Swarm runtime disabled for this organization');
+    } finally {
+      if (previous === undefined) delete process.env.SWARM_RUNTIME_DISABLED_ORGANIZATIONS;
+      else process.env.SWARM_RUNTIME_DISABLED_ORGANIZATIONS = previous;
+    }
     expect(ensureSpy).not.toHaveBeenCalled();
     expect(onChunk).not.toHaveBeenCalled();
   });
