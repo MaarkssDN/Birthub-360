@@ -55,11 +55,8 @@ const connectionString = env.DATABASE_URL || process.env.DATABASE_URL || '';
 // limited to pool_size: 15" e "Failed to get session" em toda rota autenticada.
 const pool = new Pool({
   connectionString,
-  max: process.env.DB_POOL_MAX
-    ? parseInt(process.env.DB_POOL_MAX, 10)
-    : process.env.NODE_ENV === 'test'
-      ? 25
-      : 10, // Máximo de clients no pool — mantém margem abaixo do pool_size:15 do pooler Supabase em prod
+  // DB_POOL_MAX validado no schema de env; recomendado app=6, worker=4 (pool budget).
+  max: env.DB_POOL_MAX ?? (process.env.NODE_ENV === 'test' ? 25 : 10),
   idleTimeoutMillis: 30000, // Close idle clients after 30 seconds
   connectionTimeoutMillis: 30000, // Return an error after 30 seconds if connection could not be established
   allowExitOnIdle: true,

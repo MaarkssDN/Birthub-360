@@ -203,3 +203,61 @@ describe('config/env — Hardening de PLATFORM_OPERATOR_TOKEN e Webhook Secrets 
     expect(exitSpy).not.toHaveBeenCalled();
   });
 });
+
+describe('config/env — DB_POOL_MAX/CHECKPOINTER_POOL_MAX vazios = ausentes (G4-0858)', () => {
+  let exitSpy: ReturnType<typeof vi.spyOn>;
+  const SECRET = 'segredo-sintetico-de-teste-com-mais-de-32-chars';
+
+  beforeEach(() => {
+    exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+  });
+
+  afterEach(() => {
+    exitSpy.mockRestore();
+    process.env = { ...ORIGINAL_ENV };
+    vi.resetModules();
+  });
+
+  it('vazia → undefined (default do consumidor), sem encerrar o processo', async () => {
+    const mod = await loadEnvModule({
+      BETTER_AUTH_SECRET: SECRET,
+      DB_POOL_MAX: '',
+      CHECKPOINTER_POOL_MAX: '   ',
+    });
+    expect(exitSpy).not.toHaveBeenCalled();
+    expect(mod.env.DB_POOL_MAX).toBeUndefined();
+    expect(mod.env.CHECKPOINTER_POOL_MAX).toBeUndefined();
+  });
+
+  it('ausente → undefined, sem encerrar o processo', async () => {
+    const mod = await loadEnvModule({
+      BETTER_AUTH_SECRET: SECRET,
+      DB_POOL_MAX: undefined,
+      CHECKPOINTER_POOL_MAX: undefined,
+    });
+    expect(exitSpy).not.toHaveBeenCalled();
+    expect(mod.env.DB_POOL_MAX).toBeUndefined();
+    expect(mod.env.CHECKPOINTER_POOL_MAX).toBeUndefined();
+  });
+
+  it('valor válido é respeitado', async () => {
+    const mod = await loadEnvModule({
+      BETTER_AUTH_SECRET: SECRET,
+      DB_POOL_MAX: '6',
+      CHECKPOINTER_POOL_MAX: '2',
+    });
+    expect(exitSpy).not.toHaveBeenCalled();
+    expect(mod.env.DB_POOL_MAX).toBe(6);
+    expect(mod.env.CHECKPOINTER_POOL_MAX).toBe(2);
+  });
+
+  it('valor inválido continua rejeitado (exit 1)', async () => {
+    await loadEnvModule({ BETTER_AUTH_SECRET: SECRET, DB_POOL_MAX: '0' });
+    expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+
+  it('valor acima do teto continua rejeitado (exit 1)', async () => {
+    await loadEnvModule({ BETTER_AUTH_SECRET: SECRET, CHECKPOINTER_POOL_MAX: '51' });
+    expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+});

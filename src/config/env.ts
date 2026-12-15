@@ -16,6 +16,23 @@ const envSchema = z
     PORT: z.string().default('3005'),
     HOST: z.string().default('0.0.0.0'),
     DATABASE_URL: z.string().min(1, 'DATABASE_URL é obrigatória'),
+    // Orçamento de conexões por processo (pool budget, Agente 10): o teto do pooler
+    // Supabase em modo Session é 15 sessões (NÃO VERIFICADO no painel) para app+worker
+    // somados. Valores recomendados: app DB_POOL_MAX=6 / CHECKPOINTER_POOL_MAX=2,
+    // worker DB_POOL_MAX=4 / CHECKPOINTER_POOL_MAX=1. Ausentes = defaults históricos
+    // (10 no pool Prisma, 5 no checkpointer).
+    // `.env.example` entrega as duas vazias (`DB_POOL_MAX=`), que NÃO é `undefined`:
+    // sem o preprocess, `z.coerce.number()` coage '' para 0 e `.positive()` rejeita,
+    // impedindo o servidor de subir ao copiar o exemplo verbatim (G4-0858). Vazio =
+    // ausente = default histórico do consumidor, mesmo padrão de PLATFORM_OPERATOR_TOKEN.
+    DB_POOL_MAX: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.coerce.number().int().positive().max(50).optional(),
+    ),
+    CHECKPOINTER_POOL_MAX: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.coerce.number().int().positive().max(50).optional(),
+    ),
     REDIS_URL: z.string().optional(),
     PRODUCTION_DOMAIN: z.string().optional(),
     DOMAIN: z.string().optional(),
