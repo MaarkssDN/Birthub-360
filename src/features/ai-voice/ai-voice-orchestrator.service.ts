@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { logger } from '../../lib/logger.js';
 import type {
   OutboundCallResult,
@@ -35,8 +36,11 @@ export class AiVoiceOrchestratorService {
       pbxUrl?: string;
     },
   ): Promise<OutboundCallResult> {
-    const sessionId = `livekit-sess-${leadId}-${Date.now()}`;
-    const callSid = sipOptions?.callId || `livekit-call-${leadId}`;
+    if (!sipOptions?.callId) {
+      throw new Error('Sessão de voz recusada: callId real do provedor é obrigatório.');
+    }
+    const sessionId = randomUUID();
+    const callSid = sipOptions.callId;
 
     logger.info(
       { organizationId, leadId, targetNumber, agentType, sessionId },

@@ -12,6 +12,7 @@ const WEBHOOK_PATHS: readonly RegExp[] = [
   /^\/api\/integrations\/bitrix\/webhook\/[^/]+\/?$/,
   /^\/api\/integrations\/chatwoot\/webhook\/?$/,
   /^\/api\/integrations\/stripe\/webhook\/[^/]+\/?$/,
+  /^\/api\/voice\/livekit\/webhook\/?$/,
 ];
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);

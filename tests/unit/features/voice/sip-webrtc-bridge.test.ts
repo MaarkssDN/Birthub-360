@@ -26,6 +26,13 @@ describe('SipWebRtcBridgeService', () => {
   const sessionId = 'bridge-session-1';
   const organizationId = 'org-abc';
   const leadId = 'lead-xyz';
+  // Credencial sintética de teste: no produto, vem de livekit-token.service.
+  const webrtcInfo = {
+    roomName: 'bh-synthetic-room',
+    participantId: 'user-synthetic',
+    token: 'synthetic-token-for-tests',
+    serverUrl: 'ws://127.0.0.1:7880',
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -43,6 +50,7 @@ describe('SipWebRtcBridgeService', () => {
         organizationId,
         leadId,
       },
+      webrtcInfo,
       audioCodec: 'opus',
     };
 
@@ -66,6 +74,7 @@ describe('SipWebRtcBridgeService', () => {
         organizationId,
         leadId,
       },
+      webrtcInfo,
     });
 
     const inboundPacket: AudioPacket = {
@@ -109,6 +118,7 @@ describe('SipWebRtcBridgeService', () => {
         organizationId,
         leadId,
       },
+      webrtcInfo,
     });
 
     bridgeService.appendTranscription(sessionId, 'agent', 'Olá, sou o assistente.');
@@ -130,5 +140,21 @@ describe('SipWebRtcBridgeService', () => {
         }),
       }),
     );
+  });
+  it('recusa handshake sem credencial WebRTC real (fail-closed, sem fabricar token)', async () => {
+    await expect(
+      bridgeService.handshake({
+        sessionId,
+        sipInfo: {
+          callId: 'sip-call-999',
+          extension: '101',
+          pbxUrl: 'https://pbx.birthub.local',
+          destinationNumber: '+5511988887777',
+          organizationId,
+          leadId,
+        },
+      }),
+    ).rejects.toMatchObject({ statusCode: 503 });
+    expect(bridgeService.getActiveSessionsCount()).toBe(0);
   });
 });
