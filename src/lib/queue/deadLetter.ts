@@ -79,16 +79,104 @@ export function buildFailureState(
   };
 }
 
-/** Nunca lança: failure-state não pode transformar a falha original numa segunda falha. */
-export async function recordDeadLetter(input: DeadLetterInput): Promise<void> {
+/** Sanitização reutilizável (escrita e leitura legada): segredos fora, PII mascarada, truncado. */
+export function sanitizeDeadLetterData(value: unknown): unknown {
+  return sanitize(value);
+}
+
+export type DeadLetterRecordResult =
+  | { recorded: true; reprocessKey: string }
+  | { recorded: false; reprocessKey: string; reason: 'missing_organization' | 'persist_failed' };
+
+function resolveOrganizationId(input: DeadLetterInput): string | null {
+  const direct = input.organizationId?.trim();
+  if (direct) return direct;
+  if (input.data && typeof input.data === 'object') {
+    const data = input.data as Record<string, unknown>;
+    for (const key of ['organizationId', 'tenantId']) {
+      const value = data[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+  }
+  return null;
+}
+
+export interface GlobalScanFailureLog {
+  event: 'queue_global_scan_dead_letter_unrecorded';
+  reason: 'missing_organization';
+  queue: string;
+  jobId: string | null;
+  jobName: string;
+  attempts: number;
+  correlationId: string | null;
+  reprocessKey: string;
+  failedAt: string;
+  /** Erro original sanitizado — a falha real nunca é escondida pelo log. */
+  lastError: string;
+  /** Só nomes de campos do payload; nenhum valor (tenant/PII/segredo) entra no log. */
+  dataKeys: string[];
+  /** Hash do payload já sanitizado, p/ correlação sem expor conteúdo. */
+  dataHash: string | null;
+}
+
+/**
+ * B2-15 (Ivo 24): desenho do scan global sem organização.
+ * Sem tenant resolvível não existe DLQ listável honesta (tenant de sistema é
+ * decisão de produto pendente — ver docs/queue/dlq-scan-global-sem-organizacao.md).
+ * A fatia segura: log estruturado completo e sanitizado. Não esconde a falha
+ * (erro/attempts/correlação presentes) e não vaza entre tenants (nenhum valor
+ * do payload; só chaves + hash do payload sanitizado).
+ */
+export function buildGlobalScanFailureLog(input: DeadLetterInput): GlobalScanFailureLog {
   const failure = buildFailureState(input);
+  const dataKeys =
+    input.data && typeof input.data === 'object' && !Array.isArray(input.data)
+      ? Object.keys(input.data as Record<string, unknown>).sort().slice(0, 50)
+      : [];
+  const dataHash =
+    input.data === undefined
+      ? null
+      : createHash('sha256')
+          .update(JSON.stringify(sanitize(input.data)))
+          .digest('hex');
+  return {
+    event: 'queue_global_scan_dead_letter_unrecorded',
+    reason: 'missing_organization',
+    queue: input.queue,
+    jobId: input.jobId ?? null,
+    jobName: input.jobName,
+    attempts: failure.attempts,
+    correlationId: failure.correlationId,
+    reprocessKey: failure.reprocessKey,
+    failedAt: failure.failedAt,
+    lastError: failure.lastError,
+    dataKeys,
+    dataHash,
+  };
+}
+
+/**
+ * Nunca lança: failure-state não pode transformar a falha original numa segunda falha.
+ * Item 27/R22: sem organização resolvível NÃO grava tenantId='' (linha órfã sob RLS,
+ * invisível e engolida) — falha honesta em log estruturado + resultado ao chamador.
+ */
+export async function recordDeadLetter(input: DeadLetterInput): Promise<DeadLetterRecordResult> {
+  const failure = buildFailureState(input);
+  const organizationId = resolveOrganizationId(input);
+  if (!organizationId) {
+    logger.error(
+      buildGlobalScanFailureLog(input),
+      'Dead-letter NÃO registrada: job sem organizationId (tenantId vazio proibido)',
+    );
+    return { recorded: false, reprocessKey: failure.reprocessKey, reason: 'missing_organization' };
+  }
   try {
     await prisma.auditLog.create({
       data: {
         action: 'QUEUE_DEAD_LETTER',
         entity: 'Queue',
         entityId: input.jobId ?? null,
-        tenantId: input.organizationId ?? '',
+        tenantId: organizationId,
         details: JSON.stringify({
           queue: input.queue,
           jobName: input.jobName,
@@ -103,11 +191,13 @@ export async function recordDeadLetter(input: DeadLetterInput): Promise<void> {
         }),
       },
     });
+    return { recorded: true, reprocessKey: failure.reprocessKey };
   } catch (err: any) {
     logger.error(
-      { err, queue: input.queue, jobId: input.jobId },
+      { err, queue: input.queue, jobId: input.jobId, reprocessKey: failure.reprocessKey },
       'Falha ao registrar job na dead-letter',
     );
+    return { recorded: false, reprocessKey: failure.reprocessKey, reason: 'persist_failed' };
   }
 }
 

@@ -118,8 +118,14 @@ export function createForecastSnapshotWorker() {
 }
 
 export async function scheduleForecastSnapshotJob() {
+  // Parte B (Ivo 24): attempts 1 EXPLÍCITO — snapshot append-only com id aleatório; retry duplicaria snapshots das orgs já salvas. Retenção limitada (falha 7d).
   const queue = new Queue(FORECAST_SNAPSHOT_QUEUE_NAME, {
     connection: connection as ConnectionOptions,
+    defaultJobOptions: {
+      attempts: 1,
+      removeOnComplete: { age: 24 * 60 * 60 },
+      removeOnFail: { age: 7 * 24 * 60 * 60 },
+    },
   });
   registerQueueForMetrics(FORECAST_SNAPSHOT_QUEUE_NAME, queue);
 
