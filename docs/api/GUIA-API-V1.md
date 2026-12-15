@@ -92,13 +92,13 @@ auditoria por chave no CI.
 Envie a chave (`bhk_…`) em um dos headers:
 
 ```http
-x-api-key: bhk_SUBSTITUA_PELA_SUA_CHAVE
+x-api-key: <SUA_API_KEY>
 ```
 
 ou, equivalentemente:
 
 ```http
-Authorization: Bearer bhk_SUBSTITUA_PELA_SUA_CHAVE
+Authorization: Bearer <SUA_API_KEY>
 ```
 
 A organização é resolvida **só da chave**. Não envie `organizationId` em
@@ -166,7 +166,7 @@ negócios também aceitam os filtros `q` e `status`.
 
 ```bash
 curl -s "https://SEU-DOMINIO/api/v1/leads?page=1&limit=50" \
-  -H "x-api-key: bhk_SUBSTITUA_PELA_SUA_CHAVE"
+  -H "x-api-key: <SUA_API_KEY>"
 ```
 
 ## Escritas e idempotência
@@ -187,7 +187,7 @@ mesma intenção:
 
 ```bash
 curl -s -X POST "https://SEU-DOMINIO/api/v1/leads" \
-  -H "x-api-key: bhk_SUBSTITUA_PELA_SUA_CHAVE" \
+  -H "x-api-key: <SUA_API_KEY>" \
   -H "X-Idempotency-Key: 3f6b2c1e-0000-4000-8000-000000000001" \
   -H "Content-Type: application/json" \
   -d '{"title":"Lead sintético de integração","source":"api-v1"}'
@@ -195,7 +195,7 @@ curl -s -X POST "https://SEU-DOMINIO/api/v1/leads" \
 
 ```bash
 curl -s -X POST "https://SEU-DOMINIO/api/v1/deals/LEAD_ID/items" \
-  -H "x-api-key: bhk_SUBSTITUA_PELA_SUA_CHAVE" \
+  -H "x-api-key: <SUA_API_KEY>" \
   -H "X-Idempotency-Key: 3f6b2c1e-0000-4000-8000-000000000002" \
   -H "Content-Type: application/json" \
   -d '{"name":"Item sintético","quantity":1,"unitPrice":100}'
