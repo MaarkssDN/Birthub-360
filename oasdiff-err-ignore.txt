@@ -1,0 +1,6 @@
+# Quebras aceitas pelo Marcelo (oasdiff): restricao de scopes em POST /api-keys (lote A3, decisao 2026-12-12).
+POST /api-keys request property `scopes/items` was restricted to a list of enum values
+POST /api-keys the request property `scopes` became required
+POST /api-keys the `scopes` request property's maxItems was decreased to `6`
+POST /api-keys the `scopes` request property's minItems was set to `1`
+POST /api-keys the `scopes` request property's uniqueItems was set to true
