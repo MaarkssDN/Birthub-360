@@ -10,6 +10,7 @@ import { hashPasswordArgon2id, verifyPasswordHash } from './auth/password-hash.j
 import { rehashLegacyPasswordOnLogin } from './auth/rehash-on-login.js';
 import { resolveSecureCookiesEnabled } from './auth/cookie-security.js';
 import { logAuthMailerMissing } from './auth/mailer-alert.js';
+import { verificationIdentifierHash } from './crypto/authTokenIndex.js';
 import { MailerNotConfiguredError, sendEmail } from './email/mailer.js';
 import { logger } from './logger.js';
 import { prisma } from './prisma.js';
@@ -237,6 +238,16 @@ export const auth = betterAuth({
       trustedProviders: ['google', 'microsoft'],
       allowDifferentEmails: false,
     },
+  },
+  // Item 34b: identifier de verification gravado como HMAC (AUTH_TOKEN_INDEX_KEY, domínio
+  // verification-identifier:v1:) — o segredo do reset mora no identifier
+  // ("reset-password:<token>"), não no value. Fallback de leitura transformado→puro é
+  // nativo do Better Auth 1.7.14 também com hash customizado (confirmado no dist), então
+  // links legados em claro seguem válidos até expirar (≤1h). Value cifrado via
+  // ENCRYPTED_MODEL_FIELDS. Sem twoFactor/OTP ativo nesta base (plugins: []); se um plugin
+  // gravar OTP em verification, revisar antes de ativar.
+  verification: {
+    storeIdentifier: { hash: verificationIdentifierHash },
   },
   plugins: [],
   hooks: {
