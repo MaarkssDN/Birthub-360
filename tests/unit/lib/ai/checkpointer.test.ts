@@ -30,6 +30,7 @@ import {
   ensureCheckpointerReady,
   closeCheckpointerPool,
   __resetCheckpointerSetupForTests,
+  resolveCheckpointerPoolMax,
 } from '../../../../src/lib/ai/checkpointer.js';
 
 /**
@@ -92,5 +93,16 @@ describe('src/lib/ai/checkpointer.ts (AI-002)', () => {
     await closeCheckpointerPool();
 
     expect(poolEndMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('resolveCheckpointerPoolMax (pool budget)', () => {
+  it('sem CHECKPOINTER_POOL_MAX mantém o default histórico 5', () => {
+    expect(resolveCheckpointerPoolMax(undefined)).toBe(5);
+  });
+
+  it('respeita o valor configurado (app 2, worker 1)', () => {
+    expect(resolveCheckpointerPoolMax(2)).toBe(2);
+    expect(resolveCheckpointerPoolMax(1)).toBe(1);
   });
 });
