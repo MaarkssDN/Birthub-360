@@ -102,6 +102,7 @@ import type { OutboxRelay } from '../lib/queue/outbox/outboxRelay.service.js';
 // com worker dedicado ambos os processos podem rodar relay: claimBatch usa
 // FOR UPDATE SKIP LOCKED e o ConsumptionStore deduplica por consumidor.
 import { startDomainEventOutboxRelay } from '../lib/queue/outbox/prismaRuntime.js';
+import { registerSvixConsumer } from './svixWiring.js';
 import { queuesEnabled } from '../lib/queue/redis.js';
 import { createSearchWorker } from '../lib/queue/search.queue.js';
 import {
@@ -201,6 +202,10 @@ export interface EmbeddedWorkersHandle {
  */
 export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
   const embeddedWorkersEnabled = queuesEnabled && env.ENABLE_EMBEDDED_WORKERS;
+
+  // Consumidor Svix outbound (Lia 29): assina antes de o relay da outbox subir
+  // abaixo; dormente sem SVIX_SERVER_URL/SVIX_ADMIN_JWT.
+  registerSvixConsumer();
 
   const handle: EmbeddedWorkersHandle = {
     leadsWorker: embeddedWorkersEnabled ? createLeadsWorker() : null,

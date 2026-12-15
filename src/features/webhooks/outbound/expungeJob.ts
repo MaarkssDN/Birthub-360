@@ -1,0 +1,42 @@
+/**
+ * Job de expurgo 30/90: mensagens entregues com sucesso há mais de 30 dias
+ * têm o payload expurgado; falhas/pendentes ficam até os 90 dias do
+ * payloadRetentionPeriod. Espelha a retenção da outbox (30/90/30).
+ * Agente 29 Lia.
+ */
+import type { SvixClient } from './svixClient.js';
+
+export const DELIVERED_RETENTION_DAYS = 30;
+
+type ExpungeClient = Pick<SvixClient, 'listMessages' | 'listAttempts' | 'bulkExpunge'>;
+
+function attemptSucceeded(status: number | string): boolean {
+  return status === 0 || status === 'success' || status === 'Success';
+}
+
+export interface ExpungeResult {
+  organizationId: string;
+  scanned: number;
+  expunged: number;
+}
+
+export async function expungeDeliveredMessages(
+  client: ExpungeClient,
+  organizationId: string,
+  now: Date = new Date(),
+): Promise<ExpungeResult> {
+  const cutoff = now.getTime() - DELIVERED_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  const { data } = await client.listMessages(organizationId);
+  const old = data.filter((m) => new Date(m.timestamp).getTime() < cutoff);
+  const delivered: string[] = [];
+  for (const message of old) {
+    const attempts = await client.listAttempts(organizationId, message.id);
+    const allSucceeded =
+      attempts.data.length > 0 && attempts.data.every((a) => attemptSucceeded(a.status));
+    if (allSucceeded) delivered.push(message.id);
+  }
+  if (delivered.length > 0) {
+    await client.bulkExpunge(organizationId, delivered);
+  }
+  return { organizationId, scanned: data.length, expunged: delivered.length };
+}
