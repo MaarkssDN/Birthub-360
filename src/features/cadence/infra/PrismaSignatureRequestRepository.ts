@@ -86,6 +86,7 @@ export const prismaSignatureRequestRepository: SignatureRequestRepositoryPort = 
   },
 
   async findByProviderRequestId(provider, providerRequestId) {
+    // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- categoria E (PR-C, Vito+Nilo): lookup estreito por provider+providerRequestId antes do tenant conhecido; model CrmDocumentSignatureRequest; dono 13 Nilo; vencimento 2027-01-11
     const request = await requestContext.run({ bypassRls: true }, () =>
       prisma.crmDocumentSignatureRequest.findFirst({
         where: { provider, providerRequestId },

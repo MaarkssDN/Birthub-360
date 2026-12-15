@@ -503,6 +503,7 @@ export class PrismaCrmDocumentRepository {
    * `findUnique`; a escrita do contador/timestamps roda escopada por tenant normalmente.
    */
   async recordDocumentView(publicToken: string): Promise<CrmPublicDocumentView | null> {
+    // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- categoria E (PR-C, Vito+Nilo): publicToken uuid é a credencial da rota pública; model CrmCommercialDocument; dono 13 Nilo; vencimento 2027-01-11
     const doc = await requestContext.run({ bypassRls: true }, () =>
       prisma.crmCommercialDocument.findUnique({ where: { publicToken } }),
     );
