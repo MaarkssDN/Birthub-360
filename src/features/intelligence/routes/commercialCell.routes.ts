@@ -517,9 +517,10 @@ router.post(
 
       if (!authReq.db) {
         // Mesmo erro honesto que `defaultServiceFactory` de accountIntelligence.routes.ts — não
-        // cair para um cliente Prisma sem escopo de tenant.
+        // cair para um cliente Prisma sem escopo de tenant. 503 tipado: o contexto de tenant é
+        // pré-condição de infraestrutura da requisição, não falha interna do handler.
         res
-          .status(500)
+          .status(503)
           .json({ success: false, error: 'Contexto de organização não inicializado.' });
         return;
       }
