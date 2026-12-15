@@ -53,16 +53,16 @@ export function Act3Singularity() {
     {
       step: '02',
       title: 'INTELIGÊNCIA',
-      subtitle: 'Diagnóstico Semântico & Predição',
+      subtitle: 'Diagnóstico e contexto',
       color: '#FF2D9B',
       gradient: 'from-[#FF2D9B]/20 to-transparent',
       borderColor: 'border-[#FF2D9B]/40',
       icon: Cpu,
       tag: 'CÉREBRO COGNITIVO',
-      desc: 'Algoritmos semânticos analisam o histórico de conversas, sinais de mercado e objeções para mapear a probabilidade real de fechamento.',
+      desc: 'Algoritmos semânticos analisam o histórico de conversas, sinais de mercado e objeções para apoiar a próxima ação da equipe.',
       details: [
         'Análise de sentimento e intenção de compra',
-        'Scoring preditivo baseado em ICP validado',
+        'Priorização a partir do contexto registrado',
         'Detecção de risco de perda e estagnação de negócios',
       ],
     },
@@ -187,7 +187,7 @@ export function Act3Singularity() {
 
                   <div>
                     <span
-                      className="font-mono text-[10px] tracking-widest uppercase font-bold block mb-1"
+                      className="font-mono text-[11px] tracking-widest uppercase font-bold block mb-1"
                       style={{ color: item.color }}
                     >
                       {item.tag}

@@ -3,7 +3,7 @@ import type { PillarViewerProps } from './types.js';
 
 /**
  * 10 — Mobile & Field Sales
- * Visualizador contextual de FieldMeetingRecorder, offline sync e IA edge.
+ * Visualizador contextual de visitas de campo.
  */
 export function FieldSalesViewer({ theme = 'dark' }: PillarViewerProps) {
   const isDark = theme === 'dark';
@@ -28,7 +28,7 @@ export function FieldSalesViewer({ theme = 'dark' }: PillarViewerProps) {
           <Smartphone className="w-3.5 h-3.5" /> FieldMeetingRecorder · Android
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
             isDark
               ? 'bg-pink-500/10 text-pink-400 border-pink-500/30'
               : 'bg-pink-100 text-pink-800 border-pink-300'
@@ -49,11 +49,11 @@ export function FieldSalesViewer({ theme = 'dark' }: PillarViewerProps) {
             Visita técnica — Cliente Aurora (exemplo)
           </span>
           <span
-            className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
+            className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
               isDark ? 'bg-rose-500/15 text-rose-300' : 'bg-rose-100 text-rose-700'
             }`}
           >
-            ● REC 12:04
+            Visita em andamento
           </span>
         </div>
         <div className="flex items-center gap-1 h-8">
@@ -61,12 +61,12 @@ export function FieldSalesViewer({ theme = 'dark' }: PillarViewerProps) {
             <i key={i} className="flex-1 rounded-sm bg-pink-400/70" style={{ height: `${h}px` }} />
           ))}
         </div>
-        <div className="flex items-center justify-between text-[9px] font-sans">
+        <div className="flex items-center justify-between text-[11px] font-sans">
           <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
-            IA edge transcrevendo localmente
+            Registro da visita no CRM
           </span>
           <span className={isDark ? 'text-emerald-400' : 'text-emerald-600'}>
-            Sync pendente: 3 registros
+            3 registros da visita
           </span>
         </div>
       </div>

@@ -47,19 +47,19 @@ export function Landing360CommandCenter({ handleOpenModal }: Landing360CommandCe
           type="button"
           onClick={() =>
             handleOpenModal(
-              'CRM & BI 360°',
-              'Pipeline unificado, visualização de negócios por valor, previsão ponderada e telemetria.',
+              'CRM 360°',
+              'Pipeline unificado, visualização de negócios por valor e previsão ponderada.',
             )
           }
         >
-          ▦ CRM & BI
+          ▦ CRM
         </button>
         <button
           type="button"
           onClick={() =>
             handleOpenModal(
               'Prospecção B2B',
-              'Mapeamento de empresas no Brasil, descoberta de sócios e decisores, qualificação de ICP.',
+              'Enriquecimento de contas a partir de dados cadastrais e sinais comerciais registrados.',
             )
           }
         >
@@ -70,7 +70,7 @@ export function Landing360CommandCenter({ handleOpenModal }: Landing360CommandCe
           onClick={() =>
             handleOpenModal(
               'Automações',
-              'Gatilhos Multi-CRM, cadências automáticas de follow-up e sincronização de eventos.',
+              'Regras de automação, cadências de follow-up e sincronização de eventos pelos conectores disponíveis.',
             )
           }
         >
@@ -80,12 +80,12 @@ export function Landing360CommandCenter({ handleOpenModal }: Landing360CommandCe
           type="button"
           onClick={() =>
             handleOpenModal(
-              'VoiceHub',
-              'Telefonia corporativa em nuvem, discador automático e transcrição com inteligência artificial.',
+              'WhatsApp',
+              'Conversas registradas na linha do tempo do contato, com opt-in auditável.',
             )
           }
         >
-          ◈ VoiceHub
+          ◈ WhatsApp
         </button>
         <small>CONTROLE</small>
         <button
@@ -93,7 +93,7 @@ export function Landing360CommandCenter({ handleOpenModal }: Landing360CommandCe
           onClick={() =>
             handleOpenModal(
               'Governança & RLS',
-              'Isolamento multi-tenant estrito, controle de papéis (RBAC) e governança de privacidade LGPD.',
+              'Isolamento por organização, controle de papéis e gestão de consentimento.',
             )
           }
         >
@@ -104,7 +104,7 @@ export function Landing360CommandCenter({ handleOpenModal }: Landing360CommandCe
           onClick={() =>
             handleOpenModal(
               'Central de Integrações',
-              'Conectores para Bitrix24, Salesforce, HubSpot, WhatsApp Oficial e webhooks customizados.',
+              'Conectores disponíveis hoje: Bitrix24, WhatsApp Oficial e webhooks.',
             )
           }
         >
@@ -118,7 +118,7 @@ export function Landing360CommandCenter({ handleOpenModal }: Landing360CommandCe
           <div>
             <div className="b360-eyebrow">SEU CENTRO DE OPERAÇÕES</div>
             <h1>Command Center</h1>
-            <p>Agentes inteligentes, operações e indicadores em uma única tela.</p>
+            <p>Pipeline, operações e indicadores em uma única tela.</p>
           </div>
           <button
             className="b360-aurora b360-small"
@@ -136,23 +136,23 @@ export function Landing360CommandCenter({ handleOpenModal }: Landing360CommandCe
 
         {/* Card do Supervisor On-line */}
         <section className="b360-supervisor">
-          <div className="b360-eyebrow">SUPERVISOR ON-LINE</div>
+          <div className="b360-eyebrow">COPILOTO COMERCIAL</div>
           <h2>O que vamos conquistar hoje?</h2>
           <p>
-            Descreva seu objetivo de vendas. Eu coordeno os agentes, analiso o pipeline e trago as
-            ações prioritárias.
+            Veja as ações prioritárias do pipeline e as recomendações do copiloto no contexto
+            de cada conta.
           </p>
           <button
             className="b360-aurora b360-small"
             type="button"
             onClick={() =>
               handleOpenModal(
-                'Iniciar Missão Autônoma',
-                'O Supervisor ativará os agentes de Enriquecimento, Qualificação e Copiloto para analisar seu pipeline com contexto atualizado.',
+                'Ver ações prioritárias',
+                'A fila priorizada mostra a próxima ação de cada negociação, com aprovação humana para ações de alto impacto.',
               )
             }
           >
-            <span className="b360-aurora-inner">Iniciar missão →</span>
+            <span className="b360-aurora-inner">Ver ações prioritárias →</span>
           </button>
         </section>
 

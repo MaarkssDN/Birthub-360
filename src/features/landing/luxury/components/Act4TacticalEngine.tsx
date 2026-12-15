@@ -67,7 +67,7 @@ export function Act4TacticalEngine() {
                 <Terminal className="w-3.5 h-3.5 text-[#00D4FF]" />
                 CONSOLE EXECUTIVO · BIRTH-HUB-OS v2.0
               </span>
-              <span className="px-2 py-1 rounded-md border border-[#FFC107]/30 bg-[#FFC107]/10 font-mono text-[10px] font-bold text-[#FFC107]">
+              <span className="px-2 py-1 rounded-md border border-[#FFC107]/30 bg-[#FFC107]/10 font-mono text-[11px] font-bold text-[#FFC107]">
                 CENÁRIO ILUSTRATIVO
               </span>
             </div>

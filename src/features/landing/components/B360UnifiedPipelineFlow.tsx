@@ -21,16 +21,15 @@ interface ConnectorSource {
   yOffset: number; // -1 a 1
 }
 
+// Só conectores disponíveis ao cliente hoje (régua de oferta, Marcelo 2026-12-11):
+// nada de telefonia/VoiceHub, conector em homologação ou SLA na demonstração visual.
 const SOURCES: ConnectorSource[] = [
-  { name: 'Bitrix24', tag: 'API REST', color: '#00D4FF', side: 'left', yOffset: -0.65 },
-  { name: 'HubSpot', tag: 'HOMOLOGAÇÃO', color: '#FF7A59', side: 'left', yOffset: -0.15 },
+  { name: 'Bitrix24', tag: 'API REST', color: '#00D4FF', side: 'left', yOffset: -0.45 },
   { name: 'WhatsApp API', tag: 'API OFICIAL', color: '#22C55E', side: 'left', yOffset: 0.45 },
-  { name: 'Salesforce', tag: 'HOMOLOGAÇÃO', color: '#00A1E0', side: 'right', yOffset: -0.65 },
-  { name: 'VoiceHub', tag: 'WEBRTC', color: '#8B7DFF', side: 'right', yOffset: -0.15 },
-  { name: 'Webhooks & APIs', tag: 'EVENT STREAM', color: '#FF2D9B', side: 'right', yOffset: 0.45 },
+  { name: 'Webhooks & APIs', tag: 'EVENT STREAM', color: '#FF2D9B', side: 'right', yOffset: 0 },
 ];
 
-const PACKET_LABELS = ['LEAD', 'DEAL', 'EVENT', 'VOICE', 'SYNC', 'SLA', 'PIPELINE'];
+const PACKET_LABELS = ['LEAD', 'DEAL', 'EVENT', 'SYNC', 'PIPELINE', 'CADÊNCIA'];
 
 /**
  * B360UnifiedPipelineFlow — Visualização Cinematográfica de Pipeline Unificado
@@ -313,7 +312,7 @@ export function B360UnifiedPipelineFlow() {
             ✦ Pipeline Unificado · Visão 360°
           </span>
           <span className="font-mono text-xs text-slate-300">
-            Conectores: Bitrix24, WhatsApp, VoiceHub, Webhooks · HubSpot/Salesforce em homologação
+            Conectores: Bitrix24, WhatsApp, Webhooks & APIs
           </span>
         </div>
       </section>

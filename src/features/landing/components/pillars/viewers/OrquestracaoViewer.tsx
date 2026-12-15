@@ -30,13 +30,13 @@ export function OrquestracaoViewer({ theme = 'dark' }: PillarViewerProps) {
           <Workflow className="w-3.5 h-3.5" aria-hidden="true" /> Cadência Executiva • Passo 3 de 5
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
             isDark
               ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
               : 'bg-amber-100 text-amber-800 border-amber-300'
           }`}
         >
-          SLA Restante: 25 min
+          Próxima ação: hoje
         </span>
       </div>
 
@@ -47,7 +47,7 @@ export function OrquestracaoViewer({ theme = 'dark' }: PillarViewerProps) {
           }`}
         >
           <span
-            className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${
+            className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${
               isDark ? 'bg-emerald-500/20 text-emerald-400' : 'bg-emerald-100 text-emerald-800'
             }`}
           >
@@ -57,7 +57,7 @@ export function OrquestracaoViewer({ theme = 'dark' }: PillarViewerProps) {
             <span className={`font-semibold ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
               D+0 • E-mail de Apresentação de Valor
             </span>
-            <span className="text-[10px] block font-sans text-slate-500">
+            <span className="text-[11px] block font-sans text-slate-500">
               Entregue • Aberto 2x pelo lead
             </span>
           </div>
@@ -71,7 +71,7 @@ export function OrquestracaoViewer({ theme = 'dark' }: PillarViewerProps) {
           }`}
         >
           <span
-            className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold animate-pulse ${
+            className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold animate-pulse ${
               isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-100 text-amber-800'
             }`}
           >
@@ -80,10 +80,10 @@ export function OrquestracaoViewer({ theme = 'dark' }: PillarViewerProps) {
           <div className="flex-1">
             <div className="flex justify-between items-center">
               <span className={`font-bold ${isDark ? 'text-amber-300' : 'text-amber-800'}`}>
-                D+2 • Ligação VoiceHub + Follow-up WhatsApp
+                D+2 • Follow-up WhatsApp
               </span>
               <span
-                className={`px-2 py-0.5 rounded text-[9px] font-bold ${
+                className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                   isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-100 text-amber-800'
                 }`}
               >
@@ -91,7 +91,7 @@ export function OrquestracaoViewer({ theme = 'dark' }: PillarViewerProps) {
               </span>
             </div>
             <span
-              className={`text-[10px] block font-sans mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}
+              className={`text-[11px] block font-sans mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}
             >
               Roteiro tático: validar dor de controle do Diretor de Operações e propor passagem para
               Closer.
@@ -100,7 +100,7 @@ export function OrquestracaoViewer({ theme = 'dark' }: PillarViewerProps) {
         </div>
 
         <div
-          className={`flex items-center gap-3 p-2 rounded-xl border text-[10px] ${
+          className={`flex items-center gap-3 p-2 rounded-xl border text-[11px] ${
             isDark
               ? 'bg-slate-950/80 border-slate-800 text-slate-400'
               : 'bg-slate-50 border-slate-200 text-slate-600'

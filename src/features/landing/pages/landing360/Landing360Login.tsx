@@ -141,7 +141,7 @@ export function Landing360Login({
                 <BH360LogoMark size={46} />
               </div>
 
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider bg-[#00D4FF]/10 border border-[#00D4FF]/30 text-[#0284C7] dark:text-[#00D4FF] mb-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-bold uppercase tracking-wider bg-[#00D4FF]/10 border border-[#00D4FF]/30 text-[#0284C7] dark:text-[#00D4FF] mb-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#00D4FF] animate-pulse" />
                 <span>Revenue Command Center · Antessala</span>
               </div>
@@ -173,7 +173,7 @@ export function Landing360Login({
                     setErrorMessage('');
                     SoundFX.play('click');
                   }}
-                  className="mt-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:text-[#00D4FF] dark:hover:text-[#00D4FF] bg-slate-100 dark:bg-slate-800/60 hover:bg-[#00D4FF]/10 dark:hover:bg-[#00D4FF]/10 border border-slate-200 dark:border-slate-700/60 transition-all cursor-pointer"
+                  className="mt-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-[#00D4FF] dark:hover:text-[#00D4FF] bg-slate-100 dark:bg-slate-800/60 hover:bg-[#00D4FF]/10 dark:hover:bg-[#00D4FF]/10 border border-slate-200 dark:border-slate-700/60 transition-all cursor-pointer"
                   title="Preencher com credenciais de demonstração homologadas"
                 >
                   <span>⚡ Preencher demonstração</span>
@@ -278,7 +278,7 @@ export function Landing360Login({
                   <div className="space-y-1.5 text-left">
                     <label
                       htmlFor="sso-domain"
-                      className="block font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                      className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
                     >
                       Domínio Corporativo
                     </label>
@@ -325,7 +325,7 @@ export function Landing360Login({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="login-name"
-                      className="block font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                      className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
                     >
                       Nome Completo
                     </label>
@@ -345,11 +345,11 @@ export function Landing360Login({
                   <div className="flex items-center justify-between">
                     <label
                       htmlFor="login-email"
-                      className="block font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                      className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
                     >
                       E-mail Corporativo
                     </label>
-                    <span className="font-mono text-[10px] text-[#0284C7] dark:text-[#00D4FF]">
+                    <span className="font-mono text-xs text-[#0284C7] dark:text-[#00D4FF]">
                       Domínio empresarial
                     </span>
                   </div>
@@ -372,7 +372,7 @@ export function Landing360Login({
                     <div className="flex items-center justify-between">
                       <label
                         htmlFor="login-password"
-                        className="block font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                        className="block font-mono text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
                       >
                         Senha de Acesso
                       </label>
@@ -410,7 +410,7 @@ export function Landing360Login({
                     {/* Medidor de força de senha dinâmico para novo acesso */}
                     {password.length > 0 && (
                       <div className="pt-1.5 space-y-1">
-                        <div className="flex items-center justify-between text-[10px] font-mono">
+                        <div className="flex items-center justify-between text-xs font-mono">
                           <span className="text-slate-500 dark:text-slate-400">
                             Complexidade da Senha
                           </span>
@@ -511,7 +511,7 @@ export function Landing360Login({
             {authMode === 'signin' && authMethod === 'email' && (
               <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-slate-800/80">
                 <div className="relative flex justify-center text-xs uppercase mb-3.5">
-                  <span className="bg-white dark:bg-[#0C1526] px-2 text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                  <span className="bg-white dark:bg-[#0C1526] px-2 text-xs font-mono text-slate-500 dark:text-slate-400">
                     Ou conecte via federação
                   </span>
                 </div>
@@ -633,34 +633,34 @@ export function Landing360Login({
             <div className="mt-5 p-3 rounded-2xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-slate-800">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                 <div className="flex flex-col items-center">
-                  <span className="font-mono text-[10px] font-bold text-[#0284C7] dark:text-[#00D4FF]">
+                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#00D4FF]">
                     Multi-Tenant
                   </span>
-                  <span className="font-sans text-[9px] font-medium text-slate-600 dark:text-slate-400">
+                  <span className="font-sans text-[11px] font-medium text-slate-600 dark:text-slate-400">
                     Isolamento RLS
                   </span>
                 </div>
                 <div className="flex flex-col items-center">
-                  <span className="font-mono text-[10px] font-bold text-[#0284C7] dark:text-[#00D4FF]">
+                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#00D4FF]">
                     Sessão Segura
                   </span>
-                  <span className="font-sans text-[9px] font-medium text-slate-600 dark:text-slate-400">
+                  <span className="font-sans text-[11px] font-medium text-slate-600 dark:text-slate-400">
                     Cookie HttpOnly
                   </span>
                 </div>
                 <div className="flex flex-col items-center">
-                  <span className="font-mono text-[10px] font-bold text-[#D97706] dark:text-[#F59E0B]">
+                  <span className="font-mono text-xs font-bold text-[#D97706] dark:text-[#F59E0B]">
                     LGPD / Art. 18
                   </span>
-                  <span className="font-sans text-[9px] font-medium text-slate-600 dark:text-slate-400">
+                  <span className="font-sans text-[11px] font-medium text-slate-600 dark:text-slate-400">
                     Privacidade Total
                   </span>
                 </div>
                 <div className="flex flex-col items-center">
-                  <span className="font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                  <span className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
                     Criptografia
                   </span>
-                  <span className="font-sans text-[9px] font-medium text-slate-600 dark:text-slate-400">
+                  <span className="font-sans text-[11px] font-medium text-slate-600 dark:text-slate-400">
                     AES-256-GCM
                   </span>
                 </div>

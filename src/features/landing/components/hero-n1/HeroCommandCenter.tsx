@@ -26,6 +26,8 @@ export const HeroCommandCenter: React.FC<HeroCommandCenterProps> = ({
               className="bh-n1-plate-icon"
               src="/brand/birthhub360-icone.svg"
               alt=""
+              aria-hidden="true"
+              decoding="async"
               width={18}
               height={18}
             />
