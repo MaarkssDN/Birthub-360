@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { hashPassword } from 'better-auth/crypto';
 import pg from 'pg';
+import { hashPasswordArgon2id } from '../src/lib/auth/password-hash.js';
 import 'dotenv/config';
 
 const { Pool } = pg;
@@ -24,7 +24,7 @@ async function main() {
     if (!rawPassword) {
       throw new Error('ADMIN_INITIAL_PASSWORD is not set.');
     }
-    const passwordHash = await hashPassword(rawPassword);
+    const passwordHash = await hashPasswordArgon2id(rawPassword);
 
     const existingUserRes = await client.query(
       'SELECT id, "organizationId" FROM "user" WHERE email = $1',

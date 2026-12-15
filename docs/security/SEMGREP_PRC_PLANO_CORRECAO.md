@@ -33,6 +33,10 @@ ou entra neste plano — nunca se suprime. Exclusão por pasta (blanket) proibid
 | organizationId da requisição | 6→0 | 13 | merge do #761 | Regra já ERROR; baseline protege o existente até o merge |
 | ai-voice-load-server (fora do escopo, 4 sites) | — | 60 + 99 | junto do PR-C | Exclusão explícita nomeada em `.semgrepignore` (ferramenta de carga, não produto); entra na revisão mensal com a condição de **nunca ser deployado** |
 
+Categoria B, atualização de 2026-12-12: a leitura só dos ids de `Organization` sob bypass (descoberta
+de tenants) passou a ser exceção nomeada na própria regra, com fixtures `ok`/`ruleid`. Depende da
+revisão do Nilo (13). As demais leituras sob bypass dos workers continuam no inventário.
+
 ## Pré-condições de publicação do PR-C
 1. ~~PR #757 (regras) e PR #755 (pin `semgrep/semgrep:1.189.0`) mergeados~~ — cumprido
    em 2026-12-11 (merges 13f44187 e 7d638b97); lote rebaseado sobre a main atual.
