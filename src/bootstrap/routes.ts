@@ -2,7 +2,14 @@ import type { Express } from 'express';
 import { activityRoutes } from '../features/activities/routes/activity.routes.js';
 import { analyticsRoutes } from '../features/analytics/routes/analytics.routes.js';
 import { eventsRoutes } from '../features/analytics/routes/events.routes.js';
+import { apiKeyAuth } from '../features/api-keys/apiKey.middleware.js';
 import { apiKeyRoutes } from '../features/api-keys/apiKey.routes.js';
+import {
+  apiKeyV1ContactRoutes,
+  apiKeyV1DealRoutes,
+  apiKeyV1LeadRoutes,
+  apiKeyV1ReportRoutes,
+} from '../features/api-keys/apiKeyV1.routes.js';
 import { attachmentRoutes } from '../features/attachments/routes/attachment.routes.js';
 import { authExtraRoutes } from '../features/auth/routes/auth-extra.routes.js';
 import { automationRoutes } from '../features/automations/routes/automation.routes.js';
@@ -273,6 +280,14 @@ export function mountFeatureRoutes(app: Express): void {
   app.use('/api/auth-extra', authenticateToken, requireTenant, authExtraRoutes);
   // Gestão de API keys do tenant — só ADMIN cria/lista/revoga (MEL-07).
   app.use('/api/api-keys', authenticateToken, requireTenant, requireRole(['ADMIN']), apiKeyRoutes);
+  // Superfície máquina-a-máquina /api/v1 (somente leitura, lotes L2+L3):
+  // cada mount declara o escopo exigido; ativação controlada por kill
+  // switch global + flag por organização, ambas desligadas por padrão
+  // (apiKey.activation.ts) — montar não ativa.
+  app.use('/api/v1/leads', apiKeyAuth('leads:read'), requireTenant, apiKeyV1LeadRoutes);
+  app.use('/api/v1/contacts', apiKeyAuth('contacts:read'), requireTenant, apiKeyV1ContactRoutes);
+  app.use('/api/v1/deals', apiKeyAuth('deals:read'), requireTenant, apiKeyV1DealRoutes);
+  app.use('/api/v1/reports', apiKeyAuth('reports:read'), requireTenant, apiKeyV1ReportRoutes);
   app.use('/api/agent', requireTenant, agentRoutes);
   app.use('/api/cadence', authenticateToken, requireTenant, cadenceRoutes);
   app.use('/api/calendar/booking-links', privateBookingRouter);

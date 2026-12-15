@@ -30,19 +30,17 @@ export class UsageUseCases {
 
     const hasSqlGroupByDay = typeof this.usageRepository.groupByDay === 'function';
 
-    const [dailyRows, logs, byModelRows, byPromptRows, costThisMonth, unattributedCalls] =
-      await Promise.all([
-        hasSqlGroupByDay
-          ? this.usageRepository.groupByDay!(organizationId, since)
-          : Promise.resolve(null),
-        hasSqlGroupByDay
-          ? Promise.resolve([])
-          : this.usageRepository.findLogsSince(organizationId, since, 5_000),
-        this.usageRepository.groupByModel(organizationId, since),
-        this.usageRepository.groupByPrompt(organizationId, since),
-        this.usageRepository.sumCostSince(organizationId, monthStart),
-        this.usageRepository.countUnattributed(since),
-      ]);
+    const [dailyRows, logs, byModelRows, byPromptRows, costThisMonth] = await Promise.all([
+      hasSqlGroupByDay
+        ? this.usageRepository.groupByDay!(organizationId, since)
+        : Promise.resolve(null),
+      hasSqlGroupByDay
+        ? Promise.resolve([])
+        : this.usageRepository.findLogsSince(organizationId, since, 5_000),
+      this.usageRepository.groupByModel(organizationId, since),
+      this.usageRepository.groupByPrompt(organizationId, since),
+      this.usageRepository.sumCostSince(organizationId, monthStart),
+    ]);
 
     // Pré-popula os dias para o gráfico não ter buracos onde não houve chamada.
     const buckets = new Map<string, UsagePoint>();
@@ -92,7 +90,7 @@ export class UsageUseCases {
     const byPrompt = byPromptRows
       .map((row) => ({
         // Chamadas sem prompt registrado (fluxo antigo ou chamada avulsa) viram "Não identificado"
-        // em vez de somem do relatório — mesmo raciocínio de `unattributedCalls` acima.
+        // em vez de sumirem do relatório.
         promptId: row.promptId ?? 'Não identificado',
         tokens: row.tokens,
         cost: row.cost,
@@ -109,7 +107,6 @@ export class UsageUseCases {
       byModel,
       byPrompt,
       daily: [...buckets.values()],
-      unattributedCalls,
       isEmpty: totalCalls === 0,
     };
   }
