@@ -114,6 +114,13 @@ externalCrmRoutes.post('/:id/test', async (req: Request, res: Response) => {
   if (!id) return res.status(400).send({ error: 'ID obrigatório' });
 
   try {
+    // 404 honesto quando a conexão não existe no tenant (sem vazar existência cross-tenant);
+    // sem isto, validateConnection devolve false e a rota respondia 400 "credenciais inválidas".
+    const connections = await ExternalCrmService.listConnections(organizationId);
+    if (!connections.some((c) => c.id === id)) {
+      return res.status(404).send({ success: false, error: 'Conexão não encontrada.' });
+    }
+
     const isValid = await ExternalCrmService.validateConnection(id, organizationId);
     if (!isValid) {
       return res.status(400).send({
