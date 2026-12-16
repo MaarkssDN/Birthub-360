@@ -14,10 +14,13 @@ import {
 const router = Router();
 
 // URL real de consentimento OAuth do Google (Gmail + Calendar) para a organização autenticada.
-router.get('/auth-url', (req: Request, res: Response, next: NextFunction): void => {
+// AUDIT-CALENDARIO-20261215: conectar/substituir a credencial Google da organização é ação de
+// gestão (mesma régua do /disconnect abaixo) — sem isto, qualquer papel autenticado podia trocar
+// a conta conectada do tenant inteiro via /auth-url + /callback.
+router.get('/auth-url', requireRole(['ADMIN', 'GESTOR']), (req: Request, res: Response, next: NextFunction): void => {
   try {
-    const { organizationId } = (req as AuthRequest).user;
-    const url = getGoogleAuthUrl(organizationId);
+    const { organizationId, id: userId } = (req as AuthRequest).user;
+    const url = getGoogleAuthUrl(organizationId, userId);
     res.json({ success: true, data: { url } });
   } catch (error: any) {
     if (error instanceof GoogleNotConfiguredError) {
@@ -33,8 +36,8 @@ router.get('/auth-url', (req: Request, res: Response, next: NextFunction): void 
 // Callback do Google — chegada via navegação do próprio navegador do usuário (mesma sessão
 // autenticada que iniciou o /auth-url), então redireciona de volta para a tela de Integrações
 // em vez de devolver JSON cru.
-router.get('/callback', async (req: Request, res: Response): Promise<void> => {
-  const { organizationId } = (req as AuthRequest).user;
+router.get('/callback', requireRole(['ADMIN', 'GESTOR']), async (req: Request, res: Response): Promise<void> => {
+  const { organizationId, id: userId } = (req as AuthRequest).user;
   const redirectBack = (status: 'connected' | 'error', message?: string): void => {
     const params = new URLSearchParams({ google: status, ...(message ? { message } : {}) });
     res.redirect(`/app?${params.toString()}`);
@@ -43,7 +46,7 @@ router.get('/callback', async (req: Request, res: Response): Promise<void> => {
   try {
     // Validação de code/state (incl. a prova HMAC do state) vive no serviço: a rota não decide
     // nada com base em entrada do usuário (CodeQL js/user-controlled-bypass).
-    await completeGoogleCallback(organizationId, req.query.code, req.query.state);
+    await completeGoogleCallback(organizationId, userId, req.query.code, req.query.state);
     redirectBack('connected');
   } catch (error: any) {
     redirectBack(
