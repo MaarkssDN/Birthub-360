@@ -346,11 +346,13 @@ export function applyPiiEncryptionToWriteArgs(
       patch.phoneIndex = all.phoneIndex;
       patch.phoneLast8Index = all.phoneLast8Index;
       patch.phoneLast9Index = all.phoneLast9Index;
+      patch.phoneE164Index = all.phoneE164Index;
     }
     if ('whatsapp' in d) {
       patch.whatsappIndex = all.whatsappIndex;
       patch.whatsappLast8Index = all.whatsappLast8Index;
       patch.whatsappLast9Index = all.whatsappLast9Index;
+      patch.whatsappE164Index = all.whatsappE164Index;
     }
     return { ...d, ...patch };
   };

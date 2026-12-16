@@ -4,89 +4,105 @@ import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
+import { SCHEDULER_SCAN_DEFAULTS } from '../../../lib/queue/queueDefaults.js';
 import { connection } from '../../../lib/queue/redis.js';
+import { previewContactDuplicates } from '../deduplication/contactDedupExecutor.js';
 
 export const DEDUP_QUEUE_NAME = 'deduplication-queue';
 
+/** Teto de contatos por organização numa varredura (mesmo padrão do preview). */
+export const DEDUP_SCAN_CONTACT_LIMIT = 2000;
+
 export interface DeduplicationOrgResult {
   organizationId: string;
-  duplicatesByEmail: number;
-  duplicatesByPhone: number;
+  /** Grupos candidatos a duplicata (preview da Jade 48; nenhum merge executado). */
+  candidateGroups: number;
+  preselectedGroups: number;
+  groupsByTier: Record<string, number>;
+  /** true quando a org tem mais contatos que o teto e a varredura foi parcial. */
+  truncated: boolean;
 }
 
+export interface DeduplicationScanDeps {
+  listOrganizationIds: () => Promise<string[]>;
+  preview: typeof previewContactDuplicates;
+}
+
+const defaultDeps: DeduplicationScanDeps = {
+  // Organization está no allowlist de bypass (BYPASS_RLS_ALLOWED_MODELS);
+  // o preview de cada org roda dentro do tenant real, sem bypass.
+  listOrganizationIds: () =>
+    requestContext.run({ bypassRls: true }, async () => {
+      const orgs = await prisma.organization.findMany({ select: { id: true } });
+      return orgs.map((org) => org.id);
+    }),
+  preview: previewContactDuplicates,
+};
+
 /**
- * Uma execução completa da varredura — agrupamento SEPARADO por organização (nunca contatos de
- * organizações diferentes agrupados juntos: dois tenants diferentes com um contato de mesmo
- * e-mail não são "a mesma pessoa duplicada", são dois clientes distintos usando o mesmo
- * fornecedor). Extraído do processor do `Worker` (mesmo padrão de `runWinLossAnalysis`/
- * `runStagnationScan`) pra ser testável sem precisar instanciar um `Worker`/Redis reais.
+ * Varredura semanal de candidatos a duplicata (Jade 48 fatia 1b, passo 5 —
+ * Pina 23). Somente leitura: usa o preview stateless do executor
+ * (grupos/tiers/fingerprint, ignores já excluídos) e NUNCA executa merge —
+ * merge é decisão humana via rota ADMIN/GESTOR com planHash.
  *
- * Achado real de finalização (2026-09-04): `prisma.contact.groupBy` rodava sem NENHUM contexto de
- * RLS nem filtro de `organizationId` — cross-tenant por desenho (misturaria contatos de
- * organizações diferentes no mesmo grupo se a policy deixasse passar) E, por `Contact` estar sob
- * `FORCE ROW LEVEL SECURITY` sem contexto, a query devolvia SEMPRE 0 linhas em produção — a
- * rotina "executava com sucesso" reportando 0/0 duplicatas todo domingo, para sempre, mesmo com
- * uma base suja de verdade. Corrigido com o mesmo padrão já usado em `winLossAnalysis.worker.ts`:
- * descobre as organizações via bypass (`Organization` está no allowlist,
- * `BYPASS_RLS_ALLOWED_MODELS` em src/lib/prisma.ts) e agrupa dentro do tenant real
- * (`requestContext.run({ tenantId })`) para cada uma.
+ * Isolamento: uma organização por vez, dentro do contexto do tenant
+ * (preview sem bypass; executor sem allowlist nova — requisito Nilo 13).
+ * Falha numa org não interrompe as demais, mas o job falha no fim se
+ * qualquer org falhou (sem sucesso falso): retry é seguro porque a
+ * varredura é idempotente (SCHEDULER_SCAN_DEFAULTS, attempts 3).
+ * Log só com contagens — nenhum PII, id de contato ou chave forte.
  */
-export async function runDeduplicationJob(): Promise<DeduplicationOrgResult[]> {
-  logger.info('Iniciando job de deduplicação (Limpeza de Base)');
+export async function runDeduplicationJob(
+  deps: DeduplicationScanDeps = defaultDeps,
+): Promise<DeduplicationOrgResult[]> {
+  logger.info('Iniciando varredura de candidatos a duplicata (sem merge)');
 
-  const organizations = await requestContext.run({ bypassRls: true }, () =>
-    prisma.organization.findMany({ select: { id: true } }),
-  );
-
+  const organizationIds = await deps.listOrganizationIds();
   const results: DeduplicationOrgResult[] = [];
+  const failedOrganizationIds: string[] = [];
 
-  for (const { id: organizationId } of organizations) {
-    await requestContext.run({ tenantId: organizationId }, async () => {
-      // Contact.email/phone cifrados em repouso (ver src/lib/crypto/piiFields.ts) — o mesmo
-      // texto puro nunca produz o mesmo ciphertext duas vezes (IV aleatório por valor), então
-      // agrupar pela coluna cifrada nunca encontraria duplicata nenhuma. Agrupa pelos índices
-      // cegos determinísticos em vez disso (mesmo valor → mesmo índice, ver
-      // src/lib/crypto/piiIndex.ts); `emailIndex` normaliza e-mail (trim + lowercase) antes
-      // de indexar, então também passa a agrupar variações de maiúsculas/minúsculas do mesmo
-      // e-mail como duplicata — refinamento correto para este fim (achar o MESMO e-mail
-      // humano), não uma regressão.
-      const duplicateEmails = await prisma.contact.groupBy({
-        by: ['emailIndex'],
-        where: { organizationId },
-        having: {
-          emailIndex: { _count: { gt: 1 } },
-        },
+  for (const organizationId of organizationIds) {
+    try {
+      const result = await requestContext.run({ tenantId: organizationId }, async () => {
+        const { groups, truncated } = await deps.preview(organizationId, {
+          limit: DEDUP_SCAN_CONTACT_LIMIT,
+        });
+        const groupsByTier: Record<string, number> = {};
+        for (const group of groups) {
+          groupsByTier[group.tier] = (groupsByTier[group.tier] ?? 0) + 1;
+        }
+        return {
+          organizationId,
+          candidateGroups: groups.length,
+          preselectedGroups: groups.filter((group) => group.preselected).length,
+          groupsByTier,
+          truncated,
+        };
       });
-
-      const emailDupes = duplicateEmails.filter((e) => !!e.emailIndex);
-
-      const duplicatePhones = await prisma.contact.groupBy({
-        by: ['phoneIndex'],
-        where: { organizationId },
-        having: {
-          phoneIndex: { _count: { gt: 1 } },
-        },
-      });
-
-      const phoneDupes = duplicatePhones.filter((e) => !!e.phoneIndex);
-
-      // No futuro, isso poderia realizar o "merge" usando os IDs dos Leads associados.
-      // Por enquanto, apenas detecta e envia logs para a organização ou diretoria sobre a base suja.
+      results.push(result);
       logger.info(
         {
           organizationId,
-          duplicatesByEmail: emailDupes.length,
-          duplicatesByPhone: phoneDupes.length,
+          candidateGroups: result.candidateGroups,
+          preselectedGroups: result.preselectedGroups,
+          groupsByTier: result.groupsByTier,
+          truncated: result.truncated,
         },
-        'Rotina de Deduplicação executada com sucesso.',
+        'Varredura de candidatos a duplicata concluída para a organização.',
       );
+    } catch (err) {
+      failedOrganizationIds.push(organizationId);
+      logger.error(
+        { err, organizationId },
+        'Varredura de candidatos a duplicata falhou para a organização; seguindo para as demais.',
+      );
+    }
+  }
 
-      results.push({
-        organizationId,
-        duplicatesByEmail: emailDupes.length,
-        duplicatesByPhone: phoneDupes.length,
-      });
-    });
+  if (failedOrganizationIds.length > 0) {
+    throw new Error(
+      `Varredura de duplicatas falhou em ${failedOrganizationIds.length} organização(ões): ${failedOrganizationIds.join(', ')}`,
+    );
   }
 
   return results;
@@ -96,16 +112,13 @@ export function createDeduplicationWorker() {
   const worker = new Worker(
     DEDUP_QUEUE_NAME,
     async () => {
-      try {
-        const results = await runDeduplicationJob();
-        return {
-          duplicatesByEmail: results.reduce((sum, r) => sum + r.duplicatesByEmail, 0),
-          duplicatesByPhone: results.reduce((sum, r) => sum + r.duplicatesByPhone, 0),
-        };
-      } catch (err: any) {
-        logger.error({ err }, 'Falha na rotina de deduplicação');
-        throw err;
-      }
+      const results = await runDeduplicationJob();
+      return {
+        organizations: results.length,
+        candidateGroups: results.reduce((sum, r) => sum + r.candidateGroups, 0),
+        preselectedGroups: results.reduce((sum, r) => sum + r.preselectedGroups, 0),
+        truncatedOrganizations: results.filter((r) => r.truncated).length,
+      };
     },
     {
       connection: connection as ConnectionOptions,
@@ -116,6 +129,9 @@ export function createDeduplicationWorker() {
   worker.on('failed', (job, err) => {
     logger.error({ err, jobId: job?.id }, 'Deduplication worker job falhou');
     if (!job || !isFinalAttempt(job.attemptsMade, job.opts.attempts)) return;
+    // Scan global sem organização única: recordDeadLetter registra a falha
+    // honesta missing_organization em log (tenant de sistema é decisão
+    // pendente do item 27, não improvisar aqui).
     void recordDeadLetter({
       queue: DEDUP_QUEUE_NAME,
       jobId: job.id,
@@ -135,6 +151,9 @@ export function createDeduplicationWorker() {
 export async function scheduleDeduplicationJob() {
   const queue = new Queue(DEDUP_QUEUE_NAME, {
     connection: connection as ConnectionOptions,
+    // Scan idempotente somente leitura: retry cobre falha transitória sem
+    // esperar o próximo domingo; falha retida 7d (política governed).
+    defaultJobOptions: SCHEDULER_SCAN_DEFAULTS,
   });
   registerQueueForMetrics(DEDUP_QUEUE_NAME, queue);
 

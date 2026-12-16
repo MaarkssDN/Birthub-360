@@ -50,6 +50,10 @@ import {
   scheduleDeduplicationJob,
 } from './src/features/crm/jobs/deduplication.worker.js';
 import {
+  createDedupRetentionSweepWorker,
+  scheduleDedupRetentionSweepJob,
+} from './src/features/crm/jobs/dedupRetentionSweep.worker.js';
+import {
   createWinLossAnalysisWorker,
   scheduleWinLossAnalysisJob,
 } from './src/features/intelligence/services/winLossAnalysis.worker.js';
@@ -153,6 +157,7 @@ async function start() {
   const followUpWorker = createFollowUpWorker();
   const execSummaryWorker = createExecutiveSummaryWorker();
   const deduplicationWorker = createDeduplicationWorker();
+  const dedupRetentionSweepWorker = createDedupRetentionSweepWorker();
   const winLossWorker = createWinLossAnalysisWorker();
   const pdfWorker = createWeeklyPdfReportWorker();
   const autoAnonymizeWorker = createAutoAnonymizeWorker();
@@ -210,6 +215,7 @@ async function start() {
     { name: 'whatsapp-followup-queue', worker: followUpWorker },
     { name: 'daily-executive-summary-queue', worker: execSummaryWorker },
     { name: 'deduplication-queue', worker: deduplicationWorker },
+    { name: 'dedup-retention-sweep-queue', worker: dedupRetentionSweepWorker },
     { name: 'win-loss-analysis-queue', worker: winLossWorker },
     { name: 'weekly-pdf-report-queue', worker: pdfWorker },
     { name: 'auto-anonymize-disqualified-queue', worker: autoAnonymizeWorker },
@@ -239,6 +245,7 @@ async function start() {
       await scheduleFollowUpJobs();
       await scheduleExecutiveSummaryJob();
       await scheduleDeduplicationJob();
+      await scheduleDedupRetentionSweepJob();
       await scheduleWinLossAnalysisJob();
       await scheduleWeeklyPdfReportJob();
       await scheduleAutoAnonymizeJob();

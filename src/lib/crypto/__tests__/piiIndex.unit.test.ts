@@ -12,10 +12,12 @@ import {
   computeContactPiiIndexes,
   contactEmailDomainIndex,
   contactEmailIndex,
+  contactPhoneE164Index,
   contactPhoneIndex,
   contactPhoneLast8Index,
   contactPhoneLast9Index,
   contactSearchIndexClauses,
+  contactWhatsappE164Index,
   contactWhatsappIndex,
   contactWhatsappLast8Index,
   contactWhatsappLast9Index,
@@ -97,6 +99,26 @@ describe('piiIndex — índice cego (HMAC-SHA256) de busca exata sobre PII de Co
     expect(indexes.whatsappIndex).toBeNull();
     expect(indexes.whatsappLast8Index).toBeNull();
     expect(indexes.whatsappLast9Index).toBeNull();
+    expect(indexes.phoneE164Index).toBeNull();
+    expect(indexes.whatsappE164Index).toBeNull();
+  });
+
+  it('E.164 (dedup 1b): formatos diferentes do mesmo número geram o mesmo índice, phone casa whatsapp cruzado', () => {
+    const a = contactPhoneE164Index('(16) 99999-0000');
+    expect(a).not.toBeNull();
+    expect(contactPhoneE164Index('+5516999990000')).toBe(a);
+    expect(contactPhoneE164Index('+55 16 99999-0000')).toBe(a);
+    expect(contactWhatsappE164Index('16 99999-0000')).toBe(a);
+    expect(contactPhoneE164Index('(16) 99999-0001')).not.toBe(a);
+    // Domínio próprio: não colide com o índice cru do mesmo valor.
+    expect(a).not.toBe(contactPhoneIndex('+5516999990000'));
+  });
+
+  it('E.164: inválido/curto/ausente gera null declarado, nunca chute', () => {
+    expect(contactPhoneE164Index('curto')).toBeNull();
+    expect(contactPhoneE164Index('123')).toBeNull();
+    expect(contactPhoneE164Index(null)).toBeNull();
+    expect(contactWhatsappE164Index(undefined)).toBeNull();
   });
 
   describe('contactSearchIndexClauses — augmenta a busca livre de ContactService.findAll', () => {
