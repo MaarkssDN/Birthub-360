@@ -58,26 +58,29 @@ interface MetricSpec {
   formatGap: (gap: number) => string;
 }
 
-const METRIC_SPECS: MetricSpec[] = [
-  {
-    key: 'winRate',
-    value: (r) => r.winRate,
-    higherIsBetter: true,
-    formatGap: (gap) => `${roundMoney(gap)} p.p.`,
-  },
-  {
-    key: 'salesCycleMedianDays',
-    value: (r) => r.salesCycleMedianDays,
-    higherIsBetter: false,
-    formatGap: (gap) => `${roundMoney(gap)} dia(s)`,
-  },
-  {
-    key: 'averageTicketWon',
-    value: (r) => r.averageTicketWon,
-    higherIsBetter: true,
-    formatGap: (gap) => gap.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
-  },
-];
+function metricSpecs(reportingCurrency: string): MetricSpec[] {
+  return [
+    {
+      key: 'winRate',
+      value: (r) => r.winRate,
+      higherIsBetter: true,
+      formatGap: (gap) => `${roundMoney(gap)} p.p.`,
+    },
+    {
+      key: 'salesCycleMedianDays',
+      value: (r) => r.salesCycleMedianDays,
+      higherIsBetter: false,
+      formatGap: (gap) => `${roundMoney(gap)} dia(s)`,
+    },
+    {
+      key: 'averageTicketWon',
+      value: (r) => r.averageTicketWon,
+      higherIsBetter: true,
+      formatGap: (gap) =>
+        gap.toLocaleString('pt-BR', { style: 'currency', currency: reportingCurrency }),
+    },
+  ];
+}
 
 /**
  * Para um vendedor, escolhe a métrica com a MAIOR lacuna relativa frente ao top performer (entre
@@ -88,13 +91,14 @@ function buildSuggestion(
   row: RawSellerStats,
   teamAverages: SellerBenchmarkTeamAverages,
   topPerformer: RawSellerStats | null,
+  reportingCurrency: string,
 ): SellerBenchmarkSuggestion | null {
   if (!topPerformer || topPerformer.owner === row.owner) return null;
 
   type Candidate = SellerBenchmarkSuggestion & { relativeGap: number };
   const candidates: Candidate[] = [];
 
-  for (const spec of METRIC_SPECS) {
+  for (const spec of metricSpecs(reportingCurrency)) {
     const sellerValue = spec.value(row);
     const teamAverage = teamAverages[spec.key];
     const topValue = spec.value(topPerformer);
@@ -134,8 +138,17 @@ export async function buildSellerBenchmark(
   filter: CommercialIntelligenceFilter,
   now: Date,
 ): Promise<SellerBenchmarkReport> {
-  const { scored } = await loadScoredDeals(repository, organizationId, now);
+  const [{ scored }, goal] = await Promise.all([
+    loadScoredDeals(repository, organizationId, now),
+    repository.getGoal(organizationId, filter.month, 'NEW_MRR'),
+  ]);
+  // Mesmo contrato monetário do overview: somas/ticket só na moeda da meta (ou BRL),
+  // nunca USD somado como BRL; contagens e win rate incluem todas as moedas.
+  const reportingCurrency = goal?.currency?.trim() ? goal.currency.trim().toUpperCase() : 'BRL';
+  const inReportingCurrency = (s: ScoredDeal) =>
+    (s.deal.currency ?? 'BRL').toUpperCase() === reportingCurrency;
   const inScope = applyScope(scored, { ...filter, owner: undefined });
+  const excludedByCurrencyCount = inScope.filter((s) => !inReportingCurrency(s)).length;
   const { start, end } = monthRange(filter.month);
 
   const byOwner = new Map<string, ScoredDeal[]>();
@@ -170,13 +183,19 @@ export async function buildSellerBenchmark(
           : null,
       wonCount: won.length,
       lostCount: lost.length,
-      averageTicketWon:
-        won.length > 0
-          ? roundMoney(won.reduce((sum, s) => sum + s.deal.amount, 0) / won.length)
-          : null,
+      averageTicketWon: (() => {
+        const wonInCurrency = won.filter(inReportingCurrency);
+        return wonInCurrency.length > 0
+          ? roundMoney(
+              wonInCurrency.reduce((sum, s) => sum + s.deal.amount, 0) / wonInCurrency.length,
+            )
+          : null;
+      })(),
       salesCycleMedianDays: median(cycleDays),
       openCount: open.length,
-      openAmount: roundMoney(open.reduce((sum, s) => sum + s.deal.amount, 0)),
+      openAmount: roundMoney(
+        open.filter(inReportingCurrency).reduce((sum, s) => sum + s.deal.amount, 0),
+      ),
     };
   });
 
@@ -202,7 +221,9 @@ export async function buildSellerBenchmark(
       return {
         ...row,
         isTopPerformer: eligibleForRanking && topPerformer?.owner === row.owner,
-        suggestion: eligibleForRanking ? buildSuggestion(row, teamAverages, topPerformer) : null,
+        suggestion: eligibleForRanking
+          ? buildSuggestion(row, teamAverages, topPerformer, reportingCurrency)
+          : null,
       };
     })
     .sort((a, b) => (b.winRate ?? -1) - (a.winRate ?? -1));
@@ -213,5 +234,7 @@ export async function buildSellerBenchmark(
     sellers,
     teamAverages,
     topPerformerOwner: topPerformer?.owner ?? null,
+    reportingCurrency,
+    excludedByCurrencyCount,
   };
 }

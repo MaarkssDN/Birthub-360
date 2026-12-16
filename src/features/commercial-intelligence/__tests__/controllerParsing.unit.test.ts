@@ -2,7 +2,9 @@ import type { Request } from 'express';
 import { describe, expect, it } from 'vitest';
 import { currentPeriod } from '../application/CommercialIntelligenceUseCases.js';
 import {
+  GOAL_AMOUNT_MAX,
   parseFilter,
+  parseGoalInput,
   parseMonth,
   parseOwner,
 } from '../presentation/CommercialIntelligenceController.js';
@@ -78,6 +80,25 @@ describe('CommercialIntelligenceController — parsing de input de query string'
     it('prioriza req.query sobre req.body quando os dois existem', () => {
       const req = { query: { month: '2026-07' }, body: { month: '2026-03' } } as unknown as Request;
       expect(parseFilter(req).month).toBe('2026-07');
+    });
+  });
+
+  describe('parseGoalInput — contrato Decimal(14,2) + ISO 4217 da meta', () => {
+    it('aceita meta válida e normaliza moeda', () => {
+      expect(parseGoalInput({ period: '2026-08', amount: 300000.5, currency: 'brl' })).toEqual({
+        ok: true,
+        period: '2026-08',
+        amount: 300000.5,
+        currency: 'BRL',
+      });
+    });
+
+    it('rejeita zero/negativo/NaN, mais de 2 casas, acima do teto e moeda inválida', () => {
+      for (const amount of [0, -1, Number.NaN, 100.005, GOAL_AMOUNT_MAX + 1]) {
+        expect(parseGoalInput({ period: '2026-08', amount, currency: 'BRL' }).ok).toBe(false);
+      }
+      expect(parseGoalInput({ period: '2026-08', amount: 100, currency: 'REAL' }).ok).toBe(false);
+      expect(parseGoalInput({ period: '2026-08', amount: 100, currency: 'R$' }).ok).toBe(false);
     });
   });
 });
