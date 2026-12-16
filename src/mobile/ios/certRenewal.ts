@@ -8,7 +8,7 @@ export interface CertificateRenewalDecision {
   profileName: string;
   bundleId: string;
   daysRemaining: number;
-  status: 'VALID' | 'RENEWAL_REQUIRED' | 'EXPIRED';
+  status: 'VALID' | 'RENEWAL_REQUIRED' | 'EXPIRED' | 'INVALID';
   fastlaneCommand: string | null;
 }
 
@@ -18,6 +18,17 @@ export function evaluateIosSigningCertificateHealth(
   cert: IosSigningCertificateMetadata,
   now: Date = new Date(),
 ): CertificateRenewalDecision {
+  // Fail-closed: data inválida nunca é tratada como certificado válido.
+  if (Number.isNaN(cert.expiresAt.getTime()) || Number.isNaN(now.getTime())) {
+    return {
+      profileName: cert.profileName,
+      bundleId: cert.bundleId,
+      daysRemaining: Number.NaN,
+      status: 'INVALID',
+      fastlaneCommand: null,
+    };
+  }
+
   const diffMs = cert.expiresAt.getTime() - now.getTime();
   const daysRemaining = Math.floor(diffMs / (24 * 60 * 60 * 1000));
 
