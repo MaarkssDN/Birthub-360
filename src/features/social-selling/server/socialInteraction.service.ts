@@ -1,6 +1,6 @@
 import { prisma } from '../../../lib/prisma.js';
-import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { optionalTrimmedString } from '../../../shared/http/stringInput.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type {
   LogSocialInteractionInput,
   LogSocialInteractionResult,
@@ -66,7 +66,7 @@ export class SocialInteractionService {
     // na timeline alheia (RLS do Postgres também bloquearia na prática, mas falhar aqui devolve
     // 404 limpo em vez de erro de constraint).
     const lead = await prisma.lead.findFirst({
-      where: { id: leadId, organizationId },
+      where: { id: leadId, organizationId, deletedAt: null },
       select: { id: true },
     });
     if (!lead) {
