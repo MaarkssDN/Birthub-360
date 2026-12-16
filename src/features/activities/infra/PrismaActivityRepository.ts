@@ -170,6 +170,11 @@ export class PrismaActivityRepository implements ActivityRepository {
       prisma.activity.create({
         data: {
           ...data,
+          // FIX-LEADS-TENANT-3: id/soft-delete nunca vêm do payload.
+          id: undefined,
+          deletedAt: undefined,
+          deletedBy: undefined,
+          deleteReason: undefined,
           type: toPrismaActivityType(data.type) as unknown as Prisma.ActivityCreateInput['type'],
           status: toPrismaActivityStatus(
             data.status,
@@ -220,9 +225,18 @@ export class PrismaActivityRepository implements ActivityRepository {
         data.status,
       ) as unknown as Prisma.ActivityUpdateInput['status'];
 
+    // FIX-LEADS-TENANT-3: escrita autocontida no tenant + sem mass assignment de
+    // id/organizationId/soft-delete (antes where só {id} e spread livre).
     const activity = await prisma.activity.update({
-      where: { id },
-      data: updateData,
+      where: { id, organizationId },
+      data: {
+        ...updateData,
+        id: undefined,
+        organizationId: undefined,
+        deletedAt: undefined,
+        deletedBy: undefined,
+        deleteReason: undefined,
+      },
     });
 
     if (data.status && updateData.status !== currentActivity.status) {
@@ -244,7 +258,7 @@ export class PrismaActivityRepository implements ActivityRepository {
     if (!existing) throw new AppError('Activity not found', 404);
 
     const deleted = await prisma.activity.update({
-      where: { id },
+      where: { id, organizationId },
       data: { deletedAt: new Date() },
     });
     return serializeActivity(deleted) as unknown as Activity;
