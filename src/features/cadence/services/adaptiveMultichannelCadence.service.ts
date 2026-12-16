@@ -18,6 +18,7 @@ import {
   type OptOutSubject,
   recordOptOut,
 } from '../application/optOutService.js';
+import { hasLeadReplied } from '../infra/hasLeadReplied.js';
 import { prismaOptOutRepository } from '../infra/PrismaOptOutRepository.js';
 
 export class AdaptiveMultichannelCadenceService implements IMultichannelCadencePort {
@@ -26,6 +27,11 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
   constructor(
     private readonly enrollmentsStore: IMultichannelCadenceEnrollmentStore = prismaMultichannelCadenceEnrollmentStore,
     private readonly optOutRepo: OptOutRepository = prismaOptOutRepository,
+    private readonly hasLeadRepliedFn: (
+      organizationId: string,
+      leadId: string,
+      since: Date,
+    ) => Promise<boolean> = hasLeadReplied,
   ) {
     // Configurar uma cadência modelo padrão (Passo 1: E-mail -> Passo 2: WhatsApp -> Passo 3: Voz)
     this.cadenceStepsStore.set('default-b2b-cadence', [
@@ -67,6 +73,22 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
       throw new Error('Tenancy violation: organizationId obrigatório para matrícula em cadência');
     }
 
+    // Opt-out é a trava mais forte: matrícula com descadastro em qualquer canal da
+    // cadência nem nasce (mesma regra do POST /api/cadence/runs). Sujeito completo
+    // leadId+e-mail+telefone para casar opt-out gravado só por um identificador.
+    const steps = this.cadenceStepsStore.get(params.cadenceId) || [];
+    const subject = await this.resolveOptOutSubject(params.organizationId, params.leadId, {
+      email: params.contactEmail,
+      phone: params.contactPhone,
+    });
+    for (const channel of new Set(steps.map((step) => step.channel))) {
+      if (await isOptedOut(this.optOutRepo, params.organizationId, subject, channel)) {
+        throw new Error(
+          `Matrícula bloqueada: opt-out registrado para o canal '${channel}' (ou global) deste lead.`,
+        );
+      }
+    }
+
     const enrollment = await this.enrollmentsStore.enroll({
       organizationId: params.organizationId,
       cadenceId: params.cadenceId,
@@ -92,14 +114,14 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
       throw new Error(`Enrollment ${enrollmentId} não encontrado no tenant ${organizationId}`);
     }
 
-    if (enrollment.status === 'opted_out' || enrollment.status === 'completed') {
+    if (enrollment.status !== 'active') {
       return {
         stepNumber: enrollment.currentStep,
         channel: 'email',
         executedAt: new Date().toISOString(),
         success: false,
-        suppressedByOptOut: true,
-        suppressionReason: `Cadência já finalizada ou suspensa por opt-out prévio (status: ${enrollment.status})`,
+        suppressedByOptOut: enrollment.status === 'opted_out',
+        suppressionReason: `Cadência não está ativa (status: ${enrollment.status}) — nenhum passo executado.`,
       };
     }
 
@@ -159,6 +181,30 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
         suppressedByOptOut: true,
         suppressionReason: `Disparo retido: titular solicitou opt-out cross-channel para o canal ${step.channel}.`,
       };
+    }
+
+    // Condição `no_reply`: resposta do lead desde a matrícula encerra a cadência sem
+    // executar o passo. O corte é `enrolledAt` (DEBT-0008) — resposta histórica anterior
+    // à matrícula nunca encerra. Data de matrícula ilegível é fail-closed.
+    if (step.condition === 'no_reply') {
+      const enrolledAt = new Date(enrollment.enrolledAt);
+      if (Number.isNaN(enrolledAt.getTime())) {
+        throw new Error(
+          `Enrollment ${enrollmentId} com enrolledAt inválido — passo bloqueado (fail-closed).`,
+        );
+      }
+      if (await this.hasLeadRepliedFn(organizationId, enrollment.leadId, enrolledAt)) {
+        await this.enrollmentsStore.update(organizationId, enrollmentId, { status: 'completed' });
+        return {
+          stepNumber: step.stepNumber,
+          channel: step.channel,
+          executedAt: new Date().toISOString(),
+          success: false,
+          suppressedByOptOut: false,
+          suppressionReason:
+            'Lead respondeu desde a matrícula — cadência encerrada sem novo toque.',
+        };
+      }
     }
 
     // Execução simulada bem-sucedida do passo
