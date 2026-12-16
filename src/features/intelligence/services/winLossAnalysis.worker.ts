@@ -214,8 +214,14 @@ export function createWinLossAnalysisWorker() {
 }
 
 export async function scheduleWinLossAnalysisJob() {
+  // Parte B (Ivo 24): attempts 1 EXPLÍCITO — gera Report + análise de IA por org sem dedup; retry duplicaria relatórios e custo. Retenção limitada (falha 7d).
   const queue = new Queue(WIN_LOSS_QUEUE_NAME, {
     connection: connection as ConnectionOptions,
+    defaultJobOptions: {
+      attempts: 1,
+      removeOnComplete: { age: 24 * 60 * 60 },
+      removeOnFail: { age: 7 * 24 * 60 * 60 },
+    },
   });
   registerQueueForMetrics(WIN_LOSS_QUEUE_NAME, queue);
 
