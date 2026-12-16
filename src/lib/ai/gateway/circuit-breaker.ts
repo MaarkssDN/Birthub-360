@@ -5,7 +5,7 @@
  * entre chamadas, não dentro de uma chamada.
  */
 import { logger } from '../../logger.js';
-import { cacheConnection } from '../../queue/redis.js';
+import { cacheConnection, redisConfigured } from '../../queue/redis.js';
 import { MAX_ATTEMPTS_PER_LEG, RETRY_BASE_DELAY_MS, withRetry } from './retry.js';
 
 // Circuit breaker leve: depois de falhas consecutivas, um provedor fica "aberto" (pulado sem nova
@@ -33,6 +33,7 @@ const localCircuitFallback = new Map<string, LocalCircuitState>();
 /** Só para testes: limpa o estado do circuit breaker (Redis e o fallback local) entre casos. */
 export async function __resetCircuitBreakerForTests(): Promise<void> {
   localCircuitFallback.clear();
+  if (!redisConfigured) return;
   try {
     const keys = await cacheConnection.keys(`${CIRCUIT_KEY_PREFIX}:*`);
     if (keys.length > 0) await cacheConnection.del(...keys);
@@ -41,22 +42,32 @@ export async function __resetCircuitBreakerForTests(): Promise<void> {
   }
 }
 
+function localCircuitOpen(provider: string): boolean {
+  const state = localCircuitFallback.get(provider);
+  return !!state && Date.now() < state.openUntil;
+}
+
 export async function isCircuitOpen(provider: string): Promise<boolean> {
+  // Sem Redis configurado, nem tenta: cada chamada pagaria o commandTimeout
+  // da conexão fail-fast antes de cair no fallback local.
+  if (!redisConfigured) return localCircuitOpen(provider);
   try {
     const open = await cacheConnection.exists(`${CIRCUIT_KEY_PREFIX}:${provider}:open`);
-    return open === 1;
+    // OR com o estado local: falhas contadas durante uma queda do Redis não
+    // podem ser esquecidas só porque o Redis voltou sem a chave `open`.
+    return open === 1 || localCircuitOpen(provider);
   } catch (err: any) {
     logger.warn(
       { err, provider },
       'Circuit breaker: Redis indisponível, usando estado local desta instância',
     );
-    const state = localCircuitFallback.get(provider);
-    return !!state && Date.now() < state.openUntil;
+    return localCircuitOpen(provider);
   }
 }
 
 export async function recordCircuitSuccess(provider: string): Promise<void> {
   localCircuitFallback.delete(provider);
+  if (!redisConfigured) return;
   try {
     await cacheConnection.del(
       `${CIRCUIT_KEY_PREFIX}:${provider}:failures`,
@@ -71,12 +82,22 @@ export async function recordCircuitSuccess(provider: string): Promise<void> {
 }
 
 export async function recordCircuitFailure(provider: string): Promise<void> {
+  if (!redisConfigured) {
+    recordLocalCircuitFailure(provider);
+    return;
+  }
   try {
     const failures = await cacheConnection.incr(`${CIRCUIT_KEY_PREFIX}:${provider}:failures`);
     await cacheConnection.expire(
       `${CIRCUIT_KEY_PREFIX}:${provider}:failures`,
       CIRCUIT_FAILURES_TTL_SECONDS,
     );
+    // Espelha no fallback local: se o Redis cair logo depois, a proteção não
+    // reinicia do zero nesta instância.
+    localCircuitFallback.set(provider, {
+      failures,
+      openUntil: failures >= CIRCUIT_FAILURE_THRESHOLD ? Date.now() + CIRCUIT_COOLDOWN_MS : 0,
+    });
     if (failures >= CIRCUIT_FAILURE_THRESHOLD) {
       await cacheConnection.set(
         `${CIRCUIT_KEY_PREFIX}:${provider}:open`,
@@ -90,13 +111,17 @@ export async function recordCircuitFailure(provider: string): Promise<void> {
       { err, provider },
       'Circuit breaker: Redis indisponível, contando falha só localmente',
     );
-    const state = localCircuitFallback.get(provider) ?? { failures: 0, openUntil: 0 };
-    state.failures += 1;
-    if (state.failures >= CIRCUIT_FAILURE_THRESHOLD) {
-      state.openUntil = Date.now() + CIRCUIT_COOLDOWN_MS;
-    }
-    localCircuitFallback.set(provider, state);
+    recordLocalCircuitFailure(provider);
   }
+}
+
+function recordLocalCircuitFailure(provider: string): void {
+  const state = localCircuitFallback.get(provider) ?? { failures: 0, openUntil: 0 };
+  state.failures += 1;
+  if (state.failures >= CIRCUIT_FAILURE_THRESHOLD) {
+    state.openUntil = Date.now() + CIRCUIT_COOLDOWN_MS;
+  }
+  localCircuitFallback.set(provider, state);
 }
 
 /**
