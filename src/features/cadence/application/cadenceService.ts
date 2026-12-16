@@ -82,8 +82,51 @@ export interface LeadSubjectResolver {
  * quando outro ciclo já detém a trava para este `runId` (nunca bloquear esperando); `release`
  * deve ser idempotente e seguro de chamar mesmo se a trava já expirou por TTL.
  */
+export interface CadenceRunLockHandle {
+  acquired: boolean;
+  release: () => Promise<void>;
+  /** Renova o TTL; `false` = posse perdida (outra réplica assumiu) — fail-closed. */
+  renew?: (ttlSeconds: number) => Promise<boolean>;
+}
+
 export interface CadenceRunLockPort {
-  acquire(runId: string): Promise<{ acquired: boolean; release: () => Promise<void> }>;
+  acquire(organizationId: string, runId: string): Promise<CadenceRunLockHandle>;
+}
+
+const LOCK_TTL_SECONDS = 90;
+const LOCK_HEARTBEAT_MS = 30_000;
+
+/**
+ * Heartbeat da trava durante o ciclo: sem renovação, um despacho lento (>TTL) liberava
+ * a trava no meio do ciclo e outra réplica podia despachar o mesmo toque. Se a renovação
+ * falhar, `lost()` vira true e o ciclo aborta antes do despacho (fail-closed).
+ */
+/** @internal Exportado para teste de regressão do heartbeat. */
+export function startLockHeartbeat(
+  lock: CadenceRunLockHandle,
+  organizationId: string,
+  runId: string,
+): { lost: () => boolean; stop: () => void } {
+  let lost = false;
+  if (!lock.renew) return { lost: () => false, stop: () => undefined };
+  const timer = setInterval(() => {
+    lock
+      .renew?.(LOCK_TTL_SECONDS)
+      .then((ok) => {
+        if (!ok) {
+          lost = true;
+          logger.error(
+            { organizationId, runId },
+            'Trava do run de cadência perdida durante o ciclo — despacho será abortado.',
+          );
+        }
+      })
+      .catch(() => {
+        lost = true;
+      });
+  }, LOCK_HEARTBEAT_MS);
+  timer.unref?.();
+  return { lost: () => lost, stop: () => clearInterval(timer) };
 }
 
 export interface AdvanceCadenceRunDeps {
@@ -103,7 +146,7 @@ export interface AdvanceCadenceRunDeps {
    * instante — `advanceCadenceRun` sempre passa `run.startedAt`, para que uma resposta histórica
    * (anterior ao run) não encerre a cadência nova no primeiro tick.
    */
-  hasLeadReplied: (organizationId: string, leadId: string, since?: Date) => Promise<boolean>;
+  hasLeadReplied: (organizationId: string, leadId: string, since: Date) => Promise<boolean>;
   /** Porta de contagem do rate limit por contato/domínio (auditoria transversal, Agente 17) — ver `rateLimitService.ts`. */
   rateLimit: CadenceRateLimitPort;
   /** Override de política de rate limit — omitido usa `loadCadenceRateLimitPolicy()` (env var com default), ver `rateLimitConfig.ts`. */
@@ -190,7 +233,7 @@ export async function advanceCadenceRun(
   // `dispatcher.dispatch` — duplicando o envio real ao lead antes que qualquer gravação existisse
   // para o segundo checar (CYC-008, onda-18). Se não conseguir a trava, este ciclo não faz nada:
   // o run já está sendo avançado por outro processo agora, e o próximo tick tenta de novo.
-  const lock = await deps.lock.acquire(runId);
+  const lock = await deps.lock.acquire(organizationId, runId);
   if (!lock.acquired) {
     logger.warn(
       { organizationId, runId },
@@ -198,8 +241,25 @@ export async function advanceCadenceRun(
     );
     return { run, decision: { type: 'wait', reason: 'locked' } };
   }
+  const heartbeat = startLockHeartbeat(lock, organizationId, runId);
 
   try {
+    // A leitura inicial serve apenas para responder `wait/locked` sem esperar a trava. Ela NÃO
+    // pode alimentar a decisão: outro ciclo pode ter avançado e liberado a trava entre aquela
+    // leitura e este `acquire`, e decidir sobre o estado velho re-despacharia o mesmo toque
+    // (idempotência). Dentro da trava, o estado autoritativo é sempre relido.
+    const lockedRun = await deps.runRepo.findById(organizationId, runId);
+    if (!lockedRun)
+      throw new Error(`CadenceRun ${runId} não encontrado para a organização ${organizationId}.`);
+    if (lockedRun.organizationId !== organizationId || lockedRun.sequenceId !== sequence.id) {
+      // Fail-closed de tenant/identidade: nunca despachar o template de uma sequência que não
+      // é a do run, nem operar um run fora da organização pedida.
+      throw new Error(
+        `CadenceRun ${runId} inconsistente com a organização/sequência informadas — ciclo abortado sem despacho.`,
+      );
+    }
+    run = lockedRun;
+
     // DEBT-0009 — sweeper de confirmações assíncronas expiradas (toque de voz cujo webhook do
     // provedor nunca chegou). Roda a cada ciclo do scanner (5 min) sobre o run já carregado:
     // pending dentro do TTL continua bloqueando via `decideCadenceAction` → `wait/locked`;
@@ -341,8 +401,37 @@ export async function advanceCadenceRun(
         decision: { type: 'stop', reason: freshRun.stopReason ?? 'completed' },
       };
     }
-    if (await deps.hasLeadReplied(organizationId, run.leadId, run.startedAt)) {
-      const stopped: CadenceRunState = applyStopDecision(run, 'lead-reply', now);
+    if (
+      freshRun.organizationId !== organizationId ||
+      freshRun.leadId !== run.leadId ||
+      freshRun.sequenceId !== sequence.id ||
+      freshRun.currentTouchOrder !== decision.touch.order
+    ) {
+      // O estado mudou fora da trava (ex.: toque já avançado por outro caminho). Despachar a
+      // decisão velha duplicaria contato ou miraria outro lead/sequência — aguarda o próximo
+      // ciclo decidir sobre o estado fresco.
+      return { run: freshRun, decision: { type: 'wait', reason: 'locked' } };
+    }
+    // Opt-out/consentimento também é re-checado nesta janela: um descadastro registrado entre
+    // a checagem inicial e o envio real tem precedência absoluta sobre o toque já decidido.
+    const freshSubject = await deps.subjectResolver.resolve(organizationId, freshRun.leadId);
+    if (await isOptedOut(deps.optOutRepo, organizationId, freshSubject, decision.touch.channel)) {
+      const stopped: CadenceRunState = applyStopDecision(freshRun, 'opt-out', now);
+      await deps.runRepo.save(stopped);
+      logger.info(
+        {
+          organizationId,
+          runId,
+          leadId: freshRun.leadId,
+          reason: 'opt-out',
+          status: stopped.status,
+        },
+        'Cadência encerrada por opt-out detectado na re-verificação pré-envio.',
+      );
+      return { run: stopped, decision: { type: 'stop', reason: 'opt-out' } };
+    }
+    if (await deps.hasLeadReplied(organizationId, freshRun.leadId, freshRun.startedAt)) {
+      const stopped: CadenceRunState = applyStopDecision(freshRun, 'lead-reply', now);
       await deps.runRepo.save(stopped);
       logger.info(
         {
@@ -357,8 +446,13 @@ export async function advanceCadenceRun(
       return { run: stopped, decision: { type: 'stop', reason: 'lead-reply' } };
     }
 
-    const outcome = await deps.dispatcher.dispatch(decision.touch, run);
-    const updated = recordTouchAttempt(run, sequence, decision.touch, now, {
+    if (heartbeat.lost()) {
+      // Posse da trava perdida (TTL expirou e outra réplica assumiu): despachar agora
+      // duplicaria o toque. Aguarda o próximo ciclo decidir sobre o estado fresco.
+      return { run: freshRun, decision: { type: 'wait', reason: 'locked' } };
+    }
+    const outcome = await deps.dispatcher.dispatch(decision.touch, freshRun);
+    const updated = recordTouchAttempt(freshRun, sequence, decision.touch, now, {
       result: outcome.result,
       error: outcome.error ?? null,
       providerMessageId: outcome.providerMessageId ?? null,
@@ -400,6 +494,7 @@ export async function advanceCadenceRun(
 
     return { run: updated, decision };
   } finally {
+    heartbeat.stop();
     await lock.release();
   }
 }
@@ -419,12 +514,37 @@ export async function advanceCadenceRunPendingTouch(
   const run = await deps.runRepo.findById(organizationId, runId);
   if (!run) return;
 
-  const lock = await deps.lock.acquire(runId);
+  const lock = await deps.lock.acquire(organizationId, runId);
   if (!lock.acquired) return; // Se está locked, tentaremos novamente depois ou o worker pegará? Mas isso é o webhook
+  const heartbeat = startLockHeartbeat(lock, organizationId, runId);
 
   try {
-    const updated = resolvePendingTouchAttempt(run, sequence, providerMessageId, now, outcome);
-    if (updated !== run) {
+    // Mesma regra do ciclo principal: dentro da trava, reler antes de gravar — resolver sobre
+    // o estado pré-trava sobrescreveria avanços feitos por outro ciclo/webhook nesse intervalo.
+    const lockedRun = await deps.runRepo.findById(organizationId, runId);
+    if (!lockedRun) return;
+    if (lockedRun.organizationId !== organizationId || lockedRun.sequenceId !== sequence.id) {
+      logger.warn(
+        { organizationId, runId, providerMessageId },
+        'Webhook de cadência ignorado: run inconsistente com a organização/sequência informadas.',
+      );
+      return;
+    }
+    const updated = resolvePendingTouchAttempt(
+      lockedRun,
+      sequence,
+      providerMessageId,
+      now,
+      outcome,
+    );
+    if (heartbeat.lost()) {
+      logger.error(
+        { organizationId, runId, providerMessageId },
+        'Trava perdida resolvendo toque pendente — gravação abortada para não sobrescrever outro ciclo.',
+      );
+      return;
+    }
+    if (updated !== lockedRun) {
       await saveWithRetry(deps.runRepo, updated);
       logger.info(
         { organizationId, runId, providerMessageId, result: outcome.result },
@@ -432,6 +552,7 @@ export async function advanceCadenceRunPendingTouch(
       );
     }
   } finally {
+    heartbeat.stop();
     await lock.release();
   }
 }
