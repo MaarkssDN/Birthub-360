@@ -4,6 +4,7 @@ import {
   detectPiiBr,
   isValidCnpj,
   isValidCpf,
+  PII_REVIEW_THRESHOLD,
   prepareForExternalProvider,
   redactPiiBr,
   resolveOverlaps,
@@ -119,11 +120,21 @@ describe('pii-recognizers-br — cobertura de ramos', () => {
     expect(detectPiiBr('chave pix (16) 99988-7766').map((s) => s.entity)).toContain('PIX_KEY');
   });
 
-  it('RG e nascimento sem contexto não detectam; CEP/placa por formato detectam', () => {
+  it('RG e nascimento sem contexto não detectam; CEP/placa sem contexto são review', () => {
     expect(detectPiiBr('codigo 12.345.678-9 solto')).toEqual([]);
     expect(detectPiiBr('entrega em 03/04/1990')).toEqual([]);
-    expect(detectPiiBr('codigo 14010-000').map((s) => s.entity)).toContain('BR_CEP');
-    expect(detectPiiBr('codigo ABC1D23').map((s) => s.entity)).toContain('BR_PLATE');
+    // Sem contexto: fora do limiar de ação, dentro da banda de revisão.
+    expect(detectPiiBr('codigo 14010-000')).toEqual([]);
+    expect(detectPiiBr('codigo ABC1D23')).toEqual([]);
+    expect(detectPiiBr('codigo 14010-000', PII_REVIEW_THRESHOLD).map((s) => s.entity)).toContain(
+      'BR_CEP',
+    );
+    expect(detectPiiBr('codigo ABC1D23', PII_REVIEW_THRESHOLD).map((s) => s.entity)).toContain(
+      'BR_PLATE',
+    );
+    // Com contexto: ação automática.
+    expect(detectPiiBr('CEP 14010-000').map((s) => s.entity)).toContain('BR_CEP');
+    expect(detectPiiBr('placa ABC1D23').map((s) => s.entity)).toContain('BR_PLATE');
   });
 
   it('nome: aqui é, linha isolada, gatilho nome completo e parada em verbo', () => {
@@ -170,5 +181,18 @@ describe('pii-recognizers-br — cobertura de ramos', () => {
     const err = new PiiBlockedError('bloqueado');
     expect(err.code).toBe('PII_BLOCKED');
     expect(err.name).toBe('PiiBlockedError');
+  });
+});
+
+describe('pii-recognizers-br — validação Fase 1 (regressões)', () => {
+  it('telefone nu de 11 dígitos não vira CPF mesmo com checksum coincidente', () => {
+    const spans = detectPiiBr('anotado: telefone 71913069397 registrado');
+    expect(spans.map((s) => s.entity)).toContain('PHONE_BR');
+    expect(spans.map((s) => s.entity)).not.toContain('BR_CPF');
+  });
+
+  it('chave Pix por e-mail é rotulada PIX_KEY', () => {
+    const spans = detectPiiBr('valor pix ana.santos561@example.com ok');
+    expect(spans.map((s) => s.entity)).toContain('PIX_KEY');
   });
 });
