@@ -5,7 +5,7 @@ import {
   fromPrismaLeadStatus,
 } from '../../lib/enumMap.js';
 import { prisma } from '../../lib/prisma.js';
-import { connection } from '../../lib/queue/redis.js';
+import { cacheConnection, redisConfigured } from '../../lib/queue/redis.js';
 import type { OverviewMetrics } from '../../shared/contracts/analytics.contract.js';
 import {
   brazilMonthKey,
@@ -258,11 +258,29 @@ export class AnalyticsService {
     months = 6,
     now = new Date(),
   ): Promise<AnalyticsDashboard> {
+    // Cache só na conexão dedicada fail-fast (cacheConnection: commandTimeout,
+    // sem fila offline) e só com Redis configurado. Antes usava `connection`
+    // (BullMQ: maxRetriesPerRequest null + fila offline) — com Redis fora, o
+    // GET/SETEX podia ficar enfileirado e travar o dashboard em vez de cair
+    // para o banco. Chave só com tenant/meses válidos: organizationId com ':'
+    // colidiria com outro tenant; months inválido não vira entrada de cache.
+    const cacheable =
+      redisConfigured &&
+      /^[A-Za-z0-9._-]+$/.test(organizationId ?? '') &&
+      Number.isInteger(months) &&
+      months >= 1 &&
+      months <= 36;
     const cacheKey = `analytics:dash:${organizationId}:${months}`;
-    if (connection) {
+    if (cacheable) {
       try {
-        const cached = await connection.get(cacheKey);
-        if (cached) return JSON.parse(cached);
+        const cached = await cacheConnection.get(cacheKey);
+        if (cached) {
+          try {
+            return JSON.parse(cached);
+          } catch {
+            await cacheConnection.del(cacheKey).catch(() => undefined);
+          }
+        }
       } catch {
         // Falha de cache não impede leitura do banco.
       }
@@ -357,9 +375,9 @@ export class AnalyticsService {
       isEmpty,
     };
 
-    if (connection) {
+    if (cacheable) {
       try {
-        await connection.setex(cacheKey, 60, JSON.stringify(result));
+        await cacheConnection.setex(cacheKey, 60, JSON.stringify(result));
       } catch {
         // Falha de gravação de cache é não-fatal.
       }
