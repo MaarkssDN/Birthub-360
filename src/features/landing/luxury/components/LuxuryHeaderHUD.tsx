@@ -11,7 +11,6 @@ interface LuxuryHeaderHUDProps {
 
 export function LuxuryHeaderHUD({ onOpenPrivateAccess }: LuxuryHeaderHUDProps) {
   const [scrolled, setScrolled] = useState(false);
-  const [latency, setLatency] = useState(11.4);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -21,14 +20,9 @@ export function LuxuryHeaderHUD({ onOpenPrivateAccess }: LuxuryHeaderHUDProps) {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Micro-flutuação de latência para telemetria viva
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const jitter = (Math.random() * 1.8 - 0.9).toFixed(1);
-      setLatency(Number((11.4 + Number(jitter)).toFixed(1)));
-    }, 4500);
-    return () => clearInterval(interval);
-  }, []);
+  // Sem telemetria fabricada: este header não mede latência nem saúde do
+  // core, portanto não exibe ONLINE/percentuais/ms inventados (verdade de
+  // estado) nem mantém intervalo de re-render só para simular vida.
 
   return (
     <header
@@ -62,22 +56,21 @@ export function LuxuryHeaderHUD({ onOpenPrivateAccess }: LuxuryHeaderHUDProps) {
             <div className="flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E] animate-pulse" />
               <span className="font-mono text-xs text-[#9EADC8]">
-                CORE: <span className="text-[#F8F9FF] font-semibold">ONLINE</span>
+                OPERAÇÃO: <span className="text-[#F8F9FF] font-semibold">COMERCIAL 360º</span>
               </span>
             </div>
             <span className="text-white/20 text-xs">|</span>
             <div className="flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5 text-[#00D4FF]" />
               <span className="font-mono text-xs text-[#9EADC8]">
-                RLS: <span className="text-[#00D4FF] font-semibold">100% ISOLADO</span>
+                ARQUITETURA: <span className="text-[#00D4FF] font-semibold">MULTI-TENANT</span>
               </span>
             </div>
             <span className="text-white/20 text-xs">|</span>
             <div className="flex items-center gap-1.5">
               <Terminal className="w-3.5 h-3.5 text-[#FFC107]" />
               <span className="font-mono text-xs text-[#9EADC8]">
-                LATÊNCIA:{' '}
-                <span className="text-[#FFC107] font-semibold font-mono">{latency}ms</span>
+                ACESSO: <span className="text-[#FFC107] font-semibold">RESERVADO</span>
               </span>
             </div>
           </div>
