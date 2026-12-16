@@ -49,3 +49,13 @@ Selector labels
 app.kubernetes.io/name: {{ include "birthhub-360.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
+
+{{/* Nome do Secret consumido via envFrom: existingSecret (operador/External
+     Secrets, chart não cria nem apaga) ou o gerenciado pelo chart. */}}
+{{- define "birthhub-360.secretName" -}}
+{{- if .Values.existingSecret }}{{ .Values.existingSecret }}{{ else }}{{ include "birthhub-360.fullname" . }}-secret{{ end }}
+{{- end }}
+
+{{- define "birthhub-360.configName" -}}
+{{- if .Values.existingConfigMap }}{{ .Values.existingConfigMap }}{{ else }}{{ include "birthhub-360.fullname" . }}-config{{ end }}
+{{- end }}
