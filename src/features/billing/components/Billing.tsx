@@ -1,7 +1,14 @@
-import { AlertTriangle, Info, Loader2, RefreshCw, Wallet } from 'lucide-react';
+import { Info, RefreshCw, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
 import { Button } from '../../../components/ui/Button.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { Card } from '../../../components/ui/Card.js';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { useBrandAccent } from '../../../hooks/useBrandAccent.js';
@@ -64,12 +71,14 @@ export function Billing() {
   const [data, setData] = useState<UsageSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | undefined>(undefined);
 
   const load = useCallback(async (period: number) => {
     setLoading(true);
     setError(null);
     try {
       setData(await api.get<UsageSummary>(`/api/usage?days=${period}`));
+      setLastUpdated(new Date());
     } catch (err: any) {
       setError((err as Error).message);
     } finally {
@@ -80,6 +89,14 @@ export function Billing() {
   useEffect(() => {
     void load(days);
   }, [load, days]);
+
+  const uiState = useUIState({
+    isLoading: loading && !data,
+    isFetching: loading,
+    isError: Boolean(error),
+    hasData: data !== null,
+    isEmpty: data?.isEmpty ?? false,
+  });
 
   const daily = (data?.daily ?? []).map((p) => ({
     ...p,
@@ -144,32 +161,33 @@ export function Billing() {
           </p>
         </div>
 
-        {loading && !data && (
-          <Card padding="lg" className="text-center text-ink-2 text-sm">
-            <Loader2 className="w-6 h-6 mx-auto mb-2 animate-spin" /> Carregando consumo…
-          </Card>
+        {uiState.kind === 'loading' && (
+          <LoadingState variant="skeleton" label="Carregando consumo…" />
         )}
 
-        {error && (
-          <Card padding="lg" className="text-center">
-            <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-danger-active dark:text-danger" />
-            <p className="text-sm text-ink-2 mb-4">{error}</p>
-            <Button type="button" variant="outline" onClick={() => void load(days)}>
-              Tentar novamente
-            </Button>
-          </Card>
+        {uiState.kind === 'error' && (
+          <ErrorState
+            title="Erro ao carregar consumo"
+            message={error ?? undefined}
+            onRetry={() => void load(days)}
+          />
         )}
 
-        {data?.isEmpty && !loading && !error && (
-          <Card padding="lg" className="text-center border-dashed">
-            <Wallet className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-            <h3 className="text-lg font-semibold text-title-amber mb-1">
-              Nenhuma chamada de IA no período
-            </h3>
-            <p className="text-sm text-ink-2 max-w-md mx-auto">
-              Use o Hub de IA, o Chatbook ou a Base de Conhecimento e o consumo aparece aqui.
-            </p>
-          </Card>
+        {(uiState.kind === 'stale' || (uiState.kind === 'empty' && uiState.isStale)) && (
+          <StaleDataIndicator
+            message="Falha ao atualizar — exibindo o último consumo carregado."
+            lastUpdated={lastUpdated}
+            onRefresh={() => void load(days)}
+            isRefreshing={uiState.isRefreshing}
+          />
+        )}
+
+        {uiState.kind === 'empty' && !loading && (
+          <EmptyState
+            title="Nenhuma chamada de IA no período"
+            description="Use o Hub de IA, o Chatbook ou a Base de Conhecimento e o consumo aparece aqui."
+            icon={<Wallet className="h-5 w-5" />}
+          />
         )}
 
         {data && !data.isEmpty && (

@@ -1,4 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/Card.js';
 import { api } from '../../../lib/api.js';
 import { toast } from '../../../lib/toast.js';
@@ -14,23 +21,30 @@ export function CohortAnalysis() {
   const [cohortData, setCohortData] = useState<CohortRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [hasLoaded, setHasLoaded] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.get<{ cohorts: CohortRow[] }>('/api/analytics/cohort');
+      setCohortData(res.cohorts || []);
+      setError('');
+      setHasLoaded(true);
+    } catch (err) {
+      console.error(err);
+      setError('Erro ao carregar dados de cohort.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     // `api.get` já desembrulha o envelope `{success,data}` do backend — ver `apiFetch` em
     // `src/lib/api.ts`. Antes desta correção o backend devolvia `{success,cohorts}` (sem
     // `data`), então `res.data` aqui sempre resolvia `undefined` e a tela nunca mostrava nada
     // além do estado de erro, mesmo com o número fictício ainda presente no servidor.
-    api
-      .get<{ cohorts: CohortRow[] }>('/api/analytics/cohort')
-      .then((res) => {
-        setCohortData(res.cohorts || []);
-      })
-      .catch((err) => {
-        console.error(err);
-        setError('Erro ao carregar dados de cohort.');
-      })
-      .finally(() => setLoading(false));
-  }, []);
+    void load();
+  }, [load]);
 
   // `api.get`/`apiFetch` sempre chamam `response.json()` (ver `src/lib/api.ts`) — não servem
   // para baixar um arquivo cru. Mesmo padrão de `fetch` bruto + `Blob` já usado em
@@ -58,8 +72,27 @@ export function CohortAnalysis() {
     }
   };
 
-  if (loading) return <div>Carregando cohort...</div>;
-  if (error) return <div className="text-red-500">{error}</div>;
+  const uiState = useUIState({
+    isLoading: loading && !hasLoaded,
+    isFetching: loading,
+    isError: Boolean(error),
+    hasData: hasLoaded,
+    isEmpty: hasLoaded && cohortData.length === 0,
+  });
+
+  if (uiState.kind === 'loading') {
+    return <LoadingState variant="skeleton" label="Carregando cohort…" className="mt-6" />;
+  }
+  if (uiState.kind === 'error') {
+    return (
+      <ErrorState
+        title="Erro ao carregar dados de cohort"
+        message="Não foi possível buscar a conversão por mês de criação."
+        onRetry={() => void load()}
+        className="mt-6"
+      />
+    );
+  }
 
   return (
     <Card
@@ -81,10 +114,18 @@ export function CohortAnalysis() {
         </button>
       </CardHeader>
       <CardContent>
+        {uiState.kind === 'stale' && (
+          <StaleDataIndicator
+            message="Falha ao atualizar — exibindo os últimos dados de cohort carregados."
+            onRefresh={() => void load()}
+            isRefreshing={uiState.isRefreshing}
+          />
+        )}
         {cohortData.length === 0 ? (
-          <div className="text-sm text-slate-400 text-center py-4">
-            Nenhum dado de cohort disponível.
-          </div>
+          <EmptyState
+            title="Nenhum dado de cohort disponível"
+            description="Assim que houver leads criados, a conversão por mês aparece aqui."
+          />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-white/5">
             <table className="w-full text-sm text-left">
