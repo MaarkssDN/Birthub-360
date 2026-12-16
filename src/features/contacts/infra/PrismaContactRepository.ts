@@ -19,7 +19,7 @@ async function assertContactCompanyInTenant(
 ): Promise<void> {
   if (companyId === null || companyId === undefined) return;
   const found = await prisma.company.findFirst({
-    where: { id: companyId, organizationId },
+    where: { id: companyId, organizationId, deletedAt: null },
     select: { id: true },
   });
   if (!found) throw new AppError('Empresa vinculada não encontrada.', 400);
@@ -120,7 +120,7 @@ export class PrismaContactRepository implements ContactRepository {
   ): Promise<void> {
     if (!companyId) return;
     const company = await prisma.company.findFirst({
-      where: { id: companyId, organizationId },
+      where: { id: companyId, organizationId, deletedAt: null },
       select: { id: true },
     });
     if (!company) {

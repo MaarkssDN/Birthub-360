@@ -53,7 +53,7 @@ describe('PrismaContactRepository — validação de tenant de companyId (DEBT-0
       repo.create('org-1', { name: 'Fulano', companyId: '' } as never),
     ).rejects.toMatchObject({ statusCode: 400 });
     expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
-      where: { id: '', organizationId: 'org-1' },
+      where: { id: '', organizationId: 'org-1', deletedAt: null },
       select: { id: true },
     });
     expect(prismaMock.contact.create).not.toHaveBeenCalled();
@@ -67,7 +67,7 @@ describe('PrismaContactRepository — validação de tenant de companyId (DEBT-0
     await repo.create('org-1', { name: 'Fulano', companyId: 'company-1' } as never);
 
     expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
-      where: { id: 'company-1', organizationId: 'org-1' },
+      where: { id: 'company-1', organizationId: 'org-1', deletedAt: null },
       select: { id: true },
     });
     expect(prismaMock.contact.create).toHaveBeenCalled();
