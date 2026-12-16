@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { AuditService, type AuditAction } from '../../lib/audit/audit.service.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
+import { assertLeadInTenant } from '../../lib/tenantFkGuard.js';
 import { AppError } from '../../shared/middlewares/errorHandler.js';
 import {
   callMarker,
@@ -62,6 +63,13 @@ export class SipWebRtcBridgeService {
 
     if (!sipInfo.callId || !sipInfo.organizationId) {
       throw new AppError('Dados de chamada SIP/3CX incompletos para handshake.', 400);
+    }
+
+    // organizationId/leadId vêm do chamador e o encerramento grava
+    // Activity/VoiceCallLog com FK simples leadId: lead de outra organização
+    // é rejeitado no handshake, antes de qualquer sessão/escrita.
+    if (sipInfo.leadId) {
+      await assertLeadInTenant(sipInfo.organizationId, sipInfo.leadId);
     }
 
     const roomName = webrtcInfo?.roomName || `livekit-room-${sipInfo.callId}`;
