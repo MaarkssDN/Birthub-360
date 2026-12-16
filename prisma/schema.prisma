@@ -1715,7 +1715,17 @@ model CrmCommercialDocument {
 model Session {
   id        String   @id
   expiresAt DateTime
-  token     String
+  // Item 34b: ciphertext AES-256-GCM (envelope enc:v1: de secretFields.ts) do token de
+  // sessão. Nunca texto puro após a transição; legado em claro só durante a janela de
+  // fallback+backfill (decryptField trata sem-prefixo como legado). Busca NUNCA por esta
+  // coluna — ver tokenHash. O interceptor (prisma-interceptors.ts) cifra na escrita e
+  // decifra no resultado antes de devolver ao Better Auth.
+  token String
+  // Item 34b: índice cego HMAC-SHA256 (AUTH_TOKEN_INDEX_KEY, authTokenIndex.ts), formato
+  // "h1:<base64url>", domínio session-token:v1:. Nullable só na transição (M1); NOT NULL
+  // na M2 (PR separado, após janela de backfill — Vera 12). Unique admite múltiplos NULL
+  // no Postgres: linhas legadas pré-backfill não colidem.
+  tokenHash String?  @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   ipAddress String?
@@ -1723,6 +1733,8 @@ model Session {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // Mantido na transição (sustenta a perna legada do fallback); drop em M2, atômico com o
+  // SET NOT NULL de tokenHash (decisão Vera 12).
   @@unique([token])
   @@index([userId])
   @@map("session")
@@ -1771,8 +1783,8 @@ model Prompt {
   history   Json
   approved  Boolean  @default(false)
 
-  // Nulo só até a migração de contract (NOT NULL) entrar em PR próprio, após a pré-checagem humana
-  // de órfãos (DEM-20261211-010, parecer do 09 no #774). Todos os escritores já gravam o tenant.
+  // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
+  // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos.
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
@@ -1841,9 +1853,6 @@ model AgentMemory {
   updatedAt    DateTime          @updatedAt
 
   contactId      String?
-  /// DEM-20261211-010: vínculo estruturado com o lead (sem FK, como contactId) para localizar e apagar
-  /// a memória do titular (LGPD art. 18) sem varrer o JSON `messages`.
-  leadId         String?
 
   // Nullable pelo mesmo motivo de KnowledgeChunk.organizationId: linhas legadas sem tenant
   // conhecido ficam órfãs e invisíveis sob RLS, em vez de serem apagadas ou expostas a todos. Como
@@ -1861,7 +1870,6 @@ model AgentMemory {
   @@unique([sessionId, agentType, organizationId])
   @@index([organizationId])
   @@index([organizationId, contactId])
-  @@index([organizationId, leadId])
 }
 
 enum AgentMemoryStatus {
@@ -1885,11 +1893,6 @@ model AILog {
   /// anteriores a esta coluna e chamadas de infraestrutura sem agente identificável não têm como
   /// ser atribuídos retroativamente. Mesmo conjunto de valores de `AIPendingAction.agentRole`.
   agentRole      String?
-  /// DEM-20261211-010: resultado da chamada. Linhas anteriores à coluna só existem porque a chamada
-  /// concluiu (falhas não eram registradas), então `true` é o valor real delas, não um chute.
-  success        Boolean       @default(true)
-  /// Código curto e sem PII da falha (ex.: 'timeout', 'rate_limited', 'provider_error'); nulo em sucesso.
-  errorCode      String?
   createdAt      DateTime      @default(now())
 
   @@index([organizationId, createdAt])
@@ -3307,8 +3310,6 @@ model AIPendingAction {
   outcomeNotes      String?
   outcomeMeasuredAt DateTime?
   outcomeMeasuredBy String?
-  /// Nulo só até a migração de contract (NOT NULL) entrar em PR próprio, após a pré-checagem humana
-  /// de órfãos (DEM-20261211-010). Todos os produtores (agentes, tools, scheduler) já gravam o tenant.
   organizationId    String?
   organization      Organization?          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdAt         DateTime               @default(now())
