@@ -49,6 +49,8 @@ export function computeHistoricalStageReach(
   inScope: ScoredDeal[],
   history: StageHistoryRow[],
   openStages: Array<{ id: string; sortOrder: number }>,
+  // Contagem inclui todos; amount só quem passa no predicado (moeda de reporte).
+  amountIncludes: (deal: ScoredDeal['deal']) => boolean = () => true,
 ): Map<string, { count: number; amount: number }> {
   const sortOrderByOpenStageId = new Map(openStages.map((s) => [s.id, s.sortOrder]));
   const historyByLead = new Map<string, StageHistoryRow[]>();
@@ -74,7 +76,11 @@ export function computeHistoricalStageReach(
     );
     result.set(stage.id, {
       count: dealsThatReached.length,
-      amount: roundMoney(dealsThatReached.reduce((sum, r) => sum + r.deal.amount, 0)),
+      amount: roundMoney(
+        dealsThatReached
+          .filter((r) => amountIncludes(r.deal))
+          .reduce((sum, r) => sum + r.deal.amount, 0),
+      ),
     });
   }
   return result;
