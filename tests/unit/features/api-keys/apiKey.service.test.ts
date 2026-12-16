@@ -89,21 +89,21 @@ describe('createApiKey', () => {
       organizationId: ORG_A,
       createdByUserId: 'u',
       name: 'k',
-      scopes: [],
+      scopes: ['crm:read'],
       expiresInDays: null,
     });
     await createApiKey({
       organizationId: ORG_A,
       createdByUserId: 'u',
       name: 'k2',
-      scopes: [],
+      scopes: ['crm:read'],
       expiresInDays: 0,
     });
     await createApiKey({
       organizationId: ORG_A,
       createdByUserId: 'u',
       name: 'k3',
-      scopes: [],
+      scopes: ['crm:read'],
       expiresInDays: 30,
     });
 
@@ -113,6 +113,18 @@ describe('createApiKey', () => {
     const exp30 = (calls[2][0] as { data: { expiresAt: Date } }).data.expiresAt;
     expect(exp30.getTime()).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60 * 1000);
     expect(exp30.getTime()).toBeLessThanOrEqual(Date.now() + 31 * 24 * 60 * 60 * 1000);
+  });
+});
+
+describe('createApiKey — escopo obrigatório (FIX-AUTH-3-20261215)', () => {
+  it('rejeita scopes vazio/só espaços sem gravar no banco', async () => {
+    await expect(
+      createApiKey({ organizationId: ORG_A, createdByUserId: 'u', name: 'k', scopes: [] }),
+    ).rejects.toThrow(/ao menos um escopo/);
+    await expect(
+      createApiKey({ organizationId: ORG_A, createdByUserId: 'u', name: 'k', scopes: ['  '] }),
+    ).rejects.toThrow(/ao menos um escopo/);
+    expect(vi.mocked(prisma.aPIKey.create)).not.toHaveBeenCalled();
   });
 });
 
@@ -210,8 +222,8 @@ describe('verifyApiKey — anti-enumeração', () => {
 describe('apiKeyMatchesScope', () => {
   const key = (scopes: string[]) => ({ id: 'k', organizationId: ORG_A, scopes });
 
-  it('lista vazia = acesso total (chaves legadas)', () => {
-    expect(apiKeyMatchesScope(key([]), 'qualquer:coisa')).toBe(true);
+  it('lista vazia NÃO satisfaz escopo algum (fail-closed, FIX-AUTH-3-20261215)', () => {
+    expect(apiKeyMatchesScope(key([]), 'qualquer:coisa')).toBe(false);
   });
   it("'*' = acesso total", () => {
     expect(apiKeyMatchesScope(key(['*']), 'crm:write')).toBe(true);
