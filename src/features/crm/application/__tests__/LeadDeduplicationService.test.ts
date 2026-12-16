@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * `LeadDeduplicationService.deduplicateByEmail` mescla leads duplicados do mesmo contato mantendo
- * o de MAIOR valor comercial (`orderBy: { amount: 'desc' }`) e removendo os demais — comportamento
+ * o de MAIOR valor comercial (`amount DESC NULLS LAST, id ASC` — RES-002: lead com amount vence
+ * lead sem amount, empate pelo menor id) e removendo os demais — comportamento
  * destrutivo real, por isso vale travar com teste mesmo sem nenhum caller ainda wireado no app
  * hoje (busca por uso confirma que a classe não é referenciada em nenhuma rota/controller/worker
  * além deste arquivo — não é escopo desta rodada religar isso).
@@ -125,9 +126,11 @@ describe('LeadDeduplicationService.deduplicateByEmail', () => {
     const service = new LeadDeduplicationService();
     const result = await service.deduplicateByEmail('org-1');
 
+    // RES-002: NULLS LAST (lead sem amount nunca sobrevive sobre lead com amount) e desempate
+    // determinístico pelo menor id — mesma ordenação na prévia e no merge.
     expect(leadFindMany).toHaveBeenCalledWith({
       where: { organizationId: 'org-1', contactId: 'contact-1' },
-      orderBy: { amount: 'desc' },
+      orderBy: [{ amount: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
     });
 
     // Dado dependente (notas, atividades, timeline) é reatribuído pro lead sobrevivente, não
@@ -260,6 +263,13 @@ describe('LeadDeduplicationService.previewDuplicates', () => {
     const service = new LeadDeduplicationService();
     const result = await service.previewDuplicates('org-1');
 
+    // RES-002: prévia usa exatamente a mesma ordenação do merge (sobrevivente idêntico).
+    expect(leadFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-1', contactId: 'contact-1' },
+        orderBy: [{ amount: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
+      }),
+    );
     expect(result.groups).toEqual([
       {
         contactId: 'contact-1',
@@ -296,6 +306,13 @@ describe('LeadDeduplicationService.previewDuplicates', () => {
     const service = new LeadDeduplicationService();
     const result = await service.previewDuplicates('org-1');
 
+    // RES-002: prévia usa exatamente a mesma ordenação do merge (sobrevivente idêntico).
+    expect(leadFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-1', contactId: 'contact-1' },
+        orderBy: [{ amount: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
+      }),
+    );
     expect(result.groups).toEqual([]);
   });
 });

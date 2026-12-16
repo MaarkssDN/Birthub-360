@@ -3,6 +3,15 @@ import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 
 /**
+ * RES-002/MIS-016 — ordenação decidida por Marcelo (13/12/2026): maior `amount` sobrevive,
+ * lead com `amount` vence lead sem `amount` (NULLS LAST — o default do Postgres em DESC é
+ * NULLS FIRST) e empate desempata deterministicamente pelo menor `id`. Constante única para
+ * prévia e merge escolherem o mesmo sobrevivente por construção.
+ * SQL equivalente: ORDER BY amount DESC NULLS LAST, id ASC.
+ */
+const LEAD_DEDUP_ORDER_BY = [{ amount: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }] as const;
+
+/**
  * CRM-002 (auditoria de débito técnico, `docs/audits/repository-debt-audit/agents/CRM.md`) —
  * bug crítico corrigido aqui. Antes desta correção, `deduplicateByEmail` tinha dois problemas
  * graves, ambos resolvidos abaixo:
@@ -94,7 +103,7 @@ export class LeadDeduplicationService {
 
           const leads = await prisma.lead.findMany({
             where: { organizationId, contactId: dup.contactId },
-            orderBy: { amount: 'desc' }, // Mantém o lead com maior valor comercial
+            orderBy: [...LEAD_DEDUP_ORDER_BY], // Maior valor sobrevive; NULL por último; empate pelo menor id (RES-002)
           });
 
           if (leads.length > 1) {
@@ -251,7 +260,7 @@ export class LeadDeduplicationService {
         if (!dup.contactId) continue;
         const leads = await prisma.lead.findMany({
           where: { organizationId, contactId: dup.contactId },
-          orderBy: { amount: 'desc' },
+          orderBy: [...LEAD_DEDUP_ORDER_BY],
           select: {
             id: true,
             title: true,
