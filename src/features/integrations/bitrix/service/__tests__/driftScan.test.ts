@@ -268,4 +268,33 @@ describe('runBitrixDriftScan — scan periódico de drift Bitrix ↔ banco local
     );
     expect(point?.value).toBe(1);
   });
+
+  it('cursor que não avança encerra como incompleto e restringe o lado local aos IDs escaneados', async () => {
+    callBitrixMock.mockImplementation((_url: string, method: string) => {
+      if (method === 'crm.lead.list') {
+        // next=0 com start=0: cursor travado — sem a guarda releria a página até o teto.
+        return Promise.resolve(mockLeadPage([{ ID: '101', STATUS_ID: 'NEW', TITLE: 'Alfa' }], 0));
+      }
+      return Promise.resolve(mockDealPage([]));
+    });
+    const { runBitrixDriftScan } = await import('../driftScan.js');
+    const result = await runBitrixDriftScan();
+    expect(result.scansFailed).toBe(0);
+    const leadCalls = callBitrixMock.mock.calls.filter((c) => c[1] === 'crm.lead.list');
+    expect(leadCalls).toHaveLength(1);
+    // Scan incompleto: locais buscados só entre os IDs remotos escaneados (sem drift falso).
+    expect(prismaMock.lead.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ bitrixLeadId: { in: ['101'] } }),
+      }),
+    );
+    expect(prismaMock.bitrixSyncLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          entityType: 'lead',
+          errorMessage: expect.stringContaining('scan pode estar incompleto'),
+        }),
+      }),
+    );
+  });
 });
