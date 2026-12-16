@@ -4,7 +4,6 @@
 import '../../../styles/page-accents/p07-titles.css';
 
 import {
-  AlertTriangle,
   Cpu,
   Filter,
   FlaskConical,
@@ -20,7 +19,14 @@ import {
   ZapIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
@@ -432,6 +438,8 @@ export function Automations() {
   const [items, setItems] = useState<Automation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | undefined>(undefined);
   const [creating, setCreating] = useState(false);
   const [editingItem, setEditingItem] = useState<Automation | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -445,6 +453,8 @@ export function Automations() {
     setError(null);
     try {
       setItems(await automationsApi.list());
+      setHasLoaded(true);
+      setLastUpdated(new Date());
     } catch (err: any) {
       setError((err as Error).message);
     } finally {
@@ -455,6 +465,14 @@ export function Automations() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const uiState = useUIState({
+    isLoading: loading && !hasLoaded,
+    isFetching: loading,
+    isError: Boolean(error),
+    hasData: items.length > 0,
+    isEmpty: hasLoaded && items.length === 0,
+  });
 
   const toggle = useCallback(
     async (item: Automation) => {
@@ -576,38 +594,35 @@ export function Automations() {
 
           <ColdCallStatusCard />
 
-          {loading && (
-            <Card padding="lg" className="text-center text-ink-2 text-sm">
-              <Loader2 className="w-6 h-6 mx-auto mb-2 animate-spin" /> Carregando…
-            </Card>
+          {uiState.kind === 'loading' && (
+            <LoadingState variant="skeleton" label="Carregando automações…" />
           )}
 
-          {error && !loading && (
-            <Card padding="lg" className="text-center">
-              <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-warning-active dark:text-warning" />
-              <p className="text-sm text-ink-2 mb-4">{error}</p>
-              <Button type="button" variant="outline" onClick={() => void load()}>
-                Tentar novamente
-              </Button>
-            </Card>
+          {uiState.kind === 'error' && (
+            <ErrorState
+              title="Erro ao carregar automações"
+              message={error ?? undefined}
+              onRetry={() => void load()}
+            />
           )}
 
-          {!loading && !error && items.length === 0 && (
-            <div className="bg-surface-elevated/80 backdrop-blur-md border border-line border-dashed shadow-card rounded-card p-8 text-center">
-              <Zap className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-              <h3 className="text-lg font-semibold text-title-gold mb-1">
-                Nenhuma automação ainda
-              </h3>
-              <p className="text-sm text-ink-2 max-w-md mx-auto mb-5">
-                Regras disparam sozinhas quando um lead é criado, muda de etapa ou uma atividade é
-                concluída — avisando a equipe ou agendando o follow-up.
-              </p>
-              {canManage && (
-                <Button type="button" onClick={() => setCreating(true)}>
-                  <Plus className="w-4 h-4 mr-2" /> Criar a primeira
-                </Button>
-              )}
-            </div>
+          {(uiState.kind === 'stale' || (uiState.kind === 'empty' && uiState.isStale)) && (
+            <StaleDataIndicator
+              message="Falha ao atualizar — exibindo as automações já carregadas."
+              lastUpdated={lastUpdated}
+              onRefresh={() => void load()}
+              isRefreshing={uiState.isRefreshing}
+            />
+          )}
+
+          {uiState.kind === 'empty' && !loading && (
+            <EmptyState
+              title="Nenhuma automação ainda"
+              description="Regras disparam sozinhas quando um lead é criado, muda de etapa ou uma atividade é concluída — avisando a equipe ou agendando o follow-up."
+              icon={<Zap className="h-5 w-5" />}
+              actionLabel={canManage ? 'Criar a primeira' : undefined}
+              onAction={canManage ? () => setCreating(true) : undefined}
+            />
           )}
 
           <div className="space-y-2">

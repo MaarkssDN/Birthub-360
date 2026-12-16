@@ -13,6 +13,13 @@ import {
   X,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { api } from '../../../lib/api.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
 
@@ -124,6 +131,8 @@ function riskLabel(level?: string): string {
 export function AIPendingActions() {
   const [actions, setActions] = useState<PendingAction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const [awaitingOutcome, setAwaitingOutcome] = useState<PendingAction[]>([]);
@@ -136,8 +145,13 @@ export function AIPendingActions() {
     try {
       const response = await api.get<PendingAction[]>('/api/intelligence/pending');
       setActions(Array.isArray(response) ? response : []);
+      setLoadError(false);
+      setHasLoaded(true);
     } catch (error: any) {
       clientLogger.error({ err: error }, 'Error fetching AI actions');
+      // Erro de carga NÃO é "nenhuma ação pendente": sem isto, uma falha de
+      // rede escondia decisões aguardando aprovação atrás do estado vazio.
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -363,20 +377,42 @@ export function AIPendingActions() {
     </div>
   );
 
-  if (loading) return <div className="p-4 text-ink-2">Carregando ações da IA...</div>;
+  const uiState = useUIState({
+    isLoading: loading && !hasLoaded,
+    isFetching: loading,
+    isError: loadError,
+    hasData: hasLoaded,
+    isEmpty: hasLoaded && actions.length === 0,
+  });
+
+  if (uiState.kind === 'loading') {
+    return <LoadingState variant="skeleton" label="Carregando ações da IA…" className="p-4" />;
+  }
+  if (uiState.kind === 'error') {
+    return (
+      <ErrorState
+        title="Erro ao carregar ações da IA"
+        message="Não foi possível verificar se há decisões aguardando aprovação."
+        onRetry={() => void fetchActions()}
+      />
+    );
+  }
 
   if (actions.length === 0) {
     return (
       <div className="space-y-6">
-        <div className="bg-surface rounded-lg shadow-sm border border-line p-8 text-center flex flex-col items-center">
-          <div className="bg-blue-50 dark:bg-blue-950/40 p-4 rounded-full mb-4">
-            <Bot className="w-8 h-8 text-blue-500" />
-          </div>
-          <h3 className="text-lg font-medium text-title-iris mb-1">Nenhuma ação pendente</h3>
-          <p className="text-ink-2">
-            O piloto automático segue monitorando o funil em segundo plano.
-          </p>
-        </div>
+        {uiState.kind === 'stale' && (
+          <StaleDataIndicator
+            message="Falha ao atualizar — exibindo as últimas ações carregadas."
+            onRefresh={() => void fetchActions()}
+            isRefreshing={uiState.isRefreshing}
+          />
+        )}
+        <EmptyState
+          title="Nenhuma ação pendente"
+          description="O piloto automático segue monitorando o funil em segundo plano."
+          icon={<Bot className="w-5 h-5" />}
+        />
         {failedSection}
         {outcomeSection}
       </div>
@@ -385,6 +421,13 @@ export function AIPendingActions() {
 
   return (
     <div className="space-y-6">
+      {uiState.kind === 'stale' && (
+        <StaleDataIndicator
+          message="Falha ao atualizar — exibindo as últimas ações carregadas."
+          onRefresh={() => void fetchActions()}
+          isRefreshing={uiState.isRefreshing}
+        />
+      )}
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
