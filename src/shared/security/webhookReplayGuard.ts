@@ -124,3 +124,24 @@ export async function claimWebhookDelivery(
     return 'unavailable';
   }
 }
+
+/**
+ * Libera um claim feito por `claimWebhookDelivery` quando o processamento NÃO foi aceito
+ * (ex.: enqueue falhou e o handler respondeu 5xx). Sem isto, o retry legítimo do provedor com
+ * o mesmo corpo seria descartado como replay e o evento se perderia. Só deve ser chamado pelo
+ * handler que fez o claim, antes de qualquer efeito colateral de negócio.
+ */
+export async function releaseWebhookDelivery(
+  namespace: string,
+  fingerprint: string,
+): Promise<void> {
+  if (!redisConfigured) return;
+  try {
+    await cacheConnection.del(`${KEY_PREFIX}${namespace}:${fingerprint}`);
+  } catch (err: any) {
+    logger.warn(
+      { err, namespace },
+      'Redis indisponível para liberar claim de webhook; TTL fará a limpeza.',
+    );
+  }
+}
