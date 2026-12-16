@@ -147,6 +147,14 @@ export interface ExecutiveOverview {
   /** `null` sem base histórica suficiente (mês anterior sem nenhum negócio avaliável). */
   previousPeriod: PreviousPeriodComparison | null;
   forecastConfidence: ForecastConfidence;
+  /** Moeda de reporte do overview (moeda da meta, ou BRL sem meta). Valores monetários só somam negócios nesta moeda. */
+  reportingCurrency?: string;
+  /** Negócios no escopo excluídos das somas por estarem em outra moeda (verdade de estado, nunca somados crus). */
+  excludedByCurrencyCount?: number;
+  /** Negócios abertos na moeda de reporte fora do período (expectedCloseAt fora do mês ou ausente), excluídos de Commit/BestCase/Forecast do mês. */
+  openOutsidePeriodCount?: number;
+  /** Valor bruto aberto na moeda de reporte com expectedCloseAt dentro do período (base do cenário otimista do mês). */
+  openInPeriodAmount?: number;
   /** `true` quando a organização não tem nenhum negócio no funil "Negócio" — a UI mostra o estado vazio em vez de zeros. */
   isEmpty: boolean;
   dataAsOf: string;
@@ -186,6 +194,8 @@ export interface PipelineCreation {
    * mês). Ver `carryover` no dicionário de métricas.
    */
   carryover: PipelineCarryover;
+  reportingCurrency?: string;
+  excludedByCurrencyCount?: number;
 }
 
 export interface PipelineCarryover {
@@ -291,6 +301,10 @@ export interface PerformanceMetrics {
   funnelHistoricalTrackingSince: string | null;
   firstContactSla: FirstContactSlaStats;
   revenueConcentration: RevenueConcentrationStats;
+  /** Moeda das somas/tickets (meta do período ou BRL) — mesmo contrato do overview. */
+  reportingCurrency?: string;
+  /** Negócios fora das somas monetárias por moeda distinta (contagens os incluem). */
+  excludedByCurrencyCount?: number;
 }
 
 // ─── SLA de primeiro contato ─────────────────────────────────────────────────
@@ -351,6 +365,8 @@ export interface AgingReport {
   byStage: StageAging[];
   criticalThresholdDays: number;
   trackingSince: string | null;
+  reportingCurrency?: string;
+  excludedByCurrencyCount?: number;
 }
 
 // ─── Perdas (Fase 7) ─────────────────────────────────────────────────────────
@@ -372,6 +388,8 @@ export interface LossAnalysis {
     reason: string;
     observation: string | null;
   }>;
+  reportingCurrency?: string;
+  excludedByCurrencyCount?: number;
 }
 
 // ─── Leading Indicators (Fase 5/6) ──────────────────────────────────────────
@@ -864,6 +882,8 @@ export interface FunnelBottleneckReport {
   warningMultiplier: number;
   minSampleSizeForBaseline: number;
   trackingSince: string | null;
+  reportingCurrency?: string;
+  excludedByCurrencyCount?: number;
 }
 
 // ─── Benchmark de vendedor (performance individual vs. time e vs. top performer) ───────────
@@ -914,6 +934,10 @@ export interface SellerBenchmarkReport {
   sellers: SellerBenchmarkRow[];
   teamAverages: SellerBenchmarkTeamAverages;
   topPerformerOwner: string | null;
+  /** Moeda das somas/ticket (meta do período ou BRL) — mesmo contrato do overview executivo. */
+  reportingCurrency?: string;
+  /** Negócios fora das somas monetárias por moeda distinta (contagens/win rate os incluem). */
+  excludedByCurrencyCount?: number;
 }
 
 // ─── Atribuição de receita por canal/origem — TOQUE ÚNICO (item 25, versão reduzida) ────────
@@ -945,6 +969,8 @@ export interface ChannelAttributionReport {
   totalWonCount: number;
   byChannel: ChannelAttributionBreakdown[];
   bySource: ChannelAttributionBreakdown[];
+  reportingCurrency?: string;
+  excludedByCurrencyCount?: number;
 }
 
 // ─── Simulação de cenário (contratação de SDR/vendedor) ──────────────────────
@@ -1023,6 +1049,8 @@ export interface DealRow {
   id: string;
   title: string | null;
   amount: number;
+  /** `Lead.currency` (ISO 4217). Opcional por compatibilidade com fixtures legadas; ausente/null = BRL. Nunca somar moedas distintas sem conversão — ver executiveOverviewReport. */
+  currency?: string | null;
   owner: string | null;
   source: string | null;
   /** `Lead.channel` — canal de toque único (ex.: WhatsApp, Site, Indicação). Distinto de `source` (origem/campanha mais específica). Usado pela Atribuição de Receita (item 25, toque único — ver `channelAttributionReport.ts`). */

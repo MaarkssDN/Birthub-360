@@ -38,6 +38,39 @@ describe('forecastCalibration.computeForecastCalibration — honestidade sobre a
     expect(result.rawForecastAmount).toBe(200_000);
   });
 
+  it('amostras inválidas/duplicadas não envenenam nem pesam em dobro; sampleSize real no indisponível', () => {
+    const dup = computeForecastCalibration(
+      [
+        sample({ period: '2026-05', realizedClosedAmount: 120_000 }),
+        sample({ period: '2026-05', realizedClosedAmount: 120_000 }),
+        sample({ period: '2026-06', realizedClosedAmount: Number.NaN }),
+        sample({ period: '2026-07', realizedClosedAmount: -50_000 }),
+      ],
+      200_000,
+      300_000,
+      'BRL',
+    );
+    expect(dup.available).toBe(false);
+    expect(dup.sampleSize).toBe(1);
+    const ok = computeForecastCalibration(
+      [
+        sample({ period: '2026-05', realizedClosedAmount: 110_000 }),
+        sample({ period: '2026-06', realizedClosedAmount: 110_000 }),
+        sample({ period: '2026-07', realizedClosedAmount: 110_000 }),
+        sample({ period: '2026-08', predictedForecastAmount: Number.POSITIVE_INFINITY }),
+      ],
+      Number.NaN,
+      -1,
+      'BRL',
+    );
+    expect(ok.available).toBe(true);
+    expect(ok.sampleSize).toBe(3);
+    expect(ok.rawForecastAmount).toBe(0);
+    expect(ok.calibratedForecastAmount).toBe(0);
+    expect(ok.goalAmount).toBeNull();
+    expect(ok.calibratedGapToGoal).toBeNull();
+  });
+
   it('motor subestimando sistematicamente (realizado > previsto): fator > 1, biasDirection="subestimando"', () => {
     const samples = [
       sample({
