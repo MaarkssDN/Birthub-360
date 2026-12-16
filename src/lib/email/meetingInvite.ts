@@ -67,7 +67,20 @@ export interface MeetingInviteInput {
   meetUrl: string | null;
 }
 
-function buildIcs(input: MeetingInviteInput): string {
+const EMAIL_RE = /^[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+$/;
+
+/** Só http(s) vira link clicável/LOCATION — `javascript:`/`data:` nunca entram no e-mail. */
+function safeMeetUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildIcs(input: MeetingInviteInput, meetUrl: string | null): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -81,11 +94,14 @@ function buildIcs(input: MeetingInviteInput): string {
     `DTSTART:${icsStamp(input.start)}`,
     `DTEND:${icsStamp(input.end)}`,
     `SUMMARY:${icsEscape(input.title)}`,
-    `DESCRIPTION:${icsEscape(`${input.notes}\n${input.meetUrl || ''}`.trim())}`,
-    `LOCATION:${icsEscape(input.meetUrl || 'Google Meet')}`,
-    `ORGANIZER:mailto:${input.organizerEmail}`,
+    `DESCRIPTION:${icsEscape(`${input.notes}\n${meetUrl || ''}`.trim())}`,
+    `LOCATION:${icsEscape(meetUrl || 'Google Meet')}`,
+    ...(EMAIL_RE.test(input.organizerEmail?.trim() ?? '')
+      ? [`ORGANIZER:mailto:${input.organizerEmail.trim()}`]
+      : []),
     ...input.attendeeEmails
-      .filter((email) => email?.trim())
+      .map((email) => email?.trim() ?? '')
+      .filter((email) => EMAIL_RE.test(email))
       .map((email) => `ATTENDEE;RSVP=TRUE;ROLE=REQ-PARTICIPANT:mailto:${email}`),
     'STATUS:CONFIRMED',
     'END:VEVENT',
@@ -110,12 +126,15 @@ export function buildMeetingInviteEmail(input: MeetingInviteInput): MeetingInvit
     timeZone: input.timeZone,
   }).format(input.start);
 
-  const meetLine = input.meetUrl
-    ? `Google Meet: ${input.meetUrl}`
+  const meetUrl = safeMeetUrl(input.meetUrl);
+  const meetLine = meetUrl
+    ? `Google Meet: ${meetUrl}`
     : 'Link do Google Meet será enviado em breve.';
+  // Assunto é cabeçalho: título com CRLF derrubaria o envio (mailer rejeita).
+  const subjectTitle = input.title.replace(/[\r\n]+/g, ' ').trim();
 
   return {
-    subject: `Convite: ${input.title}`,
+    subject: `Convite: ${subjectTitle}`,
     text: [
       `Convite de reunião: ${input.title}`,
       `${formattedTime} (${input.timeZone})`,
@@ -125,14 +144,14 @@ export function buildMeetingInviteEmail(input: MeetingInviteInput): MeetingInvit
       .filter(Boolean)
       .join('\n'),
     html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f4f1ea;font-family:system-ui,sans-serif;color:#333333"><div style="max-width:560px;margin:0 auto;padding:32px 24px"><div style="background:#ffffff;border-radius:8px;padding:28px"><p style="margin:0 0 16px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:${BRAND.colors.brand}">Convite de reunião</p><h1 style="margin:0 0 16px;font-size:22px;line-height:1.3">${htmlEscape(input.title)}</h1><p style="margin:0 0 4px;font-weight:700">${htmlEscape(formattedTime)}</p><p style="margin:0 0 20px;color:#666666">${htmlEscape(input.timeZone)}</p>${input.notes ? `<p style="margin:0 0 20px;white-space:pre-line">${htmlEscape(input.notes)}</p>` : ''}${
-      input.meetUrl
-        ? `<p style="margin:0"><a href="${htmlEscape(input.meetUrl)}" style="display:inline-block;background:${BRAND.colors.brand};color:${BRAND.colors.obsidian};font-weight:700;text-decoration:none;padding:12px 20px;border-radius:6px">Acessar Google Meet</a></p>`
+      meetUrl
+        ? `<p style="margin:0"><a href="${htmlEscape(meetUrl)}" style="display:inline-block;background:${BRAND.colors.brand};color:${BRAND.colors.obsidian};font-weight:700;text-decoration:none;padding:12px 20px;border-radius:6px">Acessar Google Meet</a></p>`
         : `<p style="margin:0;color:#666666">${htmlEscape(meetLine)}</p>`
     }<hr style="margin:28px 0 16px;border:none;border-top:1px solid #eeeeee"><p style="margin:0;font-size:12px;color:#999999">Birth Hub 360º · Central de Comando Inteligente</p></div></div></body></html>`,
     icalEvent: {
       filename: 'convite.ics',
       method: 'REQUEST',
-      content: buildIcs(input),
+      content: buildIcs(input, meetUrl),
     },
   };
 }

@@ -294,7 +294,7 @@ export function htmlToPlainText(html: string): string {
           entity[1]?.toLowerCase() === 'x'
             ? parseInt(entity.slice(2), 16)
             : parseInt(entity.slice(1), 10);
-        return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+        return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
       }
       return HTML_ENTITIES[entity.toLowerCase()] ?? m;
     })
@@ -376,7 +376,11 @@ function parseSenderAuth(headers: Map<string, string[]>): SenderAuthResults {
 
 function cleanMessageId(value: string | null): string | null {
   if (!value) return null;
-  const cleaned = decodeHeaderValue(value).trim().replace(/^<|>$/g, '').trim();
+  const decoded = decodeHeaderValue(value).trim();
+  // Threading: extrai o primeiro <id> mesmo com comentários ou múltiplos IDs
+  // (In-Reply-To/References reais nem sempre vêm como um único <id> limpo).
+  const bracketed = decoded.match(/<([^<>\s]+)>/);
+  const cleaned = (bracketed ? bracketed[1] : decoded.replace(/^<|>$/g, '')).trim();
   return cleaned.length > 0 ? cleaned : null;
 }
 
