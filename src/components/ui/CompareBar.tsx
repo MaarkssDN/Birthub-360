@@ -43,27 +43,27 @@ function CompareBarRow({
   const showInside = widthPct >= LABEL_OUTSIDE_THRESHOLD;
   return (
     <div className="flex items-center gap-2">
-      <div
-        role="img"
-        aria-label={`${seriesLabel}: ${formatted}`}
-        className="h-5 flex-1 overflow-hidden rounded-full bg-surface-2"
-      >
+      <span className="sr-only">{`${seriesLabel}: ${formatted}`}</span>
+      <div aria-hidden="true" className="h-5 flex-1 overflow-hidden rounded-full bg-surface-2">
         <div
           className={cn(
-            'flex h-full items-center justify-end rounded-full px-2 transition-colors duration-700',
+            'flex h-full items-center justify-end rounded-full px-2 motion-safe:transition-[width] motion-safe:duration-700',
             fillClassName,
           )}
           style={{ width: `${widthPct}%` }}
         >
           {showInside && (
-            <span className={cn('font-mono text-[10px] font-bold tabular-nums', labelClassName)}>
+            <span className={cn('font-mono text-xs font-bold tabular-nums', labelClassName)}>
               {formatted}
             </span>
           )}
         </div>
       </div>
       {!showInside && (
-        <span className="whitespace-nowrap font-mono text-[10px] font-bold tabular-nums text-ink">
+        <span
+          aria-hidden="true"
+          className="whitespace-nowrap font-mono text-xs font-bold tabular-nums text-ink"
+        >
           {formatted}
         </span>
       )}
@@ -118,7 +118,7 @@ export function DeltaPill({ value, suffix = '%', note }: DeltaPillProps) {
   return (
     <span
       className={cn(
-        'inline-block whitespace-nowrap rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums',
+        'inline-block whitespace-nowrap rounded-full px-2 py-0.5 font-mono text-xs font-bold tabular-nums',
         positive
           ? 'bg-ok/15 text-ok-active dark:text-ok'
           : negative

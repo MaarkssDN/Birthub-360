@@ -23,29 +23,28 @@ export function FunnelBars({
 }) {
   const max = Math.max(...items.map((i) => i.value), 1);
   return (
-    <div className="space-y-2.5">
+    <ul className="space-y-2.5">
       {items.map((item) => {
         const widthPct = Math.max((item.value / max) * 100, item.value > 0 ? 3 : 0);
         return (
-          <button
-            type="button"
+          <li
             key={item.id}
             onMouseEnter={() => {
               if (soundHover) SoundFX.play('hover');
             }}
-            className="group grid grid-cols-[140px_1fr_44px] items-center gap-3 text-xs p-1 rounded-lg transition-colors hover:bg-surface-elevated/50"
+            className="group grid grid-cols-[140px_1fr_44px] items-center gap-3 text-xs p-1 rounded-lg motion-safe:transition-colors hover:bg-surface-elevated/50"
           >
-            <span className="truncate font-bold text-ink group-hover:text-brand transition-colors">
+            <span className="truncate font-bold text-ink group-hover:text-brand motion-safe:transition-colors">
               {item.label}
             </span>
+            {/* Barra é reforço visual: rótulo e valor já estão em texto ao lado. */}
             <div
-              role="img"
-              aria-label={`${item.label}: ${item.value}`}
+              aria-hidden="true"
               className="h-3.5 overflow-hidden rounded-full bg-surface-2 border border-line/50 p-0.5 shadow-inner"
             >
               <div
                 className={cn(
-                  'h-full rounded-full transition-all duration-700 relative overflow-hidden',
+                  'h-full rounded-full motion-safe:transition-all motion-safe:duration-700 relative overflow-hidden',
                   TONE_BAR[item.tone ?? 'brand'],
                 )}
                 style={{ width: `${widthPct}%` }}
@@ -57,9 +56,9 @@ export function FunnelBars({
             <span className="text-right font-mono font-black tabular-nums text-ink">
               {item.value}
             </span>
-          </button>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
