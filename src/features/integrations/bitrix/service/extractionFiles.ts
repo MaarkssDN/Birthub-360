@@ -75,6 +75,26 @@ export async function readExtractionFile(
 }
 
 /** Remove todos os arquivos gerados de uma execução — usado pelo cancelamento/expurgo futuro (ver seção LGPD do handoff do schema: excluir o histórico precisa remover o arquivo, não só a linha). */
+/** Remove só os arquivos finais gerados, preservando `spool/` — retry manual retoma do cursor. */
+export async function deleteExtractionGeneratedFiles(
+  organizationId: string,
+  runId: string,
+): Promise<void> {
+  const dir = runDir(organizationId, runId);
+  let entries: string[];
+  try {
+    entries = await fs.readdir(dir);
+  } catch (err: any) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw err;
+  }
+  await Promise.all(
+    entries
+      .filter((entry) => entry !== 'spool')
+      .map((entry) => fs.rm(path.join(dir, entry), { recursive: true, force: true })),
+  );
+}
+
 export async function deleteExtractionRunFiles(
   organizationId: string,
   runId: string,
