@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import React, { useEffect, useId, useRef } from 'react';
+import type React from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { usePrefersReducedMotion } from './useReducedMotion.js';
 
 const FOCUSABLE_SELECTOR =

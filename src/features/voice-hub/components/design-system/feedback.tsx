@@ -1,6 +1,7 @@
 import { AlertCircle, CheckCircle, Info } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import React, { useId, useState } from 'react';
+import type React from 'react';
+import { useId, useState } from 'react';
 import { usePrefersReducedMotion } from './useReducedMotion.js';
 
 // ============================================================================
