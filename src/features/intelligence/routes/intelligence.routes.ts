@@ -30,6 +30,7 @@ import { getGroqTelemetrySnapshot, logAiUsage } from '../../../lib/ai/gateway.js
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { leadsQueue } from '../../../lib/queue/index.js';
+import { clampQueryLimit } from '../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { requirePlatformOperator } from '../../../shared/middlewares/requirePlatformOperator.js';
@@ -471,8 +472,8 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-      const requestedLimit = Number.parseInt(String(req.query.limit || '5'), 10);
-      const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(20, requestedLimit)) : 5;
+      // Inteiro estrito (sem parse parcial), default/teto históricos 5/20.
+      const limit = clampQueryLimit(req.query.limit, { defaultLimit: 5, maxLimit: 20 });
 
       if (!query) {
         res.status(400).json({ error: 'Search query (q) is required' });

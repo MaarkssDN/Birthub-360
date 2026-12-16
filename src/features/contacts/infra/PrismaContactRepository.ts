@@ -148,7 +148,12 @@ export class PrismaContactRepository implements ContactRepository {
     id: string,
     data: Partial<Contact> & { birthDate?: string | Date },
   ): Promise<Contact> {
-    const updateData: Prisma.ContactUpdateInput = { ...data } as Prisma.ContactUpdateInput;
+    const {
+      id: _ignoredId,
+      organizationId: _ignoredOrg,
+      ...safeData
+    } = data as Record<string, unknown>;
+    const updateData: Prisma.ContactUpdateInput = { ...safeData } as Prisma.ContactUpdateInput;
     if (data.birthDate) updateData.birthDate = new Date(data.birthDate);
 
     const existing = await prisma.contact.findFirst({ where: { id, organizationId } });
@@ -160,7 +165,7 @@ export class PrismaContactRepository implements ContactRepository {
     }
 
     return prisma.contact.update({
-      where: { id },
+      where: { id, organizationId },
       data: updateData as Prisma.ContactUpdateInput,
     });
   }
@@ -168,6 +173,6 @@ export class PrismaContactRepository implements ContactRepository {
   async delete(organizationId: string, id: string): Promise<Contact> {
     const existing = await prisma.contact.findFirst({ where: { id, organizationId } });
     if (!existing) throw new AppError('Contact not found', 404);
-    return prisma.contact.delete({ where: { id } });
+    return prisma.contact.delete({ where: { id, organizationId } });
   }
 }
