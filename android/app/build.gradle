@@ -3,12 +3,18 @@ apply plugin: 'com.android.application'
 android {
     namespace = "br.com.birthhub360.prospector"
     compileSdk = rootProject.ext.compileSdkVersion
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
     defaultConfig {
         applicationId "br.com.birthhub360.prospector"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Versão injetável pelo pipeline (ANDROID_VERSION_CODE/ANDROID_VERSION_NAME);
+        // defaults preservam o comportamento atual para build local/debug.
+        versionCode Integer.parseInt(System.getenv("ANDROID_VERSION_CODE") ?: "1")
+        versionName System.getenv("ANDROID_VERSION_NAME") ?: "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -32,14 +38,58 @@ android {
     // `android-build.yml` hoje só roda `assembleDebug` (build de debug já é assinado
     // automaticamente pelo AGP com o keystore de debug padrão, não precisa desse bloco).
     def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    def releaseKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    def releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+    def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    // Fail-closed: configuração de assinatura parcial é erro de pipeline, nunca
+    // um release silenciosamente mal assinado/não assinado. Sem nenhuma variável,
+    // mantém o comportamento documentado acima (release compila não assinado
+    // apenas para validação; artefato publicável exige as 4 variáveis).
+    if (releaseKeystorePath) {
+        def missingSigningEnv = []
+        if (!releaseKeystorePassword) missingSigningEnv << "ANDROID_KEYSTORE_PASSWORD"
+        if (!releaseKeyAlias) missingSigningEnv << "ANDROID_KEY_ALIAS"
+        if (!releaseKeyPassword) missingSigningEnv << "ANDROID_KEY_PASSWORD"
+        if (!missingSigningEnv.isEmpty()) {
+            throw new GradleException("Assinatura Android incompleta: defina também ${missingSigningEnv.join(', ')} (valores só via ambiente/secret, nunca no repo).")
+        }
+        if (!file(releaseKeystorePath).isFile()) {
+            throw new GradleException("ANDROID_KEYSTORE_PATH aponta para arquivo inexistente fora do repo; corrija o secret/caminho do pipeline.")
+        }
+    } else if (releaseKeystorePassword || releaseKeyAlias || releaseKeyPassword) {
+        throw new GradleException("Assinatura Android incompleta: ANDROID_KEYSTORE_PATH é obrigatória quando qualquer outra variável ANDROID_KEY* está definida.")
+    }
+    // Release publicável exige signing: assemble/bundle/packageRelease sem
+    // ANDROID_KEY* falha, salvo opt-in explícito de validação local/CI
+    // (ANDROID_ALLOW_UNSIGNED_RELEASE=true), que nunca gera artefato publicável.
+    def allowUnsignedRelease = System.getenv("ANDROID_ALLOW_UNSIGNED_RELEASE") == "true"
+    gradle.taskGraph.whenReady { graph ->
+        def releaseTasks = graph.allTasks.findAll { task ->
+            task.project == project && task.name in ["assembleRelease", "bundleRelease", "packageRelease", "installRelease"]
+        }
+        if (!releaseTasks.isEmpty() && !releaseKeystorePath && !allowUnsignedRelease) {
+            throw new GradleException("Release Android sem assinatura bloqueado: defina ANDROID_KEY* via secret/ambiente ou ANDROID_ALLOW_UNSIGNED_RELEASE=true apenas para validação não publicável.")
+        }
+        if (!releaseTasks.isEmpty() && !releaseKeystorePath && allowUnsignedRelease) {
+            logger.lifecycle("ANDROID_ALLOW_UNSIGNED_RELEASE=true: artefato release NÃO assinado, apenas validação, proibido publicar.")
+        }
+    }
+    def requestedVersionCode = System.getenv("ANDROID_VERSION_CODE")
+    if (requestedVersionCode && (!requestedVersionCode.isInteger() || requestedVersionCode.toInteger() <= 0)) {
+        throw new GradleException("ANDROID_VERSION_CODE deve ser inteiro positivo; recebido valor inválido do pipeline.")
+    }
+    def requestedVersionName = System.getenv("ANDROID_VERSION_NAME")
+    if (requestedVersionName && !(requestedVersionName ==~ /[0-9]+(\.[0-9]+){0,3}([-.+][0-9A-Za-z.-]+)?/)) {
+        throw new GradleException("ANDROID_VERSION_NAME fora do padrão semver-like esperado (ex.: 1.2.3).")
+    }
 
     signingConfigs {
         release {
             if (releaseKeystorePath) {
                 storeFile file(releaseKeystorePath)
-                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
             }
         }
     }
@@ -50,6 +100,27 @@ android {
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig releaseKeystorePath ? signingConfigs.release : null
+        }
+    }
+
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        htmlReport = true
+        textReport = true
+    }
+
+    packaging {
+        resources {
+            excludes += [
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/DEPENDENCIES",
+                "/META-INF/LICENSE*",
+                "/META-INF/NOTICE*",
+                "/META-INF/*.SF",
+                "/META-INF/*.DSA",
+                "/META-INF/*.RSA"
+            ]
         }
     }
 }
@@ -74,11 +145,12 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+// Sem try/catch genérico: google-services.json ausente = plugin não aplicado
+// (push inoperante, estado explícito no log); presente mas inválido deve
+// falhar o build, não ser mascarado como "não encontrado".
+def servicesJSON = file('google-services.json')
+if (servicesJSON.isFile()) {
+    apply plugin: 'com.google.gms.google-services'
+} else {
+    logger.lifecycle("google-services.json ausente: plugin google-services NÃO aplicado; push/FCM inoperante neste artefato.")
 }

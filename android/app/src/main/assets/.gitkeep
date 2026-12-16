@@ -1,0 +1,3 @@
+# Mantem o diretorio de assets no clone: sem ele, `cap sync android`
+# falha com ENOENT ao criar capacitor.config.json em clone fresco.
+# Conteudo gerado (public/, capacitor.*.json) segue no .gitignore.

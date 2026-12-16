@@ -1,20 +1,44 @@
 default_platform(:android)
 
+# Signing/publicação nunca a partir de segredo versionado: as lanes de
+# release exigem as mesmas variáveis ANDROID_KEY* de android/app/build.gradle
+# (injetadas por secret do CI/máquina de quem assina). Sem elas, falha
+# explícita — nunca build "release" silenciosamente não assinado/publicado.
+def require_release_signing!
+  required = %w[ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD]
+  missing = required.select { |name| ENV[name].to_s.empty? }
+  unless missing.empty?
+    UI.user_error!("Assinatura Android incompleta: defina #{missing.join(', ')} via secret/ambiente (nunca no repo).")
+  end
+  unless File.file?(ENV["ANDROID_KEYSTORE_PATH"])
+    UI.user_error!("ANDROID_KEYSTORE_PATH aponta para arquivo inexistente fora do repo.")
+  end
+end
+
 platform :android do
-  desc "Runs all the tests"
+  desc "Runs unit tests and lint"
   lane :test do
-    gradle(task: "test")
+    gradle(task: "testDebugUnitTest lintDebug")
   end
 
-  desc "Submit a new Beta Build to Crashlytics Beta"
+  desc "Build a signed release APK (no upload; Crashlytics lane removida: plugin não configurado)"
   lane :beta do
+    require_release_signing!
     gradle(task: "clean assembleRelease")
-    crashlytics
   end
 
-  desc "Deploy a new version to the Google Play"
+  desc "Deploy a signed AAB to Google Play (requires Play service-account key via env)"
   lane :deploy do
+    require_release_signing!
+    if ENV["GOOGLE_PLAY_JSON_KEY_PATH"].to_s.empty? || !File.file?(ENV["GOOGLE_PLAY_JSON_KEY_PATH"])
+      UI.user_error!("GOOGLE_PLAY_JSON_KEY_PATH deve apontar para a chave de service account fora do repo.")
+    end
     gradle(task: "clean bundleRelease")
-    upload_to_play_store
+    upload_to_play_store(
+      package_name: "br.com.birthhub360.prospector",
+      json_key: ENV["GOOGLE_PLAY_JSON_KEY_PATH"],
+      track: ENV.fetch("GOOGLE_PLAY_TRACK", "internal"),
+      aab: "app/build/outputs/bundle/release/app-release.aab"
+    )
   end
 end

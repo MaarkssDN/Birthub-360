@@ -5,19 +5,25 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 /**
- * Example local unit test, which will execute on the development machine (host).
- *
- * Movido de com.getcapacitor.myapp (boilerplate padrão do `npx cap add android`, nunca adaptado
- * para o pacote real do app — ver ExampleInstrumentedTest.java para o mesmo achado com impacto
- * funcional, não só cosmético) para br.com.birthhub360.prospector, mantendo o pacote consistente com
- * o restante de android/app/src/main/java.
- *
- * @see <a href="http://d.android.com/tools/testing">Testing documentation</a>
+ * Teste unitário local (host) do contrato de deep link nativo.
+ * Substitui o boilerplate 2+2 do template Capacitor: valida o espelho
+ * VALID_TABS de MainActivity (paridade fina com src/lib/navigationBus.ts
+ * segue nos testes TS de paridade).
  */
 public class ExampleUnitTest {
 
     @Test
-    public void addition_isCorrect() throws Exception {
-        assertEquals(4, 2 + 2);
+    public void validTabs_containsCoreDestinations() {
+        assertTrue(MainActivity.VALID_TABS.contains("dashboard"));
+        assertTrue(MainActivity.VALID_TABS.contains("crm"));
+        assertTrue(MainActivity.VALID_TABS.contains("prospect"));
+    }
+
+    @Test
+    public void validTabs_excludesHiddenTabs() {
+        // NAV_HIDDEN_TABS do contrato TS nao sao destinos de deep link.
+        assertFalse(MainActivity.VALID_TABS.contains("voice-hub"));
+        assertFalse(MainActivity.VALID_TABS.contains("outbound"));
+        assertFalse(MainActivity.VALID_TABS.contains("dialer"));
     }
 }
