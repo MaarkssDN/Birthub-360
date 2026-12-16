@@ -17,7 +17,7 @@ import { AppError } from '../../shared/middlewares/errorHandler.js';
  * prefira `safeFetch`/`assertSafeExternalUrl` de `urlGuard.ts` — eles fecham a janela de DNS
  * rebinding entre validação e conexão que uma validação isolada não fecha.
  *
- * NÃO usar para URLs de provedor fixas/hardcoded no código (Apollo, Stripe, n8n via env do
+ * NÃO usar para URLs de provedor fixas/hardcoded no código (Apollo, Stripe, webhook via env do
  * operador etc.) — o destino já é conhecido e confiável; hosts privados legítimos de
  * auto-hospedagem também não devem passar por aqui.
  */
