@@ -14,6 +14,12 @@
 export interface StripeChargeResult {
   paymentId: string;
   amountCents: number;
+  /** `amount_received` da Stripe; quando presente, é o valor que a conciliação confere. */
+  amountReceivedCents?: number;
+  /** Metadata da cobrança; quando traz organizationId/stripeConnectionId, a conciliação
+   * exige que batam com o tenant/conexão — cobrança de outro tenant nunca quita a fatura. */
+  metadata?: Record<string, string>;
+  livemode?: boolean | null;
   currency: string;
   status: string;
   createdAt: string;
