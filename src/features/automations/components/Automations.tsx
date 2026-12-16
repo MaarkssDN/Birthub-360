@@ -462,7 +462,12 @@ export function Automations() {
       const anterior = items;
       setItems((prev) => prev.map((a) => (a.id === item.id ? { ...a, enabled: !a.enabled } : a)));
       try {
-        await automationsApi.update(item.id, { enabled: !item.enabled });
+        await automationsApi.update(item.id, {
+          enabled: !item.enabled,
+          // Clique do gestor no toggle é a confirmação explícita de ativação (G2);
+          // o servidor ainda roda o dry-run antes de ligar.
+          confirmActivation: !item.enabled ? true : undefined,
+        });
       } catch (err: any) {
         setItems(anterior);
         toast.error((err as Error).message);

@@ -91,8 +91,58 @@ describe('AutomationUseCases', () => {
 
     expect(repository.create).toHaveBeenCalledWith(
       'org-1',
-      expect.objectContaining({ name: 'Nova regra' }),
+      expect.objectContaining({ name: 'Nova regra', enabled: false }),
     );
+    expect(recordPriorStateMock).toHaveBeenCalledWith(
+      'org-1',
+      'auto-1',
+      expect.objectContaining({ id: 'auto-1' }),
+      { userId: null, email: null },
+      'create',
+    );
+  });
+
+  it('createAutomation força enabled=false mesmo se o cliente pedir true (G2)', async () => {
+    repository.create.mockResolvedValue(buildAutomation({ enabled: false }));
+
+    await useCases.createAutomation(
+      'org-1',
+      {
+        name: 'Regra externa',
+        enabled: true,
+        trigger: 'Lead criado',
+        action: 'Ligar via SDR de Voz',
+        actionConfig: {},
+      },
+      { userId: 'user-9', email: 'gestor@birthhub360.com.br' },
+    );
+
+    expect(repository.create).toHaveBeenCalledWith(
+      'org-1',
+      expect.objectContaining({ enabled: false }),
+    );
+    expect(recordPriorStateMock).toHaveBeenCalledWith(
+      'org-1',
+      'auto-1',
+      expect.anything(),
+      { userId: 'user-9', email: 'gestor@birthhub360.com.br' },
+      'create',
+    );
+  });
+
+  it('createAutomation remove a regra e lança se a versão inicial falhar (G2/G3)', async () => {
+    repository.create.mockResolvedValue(buildAutomation({ enabled: false }));
+    recordPriorStateMock.mockRejectedValue(new Error('audit down'));
+
+    await expect(
+      useCases.createAutomation('org-1', {
+        name: 'Nova regra',
+        trigger: 'Lead criado',
+        action: 'Notificar equipe',
+        actionConfig: {},
+      }),
+    ).rejects.toThrow('audit down');
+    expect(repository.delete).toHaveBeenCalledWith('org-1', 'auto-1');
   });
 
   it('createAutomation aceita o gatilho "Lead estagnado" com condição de operador numérico (regressão do Piloto 018)', async () => {
@@ -179,6 +229,55 @@ describe('AutomationUseCases', () => {
     });
   });
 
+  it('ativar sem confirmActivation lança e não grava nada (gate G2)', async () => {
+    repository.findById.mockResolvedValue(buildAutomation({ enabled: false }));
+
+    await expect(useCases.updateAutomation('org-1', 'auto-1', { enabled: true })).rejects.toThrow(
+      'confirmação explícita',
+    );
+    expect(dryRunAutomationMock).not.toHaveBeenCalled();
+    expect(recordPriorStateMock).not.toHaveBeenCalled();
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('ativar com confirmação roda dry-run antes e não vaza confirmActivation ao repo', async () => {
+    const existing = buildAutomation({ enabled: false });
+    repository.findById.mockResolvedValue(existing);
+    dryRunAutomationMock.mockResolvedValue({ matched: 0 });
+    repository.update.mockResolvedValue({ ...existing, enabled: true });
+
+    await useCases.updateAutomation('org-1', 'auto-1', {
+      enabled: true,
+      confirmActivation: true,
+    });
+
+    expect(dryRunAutomationMock).toHaveBeenCalledWith(
+      'org-1',
+      expect.objectContaining({ id: 'auto-1', enabled: true }),
+    );
+    expect(repository.update).toHaveBeenCalledWith('org-1', 'auto-1', { enabled: true });
+  });
+
+  it('dry-run falhando aborta a ativação sem gravar (gate G2)', async () => {
+    repository.findById.mockResolvedValue(buildAutomation({ enabled: false }));
+    dryRunAutomationMock.mockRejectedValue(new Error('dry-run boom'));
+
+    await expect(
+      useCases.updateAutomation('org-1', 'auto-1', { enabled: true, confirmActivation: true }),
+    ).rejects.toThrow('dry-run boom');
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('updateAutomation aborta sem atualizar se o registro de versão falhar (G3)', async () => {
+    repository.findById.mockResolvedValue(buildAutomation());
+    recordPriorStateMock.mockRejectedValue(new Error('audit down'));
+
+    await expect(useCases.updateAutomation('org-1', 'auto-1', { enabled: false })).rejects.toThrow(
+      'audit down',
+    );
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
   describe('removeAutomation', () => {
     it('devolve false quando o id não pertence à organização', async () => {
       repository.findById.mockResolvedValue(null);
@@ -205,6 +304,14 @@ describe('AutomationUseCases', () => {
         'delete',
       );
       expect(repository.delete).toHaveBeenCalledWith('org-1', 'auto-1');
+    });
+
+    it('aborta sem remover se o registro de versão falhar (G3)', async () => {
+      repository.findById.mockResolvedValue(buildAutomation());
+      recordPriorStateMock.mockRejectedValue(new Error('audit down'));
+
+      await expect(useCases.removeAutomation('org-1', 'auto-1')).rejects.toThrow('audit down');
+      expect(repository.delete).not.toHaveBeenCalled();
     });
   });
 
