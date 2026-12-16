@@ -14,14 +14,24 @@ export interface CreateNotificationInput {
   /** `null`/ausente entrega para toda a organização. */
   userId?: string | null;
   automationId?: string | null;
+  /**
+   * Chave de idempotência do produtor (ex.: id do job/evento que originou o aviso).
+   * Retries com a mesma chave, na mesma organização, devolvem a notificação já criada
+   * em vez de duplicar o aviso no sino. Escopo: processo + janela curta — a garantia
+   * cross-instância exige coluna única (handoff schema), registrada no MOD-07.
+   */
+  idempotencyKey?: string | null;
 }
 
 /** Teto de itens devolvidos numa listagem — o sino não pagina. */
 const LIST_LIMIT = 50;
 const BROADCAST_READS_SETTING_KEY = 'notifications.broadcastReads';
+const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
 
 export class NotificationService {
   private readonly broadcastReadsCache = new Map<string, Map<string, Date>>();
+  private readonly idempotentCreates = new Map<string, { id: string; expiresAt: number }>();
+  private readonly inFlightCreates = new Map<string, Promise<{ id: string } | null>>();
 
   private cacheKey(organizationId: string, userId: string): string {
     return `${organizationId}:${userId}`;
@@ -124,6 +134,39 @@ export class NotificationService {
    * pode receber um erro por causa disso.
    */
   async create(input: CreateNotificationInput): Promise<{ id: string } | null> {
+    const key = input.idempotencyKey?.trim()
+      ? `${input.organizationId}:${input.idempotencyKey.trim()}`
+      : null;
+    if (key) {
+      const now = Date.now();
+      for (const [k, v] of this.idempotentCreates) {
+        if (v.expiresAt <= now) this.idempotentCreates.delete(k);
+      }
+      const existing = this.idempotentCreates.get(key);
+      if (existing) return { id: existing.id };
+      const inFlight = this.inFlightCreates.get(key);
+      if (inFlight) return inFlight;
+    }
+    const promise = this.createOnce(input);
+    if (key) {
+      this.inFlightCreates.set(key, promise);
+      try {
+        const created = await promise;
+        if (created) {
+          this.idempotentCreates.set(key, {
+            id: created.id,
+            expiresAt: Date.now() + IDEMPOTENCY_TTL_MS,
+          });
+        }
+        return created;
+      } finally {
+        this.inFlightCreates.delete(key);
+      }
+    }
+    return promise;
+  }
+
+  private async createOnce(input: CreateNotificationInput): Promise<{ id: string } | null> {
     try {
       return await prisma.notification.create({
         data: {
@@ -150,32 +193,39 @@ export class NotificationService {
    * individualmente por usuário (DEBT-NOT-001).
    */
   async list(organizationId: string, userId: string, onlyUnread = false) {
-    const [rows, broadcastReads] = await Promise.all([
-      prisma.notification.findMany({
-        where: {
-          organizationId,
-          OR: [{ userId }, { userId: null }],
-          ...(onlyUnread ? { readAt: null } : {}),
-        },
-        orderBy: { createdAt: 'desc' },
-        take: LIST_LIMIT,
-        select: {
-          id: true,
-          title: true,
-          body: true,
-          kind: true,
-          entity: true,
-          entityId: true,
-          // `userId: null` = broadcast pra organização inteira — a UI precisa saber disso pra só
-          // oferecer excluir a quem tem permissão (achado do Piloto 021, ver `remove` abaixo).
-          userId: true,
-          readAt: true,
-          createdAt: true,
-          automation: { select: { id: true, name: true } },
-        },
-      }),
-      this.loadBroadcastReads(organizationId, userId),
-    ]);
+    const broadcastReads = await this.loadBroadcastReads(organizationId, userId);
+    const readBroadcastIds = [...broadcastReads.keys()];
+    const rows = await prisma.notification.findMany({
+      where: {
+        organizationId,
+        OR: [{ userId }, { userId: null }],
+        // Excluir broadcasts já lidos NO BANCO: filtrar depois do `take` fazia a
+        // listagem de não-lidas devolver menos itens que o unreadCount (entrega
+        // não comprovável) quando os 50 mais recentes eram broadcasts lidos.
+        ...(onlyUnread
+          ? {
+              readAt: null,
+              ...(readBroadcastIds.length ? { id: { notIn: readBroadcastIds } } : {}),
+            }
+          : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: LIST_LIMIT,
+      select: {
+        id: true,
+        title: true,
+        body: true,
+        kind: true,
+        entity: true,
+        entityId: true,
+        // `userId: null` = broadcast pra organização inteira — a UI precisa saber disso pra só
+        // oferecer excluir a quem tem permissão (achado do Piloto 021, ver `remove` abaixo).
+        userId: true,
+        readAt: true,
+        createdAt: true,
+        automation: { select: { id: true, name: true } },
+      },
+    });
 
     if (!Array.isArray(rows)) return [];
 
@@ -241,11 +291,20 @@ export class NotificationService {
     }
 
     if (!isBroadcast) {
+      // Retry idempotente: já lida pelo próprio usuário (nesta organização) é sucesso,
+      // não 404 — cliente que repete o POST após timeout não pode ver erro.
+      if (typeof notifDelegate.findFirst === 'function') {
+        const own = await notifDelegate.findFirst({
+          where: { id, organizationId, userId },
+          select: { id: true },
+        });
+        return Boolean(own);
+      }
       return false;
     }
 
-    const newlyMarked = await this.saveBroadcastReads(organizationId, userId, [id], now);
-    return newlyMarked > 0;
+    await this.saveBroadcastReads(organizationId, userId, [id], now);
+    return true; // idempotente: segunda leitura do mesmo broadcast também é sucesso
   }
 
   async markAllRead(organizationId: string, userId: string): Promise<number> {

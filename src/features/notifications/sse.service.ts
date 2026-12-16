@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { logger } from '../../lib/logger.js';
 import { connection, queuesEnabled } from '../../lib/queue/redis.js';
@@ -14,23 +15,61 @@ const clients = new Set<{ id: string; orgId: string; res: Response }>();
  */
 const MAX_SSE_BUFFERED_BYTES = 1024 * 1024; // 1 MiB
 
+const RECENT_EVENT_TTL_MS = 5 * 60 * 1000;
+const recentEventIds = new Map<string, number>();
+
+/** Suprime reentrega do mesmo evento (retry do produtor / publish+fallback). */
+function isDuplicateEvent(eventId: string): boolean {
+  const now = Date.now();
+  for (const [id, ts] of recentEventIds) {
+    if (now - ts > RECENT_EVENT_TTL_MS) recentEventIds.delete(id);
+  }
+  if (recentEventIds.has(eventId)) return true;
+  recentEventIds.set(eventId, now);
+  return false;
+}
+
 type AppNotification =
   | {
       type: 'voice-qualified';
+      eventId: string;
       organizationId: string;
       leadId: string;
       message: string;
     }
   | {
       type: 'company-enriched';
+      eventId: string;
       organizationId: string;
       companyId: string;
       message: string;
       fit?: { score: number; temperature: string };
     };
 
+function isValidPayload(value: unknown): value is AppNotification {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return (
+    (v.type === 'voice-qualified' || v.type === 'company-enriched') &&
+    typeof v.organizationId === 'string' &&
+    v.organizationId.length > 0 &&
+    typeof v.eventId === 'string' &&
+    v.eventId.length > 0 &&
+    typeof v.message === 'string'
+  );
+}
+
 function deliverLocally(payload: AppNotification) {
-  const frame = `data: ${JSON.stringify(payload)}\n\n`;
+  if (!isValidPayload(payload)) {
+    logger.warn(
+      { type: (payload as any)?.type },
+      'Payload SSE inválido descartado (sem tenant/eventId).',
+    );
+    return;
+  }
+  if (isDuplicateEvent(`${payload.organizationId}:${payload.eventId}`)) return;
+  const safeId = payload.eventId.replace(/[^A-Za-z0-9._:-]/g, '');
+  const frame = `id: ${safeId}\ndata: ${JSON.stringify(payload)}\n\n`;
   for (const client of clients) {
     if (client.orgId !== payload.organizationId) continue;
     if (client.res.writableLength > MAX_SSE_BUFFERED_BYTES) {
@@ -67,7 +106,9 @@ if (subscriber) {
     if (channel !== 'voice-notifications') return;
 
     try {
-      deliverLocally(JSON.parse(message) as AppNotification);
+      const parsed: unknown = JSON.parse(message);
+      if (!isValidPayload(parsed)) throw new Error('payload SSE sem tenant/eventId válido');
+      deliverLocally(parsed);
     } catch (err: any) {
       logger.warn(
         { message: err instanceof Error ? err.message : String(err) },
@@ -103,9 +144,15 @@ export const sseService = {
     return clients.size;
   },
 
-  notifyVoiceQualified(organizationId: string, leadId: string, message: string) {
+  notifyVoiceQualified(
+    organizationId: string,
+    leadId: string,
+    message: string,
+    options?: { eventId?: string },
+  ) {
     const payload: AppNotification = {
       type: 'voice-qualified',
+      eventId: options?.eventId?.trim() || randomUUID(),
       organizationId,
       leadId,
       message,
@@ -130,10 +177,11 @@ export const sseService = {
   notifyCompanyEnriched(
     organizationId: string,
     companyId: string,
-    details?: { fit?: { score: number; temperature: string }; message?: string },
+    details?: { fit?: { score: number; temperature: string }; message?: string; eventId?: string },
   ) {
     const payload: AppNotification = {
       type: 'company-enriched',
+      eventId: details?.eventId?.trim() || randomUUID(),
       organizationId,
       companyId,
       message:
