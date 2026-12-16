@@ -31,6 +31,7 @@ describe('src/lib/ai/budget.ts (AI-011)', { timeout: 30_000 }, () => {
       prisma: { aILog: { aggregate: aggregateMock } },
     }));
     vi.doMock('../../../../src/lib/queue/redis.js', () => ({
+      redisConfigured: true,
       cacheConnection: {
         get: vi.fn(async (key: string) => redisStore.get(key) ?? null),
         set: vi.fn(async (key: string, value: string) => {
@@ -67,6 +68,16 @@ describe('src/lib/ai/budget.ts (AI-011)', { timeout: 30_000 }, () => {
     const err = await assertAiBudgetNotExceeded().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AiBudgetExceededError);
     expect(err).toMatchObject({ budgetUsd: FALLBACK_GLOBAL_MONTHLY_BUDGET_USD, statusCode: 429 });
+    expect(aggregateMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('custo cacheado corrompido (NaN) não desliga o teto: expulsa e recalcula', async () => {
+    redisStore.set('ai-gateway:budget:month-cost-usd', 'abc');
+    aggregateMock.mockResolvedValue({ _sum: { cost: 999_999 } });
+    const { assertAiBudgetNotExceeded, AiBudgetExceededError } = await loadBudget(100);
+
+    const err = await assertAiBudgetNotExceeded().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AiBudgetExceededError);
     expect(aggregateMock).toHaveBeenCalledTimes(1);
   });
 
@@ -155,6 +166,7 @@ describe('src/lib/ai/budget.ts (AI-011)', { timeout: 30_000 }, () => {
     aggregateMock.mockResolvedValue({ _sum: { cost: 5 } });
     vi.doUnmock('../../../../src/lib/queue/redis.js');
     vi.doMock('../../../../src/lib/queue/redis.js', () => ({
+      redisConfigured: true,
       cacheConnection: {
         get: vi.fn().mockRejectedValue(new Error('ECONNREFUSED')),
         set: vi.fn().mockRejectedValue(new Error('ECONNREFUSED')),

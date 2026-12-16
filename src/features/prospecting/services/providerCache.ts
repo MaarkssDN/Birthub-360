@@ -55,19 +55,36 @@ export function buildProviderCacheKey(
   operation: string,
   params: Record<string, unknown>,
 ): string {
-  const normalized = Object.keys(params)
-    .sort()
-    .map((key) => {
-      const value = params[key];
-      const normalizedValue = typeof value === 'string' ? value.trim().toLowerCase() : value;
-      return `${key}=${JSON.stringify(normalizedValue ?? null)}`;
-    })
-    .join('&');
+  // Serialização sem ambiguidade: pares [chave, valor] em JSON. O formato
+  // anterior `k=v&k2=v2` colidia — {a:'x"&b="y'} e {a:'x',b:'y'} geravam a
+  // mesma chave, servindo resultado de uma busca para outra.
+  const normalized = JSON.stringify(
+    Object.keys(params)
+      .sort()
+      .map((key) => {
+        const value = params[key];
+        const normalizedValue = typeof value === 'string' ? value.trim().toLowerCase() : value;
+        return [key, normalizedValue ?? null];
+      }),
+  );
   // Tenant é segmento OBRIGATÓRIO da chave (mesmo padrão de
   // `semcache:{organizationId}:{hash}` do semanticCache e `ci:report:{org}:...`
   // do reportCache): sem ele, o resultado de um provider pago — que pode conter
   // dados de contato de uma pessoa — vazaria entre tenants via cache.
-  const tenantId = getTenantId() ?? NO_TENANT_CACHE_SEGMENT;
+  // Segmentos com ':' colidiriam entre tenants/providers; tenant inválido
+  // cai no bucket anônimo (nunca no de um tenant real), provider/operation
+  // são constantes internas — inválidos são erro de programação.
+  const rawTenantId = getTenantId();
+  const tenantId =
+    rawTenantId && /^[A-Za-z0-9._-]+$/.test(rawTenantId) ? rawTenantId : NO_TENANT_CACHE_SEGMENT;
+  for (const [name, value] of [
+    ['provider', provider],
+    ['operation', operation],
+  ] as const) {
+    if (!value || !/^[A-Za-z0-9._-]+$/.test(value)) {
+      throw new Error(`[providerCache] segmento ${name} inválido para chave de cache.`);
+    }
+  }
   return `${CACHE_KEY_PREFIX}${tenantId}:${provider}:${operation}:${normalized}`;
 }
 
@@ -116,8 +133,18 @@ export async function resetProviderCacheForTests(): Promise<void> {
   memoryCache.clear();
   if (!redisConfigured) return;
   try {
-    const keys = await cacheConnection.keys(`${CACHE_KEY_PREFIX}*`);
-    if (keys.length > 0) await cacheConnection.del(...keys);
+    let cursor = '0';
+    do {
+      const [nextCursor, keys] = await cacheConnection.scan(
+        cursor,
+        'MATCH',
+        `${CACHE_KEY_PREFIX}*`,
+        'COUNT',
+        100,
+      );
+      cursor = nextCursor;
+      if (keys.length > 0) await cacheConnection.del(...keys);
+    } while (cursor !== '0');
   } catch (error: any) {
     logger.warn(
       { err: error },
@@ -135,8 +162,15 @@ export async function getCachedProviderResult<T>(key: string): Promise<T | undef
   if (redisConfigured) {
     try {
       const raw = await cacheConnection.get(key);
-      if (raw == null) return undefined;
-      return JSON.parse(raw) as T;
+      // Miss no Redis ainda pode ser hit no fallback em memória (entrada
+      // gravada durante uma queda do Redis, antes dele voltar).
+      if (raw == null) return memoryCacheGet<T>(key, Date.now());
+      try {
+        return JSON.parse(raw) as T;
+      } catch {
+        await cacheConnection.del(key).catch(() => undefined);
+        return memoryCacheGet<T>(key, Date.now());
+      }
     } catch (error: any) {
       // Redis flakiness nunca deve derrubar a chamada real ao provider — trata como cache
       // miss (mesma postura de outros usos de cacheConnection neste repo).
@@ -156,6 +190,11 @@ export async function setCachedProviderResult<T>(
   options: ProviderCacheOptions = {},
 ): Promise<void> {
   const ttlSeconds = options.ttlSeconds ?? getConfiguredTtlSeconds();
+  if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
+    // TTL NaN no fallback em memória geraria entrada eterna (expiresAt NaN
+    // nunca expira); no Redis, EX inválido é erro. Erro de programação.
+    throw new Error('[providerCache] ttlSeconds deve ser finito e positivo.');
+  }
   if (redisConfigured) {
     try {
       await cacheConnection.set(key, JSON.stringify(value), 'EX', ttlSeconds);
