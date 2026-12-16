@@ -65,16 +65,21 @@ describe('[85 · Bóris] reconcileOfflineFieldLevelMerge — conflitos e isolame
     expect(merged.mergedFields.score).toBe(1);
   });
 
-  it('empate de timestamp com valores divergentes resolve deterministicamente para o local', () => {
+  it('empate de timestamp com valores divergentes é conflito NÃO resolvido e preserva a base', () => {
     type Fields = { flag: string };
     const base = snapshot<Fields>({ flag: 'a' }, { flag: 100 });
-    const local = snapshot<Fields>({ flag: 'b' }, { flag: 100 });
-    const remote = snapshot<Fields>({ flag: 'c' }, { flag: 100 });
+    const local = snapshot<Fields>({ flag: 'b' }, { flag: 200 });
+    const remote = snapshot<Fields>({ flag: 'c' }, { flag: 200 });
 
     const merged = reconcileOfflineFieldLevelMerge({ base, local, remote });
 
-    expect(merged.mergedFields.flag).toBe('b');
-    expect(merged.conflictingFieldsResolvedByTimestamp).toEqual(['flag']);
+    // Nenhum relógio decide o empate: nada de vitória silenciosa do local
+    // nem de reportar como "resolvido por timestamp".
+    expect(merged.mergedFields.flag).toBe('a');
+    expect(merged.unresolvedConflicts).toEqual(['flag']);
+    expect(merged.conflictingFieldsResolvedByTimestamp).toEqual([]);
+    expect(merged.resolvedFromLocal).toEqual([]);
+    expect(merged.resolvedFromRemote).toEqual([]);
   });
 
   it('replay idempotente: reaplicar o merge com o resultado como nova base é estável', () => {
