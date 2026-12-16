@@ -101,8 +101,19 @@ export async function buildExecutiveOverview(
   const goalsByPeriod = await repository.getGoals(organizationId, protectionPeriods, 'NEW_MRR');
   const goal = goalsByPeriod.get(filter.month) ?? null;
 
+  // Moeda de reporte e verdade de estado (FIX-FORECAST-METAS-20261215): somas monetárias só
+  // incluem negócios na moeda da meta (ou BRL sem meta) — moeda distinta nunca é somada crua
+  // sob o rótulo errado; excluídos são contados e expostos. Valor inválido/negativo conta 0.
+  const reportingCurrency = (goal?.currency?.trim() || 'BRL').toUpperCase();
+  const dealCurrency = (s: ScoredDeal) => (s.deal.currency?.trim() || 'BRL').toUpperCase();
+  const inReportingCurrency = (s: ScoredDeal) => dealCurrency(s) === reportingCurrency;
+  const amountOf = (s: ScoredDeal) =>
+    Number.isFinite(s.deal.amount) && s.deal.amount > 0 ? s.deal.amount : 0;
+  const excludedByCurrencyCount = inScope.filter((s) => !inReportingCurrency(s)).length;
+
   const closed = inScope.filter(
     (s) =>
+      inReportingCurrency(s) &&
       (s.deal.stageIsWon || s.deal.stageIsLost) &&
       s.deal.closedAt &&
       s.deal.closedAt >= start &&
@@ -110,20 +121,28 @@ export async function buildExecutiveOverview(
   );
   const won = closed.filter((s) => s.deal.stageIsWon);
   const lost = closed.filter((s) => s.deal.stageIsLost);
-  const closedAmount = roundMoney(won.reduce((sum, s) => sum + s.deal.amount, 0));
+  const closedAmount = roundMoney(won.reduce((sum, s) => sum + amountOf(s), 0));
 
-  const open = inScope.filter((s) => isDealOpen(s.deal));
+  // Forecast do mês só conta aberto com fechamento previsto DENTRO do período
+  // (expectedCloseAt em [start, end)); fora do mês ou sem data não infla Commit/BestCase/
+  // Forecast/gap do mês — é contado em openOutsidePeriodCount. Pipeline total/elegível
+  // abaixo continuam sendo todo o aberto na moeda de reporte.
+  const openAll = inScope.filter((s) => isDealOpen(s.deal) && inReportingCurrency(s));
+  const open = openAll.filter(
+    (s) => s.deal.expectedCloseAt && s.deal.expectedCloseAt >= start && s.deal.expectedCloseAt < end,
+  );
+  const openOutsidePeriodCount = openAll.length - open.length;
   const commit = open.filter((s) => s.forecast.tier === 'Commit');
   const bestCase = open.filter((s) => s.forecast.tier === 'BestCase');
   const pipelineTier = open.filter((s) => s.forecast.tier === 'Pipeline');
   const upside = open.filter((s) => s.forecast.tier === 'Upside');
 
-  const commitAmount = roundMoney(commit.reduce((sum, s) => sum + s.deal.amount, 0));
-  const bestCaseAmount = roundMoney(bestCase.reduce((sum, s) => sum + s.deal.amount, 0));
+  const commitAmount = roundMoney(commit.reduce((sum, s) => sum + amountOf(s), 0));
+  const bestCaseAmount = roundMoney(bestCase.reduce((sum, s) => sum + amountOf(s), 0));
   const pipelineWeighted = roundMoney(
     pipelineTier.reduce((sum, s) => sum + s.forecast.weightedValue, 0),
   );
-  const upsideAmount = roundMoney(upside.reduce((sum, s) => sum + s.deal.amount, 0));
+  const upsideAmount = roundMoney(upside.reduce((sum, s) => sum + amountOf(s), 0));
 
   const forecastAmount = roundMoney(
     closedAmount + commitAmount + bestCaseAmount + pipelineWeighted,
@@ -132,9 +151,11 @@ export async function buildExecutiveOverview(
   const winRate =
     won.length + lost.length > 0 ? (won.length / (won.length + lost.length)) * 100 : null;
 
-  const eligible = open.filter((s) => checkEligibility(s.deal, now, s.daysInCurrentStage).eligible);
-  const pipelineTotal = roundMoney(open.reduce((sum, s) => sum + s.deal.amount, 0));
-  const pipelineEligible = roundMoney(eligible.reduce((sum, s) => sum + s.deal.amount, 0));
+  const eligible = openAll.filter((s) =>
+    checkEligibility(s.deal, now, s.daysInCurrentStage).eligible,
+  );
+  const pipelineTotal = roundMoney(openAll.reduce((sum, s) => sum + amountOf(s), 0));
+  const pipelineEligible = roundMoney(eligible.reduce((sum, s) => sum + amountOf(s), 0));
 
   const eligibleInRange = (from: Date, to: Date) =>
     roundMoney(
@@ -143,7 +164,7 @@ export async function buildExecutiveOverview(
           (s) =>
             s.deal.expectedCloseAt && s.deal.expectedCloseAt >= from && s.deal.expectedCloseAt < to,
         )
-        .reduce((sum, s) => sum + s.deal.amount, 0),
+        .reduce((sum, s) => sum + amountOf(s), 0),
     );
 
   const coverageFor = (
@@ -214,6 +235,7 @@ export async function buildExecutiveOverview(
   const previousRange = monthRange(previousMonth);
   const closedPrev = inScope.filter(
     (s) =>
+      inReportingCurrency(s) &&
       (s.deal.stageIsWon || s.deal.stageIsLost) &&
       s.deal.closedAt &&
       s.deal.closedAt >= previousRange.start &&
@@ -225,7 +247,7 @@ export async function buildExecutiveOverview(
     closedPrev.length > 0
       ? {
           period: previousMonth,
-          closedAmount: roundMoney(wonPrev.reduce((sum, s) => sum + s.deal.amount, 0)),
+          closedAmount: roundMoney(wonPrev.reduce((sum, s) => sum + amountOf(s), 0)),
           closedCount: wonPrev.length,
           winRate:
             wonPrev.length + lostPrev.length > 0
@@ -234,7 +256,9 @@ export async function buildExecutiveOverview(
         }
       : null;
 
-  const forecastConfidence = computeForecastConfidence(open, historyLeadIds);
+  // Confiança mede completude de dados de todo o pipeline aberto na moeda de reporte
+  // (não só o recorte do mês) — preserva o alerta de confiabilidade crítica.
+  const forecastConfidence = computeForecastConfidence(openAll, historyLeadIds);
 
   return {
     period: filter.month,
@@ -252,7 +276,7 @@ export async function buildExecutiveOverview(
     gapForecast: goal ? roundMoney(goal.amount - forecastAmount) : null,
     gapCommit: goal ? roundMoney(goal.amount - (closedAmount + commitAmount)) : null,
     pipelineTotal,
-    pipelineTotalCount: open.length,
+    pipelineTotalCount: openAll.length,
     pipelineEligible,
     pipelineEligibleCount: eligible.length,
     coverageMonth,
@@ -262,6 +286,9 @@ export async function buildExecutiveOverview(
     coverageProtection,
     previousPeriod,
     forecastConfidence,
+    reportingCurrency,
+    excludedByCurrencyCount,
+    openOutsidePeriodCount,
     isEmpty: scored.length === 0,
     dataAsOf: now.toISOString(),
   };
