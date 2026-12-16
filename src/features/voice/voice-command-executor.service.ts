@@ -1,6 +1,7 @@
 import { type AuditAction, AuditService } from '../../lib/audit/audit.service.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
+import { assertLeadInTenant } from '../../lib/tenantFkGuard.js';
 import { recordOptOut } from '../integrations/birth-voice/callSuppression.service.js';
 import type {
   VoiceCommandExecutionResult,
@@ -31,6 +32,29 @@ export class VoiceCommandExecutorService {
       },
       '[VoiceCommandExecutor] Executing real voice command',
     );
+
+    // Comandos que gravam Activity com o leadId do comando: a FK Activity.leadId
+    // é simples (sem amarra de tenant no banco), então lead de outra organização
+    // é rejeitado antes de qualquer escrita — sem afirmar execução (B-07).
+    if (
+      command.leadId &&
+      (command.type === 'SCHEDULE_MEETING' ||
+        command.type === 'QUALIFY_LEAD' ||
+        command.type === 'SEND_PROPOSAL')
+    ) {
+      try {
+        await assertLeadInTenant(command.organizationId, command.leadId);
+      } catch {
+        return {
+          commandId: command.id,
+          type: command.type,
+          executed: false,
+          verified: false,
+          message: 'Lead vinculado não encontrado nesta organização.',
+          error: 'LEAD_NOT_IN_TENANT',
+        };
+      }
+    }
 
     try {
       switch (command.type) {
