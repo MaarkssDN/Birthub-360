@@ -9,7 +9,7 @@
  *     ...conteúdo...
  *   </BottomSheet>
  */
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { Drawer } from 'vaul';
 
 interface BottomSheetProps {
@@ -33,6 +33,7 @@ export function BottomSheet({
   snapPoints = [0.85],
   defaultSnapPoint = 0.85,
 }: BottomSheetProps) {
+  const descriptionId = useId();
   return (
     <Drawer.Root
       open={open}
@@ -49,8 +50,8 @@ export function BottomSheet({
 
         {/* Painel deslizável */}
         <Drawer.Content
-          className="aurora-glass-pop fixed bottom-0 left-0 right-0 z-50 flex flex-col rounded-t-2xl border-t border-line bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          aria-describedby={description ? 'bottom-sheet-description' : undefined}
+          className="aurora-glass-pop fixed bottom-0 left-0 right-0 z-50 flex flex-col rounded-t-2xl border-t border-line bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          aria-describedby={description ? descriptionId : undefined}
         >
           {/* Handle de arraste */}
           <div
@@ -59,16 +60,18 @@ export function BottomSheet({
           />
 
           {/* Header opcional */}
+          {!title && (
+            // Radix/Vaul exige Title para nomear o diálogo; sem título visível,
+            // mantém nome acessível sem alterar o layout.
+            <Drawer.Title className="sr-only">Painel</Drawer.Title>
+          )}
           {(title || description) && (
             <div className="px-6 pb-2 pt-4">
               {title && (
                 <Drawer.Title className="text-base font-bold text-ink">{title}</Drawer.Title>
               )}
               {description && (
-                <Drawer.Description
-                  id="bottom-sheet-description"
-                  className="mt-0.5 text-xs text-ink-2"
-                >
+                <Drawer.Description id={descriptionId} className="mt-0.5 text-xs text-ink-2">
                   {description}
                 </Drawer.Description>
               )}

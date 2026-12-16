@@ -9,9 +9,14 @@ html.dark,
 [data-theme] {
   --bg: var(--color-background);
   --surface: var(--color-surface);
-  --surface-2: var(--color-surface-elevated);
+  /* Hierarquia de superfícies (FIX-DESIGN-SYSTEM-2-20261215): surface-2,
+     subtle e elevated apontavam todos para --color-surface-elevated,
+     colapsando três degraus num só. Derivados por color-mix dos tokens
+     oficiais, mantendo a ordem surface < surface-2 < subtle < elevated
+     < interactive nos dois temas, sem hex novo. */
+  --surface-2: color-mix(in srgb, var(--color-surface) 50%, var(--color-surface-elevated));
   --surface-subtle: var(--color-surface-elevated);
-  --surface-elevated: var(--color-surface-elevated);
+  --surface-elevated: color-mix(in srgb, var(--color-surface-elevated) 55%, var(--color-surface-hover));
   --surface-interactive: var(--color-surface-hover);
   --ink: var(--color-text-primary);
   --ink-2: var(--color-text-secondary);

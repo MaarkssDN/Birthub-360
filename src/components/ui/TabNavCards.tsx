@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import { type ComponentType, type KeyboardEvent, useRef } from 'react';
 import { SoundFX } from '../../lib/soundEffects.js';
 import { cn } from '../../lib/utils.js';
 
@@ -16,21 +16,56 @@ export function TabNavCards({
   items,
   activeId,
   onSelect,
+  ariaLabel = 'Seções',
 }: {
   items: TabCardItem[];
   activeId: string;
   onSelect: (id: string) => void;
+  ariaLabel?: string;
 }) {
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const activeIndex = Math.max(
+    0,
+    items.findIndex((item) => item.id === activeId),
+  );
+
+  // APG tabs: só a aba ativa entra no Tab; setas/Home/End movem e ativam.
+  const handleKeyDown = (event: KeyboardEvent, index: number) => {
+    let next: number | null = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      next = (index + 1) % items.length;
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      next = (index - 1 + items.length) % items.length;
+    } else if (event.key === 'Home') {
+      next = 0;
+    } else if (event.key === 'End') {
+      next = items.length - 1;
+    }
+    if (next === null) return;
+    event.preventDefault();
+    tabRefs.current[next]?.focus();
+    onSelect(items[next].id);
+  };
+
   return (
-    <div role="tablist" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-      {items.map((item) => {
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
+    >
+      {items.map((item, index) => {
         const active = item.id === activeId;
         return (
           <button
             key={item.id}
+            ref={(el) => {
+              tabRefs.current[index] = el;
+            }}
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={index === activeIndex ? 0 : -1}
+            onKeyDown={(event) => handleKeyDown(event, index)}
             onMouseEnter={() => {
               SoundFX.play('hover');
             }}
@@ -39,7 +74,7 @@ export function TabNavCards({
               onSelect(item.id);
             }}
             className={cn(
-              'group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-line bg-surface p-4 px-5 text-left shadow-sm transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg cursor-pointer',
+              'group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-line bg-surface p-4 px-5 text-left shadow-sm motion-safe:transition-all motion-safe:duration-300 motion-safe:hover:scale-[1.02] motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface cursor-pointer',
               active
                 ? 'border-brand/60 bg-surface-elevated shadow-md'
                 : 'hover:border-line-strong hover:bg-surface-interactive hover:shadow-md',
@@ -48,7 +83,7 @@ export function TabNavCards({
             <span
               aria-hidden="true"
               className={cn(
-                'absolute inset-x-0 top-0 h-[2px] transition-all duration-300',
+                'absolute inset-x-0 top-0 h-0.5 motion-safe:transition-all motion-safe:duration-300',
                 active
                   ? 'bg-gradient-to-r from-brand to-brand-2'
                   : 'bg-transparent group-hover:bg-brand/20',
@@ -57,25 +92,25 @@ export function TabNavCards({
             <span
               aria-hidden="true"
               className={cn(
-                'flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] border transition-all duration-300 group-hover:scale-110 group-hover:rotate-3',
+                'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border motion-safe:transition-all motion-safe:duration-300 motion-safe:group-hover:scale-110 motion-safe:group-hover:rotate-3',
                 active
                   ? 'scale-105 bg-brand text-on-brand border-transparent shadow-sm'
                   : 'bg-brand/10 text-brand border-transparent group-hover:bg-brand/20',
               )}
             >
-              <item.icon className="h-[22px] w-[22px]" />
+              <item.icon className="h-5 w-5" />
             </span>
             <span className="min-w-0">
               <span
                 className={cn(
-                  'block text-[15.5px] font-bold tracking-tight transition-colors group-hover:text-ink',
+                  'block text-base font-bold tracking-tight motion-safe:transition-colors group-hover:text-ink',
                   active ? 'text-ink font-extrabold' : 'text-ink-2',
                 )}
               >
                 {item.title}
               </span>
               {item.subtitle && (
-                <span className="mt-0.5 block text-[11px] leading-snug text-ink-2 opacity-80">
+                <span className="mt-0.5 block text-xs leading-snug text-ink-2 opacity-80">
                   {item.subtitle}
                 </span>
               )}
