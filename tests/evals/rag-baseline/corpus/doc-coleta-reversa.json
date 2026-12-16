@@ -1,0 +1,6 @@
+{
+  "servico": "coleta reversa sintética fictícia",
+  "prazo_coleta_dias": 4,
+  "tentativas_maximas": 2,
+  "observacao": "coleta reversa retira mercadoria devolvida no endereço do remetente fictício"
+}
