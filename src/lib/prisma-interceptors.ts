@@ -1,7 +1,9 @@
 import { Prisma } from '@prisma/client';
+import { sessionTokenHash, sessionTokenHashCandidates } from './crypto/authTokenIndex.js';
 import { ENCRYPTED_MODEL_FIELDS, encryptSensitiveFields } from './crypto/piiFields.js';
 import { computeContactPiiIndexes } from './crypto/piiIndex.js';
-import { tryDecryptField } from './crypto/secretFields.js';
+import { encryptField, tryDecryptField } from './crypto/secretFields.js';
+import { logger } from './logger.js';
 import { TENANT_INJECTED_MODELS } from './tenant-scoping-registry.js';
 
 // Interceptores PUROS da extensão `$allOperations` do Prisma Client (src/lib/prisma.ts),
@@ -506,4 +508,443 @@ export function decryptNestedContactPii(value: unknown, depth = 0): unknown {
     return obj;
   }
   return value;
+}
+
+// ---------------------------------------------------------------------------
+// Item 34b — índice cego de Session (Pietro 11 / Nera 96 / Vera 12).
+// Desenho: ITEM34B-PIETRO-DESENHO.md §4. Escrita grava tokenHash (HMAC) + token cifrado
+// (enc:v1:), nunca claro. Leitura/mutação por where.token é reescrita para tokenHash com
+// perna legada (token em claro, tokenHash NULL) durante a janela de fallback+backfill —
+// cada casamento pela perna legada conta como fallback hit (termômetro da janela; critério
+// de remoção: pendentes=0 e hits=0 por 48h, teto 7 dias; resíduo revogado, decisão 007).
+// Resultado devolvido ao Better Auth: token decifrado, tokenHash removido (hash nunca vaza
+// para resposta/cookie/cliente). Deploy B (PR da M2) remove a perna legada.
+// ---------------------------------------------------------------------------
+
+let sessionLegacyFallbackHits = 0;
+
+/** Contador em memória de fallback hits desde o boot (sem token/hash — só o número). */
+export function getSessionLegacyFallbackHits(): number {
+  return sessionLegacyFallbackHits;
+}
+
+export function _resetSessionLegacyFallbackHitsForTests(): void {
+  sessionLegacyFallbackHits = 0;
+}
+
+function recordSessionLegacyFallbackHit(operation: string, count: number): void {
+  if (count <= 0) return;
+  sessionLegacyFallbackHits += count;
+  // Log estruturado é o canal base do alerta da janela; e-mail configurável por
+  // AUTH_TOKEN_ALERT_EMAIL e Central de Notificações são camada operacional (sem e-mail
+  // pessoal hardcoded aqui). Nunca token/hash/identifier neste log.
+  logger.warn(
+    { operation, fallbackHits: count, fallbackHitsTotal: sessionLegacyFallbackHits },
+    '[authTokenIndex] sessão legada casou pela perna de fallback (token em claro) — janela 34b ainda aberta',
+  );
+}
+
+export interface SessionTokenInterceptInfo {
+  /** where tinha token: resultado de leitura pode contar hits pela linha retornada. */
+  countLegacyFromResult: boolean;
+  /** Pré-leitura escopada (update/delete): where só da perna legada, p/ contar antes de mutar. */
+  legacyPreReadWhere: Record<string, unknown> | null;
+}
+
+const SESSION_WRITE_OPS = [
+  'create',
+  'createMany',
+  'createManyAndReturn',
+  'upsert',
+  'update',
+  'updateMany',
+];
+const SESSION_WHERE_OPS = [
+  'findUnique',
+  'findUniqueOrThrow',
+  'findFirst',
+  'findFirstOrThrow',
+  'findMany',
+  'count',
+  'aggregate',
+  'groupBy',
+  'update',
+  'updateMany',
+  'delete',
+  'deleteMany',
+  'upsert',
+];
+const SESSION_MUTATION_OPS = ['update', 'updateMany', 'delete', 'deleteMany'];
+// Operações cujo resultado não traz linhas p/ contar hit (count/aggregate/groupBy) ou cujo
+// resultado já vem pós-escrita (upsert): hit legado é contado por pré-leitura escopada,
+// igual update/delete (ressalva Nera R3).
+const SESSION_PREREAD_OPS = [...SESSION_MUTATION_OPS, 'count', 'aggregate', 'groupBy', 'upsert'];
+
+function encryptSessionWriteData(d: Record<string, unknown>): Record<string, unknown> {
+  // Forma direta (create) e forma { set: valor } (update/upsert/updateMany — ressalva
+  // Nera R2: { set } escapava e gravava em claro).
+  const raw =
+    typeof d.token === 'string'
+      ? d.token
+      : d.token &&
+          typeof d.token === 'object' &&
+          !Array.isArray(d.token) &&
+          typeof (d.token as Record<string, unknown>).set === 'string'
+        ? ((d.token as Record<string, unknown>).set as string)
+        : null;
+  if (raw === null) return d;
+  // Já cifrado (ex.: reescrita interna) não re-cifra nem re-hasheia sobre ciphertext.
+  if (raw.startsWith('enc:v1:')) return d;
+  const token = typeof d.token === 'string' ? encryptField(raw) : { set: encryptField(raw) };
+  return { ...d, tokenHash: sessionTokenHash(raw), token };
+}
+
+/**
+ * Nested writes de Session via User (`sessions: { create/createMany/connectOrCreate/
+ * upsert/update/updateMany/delete/deleteMany }`): a operação é do model User, então o
+ * caminho model==='Session' nunca dispara — sem isto, token aninhado gravaria em claro
+ * (ressalva Nera R2; nenhum chamador hoje, fail-closed mesmo assim). Where único aninhado
+ * (connect/set/update.where/connectOrCreate.where/upsert.where) com token falha explícito,
+ * mesmo motivo do findUnique (R1); where não-único (updateMany/deleteMany) é reescrito.
+ */
+function applyNestedSessionWrites(node: unknown, depth = 0): void {
+  if (depth > 6 || !node || typeof node !== 'object' || Array.isArray(node)) return;
+  const obj = node as Record<string, unknown>;
+  for (const [key, value] of Object.entries(obj)) {
+    if (key !== 'sessions' || !value || typeof value !== 'object' || Array.isArray(value)) {
+      applyNestedSessionWrites(value, depth + 1);
+      continue;
+    }
+    const rel = value as Record<string, unknown>;
+    const asList = (v: unknown) => (Array.isArray(v) ? v : [v]);
+    const encryptEach = (v: unknown) => {
+      for (const item of asList(v)) {
+        if (item && typeof item === 'object') {
+          Object.assign(
+            item as Record<string, unknown>,
+            encryptSessionWriteData(item as Record<string, unknown>),
+          );
+        }
+      }
+    };
+    const rejectUniqueTokenWhere = (where: unknown, form: string) => {
+      if (where && hasTokenCondition(where)) {
+        throw new Error(
+          `Item 34b: sessions.${form}.where.token não é suportado (where único perde o campo único na reescrita p/ tokenHash) — localize a sessão com findFirst por token e use o id.`,
+        );
+      }
+    };
+    if (rel.create) encryptEach(rel.create);
+    if (rel.createMany && typeof rel.createMany === 'object') {
+      const cm = rel.createMany as Record<string, unknown>;
+      if (Array.isArray(cm.data))
+        cm.data = cm.data.map((d) => encryptSessionWriteData(d as Record<string, unknown>));
+    }
+    for (const form of ['connectOrCreate', 'upsert'] as const) {
+      if (!rel[form]) continue;
+      for (const item of asList(rel[form])) {
+        if (!item || typeof item !== 'object') continue;
+        const it = item as Record<string, unknown>;
+        rejectUniqueTokenWhere(it.where, form);
+        if (it.create) it.create = encryptSessionWriteData(it.create as Record<string, unknown>);
+        if (it.update) it.update = encryptSessionWriteData(it.update as Record<string, unknown>);
+      }
+    }
+    if (rel.update) {
+      for (const item of asList(rel.update)) {
+        if (!item || typeof item !== 'object') continue;
+        const it = item as Record<string, unknown>;
+        rejectUniqueTokenWhere(it.where, 'update');
+        if (it.data) it.data = encryptSessionWriteData(it.data as Record<string, unknown>);
+      }
+    }
+    for (const form of ['updateMany', 'deleteMany'] as const) {
+      if (!rel[form]) continue;
+      for (const item of asList(rel[form])) {
+        if (!item || typeof item !== 'object') continue;
+        const it = item as Record<string, unknown>;
+        if (it.where) it.where = rewriteSessionWhere(it.where).where;
+        if (it.data) it.data = encryptSessionWriteData(it.data as Record<string, unknown>);
+      }
+    }
+    for (const form of ['connect', 'set', 'disconnect', 'delete'] as const) {
+      if (rel[form]) rejectUniqueTokenWhere(rel[form], form);
+    }
+  }
+}
+
+/**
+ * Reescreve uma condição `token: <cond>` para a forma dual. Retorna null se a forma não é
+ * reconhecida (contains/startsWith etc. sobre token não têm sentido pós-cifra e não são
+ * usados pelo Better Auth — falhar alto é melhor que vazar busca em claro silenciosa).
+ */
+function rewriteTokenCondition(cond: unknown, legacyOnly = false): Record<string, unknown> {
+  const eq = (value: string) =>
+    legacyOnly
+      ? { token: value, tokenHash: null }
+      : {
+          OR: [
+            { tokenHash: { in: sessionTokenHashCandidates(value) } },
+            { token: value, tokenHash: null },
+          ],
+        };
+  if (typeof cond === 'string') return eq(cond);
+  if (cond && typeof cond === 'object' && !Array.isArray(cond)) {
+    const c = cond as Record<string, unknown>;
+    const keys = Object.keys(c);
+    if (keys.length === 1 && typeof c.equals === 'string') return eq(c.equals);
+    if (keys.length === 1 && Array.isArray(c.in)) {
+      const values = c.in.filter((v): v is string => typeof v === 'string');
+      if (legacyOnly) return { token: { in: values }, tokenHash: null };
+      return {
+        OR: [
+          { tokenHash: { in: values.flatMap((v) => sessionTokenHashCandidates(v)) } },
+          { token: { in: values }, tokenHash: null },
+        ],
+      };
+    }
+    if (keys.length === 1 && typeof c.not === 'string') {
+      // NOT(token = v): exclui hash atual/anterior E legado em claro do mesmo valor.
+      return {
+        NOT: {
+          OR: [
+            { tokenHash: { in: sessionTokenHashCandidates(c.not) } },
+            { token: c.not, tokenHash: null },
+          ],
+        },
+      };
+    }
+    if (keys.length === 1 && Array.isArray(c.notIn)) {
+      const values = c.notIn.filter((v): v is string => typeof v === 'string');
+      return {
+        NOT: {
+          OR: [
+            { tokenHash: { in: values.flatMap((v) => sessionTokenHashCandidates(v)) } },
+            { token: { in: values }, tokenHash: null },
+          ],
+        },
+      };
+    }
+  }
+  throw new Error(
+    'Item 34b: condição where.token não suportada no interceptor de Session — busca por token só via equals/in/not/notIn (hash + fallback legado).',
+  );
+}
+
+/**
+ * Coleta valores de token em condição POSITIVA (equals/in fora de NOT) — hit legado é
+ * linha casada pela perna legada em igualdade/in positiva; token sob NOT/not/notIn é
+ * exclusão, nunca hit (ressalva Nera R4).
+ */
+function collectTokenValues(where: unknown, out: string[], positive = true): void {
+  if (!where || typeof where !== 'object' || Array.isArray(where)) return;
+  const w = where as Record<string, unknown>;
+  for (const [key, value] of Object.entries(w)) {
+    if (key === 'token' && positive) {
+      if (typeof value === 'string') out.push(value);
+      else if (value && typeof value === 'object') {
+        const c = value as Record<string, unknown>;
+        if (typeof c.equals === 'string') out.push(c.equals);
+        if (Array.isArray(c.in)) {
+          for (const v of c.in) if (typeof v === 'string') out.push(v);
+        }
+      }
+    } else if (key === 'AND' || key === 'OR' || key === 'NOT') {
+      const list = Array.isArray(value) ? value : [value];
+      for (const item of list) collectTokenValues(item, out, key === 'NOT' ? !positive : positive);
+    }
+  }
+}
+
+/** Where contém qualquer condição token (positiva ou negativa), recursivo AND/OR/NOT. */
+function hasTokenCondition(where: unknown): boolean {
+  if (!where || typeof where !== 'object' || Array.isArray(where)) return false;
+  const w = where as Record<string, unknown>;
+  for (const [key, value] of Object.entries(w)) {
+    if (key === 'token') return true;
+    if (key === 'AND' || key === 'OR' || key === 'NOT') {
+      const list = Array.isArray(value) ? value : [value];
+      if (list.some((item) => hasTokenCondition(item))) return true;
+    }
+  }
+  return false;
+}
+
+function rewriteSessionWhere(
+  where: unknown,
+  legacyOnly = false,
+): { where: unknown; hadToken: boolean } {
+  if (!where || typeof where !== 'object' || Array.isArray(where)) {
+    return { where, hadToken: false };
+  }
+  const w = where as Record<string, unknown>;
+  let hadToken = false;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(w)) {
+    if (key === 'token') {
+      hadToken = true;
+      const rewritten = rewriteTokenCondition(value, legacyOnly);
+      // Mescla a forma dual no nível atual via AND implícito do Prisma.
+      const existingAnd = Array.isArray(out.AND) ? [...(out.AND as unknown[])] : [];
+      existingAnd.push(rewritten);
+      out.AND = existingAnd;
+    } else if (key === 'AND' || key === 'OR' || key === 'NOT') {
+      const list = Array.isArray(value) ? value : [value];
+      const rewrittenList = list.map((item) => {
+        const r = rewriteSessionWhere(item, legacyOnly);
+        if (r.hadToken) hadToken = true;
+        return r.where;
+      });
+      out[key] = Array.isArray(value) ? rewrittenList : rewrittenList[0];
+    } else {
+      out[key] = value;
+    }
+  }
+  return { where: out, hadToken };
+}
+
+/**
+ * Aplica escrita cifrada+hash e reescrita de where.token para model Session. Mutação
+ * in-place de args (padrão deste módulo). Retorna info p/ contagem de fallback em prisma.ts.
+ */
+export function applySessionTokenToArgs(
+  args: unknown,
+  model: string,
+  operation: string,
+): SessionTokenInterceptInfo {
+  const info: SessionTokenInterceptInfo = {
+    countLegacyFromResult: false,
+    legacyPreReadWhere: null,
+  };
+  if (!args || typeof args !== 'object') return info;
+  const a = args as Record<string, unknown>;
+  if (model === 'User') {
+    // Nested write de Session não dispara operação Session — tratar aqui (R2).
+    if (SESSION_WRITE_OPS.includes(operation)) applyNestedSessionWrites(a);
+    return info;
+  }
+  if (model !== 'Session') return info;
+
+  // R1: findUnique reescrito perderia o campo único (token vira OR hash/legado) e o
+  // Prisma rejeitaria — fail-closed explícito em vez de erro obscuro/surpresa futura.
+  // Nenhum chamador hoje; findUnique por id segue intacto.
+  if (
+    (operation === 'findUnique' || operation === 'findUniqueOrThrow') &&
+    a.where &&
+    hasTokenCondition(a.where)
+  ) {
+    throw new Error(
+      'Item 34b: findUnique/findUniqueOrThrow de Session por where.token não é suportado (reescrita p/ tokenHash perde o campo único) — use findFirst/findFirstOrThrow por token.',
+    );
+  }
+
+  if (SESSION_WRITE_OPS.includes(operation)) {
+    if (
+      (operation === 'createMany' || operation === 'createManyAndReturn') &&
+      Array.isArray(a.data)
+    ) {
+      a.data = (a.data as Record<string, unknown>[]).map(encryptSessionWriteData);
+    } else if (operation === 'upsert') {
+      if (a.create) a.create = encryptSessionWriteData(a.create as Record<string, unknown>);
+      if (a.update) a.update = encryptSessionWriteData(a.update as Record<string, unknown>);
+    } else if (a.data && typeof a.data === 'object' && !Array.isArray(a.data)) {
+      // update sem data.token (refresh expiresAt/updatedAt) não toca token/tokenHash.
+      a.data = encryptSessionWriteData(a.data as Record<string, unknown>);
+    }
+  }
+
+  // Select parcial do Better Auth pede `token` mas desconhece `tokenHash`: sem injetar a
+  // coluna, o resultado viria com ciphertext e sem marcador p/ decifrar/contar legado.
+  // Injeta tokenHash no select (processSessionTokenResult remove antes de devolver).
+  const injectTokenHashSelect = (node: unknown, inSessionScope: boolean): void => {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+    const obj = node as Record<string, unknown>;
+    if (
+      inSessionScope &&
+      obj.select &&
+      typeof obj.select === 'object' &&
+      !Array.isArray(obj.select)
+    ) {
+      const sel = obj.select as Record<string, unknown>;
+      if (sel.token === true && sel.tokenHash !== true) sel.tokenHash = true;
+    }
+    for (const [key, value] of Object.entries(obj)) {
+      injectTokenHashSelect(value, inSessionScope || key === 'session' || key === 'sessions');
+    }
+  };
+  injectTokenHashSelect(a, model === 'Session');
+
+  if (SESSION_WHERE_OPS.includes(operation) && a.where) {
+    const tokenValues: string[] = [];
+    collectTokenValues(a.where, tokenValues);
+    const rewritten = rewriteSessionWhere(a.where);
+    if (rewritten.hadToken) {
+      // Pré-leitura: mesmo where original com a perna positiva reduzida ao legado
+      // (escopada aos demais filtros; exclusões NOT/notIn mantidas na forma dual).
+      const legacyWhere = rewriteSessionWhere(a.where, true).where as Record<string, unknown>;
+      a.where = rewritten.where;
+      // Hit só existe com condição positiva (R4); leitura conta pela linha retornada,
+      // mutação/count/aggregate/groupBy/upsert contam por pré-leitura (R3).
+      info.countLegacyFromResult =
+        tokenValues.length > 0 && !SESSION_PREREAD_OPS.includes(operation);
+      if (SESSION_PREREAD_OPS.includes(operation) && tokenValues.length > 0) {
+        // Contagem aproximada sob corrida com o backfill — declarado no desenho;
+        // critério de 48h sem hits absorve a aproximação.
+        info.legacyPreReadWhere = legacyWhere;
+      }
+    }
+  }
+  return info;
+}
+
+/** Registra hits vindos de pré-leitura de mutação (chamado por prisma.ts). */
+export function recordSessionLegacyPreReadHits(operation: string, count: number): void {
+  recordSessionLegacyFallbackHit(operation, count);
+}
+
+const SESSION_RESULT_MAX_DEPTH = 6;
+
+/**
+ * Pós-processa resultado: decifra `token` e remove `tokenHash` em qualquer objeto com
+ * forma de Session (token+tokenHash presentes), incluindo aninhado (join user/session).
+ * Conta fallback hit quando a leitura foi por token e a linha casada é legada
+ * (tokenHash null antes do strip).
+ */
+export function processSessionTokenResult<T>(
+  result: T,
+  model: string,
+  operation: string,
+  info: SessionTokenInterceptInfo,
+): T {
+  let legacyHits = 0;
+  const walk = (value: unknown, depth: number): void => {
+    if (depth > SESSION_RESULT_MAX_DEPTH || value === null || value === undefined) return;
+    if (value instanceof Date) return;
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item, depth + 1);
+      return;
+    }
+    if (typeof value !== 'object') return;
+    const obj = value as Record<string, unknown>;
+    if ('tokenHash' in obj) {
+      // Strip SEMPRE (R5): select só de tokenHash ou aninhado sem token também não vaza.
+      if (typeof obj.token === 'string') {
+        if (obj.tokenHash === null && info.countLegacyFromResult) legacyHits += 1;
+        obj.token = tryDecryptField(obj.token, {
+          model: 'Session',
+          field: 'token',
+          id: typeof obj.id === 'string' ? obj.id : undefined,
+        });
+      }
+      // biome-ignore lint/performance/noDelete: tokenHash nunca sai do interceptor
+      delete obj.tokenHash;
+    }
+    for (const v of Object.values(obj)) {
+      if (v && typeof v === 'object') walk(v, depth + 1);
+    }
+  };
+  // Só varre quando a operação é Session ou pode trazer sessão aninhada (User).
+  if (model === 'Session' || model === 'User') walk(result, 0);
+  recordSessionLegacyFallbackHit(operation, legacyHits);
+  return result;
 }

@@ -1715,7 +1715,17 @@ model CrmCommercialDocument {
 model Session {
   id        String   @id
   expiresAt DateTime
-  token     String
+  // Item 34b: ciphertext AES-256-GCM (envelope enc:v1: de secretFields.ts) do token de
+  // sessão. Nunca texto puro após a transição; legado em claro só durante a janela de
+  // fallback+backfill (decryptField trata sem-prefixo como legado). Busca NUNCA por esta
+  // coluna — ver tokenHash. O interceptor (prisma-interceptors.ts) cifra na escrita e
+  // decifra no resultado antes de devolver ao Better Auth.
+  token String
+  // Item 34b: índice cego HMAC-SHA256 (AUTH_TOKEN_INDEX_KEY, authTokenIndex.ts), formato
+  // "h1:<base64url>", domínio session-token:v1:. Nullable só na transição (M1); NOT NULL
+  // na M2 (PR separado, após janela de backfill — Vera 12). Unique admite múltiplos NULL
+  // no Postgres: linhas legadas pré-backfill não colidem.
+  tokenHash String?  @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   ipAddress String?
@@ -1723,6 +1733,8 @@ model Session {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // Mantido na transição (sustenta a perna legada do fallback); drop em M2, atômico com o
+  // SET NOT NULL de tokenHash (decisão Vera 12).
   @@unique([token])
   @@index([userId])
   @@map("session")
