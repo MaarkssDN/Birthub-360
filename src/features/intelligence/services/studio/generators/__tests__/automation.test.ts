@@ -32,7 +32,7 @@ const request = {
 describe('studio/generators/automation', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('faz as duas chamadas (blueprint + código) e monta o manifesto n8nJson a partir dos inputs', async () => {
+  it('faz as duas chamadas (blueprint + código) e monta o manifesto manifestJson a partir dos inputs', async () => {
     invokeTextMock
       .mockResolvedValueOnce('Blueprint em markdown')
       .mockResolvedValueOnce('```python\nprint("automacao")\n```');
@@ -51,7 +51,7 @@ describe('studio/generators/automation', () => {
     expect(codeTemp).toBe(0.2);
     expect(codePrompt).toContain('Python 3.11');
 
-    const manifest = JSON.parse(result.n8nJson);
+    const manifest = JSON.parse(result.manifestJson);
     expect(manifest.status).toBe('draft');
     expect(manifest.requires_review_before_activation).toBe(true);
     expect(manifest.trigger).toEqual({ id: 'new_lead', label: 'Novo lead criado' });
@@ -67,7 +67,7 @@ describe('studio/generators/automation', () => {
 
     const result = await generateAutomation(request);
 
-    const manifest = JSON.parse(result.n8nJson);
+    const manifest = JSON.parse(result.manifestJson);
     expect(manifest.requires_review_before_activation).toBe(true);
     expect(manifest.status).toBe('draft');
   });
