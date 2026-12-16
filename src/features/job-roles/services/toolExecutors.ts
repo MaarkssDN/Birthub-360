@@ -294,22 +294,40 @@ const meetingAnalyze: ToolExecutor = async (ctx) => {
   };
 };
 
+// Contrato REAL de google.service.ts (FIX-CALENDARIO-REUNIOES-20261215): antes este executor
+// chamava {title,startTime,endTime} e lia result.id — o serviço exige {summary,start:Date,end:Date}
+// e devolve {googleEventId,meetUrl}, então meeting.schedule sempre quebrava em runtime.
 interface GoogleCalendarContract {
   createCalendarEvent(
     organizationId: string,
-    input: { title: string; startTime: string; endTime: string; attendeeEmails?: string[] },
-  ): Promise<{ id: string; meetLink?: string | null }>;
+    input: {
+      summary: string;
+      start: Date;
+      end: Date;
+      attendees?: string[];
+      timeZone?: string;
+      idempotencyKey?: string;
+    },
+  ): Promise<{ googleEventId: string; meetUrl: string | null; iCalUID: string | null }>;
   getUpcomingCalendarEvents?(
     organizationId: string,
     maxResults?: number,
   ): Promise<
-    Array<{ id: string; summary: string; start?: string; end?: string; meetLink?: string | null }>
+    Array<{
+      id: string;
+      summary: string;
+      start: string | null;
+      end: string | null;
+      hangoutLink: string | null;
+      attendees: string[];
+      allDay: boolean;
+    }>
   >;
 }
 
 const meetingRead: ToolExecutor = async (ctx) => {
   const service = container.resolve<GoogleCalendarContract>('GoogleCalendarService');
-  const maxResults = num(ctx.resource.maxResults) ?? 5;
+  const maxResults = Math.min(50, Math.max(1, Math.trunc(num(ctx.resource.maxResults) ?? 5)));
   const events = service.getUpcomingCalendarEvents
     ? await service.getUpcomingCalendarEvents(ctx.organizationId, maxResults)
     : [];
@@ -329,20 +347,36 @@ const meetingRead: ToolExecutor = async (ctx) => {
 
 const meetingSchedule: ToolExecutor = async (ctx) => {
   const title = requireStr(ctx.resource, 'title');
-  const startTime = requireStr(ctx.resource, 'startTime');
-  const endTime = requireStr(ctx.resource, 'endTime');
+  const start = new Date(requireStr(ctx.resource, 'startTime'));
+  const end = new Date(requireStr(ctx.resource, 'endTime'));
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+    throw new Error('resource.startTime/endTime inválidos: fim deve ser posterior ao início.');
+  }
+  const attendees = Array.isArray(ctx.resource.attendeeEmails)
+    ? ctx.resource.attendeeEmails.filter(
+        (e): e is string => typeof e === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e),
+      )
+    : undefined;
   const service = container.resolve<GoogleCalendarContract>('GoogleCalendarService');
   const result = await service.createCalendarEvent(ctx.organizationId, {
-    title,
-    startTime,
-    endTime,
+    summary: title,
+    start,
+    end,
+    attendees,
+    timeZone: str(ctx.resource.timeZone),
+    idempotencyKey: str(ctx.resource.idempotencyKey),
   });
   return {
     summary: `Reunião "${title}" agendada.`,
-    facts: [{ label: 'eventId', value: result.id, source: 'createCalendarEvent' }],
+    facts: [
+      { label: 'eventId', value: result.googleEventId, source: 'createCalendarEvent' },
+      ...(result.meetUrl
+        ? [{ label: 'meetUrl', value: result.meetUrl, source: 'createCalendarEvent' }]
+        : []),
+    ],
     metrics: {},
-    evidence: [`CalendarEvent.id=${result.id}`],
-    missingData: [],
+    evidence: [`CalendarEvent.id=${result.googleEventId}`],
+    missingData: result.meetUrl ? [] : ['meetUrl'],
     raw: result,
   };
 };

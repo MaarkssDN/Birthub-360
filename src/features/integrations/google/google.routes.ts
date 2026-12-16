@@ -14,7 +14,10 @@ import {
 const router = Router();
 
 // URL real de consentimento OAuth do Google (Gmail + Calendar) para a organização autenticada.
-router.get('/auth-url', (req: Request, res: Response, next: NextFunction): void => {
+// AUDIT-CALENDARIO-20261215: conectar/substituir a credencial Google da organização é ação de
+// gestão (mesma régua do /disconnect abaixo) — sem isto, qualquer papel autenticado podia trocar
+// a conta conectada do tenant inteiro via /auth-url + /callback.
+router.get('/auth-url', requireRole(['ADMIN', 'GESTOR']), (req: Request, res: Response, next: NextFunction): void => {
   try {
     const { organizationId } = (req as AuthRequest).user;
     const url = getGoogleAuthUrl(organizationId);
@@ -33,7 +36,7 @@ router.get('/auth-url', (req: Request, res: Response, next: NextFunction): void 
 // Callback do Google — chegada via navegação do próprio navegador do usuário (mesma sessão
 // autenticada que iniciou o /auth-url), então redireciona de volta para a tela de Integrações
 // em vez de devolver JSON cru.
-router.get('/callback', async (req: Request, res: Response): Promise<void> => {
+router.get('/callback', requireRole(['ADMIN', 'GESTOR']), async (req: Request, res: Response): Promise<void> => {
   const { organizationId } = (req as AuthRequest).user;
   const redirectBack = (status: 'connected' | 'error', message?: string): void => {
     const params = new URLSearchParams({ google: status, ...(message ? { message } : {}) });

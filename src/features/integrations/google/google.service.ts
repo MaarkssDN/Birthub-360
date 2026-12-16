@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { env } from '../../../config/env.js';
 import { fetchWithTimeout, withTimeout } from '../../../lib/http.js';
@@ -283,6 +283,9 @@ export interface UpcomingCalendarEvent {
    * do Google) — usado para sugerir automaticamente qual Lead vincular (`leads/lookup?q=<email>`),
    * nunca para vincular sozinho: a extensão só oferece a sugestão, o clique continua do usuário. */
   attendees: string[];
+  /** true quando o Google devolve `date` (dia inteiro) em vez de `dateTime` — sem isto o
+   * consumidor tratava '2026-08-03' como instante e deslocava o evento conforme o fuso local. */
+  allDay: boolean;
 }
 
 /** Próximos eventos reais do Google Calendar da conta conectada — prova de que a integração funciona de verdade. */
@@ -294,9 +297,11 @@ export async function getUpcomingCalendarEvents(
 
   const params = new URLSearchParams({
     timeMin: new Date().toISOString(),
-    maxResults: String(maxResults),
+    // Teto no serviço (não só no caller): maxResults cru permitia pedir a agenda inteira.
+    maxResults: String(Math.min(50, Math.max(1, Math.trunc(maxResults) || 5))),
     singleEvents: 'true',
     orderBy: 'startTime',
+    timeZone: 'America/Sao_Paulo',
   });
   let response = await fetchWithTimeout(
     `https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`,
@@ -348,6 +353,7 @@ export async function getUpcomingCalendarEvents(
     attendees: (item.attendees || [])
       .filter((attendee) => !attendee.self && attendee.email)
       .map((attendee) => attendee.email as string),
+    allDay: !item.start?.dateTime && !!item.start?.date,
   }));
 }
 
@@ -356,6 +362,55 @@ export interface CreateCalendarEventInput {
   start: Date;
   end: Date;
   attendees?: string[];
+  /** Fuso IANA do evento (default America/Sao_Paulo) — enviado ao Google junto do dateTime. */
+  timeZone?: string;
+  /**
+   * Chave de idempotência do caller (ex.: `booking:<activityId>`). Com ela, o ID do evento é
+   * determinístico por tenant: retry após timeout ambíguo recebe 409 do Google e devolve o
+   * evento já criado, em vez de duplicar a reunião.
+   */
+  idempotencyKey?: string;
+}
+
+const DEFAULT_CALENDAR_TIMEZONE = 'America/Sao_Paulo';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateCreateInput(input: CreateCalendarEventInput): {
+  summary: string;
+  attendees: string[];
+  timeZone: string;
+} {
+  const summary = input.summary?.trim();
+  if (!summary || summary.length > 1024) {
+    throw new AppError('Título do evento é obrigatório (máx. 1024 caracteres).', 400);
+  }
+  if (
+    !(input.start instanceof Date) ||
+    !(input.end instanceof Date) ||
+    Number.isNaN(input.start.getTime()) ||
+    Number.isNaN(input.end.getTime()) ||
+    input.end <= input.start
+  ) {
+    throw new AppError('Intervalo do evento inválido: fim deve ser posterior ao início.', 400);
+  }
+  const attendees = [...new Set((input.attendees ?? []).map((e) => e.trim().toLowerCase()))];
+  if (attendees.length > 100 || attendees.some((e) => !EMAIL_RE.test(e))) {
+    throw new AppError('Lista de participantes inválida (e-mails válidos, máx. 100).', 400);
+  }
+  const timeZone = input.timeZone ?? DEFAULT_CALENDAR_TIMEZONE;
+  try {
+    new Intl.DateTimeFormat('pt-BR', { timeZone });
+  } catch {
+    throw new AppError(`Fuso horário inválido: ${timeZone}.`, 400);
+  }
+  return { summary, attendees, timeZone };
+}
+
+/** ID determinístico tenant-scoped: mesma chave em outra organização gera outro ID (sem colisão
+ * nem vazamento de existência entre tenants). Hex é subconjunto do alfabeto aceito pelo Google. */
+function deterministicEventId(organizationId: string, idempotencyKey: string): string {
+  const hash = createHash('sha256').update(`${organizationId}:${idempotencyKey}`).digest('hex');
+  return `bh${hash.slice(0, 40)}`;
 }
 
 export interface CreateCalendarEventResult {
@@ -383,15 +438,18 @@ export async function createCalendarEvent(
   organizationId: string,
   input: CreateCalendarEventInput,
 ): Promise<CreateCalendarEventResult> {
+  const { summary, attendees, timeZone } = validateCreateInput(input);
   let accessToken = await getValidAccessToken(organizationId);
 
-  const eventId = `atlascic${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const eventId = input.idempotencyKey
+    ? deterministicEventId(organizationId, input.idempotencyKey)
+    : `atlascic${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const eventPayload = {
     id: eventId,
-    summary: input.summary,
-    start: { dateTime: input.start.toISOString() },
-    end: { dateTime: input.end.toISOString() },
-    attendees: input.attendees ? input.attendees.map((email) => ({ email })) : undefined,
+    summary,
+    start: { dateTime: input.start.toISOString(), timeZone },
+    end: { dateTime: input.end.toISOString(), timeZone },
+    attendees: attendees.length ? attendees.map((email) => ({ email })) : undefined,
     conferenceData: {
       createRequest: {
         requestId: eventId,
@@ -435,6 +493,19 @@ export async function createCalendarEvent(
       15_000,
       ['www.googleapis.com'],
     );
+  }
+
+  if (!response.ok && response.status === 409 && input.idempotencyKey) {
+    // Replay idempotente: o evento desta chave já existe (retry após timeout ambíguo).
+    const existing = await fetchWithTimeout(
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventId}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      15_000,
+      ['www.googleapis.com'],
+    );
+    if (existing.ok) {
+      response = existing;
+    }
   }
 
   if (!response.ok) {
