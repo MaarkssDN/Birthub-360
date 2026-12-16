@@ -49,7 +49,7 @@ describe('useAuthForm', () => {
     expect(result.current.formState.isLoading).toBe(false);
   });
 
-  it('submit com e-mail válido percorre loading e termina sem erro', async () => {
+  it('submit com e-mail válido falha de forma observável (sem login simulado)', async () => {
     const { result } = renderHook(() => useAuthForm());
 
     act(() => result.current.setEmail('  ana@empresa.com.br  '));
@@ -60,6 +60,16 @@ describe('useAuthForm', () => {
     });
 
     expect(result.current.formState.isLoading).toBe(false);
-    expect(result.current.formState.errorMessage).toBeNull();
+    expect(result.current.formState.errorMessage).toMatch(/Autenticação indisponível/i);
+  });
+
+  it('submit com e-mail malformado é rejeitado sem loading', async () => {
+    const { result } = renderHook(() => useAuthForm());
+    act(() => result.current.setEmail('ana@empresa'));
+    await act(async () => {
+      await result.current.handleLoginSubmit({ preventDefault: () => {} } as React.FormEvent);
+    });
+    expect(result.current.formState.errorMessage).toBe('Informe um e-mail corporativo válido.');
+    expect(result.current.formState.isLoading).toBe(false);
   });
 });
