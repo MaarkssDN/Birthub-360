@@ -310,7 +310,7 @@ export function Landing360PublicPage({
               HubSpot, Salesforce e Pipedrive seguem em homologação.
             </p>
             <div className="b360-platform-badge">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#00D4FF] animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#00D4FF] motion-safe:animate-pulse" />
               <span>Persistência RLS Multi-Tenant</span>
             </div>
             <div className="b360-card-action">
@@ -329,7 +329,7 @@ export function Landing360PublicPage({
               preditivas fundamentadas no histórico real de negociações para destravar o fechamento.
             </p>
             <div className="b360-platform-badge">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#FF2D9B] animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#FF2D9B] motion-safe:animate-pulse" />
               <span>Copiloto Contextual & NBA</span>
             </div>
             <div className="b360-card-action">
@@ -348,7 +348,7 @@ export function Landing360PublicPage({
               rígidas de SLA e supervisão autônoma para garantir passagens de bastão sem fricção.
             </p>
             <div className="b360-platform-badge">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#FFC107] animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#FFC107] motion-safe:animate-pulse" />
               <span>Passagem de Bastão com SLA</span>
             </div>
             <div className="b360-card-action">
@@ -516,7 +516,7 @@ export function Landing360PublicPage({
           <div className="b360-copilot-card">
             <div className="b360-copilot-top">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#00D4FF] animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-[#00D4FF] motion-safe:animate-pulse" />
                 <span>COPILOTO ON-LINE</span>
               </div>
               <small>Simulação Contextual</small>
@@ -577,7 +577,7 @@ export function Landing360PublicPage({
             <article key={integ.name} className="b360-integration-card">
               <div className="b360-integration-header">
                 <div className="b360-integration-title">
-                  <img src={integ.icon} alt={`${integ.name} logo`} />
+                  <img src={integ.icon} alt={`${integ.name} logo`} width={44} height={44} loading="lazy" decoding="async" />
                   <h3>{integ.name}</h3>
                 </div>
                 <span className={`b360-status-pill ${integ.status}`}>
@@ -599,7 +599,7 @@ export function Landing360PublicPage({
       <section className="b360-section b360-proof-stage" id="provas-sociais">
         <div className="b360-sectionhead">
           <div className="b360-eyebrow">CONFIANÇA E SEGURANÇA</div>
-          <h2>Garantias reais de plataforma, não promessas de marketing.</h2>
+          <h2>Controles de plataforma descritos sem promessa de marketing.</h2>
           <p>
             Isolamento multi-tenant, criptografia de dados e conformidade LGPD fazem parte da
             arquitetura do Birth Hub 360°.
@@ -607,10 +607,10 @@ export function Landing360PublicPage({
         </div>
 
         {/* Selos de Segurança e Certificações */}
-        <div className="b360-trust-seals" aria-label="Garantias de segurança e conformidade">
+        <div className="b360-trust-seals" role="group" aria-label="Controles de segurança e conformidade">
           <div className="b360-seal-item">
             <ShieldCheck className="w-5 h-5 text-emerald-400" />
-            <span>Criptografia AES-256 Ponta a Ponta</span>
+            <span>Criptografia AES-256-GCM em repouso para credenciais e PII</span>
           </div>
           <div className="b360-seal-item">
             <Lock className="w-5 h-5 text-cyan-400" />
@@ -622,7 +622,7 @@ export function Landing360PublicPage({
           </div>
           <div className="b360-seal-item">
             <Award className="w-5 h-5 text-amber-400" />
-            <span>Controles alinhados a ISO 27001 (Ready)</span>
+            <span>Governança, auditoria e rastreabilidade de acessos</span>
           </div>
         </div>
       </section>
@@ -697,7 +697,7 @@ export function Landing360PublicPage({
             {/* Bloco do Formulário ou Sucesso */}
             <div>
               {leadSubmitted ? (
-                <div className="text-center py-8 space-y-4 rounded-2xl bg-slate-900/80 dark:bg-[#071322]/90 p-6 border border-emerald-500/30">
+                <div role="status" aria-live="polite" className="text-center py-8 space-y-4 rounded-2xl bg-slate-900/80 dark:bg-[#071322]/90 p-6 border border-emerald-500/30">
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400">
                     <CheckCircle2 className="h-8 w-8" />
                   </div>
@@ -756,6 +756,7 @@ export function Landing360PublicPage({
                       value={leadForm.nome}
                       onChange={(e) => setLeadForm({ ...leadForm, nome: e.target.value })}
                       placeholder="Ex: Mariana Albuquerque"
+                      autoComplete="name"
                       className="b360-form-input"
                     />
                   </div>
@@ -774,6 +775,7 @@ export function Landing360PublicPage({
                       value={leadForm.email}
                       onChange={(e) => setLeadForm({ ...leadForm, email: e.target.value })}
                       placeholder="voce@suaempresa.com.br"
+                      autoComplete="email"
                       className="b360-form-input"
                     />
                   </div>
@@ -791,19 +793,22 @@ export function Landing360PublicPage({
                       value={leadForm.whatsapp}
                       onChange={(e) => setLeadForm({ ...leadForm, whatsapp: e.target.value })}
                       placeholder="(11) 99999-9999"
+                      autoComplete="tel"
+                      inputMode="tel"
                       className="b360-form-input"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-mono text-slate-300 mb-1.5">
+                  <fieldset className="m-0 border-0 p-0">
+                    <legend className="block text-xs font-mono text-slate-300 mb-1.5">
                       Tamanho da Equipe Comercial
-                    </label>
+                    </legend>
                     <div className="b360-team-chips">
                       {['1 a 5', '6 a 15', '16 a 50', '50+'].map((sz) => (
                         <button
                           key={sz}
                           type="button"
+                          aria-pressed={leadForm.equipe === sz}
                           onClick={() => setLeadForm({ ...leadForm, equipe: sz })}
                           className={`b360-chip-btn ${leadForm.equipe === sz ? 'active' : ''}`}
                         >
@@ -811,7 +816,7 @@ export function Landing360PublicPage({
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </fieldset>
 
                   <div className="pt-1">
                     <label className="flex items-start gap-2 text-[11px] text-slate-400 cursor-pointer">
@@ -833,7 +838,7 @@ export function Landing360PublicPage({
                   )}
 
                   <div className="pt-2">
-                    <button type="submit" disabled={leadLoading} className="b360-submit-cta">
+                    <button type="submit" disabled={leadLoading} aria-busy={leadLoading} className="b360-submit-cta">
                       {leadLoading
                         ? 'Enviando Solicitação...'
                         : 'SOLICITAR DEMONSTRAÇÃO GRATUITA →'}

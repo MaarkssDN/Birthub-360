@@ -48,7 +48,7 @@ describe('useAuthForm', () => {
     expect(result.current.formState.isLoading).toBe(false);
   });
 
-  it('handleLoginSubmit com e-mail válido completa sem erro', async () => {
+  it('handleLoginSubmit com e-mail válido não simula sucesso sem provedor', async () => {
     const { result } = renderHook(() => useAuthForm());
 
     act(() => {
@@ -62,6 +62,6 @@ describe('useAuthForm', () => {
     });
 
     expect(result.current.formState.isLoading).toBe(false);
-    expect(result.current.formState.errorMessage).toBeNull();
+    expect(result.current.formState.errorMessage).toMatch(/Autenticação indisponível/i);
   });
 });
