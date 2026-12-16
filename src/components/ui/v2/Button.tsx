@@ -4,7 +4,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 // Design System unificado (identidade L1–L6): as classes v2 que dependiam de
-// design-v2.css (paleta navy/gold/offwhite — não importada) foram substituídas
+// design-v2.css (paleta navy/gold/offwhite) foram substituídas
 // pelos tokens semânticos canônicos usados pelos primitivos V1
 // (--brand/--on-brand, --surface/--ink/--line, aurora-glass-subtle,
 // --focus-ring, --dur-*/--ease-*). API pública inalterada.
