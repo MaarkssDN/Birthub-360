@@ -11,11 +11,11 @@ import {
   searchSimilarWonDealsInQdrant,
   VECTOR_DIMENSION,
 } from '../../../lib/qdrant/funnelVectorStore.ts';
+import type { NextBestActionResult } from '../../activities/services/next-best-action.service.js';
 import {
   computeLookalikeScore,
   type LookalikeScoreResult,
 } from '../../prospecting/services/lookalike-scoring.service.js';
-import type { NextBestActionResult } from '../../activities/services/next-best-action.service.js';
 import type {
   NextBestActionData,
   PredictiveScoreData,
@@ -482,7 +482,7 @@ export class PredictiveScoringNbaService {
 
     // Atualiza o lead no banco de dados com o novo score preditivo
     await prisma.lead.update({
-      where: { id: leadId },
+      where: { id: leadId, organizationId },
       data: { score: predictiveScore },
     });
 

@@ -134,11 +134,17 @@ describe('LeadDeduplicationService.deduplicateByEmail', () => {
     // destruído junto com os leads duplicados (comportamento do bug antigo, via hard cascade
     // delete).
     expect(noteUpdateMany).toHaveBeenCalledWith({
-      where: { leadId: { in: ['lead-mid-value', 'lead-low-value'] } },
+      where: {
+        leadId: { in: ['lead-mid-value', 'lead-low-value'] },
+        lead: { organizationId: 'org-1' },
+      },
       data: { leadId: 'lead-high-value' },
     });
     expect(timelineEventUpdateMany).toHaveBeenCalledWith({
-      where: { leadId: { in: ['lead-mid-value', 'lead-low-value'] } },
+      where: {
+        leadId: { in: ['lead-mid-value', 'lead-low-value'] },
+        lead: { organizationId: 'org-1' },
+      },
       data: { leadId: 'lead-high-value' },
     });
     expect(activityUpdateMany).toHaveBeenCalledWith({

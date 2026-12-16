@@ -291,10 +291,13 @@ export async function executeAction(action: ExecutableAction): Promise<Execution
       if (!action.organizationId || !payload.leadId) {
         return { sent: false, reason: 'unsupported_action' };
       }
-      await prisma.lead.updateMany({
-        where: { id: payload.leadId, organizationId: action.organizationId },
+      // FIX-LEADS-TENANT-6: sem checar count, lead estrangeiro/soft-deletado
+      // recebia a Note mesmo com updateMany afetando 0 linhas.
+      const { count } = await prisma.lead.updateMany({
+        where: { id: payload.leadId, organizationId: action.organizationId, deletedAt: null },
         data: { status: 'Cadencia_Iniciada' },
       });
+      if (count === 0) return { sent: false, reason: 'target_not_found' };
       await prisma.note.create({
         data: {
           leadId: payload.leadId,

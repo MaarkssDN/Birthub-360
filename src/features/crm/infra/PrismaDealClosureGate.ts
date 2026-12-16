@@ -29,7 +29,7 @@ const TYPE_TO_DB: Record<
 
 async function assertLeadInTenant(organizationId: string, leadId: string): Promise<void> {
   const lead = await prisma.lead.findFirst({
-    where: { id: leadId, organizationId },
+    where: { id: leadId, organizationId, deletedAt: null },
     select: { id: true },
   });
   if (!lead) throw new AppError('Lead não encontrado.', 404);
