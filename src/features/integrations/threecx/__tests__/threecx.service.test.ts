@@ -79,6 +79,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   assertSafeExternalUrlMock.mockResolvedValue(undefined);
   isSuppressedMock.mockResolvedValue(false);
+  // Guarda de FK por tenant (make3CXCall): lead do próprio tenant por padrão.
+  prismaMock.lead.findFirst.mockResolvedValue({ id: 'lead-1' });
 });
 
 describe('get3CXConnectionsForOrg / save3CXConnectionForOrg / delete3CXConnectionForOrg', () => {
@@ -298,6 +300,22 @@ describe('make3CXCall', () => {
       leadId: null,
       email: 'ana@exemplo.com',
     });
+
+    vi.unstubAllGlobals();
+  });
+
+  // FIX-AUTORIZACAO-2-20261215: leadId de outra organização é rejeitado antes
+  // de discar — a Activity pós-chamada usa FK simples, sem amarra de tenant.
+  it('rejeita leadId de outro tenant sem discar nem gravar Activity', async () => {
+    const { make3CXCall } = await import('../threecx.service.js');
+    prismaMock.lead.findFirst.mockResolvedValue(null);
+    vi.stubGlobal('fetch', vi.fn());
+
+    await expect(
+      make3CXCall('org-a', 'conn-1', '11999998888', 'lead-de-outro-tenant'),
+    ).rejects.toThrow('Lead vinculado não encontrado nesta organização.');
+    expect(fetch).not.toHaveBeenCalled();
+    expect(prismaMock.activity.create).not.toHaveBeenCalled();
 
     vi.unstubAllGlobals();
   });
