@@ -38,11 +38,51 @@ function sanitizeFilename(filename: string): string {
   return cleaned.trim() || 'download';
 }
 
+// Teto para a conversão Blob -> base64 em memória (FIX-CAPACITOR-20261215, F7):
+// sem limite, um export gigante trava/derruba o WebView em vez de falhar com
+// erro tratável pelo chamador.
+const MAX_NATIVE_DOWNLOAD_BYTES = 50 * 1024 * 1024;
+const EXPORTS_DIR = 'exports';
+
+async function cleanupPreviousExports(): Promise<void> {
+  // Remove exports anteriores (best effort): o arquivo compartilhado precisa
+  // continuar existindo enquanto o app destino lê a URI concedida, então a
+  // limpeza acontece no próximo download, não logo após o share. Isso limita
+  // a persistência de exports sensíveis no cache ao último arquivo gerado.
+  try {
+    const { files } = await Filesystem.readdir({
+      path: EXPORTS_DIR,
+      directory: Directory.Cache,
+    });
+    await Promise.all(
+      files
+        .filter((file) => file.type === 'file')
+        .map((file) =>
+          Filesystem.deleteFile({
+            path: `${EXPORTS_DIR}/${file.name}`,
+            directory: Directory.Cache,
+          }).catch(() => undefined),
+        ),
+    );
+  } catch {
+    // Diretório ainda não existe no primeiro download — nada a limpar.
+  }
+}
+
 async function downloadNative(blob: Blob, filename: string): Promise<void> {
+  if (blob.size > MAX_NATIVE_DOWNLOAD_BYTES) {
+    throw new Error(
+      `Arquivo grande demais para compartilhar pelo app (${Math.ceil(blob.size / 1024 / 1024)} MB; limite de 50 MB).`,
+    );
+  }
   const safeName = sanitizeFilename(filename);
+  await cleanupPreviousExports();
   const data = await blobToBase64(blob);
+  // Nome único dentro de exports/ (escopo do FileProvider Android): não
+  // sobrescreve um export anterior ainda em leitura pelo app destino.
+  const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}-${safeName}`;
   const written = await Filesystem.writeFile({
-    path: safeName,
+    path: `${EXPORTS_DIR}/${uniqueName}`,
     data,
     directory: Directory.Cache,
     recursive: true,
