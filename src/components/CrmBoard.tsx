@@ -694,8 +694,8 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
         <div className="px-6 pt-4 shrink-0">
           <ContextualTip
             id="tip-crm-pipeline"
-            title="💡 Dica de Gestão de Funil CRM"
-            description="Passe o cursor sobre os cards para ver o tempo de estagnação e tecnologias. Use 'Seleção em Lote' para mover dezenas de leads simultaneamente ou exportá-los para o Bitrix24!"
+            title="Dica do funil"
+            description="Cada card mostra há quanto tempo o negócio está parado e as tecnologias da empresa. Use 'Seleção em Lote' para mover vários leads de uma vez ou exportá-los para o Bitrix24."
           />
         </div>
       )}

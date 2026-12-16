@@ -61,7 +61,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
             <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-tight text-ink">
               Jornada Comercial 360°
             </h2>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-[#D4F434] text-[#121316] shadow-xs">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-brand text-on-brand shadow-xs">
               <span className="w-1.5 h-1.5 rounded-full bg-[#121316] animate-pulse" />
               Ao Vivo
             </span>
@@ -110,7 +110,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
           transition={{ duration: 0.15 }}
           className="lg:col-span-4 p-4 rounded-3xl bg-white dark:bg-[#18191E] border border-line/80 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4)] flex items-center gap-3.5"
         >
-          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-brand/20 to-[#D4F434]/20 border border-brand/30 flex items-center justify-center shrink-0 shadow-xs">
+          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-brand/20 to-brand/5 border border-brand/30 flex items-center justify-center shrink-0 shadow-xs">
             <Building2 className="w-6 h-6 text-brand" />
           </div>
           <div className="min-w-0">
@@ -118,7 +118,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
               <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-ink-2">
                 Enterprise ICP Tier 1
               </span>
-              <span className="w-2 h-2 rounded-full bg-[#D4F434] shadow-[0_0_6px_#D4F434]" />
+              <span className="w-2 h-2 rounded-full bg-brand" />
             </div>
             <h3 className="font-display font-bold text-sm text-ink truncate mt-0.5">
               VTech Telecom &amp; Cloud
@@ -137,7 +137,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
               { label: 'Volume em Funil', val: '4,8M', unit: 'BRL', accent: 'brand' },
               { label: 'Win Rate', val: '34,8%', unit: 'Médio', accent: 'gold' },
               { label: 'Fit Score ICP', val: '96', unit: '/100', accent: 'cyan' },
-              { label: 'Tempo Ciclo', val: '16', unit: 'dias', accent: 'lime' },
+              { label: 'Tempo Ciclo', val: '16', unit: 'dias', accent: 'brand' },
             ].map((metric) => (
               <div
                 key={metric.label}
@@ -195,7 +195,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
           <div className="flex-1 space-y-4 relative">
             {/* Timeline Marker Pin */}
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-[#D4F434] text-[#121316] font-mono font-bold text-xs flex items-center justify-center shadow-[0_0_12px_rgba(212,244,52,0.4)] shrink-0">
+              <div className="w-8 h-8 rounded-full bg-brand text-on-brand font-mono font-bold text-xs flex items-center justify-center shadow-xs shrink-0">
                 <FileText className="w-4 h-4" />
               </div>
               <div>
@@ -232,7 +232,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
                       Sexta-feira · Tempo Médio
                     </span>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#D4F434] text-[#121316]">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-brand text-on-brand">
                     +12% veloc.
                   </span>
                 </div>
@@ -325,7 +325,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
           <div className="flex-1 space-y-4 relative">
             {/* Timeline Marker Pin */}
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-[#D4F434] text-[#121316] font-mono font-bold text-xs flex items-center justify-center shadow-[0_0_12px_rgba(212,244,52,0.4)] shrink-0">
+              <div className="w-8 h-8 rounded-full bg-brand text-on-brand font-mono font-bold text-xs flex items-center justify-center shadow-xs shrink-0">
                 <FileText className="w-4 h-4" />
               </div>
               <div>
@@ -372,7 +372,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
                       Quinta-feira · Score AI
                     </span>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#121316] text-[#D4F434] dark:bg-white dark:text-[#121316]">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-brand/15 text-brand-ink dark:text-brand">
                     85% score
                   </span>
                 </div>
@@ -387,8 +387,12 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
                   >
                     <defs>
                       <linearGradient id="waveGradient2" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#D4F434" stopOpacity="0.5" />
-                        <stop offset="100%" stopColor="#D4F434" stopOpacity="0.0" />
+                        <stop offset="0%" style={{ stopColor: 'var(--brand)' }} stopOpacity="0.5" />
+                        <stop
+                          offset="100%"
+                          style={{ stopColor: 'var(--brand)' }}
+                          stopOpacity="0.0"
+                        />
                       </linearGradient>
                     </defs>
                     <path
@@ -398,7 +402,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
                     <path
                       d="M0 40 Q 30 20, 60 35 T 120 15 T 160 30 T 200 10"
                       fill="none"
-                      stroke="#A5C913"
+                      style={{ stroke: 'var(--brand)' }}
                       strokeWidth="2.5"
                     />
                   </svg>
@@ -492,7 +496,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
                   <span>{node.label}</span>
                   <span
                     className={`w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center ${
-                      isSelected ? 'bg-[#D4F434] text-[#121316]' : 'bg-surface-2 text-ink-2'
+                      isSelected ? 'bg-brand text-on-brand' : 'bg-surface-2 text-ink-2'
                     }`}
                   >
                     {node.count}
@@ -506,7 +510,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
           <button
             type="button"
             onClick={() => navigate('/app/crm')}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D4F434] hover:bg-[#C2E426] text-[#121316] text-xs font-bold font-display shadow-xs transition-transform hover:scale-105 cursor-pointer ml-1"
+            className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand hover:brightness-110 text-on-brand text-xs font-bold font-display shadow-xs transition-transform hover:scale-105 cursor-pointer ml-1"
           >
             <span>Ver Kanban 360°</span>
             <ArrowRight className="w-3 h-3" />

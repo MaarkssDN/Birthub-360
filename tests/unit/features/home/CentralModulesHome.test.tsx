@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CentralModulesHome } from '../../../../src/features/home/CentralModulesHome.js';
 
 /**
@@ -11,11 +11,13 @@ import { CentralModulesHome } from '../../../../src/features/home/CentralModules
  * PR de correção de contraste permanecem renderizadas.
  */
 
+const authState = vi.hoisted(() => ({ currentUser: null as { role: string } | null }));
+
 vi.mock('../../../../src/contexts/AuthContext.js', () => ({
-  useAuth: () => ({ currentUser: null, isPending: false, signOut: vi.fn() }),
+  useAuth: () => ({ currentUser: authState.currentUser, isPending: false, signOut: vi.fn() }),
 }));
 vi.mock('../../../../src/contexts/AuthContext', () => ({
-  useAuth: () => ({ currentUser: null, isPending: false, signOut: vi.fn() }),
+  useAuth: () => ({ currentUser: authState.currentUser, isPending: false, signOut: vi.fn() }),
 }));
 
 vi.mock('../../../../src/lib/soundEffects.js', () => ({
@@ -60,5 +62,39 @@ describe('CentralModulesHome', () => {
     );
 
     expect(window.localStorage.getItem('@birthhub:home-layout')).toBe('flow');
+  });
+
+  describe('Laboratório Visual (ferramenta interna de dev e design)', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      authState.currentUser = null;
+    });
+
+    it('fica oculto num build de produção sem VITE_ENABLE_VISUAL_LAB, mas os filtros continuam', () => {
+      vi.stubEnv('DEV', false);
+      authState.currentUser = { role: 'ADMIN' };
+      renderHome();
+
+      expect(screen.queryByText(/Laboratório Visual/i)).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /Alternativa D: Esteira de Ciclo de Vendas/i }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Filtros da Central de Módulos' })).toBeInTheDocument();
+      expect(screen.getByLabelText('Filtrar módulos ou recursos')).toBeInTheDocument();
+    });
+
+    it('com VITE_ENABLE_VISUAL_LAB=true aparece só para ADMIN', () => {
+      vi.stubEnv('DEV', false);
+      vi.stubEnv('VITE_ENABLE_VISUAL_LAB', 'true');
+
+      authState.currentUser = { role: 'SDR' };
+      const { unmount } = renderHome();
+      expect(screen.queryByText(/Laboratório Visual/i)).not.toBeInTheDocument();
+      unmount();
+
+      authState.currentUser = { role: 'ADMIN' };
+      renderHome();
+      expect(screen.getByText(/Laboratório Visual/i)).toBeInTheDocument();
+    });
   });
 });

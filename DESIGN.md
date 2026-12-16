@@ -16,7 +16,7 @@ Fonte normativa: `src/styles/official-identity.css` e `src/styles/globals.css`.
 
 | Papel | Dark Oficial | Light Oficial | Descrição |
 |---|---|---|---|
-| Fundo Canvas `--bg` | Preto Neon `#0D0D0D` | Canvas Claro `#F8FAFC` | Fundo principal da aplicação |
+| Fundo Canvas `--bg` | Preto Neon `#0D0D0D` | Canvas Claro `#F0EFE9` | Fundo principal da aplicação |
 | Fundo Cards `--surface` | Fundo Cards `#14141A` | Branco Puro `#FFFFFF` | Superfície de cartões e modais |
 | Superfície 2 `--surface2` | `#1C1C24` | `#F1F5F9` | Elementos aninhados, tabelas e pílulas |
 | Texto Principal `--ink` | Branco Neon `#F8F9FF` | Azul Escuro `#0B132B` | Leitura de alto contraste |
@@ -28,6 +28,12 @@ Fonte normativa: `src/styles/official-identity.css` e `src/styles/globals.css`.
 | Crítico / Risco | `#EF4444` | `#DC2626` | Perdas de negócio e desconexão de API |
 | Informativo / Info | `#3B82F6` | `#2563EB` | Avisos de andamento e dicas contextuais |
 | Íris / Inteligência IA | `#8B7DFF` | `#7C3AED` | Copiloto IA e agentes autônomos |
+
+> **Decidido pelo dono do produto (12/12/2026):** o verde-limão `--neon-lime: #d4f434` deixa de ser
+> cor de marca. As variantes `brand`, `lime` e `electric` do `Button` passaram a usar o par oficial
+> `bg-brand` + `text-on-brand`. Verde fica reservado a significado funcional (sucesso, ganho, ok),
+> pelos tokens semânticos da tabela acima. O token continua em `globals.css` só por compatibilidade;
+> não usar em telas novas.
 
 ## Gradientes Oficiais de Assinatura
 

@@ -609,21 +609,21 @@ export function LiveCopilotHUD({
               <div className="border-t border-line/60 bg-surface/50 px-3.5 py-2">
                 <div className="flex items-center justify-between text-[11px] text-ink-2 mb-1">
                   <div className="flex items-center gap-1.5">
-                    <Mic className="w-3 h-3 text-brand animate-pulse" />
+                    <Mic className="w-3 h-3 text-brand" />
                     <span className="font-semibold text-ink">Áudio & Transcrição Live</span>
                   </div>
 
                   <div className="flex items-center gap-0.5" aria-hidden="true">
                     <span
-                      className="h-1.5 w-1 rounded-full bg-brand animate-bounce"
+                      className="h-1.5 w-1 rounded-full bg-brand motion-safe:animate-pulse"
                       style={{ animationDelay: '0ms' }}
                     />
                     <span
-                      className="h-2.5 w-1 rounded-full bg-brand animate-bounce"
+                      className="h-2.5 w-1 rounded-full bg-brand motion-safe:animate-pulse"
                       style={{ animationDelay: '150ms' }}
                     />
                     <span
-                      className="h-1.5 w-1 rounded-full bg-brand animate-bounce"
+                      className="h-1.5 w-1 rounded-full bg-brand motion-safe:animate-pulse"
                       style={{ animationDelay: '300ms' }}
                     />
                   </div>

@@ -93,10 +93,10 @@ export function RealtimeCockpitWidget() {
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    isLiveConnected ? 'bg-emerald-500 animate-ping' : 'bg-amber-500'
+                    isLiveConnected ? 'bg-emerald-500 motion-safe:animate-ping' : 'bg-amber-500'
                   }`}
                 />
-                {isLiveConnected ? 'SSE Live' : 'Polling Ativo'}
+                {isLiveConnected ? 'Ao vivo' : 'Atualização periódica'}
               </span>
             </div>
             <p className="text-xs text-ink-2 font-interface">

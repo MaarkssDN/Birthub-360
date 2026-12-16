@@ -810,28 +810,20 @@ export function Intelligence() {
               )}
 
               {isGenerating && (
-                <div className="flex-1 flex flex-col items-center justify-center">
-                  <div className="relative flex items-center justify-center w-32 h-32 mb-8">
-                    {/* Orbital Rings */}
-                    <motion.div
-                      animate={{ rotate: 360 }}
-                      transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
-                      className="absolute inset-0 border-t border-line border-r border-line border-brand/50 rounded-full"
-                    ></motion.div>
-                    <motion.div
-                      animate={{ rotate: -360 }}
-                      transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
-                      className="absolute inset-2 border-b border-line border-l border-line border-line rounded-full"
-                    ></motion.div>
-                    <div className="absolute inset-4 bg-brand/10 rounded-full blur-md animate-pulse"></div>
-                    <Zap size={32} className="text-brand relative z-10 animate-pulse" />
+                <div
+                  className="flex-1 flex flex-col items-center justify-center"
+                  role="status"
+                  aria-live="polite"
+                >
+                  {/* Onda 04 (Impeccable): os dois anéis girando e os dois pulsos repetiam o que a
+                      barra indeterminada abaixo já comunica ("em andamento"). Ficou só a barra. */}
+                  <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-brand/10">
+                    <Zap size={28} className="text-brand-ink dark:text-brand" aria-hidden="true" />
                   </div>
                   <h3 className="font-black text-2xl text-ink mb-2 tracking-tight">
-                    Gerando Inteligência
+                    Gerando análise
                   </h3>
-                  <p className="font-bold text-xs uppercase tracking-[0.2em] text-brand-ink dark:text-brand">
-                    Processando algoritmos cognitivos...
-                  </p>
+                  <p className="text-sm text-ink-2">Isso costuma levar alguns segundos.</p>
 
                   {/* Barra indeterminada: a duração real da geração é imprevisível (depende do
                       provedor de IA), então não fingimos uma porcentagem — só comunicamos "em

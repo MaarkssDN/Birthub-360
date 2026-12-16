@@ -4,6 +4,8 @@
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
   readonly VITE_API_TIMEOUT_MS?: string;
+  /** 'true' mostra o Laboratório Visual da home para ADMIN num build de produção. */
+  readonly VITE_ENABLE_VISUAL_LAB?: string;
 }
 
 interface ImportMeta {

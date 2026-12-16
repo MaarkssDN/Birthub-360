@@ -358,7 +358,7 @@ function getTechSvgIcon(normalizedName: string, color: string): React.ReactNode 
     case 'react':
       return (
         <svg
-          className="w-3.5 h-3.5 animate-spin-slow"
+          className="w-3.5 h-3.5"
           viewBox="0 0 100 100"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
