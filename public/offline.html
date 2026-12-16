@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Birth Hub 360 — sem conexão</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #0b132b;
+        color: #f4f6fb;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        text-align: center;
+        padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+        box-sizing: border-box;
+      }
+      h1 { font-size: 1.25rem; margin: 0 0 8px; }
+      p { margin: 0 0 20px; opacity: 0.85; line-height: 1.5; }
+      button {
+        background: #f4f6fb;
+        color: #0b132b;
+        border: 0;
+        border-radius: 8px;
+        padding: 12px 20px;
+        font-size: 1rem;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sem conexão com o servidor</h1>
+      <p>Não foi possível alcançar o Birth Hub 360 agora. Verifique sua conexão e tente novamente.</p>
+      <button type="button" id="retry">Tentar novamente</button>
+    </main>
+    <script>
+      // FIX-CAPACITOR lote 36: quando a conexão volta, tenta de novo sozinho
+      // (uma vez por evento online, sem loop) em vez de exigir toque manual.
+      var retrying = false;
+      function retry() {
+        if (retrying) return;
+        retrying = true;
+        window.location.reload();
+      }
+      document.getElementById('retry').addEventListener('click', retry);
+      window.addEventListener('online', retry);
+    </script>
+  </body>
+</html>
