@@ -11,3 +11,15 @@ capacitor-cordova-ios-plugins
 # Generated Config files
 App/App/capacitor.config.json
 App/App/config.xml
+
+# Artefatos de assinatura/publicação — nunca commitar (segredos e binários)
+*.p12
+*.cer
+*.mobileprovision
+AuthKey_*.p8
+*.ipa
+*.xcarchive
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+fastlane/test_output

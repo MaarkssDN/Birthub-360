@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -47,34 +48,122 @@ describe('[Squad 80 · Mobile & Multiplataforma] Onda 3 — Navi (80), Ceci (83)
   });
 
   describe('[83 · Ceci] Automação de renovação de certificados e perfis iOS via Fastlane Match', () => {
-    it('possui Fastfile configurado com match e aciona renew_certificates quando faltam <= 14 dias', () => {
-      const fastfileContent = readFileSync(path.join(process.cwd(), 'ios/fastlane/Fastfile'), 'utf-8');
-      expect(fastfileContent).toContain('lane :sync_certificates');
-      expect(fastfileContent).toContain('lane :renew_certificates');
-      expect(fastfileContent).toContain('match(');
-
-      const now = new Date('2026-11-20T12:00:00Z');
-      const expiringSoon = evaluateIosSigningCertificateHealth(
-        {
-          profileName: 'BirthHub360 AppStore',
-          bundleId: 'com.birthhub360.mobile',
-          expiresAt: new Date('2026-11-28T12:00:00Z'), // 8 dias
-        },
+    const bundleId = 'br.com.birthhub360.prospector';
+    const now = new Date('2026-11-20T12:00:00Z');
+    const evaluate = (expiresAt: Date) =>
+      evaluateIosSigningCertificateHealth(
+        { profileName: 'BirthHub360 AppStore', bundleId, expiresAt },
         now,
       );
-      expect(expiringSoon.status).toBe('RENEWAL_REQUIRED');
-      expect(expiringSoon.fastlaneCommand).toBe('bundle exec fastlane ios renew_certificates');
 
-      const healthy = evaluateIosSigningCertificateHealth(
-        {
-          profileName: 'BirthHub360 AppStore',
-          bundleId: 'com.birthhub360.mobile',
-          expiresAt: new Date('2027-06-01T12:00:00Z'),
-        },
-        now,
+    it('Fastfile usa o bundle ID real, sem workspace inexistente nem renovação forçada', () => {
+      const fastfile = readFileSync(path.join(process.cwd(), 'ios/fastlane/Fastfile'), 'utf-8');
+      expect(fastfile).toContain('lane :sync_certificates');
+      expect(fastfile).toContain('lane :renew_certificates');
+      expect(fastfile).toContain(bundleId);
+      expect(fastfile).not.toContain('com.birthhub360.mobile');
+      expect(fastfile).not.toContain('App.xcworkspace');
+      expect(fastfile).not.toContain('force: true');
+      expect(fastfile).toContain('CONFIRM_IOS_PUBLISH');
+      expect(fastfile).toContain('ALLOW_MATCH_WRITE');
+    });
+
+    it('aciona renew_certificates na fronteira de 14 dias e quando expirado', () => {
+      expect(evaluate(new Date('2026-12-04T12:00:00Z')).status).toBe('RENEWAL_REQUIRED');
+      expect(evaluate(new Date('2026-12-04T12:00:00Z')).fastlaneCommand).toBe(
+        'bundle exec fastlane ios renew_certificates',
       );
-      expect(healthy.status).toBe('VALID');
-      expect(healthy.fastlaneCommand).toBeNull();
+      expect(evaluate(new Date('2026-11-19T12:00:00Z')).status).toBe('EXPIRED');
+      expect(evaluate(new Date('2026-12-05T12:00:00Z')).status).toBe('VALID');
+      expect(evaluate(new Date('2026-12-05T12:00:00Z')).fastlaneCommand).toBeNull();
+    });
+
+    it('data inválida é INVALID (fail-closed), nunca VALID', () => {
+      const invalid = evaluate(new Date('not-a-date'));
+      expect(invalid.status).toBe('INVALID');
+      expect(invalid.fastlaneCommand).toBeNull();
+      expect(Number.isNaN(invalid.daysRemaining)).toBe(true);
+    });
+
+    it('artefatos de assinatura estão no .gitignore do iOS e speech tem usage description', () => {
+      const gitignore = readFileSync(path.join(process.cwd(), 'ios/.gitignore'), 'utf-8');
+      for (const pattern of ['*.p12', '*.mobileprovision', 'AuthKey_*.p8', '*.ipa']) {
+        expect(gitignore).toContain(pattern);
+      }
+      const infoPlist = readFileSync(
+        path.join(process.cwd(), 'ios/App/App/Info.plist'),
+        'utf-8',
+      );
+      expect(infoPlist).toContain('NSSpeechRecognitionUsageDescription');
+      expect(infoPlist).not.toContain('<string>armv7</string>');
+    });
+
+    it('projeto referencia PrivacyInfo e entitlements; exportação é manual sem team no repo', () => {
+      const pbxproj = readFileSync(
+        path.join(process.cwd(), 'ios/App/App.xcodeproj/project.pbxproj'),
+        'utf-8',
+      );
+      expect(pbxproj).toContain('PrivacyInfo.xcprivacy in Resources');
+      expect(pbxproj).toContain('CODE_SIGN_ENTITLEMENTS = App/App.entitlements');
+      const privacy = readFileSync(
+        path.join(process.cwd(), 'ios/App/App/PrivacyInfo.xcprivacy'),
+        'utf-8',
+      );
+      expect(privacy).toContain('NSPrivacyTracking');
+      const exportOptions = readFileSync(
+        path.join(process.cwd(), 'ios/ExportOptions.plist'),
+        'utf-8',
+      );
+      expect(exportOptions).toContain('app-store-connect');
+      expect(exportOptions).not.toContain('<key>teamID</key>');
+    });
+
+    it('workflow de release é manual, protegido e falha fechado sem secrets', () => {
+      const workflow = readFileSync(
+        path.join(process.cwd(), '.github/workflows/ios-release.yml'),
+        'utf-8',
+      );
+      expect(workflow).toContain('workflow_dispatch');
+      expect(workflow).toContain('environment: ios-release');
+      expect(workflow).toContain('secrets.MATCH_PASSWORD');
+      expect(workflow).not.toContain('pull_request');
+      expect(workflow).not.toContain('push:');
+    });
+
+    it('verify-ios-state passa e Fastlane assina manual com profile do Match', () => {
+      const output = execFileSync(
+        process.execPath,
+        [path.join(process.cwd(), 'scripts/verify-ios-state.mjs')],
+        { encoding: 'utf-8' },
+      );
+      expect(output).toContain('verify-ios-state: OK');
+      const fastfile = readFileSync(path.join(process.cwd(), 'ios/fastlane/Fastfile'), 'utf-8');
+      expect(fastfile).toContain('CODE_SIGN_STYLE=Manual');
+      expect(fastfile).toContain('match AppStore');
+      const buildWorkflow = readFileSync(
+        path.join(process.cwd(), '.github/workflows/ios-build.yml'),
+        'utf-8',
+      );
+      expect(buildWorkflow).toContain('verify-ios-state.mjs');
+      expect(buildWorkflow).toContain('generic/platform=iOS Simulator');
+    });
+
+    it('ATS fechado, API key via ambiente e checksum do archive', () => {
+      const infoPlist = readFileSync(
+        path.join(process.cwd(), 'ios/App/App/Info.plist'),
+        'utf-8',
+      );
+      expect(infoPlist).toContain('NSAppTransportSecurity');
+      expect(infoPlist).not.toMatch(/NSAllowsArbitraryLoads<\/key>\s*<true\/>/);
+      const fastfile = readFileSync(path.join(process.cwd(), 'ios/fastlane/Fastfile'), 'utf-8');
+      expect(fastfile).toContain('app_store_connect_api_key');
+      expect(fastfile).toContain('APP_STORE_CONNECT_API_KEY_CONTENT');
+      const buildWorkflow = readFileSync(
+        path.join(process.cwd(), '.github/workflows/ios-build.yml'),
+        'utf-8',
+      );
+      expect(buildWorkflow).toContain('shasum -a 256');
+      expect(buildWorkflow).toContain('drift');
     });
   });
 
