@@ -11,6 +11,17 @@ export class ToolPermissionError extends Error {
   }
 }
 
+/** Registro conflitante: mesmo nome, implementação/permissão diferente da já registrada. */
+export class ToolRegistrationConflictError extends Error {
+  constructor(toolName: string) {
+    super(
+      `Tool '${toolName}' já registrada com implementação ou permissão diferente; ` +
+        'registro duplicado não sobrescreve a tool existente.',
+    );
+    this.name = 'ToolRegistrationConflictError';
+  }
+}
+
 /**
  * Bloqueador B-08: Timeout rígido individual (máx 15s) em todas as tools de agentes de runtime.
  * Garante que uma tool externa travada ou lenta seja abortada com exceção sem congelar o enxame.
@@ -58,6 +69,23 @@ export class ToolExecutionEngine {
   private registeredTools: Map<string, ToolDefinition> = new Map();
 
   public registerTool(tool: ToolDefinition) {
+    if (!tool.name?.trim()) {
+      throw new Error('Tool sem nome não pode ser registrada.');
+    }
+    const existing = this.registeredTools.get(tool.name);
+    if (existing) {
+      // Re-registro idempotente da MESMA implementação (ex.: hot reload/import
+      // repetido) é no-op; trocar implementação ou rebaixar requiredPermission
+      // pelo mesmo nome é conflito explícito — nunca sobrescrita silenciosa,
+      // que permitiria substituir uma tool restrita por uma sem permissão.
+      if (
+        existing.execute !== tool.execute ||
+        existing.requiredPermission !== tool.requiredPermission
+      ) {
+        throw new ToolRegistrationConflictError(tool.name);
+      }
+      return;
+    }
     this.registeredTools.set(tool.name, tool);
   }
 
@@ -146,15 +174,16 @@ export class ToolExecutionEngine {
   }
 
   public getAvailableTools(
-    ctx?: Pick<ToolExecutionContext, 'allowedTools'> &
+    ctx: Pick<ToolExecutionContext, 'allowedTools'> &
       Partial<Pick<ToolExecutionContext, 'grantedPermissions'>>,
   ): Array<{ name: string; description: string; parameters: Record<string, unknown> }> {
+    // Fail-closed: sem contexto de tenant/agente, nenhuma tool é anunciada —
+    // o catálogo completo (incl. tools admin) nunca vaza por omissão de ctx.
+    if (!ctx || !Array.isArray(ctx.allowedTools)) return [];
     const tools = Array.from(this.registeredTools.values())
-      // Without a context, callers get the full catalog (e.g. an admin-facing tool registry
-      // page); with one, only what that tenant/agent may actually invoke — never advertise a
+      // Only what that tenant/agent may actually invoke — never advertise a
       // tool as "available" that executeTool would then refuse.
       .filter((t) => {
-        if (!ctx) return true;
         if (!ctx.allowedTools.includes(t.name)) return false;
         if (t.requiredPermission) {
           return ctx.grantedPermissions?.includes(t.requiredPermission) ?? false;
