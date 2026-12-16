@@ -26,6 +26,11 @@ function serializeCompanyStatus<T extends { status: string }>(
   return { ...company, status: fromPrismaCompanyStatus(company.status) };
 }
 
+function isCnpjUniqueViolation(error: unknown): boolean {
+  const err = error as { code?: string; meta?: { target?: string[] | string } };
+  return err.code === 'P2002' && !!err.meta?.target?.includes('cnpj');
+}
+
 export class PrismaCompanyRepository implements CompanyRepository {
   async findAllWithFilters(
     organizationId: string,
@@ -109,7 +114,7 @@ export class PrismaCompanyRepository implements CompanyRepository {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       }),
       prisma.company.count({ where }),
     ]);
@@ -136,6 +141,11 @@ export class PrismaCompanyRepository implements CompanyRepository {
       const created = await prisma.company.create({
         data: {
           ...finalData,
+          // FIX-LEADS-TENANT-2: id/soft-delete nunca vêm do payload.
+          id: undefined,
+          deletedAt: undefined,
+          deletedBy: undefined,
+          deleteReason: undefined,
           organizationId,
           ...(finalData.status
             ? { status: toPrismaCompanyStatus(finalData.status as CompanyStatus) }
@@ -144,9 +154,9 @@ export class PrismaCompanyRepository implements CompanyRepository {
       });
       return serializeCompanyStatus(created) as Company;
     } catch (error: unknown) {
-      const err = error as { code?: string; meta?: { target?: string[] | string } };
-      if (err.code === 'P2002' && err.meta?.target?.includes('cnpj')) {
-        throw new Error('Já existe uma empresa com este CNPJ nesta organização.');
+      // FIX-COMPANY-CNPJ: conflito de CNPJ é 409, não erro genérico (500).
+      if (isCnpjUniqueViolation(error)) {
+        throw new AppError('Já existe uma empresa com este CNPJ nesta organização.', 409);
       }
       throw error;
     }
@@ -167,16 +177,32 @@ export class PrismaCompanyRepository implements CompanyRepository {
     // — não corrige uma falha explorável hoje (o pré-check acima + RLS real já bloqueiam um
     // tenant errado), mas deixa a query de escrita autocontida em vez de depender só do
     // pré-check + RLS como únicas camadas.
-    const updated = await prisma.company.update({
-      where: { id, organizationId },
-      data: {
-        ...finalData,
-        ...(finalData.status
-          ? { status: toPrismaCompanyStatus(finalData.status as CompanyStatus) }
-          : {}),
-      } as Prisma.CompanyUpdateInput,
-    });
-    return serializeCompanyStatus(updated) as Company;
+    try {
+      const updated = await prisma.company.update({
+        where: { id, organizationId },
+        data: {
+          ...finalData,
+          // FIX-LEADS-TENANT-2: payload não transfere a empresa de tenant nem força
+          // id/soft-delete (mass assignment no nível do repositório).
+          id: undefined,
+          organizationId: undefined,
+          deletedAt: undefined,
+          deletedBy: undefined,
+          deleteReason: undefined,
+          ...(finalData.status
+            ? { status: toPrismaCompanyStatus(finalData.status as CompanyStatus) }
+            : {}),
+        } as Prisma.CompanyUpdateInput,
+      });
+      return serializeCompanyStatus(updated) as Company;
+    } catch (error: unknown) {
+      // FIX-COMPANY-CNPJ: update para CNPJ já usado vazava P2002 cru (500);
+      // mesmo tratamento do create.
+      if (isCnpjUniqueViolation(error)) {
+        throw new AppError('Já existe uma empresa com este CNPJ nesta organização.', 409);
+      }
+      throw error;
+    }
   }
 
   async delete(organizationId: string, id: string): Promise<Company> {

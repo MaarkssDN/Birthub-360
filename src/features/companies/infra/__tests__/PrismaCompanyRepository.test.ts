@@ -87,3 +87,47 @@ describe('PrismaCompanyRepository — conversão de status "Em análise"', () =>
     expect(result.status).toBe('Ativo');
   });
 });
+describe('PrismaCompanyRepository — mass assignment de tenant (FIX-LEADS-TENANT-2)', () => {
+  it('update: payload com organizationId/id/deletedAt é ignorado, where segue no tenant', async () => {
+    prismaMock.company.findFirst.mockResolvedValue({ id: 'c1', organizationId: 'org-1' });
+    prismaMock.company.update.mockResolvedValue({ id: 'c1', status: 'Ativo' });
+    const repo = new PrismaCompanyRepository();
+
+    await repo.update('org-1', 'c1', {
+      tradeName: 'Novo Nome',
+      organizationId: 'org-2',
+      id: 'c-outro',
+      deletedAt: new Date(),
+    } as never);
+
+    const call = prismaMock.company.update.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'c1', organizationId: 'org-1' });
+    expect(call.data.organizationId).toBeUndefined();
+    expect(call.data.id).toBeUndefined();
+    expect(call.data.deletedAt).toBeUndefined();
+    expect(call.data.tradeName).toBe('Novo Nome');
+  });
+});
+
+describe('PrismaCompanyRepository — conflito de CNPJ é 409 (FIX-COMPANY-CNPJ)', () => {
+  const p2002 = { code: 'P2002', meta: { target: ['organizationId', 'cnpj'] } };
+
+  it('create: P2002 de CNPJ vira AppError 409', async () => {
+    prismaMock.company.create.mockRejectedValue(p2002);
+    const repo = new PrismaCompanyRepository();
+
+    await expect(
+      repo.create('org-1', { cnpj: '12.345.678/0001-99' } as never),
+    ).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('CNPJ') });
+  });
+
+  it('update: P2002 de CNPJ vira AppError 409 (antes vazava erro cru)', async () => {
+    prismaMock.company.findFirst.mockResolvedValue({ id: 'c1', status: 'Ativa' });
+    prismaMock.company.update.mockRejectedValue(p2002);
+    const repo = new PrismaCompanyRepository();
+
+    await expect(
+      repo.update('org-1', 'c1', { cnpj: '12.345.678/0001-99' } as never),
+    ).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('CNPJ') });
+  });
+});
