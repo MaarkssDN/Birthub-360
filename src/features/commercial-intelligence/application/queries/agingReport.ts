@@ -14,6 +14,7 @@ import { isDealOpen, STAGE_AGING_CRITICAL_DAYS } from '../pipelineEligibility.js
 import { loadScoredDeals, type ScoredDeal } from '../scoring/dealScoring.js';
 import { applyScope } from '../scoring/scopeFilter.js';
 import { daysBetween, mean, roundMoney } from '../shared/mathUtils.js';
+import { isInReportingCurrency, reportingCurrencyOf } from '../shared/reportingCurrency.js';
 
 export async function buildAging(
   repository: CommercialIntelligenceRepository,
@@ -21,7 +22,12 @@ export async function buildAging(
   filter: CommercialIntelligenceFilter,
   now: Date,
 ): Promise<AgingReport> {
-  const { scored, history } = await loadScoredDeals(repository, organizationId, now);
+  const [{ scored, history }, goal] = await Promise.all([
+    loadScoredDeals(repository, organizationId, now),
+    repository.getGoal(organizationId, filter.month, 'NEW_MRR'),
+  ]);
+  const reportingCurrency = reportingCurrencyOf(goal?.currency);
+  const inCurrency = (s: ScoredDeal) => isInReportingCurrency(s.deal.currency, reportingCurrency);
   const inScope = applyScope(scored, filter);
   const open = inScope.filter((s) => isDealOpen(s.deal));
 
@@ -44,7 +50,7 @@ export async function buildAging(
       minDays: b.min,
       maxDays: b.max,
       count: rows.length,
-      amount: roundMoney(rows.reduce((sum, s) => sum + s.deal.amount, 0)),
+      amount: roundMoney(rows.filter(inCurrency).reduce((sum, s) => sum + s.deal.amount, 0)),
     };
   });
 
@@ -69,7 +75,9 @@ export async function buildAging(
       stageId,
       stageName: entry.stageName,
       count: entry.rows.length,
-      amountOverThreshold: roundMoney(overThreshold.reduce((sum, s) => sum + s.deal.amount, 0)),
+      amountOverThreshold: roundMoney(
+        overThreshold.filter(inCurrency).reduce((sum, s) => sum + s.deal.amount, 0),
+      ),
       averageDaysInStage: mean(entry.rows.map((s) => s.agingDays)),
       dataQuality:
         measured.length === entry.rows.length
@@ -89,5 +97,12 @@ export async function buildAging(
           .toISOString()
       : null;
 
-  return { buckets, byStage, criticalThresholdDays: STAGE_AGING_CRITICAL_DAYS, trackingSince };
+  return {
+    buckets,
+    byStage,
+    criticalThresholdDays: STAGE_AGING_CRITICAL_DAYS,
+    trackingSince,
+    reportingCurrency,
+    excludedByCurrencyCount: open.filter((s) => !inCurrency(s)).length,
+  };
 }
