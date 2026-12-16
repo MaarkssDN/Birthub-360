@@ -6,6 +6,7 @@ import { createCalendarEvent } from '../../integrations/google/google.service.js
 import { integrationSettingsRepository } from '../../../lib/integrations/integrationSettings.repository.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { assertLeadInTenant } from '../../../lib/tenantFkGuard.js';
 import { reconfigurationPayload } from './integrationConfigState.js';
 
 /**
@@ -114,6 +115,16 @@ export const universalMeetingsTool = new DynamicStructuredTool({
       }
 
       if (action === 'synthesize_transcript') {
+        // leadId vem dos argumentos da ferramenta e a Note gravada no fim usa FK
+        // simples (sem amarra de tenant): conferir antes de gastar LLM e de
+        // gravar ata na timeline de lead de outra organização.
+        if (leadId) {
+          try {
+            await assertLeadInTenant(organizationId, leadId);
+          } catch {
+            return JSON.stringify({ error: 'Lead vinculado não encontrado nesta organização.' });
+          }
+        }
         if (!transcript || transcript.trim().length < 20) {
           return JSON.stringify({
             error: 'Forneça a transcrição (transcript) da reunião para sintetizar.',
@@ -204,6 +215,15 @@ export const universalMeetingsTool = new DynamicStructuredTool({
       }
 
       // action === 'schedule_meeting'
+      // Mesma guarda, antes de qualquer efeito externo (Google/Teams) e da
+      // Activity com FK simples leadId: lead de outro tenant não agenda nada.
+      if (leadId) {
+        try {
+          await assertLeadInTenant(organizationId, leadId);
+        } catch {
+          return JSON.stringify({ error: 'Lead vinculado não encontrado nesta organização.' });
+        }
+      }
       const meetingTitle = (title || 'Reunião Comercial / Demonstração').trim();
       const start = startTime ? new Date(startTime) : new Date(Date.now() + 48 * 60 * 60 * 1000);
       const safeStart = Number.isNaN(start.getTime())
