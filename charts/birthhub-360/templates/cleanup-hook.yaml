@@ -1,0 +1,125 @@
+{{- if .Values.migrations.enabled }}
+{{- /* Teardown: ConfigMap/Secret são hooks pre-install (ver configmap.yaml/
+       secret.yaml) e `helm uninstall` NÃO remove recursos de hook — o Secret
+       ficaria órfão com material sensível. Este hook post-delete apaga os dois
+       (e o próprio RBAC temporário, por último) via API do Kubernetes.
+       RBAC mínimo: delete apenas nos nomes exatos deste release. */ -}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "birthhub-360.fullname" . }}-cleanup
+  labels:
+    {{- include "birthhub-360.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-delete
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "birthhub-360.fullname" . }}-cleanup
+  labels:
+    {{- include "birthhub-360.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-delete
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets", "serviceaccounts"]
+    resourceNames:
+      - {{ include "birthhub-360.fullname" . }}-config
+      - {{ include "birthhub-360.fullname" . }}-secret
+      - {{ include "birthhub-360.fullname" . }}-cleanup
+    verbs: ["delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "rolebindings"]
+    resourceNames:
+      - {{ include "birthhub-360.fullname" . }}-cleanup
+    verbs: ["delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "birthhub-360.fullname" . }}-cleanup
+  labels:
+    {{- include "birthhub-360.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-delete
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "birthhub-360.fullname" . }}-cleanup
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "birthhub-360.fullname" . }}-cleanup
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "birthhub-360.fullname" . }}-cleanup
+  labels:
+    {{- include "birthhub-360.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-delete
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 120
+  template:
+    metadata:
+      labels:
+        {{- include "birthhub-360.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: cleanup
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "birthhub-360.fullname" . }}-cleanup
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: cleanup
+          # Imagem mínima só para chamar a API; tag fixa (nunca latest).
+          image: curlimages/curl:8.11.1
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: FULLNAME
+              value: {{ include "birthhub-360.fullname" . }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -u
+              TOKEN=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
+              CA=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+              API=https://kubernetes.default.svc
+              del() {
+                code=$(curl -s -o /dev/null -w '%{http_code}' --cacert "$CA" \
+                  -H "Authorization: Bearer $TOKEN" -X DELETE "$API$1")
+                echo "DELETE $1 -> $code"
+                # 200/202 apagado; 404 já não existia (teardown idempotente).
+                case "$code" in 200|202|404) return 0;; *) return 1;; esac
+              }
+              fail=0
+              del "/api/v1/namespaces/$NAMESPACE/secrets/$FULLNAME-secret" || fail=1
+              del "/api/v1/namespaces/$NAMESPACE/configmaps/$FULLNAME-config" || fail=1
+              del "/apis/rbac.authorization.k8s.io/v1/namespaces/$NAMESPACE/rolebindings/$FULLNAME-cleanup" || fail=1
+              del "/apis/rbac.authorization.k8s.io/v1/namespaces/$NAMESPACE/roles/$FULLNAME-cleanup" || fail=1
+              # ServiceAccount por último: apagar antes invalidaria o token.
+              del "/api/v1/namespaces/$NAMESPACE/serviceaccounts/$FULLNAME-cleanup" || fail=1
+              exit $fail
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+{{- end }}
