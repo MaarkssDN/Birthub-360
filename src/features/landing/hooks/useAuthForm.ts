@@ -25,13 +25,18 @@ export function useAuthForm() {
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formState.email.trim()) {
+    const email = formState.email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setFormState((prev) => ({ ...prev, errorMessage: 'Informe um e-mail corporativo válido.' }));
       return;
     }
     setFormState((prev) => ({ ...prev, isLoading: true, errorMessage: null }));
     try {
-      // Disparo de autenticação
+      // Este hook não está ligado a um provedor de autenticação. Falhar de
+      // forma observável é obrigatório: nunca simular um login bem-sucedido.
+      throw new Error(
+        'Autenticação indisponível neste formulário. Use o acesso oficial da plataforma.',
+      );
     } catch (err: unknown) {
       setFormState((prev) => ({
         ...prev,
