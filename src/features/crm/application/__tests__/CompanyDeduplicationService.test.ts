@@ -256,11 +256,11 @@ describe('CompanyDeduplicationService.deduplicate', () => {
     await service.deduplicate('org-1');
 
     expect(noteUpdateMany).toHaveBeenCalledWith({
-      where: { companyId: { in: ['dup'] } },
+      where: { companyId: { in: ['dup'] }, company: { organizationId: 'org-1' } },
       data: { companyId: 'survivor' },
     });
     expect(enrichmentLogUpdateMany).toHaveBeenCalledWith({
-      where: { companyId: { in: ['dup'] } },
+      where: { companyId: { in: ['dup'] }, company: { organizationId: 'org-1' } },
       data: { companyId: 'survivor' },
     });
   });
