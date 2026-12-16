@@ -504,6 +504,104 @@ describe('advanceCadenceRun — re-verificação pré-envio (auto-stop atômico)
     expect(decision.type).toBe('dispatch');
     expect(dispatcher.calls).toHaveLength(1);
   });
+
+  it('opt-out registrado DEPOIS da checagem inicial e ANTES do envio impede o despacho', async () => {
+    const runRepo = new InMemoryCadenceRunRepository();
+    runRepo.seed(activeRun());
+    const optOutRepo = new InMemoryOptOutRepository();
+    const dispatcher = new ScriptedDispatcher({ result: 'sent' });
+    // O rate limit é avaliado depois da checagem inicial de opt-out: registrar o descadastro
+    // aqui simula o lead respondendo SAIR exatamente nessa janela.
+    const rateLimit: CadenceRateLimitPort = {
+      ...noopRateLimit(),
+      async countSentTouchesForContact() {
+        await recordOptOut(optOutRepo, {
+          organizationId: ORG,
+          scope: 'global',
+          subject: { leadId: LEAD, email: 'lead@empresa.com' },
+          originChannel: 'email',
+          reason: 'SAIR',
+        });
+        return 0;
+      },
+    };
+
+    const { run: updated, decision } = await advanceCadenceRun(
+      { ...depsWith(runRepo, optOutRepo, dispatcher, async () => false), rateLimit },
+      ORG,
+      'run-1',
+      SEQUENCE,
+      NOW,
+    );
+
+    expect(decision).toEqual({ type: 'stop', reason: 'opt-out' });
+    expect(dispatcher.calls).toHaveLength(0);
+    expect(updated.status).toBe('stopped');
+    expect(updated.stopReason).toBe('opt-out');
+  });
+
+  it('estado avançado entre a leitura inicial e a trava não re-despacha o toque já enviado', async () => {
+    const inner = new InMemoryCadenceRunRepository();
+    inner.seed(activeRun());
+    let findCalls = 0;
+    const runRepo: CadenceRunRepository = {
+      save: (run) => inner.save(run),
+      findById: async (organizationId, id) => {
+        findCalls += 1;
+        const found = await inner.findById(organizationId, id);
+        // 1ª leitura: toque 1 pendente. Dentro da trava: outro ciclo já enviou e avançou
+        // para o toque 2 (ainda não elegível pelo delay de 24h).
+        if (findCalls > 1 && found) {
+          return { ...found, currentTouchOrder: 2, lastTouchAt: NOW };
+        }
+        return found;
+      },
+      listByOrganization: (organizationId, filter) =>
+        inner.listByOrganization(organizationId, filter),
+    };
+    const dispatcher = new ScriptedDispatcher({ result: 'sent' });
+
+    const { decision } = await advanceCadenceRun(
+      depsWith(runRepo, new InMemoryOptOutRepository(), dispatcher, async () => false),
+      ORG,
+      'run-1',
+      SEQUENCE,
+      NOW,
+    );
+
+    expect(decision.type).toBe('wait');
+    expect(dispatcher.calls).toHaveLength(0);
+  });
+
+  it('toque divergente na re-leitura pré-envio aguarda em vez de despachar decisão velha', async () => {
+    const inner = new InMemoryCadenceRunRepository();
+    inner.seed(activeRun());
+    let findCalls = 0;
+    const runRepo: CadenceRunRepository = {
+      save: (run) => inner.save(run),
+      findById: async (organizationId, id) => {
+        findCalls += 1;
+        const found = await inner.findById(organizationId, id);
+        // Leituras inicial e sob trava: toque 1. Re-leitura pré-envio: já avançou.
+        if (findCalls > 2 && found) return { ...found, currentTouchOrder: 2 };
+        return found;
+      },
+      listByOrganization: (organizationId, filter) =>
+        inner.listByOrganization(organizationId, filter),
+    };
+    const dispatcher = new ScriptedDispatcher({ result: 'sent' });
+
+    const { decision } = await advanceCadenceRun(
+      depsWith(runRepo, new InMemoryOptOutRepository(), dispatcher, async () => false),
+      ORG,
+      'run-1',
+      SEQUENCE,
+      NOW,
+    );
+
+    expect(decision).toEqual({ type: 'wait', reason: 'locked' });
+    expect(dispatcher.calls).toHaveLength(0);
+  });
 });
 
 // DEBT-0008 + DEBT-0009 — regressões do pacote Trilha C.
