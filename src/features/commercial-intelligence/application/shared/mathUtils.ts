@@ -23,6 +23,20 @@ export function median(values: number[]): number | null {
   return Math.round(result * 100) / 100;
 }
 
+/**
+ * Arredonda para 2 casas com half-away-from-zero decimal-exato (via deslocamento de
+ * expoente em string, imune ao erro binário de 1.005/2.675 e simétrico para negativos —
+ * gap negativo arredonda em magnitude igual ao positivo). Não-finito vira 0: dinheiro
+ * inválido nunca propaga NaN/Infinity para soma nem para JSON (onde viraria null).
+ */
 export function roundMoney(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+  if (!Number.isFinite(value)) return 0;
+  const sign = value < 0 ? -1 : 1;
+  const shifted = Number(`${Math.abs(value)}e2`);
+  return (sign * Math.round(shifted)) / 100;
+}
+
+/** Valor monetário de negócio saneado na borda: finito e > 0, já em centavos (2 casas). */
+export function sanitizeMoneyAmount(value: number): number {
+  return Number.isFinite(value) && value > 0 ? roundMoney(value) : 0;
 }
