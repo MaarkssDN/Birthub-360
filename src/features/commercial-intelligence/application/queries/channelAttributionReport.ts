@@ -19,6 +19,7 @@ import { loadScoredDeals, type ScoredDeal } from '../scoring/dealScoring.js';
 import { applyScope } from '../scoring/scopeFilter.js';
 import { roundMoney } from '../shared/mathUtils.js';
 import { monthRange } from '../shared/period.js';
+import { isInReportingCurrency, reportingCurrencyOf } from '../shared/reportingCurrency.js';
 
 const NOT_INFORMED = 'Não informado';
 
@@ -26,14 +27,18 @@ function buildBreakdown(
   won: ScoredDeal[],
   pick: (deal: DealRow) => string | null,
   totalWonAmount: number,
+  reportingCurrency: string,
 ): ChannelAttributionBreakdown[] {
-  const byLabel = new Map<string, { count: number; amount: number }>();
+  const byLabel = new Map<string, { count: number; countInCurrency: number; amount: number }>();
   for (const s of won) {
     const raw = pick(s.deal)?.trim();
     const label = raw ? raw : NOT_INFORMED;
-    const entry = byLabel.get(label) ?? { count: 0, amount: 0 };
+    const entry = byLabel.get(label) ?? { count: 0, countInCurrency: 0, amount: 0 };
     entry.count += 1;
-    entry.amount += s.deal.amount;
+    if (isInReportingCurrency(s.deal.currency, reportingCurrency)) {
+      entry.countInCurrency += 1;
+      entry.amount += s.deal.amount;
+    }
     byLabel.set(label, entry);
   }
 
@@ -43,7 +48,7 @@ function buildBreakdown(
       wonCount: v.count,
       wonAmount: roundMoney(v.amount),
       pctOfWonAmount: totalWonAmount > 0 ? roundMoney((v.amount / totalWonAmount) * 100) : null,
-      averageTicket: v.count > 0 ? roundMoney(v.amount / v.count) : null,
+      averageTicket: v.countInCurrency > 0 ? roundMoney(v.amount / v.countInCurrency) : null,
     }))
     .sort((a, b) => b.wonAmount - a.wonAmount);
 }
@@ -54,7 +59,11 @@ export async function buildChannelAttribution(
   filter: CommercialIntelligenceFilter,
   now: Date,
 ): Promise<ChannelAttributionReport> {
-  const { scored } = await loadScoredDeals(repository, organizationId, now);
+  const [{ scored }, goal] = await Promise.all([
+    loadScoredDeals(repository, organizationId, now),
+    repository.getGoal(organizationId, filter.month, 'NEW_MRR'),
+  ]);
+  const reportingCurrency = reportingCurrencyOf(goal?.currency);
   const inScope = applyScope(scored, filter);
   const { start, end } = monthRange(filter.month);
 
@@ -63,14 +72,19 @@ export async function buildChannelAttribution(
       s.deal.stageIsWon && s.deal.closedAt && s.deal.closedAt >= start && s.deal.closedAt < end,
   );
 
-  const totalWonAmount = roundMoney(won.reduce((sum, s) => sum + s.deal.amount, 0));
+  const wonInCurrency = won.filter((s) =>
+    isInReportingCurrency(s.deal.currency, reportingCurrency),
+  );
+  const totalWonAmount = roundMoney(wonInCurrency.reduce((sum, s) => sum + s.deal.amount, 0));
 
   return {
     period: filter.month,
     model: 'toque_unico',
     totalWonAmount,
     totalWonCount: won.length,
-    byChannel: buildBreakdown(won, (d) => d.channel, totalWonAmount),
-    bySource: buildBreakdown(won, (d) => d.source, totalWonAmount),
+    byChannel: buildBreakdown(won, (d) => d.channel, totalWonAmount, reportingCurrency),
+    bySource: buildBreakdown(won, (d) => d.source, totalWonAmount, reportingCurrency),
+    reportingCurrency,
+    excludedByCurrencyCount: won.length - wonInCurrency.length,
   };
 }
