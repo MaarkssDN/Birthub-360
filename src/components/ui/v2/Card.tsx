@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 
 // Design System unificado: tokens semânticos canônicos (bh-platform-card +
 // --surface/--ink/--line + --depth-*) no lugar das classes v2 que dependiam de
-// design-v2.css (não importada). API pública inalterada.
+// design-v2.css. API pública inalterada.
 const cardVariants = cva(
   'bh-platform-card relative overflow-hidden rounded-2xl text-ink transition-all duration-[var(--dur-base)] ease-[var(--ease-operational)] border border-line bg-surface/95',
   {

@@ -11,10 +11,13 @@ export function Skeleton({ className, shimmer = true, ...props }: SkeletonProps)
       className={cn(
         'aurora-skeleton rounded-md transition-all duration-300',
         shimmer
-          ? 'bh-skeleton-shimmer relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-brand/10 before:to-transparent bg-surface-2'
-          : 'animate-pulse bg-surface-2',
+          ? 'bh-skeleton-shimmer relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full motion-safe:before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-brand/10 before:to-transparent bg-surface-2'
+          : 'motion-safe:animate-pulse bg-surface-2',
         className,
       )}
+      // Placeholder puramente visual: quem anuncia o carregamento é a região
+      // pai (role="status"/aria-busy). Consumidor pode sobrescrever via props.
+      aria-hidden="true"
       {...props}
     />
   );
