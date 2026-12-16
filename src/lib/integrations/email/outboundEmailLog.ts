@@ -37,11 +37,21 @@ export interface RecordOutboundEmailInput {
 
 export type RecordOutboundEmailOutcome = 'recorded' | 'duplicate' | 'invalid';
 
+/** Message-ID do SMTP vem como `<id@host>`; o parser inbound grava sem colchetes.
+ * Normalizar aqui é o que faz o threading (inReplyTo) casar com o histórico. */
+function normalizeMessageId(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  const bracketed = trimmed.match(/<([^<>\s]+)>/);
+  const cleaned = (bracketed ? bracketed[1] : trimmed.replace(/^<|>$/g, '')).trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
 export async function recordOutboundEmailMessage(
   input: RecordOutboundEmailInput,
 ): Promise<RecordOutboundEmailOutcome> {
   const organizationId = input.organizationId?.trim();
-  const providerMessageId = input.providerMessageId?.trim();
+  const providerMessageId = normalizeMessageId(input.providerMessageId);
   const toEmail = input.toEmail?.trim();
   const fromEmail = input.fromEmail?.trim();
   if (!organizationId || !providerMessageId || !toEmail || !fromEmail) return 'invalid';
@@ -73,7 +83,7 @@ export async function recordOutboundEmailMessage(
         data: {
           organizationId,
           providerMessageId,
-          inReplyTo: input.inReplyTo ?? null,
+          inReplyTo: normalizeMessageId(input.inReplyTo),
           direction: 'outbound',
           fromEmail,
           toEmail,

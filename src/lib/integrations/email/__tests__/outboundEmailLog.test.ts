@@ -110,4 +110,31 @@ describe('recordOutboundEmailMessage', () => {
     expect(await recordOutboundEmailMessage({ ...BASE, toEmail: '' })).toBe('invalid');
     expect(findUnique).not.toHaveBeenCalled();
   });
+
+  it('normaliza Message-ID/In-Reply-To com colchetes para casar com o inbound', async () => {
+    findUnique.mockResolvedValue(null);
+    create.mockResolvedValue({ id: 'em-4' });
+    const outcome = await recordOutboundEmailMessage({
+      ...BASE,
+      providerMessageId: '<smtp-msg-9@smtp.empresa.com>',
+      inReplyTo: '<orig@exemplo.com>',
+    });
+    expect(outcome).toBe('recorded');
+    expect(findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          organizationId_providerMessageId: {
+            organizationId: 'org-1',
+            providerMessageId: 'smtp-msg-9@smtp.empresa.com',
+          },
+        },
+      }),
+    );
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        providerMessageId: 'smtp-msg-9@smtp.empresa.com',
+        inReplyTo: 'orig@exemplo.com',
+      }),
+    });
+  });
 });

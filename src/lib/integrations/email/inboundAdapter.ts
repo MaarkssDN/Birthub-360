@@ -46,8 +46,11 @@ export interface BuildInboundPayloadOptions {
  * chave de idempotência determinística: hash do conteúdo estável da mensagem. Não é
  * criptograficamente relevante — é só dedup.
  */
-function fallbackMessageId(parsed: ParsedInboundEmail): string {
+function fallbackMessageId(parsed: ParsedInboundEmail, toEmail: string): string {
   const material = [
+    // Caixa de destino entra no hash: a mesma mensagem entregue a duas caixas da
+    // mesma organização não pode colidir na chave de idempotência.
+    toEmail.toLowerCase(),
     parsed.from?.email ?? '',
     parsed.subject,
     parsed.date?.toISOString() ?? '',
@@ -69,12 +72,13 @@ export function buildInboundEmailPayload(
   const fromEmail = parsed.from?.email?.trim();
   const organizationId = options.organizationId?.trim();
   const toEmail = options.toEmail?.trim();
-  if (!organizationId || !toEmail || !fromEmail) return null;
+  const isEmail = (v: string) => /^[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+$/.test(v);
+  if (!organizationId || !isEmail(toEmail) || !isEmail(fromEmail)) return null;
 
   return {
     organizationId,
     providerMessageId:
-      options.providerMessageId?.trim() || parsed.messageId || fallbackMessageId(parsed),
+      options.providerMessageId?.trim() || parsed.messageId || fallbackMessageId(parsed, toEmail),
     inReplyTo: parsed.inReplyTo,
     fromEmail,
     toEmail,
