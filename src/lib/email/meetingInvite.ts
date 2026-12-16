@@ -65,29 +65,89 @@ export interface MeetingInviteInput {
   attendeeEmails: string[];
   /** Link do Google Meet, quando a videochamada foi criada com sucesso. */
   meetUrl: string | null;
+  /** FIX-CALENDARIO-REUNIOES-5: cancel/reschedule reusam o mesmo UID com SEQUENCE maior —
+   * sem isto o cliente de e-mail ignorava a atualização e mantinha a reunião antiga. */
+  kind?: 'request' | 'reschedule' | 'cancel';
+  sequence?: number;
 }
 
-function buildIcs(input: MeetingInviteInput): string {
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateInvite(input: MeetingInviteInput): {
+  kind: 'request' | 'reschedule' | 'cancel';
+  sequence: number;
+  attendees: string[];
+  meetUrl: string | null;
+} {
+  if (!input.uid?.trim() || !input.title?.trim()) {
+    throw new Error('Convite de reunião exige uid e título.');
+  }
+  if (
+    !(input.start instanceof Date) ||
+    !(input.end instanceof Date) ||
+    Number.isNaN(input.start.getTime()) ||
+    Number.isNaN(input.end.getTime()) ||
+    input.end <= input.start
+  ) {
+    throw new Error('Convite de reunião com intervalo inválido (fim deve ser após o início).');
+  }
+  if (!EMAIL_RE.test(input.organizerEmail?.trim() ?? '')) {
+    throw new Error('Convite de reunião com e-mail de organizador inválido.');
+  }
+  const attendees = [
+    ...new Set(
+      (input.attendeeEmails ?? [])
+        .map((e) => e.trim().toLowerCase())
+        .filter((e) => e && e !== input.organizerEmail.trim().toLowerCase()),
+    ),
+  ];
+  if (attendees.some((e) => !EMAIL_RE.test(e))) {
+    throw new Error('Convite de reunião com e-mail de participante inválido.');
+  }
+  const kind = input.kind ?? 'request';
+  const sequence = input.sequence ?? (kind === 'request' ? 0 : 1);
+  if (!Number.isInteger(sequence) || sequence < 0 || (kind !== 'request' && sequence < 1)) {
+    throw new Error('SEQUENCE do convite inválida para o tipo de atualização.');
+  }
+  let meetUrl: string | null = null;
+  if (input.meetUrl) {
+    try {
+      const url = new URL(input.meetUrl);
+      if (url.protocol === 'https:' && url.hostname === 'meet.google.com') {
+        meetUrl = input.meetUrl;
+      }
+    } catch {
+      meetUrl = null;
+    }
+  }
+  return { kind, sequence, attendees, meetUrl };
+}
+
+function buildIcs(
+  input: MeetingInviteInput,
+  validated: ReturnType<typeof validateInvite>,
+): string {
+  const { kind, sequence, attendees, meetUrl } = validated;
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Birth Hub 360//Central de Inteligencia Comercial//PT-BR',
     'CALSCALE:GREGORIAN',
-    'METHOD:REQUEST',
+    `METHOD:${kind === 'cancel' ? 'CANCEL' : 'REQUEST'}`,
     'BEGIN:VEVENT',
     `UID:${icsEscape(input.uid)}`,
-    'SEQUENCE:0',
+    `SEQUENCE:${sequence}`,
     `DTSTAMP:${icsStamp(new Date())}`,
     `DTSTART:${icsStamp(input.start)}`,
     `DTEND:${icsStamp(input.end)}`,
     `SUMMARY:${icsEscape(input.title)}`,
-    `DESCRIPTION:${icsEscape(`${input.notes}\n${input.meetUrl || ''}`.trim())}`,
-    `LOCATION:${icsEscape(input.meetUrl || 'Google Meet')}`,
-    `ORGANIZER:mailto:${input.organizerEmail}`,
-    ...input.attendeeEmails
-      .filter((email) => email?.trim())
-      .map((email) => `ATTENDEE;RSVP=TRUE;ROLE=REQ-PARTICIPANT:mailto:${email}`),
-    'STATUS:CONFIRMED',
+    `DESCRIPTION:${icsEscape(`${input.notes}\n${meetUrl || ''}`.trim())}`,
+    `LOCATION:${icsEscape(meetUrl || 'Google Meet')}`,
+    `ORGANIZER:mailto:${input.organizerEmail.trim().toLowerCase()}`,
+    ...attendees.map(
+      (email) => `ATTENDEE;RSVP=TRUE;ROLE=REQ-PARTICIPANT:mailto:${email}`,
+    ),
+    `STATUS:${kind === 'cancel' ? 'CANCELLED' : 'CONFIRMED'}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ];
@@ -98,24 +158,30 @@ export interface MeetingInviteEmail {
   subject: string;
   text: string;
   html: string;
-  icalEvent: { filename: string; method: 'REQUEST'; content: string };
+  icalEvent: { filename: string; method: 'REQUEST' | 'CANCEL'; content: string };
 }
 
 /** Monta o convite completo (assunto, texto, HTML com logo/paleta Birth Hub 360, e o anexo .ics) para um
  * destinatário do agendamento — chame uma vez por destinatário (organizador nunca é destinatário). */
 export function buildMeetingInviteEmail(input: MeetingInviteInput): MeetingInviteEmail {
+  const validated = validateInvite(input);
   const formattedTime = new Intl.DateTimeFormat('pt-BR', {
     dateStyle: 'full',
     timeStyle: 'short',
     timeZone: input.timeZone,
   }).format(input.start);
 
-  const meetLine = input.meetUrl
-    ? `Google Meet: ${input.meetUrl}`
+  const meetLine = validated.meetUrl
+    ? `Google Meet: ${validated.meetUrl}`
     : 'Link do Google Meet será enviado em breve.';
 
   return {
-    subject: `Convite: ${input.title}`,
+    subject:
+      validated.kind === 'cancel'
+        ? `Cancelada: ${input.title}`
+        : validated.kind === 'reschedule'
+          ? `Reagendada: ${input.title}`
+          : `Convite: ${input.title}`,
     text: [
       `Convite de reunião: ${input.title}`,
       `${formattedTime} (${input.timeZone})`,
@@ -131,8 +197,8 @@ export function buildMeetingInviteEmail(input: MeetingInviteInput): MeetingInvit
     }<hr style="margin:28px 0 16px;border:none;border-top:1px solid #eeeeee"><p style="margin:0;font-size:12px;color:#999999">Birth Hub 360º · Central de Comando Inteligente</p></div></div></body></html>`,
     icalEvent: {
       filename: 'convite.ics',
-      method: 'REQUEST',
-      content: buildIcs(input),
+      method: validated.kind === 'cancel' ? 'CANCEL' : 'REQUEST',
+      content: buildIcs(input, validated),
     },
   };
 }

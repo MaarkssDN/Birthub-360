@@ -68,3 +68,43 @@ describe('buildMeetingInviteEmail', () => {
     expect(invite.subject).toBe('Convite: Reunião comercial — Empresa Exemplo');
   });
 });
+
+describe('cancel/reschedule + validação (FIX-CALENDARIO-REUNIOES-5)', () => {
+  const base = {
+    uid: 'evt-1@google.com',
+    title: 'Demo',
+    notes: '',
+    start: new Date('2027-03-01T14:00:00Z'),
+    end: new Date('2027-03-01T15:00:00Z'),
+    timeZone: 'America/Sao_Paulo',
+    organizerEmail: 'org@birthhub360.com.br',
+    attendeeEmails: ['lead@empresa.com', 'lead@empresa.com', 'org@birthhub360.com.br'],
+    meetUrl: 'https://meet.google.com/abc-defg-hij',
+  };
+
+  it('cancel gera METHOD:CANCEL, STATUS:CANCELLED e SEQUENCE maior, sem duplicar attendee', () => {
+    const email = buildMeetingInviteEmail({ ...base, kind: 'cancel', sequence: 2 });
+    expect(email.subject).toContain('Cancelada:');
+    expect(email.icalEvent.method).toBe('CANCEL');
+    expect(email.icalEvent.content).toContain('METHOD:CANCEL');
+    expect(email.icalEvent.content).toContain('STATUS:CANCELLED');
+    expect(email.icalEvent.content).toContain('SEQUENCE:2');
+    expect(email.icalEvent.content.match(/ATTENDEE/g)).toHaveLength(1);
+  });
+
+  it('rejeita e-mail inválido, intervalo invertido e sequence 0 em cancel', () => {
+    expect(() =>
+      buildMeetingInviteEmail({ ...base, attendeeEmails: ['invalido'] }),
+    ).toThrow(/participante inválido/);
+    expect(() => buildMeetingInviteEmail({ ...base, end: base.start })).toThrow(/intervalo/);
+    expect(() => buildMeetingInviteEmail({ ...base, kind: 'cancel', sequence: 0 })).toThrow(
+      /SEQUENCE/,
+    );
+  });
+
+  it('descarta meetUrl fora de meet.google.com em vez de propagar link arbitrário', () => {
+    const email = buildMeetingInviteEmail({ ...base, meetUrl: 'https://evil.example/x' });
+    expect(email.icalEvent.content).not.toContain('evil.example');
+    expect(email.text).not.toContain('evil.example');
+  });
+});
