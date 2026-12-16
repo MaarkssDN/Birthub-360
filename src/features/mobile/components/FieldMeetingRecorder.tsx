@@ -21,7 +21,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type AudioRecordingResult,
   type AudioRecordingState,
@@ -46,10 +46,21 @@ export function FieldMeetingRecorder({
   const [leadId, setLeadId] = useState(initialLeadId);
   const [meetingNotes, setMeetingNotes] = useState('');
   const [consentGranted, setConsentGranted] = useState(false);
+  const [consentGrantedAt, setConsentGrantedAt] = useState<string | null>(null);
 
   const [recordingState, setRecordingState] = useState<AudioRecordingState>('idle');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [recordingResult, setRecordingResult] = useState<AudioRecordingResult | null>(null);
+  const recordingObjectUrl = useMemo(
+    () => (recordingResult ? URL.createObjectURL(recordingResult.blob) : null),
+    [recordingResult],
+  );
+  useEffect(
+    () => () => {
+      if (recordingObjectUrl) URL.revokeObjectURL(recordingObjectUrl);
+    },
+    [recordingObjectUrl],
+  );
 
   const [syncStats, setSyncStats] = useState<OfflineSyncStats>(() => offlineSyncService.getStats());
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -113,10 +124,23 @@ export function FieldMeetingRecorder({
       return;
     }
 
+    if (!leadId.trim()) {
+      setFeedback({
+        type: 'error',
+        message: 'Informe o ID do lead titular antes de gravar (vínculo LGPD).',
+      });
+      return;
+    }
+
     try {
       setRecordingResult(null);
       setElapsedSeconds(0);
-      await audioRecordingService.startRecording();
+      await audioRecordingService.startRecording({
+        consentGranted: true,
+        consentGrantedAt: consentGrantedAt ?? undefined,
+        consentMethod: 'FIELD_VERBAL_CONSENT',
+        textVersion: 'v1.0',
+      });
     } catch (err: any) {
       setFeedback({
         type: 'error',
@@ -129,7 +153,11 @@ export function FieldMeetingRecorder({
     if (recordingState === 'recording') {
       audioRecordingService.pauseRecording();
     } else if (recordingState === 'paused') {
-      audioRecordingService.resumeRecording();
+      try {
+        audioRecordingService.resumeRecording(consentGranted);
+      } catch (err: any) {
+        setFeedback({ type: 'error', message: err.message });
+      }
     }
   };
 
@@ -173,9 +201,10 @@ export function FieldMeetingRecorder({
       const item = await audioRecordingService.recordFieldMeetingAndEnqueue(
         {
           title: title.trim() || 'Reunião de Campo',
-          leadId: leadId.trim() || undefined,
+          leadId: leadId.trim(),
           meetingNotes: meetingNotes.trim() || undefined,
           consentGranted: true,
+          consentGrantedAt: recordingResult.consentGrantedAt,
           consentMethod: 'FIELD_VERBAL_CONSENT',
           textVersion: 'v1.0',
         },
@@ -323,7 +352,7 @@ export function FieldMeetingRecorder({
             htmlFor="field-meeting-lead-id"
             className="block text-xs font-medium text-ink/70 mb-1"
           >
-            ID do Lead ou Oportunidade (Opcional)
+            ID do Lead titular (obrigatório)
           </label>
           <input
             id="field-meeting-lead-id"
@@ -345,8 +374,11 @@ export function FieldMeetingRecorder({
             <input
               type="checkbox"
               checked={consentGranted}
-              onChange={(e) => setConsentGranted(e.target.checked)}
-              disabled={recordingState === 'recording'}
+              onChange={(e) => {
+                setConsentGranted(e.target.checked);
+                setConsentGrantedAt(e.target.checked ? new Date().toISOString() : null);
+              }}
+              disabled={recordingState === 'recording' || recordingState === 'paused'}
               className="mt-1 w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
             />
             <span className="text-xs text-ink/80 leading-relaxed select-none">
@@ -437,7 +469,7 @@ export function FieldMeetingRecorder({
             <span className="text-xs font-medium text-ink/70">Prévia do áudio gravado:</span>
             <audio
               controls
-              src={URL.createObjectURL(recordingResult.blob)}
+              src={recordingObjectUrl ?? undefined}
               className="w-full h-10 rounded-lg"
             />
             <span className="text-[11px] text-ink/50 text-right">
