@@ -1,0 +1,8 @@
+# Fastlane Match sem segredo no repositório: o repositório privado de
+# certificados e a senha vêm de variáveis de ambiente/CI
+# (MATCH_GIT_URL e MATCH_PASSWORD). Somente leitura por padrão.
+git_url(ENV["MATCH_GIT_URL"]) unless ENV["MATCH_GIT_URL"].to_s.empty?
+storage_mode("git")
+type("appstore")
+app_identifier(["br.com.birthhub360.prospector"])
+readonly(true)
