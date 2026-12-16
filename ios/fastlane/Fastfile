@@ -1,24 +1,77 @@
 default_platform(:ios)
 
+# Bundle ID real do app (ios/App/App.xcodeproj/project.pbxproj e
+# capacitor.config.ts). Não usar identificadores legados aqui.
+APP_IDENTIFIER = "br.com.birthhub360.prospector"
+
+def require_env!(name)
+  value = ENV[name].to_s.strip
+  UI.user_error!("Variável de ambiente #{name} é obrigatória para esta lane.") if value.empty?
+  value
+end
+
+def require_confirmation!(name, action)
+  return if ENV[name] == "1"
+
+  UI.user_error!(
+    "#{action} bloqueado: defina #{name}=1 explicitamente para confirmar. " \
+    "Nenhuma publicação/renovação acontece por acidente."
+  )
+end
+
 platform :ios do
-  desc "Sincroniza e renova certificados e provisioning profiles iOS via Fastlane Match ([83 · Ceci])"
+  desc "Sincroniza certificados e provisioning profiles via Match (somente leitura por padrão)"
   lane :sync_certificates do |options|
     readonly_mode = options[:readonly].nil? ? true : options[:readonly]
+    require_confirmation!("ALLOW_MATCH_WRITE", "Match em modo de escrita") unless readonly_mode
     match(
       type: "appstore",
-      app_identifier: ["com.birthhub360.mobile"],
+      app_identifier: [APP_IDENTIFIER],
       readonly: readonly_mode,
       force_for_new_devices: !readonly_mode
     )
   end
 
-  desc "Renovação automatizada de perfis expirando (<14 dias) em CI"
+  desc "Renova certificados/perfis via Match (exige confirmação explícita; nunca força por padrão)"
   lane :renew_certificates do
+    require_confirmation!("ALLOW_MATCH_WRITE", "Renovação de certificados/perfis")
     match(
       type: "appstore",
-      app_identifier: ["com.birthhub360.mobile"],
+      app_identifier: [APP_IDENTIFIER],
       readonly: false,
-      force: true
+      force: false
     )
+  end
+
+  desc "Build assinado e envio ao TestFlight (exige confirmação e credenciais via ambiente)"
+  lane :beta do
+    require_confirmation!("CONFIRM_IOS_PUBLISH", "Envio ao TestFlight")
+    require_env!("MATCH_GIT_URL")
+    require_env!("APPLE_TEAM_ID")
+    sync_certificates(readonly: true)
+    build_app(
+      project: "App/App.xcodeproj",
+      scheme: "App",
+      configuration: "Release",
+      export_method: "app-store",
+      clean: true
+    )
+    upload_to_testflight
+  end
+
+  desc "Build assinado e envio à App Store (exige confirmação e credenciais via ambiente)"
+  lane :release do
+    require_confirmation!("CONFIRM_IOS_PUBLISH", "Envio à App Store")
+    require_env!("MATCH_GIT_URL")
+    require_env!("APPLE_TEAM_ID")
+    sync_certificates(readonly: true)
+    build_app(
+      project: "App/App.xcodeproj",
+      scheme: "App",
+      configuration: "Release",
+      export_method: "app-store",
+      clean: true
+    )
+    upload_to_app_store
   end
 end

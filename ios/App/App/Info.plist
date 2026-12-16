@@ -57,6 +57,8 @@
 	<string>O Birth Hub 360 usa a câmera para capturar documentos e imagens em OCR de prospecção, com pré-visualização ao vivo antes da captura.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>O Birth Hub 360 usa o microfone para gravar reuniões de campo com consentimento prévio dos participantes (LGPD), com sincronização posterior dos áudios.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>O Birth Hub 360 usa o reconhecimento de fala para transcrever comandos de voz e reuniões de campo com consentimento prévio dos participantes (LGPD).</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -84,7 +86,7 @@
 	<string>Main</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
-		<string>armv7</string>
+		<string>arm64</string>
 	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
