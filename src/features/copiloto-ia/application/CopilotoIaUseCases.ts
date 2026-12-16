@@ -9,6 +9,7 @@
  *  2. Um `CopilotoInsight` com evidência (`evidenceSegmentIds`) só pode referenciar segmentos que
  *     pertencem à MESMA conversa — nunca aceita um id de outra conversa/tenant por engano.
  */
+import { getRole, getUserId } from '../../../lib/async-context.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type {
   AddTranscriptSegmentInput,
@@ -63,6 +64,33 @@ function assertTransition(from: CopilotoConversationStatus, to: CopilotoConversa
       409,
     );
   }
+}
+
+export interface CopilotoActor {
+  userId: string;
+  role: string;
+}
+
+const MANAGER_ROLES = new Set(['ADMIN', 'GESTOR']);
+
+/**
+ * Ownership intra-tenant (AUDIT-COPILOTO-20261215): ADMIN/GESTOR veem o tenant;
+ * SDR/CLOSER só as conversas que criaram. `createdBy` nulo (legado) não é
+ * acessível a operador — fail-closed, sem vazar transcrição alheia.
+ */
+export function canAccessConversation(
+  actor: CopilotoActor | undefined,
+  createdBy: string | null,
+): boolean {
+  if (!actor) return true; // chamadores internos/worker sem ator HTTP
+  if (MANAGER_ROLES.has(actor.role.toUpperCase())) return true;
+  return createdBy !== null && createdBy === actor.userId;
+}
+
+/** Ator HTTP do AsyncLocalStorage; undefined = chamador interno/worker. */
+export function currentCopilotoActor(): CopilotoActor | undefined {
+  const userId = getUserId();
+  return userId ? { userId, role: getRole() ?? '' } : undefined;
 }
 
 export class CopilotoIaUseCases {
@@ -129,22 +157,39 @@ export class CopilotoIaUseCases {
   async getConversation(
     organizationId: string,
     id: string,
+    actor?: CopilotoActor,
   ): Promise<CopilotoConversationDetailDTO> {
     const conversation = await this.repository.getConversationById(organizationId, id);
-    if (!conversation) throw new AppError('Conversa não encontrada.', 404);
+    // 404 (não 403) para conversa alheia: não confirma existência a outro operador.
+    if (
+      !conversation ||
+      !canAccessConversation(actor ?? currentCopilotoActor(), conversation.createdBy)
+    ) {
+      throw new AppError('Conversa não encontrada.', 404);
+    }
     return conversation;
   }
 
   async listConversations(
     organizationId: string,
     filter: ConversationFilter,
+    actor?: CopilotoActor,
   ): Promise<CopilotoConversationDTO[]> {
-    return this.repository.listConversations(organizationId, filter);
+    const scoped =
+      actor && !MANAGER_ROLES.has(actor.role.toUpperCase())
+        ? { ...filter, createdBy: actor.userId }
+        : filter;
+    return this.repository.listConversations(organizationId, scoped);
   }
 
   private async requireState(organizationId: string, id: string) {
     const state = await this.repository.getConversationState(organizationId, id);
-    if (!state) throw new AppError('Conversa não encontrada.', 404);
+    // Ownership intra-tenant em toda mutação/leitura por conversa que passa por aqui
+    // (consentimento, captura, áudio, transcrição, insights, sugestões, coaching):
+    // ator HTTP do AsyncLocalStorage; worker interno sem userId mantém o fluxo.
+    if (!state || !canAccessConversation(currentCopilotoActor(), state.createdBy)) {
+      throw new AppError('Conversa não encontrada.', 404);
+    }
     return state;
   }
 
@@ -320,6 +365,12 @@ export class CopilotoIaUseCases {
   private async requireSuggestion(organizationId: string, id: string) {
     const suggestion = await this.repository.getCrmFieldSuggestionById(organizationId, id);
     if (!suggestion) throw new AppError('Sugestão de campo de CRM não encontrada.', 404);
+    // Ownership da conversa-mãe: aprovar/rejeitar sugestão alheia = 404, sem gravar.
+    try {
+      await this.requireState(organizationId, suggestion.conversationId);
+    } catch {
+      throw new AppError('Sugestão de campo de CRM não encontrada.', 404);
+    }
     return suggestion;
   }
 
@@ -403,6 +454,7 @@ export class CopilotoIaUseCases {
     organizationId: string,
     conversationId: string,
   ): Promise<CopilotoCoachingEvaluationDTO | null> {
+    await this.requireState(organizationId, conversationId);
     return this.repository.getCoachingEvaluationByConversation(organizationId, conversationId);
   }
 

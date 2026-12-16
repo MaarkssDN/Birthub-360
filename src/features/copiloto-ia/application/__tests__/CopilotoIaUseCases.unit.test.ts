@@ -118,6 +118,7 @@ class FakeCopilotoIaRepository implements CopilotoIaRepository {
       audioObjectKey: conversation.audioObjectKey,
       audioMimeType: conversation.audioMimeType,
       leadId: conversation.leadId,
+      createdBy: conversation.createdBy,
     };
   }
 
