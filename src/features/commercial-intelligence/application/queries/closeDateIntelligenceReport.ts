@@ -24,10 +24,12 @@ import { loadScoredDeals, type ScoredDeal } from '../scoring/dealScoring.js';
 import { applyScope } from '../scoring/scopeFilter.js';
 import { daysBetween, mean, roundMoney } from '../shared/mathUtils.js';
 import { monthRange } from '../shared/period.js';
+import { isInReportingCurrency, reportingCurrencyOf } from '../shared/reportingCurrency.js';
 
 function breakdown(
   rows: Array<{ deal: ScoredDeal; slips: number; chronic: boolean }>,
   keyOf: (s: ScoredDeal) => string[] | string | null,
+  reportingCurrency: string,
 ): CloseDateBreakdown[] {
   const map = new Map<string, CloseDateBreakdown>();
   for (const row of rows) {
@@ -45,7 +47,9 @@ function breakdown(
       entry.dealsWithSlips += 1;
       entry.totalSlips += row.slips;
       if (row.chronic) entry.chronicDeals += 1;
-      entry.amountAtRisk = roundMoney(entry.amountAtRisk + row.deal.deal.amount);
+      if (isInReportingCurrency(row.deal.deal.currency, reportingCurrency)) {
+        entry.amountAtRisk = roundMoney(entry.amountAtRisk + row.deal.deal.amount);
+      }
       map.set(label, entry);
     }
   }
@@ -60,11 +64,12 @@ export async function buildCloseDateIntelligence(
   filter: CommercialIntelligenceFilter,
   now: Date,
 ): Promise<CloseDateIntelligenceReport> {
-  const { scored, fieldChanges, closeDateStats } = await loadScoredDeals(
-    repository,
-    organizationId,
-    now,
-  );
+  const [{ scored, fieldChanges, closeDateStats }, goal] = await Promise.all([
+    loadScoredDeals(repository, organizationId, now),
+    repository.getGoal(organizationId, filter.month, 'NEW_MRR'),
+  ]);
+  const reportingCurrency = reportingCurrencyOf(goal?.currency);
+  const inCurrency = (s: ScoredDeal) => isInReportingCurrency(s.deal.currency, reportingCurrency);
   const closeDateChanges = fieldChanges.filter((c) => c.field === 'expectedCloseAt');
   // Mínimo explícito (não "primeira linha") — o repositório Prisma já ordena por changedAt, mas o
   // contrato não obriga; um fake/outro repositório sem ordenação não pode mudar o resultado.
@@ -110,7 +115,9 @@ export async function buildCloseDateIntelligence(
       const afterInPeriod = after >= start && after < end;
       if (beforeInPeriod && !afterInPeriod && after >= end) {
         slippedOutOfPeriodCount += 1;
-        slippedOutOfPeriodAmount = roundMoney(slippedOutOfPeriodAmount + s.deal.amount);
+        if (inCurrency(s)) {
+          slippedOutOfPeriodAmount = roundMoney(slippedOutOfPeriodAmount + s.deal.amount);
+        }
       } else if (!beforeInPeriod && afterInPeriod && before < start) {
         slippedIntoPeriodCount += 1;
       }
@@ -157,15 +164,19 @@ export async function buildCloseDateIntelligence(
     totalSlips,
     totalPullIns,
     chronicDeals: dealRows.filter((r) => r.chronic).length,
-    amountWithSlips: roundMoney(dealRows.reduce((sum, r) => sum + r.amount, 0)),
+    amountWithSlips: roundMoney(
+      withSlips.filter((r) => inCurrency(r.deal)).reduce((sum, r) => sum + r.deal.deal.amount, 0),
+    ),
     averageDaysSlippedPerSlip: mean(shiftedDaysPerSlip),
     slippedIntoPeriodCount,
     slippedOutOfPeriodCount,
     slippedOutOfPeriodAmount,
-    byOwner: breakdown(withSlips, (s) => s.deal.owner),
-    byProduct: breakdown(withSlips, (s) => s.deal.productSkus),
-    byStage: breakdown(withSlips, (s) => s.deal.stageName),
+    byOwner: breakdown(withSlips, (s) => s.deal.owner, reportingCurrency),
+    byProduct: breakdown(withSlips, (s) => s.deal.productSkus, reportingCurrency),
+    byStage: breakdown(withSlips, (s) => s.deal.stageName, reportingCurrency),
     deals: dealRows,
     rulesVersion: FORECAST_RULES_VERSION,
+    reportingCurrency,
+    excludedByCurrencyCount: open.filter((s) => !inCurrency(s)).length,
   };
 }
