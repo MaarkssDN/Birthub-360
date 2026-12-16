@@ -26,6 +26,7 @@ import { loadScoredDeals, type ScoredDeal } from '../scoring/dealScoring.js';
 import { applyScope } from '../scoring/scopeFilter.js';
 import { DAY_MS, roundMoney } from '../shared/mathUtils.js';
 import { monthRange } from '../shared/period.js';
+import { isInReportingCurrency, reportingCurrencyOf } from '../shared/reportingCurrency.js';
 
 /**
  * Forecast Confidence (seção 22) — combina completude dos campos que o `forecastEngine` usa
@@ -101,6 +102,18 @@ export async function buildExecutiveOverview(
   const goalsByPeriod = await repository.getGoals(organizationId, protectionPeriods, 'NEW_MRR');
   const goal = goalsByPeriod.get(filter.month) ?? null;
 
+  // Moeda de reporte e verdade de estado (FIX-FORECAST-METAS-20261215): somas monetárias só
+  // incluem negócios na moeda da meta (ou BRL sem meta) — moeda distinta nunca é somada crua
+  // sob o rótulo errado; excluídos são contados e expostos. Valor inválido/negativo conta 0.
+  const reportingCurrency = reportingCurrencyOf(goal?.currency);
+  const inReportingCurrency = (s: ScoredDeal) =>
+    isInReportingCurrency(s.deal.currency, reportingCurrency);
+  const amountOf = (s: ScoredDeal) =>
+    Number.isFinite(s.deal.amount) && s.deal.amount > 0 ? s.deal.amount : 0;
+  const excludedByCurrencyCount = inScope.filter((s) => !inReportingCurrency(s)).length;
+
+  // Contagens e win rate incluem todas as moedas (dimensão adimensional); só o
+  // valor fechado é segregado na moeda de reporte.
   const closed = inScope.filter(
     (s) =>
       (s.deal.stageIsWon || s.deal.stageIsLost) &&
@@ -110,20 +123,31 @@ export async function buildExecutiveOverview(
   );
   const won = closed.filter((s) => s.deal.stageIsWon);
   const lost = closed.filter((s) => s.deal.stageIsLost);
-  const closedAmount = roundMoney(won.reduce((sum, s) => sum + s.deal.amount, 0));
+  const closedAmount = roundMoney(
+    won.filter(inReportingCurrency).reduce((sum, s) => sum + amountOf(s), 0),
+  );
 
-  const open = inScope.filter((s) => isDealOpen(s.deal));
+  // Forecast do mês só conta aberto com fechamento previsto DENTRO do período
+  // (expectedCloseAt em [start, end)); fora do mês ou sem data não infla Commit/BestCase/
+  // Forecast/gap do mês — é contado em openOutsidePeriodCount. Pipeline total/elegível
+  // abaixo continuam sendo todo o aberto na moeda de reporte.
+  const openAll = inScope.filter((s) => isDealOpen(s.deal) && inReportingCurrency(s));
+  const open = openAll.filter(
+    (s) =>
+      s.deal.expectedCloseAt && s.deal.expectedCloseAt >= start && s.deal.expectedCloseAt < end,
+  );
+  const openOutsidePeriodCount = openAll.length - open.length;
   const commit = open.filter((s) => s.forecast.tier === 'Commit');
   const bestCase = open.filter((s) => s.forecast.tier === 'BestCase');
   const pipelineTier = open.filter((s) => s.forecast.tier === 'Pipeline');
   const upside = open.filter((s) => s.forecast.tier === 'Upside');
 
-  const commitAmount = roundMoney(commit.reduce((sum, s) => sum + s.deal.amount, 0));
-  const bestCaseAmount = roundMoney(bestCase.reduce((sum, s) => sum + s.deal.amount, 0));
+  const commitAmount = roundMoney(commit.reduce((sum, s) => sum + amountOf(s), 0));
+  const bestCaseAmount = roundMoney(bestCase.reduce((sum, s) => sum + amountOf(s), 0));
   const pipelineWeighted = roundMoney(
     pipelineTier.reduce((sum, s) => sum + s.forecast.weightedValue, 0),
   );
-  const upsideAmount = roundMoney(upside.reduce((sum, s) => sum + s.deal.amount, 0));
+  const upsideAmount = roundMoney(upside.reduce((sum, s) => sum + amountOf(s), 0));
 
   const forecastAmount = roundMoney(
     closedAmount + commitAmount + bestCaseAmount + pipelineWeighted,
@@ -132,18 +156,28 @@ export async function buildExecutiveOverview(
   const winRate =
     won.length + lost.length > 0 ? (won.length / (won.length + lost.length)) * 100 : null;
 
-  const eligible = open.filter((s) => checkEligibility(s.deal, now, s.daysInCurrentStage).eligible);
-  const pipelineTotal = roundMoney(open.reduce((sum, s) => sum + s.deal.amount, 0));
-  const pipelineEligible = roundMoney(eligible.reduce((sum, s) => sum + s.deal.amount, 0));
+  const openEveryCurrency = inScope.filter((s) => isDealOpen(s.deal));
+  const eligible = openEveryCurrency.filter(
+    (s) => checkEligibility(s.deal, now, s.daysInCurrentStage).eligible,
+  );
+  const pipelineTotal = roundMoney(openAll.reduce((sum, s) => sum + amountOf(s), 0));
+  const pipelineEligible = roundMoney(
+    eligible.filter(inReportingCurrency).reduce((sum, s) => sum + amountOf(s), 0),
+  );
 
-  const eligibleInRange = (from: Date, to: Date) =>
+  // Coverage de cada janela/período na moeda da meta DAQUELE período — pipeline BRL
+  // nunca é dividido por meta USD (Proteção 90 dias com moedas distintas por mês).
+  const eligibleInRange = (from: Date, to: Date, currency: string = reportingCurrency) =>
     roundMoney(
       eligible
         .filter(
           (s) =>
-            s.deal.expectedCloseAt && s.deal.expectedCloseAt >= from && s.deal.expectedCloseAt < to,
+            isInReportingCurrency(s.deal.currency, currency) &&
+            s.deal.expectedCloseAt &&
+            s.deal.expectedCloseAt >= from &&
+            s.deal.expectedCloseAt < to,
         )
-        .reduce((sum, s) => sum + s.deal.amount, 0),
+        .reduce((sum, s) => sum + amountOf(s), 0),
     );
 
   const coverageFor = (
@@ -181,7 +215,11 @@ export async function buildExecutiveOverview(
     const period = protectionPeriods[i];
     const range = monthRange(period);
     const periodGoal = goalsByPeriod.get(period) ?? null;
-    const pipelineEligibleInPeriod = eligibleInRange(range.start, range.end);
+    const pipelineEligibleInPeriod = eligibleInRange(
+      range.start,
+      range.end,
+      reportingCurrencyOf(periodGoal?.currency ?? reportingCurrency),
+    );
     const closedInPeriod = i === 0 ? closedAmount : 0;
     const remainingGoal = periodGoal
       ? Math.max(0, roundMoney(periodGoal.amount - closedInPeriod))
@@ -225,7 +263,9 @@ export async function buildExecutiveOverview(
     closedPrev.length > 0
       ? {
           period: previousMonth,
-          closedAmount: roundMoney(wonPrev.reduce((sum, s) => sum + s.deal.amount, 0)),
+          closedAmount: roundMoney(
+            wonPrev.filter(inReportingCurrency).reduce((sum, s) => sum + amountOf(s), 0),
+          ),
           closedCount: wonPrev.length,
           winRate:
             wonPrev.length + lostPrev.length > 0
@@ -234,7 +274,9 @@ export async function buildExecutiveOverview(
         }
       : null;
 
-  const forecastConfidence = computeForecastConfidence(open, historyLeadIds);
+  // Confiança mede completude de dados de todo o pipeline aberto, em qualquer moeda
+  // (completude é adimensional) — preserva o alerta de confiabilidade crítica.
+  const forecastConfidence = computeForecastConfidence(openEveryCurrency, historyLeadIds);
 
   return {
     period: filter.month,
@@ -252,9 +294,9 @@ export async function buildExecutiveOverview(
     gapForecast: goal ? roundMoney(goal.amount - forecastAmount) : null,
     gapCommit: goal ? roundMoney(goal.amount - (closedAmount + commitAmount)) : null,
     pipelineTotal,
-    pipelineTotalCount: open.length,
+    pipelineTotalCount: openAll.length,
     pipelineEligible,
-    pipelineEligibleCount: eligible.length,
+    pipelineEligibleCount: eligible.filter(inReportingCurrency).length,
     coverageMonth,
     coverage30,
     coverage60,
@@ -262,6 +304,9 @@ export async function buildExecutiveOverview(
     coverageProtection,
     previousPeriod,
     forecastConfidence,
+    reportingCurrency,
+    excludedByCurrencyCount,
+    openOutsidePeriodCount,
     isEmpty: scored.length === 0,
     dataAsOf: now.toISOString(),
   };

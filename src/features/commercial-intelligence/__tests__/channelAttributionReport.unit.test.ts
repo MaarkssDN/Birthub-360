@@ -238,4 +238,17 @@ describe('channelAttributionReport.buildChannelAttribution', () => {
     expect(report.totalWonAmount).toBe(10_000);
     expect(report.byChannel.map((r) => r.label)).toEqual(['WhatsApp']);
   });
+
+  it('multi-moeda: USD fora do total/ticket do canal, excluído exposto, contagem preservada', async () => {
+    const repo = new FakeRepository([
+      deal({ id: 'a', channel: 'Site', amount: 10_000 }),
+      deal({ id: 'b', channel: 'Site', amount: 999_000, currency: 'USD' }),
+    ]);
+    const report = await buildChannelAttribution(repo, 'org-1', { month: PERIOD }, NOW);
+    expect(report.reportingCurrency).toBe('BRL');
+    expect(report.excludedByCurrencyCount).toBe(1);
+    expect(report.totalWonAmount).toBe(10_000);
+    expect(report.totalWonCount).toBe(2);
+    expect(report.byChannel[0].averageTicket).toBe(10_000);
+  });
 });
