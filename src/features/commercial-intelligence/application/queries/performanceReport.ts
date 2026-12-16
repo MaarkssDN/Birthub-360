@@ -30,6 +30,7 @@ import {
 } from '../scoring/stageHistoryAnalytics.js';
 import { daysBetween, mean, median, roundMoney } from '../shared/mathUtils.js';
 import { monthRange } from '../shared/period.js';
+import { isInReportingCurrency, reportingCurrencyOf } from '../shared/reportingCurrency.js';
 
 /** Meta de horas até o primeiro contato — mesmo tipo de constante documentada de
  * `STAGE_AGING_CRITICAL_DAYS`, não um valor fabricado por relatório. Sem meta cadastrada por
@@ -136,8 +137,14 @@ export async function buildPerformance(
   now: Date,
 ): Promise<PerformanceMetrics> {
   const { start, end } = monthRange(filter.month);
-  const { scored, stages, history } = await loadScoredDeals(repository, organizationId, now);
+  const [{ scored, stages, history }, goal] = await Promise.all([
+    loadScoredDeals(repository, organizationId, now),
+    repository.getGoal(organizationId, filter.month, 'NEW_MRR'),
+  ]);
+  const reportingCurrency = reportingCurrencyOf(goal?.currency);
+  const inCurrency = (s: ScoredDeal) => isInReportingCurrency(s.deal.currency, reportingCurrency);
   const inScope = applyScope(scored, filter);
+  const excludedByCurrencyCount = inScope.filter((s) => !inCurrency(s)).length;
 
   const createdInPeriod = inScope.filter(
     (s) => s.deal.createdAt >= start && s.deal.createdAt < end,
@@ -156,7 +163,7 @@ export async function buildPerformance(
     createdInPeriod.map((s) => s.deal.id),
   );
   const firstContactSla = buildFirstContactSla(createdInPeriod, firstActivityDates);
-  const revenueConcentration = buildRevenueConcentration(won);
+  const revenueConcentration = buildRevenueConcentration(won.filter(inCurrency));
   const lost = closedInPeriod.filter((s) => s.deal.stageIsLost);
   const open = inScope.filter((s) => isDealOpen(s.deal));
   const eligible = open.filter((s) => checkEligibility(s.deal, now, s.daysInCurrentStage).eligible);
@@ -172,8 +179,13 @@ export async function buildPerformance(
       ? roundMoney((won.length / (won.length + lost.length)) * 100)
       : null;
 
-  const avg = (rows: ScoredDeal[]) =>
-    rows.length > 0 ? roundMoney(rows.reduce((s, r) => s + r.deal.amount, 0) / rows.length) : null;
+  // Ticket médio só na moeda de reporte (numerador e denominador).
+  const avg = (rows: ScoredDeal[]) => {
+    const inCur = rows.filter(inCurrency);
+    return inCur.length > 0
+      ? roundMoney(inCur.reduce((s, r) => s + r.deal.amount, 0) / inCur.length)
+      : null;
+  };
 
   const cycleDays = closedInPeriod
     .filter((s) => s.deal.closedAt)
@@ -193,7 +205,9 @@ export async function buildPerformance(
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const wonCount = scored.filter((s) => s.deal.stageIsWon).length;
   const wonAmount = roundMoney(
-    scored.filter((s) => s.deal.stageIsWon).reduce((sum, s) => sum + s.deal.amount, 0),
+    scored
+      .filter((s) => s.deal.stageIsWon && inCurrency(s))
+      .reduce((sum, s) => sum + s.deal.amount, 0),
   );
 
   const countByStage = new Map<string, { count: number; amount: number }>();
@@ -201,11 +215,13 @@ export async function buildPerformance(
     if (!s.deal.pipelineStageId) continue;
     const entry = countByStage.get(s.deal.pipelineStageId) ?? { count: 0, amount: 0 };
     entry.count += 1;
-    entry.amount += s.deal.amount;
+    if (inCurrency(s)) entry.amount += s.deal.amount;
     countByStage.set(s.deal.pipelineStageId, entry);
   }
 
-  const historicalReach = computeHistoricalStageReach(inScope, history, openStages);
+  const historicalReach = computeHistoricalStageReach(inScope, history, openStages, (deal) =>
+    isInReportingCurrency(deal.currency, reportingCurrency),
+  );
 
   const cumulative: FunnelStageConversion[] = openStages.map((stage, index) => {
     const downstream = openStages.slice(index).reduce(
@@ -285,5 +301,7 @@ export async function buildPerformance(
     funnelHistoricalTrackingSince,
     firstContactSla,
     revenueConcentration,
+    reportingCurrency,
+    excludedByCurrencyCount,
   };
 }

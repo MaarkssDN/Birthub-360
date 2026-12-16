@@ -57,6 +57,7 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
         id: lead.id,
         title: lead.title,
         amount: lead.amount ?? 0,
+        currency: lead.currency ?? 'BRL',
         owner: lead.owner,
         source: lead.source,
         channel: lead.channel,
@@ -328,7 +329,7 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
     return {
       period: goal.period,
       metric: goal.metric as GoalMetric,
-      amount: goal.amount,
+      amount: Number(goal.amount),
       currency: goal.currency,
       updatedAt: goal.updatedAt.toISOString(),
       createdBy: goal.createdBy,
@@ -356,7 +357,7 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
         {
           period: goal.period,
           metric: goal.metric as GoalMetric,
-          amount: goal.amount,
+          amount: Number(goal.amount),
           currency: goal.currency,
           updatedAt: goal.updatedAt.toISOString(),
           createdBy: goal.createdBy,
@@ -381,7 +382,7 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
     return {
       period: goal.period,
       metric: goal.metric as GoalMetric,
-      amount: goal.amount,
+      amount: Number(goal.amount),
       currency: goal.currency,
       updatedAt: goal.updatedAt.toISOString(),
       createdBy: goal.createdBy,
