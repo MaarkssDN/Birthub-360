@@ -1,4 +1,5 @@
 import type React from 'react';
+import { usePrefersReducedMotion } from '../../../../lib/motion.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -78,6 +79,7 @@ interface LiveSupervisorProps {
 // handoff 11-para-00-socketio-tenant-rbac-audit.md, resolved via 01-para-00-intervene-permission-
 // socketio.md) and must never be trusted from the client alone.
 export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
+  const prefersReduced = usePrefersReducedMotion();
   const user = useSessionStore((s) => s.user);
   const canIntervene = !!user && !!user.permissions?.includes('supervision:intervene');
 
@@ -344,7 +346,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
                 <div className="mt-4 h-2 bg-slate-700 rounded-full overflow-hidden">
                   <motion.div
                     className="h-full bg-iris"
-                    initial={{ width: 0 }}
+                    initial={prefersReduced ? false : { width: 0 }}
                     animate={{ width: `${intent.confidence}%` }}
                     transition={{ duration: 0.5 }}
                   />
@@ -368,7 +370,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
                   objections.map((obj, i) => (
                     <motion.div
                       key={`${obj}-${i}`}
-                      initial={{ opacity: 0, y: 10 }}
+                      initial={prefersReduced ? false : { opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       className="p-3 bg-slate-900 border border-slate-700 rounded-lg text-sm text-slate-300 flex items-start gap-3"
                     >
@@ -401,7 +403,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
                   alerts.map((alert) => (
                     <motion.div
                       key={alert.id}
-                      initial={{ opacity: 0, x: 20 }}
+                      initial={prefersReduced ? false : { opacity: 0, x: 20 }}
                       animate={{ opacity: 1, x: 0 }}
                       className={`p-3 rounded-lg border text-xs ${
                         alert.level === 'critical'
@@ -515,6 +517,7 @@ function MetricCard({
   bg: string;
   inverted?: boolean;
 }) {
+  const prefersReduced = usePrefersReducedMotion();
   const isWarning = inverted ? value > 50 : value < 50;
 
   return (
@@ -532,7 +535,7 @@ function MetricCard({
       <div className="mt-3 h-1.5 bg-slate-700 rounded-full overflow-hidden">
         <motion.div
           className={`h-full ${isWarning ? 'bg-red-500' : color.replace('text-', 'bg-')}`}
-          initial={{ width: 0 }}
+          initial={prefersReduced ? false : { width: 0 }}
           animate={{ width: `${value}%` }}
           transition={{ duration: 0.5 }}
         />

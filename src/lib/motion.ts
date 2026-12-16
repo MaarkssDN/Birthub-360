@@ -7,6 +7,52 @@ import {
 } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 
+/**
+ * Fonte única de verdade para "menos movimento": preferência do SO
+ * (`prefers-reduced-motion`) OU toggle in-app de Preferências
+ * (`html[data-reduced-motion="true"]`, gravado por Preferences.tsx).
+ * Antes, o toggle não tinha regra CSS nem era lido pelo MotionConfig —
+ * ligá-lo não mudava praticamente nada (AUDIT-MOTION-A11Y-20261215, P1).
+ */
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  const os =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false;
+  return os || document.documentElement.dataset.reducedMotion === 'true';
+}
+
+/** Scroll suave só quando o usuário não pediu menos movimento. */
+export function scrollBehavior(): ScrollBehavior {
+  return prefersReducedMotion() ? 'auto' : 'smooth';
+}
+
+/** Versão reativa de prefersReducedMotion() (SO + toggle in-app). */
+export function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState<boolean>(() => prefersReducedMotion());
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const update = () => setReduced(prefersReducedMotion());
+    update();
+    const mq =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    mq?.addEventListener('change', update);
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-reduced-motion'],
+    });
+    return () => {
+      mq?.removeEventListener('change', update);
+      observer.disconnect();
+    };
+  }, []);
+  return reduced;
+}
+
 export const EASE_PREMIUM = [0.22, 1, 0.36, 1] as const;
 export const EASE_SPRING_SOFT = [0.34, 1.56, 0.64, 1] as const;
 export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;

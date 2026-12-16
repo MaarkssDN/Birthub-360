@@ -592,7 +592,13 @@
   backdrop-filter: blur(10px);
   border: 2px solid rgba(255, 255, 255, 0.1);
   position: relative;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .balloon-item.explode {
@@ -1251,7 +1257,13 @@
     box-shadow:
       0 0 25px rgba(255, 45, 155, 0.45),
       0 0 35px rgba(0, 212, 255, 0.35);
-    transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   /* Display 44-72 e Título 28-36 usam Sora (h1-h3); Subtítulo 16-20 e Corpo
@@ -1670,6 +1682,35 @@
   }
 }
 
+/* Toggle in-app de reduced-motion (Preferências grava
+   html[data-reduced-motion="true"]): mesma guarda da media query acima.
+   Sem esta regra o toggle não tinha efeito sobre CSS (P1 da auditoria
+   AUDIT-MOTION-A11Y-20261215); o lado JS é coberto por
+   usePrefersReducedMotion()/MotionConfig em App.tsx. */
+@media (prefers-reduced-transparency: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: preferência do usuário vence utilitários */
+    backdrop-filter: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: preferência do usuário vence utilitários */
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: mesma justificativa da guarda acima */
+  animation-duration: 0.01ms !important;
+  /* biome-ignore lint/complexity/noImportantStyles: mesma justificativa da guarda acima */
+  animation-iteration-count: 1 !important;
+  /* biome-ignore lint/complexity/noImportantStyles: mesma justificativa da guarda acima */
+  transition-duration: 0.01ms !important;
+  /* biome-ignore lint/complexity/noImportantStyles: mesma justificativa da guarda acima */
+  scroll-behavior: auto !important;
+}
+
 /* ============================================================
    BH Design System — Additional Utility Classes (v2.0)
    Typography primitives, surface helpers, orbit marker
@@ -1767,7 +1808,13 @@
   box-shadow:
     0 4px 20px -2px rgba(0, 0, 0, 0.05),
     0 12px 32px -8px rgba(0, 0, 0, 0.08);
-  transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .vancouver-card:hover {
@@ -1791,16 +1838,18 @@
   position: absolute;
   bottom: -2px;
   left: 0;
-  width: 0%;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
   height: 2px;
   background: linear-gradient(90deg, var(--brand), var(--iris));
-  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
   border-radius: 9999px;
 }
 
 .nav-link-holder:hover .link-block-underline,
 .link-block:hover .link-block-underline {
-  width: 100%;
+  transform: scaleX(1);
 }
 
 /* Vancouver Button Gradient Accent */
@@ -1820,7 +1869,13 @@
   color: var(--on-brand);
   background: linear-gradient(135deg, var(--brand) 0%, var(--iris) 100%);
   box-shadow: 0 4px 14px color-mix(in srgb, var(--brand) 35%, transparent);
-  transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
   overflow: hidden;
 }
 
