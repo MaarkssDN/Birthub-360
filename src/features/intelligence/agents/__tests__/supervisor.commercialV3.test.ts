@@ -47,7 +47,7 @@ describe('SwarmOrchestrator.executeCommercialV3Specialist', () => {
     });
   });
 
-  it('cai no tenant da requisição e, sem nenhum, no org_default', async () => {
+  it('usa o tenant da requisição e, sem nenhum, falha fechado sem despachar', async () => {
     await requestContext.run({ tenantId: 'org-ctx' }, () =>
       orchestrator.executeCommercialV3Specialist('sdr', 'Qualifique.'),
     );
@@ -56,10 +56,21 @@ describe('SwarmOrchestrator.executeCommercialV3Specialist', () => {
     );
 
     dispatchMission.mockClear();
-    await orchestrator.executeCommercialV3Specialist('closer', 'Feche.', { organizationId: '' });
-    expect(dispatchMission).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org_default', mission: 'Feche.' }),
-    );
+    await expect(
+      orchestrator.executeCommercialV3Specialist('closer', 'Feche.', { organizationId: '' }),
+    ).rejects.toThrow('Contexto de organização ausente');
+    expect(dispatchMission).not.toHaveBeenCalled();
+  });
+
+  it('rejeita organizationId divergente do tenant autenticado', async () => {
+    await expect(
+      requestContext.run({ tenantId: 'org-ctx' }, () =>
+        orchestrator.executeCommercialV3Specialist('sdr', 'Qualifique.', {
+          organizationId: 'org-outra',
+        }),
+      ),
+    ).rejects.toThrow('divergente');
+    expect(dispatchMission).not.toHaveBeenCalled();
   });
 
   it('bloqueia o despacho sem base legal LGPD', async () => {

@@ -58,7 +58,7 @@ export class SessionManager {
       agentId,
       tenantId,
       workspaceId: 'ws_default',
-      organizationId: 'org_default',
+      organizationId: tenantId,
       projectId: 'proj_default',
       callerId,
       channel: 'web',
