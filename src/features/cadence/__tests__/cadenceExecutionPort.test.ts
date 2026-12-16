@@ -1,16 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { InMemoryOptOutRepository } from '../infra/InMemoryOptOutRepository.js';
-import { InMemoryCadenceRateLimitPort } from '../infra/InMemoryCadenceRateLimitPort.js';
-import { InMemoryCadenceRunRepository } from '../infra/InMemoryCadenceRunRepository.js';
-import {
-  CadenceExecutionService,
-  type CadenceChannelDispatcherPort,
-  type TaskCreationPort,
-} from '../application/CadenceExecutionService.js';
 import type {
   EnqueueSwarmActionInput,
   SwarmTouchNotification,
 } from '../application/CadenceExecutionPort.js';
+import {
+  type CadenceChannelDispatcherPort,
+  CadenceExecutionService,
+  type TaskCreationPort,
+} from '../application/CadenceExecutionService.js';
 import type { LeadSubjectResolver } from '../application/cadenceService.js';
 import {
   type CadenceRunState,
@@ -18,6 +15,9 @@ import {
   recordTouchAttempt,
   startCadenceRun,
 } from '../domain/cadence.js';
+import { InMemoryCadenceRateLimitPort } from '../infra/InMemoryCadenceRateLimitPort.js';
+import { InMemoryCadenceRunRepository } from '../infra/InMemoryCadenceRunRepository.js';
+import { InMemoryOptOutRepository } from '../infra/InMemoryOptOutRepository.js';
 
 const SEGUNDA_10H_SP = new Date('2026-08-03T13:00:00Z'); // 10:00 horário de Brasília
 const SEGUNDA_22H_SP = new Date('2026-08-04T01:00:00Z'); // 22:00 horário de Brasília
@@ -396,6 +396,61 @@ describe('CadenceExecutionPort (Integração Swarm ↔ Cadência)', () => {
       expect(notifications).toHaveLength(1);
       expect(notifications[0].status).toBe('replied');
       expect(notifications[0].channel).toBe('whatsapp');
+    });
+  });
+
+  describe('6. Idempotência e verdade de envio (FIX-CADENCIAS-4)', () => {
+    it('retry com mesma chave+payload devolve o original sem re-despachar', async () => {
+      const { service, mockDispatcher } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      const input = { ...sampleActionInput('whatsapp'), idempotencyKey: 'touch-001' };
+      const first = await service.executeAction(input, { now: SEGUNDA_10H_SP });
+      const replay = await service.executeAction(input, { now: SEGUNDA_10H_SP });
+      expect(first.accepted).toBe(true);
+      expect(replay.actionId).toBe(first.actionId);
+      expect(mockDispatcher.dispatchWhatsApp).toHaveBeenCalledTimes(1);
+    });
+
+    it('mesma chave com payload diferente é rejeitada sem despachar', async () => {
+      const { service, mockDispatcher } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      const input = { ...sampleActionInput('whatsapp'), idempotencyKey: 'touch-002' };
+      await service.executeAction(input, { now: SEGUNDA_10H_SP });
+      const reuse = await service.executeAction(
+        { ...input, content: 'outra mensagem' },
+        { now: SEGUNDA_10H_SP },
+      );
+      expect(reuse.accepted).toBe(false);
+      expect(reuse.rejectionReason).toBe('idempotency-key-reuse');
+      expect(mockDispatcher.dispatchWhatsApp).toHaveBeenCalledTimes(1);
+    });
+
+    it('sem chave nem correlationId não executa', async () => {
+      const { service, mockDispatcher } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      const input = sampleActionInput('whatsapp');
+      delete input.metadata.correlationId;
+      const result = await service.executeAction(input, { now: SEGUNDA_10H_SP });
+      expect(result.accepted).toBe(false);
+      expect(result.rejectionReason).toBe('missing-idempotency-key');
+      expect(mockDispatcher.dispatchWhatsApp).not.toHaveBeenCalled();
+    });
+
+    it('delivered sem identificador do provedor é envio não comprovado', async () => {
+      const { service, mockDispatcher } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      (mockDispatcher.dispatchWhatsApp as any).mockResolvedValue({ result: 'delivered' });
+      const result = await service.executeAction(
+        { ...sampleActionInput('whatsapp'), idempotencyKey: 'touch-003' },
+        { now: SEGUNDA_10H_SP },
+      );
+      expect(result.accepted).toBe(false);
+      expect(result.rejectionReason).toBe('unproven-delivery');
+      expect(result.deliveryStatus).toBe('failed');
     });
   });
 });
