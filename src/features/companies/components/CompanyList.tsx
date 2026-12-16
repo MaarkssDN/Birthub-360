@@ -23,7 +23,11 @@ import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { Pagination } from '../../../components/ui/Pagination.js';
 import { type TechToolInfo, TechToolLogo } from '../../../components/ui/TechToolLogo.js';
 import { ToolTechPopover } from '../../../components/ui/ToolTechPopover.js';
-import { type ColumnDef, VirtualTable } from '../../../components/ui/VirtualTable.js';
+import {
+  DataTable,
+  type DataTableColumnDef,
+  type DataTableSortingState,
+} from '../../../components/ui/DataTable.js';
 import { useCompanies } from '../../../hooks/useDatabase.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
 import { formatCnpj } from '../../../lib/cnpj.js';
@@ -76,14 +80,32 @@ export function CompanyList() {
   const [enrichingId, setEnrichingId] = useState<string | null>(null);
   const [activeToolPopover, setActiveToolPopover] = useState<TechToolInfo | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // Metadados mínimos da seleção (id -> cnpj): a seleção é mantida entre páginas
+  // (decisão do Agente 00) e o bulk atua sobre o TOTAL selecionado, inclusive
+  // empresas fora da página atual — sem isto o bulk só enxergava a página e o
+  // contador da toolbar mentia. Única fonte de verdade p/ grid e tabela.
+  const [selectedMeta, setSelectedMeta] = useState<Map<string, { cnpj?: string | null }>>(
+    new Map(),
+  );
   const [isBulkProcessing, setIsBulkProcessing] = useState(false);
+  // Teto registrado do DataTable sem virtualização: 100 linhas/página (R1 caminho A);
+  // pageSize oferece 20/50/100, dentro do teto.
   const [pageSize, setPageSize] = useState(20);
+  const [sorting, setSorting] = useState<DataTableSortingState>([]);
 
+  const activeSort = sorting[0];
   const { companies, meta, loading, error, refetch, deleteCompany } = useCompanies({
     page,
     limit: pageSize,
     search: searchTerm || undefined,
+    sort: activeSort?.id,
+    dir: activeSort ? (activeSort.desc ? 'desc' : 'asc') : undefined,
   });
+
+  const handleSortingChange = (next: DataTableSortingState) => {
+    setSorting(next);
+    setPage(1);
+  };
 
   const handlePageSizeChange = (newSize: number) => {
     setPageSize(newSize);
@@ -134,25 +156,53 @@ export function CompanyList() {
     }
   };
 
-  const toggleSelection = (id: string) => {
+  const toggleSelection = (company: Company) => {
     const newSet = new Set(selectedIds);
-    if (newSet.has(id)) newSet.delete(id);
-    else newSet.add(id);
+    const newMeta = new Map(selectedMeta);
+    if (newSet.has(company.id)) {
+      newSet.delete(company.id);
+      newMeta.delete(company.id);
+    } else {
+      newSet.add(company.id);
+      newMeta.set(company.id, { cnpj: company.cnpj });
+    }
     setSelectedIds(newSet);
+    setSelectedMeta(newMeta);
   };
 
+  // "Selecionar todas" é da página atual e não apaga seleção de outras páginas.
+  const pageSelectedCount = companies.filter((c) => selectedIds.has(c.id)).length;
+  const allPageSelected = companies.length > 0 && pageSelectedCount === companies.length;
+  const somePageSelected = pageSelectedCount > 0 && !allPageSelected;
+
   const toggleAll = () => {
-    if (selectedIds.size === companies.length) {
-      setSelectedIds(new Set());
+    const newSet = new Set(selectedIds);
+    const newMeta = new Map(selectedMeta);
+    if (allPageSelected) {
+      for (const company of companies) {
+        newSet.delete(company.id);
+        newMeta.delete(company.id);
+      }
     } else {
-      setSelectedIds(new Set(companies.map((c) => c.id)));
+      for (const company of companies) {
+        newSet.add(company.id);
+        newMeta.set(company.id, { cnpj: company.cnpj });
+      }
     }
+    setSelectedIds(newSet);
+    setSelectedMeta(newMeta);
+  };
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+    setSelectedMeta(new Map());
   };
 
   const handleBulkEnrich = async () => {
     if (selectedIds.size === 0) return;
     setIsBulkProcessing(true);
-    const targets = companies.filter((c) => selectedIds.has(c.id));
+    // Bulk sobre o total selecionado (todas as páginas), não só a página atual.
+    const targets = [...selectedMeta.entries()].map(([id, meta]) => ({ id, cnpj: meta.cnpj }));
     let succeeded = 0;
     let processing = 0;
     let skipped = 0;
@@ -186,38 +236,46 @@ export function CompanyList() {
       else toast.success(message);
     } finally {
       setIsBulkProcessing(false);
-      setSelectedIds(new Set());
+      clearSelection();
     }
   };
 
-  const columns: ColumnDef<Company>[] = [
+  const columns: DataTableColumnDef<Company>[] = [
     {
-      key: 'checkbox',
-      header: (
+      id: 'checkbox',
+      enableSorting: false,
+      meta: { label: 'Selecionar', width: 48 },
+      header: () => (
         <input
           type="checkbox"
           aria-label="Selecionar todas as empresas desta página"
           className="w-4 h-4 rounded border-line bg-surface-2 accent-brand focus:ring-2 focus:ring-brand cursor-pointer"
-          checked={companies.length > 0 && selectedIds.size === companies.length}
+          checked={allPageSelected}
+          ref={(el) => {
+            if (el) el.indeterminate = somePageSelected;
+          }}
           onChange={toggleAll}
         />
       ),
-      width: 48,
-      render: (company) => (
-        <input
-          type="checkbox"
-          aria-label={`Selecionar ${company.tradeName || company.legalName}`}
-          className="w-4 h-4 rounded border-line bg-surface-2 accent-brand focus:ring-2 focus:ring-brand cursor-pointer"
-          checked={selectedIds.has(company.id)}
-          onChange={() => toggleSelection(company.id)}
-        />
-      ),
+      cell: ({ row }) => {
+        const company = row.original;
+        return (
+          <input
+            type="checkbox"
+            aria-label={`Selecionar ${company.tradeName || company.legalName}`}
+            className="w-4 h-4 rounded border-line bg-surface-2 accent-brand focus:ring-2 focus:ring-brand cursor-pointer"
+            checked={selectedIds.has(company.id)}
+            onChange={() => toggleSelection(company)}
+          />
+        );
+      },
     },
     {
-      key: 'empresa',
+      id: 'tradeName',
       header: 'Empresa',
-      width: '25%',
-      render: (company) => {
+      meta: { label: 'Empresa', width: '25%' },
+      cell: ({ row }) => {
+        const company = row.original;
         const companyLabel = company.tradeName || company.legalName;
         return (
           <div className="flex items-center gap-3">
@@ -263,10 +321,12 @@ export function CompanyList() {
       },
     },
     {
-      key: 'ferramentas',
+      id: 'ferramentas',
       header: 'Ferramentas Mapeadas',
-      width: '20%',
-      render: (company) => {
+      enableSorting: false,
+      meta: { label: 'Ferramentas Mapeadas', width: '20%' },
+      cell: ({ row }) => {
+        const company = row.original;
         const techStack = company.technologies ?? [];
         return (
           <div className="flex flex-wrap gap-1">
@@ -296,48 +356,55 @@ export function CompanyList() {
       },
     },
     {
-      key: 'segmento',
-      header: <span className="hidden md:inline">Segmento</span>,
-      width: '15%',
-      render: (company) => (
-        <div className="hidden md:block text-sm text-ink-2">{company.segment || '-'}</div>
-      ),
+      id: 'segment',
+      header: 'Segmento',
+      // Coluna inteira (th+td) oculta <md: cabeçalho ordenável oculto não pode
+      // ficar focável invisível.
+      meta: { label: 'Segmento', width: '15%', className: 'hidden md:table-cell' },
+      cell: ({ row }) => <div className="text-sm text-ink-2">{row.original.segment || '-'}</div>,
     },
     {
-      key: 'localizacao',
-      header: <span className="hidden lg:inline">Localização</span>,
-      width: '15%',
-      render: (company) => (
-        <div className="hidden lg:block text-sm text-ink-2">
-          {company.city ? `${company.city}, ${company.state}` : '-'}
-        </div>
-      ),
+      id: 'city',
+      header: 'Localização',
+      meta: { label: 'Localização', width: '15%', className: 'hidden lg:table-cell' },
+      cell: ({ row }) => {
+        const company = row.original;
+        return (
+          <div className="text-sm text-ink-2">
+            {company.city ? `${company.city}, ${company.state}` : '-'}
+          </div>
+        );
+      },
     },
     {
-      key: 'status',
+      id: 'status',
       header: 'Status',
-      width: 100,
-      render: (company) => (
-        <span
-          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${
-            company.status === 'Ativo'
-              ? 'bg-success/10 text-emerald-700 dark:text-success border-success/20'
-              : 'bg-surface-2 text-ink/70 dark:text-ink-2 border-line'
-          }`}
-        >
-          {company.status}
-        </span>
-      ),
+      meta: { label: 'Status', width: 100 },
+      cell: ({ row }) => {
+        const company = row.original;
+        return (
+          <span
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${
+              company.status === 'Ativo'
+                ? 'bg-success/10 text-emerald-700 dark:text-success border-success/20'
+                : 'bg-surface-2 text-ink/70 dark:text-ink-2 border-line'
+            }`}
+          >
+            {company.status}
+          </span>
+        );
+      },
     },
     {
-      key: 'acoes',
+      id: 'acoes',
       header: 'Ações',
-      align: 'right',
-      width: 120,
-      render: (company) => {
+      enableSorting: false,
+      meta: { label: 'Ações', width: 120, align: 'right' },
+      cell: ({ row }) => {
+        const company = row.original;
         const companyLabel = company.tradeName || company.legalName;
         return (
-          <div className="flex items-center justify-end gap-1 opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 transition-opacity">
+          <div className="flex items-center justify-end gap-1 opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100 transition-opacity">
             <button
               type="button"
               onClick={() => handleEnrich(company.id)}
@@ -560,7 +627,7 @@ export function CompanyList() {
                           aria-label={`Selecionar ${companyLabel}`}
                           className="w-4 h-4 rounded border-line bg-surface-2 accent-brand focus:ring-2 focus:ring-brand cursor-pointer"
                           checked={selectedIds.has(company.id)}
-                          onChange={() => toggleSelection(company.id)}
+                          onChange={() => toggleSelection(company)}
                         />
                         {/* Avatar: controle real (não <div onClick>) — mesmo destino do título, sem controle interativo aninhado dentro dele. */}
                         <button
@@ -731,11 +798,41 @@ export function CompanyList() {
         ) : (
           /* TABLE VIEW */
           <div className="bg-surface rounded-3xl border border-line overflow-hidden shadow-xl h-[600px] flex flex-col">
-            <VirtualTable
+            <DataTable
               data={companies}
               columns={columns}
-              getRowKey={(row) => row.id}
-              rowHeight={80}
+              getRowId={(company) => company.id}
+              sorting={sorting}
+              onSortingChange={handleSortingChange}
+              caption="Empresas"
+              sortAnnouncement={
+                activeSort
+                  ? `Ordenado por ${
+                      activeSort.id === 'tradeName'
+                        ? 'empresa'
+                        : activeSort.id === 'segment'
+                          ? 'segmento'
+                          : activeSort.id === 'city'
+                            ? 'localização'
+                            : 'status'
+                    }, ${activeSort.desc ? 'decrescente' : 'crescente'}. Página ${page} de ${totalPages}.`
+                  : undefined
+              }
+              loading={loading}
+              rowClassName={(company) =>
+                selectedIds.has(company.id) ? 'bg-[var(--color-heading-blue)]/5' : ''
+              }
+              emptyState={
+                error ? (
+                  <EmptyState
+                    icon={<WifiOff className="w-8 h-8 text-brand" />}
+                    title="Não foi possível carregar as empresas"
+                    description={error}
+                    actionLabel="Tentar novamente"
+                    onAction={refetch}
+                  />
+                ) : undefined
+              }
             />
           </div>
         )}
@@ -762,6 +859,12 @@ export function CompanyList() {
           onSave={handleSave}
         />
       )}
+
+      <p className="sr-only" aria-live="polite">
+        {selectedIds.size > 0
+          ? `${selectedIds.size} empresa${selectedIds.size === 1 ? '' : 's'} selecionada${selectedIds.size === 1 ? '' : 's'}`
+          : ''}
+      </p>
 
       {/* Floating Bulk Actions Toolbar */}
       {selectedIds.size > 0 && (

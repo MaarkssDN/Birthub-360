@@ -2,7 +2,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import React, { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DataTable, type DataTableColumnDef, type DataTableSortingState } from '../DataTable.js';
+import {
+  DATA_TABLE_MAX_ROWS,
+  DataTable,
+  type DataTableColumnDef,
+  type DataTableSortingState,
+} from '../DataTable.js';
 
 afterEach(() => {
   cleanup();
@@ -219,5 +224,45 @@ describe('DataTable (piloto TanStack Table — Onda 0B)', () => {
 
     expect(screen.getByText('Nenhum registro encontrado.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('teto registrado sem virtualização é 100 linhas/página (R1 caminho A)', () => {
+    expect(DATA_TABLE_MAX_ROWS).toBe(100);
+  });
+
+  it('meta.className oculta a coluna inteira (th+td) e rowClassName marca a linha', () => {
+    const cols: DataTableColumnDef<Row>[] = [
+      {
+        id: 'name',
+        header: 'Contato',
+        meta: { label: 'Contato' },
+        cell: ({ row }) => row.original.name,
+      },
+      {
+        id: 'company',
+        header: 'Empresa',
+        meta: { label: 'Empresa', className: 'hidden md:table-cell' },
+        cell: ({ row }) => row.original.company,
+      },
+    ];
+    render(
+      React.createElement(DataTable<Row>, {
+        data: rows,
+        columns: cols,
+        getRowId: (row: Row) => row.id,
+        sorting: [],
+        onSortingChange: () => {},
+        caption: 'Empresas',
+        rowClassName: (row: Row) => (row.id === '1' ? 'bg-brand/5' : ''),
+      }),
+    );
+
+    expect(screen.getByRole('columnheader', { name: /Empresa/ })).toHaveClass(
+      'hidden',
+      'md:table-cell',
+    );
+    expect(screen.getByText('Alfa').closest('td')).toHaveClass('hidden', 'md:table-cell');
+    expect(screen.getByText('Ana').closest('tr')).toHaveClass('bg-brand/5');
+    expect(screen.getByText('Beatriz').closest('tr')).not.toHaveClass('bg-brand/5');
   });
 });

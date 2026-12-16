@@ -9,7 +9,7 @@ import {
 } from '../../../shared/application/raceWithTimeout.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { enrichCompany } from '../../prospecting/services/enrichment.service.js';
-import type { Company, CompanyRepository } from '../domain/Company.js';
+import type { Company, CompanyRepository, CompanySort } from '../domain/Company.js';
 
 export class CompanyUseCases extends BaseUseCases<Company, CompanyRepository> {
   constructor(companyRepository: CompanyRepository) {
@@ -21,8 +21,11 @@ export class CompanyUseCases extends BaseUseCases<Company, CompanyRepository> {
     query?: string,
     page: number = 1,
     limit: number = 50,
+    sort?: CompanySort,
   ) {
-    return this.findAll(organizationId, query, page, limit);
+    // Direto ao repositório (mesmo padrão de ContactUseCases.findContacts): o
+    // BaseUseCases.findAll não conhece `sort` e a ordenação se perderia aqui.
+    return this.repository.findAllWithFilters(organizationId, query, page, limit, sort);
   }
 
   async findCompanyById(organizationId: string, id: string) {
