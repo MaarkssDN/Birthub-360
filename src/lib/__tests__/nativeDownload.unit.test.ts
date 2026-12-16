@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   isNativePlatform: vi.fn(() => false),
-  writeFile: vi.fn(async () => ({ uri: 'file:///cache/Cache/out.csv' })),
+  writeFile: vi.fn(async () => ({ uri: 'file:///cache/Cache/exports/out.csv' })),
+  readdir: vi.fn(async () => ({ files: [] as Array<{ name: string; type: string }> })),
+  deleteFile: vi.fn(async () => {}),
   share: vi.fn(async () => ({})),
 }));
 
@@ -11,7 +13,7 @@ vi.mock('@capacitor/core', () => ({
 }));
 vi.mock('@capacitor/filesystem', () => ({
   Directory: { Cache: 'CACHE' },
-  Filesystem: { writeFile: mocks.writeFile },
+  Filesystem: { writeFile: mocks.writeFile, readdir: mocks.readdir, deleteFile: mocks.deleteFile },
 }));
 vi.mock('@capacitor/share', () => ({
   Share: { share: mocks.share },
@@ -23,7 +25,8 @@ describe('downloadBlob', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.isNativePlatform.mockReturnValue(false);
-    mocks.writeFile.mockResolvedValue({ uri: 'file:///cache/Cache/out.csv' });
+    mocks.writeFile.mockResolvedValue({ uri: 'file:///cache/Cache/exports/out.csv' });
+    mocks.readdir.mockResolvedValue({ files: [] });
     // jsdom não implementa createObjectURL/revokeObjectURL
     window.URL.createObjectURL = vi.fn(() => 'blob:mock-url');
     window.URL.revokeObjectURL = vi.fn();
@@ -50,13 +53,13 @@ describe('downloadBlob', () => {
       data: string;
       directory: string;
     };
-    expect(writeArgs.path).toBe('script.py');
+    expect(writeArgs.path).toMatch(/^exports\/.+-script\.py$/);
     expect(writeArgs.directory).toBe('CACHE');
     // payload é base64 do conteúdo ('conteudo' -> 'Y29udGV1ZG8=')
     expect(writeArgs.data).toBe('Y29udGV1ZG8=');
     expect(mocks.share).toHaveBeenCalledWith({
       title: 'script.py',
-      files: ['file:///cache/Cache/out.csv'],
+      files: ['file:///cache/Cache/exports/out.csv'],
     });
     expect(window.URL.createObjectURL).not.toHaveBeenCalled();
   });
@@ -65,7 +68,7 @@ describe('downloadBlob', () => {
     mocks.isNativePlatform.mockReturnValue(true);
     await downloadBlob(new Blob(['x']), '../tmp/relatorio final (v2).csv');
     const writeArgs = mocks.writeFile.mock.calls[0]?.[0] as { path: string };
-    expect(writeArgs.path).not.toContain('/');
+    expect(writeArgs.path.startsWith('exports/')).toBe(true);
     expect(writeArgs.path).not.toContain('..');
     expect(writeArgs.path.endsWith('.csv')).toBe(true);
   });
@@ -74,5 +77,29 @@ describe('downloadBlob', () => {
     mocks.isNativePlatform.mockReturnValue(true);
     mocks.writeFile.mockRejectedValueOnce(new Error('sem espaço'));
     await expect(downloadBlob(new Blob(['x']), 'a.csv')).rejects.toThrow('sem espaço');
+  });
+
+  it('remove exports anteriores antes de gravar o novo (cache não acumula PII)', async () => {
+    mocks.isNativePlatform.mockReturnValue(true);
+    mocks.readdir.mockResolvedValue({
+      files: [
+        { name: 'antigo.csv', type: 'file' },
+        { name: 'subpasta', type: 'directory' },
+      ],
+    });
+    await downloadBlob(new Blob(['x']), 'novo.csv');
+    expect(mocks.deleteFile).toHaveBeenCalledTimes(1);
+    expect(mocks.deleteFile).toHaveBeenCalledWith({
+      path: 'exports/antigo.csv',
+      directory: 'CACHE',
+    });
+  });
+
+  it('recusa arquivo acima do teto sem gravar nem compartilhar', async () => {
+    mocks.isNativePlatform.mockReturnValue(true);
+    const big = new Blob([new Uint8Array(50 * 1024 * 1024 + 1)]);
+    await expect(downloadBlob(big, 'grande.csv')).rejects.toThrow(/grande demais/);
+    expect(mocks.writeFile).not.toHaveBeenCalled();
+    expect(mocks.share).not.toHaveBeenCalled();
   });
 });
