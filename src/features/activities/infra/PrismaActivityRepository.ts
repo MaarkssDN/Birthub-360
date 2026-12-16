@@ -209,7 +209,13 @@ export class PrismaActivityRepository implements ActivityRepository {
     // PUT aceita leadId via activitySchema.partial() — mesma validação de tenant do create.
     if (data.leadId) await assertActivityLeadInTenant(organizationId, data.leadId);
 
-    const updateData: Prisma.ActivityUpdateInput = { ...data } as Prisma.ActivityUpdateInput;
+    // Tenant/id nunca vêm do payload; escrita amarrada ao tenant e a não-deletado.
+    const {
+      id: _ignoredId,
+      organizationId: _ignoredOrg,
+      ...safeData
+    } = data as Record<string, unknown>;
+    const updateData: Prisma.ActivityUpdateInput = { ...safeData } as Prisma.ActivityUpdateInput;
     if (data.date) updateData.date = parseActivityDate(data.date);
     if (data.type)
       updateData.type = toPrismaActivityType(
@@ -221,7 +227,7 @@ export class PrismaActivityRepository implements ActivityRepository {
       ) as unknown as Prisma.ActivityUpdateInput['status'];
 
     const activity = await prisma.activity.update({
-      where: { id },
+      where: { id, organizationId, deletedAt: null },
       data: updateData,
     });
 
@@ -244,7 +250,7 @@ export class PrismaActivityRepository implements ActivityRepository {
     if (!existing) throw new AppError('Activity not found', 404);
 
     const deleted = await prisma.activity.update({
-      where: { id },
+      where: { id, organizationId, deletedAt: null },
       data: { deletedAt: new Date() },
     });
     return serializeActivity(deleted) as unknown as Activity;

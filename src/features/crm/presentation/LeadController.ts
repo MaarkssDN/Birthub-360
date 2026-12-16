@@ -212,7 +212,8 @@ export class LeadController {
   triggerStaleFollowups = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId: orgId } = (req as AuthRequest).user;
-      const days = parseInt(req.query.days as string, 10) || 3;
+      // Inteiro estrito com teto: days negativo/parcial/gigante não dispara automação errada.
+      const days = clampQueryLimit(req.query.days, { defaultLimit: 3, maxLimit: 365 });
 
       // Dispara a automação para leads que não mudam de status há X dias
       fireAutomations({
