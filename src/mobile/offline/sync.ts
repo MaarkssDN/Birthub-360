@@ -12,6 +12,85 @@ export interface FieldLevelMergeResult<T extends Record<string, unknown>> {
   resolvedFromLocal: (keyof T)[];
   resolvedFromRemote: (keyof T)[];
   conflictingFieldsResolvedByTimestamp: (keyof T)[];
+  /**
+   * Campos alterados nos dois lados com o MESMO timestamp e valores
+   * divergentes. Não foram resolvidos: `mergedFields` preserva o valor da
+   * base e quem chama deve pedir resolução explícita (tela de conflito)
+   * em vez de sincronizar uma escolha silenciosa.
+   */
+  unresolvedConflicts: (keyof T)[];
+}
+
+/** Igualdade profunda para valores JSON-like (objetos/arrays aninhados). */
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+    return false;
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, index) => deepEqual(item, b[index]))
+    );
+  }
+  const aKeys = Object.keys(a as Record<string, unknown>);
+  const bKeys = Object.keys(b as Record<string, unknown>);
+  return (
+    aKeys.length === bKeys.length &&
+    aKeys.every((key) =>
+      deepEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
+    )
+  );
+}
+
+/** Cópia profunda JSON-like: o resultado nunca compartilha referência com os snapshots. */
+function cloneValue<V>(value: V): V {
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneValue(item)) as V;
+  }
+  if (typeof value === 'object' && value !== null) {
+    const copy: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      copy[key] = cloneValue(item);
+    }
+    return copy as V;
+  }
+  return value;
+}
+
+function requireScope<T extends Record<string, unknown>>(
+  snapshot: VersionedEntitySnapshot<T>,
+  label: string,
+): void {
+  if (!snapshot.id?.trim() || !snapshot.tenantId?.trim()) {
+    throw new Error(
+      `Snapshot offline "${label}" sem id/tenantId válido: merge recusado (fail-closed).`,
+    );
+  }
+  for (const [field, ts] of Object.entries(snapshot.fieldTimestamps)) {
+    if (ts !== undefined && (!Number.isFinite(ts) || ts < 0)) {
+      throw new Error(
+        `Timestamp inválido no snapshot offline "${label}" para o campo "${field}": ${String(ts)}.`,
+      );
+    }
+  }
+}
+
+function requireChangedTimestamp<T extends Record<string, unknown>>(
+  snapshot: VersionedEntitySnapshot<T>,
+  key: keyof T,
+  label: string,
+): number {
+  const ts = snapshot.fieldTimestamps[key];
+  if (ts === undefined) {
+    throw new Error(
+      `Campo "${String(key)}" alterado no snapshot "${label}" sem fieldTimestamp: ` +
+        'sem relógio não há como decidir o conflito com verdade; merge recusado.',
+    );
+  }
+  return ts;
 }
 
 /**
@@ -20,6 +99,11 @@ export interface FieldLevelMergeResult<T extends Record<string, unknown>> {
  * - Se apenas o servidor remoto alterou o campo em relação à base → preserva o valor remoto;
  * - Se ambos alteraram o MESMO campo com valores diferentes → vence a alteração com maior
  *   timestamp de campo (`fieldTimestamps[field]`), sem sobrescrever os demais campos do registro!
+ * - Empate de timestamp com valores divergentes → conflito NÃO resolvido
+ *   (`unresolvedConflicts`), preservando o valor da base. Antes o local vencia
+ *   em silêncio e o campo era reportado como "resolvido por timestamp".
+ * - Comparação é profunda: objeto/array com mesmo conteúdo e outra referência
+ *   não é mudança nem conflito.
  */
 export function reconcileOfflineFieldLevelMerge<T extends Record<string, unknown>>(params: {
   base: VersionedEntitySnapshot<T>;
@@ -27,11 +111,14 @@ export function reconcileOfflineFieldLevelMerge<T extends Record<string, unknown
   remote: VersionedEntitySnapshot<T>;
 }): FieldLevelMergeResult<T> {
   const { base, local, remote } = params;
+  requireScope(base, 'base');
+  requireScope(local, 'local');
+  requireScope(remote, 'remote');
   if (
-    local.tenantId !== remote.tenantId ||
-    local.id !== remote.id ||
-    base.tenantId !== local.tenantId ||
-    base.id !== local.id
+    local.tenantId.trim() !== remote.tenantId.trim() ||
+    local.id.trim() !== remote.id.trim() ||
+    base.tenantId.trim() !== local.tenantId.trim() ||
+    base.id.trim() !== local.id.trim()
   ) {
     throw new Error('Não é permitido mesclar registros offline de tenants ou IDs distintos.');
   }
@@ -42,43 +129,47 @@ export function reconcileOfflineFieldLevelMerge<T extends Record<string, unknown
     ...(Object.keys(remote.fields) as (keyof T)[]),
   ]);
 
-  const mergedFields = { ...base.fields } as T;
+  const mergedFields = cloneValue({ ...base.fields }) as T;
   const mergedFieldTimestamps: Partial<Record<keyof T, number>> = { ...base.fieldTimestamps };
   const resolvedFromLocal: (keyof T)[] = [];
   const resolvedFromRemote: (keyof T)[] = [];
   const conflictingFieldsResolvedByTimestamp: (keyof T)[] = [];
+  const unresolvedConflicts: (keyof T)[] = [];
 
   for (const key of allKeys) {
     const baseVal = base.fields[key];
     const localVal = local.fields[key];
     const remoteVal = remote.fields[key];
 
-    const localChanged = !Object.is(localVal, baseVal);
-    const remoteChanged = !Object.is(remoteVal, baseVal);
-
-    const localTs = local.fieldTimestamps[key] ?? 0;
-    const remoteTs = remote.fieldTimestamps[key] ?? 0;
+    const localChanged = !deepEqual(localVal, baseVal);
+    const remoteChanged = !deepEqual(remoteVal, baseVal);
 
     if (localChanged && !remoteChanged) {
-      mergedFields[key] = localVal;
-      mergedFieldTimestamps[key] = localTs;
+      mergedFields[key] = cloneValue(localVal);
+      mergedFieldTimestamps[key] = requireChangedTimestamp(local, key, 'local');
       resolvedFromLocal.push(key);
     } else if (!localChanged && remoteChanged) {
-      mergedFields[key] = remoteVal;
-      mergedFieldTimestamps[key] = remoteTs;
+      mergedFields[key] = cloneValue(remoteVal);
+      mergedFieldTimestamps[key] = requireChangedTimestamp(remote, key, 'remote');
       resolvedFromRemote.push(key);
     } else if (localChanged && remoteChanged) {
-      if (Object.is(localVal, remoteVal)) {
-        mergedFields[key] = localVal;
+      const localTs = requireChangedTimestamp(local, key, 'local');
+      const remoteTs = requireChangedTimestamp(remote, key, 'remote');
+      if (deepEqual(localVal, remoteVal)) {
+        mergedFields[key] = cloneValue(localVal);
         mergedFieldTimestamps[key] = Math.max(localTs, remoteTs);
+      } else if (localTs === remoteTs) {
+        // Empate real: nenhum relógio decide. Preserva a base e expõe o
+        // conflito em vez de fingir resolução.
+        unresolvedConflicts.push(key);
       } else {
         conflictingFieldsResolvedByTimestamp.push(key);
-        if (localTs >= remoteTs) {
-          mergedFields[key] = localVal;
+        if (localTs > remoteTs) {
+          mergedFields[key] = cloneValue(localVal);
           mergedFieldTimestamps[key] = localTs;
           resolvedFromLocal.push(key);
         } else {
-          mergedFields[key] = remoteVal;
+          mergedFields[key] = cloneValue(remoteVal);
           mergedFieldTimestamps[key] = remoteTs;
           resolvedFromRemote.push(key);
         }
@@ -102,5 +193,6 @@ export function reconcileOfflineFieldLevelMerge<T extends Record<string, unknown
     resolvedFromLocal,
     resolvedFromRemote,
     conflictingFieldsResolvedByTimestamp,
+    unresolvedConflicts,
   };
 }
