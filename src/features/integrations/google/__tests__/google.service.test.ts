@@ -236,6 +236,7 @@ describe('getUpcomingCalendarEvents', () => {
         end: null,
         hangoutLink: 'https://meet.google.com/abc-defg-hij',
         attendees: ['cliente@empresa.com.br'],
+        allDay: false,
       },
     ]);
     expect(fetchMock.mock.calls[0][1]).toEqual(
@@ -376,6 +377,84 @@ describe('createCalendarEvent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('idempotencyKey gera ID determinístico tenant-scoped e envia timeZone (FIX-CALENDARIO-REUNIOES-2)', async () => {
+    const { prisma } = await import('@/lib/prisma');
+    vi.mocked(prisma.googleWorkspaceConnection.findUnique).mockResolvedValue(connected as never);
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({ id: 'x', hangoutLink: 'https://meet.google.com/abc-defg-hij' }),
+          { status: 200 },
+        ),
+    );
+    const { createCalendarEvent } = await import('../google.service.js');
+    const input = {
+      summary: 'Demo',
+      start: new Date('2027-01-10T14:00:00Z'),
+      end: new Date('2027-01-10T15:00:00Z'),
+      idempotencyKey: 'booking:act-1',
+    };
+    await createCalendarEvent(ORG, input);
+    await createCalendarEvent(ORG, input);
+    await createCalendarEvent('outra-org', input);
+    const bodies = fetchMock.mock.calls.map((c) => JSON.parse((c[1] as { body: string }).body));
+    expect(bodies[0].id).toBe(bodies[1].id);
+    expect(bodies[0].id).not.toBe(bodies[2].id);
+    expect(bodies[0].start).toEqual({
+      dateTime: '2027-01-10T14:00:00.000Z',
+      timeZone: 'America/Sao_Paulo',
+    });
+    fetchMock.mockRestore();
+  });
+
+  it('409 com idempotencyKey devolve o evento existente (replay, sem duplicar)', async () => {
+    const { prisma } = await import('@/lib/prisma');
+    vi.mocked(prisma.googleWorkspaceConnection.findUnique).mockResolvedValue(connected as never);
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('conflito', { status: 409 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: 'evt-existente',
+            hangoutLink: 'https://meet.google.com/abc-defg-hij',
+            iCalUID: 'uid-9',
+          }),
+          { status: 200 },
+        ),
+      );
+    const { createCalendarEvent } = await import('../google.service.js');
+    const result = await createCalendarEvent(ORG, {
+      summary: 'Demo',
+      start: new Date('2027-01-10T14:00:00Z'),
+      end: new Date('2027-01-10T15:00:00Z'),
+      idempotencyKey: 'booking:act-1',
+    });
+    expect(result.googleEventId).toBe('evt-existente');
+    fetchMock.mockRestore();
+  });
+
+  it('rejeita intervalo/e-mail/fuso inválidos sem chamar o Google', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    const { createCalendarEvent } = await import('../google.service.js');
+    const base = {
+      summary: 'Demo',
+      start: new Date('2027-01-10T14:00:00Z'),
+      end: new Date('2027-01-10T15:00:00Z'),
+    };
+    await expect(
+      createCalendarEvent(ORG, { ...base, end: base.start }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      createCalendarEvent(ORG, { ...base, attendees: ['invalido'] }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      createCalendarEvent(ORG, { ...base, timeZone: 'Marte/Olympus' }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockRestore();
   });
 
   it('lança AppError quando o Google recusa a criação do evento', async () => {
