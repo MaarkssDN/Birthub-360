@@ -31,6 +31,7 @@ export interface EnrichmentJobData {
   organizationId: string;
   cnpj?: string;
   segmentKeywords?: string[];
+  force?: boolean;
 }
 
 /**
@@ -47,7 +48,7 @@ export async function queueCompanyEnrichment(
     // semântica do refresh forçado — um job `force` nunca é engolido por um `auto` pendente.
     // `removeOnComplete` (24h) limita a janela de dedup: re-enfileirar depois disso cria job novo.
     const force = options?.force === true;
-    await enrichmentQueue.add('enrich-company', data, {
+    await enrichmentQueue.add('enrich-company', { ...data, force }, {
       jobId: `enrich-company:${data.organizationId}:${data.companyId}:${force ? 'force' : 'auto'}`,
     });
     return { enqueued: true };
@@ -98,14 +99,16 @@ export async function queueCompanyEnrichment(
     });
   });
 
-  return { enqueued: true, executedDirectly: true };
+  // Verdade de estado: sem Redis nada foi enfileirado — é execução direta
+  // fire-and-forget, sem retry nem garantia de conclusão.
+  return { enqueued: false, executedDirectly: true };
 }
 
 export function createEnrichmentWorker() {
   const worker = new Worker<EnrichmentJobData>(
     ENRICHMENT_QUEUE_NAME,
     async (job: Job<EnrichmentJobData>) => {
-      const { companyId, organizationId, cnpj, segmentKeywords } = job.data;
+      const { companyId, organizationId, cnpj, segmentKeywords, force } = job.data;
       logger.info({ jobId: job.id, companyId, organizationId }, 'Processing enrichment job');
 
       // O worker BullMQ roda fora do contexto HTTP — precisamos injetar o tenantId
@@ -115,6 +118,7 @@ export function createEnrichmentWorker() {
           const enrichResult = await enrichCompany(organizationId, companyId, {
             cnpj,
             segmentKeywords,
+            force,
           });
           if (enrichResult?.fit) {
             const { prisma } = await import('../prisma.js');

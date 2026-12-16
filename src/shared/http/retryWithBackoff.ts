@@ -22,6 +22,10 @@ export class TransientHttpError extends Error {
 const DEFAULT_MAX_ATTEMPTS = 4;
 const DEFAULT_BASE_BACKOFF_MS = 500;
 const DEFAULT_MAX_BACKOFF_MS = 8_000;
+/** Teto de espera síncrona por Retry-After: acima disso, aborta e propaga o erro
+ * transitório (fila/chamador retenta depois) em vez de travar o worker por horas
+ * ou retentar antes do prazo pedido pelo provider. */
+export const MAX_RETRY_AFTER_MS = 60_000;
 
 /** Backoff exponencial com até 25% de jitter — evita que chamadas concorrentes reintentem no mesmo instante e gerem um pico coordenado contra o mesmo provedor. Mesma fórmula usada por callBitrix. */
 export function computeBackoffDelayMs(
@@ -90,6 +94,9 @@ export async function retryWithBackoff<T>(
           (attempt < maxAttempts ? 'retentando' : 'tentativas esgotadas'),
       );
       if (attempt < maxAttempts) {
+        if (err.retryAfterMsHint !== undefined && err.retryAfterMsHint > MAX_RETRY_AFTER_MS) {
+          throw err;
+        }
         await sleep(err.retryAfterMsHint ?? computeBackoffDelayMs(attempt, baseMs, maxMs));
       }
     }

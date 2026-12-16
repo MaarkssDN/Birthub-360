@@ -24,6 +24,7 @@ vi.mock('@/lib/prisma', () => ({
     company: {
       findFirst: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     contact: {
       create: vi.fn(),
@@ -66,7 +67,13 @@ vi.mock('@/features/prospecting/services/enrichment/domainGuess.js', async (impo
     await importOriginal<
       typeof import('@/features/prospecting/services/enrichment/domainGuess.js')
     >();
-  return { ...actual, resolveEmailStatus: vi.fn().mockResolvedValue(null) };
+  return {
+    ...actual,
+    resolveEmailStatus: vi.fn().mockResolvedValue(null),
+    guessDomainAndEmails: vi
+      .fn()
+      .mockResolvedValue({ domain: 'adivinhado.com.br', verified: false, emails: [] }),
+  };
 });
 
 const baseCompany = {
@@ -93,6 +100,7 @@ describe('runEnrichmentCascade', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(prisma.company.update).mockResolvedValue({} as never);
+    vi.mocked(prisma.company.updateMany).mockResolvedValue({ count: 1 } as never);
     vi.mocked(prisma.enrichmentLog.create).mockResolvedValue({} as never);
     vi.mocked(prisma.contact.create).mockResolvedValue({} as never);
     // Defaults sãos (sobrescritos por teste quando o cenário exige outra coisa) — sem isso, um
@@ -157,7 +165,7 @@ describe('runEnrichmentCascade', () => {
         appliedToCompany: true,
       });
 
-      const companyUpdateCalls = vi.mocked(prisma.company.update).mock.calls;
+      const companyUpdateCalls = vi.mocked(prisma.company.updateMany).mock.calls;
       const finalUpdate = companyUpdateCalls[companyUpdateCalls.length - 1][0] as {
         data: Record<string, unknown>;
       };
@@ -273,7 +281,7 @@ describe('runEnrichmentCascade', () => {
       expect(rawData.errors.apollo).toBeDefined();
       expect(rawData.errors.googlePlaces).toBeDefined();
 
-      const companyUpdateCalls = vi.mocked(prisma.company.update).mock.calls;
+      const companyUpdateCalls = vi.mocked(prisma.company.updateMany).mock.calls;
       const finalUpdate = companyUpdateCalls[companyUpdateCalls.length - 1][0] as {
         data: Record<string, unknown>;
       };
@@ -301,7 +309,7 @@ describe('runEnrichmentCascade', () => {
         appliedToCompany: false,
       });
 
-      const companyUpdateCalls = vi.mocked(prisma.company.update).mock.calls;
+      const companyUpdateCalls = vi.mocked(prisma.company.updateMany).mock.calls;
       const finalUpdate = companyUpdateCalls[companyUpdateCalls.length - 1][0] as {
         data: Record<string, unknown>;
       };
@@ -327,5 +335,50 @@ describe('runEnrichmentCascade', () => {
 
       expect(result.errors.hunter).toContain('401');
     });
+  });
+});
+
+
+describe('runEnrichmentCascade — domínio adivinhado e tenant (58 ELISA, 3ª frente)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(prisma.company.updateMany).mockResolvedValue({ count: 1 } as never);
+    vi.mocked(prisma.enrichmentLog.create).mockResolvedValue({} as never);
+    vi.mocked(prisma.contact.create).mockResolvedValue({} as never);
+    vi.mocked(findEmailViaHunter).mockResolvedValue({ email: null } as never);
+    vi.mocked(findPeopleViaDomainSearch).mockResolvedValue({ contacts: [] } as never);
+  });
+
+  it('domínio adivinhado NÃO verificado não alimenta Apollo/Hunter', async () => {
+    const { fetchCnpjData } = await import(
+      '@/features/prospecting/services/enrichment/cnpjLookup.js'
+    );
+    vi.mocked(fetchCnpjData).mockResolvedValue({
+      found: true,
+      cnpj: '11.222.333/0001-81',
+      source: 'BrasilAPI-CNPJ',
+      data: { tradeName: 'Outra Empresa', legalName: 'Outra Empresa LTDA', city: 'Campinas', state: 'SP' },
+    } as never);
+    vi.mocked(prisma.company.findFirst).mockResolvedValue({
+      ...baseCompany,
+      website: null,
+      city: null,
+      state: null,
+      cnpj: '11222333000181',
+    } as never);
+    vi.mocked(searchGooglePlaceDetailed).mockResolvedValue({ place: null } as never);
+
+    await runEnrichmentCascade('org-1', 'comp-1');
+
+    expect(enrichOrganizationByDomain).not.toHaveBeenCalled();
+    expect(enrichOrganizationWithContacts).not.toHaveBeenCalled();
+    expect(findPeopleViaDomainSearch).not.toHaveBeenCalled();
+    // Updates da cascata escopados por tenant.
+    for (const call of vi.mocked(prisma.company.updateMany).mock.calls) {
+      expect((call[0] as { where: unknown }).where).toEqual({
+        id: 'comp-1',
+        organizationId: 'org-1',
+      });
+    }
   });
 });

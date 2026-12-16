@@ -107,6 +107,7 @@ async function callOmieRpc(
   endpoint: string,
   call: string,
   param: Record<string, unknown>,
+  options: { idempotent?: boolean } = {},
 ): Promise<OmieResponse> {
   // MEL-42: circuit breaker compartilhado (src/lib/circuitGuard.ts) — falhas de provedor
   // (rede/timeout/429/5xx após esgotar o retry) abrem o circuito 'omie' e as chamadas seguintes
@@ -164,15 +165,28 @@ async function callOmieRpc(
         }
         return response;
       },
-      { label: 'omie', maxAttempts: OMIE_MAX_ATTEMPTS },
+      // Chamada não-idempotente (IncluirCliente): timeout/5xx é ambíguo — o cliente
+      // pode ter sido criado. Retentar às cegas duplica/gera erro confuso; uma única
+      // tentativa e o operador decide (documento duplicado retorna fault real).
+      { label: 'omie', maxAttempts: options.idempotent === false ? 1 : OMIE_MAX_ATTEMPTS },
     ),
   );
 
-  const json = (await res.json().catch(() => ({}))) as OmieResponse;
   if (!res.ok) {
     throw new AppError(`Omie respondeu HTTP ${res.status} ao chamar ${call}.`, 502);
   }
-  return json;
+  // Verdade de estado: HTTP 200 com corpo não-JSON (ex.: página HTML de proxy/manutenção)
+  // ou JSON que não é objeto NÃO é confirmação do Omie. Antes, o catch convertia isso em
+  // `{}` sem faultstring — connectOmie persistia credencial não validada e
+  // testOmieConnection reportava sucesso fabricado.
+  const json: unknown = await res.json().catch(() => null);
+  if (!json || typeof json !== 'object' || Array.isArray(json)) {
+    throw new AppError(
+      `Omie respondeu HTTP ${res.status} com corpo inválido ao chamar ${call} — sucesso não confirmado.`,
+      502,
+    );
+  }
+  return json as OmieResponse;
 }
 
 /** Lista as conexões Omie desta organização (nunca expõe appKey/appSecret em texto puro). */
@@ -230,7 +244,12 @@ export async function connectOmie(
 
 /** Remove uma conexão Omie (deleteMany já escopado por organizationId — nunca apaga de outro tenant). */
 export async function disconnectOmie(organizationId: string, connectionId: string): Promise<void> {
-  await prisma.omieConnection.deleteMany({ where: { id: connectionId, organizationId } });
+  const { count } = await prisma.omieConnection.deleteMany({
+    where: { id: connectionId, organizationId },
+  });
+  // Verdade de estado: count 0 = conexão inexistente ou de outro tenant — nunca
+  // responder sucesso nem logar remoção que não aconteceu.
+  if (count === 0) throw new AppError('Conexão Omie não encontrada.', 404);
   logger.info({ organizationId, connectionId }, '[omie] Conexão Omie removida');
 }
 
@@ -344,6 +363,7 @@ export async function upsertOmieCustomer(
     '/api/v1/geral/clientes/',
     'IncluirCliente',
     param,
+    { idempotent: false },
   );
 
   const customerFault = omieFault(result);

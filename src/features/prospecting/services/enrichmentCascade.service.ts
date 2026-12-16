@@ -69,7 +69,7 @@ export async function runEnrichmentCascade(
 ): Promise<CascadeEnrichmentResult> {
   const startedAt = Date.now();
   logger.info(
-    { organizationId, companyId, options },
+    { organizationId, companyId },
     'Iniciando enriquecimento em cascata (Apollo -> Hunter -> Google Places)',
   );
 
@@ -117,11 +117,14 @@ export async function runEnrichmentCascade(
           const guessed = await guessDomainAndEmails(
             cnpjData.data.tradeName || cnpjData.data.legalName,
           );
-          domain = guessed.domain || undefined;
+          // Só domínio VERIFICADO alimenta Apollo/Hunter — domínio adivinhado sem
+          // verificação pode ser de outra empresa e inserir contatos dela no tenant
+          // (mesmo guard do caminho principal em enrichment.service.ts).
+          domain = guessed.verified ? guessed.domain || undefined : undefined;
         }
       }
     } catch (err: any) {
-      logger.warn({ err, cnpj }, 'Aviso ao buscar dados cadastrais de CNPJ na cascata');
+      logger.warn({ err, companyId }, 'Aviso ao buscar dados cadastrais de CNPJ na cascata');
     }
   }
 
@@ -140,8 +143,8 @@ export async function runEnrichmentCascade(
           }
 
           // Atualiza campos firmográficos Apollo
-          await prisma.company.update({
-            where: { id: companyId },
+          await prisma.company.updateMany({
+            where: { id: companyId, organizationId },
             data: {
               website: website || company.website,
               logoUrl: org.logo_url || company.logoUrl,
@@ -251,8 +254,8 @@ export async function runEnrichmentCascade(
         placePhone = place.nationalPhoneNumber || undefined;
         placeRating = place.rating || undefined;
 
-        await prisma.company.update({
-          where: { id: companyId },
+        await prisma.company.updateMany({
+          where: { id: companyId, organizationId },
           data: {
             googleRating: place.rating ?? company.googleRating,
             googleReviewsCount: place.userRatingCount ?? company.googleReviewsCount,
@@ -305,7 +308,8 @@ export async function runEnrichmentCascade(
           email: nc.email,
           emailStatus: await resolveEmailStatus(nc.email ?? null),
           phone: nc.phone,
-          whatsapp: nc.phone,
+          // Telefone comercial não é WhatsApp comprovado — não fabricar o canal.
+          whatsapp: null,
           linkedin: nc.linkedinUrl,
           source: nc.source,
           seniority: nc.seniority,
@@ -336,8 +340,8 @@ export async function runEnrichmentCascade(
       : 'no_new_data';
 
   // Finaliza status da Company e grava log de auditoria
-  await prisma.company.update({
-    where: { id: companyId },
+  await prisma.company.updateMany({
+    where: { id: companyId, organizationId },
     data: {
       // 'Falhou' só quando NENHUM passo trouxe dado novo E pelo menos um provider quebrou de
       // verdade — um "no_new_data" limpo (todos os providers responderam, sem novidade) ainda
@@ -351,7 +355,7 @@ export async function runEnrichmentCascade(
   if (status !== 'failed') {
     const fetchCompanyFn = prisma.company.findUnique || prisma.company.findFirst;
     const freshCompany = fetchCompanyFn
-      ? await fetchCompanyFn({ where: { id: companyId } as any })
+      ? await fetchCompanyFn({ where: { id: companyId, organizationId } as any })
       : null;
     if (freshCompany && prisma.lead?.updateMany) {
       const fit = computeFitScore({
