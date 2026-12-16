@@ -190,7 +190,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
       },
       {
         title: 'Timeline Auditável de Negociação',
-        desc: 'Registro cronológico inviolável de atividades, notas, propostas enviadas e status de aceite.',
+        desc: 'Registro cronológico auditável de atividades, notas, propostas enviadas e status de aceite.',
       },
       {
         title: 'Governança & RLS Multi-Tenant',
