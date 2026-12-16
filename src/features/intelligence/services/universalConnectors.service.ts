@@ -220,12 +220,24 @@ export async function testUniversalConnector(
   }
 
   if (provider === 'push_wearables') {
+    // Verdade de estado (FIX-PUSH-MOBILE-20261215): sem gateway configurado não há
+    // ping de push; com gateway, este teste só cria a notificação in-app e NÃO
+    // dispara webhook nem entrega em celular/relógio — a mensagem diz isso.
+    if (!found.connected) {
+      return {
+        provider,
+        ok: false,
+        latencyMs: Date.now() - start,
+        message:
+          'Gateway de push ainda não configurado: nenhum teste de push foi disparado. Configure a Push Gateway URL para habilitar o webhook da organização (FCM/APNS ainda não disponíveis).',
+      };
+    }
     const { notificationService } = await import('../../notifications/notification.service.js');
     const created = await notificationService.create({
       organizationId,
       userId,
-      title: '⌚ Ping de Teste: Celular, Relógio & Pop-up',
-      body: 'Notificação multi-dispositivo validada com sucesso pelo Hub Universal BirthHub 360.',
+      title: '⌚ Ping de Teste: Pop-up da plataforma',
+      body: 'Notificação de teste criada no sino da plataforma. Push em celular/relógio não foi disparado por este teste.',
       kind: 'Sucesso',
       entity: 'swarm',
     });
@@ -233,8 +245,9 @@ export async function testUniversalConnector(
       provider,
       ok: Boolean(created?.id),
       latencyMs: Date.now() - start,
-      message:
-        'Alerta de teste disparado no Pop-up da plataforma e enfileirado para Mobile Push e Smartwatch (65 chars glance).',
+      message: created?.id
+        ? 'Pop-up de teste criado na plataforma. O gateway de push está configurado, mas este teste não disparou webhook nem entregou em celular/relógio.'
+        : 'Falha ao criar o pop-up de teste na plataforma; nenhum push foi disparado.',
     };
   }
 
