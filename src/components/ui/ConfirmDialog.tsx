@@ -24,6 +24,9 @@ export function useConfirmDialog() {
 
   const confirm = useCallback((opts: ConfirmOptions) => {
     return new Promise<boolean>((resolve) => {
+      // Novo confirm com um aberto: o anterior resolve como cancelado,
+      // nunca fica pendurado sem resposta.
+      resolverRef.current?.(false);
       resolverRef.current = resolve;
       setOptions(opts);
     });
@@ -40,10 +43,17 @@ export function useConfirmDialog() {
       isOpen
       onClose={() => settle(false)}
       title={options.title}
+      subtitle={options.description}
       variant={options.variant === 'danger' ? 'classic' : 'cosmic'}
       footer={
         <>
-          <Button variant="secondary" sound="click" onClick={() => settle(false)}>
+          <Button
+            variant="secondary"
+            sound="click"
+            // Ação irreversível: foco inicial no Cancelar (menos destrutiva).
+            autoFocus={options.variant === 'danger'}
+            onClick={() => settle(false)}
+          >
             {options.cancelLabel ?? 'Cancelar'}
           </Button>
           <Button
@@ -56,9 +66,7 @@ export function useConfirmDialog() {
           </Button>
         </>
       }
-    >
-      <p className="text-sm text-ink-2 leading-relaxed">{options.description}</p>
-    </Dialog>
+    />
   ) : null;
 
   return { confirm, dialog };
