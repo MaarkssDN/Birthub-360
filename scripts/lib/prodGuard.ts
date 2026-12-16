@@ -20,15 +20,18 @@ const FORBIDDEN_PRODUCTION_HOST_PATTERNS = [
 type Env = Record<string, string | undefined>;
 
 function productionReason(env: Env): string | null {
-  if ((env.NODE_ENV ?? '').trim().toLowerCase() === 'production') return 'NODE_ENV=production';
-  for (const key of ['DATABASE_URL', 'DIRECT_URL'] as const) {
+  const nodeEnv = (env.NODE_ENV ?? '').trim().toLowerCase();
+  if (nodeEnv === 'production' || nodeEnv === 'prod') return `NODE_ENV=${nodeEnv}`;
+  for (const key of ['DATABASE_URL', 'DIRECT_URL', 'TEST_DATABASE_URL'] as const) {
     const rawUrl = env[key];
     if (!rawUrl) continue;
     let hostname = '';
     try {
       hostname = new URL(rawUrl).hostname.toLowerCase();
     } catch {
-      continue;
+      // Fail-closed (B-06): URL presente mas ilegível não pode ser tratada como segura —
+      // o script aborta em vez de seguir contra um banco desconhecido.
+      return `${key} presente mas inválida/ilegível (host não verificável)`;
     }
     if (FORBIDDEN_PRODUCTION_HOST_PATTERNS.some((pattern) => pattern.test(hostname))) {
       return `${key} aponta para host produtivo/gerenciado ("${hostname}")`;

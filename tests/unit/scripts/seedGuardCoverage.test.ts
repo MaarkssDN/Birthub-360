@@ -1,0 +1,36 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+// B-06: todo script que semeia/importa/cria demo precisa chamar a guarda de produção.
+// Sem este teste, um script novo sem guarda passa verde (foi o caso de
+// seed-capability-engine.ts e import-agent-catalog.ts na AUDIT-SEEDS-20261215).
+const GUARDED_SCRIPTS = [
+  'scripts/seed-team.ts',
+  'scripts/seed-video-demo.ts',
+  'scripts/seed-multi-cargo.ts',
+  'scripts/seed-capability-engine.ts',
+  'scripts/import-agent-catalog.ts',
+  'scripts/create-demo.ts',
+  'scripts/clean-leads.ts',
+  'scripts/emergency-reset-all-passwords.ts',
+  'seed_users.ts',
+];
+
+describe('cobertura da guarda de produção em seeds (B-06)', () => {
+  it.each(GUARDED_SCRIPTS)('%s chama assertProductionGuard', (relPath) => {
+    const source = readFileSync(join(process.cwd(), relPath), 'utf8');
+    expect(source).toMatch(/assertProductionGuard\('/);
+  });
+
+  it('seed-team só apaga demais usuários com opt-in explícito', () => {
+    const source = readFileSync(join(process.cwd(), 'scripts/seed-team.ts'), 'utf8');
+    expect(source).toContain("SEED_TEAM_DELETE_OTHER_USERS === 'true'");
+  });
+
+  it('seed-video-demo só apaga registros marcados como demonstração/sintéticos', () => {
+    const source = readFileSync(join(process.cwd(), 'scripts/seed-video-demo.ts'), 'utf8');
+    expect(source).not.toMatch(/deleteMany\(\{\s*where:\s*\{\s*organizationId:\s*org\.id\s*\}\s*\}\)/);
+    expect(source).toContain("[DEMO-SYNTHETIC]");
+  });
+});
