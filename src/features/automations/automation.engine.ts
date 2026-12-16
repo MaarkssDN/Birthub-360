@@ -4,6 +4,7 @@ import { requestContext } from '../../lib/async-context.js';
 import { fromPrismaAutomationAction, toPrismaAutomationTrigger } from '../../lib/enumMap.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
+import { assertLeadInTenant } from '../../lib/tenantFkGuard.js';
 import {
   type NotificationKind,
   notificationService,
@@ -494,6 +495,17 @@ export class AutomationEngine {
         // Dado do evento, não instabilidade de rede/DB — retentar não cria um lead do nada.
         throw new PermanentAutomationError(
           'A ação "Criar atividade" precisa de um lead vinculado ao evento.',
+        );
+      }
+      // leadId pode vir de event.data (payload do evento), não só da entidade
+      // disparadora: conferir contra o tenant antes de gravar Activity com
+      // organizationId do evento e lead estrangeiro (FK simples, sem amarra).
+      // Lead fora do tenant é erro de dado permanente — retry não resolve.
+      try {
+        await assertLeadInTenant(event.organizationId, leadId);
+      } catch {
+        throw new PermanentAutomationError(
+          'A ação "Criar atividade" referencia lead fora da organização do evento.',
         );
       }
       const c = config as CreateActivityConfig;
