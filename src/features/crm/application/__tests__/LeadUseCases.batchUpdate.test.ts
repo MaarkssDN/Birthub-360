@@ -323,3 +323,30 @@ describe('LeadUseCases.batchUpdateLeads — status + owner/tags em escrita únic
     });
   });
 });
+
+describe('LeadUseCases.batchUpdateLeads — teto e deduplicação (FIX-LEADS-BATCH)', () => {
+  it('rejeita lote acima de 500 leads sem tocar o banco', async () => {
+    const { useCases } = makeUseCases();
+    const ids = Array.from({ length: 501 }, (_, i) => `lead-${i}`);
+
+    await expect(useCases.batchUpdateLeads('org-1', ids, { owner: 'Ana' })).rejects.toThrow(
+      'máximo de 500',
+    );
+    expect(prismaMock.lead.findMany).not.toHaveBeenCalled();
+  });
+
+  it('deduplica ids repetidos antes de buscar', async () => {
+    prismaMock.lead.findMany.mockResolvedValue([
+      { id: 'lead-1', status: 'Lead_Recebido', tags: null, owner: null },
+    ]);
+    const { useCases } = makeUseCases();
+
+    await useCases.batchUpdateLeads('org-1', ['lead-1', 'lead-1', 'lead-1'], { owner: 'Ana' });
+
+    expect(prismaMock.lead.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: { in: ['lead-1'] } }),
+      }),
+    );
+  });
+});
