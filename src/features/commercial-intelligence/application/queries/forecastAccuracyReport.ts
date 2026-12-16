@@ -23,6 +23,7 @@ import {
 import { loadScoredDeals } from '../scoring/dealScoring.js';
 import { roundMoney } from '../shared/mathUtils.js';
 import { monthRange } from '../shared/period.js';
+import { isInReportingCurrency, reportingCurrencyOf } from '../shared/reportingCurrency.js';
 
 export async function buildForecastAccuracy(
   repository: CommercialIntelligenceRepository,
@@ -57,6 +58,8 @@ export async function buildForecastAccuracy(
           .filter(
             (s) =>
               s.deal.stageIsWon &&
+              // Realizado na MESMA moeda do snapshot previsto — nunca USD vs forecast BRL.
+              isInReportingCurrency(s.deal.currency, reportingCurrencyOf(snapshot.currency)) &&
               s.deal.closedAt &&
               s.deal.closedAt >= start &&
               s.deal.closedAt < end,
