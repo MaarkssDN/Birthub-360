@@ -12,6 +12,19 @@ function isTransactionAcquireTimeout(error: unknown): boolean {
   );
 }
 
+/**
+ * Kill switch global — decisão vigente (REGRAS-MARCELO §7.6): "Vic: kill-switch só via env".
+ * Com `FEATURE_FLAGS_KILL_SWITCH=1` (ou `true`), toda flag resolve DESLIGADA, com precedência
+ * sobre default global e override de organização. É a válvula de emergência para desligar
+ * tudo sem depender de override org a org nem de alteração no banco. Não liga nada: só desliga.
+ */
+export function isFeatureFlagsKillSwitchActive(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const value = env.FEATURE_FLAGS_KILL_SWITCH?.trim().toLowerCase();
+  return value === '1' || value === 'true';
+}
+
 async function sleep(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -60,10 +73,15 @@ export class FeatureFlagsUseCases {
   async listResolvedForOrganization(organizationId: string): Promise<ResolvedFeatureFlag[]> {
     const flags = await this.featureFlagRepository.findAllWithOrganizationOverride(organizationId);
 
+    const killSwitch = isFeatureFlagsKillSwitchActive();
     return flags.map((flag) => ({
       key: flag.key,
       description: flag.description,
-      enabled: flag.organizationOverride ? flag.organizationOverride.enabled : flag.enabled,
+      enabled: killSwitch
+        ? false
+        : flag.organizationOverride
+          ? flag.organizationOverride.enabled
+          : flag.enabled,
       isOverridden: Boolean(flag.organizationOverride),
       updatedByUserId: flag.organizationOverride?.updatedByUserId ?? undefined,
       updatedAt: flag.organizationOverride?.updatedAt ?? undefined,
@@ -72,6 +90,7 @@ export class FeatureFlagsUseCases {
 
   /** Checagem pontual — usada por outras features do backend para decidir comportamento. */
   async isEnabled(key: string, organizationId: string): Promise<boolean> {
+    if (isFeatureFlagsKillSwitchActive()) return false;
     const flag = await this.featureFlagRepository.findByKeyWithOrganizationOverride(
       key,
       organizationId,

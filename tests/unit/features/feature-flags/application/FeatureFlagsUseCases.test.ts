@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { FeatureFlagsUseCases } from '@/features/feature-flags/application/FeatureFlagsUseCases';
+import {
+  FeatureFlagsUseCases,
+  isFeatureFlagsKillSwitchActive,
+} from '@/features/feature-flags/application/FeatureFlagsUseCases';
+import { FEATURE_FLAG_REGISTRY } from '@/features/feature-flags/domain/FeatureFlag';
 import { AppError } from '@/shared/middlewares/errorHandler';
 import type {
   FeatureFlagRepository,
@@ -146,5 +150,93 @@ describe('FeatureFlagsUseCases', () => {
 
       expect(repo.deleteOrganizationOverride).toHaveBeenCalledWith('org-1', 'flag-1');
     });
+  });
+});
+
+describe('DEC-06 — nascimento desligado e kill switch via env', () => {
+  it('todas as flags de Eixo nascem desligadas; só bug_report_module nasce ligado', () => {
+    for (const flag of FEATURE_FLAG_REGISTRY) {
+      if (flag.key === 'bug_report_module') {
+        expect(flag.enabledByDefault).toBe(true);
+      } else {
+        expect(flag.enabledByDefault, flag.key).toBe(false);
+      }
+    }
+  });
+
+  it('isFeatureFlagsKillSwitchActive só aceita 1/true', () => {
+    expect(isFeatureFlagsKillSwitchActive({ FEATURE_FLAGS_KILL_SWITCH: '1' })).toBe(true);
+    expect(isFeatureFlagsKillSwitchActive({ FEATURE_FLAGS_KILL_SWITCH: 'true' })).toBe(true);
+    expect(isFeatureFlagsKillSwitchActive({ FEATURE_FLAGS_KILL_SWITCH: '0' })).toBe(false);
+    expect(isFeatureFlagsKillSwitchActive({})).toBe(false);
+  });
+
+  it('kill switch via env desliga isEnabled mesmo com override ligado', async () => {
+    repo = buildFakeRepository({
+      findByKeyWithOrganizationOverride: vi.fn().mockResolvedValue({
+        id: 'flag-1',
+        key: 'BEHAVIORAL_ENGINE_ENABLED',
+        description: 'x',
+        enabled: true,
+        organizationOverride: { enabled: true },
+      }),
+    });
+    useCases = new FeatureFlagsUseCases(repo);
+    process.env.FEATURE_FLAGS_KILL_SWITCH = '1';
+    try {
+      await expect(useCases.isEnabled('BEHAVIORAL_ENGINE_ENABLED', 'org-1')).resolves.toBe(false);
+    } finally {
+      delete process.env.FEATURE_FLAGS_KILL_SWITCH;
+    }
+  });
+
+  it('kill switch via env desliga a lista resolvida', async () => {
+    repo = buildFakeRepository({
+      findAllWithOrganizationOverride: vi.fn().mockResolvedValue([
+        { id: 'f1', key: 'flag_a', description: 'A', enabled: true, organizationOverride: null },
+      ]),
+    });
+    useCases = new FeatureFlagsUseCases(repo);
+    process.env.FEATURE_FLAGS_KILL_SWITCH = 'true';
+    try {
+      const result = await useCases.listResolvedForOrganization('org-1');
+      expect(result[0].enabled).toBe(false);
+    } finally {
+      delete process.env.FEATURE_FLAGS_KILL_SWITCH;
+    }
+  });
+});
+
+describe('integridade do catálogo de flags (R3/R4)', () => {
+  it('registro atual não tem problemas (bug_report_module é exceção declarada)', async () => {
+    const { validateFeatureFlagRegistry } = await import(
+      '@/features/feature-flags/domain/FeatureFlag'
+    );
+    expect(validateFeatureFlagRegistry()).toEqual([]);
+  });
+
+  it('detecta duplicada, fora do padrão e sem descrição', async () => {
+    const { validateFeatureFlagRegistry } = await import(
+      '@/features/feature-flags/domain/FeatureFlag'
+    );
+    const problems = validateFeatureFlagRegistry([
+      { key: 'OK_FLAG', description: 'x', enabledByDefault: false },
+      { key: 'OK_FLAG', description: 'y', enabledByDefault: false },
+      { key: 'minuscula', description: 'z', enabledByDefault: false },
+      { key: 'SEM_DESCRICAO', description: ' ', enabledByDefault: false },
+    ]);
+    expect(problems).toEqual([
+      { key: 'OK_FLAG', problem: 'duplicada' },
+      { key: 'minuscula', problem: 'fora_do_padrao' },
+      { key: 'SEM_DESCRICAO', problem: 'sem_descricao' },
+    ]);
+  });
+
+  it('findOrphanFlagKeys lista só chaves fora do catálogo, sem apagar nada', async () => {
+    const { findOrphanFlagKeys } = await import('@/features/feature-flags/domain/FeatureFlag');
+    expect(findOrphanFlagKeys(['bug_report_module', 'FLAG_MORTA', 'OUTRA_ORFA'])).toEqual([
+      'FLAG_MORTA',
+      'OUTRA_ORFA',
+    ]);
   });
 });
