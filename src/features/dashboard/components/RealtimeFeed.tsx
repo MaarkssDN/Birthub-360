@@ -35,12 +35,9 @@ export function RealtimeFeed() {
       try {
         // Using GET because the sseRequestInit uses POST and we need GET.
         // Or we can just use EventSource.
-        const token = localStorage.getItem('token');
         const response = await fetch('/api/events', {
           method: 'GET',
-          headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
+          credentials: 'include',
           signal: controller.signal,
         });
 
