@@ -23,8 +23,8 @@
 import { randomUUID } from 'node:crypto';
 import { logger } from '../../../lib/logger.js';
 import {
-  executeVoiceCommandWithCommit,
   type DatabaseMutationRunner,
+  executeVoiceCommandWithCommit,
   type VoiceCommandExecutionResult,
   type VoiceCommandPayload,
   type VoiceCommandType,
@@ -139,6 +139,16 @@ async function runExecution(
 
 export function createVoiceCommandRouter(options: VoiceCommandRouterOptions) {
   const confirmations = options.confirmations ?? new VoiceCommandConfirmationManager();
+  // Idempotência por commandId explícito do cliente: retry (inclusive
+  // concorrente) com mesmo tenant+usuário+commandId+fingerprint devolve o
+  // mesmo resultado sem reexecutar. Residual: cache em processo — a garantia
+  // transacional definitiva exige unique (organizationId, commandId) no banco.
+  const idempotent = new Map<
+    string,
+    { fingerprint: string; expiresAt: number; result: Promise<VoiceCommandRouterResult> }
+  >();
+  const IDEMPOTENCY_TTL_MS = 10 * 60_000;
+  const IDEMPOTENCY_MAX = 1_000;
 
   /**
    * Resolve uma decisão de confirmação (confirm/cancel) sem depender do
@@ -153,14 +163,25 @@ export function createVoiceCommandRouter(options: VoiceCommandRouterOptions) {
     const { actor } = request;
 
     if (decision.decision === 'cancel') {
-      confirmations.cancel(decision.confirmationId);
+      const pending = await confirmations.peek(decision.confirmationId);
+      if (
+        pending &&
+        (pending.command.organizationId !== actor.organizationId ||
+          pending.command.userId !== actor.userId)
+      ) {
+        return baseResult('confirmation_denied', actor.organizationId, {
+          confirmationId: decision.confirmationId,
+          reason: 'Confirmação emitida para outro usuário/organização. Cancelamento bloqueado.',
+        });
+      }
+      await confirmations.cancel(decision.confirmationId);
       return baseResult('confirmation_cancelled', actor.organizationId, {
         confirmationId: decision.confirmationId,
         reason: 'Confirmação cancelada pelo usuário. Nenhuma ação foi executada.',
       });
     }
 
-    const consumed = confirmations.consume(decision.confirmationId); // uso único
+    const consumed = await confirmations.consume(decision.confirmationId); // uso único
 
     if (consumed.status === 'not_found') {
       return baseResult('confirmation_expired', actor.organizationId, {
@@ -286,57 +307,99 @@ export function createVoiceCommandRouter(options: VoiceCommandRouterOptions) {
     const { type, parameters } = parsed.intent;
     const commandId = request.commandId ?? randomUUID();
 
-    // 2. Autorização por comando — nunca enfraquecer.
-    const authorization = authorizeVoiceCommand(actor, type);
-    if (!authorization.allowed) {
-      logger.warn(
-        { commandId, type, userId: actor.userId, organizationId: actor.organizationId },
-        'VoiceHub: comando de voz negado por autorização',
+    if (request.commandId) {
+      const key = `${actor.organizationId}:${actor.userId}:${request.commandId}`;
+      const fingerprint = JSON.stringify({ type, parameters });
+      const now = Date.now();
+      for (const [k, entry] of idempotent) {
+        if (entry.expiresAt <= now) idempotent.delete(k);
+      }
+      const prior = idempotent.get(key);
+      if (prior) {
+        if (prior.fingerprint !== fingerprint) {
+          return baseResult('failed', actor.organizationId, {
+            commandId,
+            type,
+            reason: 'commandId já utilizado com comando diferente. Execução bloqueada.',
+          });
+        }
+        return prior.result;
+      }
+      if (idempotent.size >= IDEMPOTENCY_MAX) {
+        const oldest = idempotent.keys().next().value;
+        if (oldest) idempotent.delete(oldest);
+      }
+      const resultPromise = executeParsed();
+      idempotent.set(key, {
+        fingerprint,
+        expiresAt: now + IDEMPOTENCY_TTL_MS,
+        result: resultPromise,
+      });
+      // Falha não fica cacheada: retry legítimo pode tentar de novo.
+      resultPromise.then(
+        (r) => {
+          if (r.status === 'failed' || r.status === 'executor_not_bound') idempotent.delete(key);
+        },
+        () => idempotent.delete(key),
       );
-      return baseResult('denied', actor.organizationId, {
+      return resultPromise;
+    }
+    return executeParsed();
+
+    async function executeParsed(): Promise<VoiceCommandRouterResult> {
+      // 2. Autorização por comando — nunca enfraquecer.
+      const authorization = authorizeVoiceCommand(actor, type);
+      if (!authorization.allowed) {
+        logger.warn(
+          { commandId, type, userId: actor.userId, organizationId: actor.organizationId },
+          'VoiceHub: comando de voz negado por autorização',
+        );
+        return baseResult('denied', actor.organizationId, {
+          commandId,
+          type,
+          reason: authorization.reason,
+        });
+      }
+
+      const command: VoiceCommandPayload = {
         commandId,
         type,
-        reason: authorization.reason,
-      });
-    }
+        organizationId: actor.organizationId,
+        userId: actor.userId,
+        actorRole: actor.role,
+        parameters,
+      };
 
-    const command: VoiceCommandPayload = {
-      commandId,
-      type,
-      organizationId: actor.organizationId,
-      userId: actor.userId,
-      parameters,
-    };
+      // 3. Vínculo comando→executor: ausência de executor real é falha honesta.
+      const bound = resolveExecutor(options.executors, type, actor.organizationId);
+      if (!bound.ok) {
+        return { ...bound.failure, commandId };
+      }
 
-    // 3. Vínculo comando→executor: ausência de executor real é falha honesta.
-    const bound = resolveExecutor(options.executors, type, actor.organizationId);
-    if (!bound.ok) {
-      return { ...bound.failure, commandId };
-    }
-
-    // 4. Confirmação ativa para comandos críticos.
-    if (CRITICAL_VOICE_COMMANDS.has(type)) {
-      const pending = confirmations.create(command);
-      logger.info(
-        {
+      // 4. Confirmação ativa para comandos críticos.
+      if (CRITICAL_VOICE_COMMANDS.has(type)) {
+        const pending = await confirmations.create(command);
+        logger.info(
+          {
+            commandId,
+            type,
+            confirmationId: pending.confirmationId,
+            organizationId: actor.organizationId,
+          },
+          'VoiceHub [B-07]: comando crítico aguardando confirmação ativa do usuário',
+        );
+        return baseResult('needs_confirmation', actor.organizationId, {
           commandId,
           type,
           confirmationId: pending.confirmationId,
-          organizationId: actor.organizationId,
-        },
-        'VoiceHub [B-07]: comando crítico aguardando confirmação ativa do usuário',
-      );
-      return baseResult('needs_confirmation', actor.organizationId, {
-        commandId,
-        type,
-        confirmationId: pending.confirmationId,
-        expiresAt: pending.expiresAt,
-        reason: `Ação crítica '${type}' requer confirmação explícita do usuário antes de executar.`,
-      });
-    }
+          expiresAt: pending.expiresAt,
+          reason: `Ação crítica '${type}' requer confirmação explícita do usuário antes de executar.`,
+        });
+      }
 
-    // 5. Comandos não críticos executam diretamente — resposta só após commit real.
-    return runExecution(command, bound.executor, actor.organizationId);
+      // 5. Comandos não críticos executam diretamente — resposta só após commit real.
+      return runExecution(command, bound.executor, actor.organizationId);
+    }
   }
 
   return { processVoiceCommand, confirmations };

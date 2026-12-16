@@ -225,6 +225,76 @@ describe('Voice Command Router — confirmação ativa para comandos críticos',
     expect(executors.update_deal_stage!.mutate).not.toHaveBeenCalled();
   });
 
+  it('cancelamento por outro usuário/organização é bloqueado e preserva a pendência', async () => {
+    const executors = allExecutors();
+    const { router, pending } = await startCritical(executors);
+    const denied = await router.processVoiceCommand({
+      transcript: 'cancela',
+      actor: { userId: 'u-intruso', organizationId: 'outra-org', role: 'manager' },
+      confirmation: { confirmationId: pending.confirmationId!, decision: 'cancel' },
+    });
+    expect(denied.status).toBe('confirmation_denied');
+    const confirmed = await router.processVoiceCommand({
+      transcript: 'confirmo',
+      actor: manager,
+      confirmation: { confirmationId: pending.confirmationId!, decision: 'confirm' },
+    });
+    expect(confirmed.status).toBe('executed');
+  });
+
+  it('confirmationId é aleatório e não deriva do commandId', async () => {
+    const executors = allExecutors();
+    const router = createVoiceCommandRouter({ executors });
+    const a = await router.processVoiceCommand({
+      transcript: criticalTranscript,
+      actor: manager,
+      commandId: 'cmd-fixo',
+    });
+    const b = await router.processVoiceCommand({
+      transcript: criticalTranscript,
+      actor: manager,
+      commandId: 'cmd-fixo-2',
+    });
+    expect(a.confirmationId).not.toBe('vconf-cmd-fixo');
+    expect(a.confirmationId).not.toBe(b.confirmationId);
+  });
+
+  it('retry com mesmo commandId não reexecuta (idempotência)', async () => {
+    const executors = allExecutors();
+    const router = createVoiceCommandRouter({ executors });
+    const req = {
+      transcript: 'criar lead chamado Acme',
+      actor: agent,
+      commandId: 'cmd-idem-1',
+    };
+    const [a, b] = await Promise.all([
+      router.processVoiceCommand(req),
+      router.processVoiceCommand(req),
+    ]);
+    const c = await router.processVoiceCommand(req);
+    expect(a.status).toBe('executed');
+    expect(b).toBe(a);
+    expect(c).toBe(a);
+    expect(executors.create_lead!.mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it('commandId reutilizado com comando diferente é bloqueado', async () => {
+    const executors = allExecutors();
+    const router = createVoiceCommandRouter({ executors });
+    await router.processVoiceCommand({
+      transcript: 'criar lead chamado Acme',
+      actor: agent,
+      commandId: 'cmd-idem-2',
+    });
+    const conflict = await router.processVoiceCommand({
+      transcript: 'criar lead chamado Outra',
+      actor: agent,
+      commandId: 'cmd-idem-2',
+    });
+    expect(conflict.status).toBe('failed');
+    expect(executors.create_lead!.mutate).toHaveBeenCalledTimes(1);
+  });
+
   it('confirmação expirada é bloqueada honestamente', async () => {
     let currentTime = 1_000_000;
     const confirmations = new VoiceCommandConfirmationManager({
