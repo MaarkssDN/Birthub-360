@@ -554,3 +554,34 @@ describe('evaluateRateLimitForUpcomingTouch — política customizada via parâm
     expect(reason).toBe('contact-rate-limit'); // com o default (3) este mesmo cenário passaria
   });
 });
+
+describe('toque pendente de confirmação conta para cap e espaçamento', () => {
+  it('voz pending de outra cadência conta como toque entregue ao contato', async () => {
+    const runRepo = new InMemoryCadenceRunRepository();
+    let run: CadenceRunState = startCadenceRun({
+      id: 'run-voice-pending',
+      organizationId: ORG,
+      leadId: 'lead-pending',
+      sequenceId: 'seq-voice',
+      startedAt: NOW,
+    });
+    const seq: CadenceSequenceDefinition = {
+      id: 'seq-voice',
+      name: 'voz',
+      touches: [{ order: 1, channel: 'voice', delayHoursFromPrevious: 0 }],
+    };
+    run = recordTouchAttempt(run, seq, seq.touches[0], NOW, {
+      result: 'pending',
+      providerMessageId: 'call-123',
+    });
+    runRepo.seed(run);
+
+    const port = new InMemoryCadenceRateLimitPort(runRepo, () => null);
+    const since = new Date(NOW.getTime() - 24 * 3600_000);
+    await expect(port.countSentTouchesForContact(ORG, 'lead-pending', since, NOW)).resolves.toBe(1);
+    await expect(port.findLastSentTouch(ORG, 'lead-pending')).resolves.toEqual({
+      channel: 'voice',
+      attemptedAt: NOW,
+    });
+  });
+});

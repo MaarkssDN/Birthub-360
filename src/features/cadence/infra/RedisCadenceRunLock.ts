@@ -13,8 +13,12 @@ import type { CadenceRunLockPort } from '../application/cadenceService.js';
 const LOCK_TTL_SECONDS = 90;
 
 export const redisCadenceRunLock: CadenceRunLockPort = {
-  async acquire(runId: string) {
-    const lock = await acquireDistributedLock(`cadence-run:${runId}`, LOCK_TTL_SECONDS);
-    return { acquired: lock.acquired, release: lock.release };
+  async acquire(organizationId: string, runId: string) {
+    // Chave tenant-scoped: isolamento por organização também na trava distribuída.
+    const lock = await acquireDistributedLock(
+      `cadence-run:${organizationId}:${runId}`,
+      LOCK_TTL_SECONDS,
+    );
+    return { acquired: lock.acquired, release: lock.release, renew: lock.renew };
   },
 };

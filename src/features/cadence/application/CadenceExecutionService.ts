@@ -1,24 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { logger } from '../../../lib/logger.js';
 import '../../../lib/eventsBus.js';
-import {
-  type CallWindow,
-  DEFAULT_CALL_WINDOW,
-  isWithinCallWindow,
-} from '../../../shared/policies/coldCall.policy.js';
 import type {
   CadenceChannel,
   OptOutRepository,
   OptOutSubject,
 } from '../../../shared/domain/optOut.js';
-import type { CadenceRateLimitPolicy } from '../domain/rateLimit.js';
-import { isOptedOut } from '../../../shared/services/optOutService.js';
-import type { LeadSubject, LeadSubjectResolver } from './cadenceService.js';
-import { isValidIanaTimeZone } from '../domain/businessWindow.js';
 import {
-  type CadenceRateLimitPort,
-  evaluateRateLimitForUpcomingTouch,
-} from './rateLimitService.js';
+  type CallWindow,
+  DEFAULT_CALL_WINDOW,
+  isWithinCallWindow,
+} from '../../../shared/policies/coldCall.policy.js';
+import { isOptedOut } from '../../../shared/services/optOutService.js';
+import { isValidIanaTimeZone } from '../domain/businessWindow.js';
+import type { CadenceRateLimitPolicy } from '../domain/rateLimit.js';
 import type {
   CadenceExecutionPort,
   EnqueueSwarmActionInput,
@@ -27,6 +22,11 @@ import type {
   SwarmDeliveryNotificationListener,
   SwarmTouchNotification,
 } from './CadenceExecutionPort.js';
+import type { LeadSubject, LeadSubjectResolver } from './cadenceService.js';
+import {
+  type CadenceRateLimitPort,
+  evaluateRateLimitForUpcomingTouch,
+} from './rateLimitService.js';
 
 export interface TaskCreationPort {
   createTask(input: {
@@ -42,6 +42,8 @@ export interface TaskCreationPort {
 export interface DispatchChannelResult {
   result: 'delivered' | 'failed' | 'bounced';
   providerMessageId?: string | null;
+  /** Identificador de sessão de voz — equivale ao providerMessageId como prova. */
+  sessionId?: string | null;
   error?: string | null;
 }
 
@@ -101,6 +103,17 @@ function resolveCallWindowFromEnv(): CallWindow {
 
 export class CadenceExecutionService implements CadenceExecutionPort {
   private readonly listeners = new Set<SwarmDeliveryNotificationListener>();
+  /**
+   * Dedupe de idempotência por instância (org+chave → promessa do resultado).
+   * Contrato dormente sem consumidor de produção: antes de ligar um consumidor real
+   * multi-instância, trocar por claim persistente (unique org+chave no banco/Redis) —
+   * a semântica exposta (replay devolve o original, reuso com outro payload rejeita)
+   * já é a definitiva.
+   */
+  private readonly idempotentResults = new Map<
+    string,
+    { fingerprint: string; result: Promise<EnqueueSwarmActionResult> }
+  >();
 
   constructor(private readonly deps: CadenceExecutionServiceDeps) {
     if (deps.notificationListeners) {
@@ -157,6 +170,50 @@ export class CadenceExecutionService implements CadenceExecutionPort {
   }
 
   async enqueueAction(
+    input: EnqueueSwarmActionInput,
+    options?: { now?: Date; autoExecute?: boolean },
+  ): Promise<EnqueueSwarmActionResult> {
+    if (!options?.autoExecute) return this.enqueueActionInternal(input, options);
+
+    const key = input.idempotencyKey?.trim() || input.metadata.correlationId?.trim();
+    if (!key) {
+      return {
+        accepted: false,
+        actionId: randomUUID(),
+        status: 'rejected',
+        rejectionReason: 'missing-idempotency-key',
+        deliveryStatus: 'failed',
+        error:
+          'Execução de toque exige idempotencyKey (ou metadata.correlationId) — sem ela, retry duplicaria o contato.',
+      };
+    }
+    const storeKey = `${input.organizationId}:${key}`;
+    const fingerprint = JSON.stringify({
+      leadId: input.leadId,
+      channel: input.channel,
+      content: input.content ?? null,
+      scheduledFor: input.scheduledFor?.toISOString() ?? null,
+    });
+    const existing = this.idempotentResults.get(storeKey);
+    if (existing) {
+      if (existing.fingerprint !== fingerprint) {
+        return {
+          accepted: false,
+          actionId: randomUUID(),
+          status: 'rejected',
+          rejectionReason: 'idempotency-key-reuse',
+          deliveryStatus: 'failed',
+          error: 'idempotencyKey já usada com payload diferente nesta organização.',
+        };
+      }
+      return existing.result;
+    }
+    const result = this.enqueueActionInternal(input, options);
+    this.idempotentResults.set(storeKey, { fingerprint, result });
+    return result;
+  }
+
+  private async enqueueActionInternal(
     input: EnqueueSwarmActionInput,
     options?: { now?: Date; autoExecute?: boolean },
   ): Promise<EnqueueSwarmActionResult> {
@@ -397,6 +454,29 @@ export class CadenceExecutionService implements CadenceExecutionPort {
         };
       }
 
+      // Verdade de envio: 'delivered' sem identificador do provedor não prova entrega.
+      const providerId = dispatchOutcome.providerMessageId ?? dispatchOutcome.sessionId ?? null;
+      if (dispatchOutcome.result === 'delivered' && !providerId) {
+        await this.notifyDeliveryStatus({
+          actionId,
+          leadId: input.leadId,
+          organizationId: input.organizationId,
+          channel: input.channel,
+          status: 'failed',
+          occurredAt: now,
+          details: { reason: 'unproven-delivery', metadata: input.metadata },
+        });
+        return {
+          accepted: false,
+          actionId,
+          status: 'rejected',
+          rejectionReason: 'unproven-delivery',
+          deliveryStatus: 'failed',
+          error:
+            'Dispatcher declarou delivered sem providerMessageId/sessionId — envio não comprovado.',
+        };
+      }
+
       // Notifica o status real devolvido pelo canal
       await this.notifyDeliveryStatus({
         actionId,
@@ -406,7 +486,7 @@ export class CadenceExecutionService implements CadenceExecutionPort {
         status: dispatchOutcome.result,
         occurredAt: now,
         details: {
-          providerMessageId: dispatchOutcome.providerMessageId,
+          providerMessageId: providerId,
           error: dispatchOutcome.error,
           metadata: input.metadata,
         },
@@ -418,7 +498,7 @@ export class CadenceExecutionService implements CadenceExecutionPort {
         status: dispatchOutcome.result === 'delivered' ? 'executed' : 'rejected',
         deliveryStatus: dispatchOutcome.result,
         error: dispatchOutcome.error,
-        providerMessageId: dispatchOutcome.providerMessageId,
+        providerMessageId: providerId,
       };
     } catch (err: any) {
       const errorMsg = err instanceof Error ? err.message : String(err);
