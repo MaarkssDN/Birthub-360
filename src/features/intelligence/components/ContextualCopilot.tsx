@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
-import { Bot, Sparkles, Send, X, Loader2, Copy, Check, AlertCircle } from 'lucide-react';
+import { AlertCircle, Bot, Check, Copy, Loader2, Send, Sparkles, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../lib/api.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 
@@ -91,6 +91,7 @@ export function ContextualCopilot({
     try {
       const missionPayload = {
         mission: `[Contexto: ${context}] ${prompt}`,
+        context,
         leadId: leadId || undefined,
         sessionId: `copilot-${context.toLowerCase()}-${Date.now()}`,
       };
