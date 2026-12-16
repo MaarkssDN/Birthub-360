@@ -88,7 +88,7 @@ describe('PillarDetailModal — Arquitetura dos 8 Pilares Comerciais', () => {
       expect(screen.getByText(data.metrics[0].value)).toBeInTheDocument();
 
       // Verificar badge explícito de simulação baseada em dados operacionais
-      expect(screen.getByText('Simulação baseada em dados operacionais')).toBeInTheDocument();
+      expect(screen.getByText('Interface ilustrativa · dados simulados')).toBeInTheDocument();
 
       unmount();
     }
@@ -237,7 +237,7 @@ describe('PillarDetailModal — Arquitetura dos 8 Pilares Comerciais', () => {
 
       // O container do visualizador contextual deve possuir classe clara no tema light
       expect(screen.getByText('Interface Operacional')).toBeInTheDocument();
-      expect(screen.getByText('Simulação baseada em dados operacionais')).toBeInTheDocument();
+      expect(screen.getByText('Interface ilustrativa · dados simulados')).toBeInTheDocument();
 
       // Verificar que não há bloqueio de renderização do mockup no tema light
       const visualizerRoot = container.querySelector('.transition-all.duration-300');
