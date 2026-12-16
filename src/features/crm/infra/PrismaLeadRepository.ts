@@ -68,17 +68,23 @@ async function assertLeadRelationsInTenant(
 ): Promise<void> {
   if (data.companyId) {
     const found = await prisma.company.findFirst({
-      where: { id: data.companyId, organizationId },
+      where: { id: data.companyId, organizationId, deletedAt: null },
       select: { id: true },
     });
     if (!found) throw new AppError('Empresa vinculada não encontrada.', 400);
   }
   if (data.contactId) {
     const found = await prisma.contact.findFirst({
-      where: { id: data.contactId, organizationId },
-      select: { id: true },
+      where: { id: data.contactId, organizationId, deletedAt: null },
+      select: { id: true, companyId: true },
     });
     if (!found) throw new AppError('Contato vinculado não encontrado.', 400);
+    // FIX-LEADS-TENANT-20261215: mesmo tenant não basta — sem FK composta no banco
+    // (plano Samuel/Pietro/Vera), a aplicação impede lead apontando para contato de
+    // outra empresa que não a companyId do próprio lead.
+    if (data.companyId && found.companyId !== data.companyId) {
+      throw new AppError('Contato vinculado não pertence à empresa vinculada.', 400);
+    }
   }
   if (data.pipelineId) {
     const found = await prisma.crmPipeline.findFirst({
@@ -248,6 +254,11 @@ export class PrismaLeadRepository implements LeadRepository {
     const lead = await prisma.lead.create({
       data: {
         ...data,
+        // FIX-LEADS-TENANT-2: id/soft-delete nunca vêm do payload.
+        id: undefined,
+        deletedAt: undefined,
+        deletedBy: undefined,
+        deleteReason: undefined,
         expectedCloseAt,
         status: toPrismaLeadStatus(
           data.status as LeadStatus,
@@ -281,7 +292,27 @@ export class PrismaLeadRepository implements LeadRepository {
   ): Promise<Lead> {
     // FKs referenciadas pelo cliente validadas contra o tenant antes de qualquer escrita
     // (handoff 01A→04) — ver assertLeadRelationsInTenant no topo do arquivo.
-    await assertLeadRelationsInTenant(organizationId, data);
+    // FIX-LEADS-TENANT-20261215: em update parcial de só um dos vínculos, valida o par
+    // EFETIVO (payload + valor atual) — trocar só o contato não pode deixar o lead com
+    // contato de outra empresa, e vice-versa.
+    let effectiveCompanyId = data.companyId;
+    let effectiveContactId = data.contactId;
+    if (
+      (data.companyId === undefined) !== (data.contactId === undefined) &&
+      (data.companyId !== undefined || data.contactId !== undefined)
+    ) {
+      const current = await prisma.lead.findFirst({
+        where: { id, organizationId },
+        select: { companyId: true, contactId: true },
+      });
+      effectiveCompanyId = data.companyId === undefined ? current?.companyId : data.companyId;
+      effectiveContactId = data.contactId === undefined ? current?.contactId : data.contactId;
+    }
+    await assertLeadRelationsInTenant(organizationId, {
+      ...data,
+      companyId: effectiveCompanyId,
+      contactId: effectiveContactId,
+    });
     // Não fazemos findFirst prévio: se o lead não existir (ou não pertencer ao org),
     // o Prisma lança P2025 que o errorHandler mapeia para 404 — sem N+1 queries.
     // O `where` inclui organizationId para garantir isolamento de tenant.
@@ -333,6 +364,10 @@ export class PrismaLeadRepository implements LeadRepository {
       where: { id, organizationId },
       data: {
         ...data,
+        id: undefined,
+        deletedAt: undefined,
+        deletedBy: undefined,
+        deleteReason: undefined,
         expectedCloseAt,
         ...(data.status ? { status: prismaStatus } : {}),
         // Mesma lógica de closedAt de updateStatus (ver comentário lá) — este método também
