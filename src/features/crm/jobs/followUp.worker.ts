@@ -11,55 +11,78 @@ import { sendWhatsAppMessage } from '../../integrations/whatsapp/whatsapp.servic
 
 export const FOLLOWUP_QUEUE_NAME = 'whatsapp-followup-queue';
 
+// Teto por organização em cada rodada (mais antigos primeiro); o restante segue no ciclo seguinte.
+const MAX_LEADS_PER_ORGANIZATION = 500;
+
 /**
  * Varre leads elegíveis para follow-up e dispara o WhatsApp automático. Exportado à parte do
  * worker BullMQ (mesmo padrão de `runColdLeadsScan`) para permitir teste de integração direto,
  * sem esperar o cron.
  *
- * Descoberta cross-tenant: nenhum organizationId conhecido ainda, então precisa do bypass de RLS
- * (só liberado para o model Lead — ver comentário em src/lib/prisma.ts). Achado real, não teórico:
- * antes desta correção, `prisma.lead.findMany` sem nenhum `requestContext.run` sempre devolvia 0
- * linhas em produção (Lead tem FORCE ROW LEVEL SECURITY) — o follow-up automático nunca disparava
- * para ninguém, silenciosamente. A partir daqui, cada lead é processado com o tenant real
- * escopado — nunca com bypass.
+ * Contexto de RLS (B-10, handoff 13-para-08): só `Organization` (no allowlist de bypass,
+ * `BYPASS_RLS_ALLOWED_MODELS` em src/lib/prisma.ts) é lida sob `bypassRls`; `Lead`, `Contact` e o
+ * envio rodam DENTRO de `requestContext.run({ tenantId })`, uma organização por vez, com a RLS real
+ * do tenant — mesmo padrão de `dailyExecutiveSummary.worker.ts`. Isto é pré-requisito para tirar
+ * `Lead` do allowlist de bypass. Uma organização que falha não interrompe as demais e é reportada em
+ * `failedOrganizationIds` (nada falha em silêncio); o job é idempotente e retoma no próximo ciclo.
  *
- * ITEM-02 (remediação de dívida técnica P0): a descoberta cross-tenant NÃO usa mais
- * `include: { contact: true }` dentro do bloco de bypass — isso gerava um JOIN contra `Contact`
- * (dado pessoal do lead), e `Contact` deliberadamente NÃO está no allowlist de bypass
- * (`BYPASS_RLS_ALLOWED_MODELS`, src/lib/prisma.ts) por ser uma das tabelas mais sensíveis do
- * produto. Com a RLS de `Contact` fechada para bypass (migration
- * 20260825120000_scope_rls_bypass_to_bootstrap_allowlist), esse JOIN cross-tenant sob bypass
- * sempre devolvia `contact: null`/zero linhas — o follow-up automático parava de encontrar
- * telefone de novo, silenciosamente. O contato agora é lido abaixo, DEPOIS de resolver o tenant de
- * cada lead (dentro do próprio `requestContext.run({ tenantId })`, RLS real de tenant, sem
- * bypass) — `Lead` segue sendo a única leitura cross-tenant sob bypass, exatamente como antes.
+ * Histórico: antes do contexto de RLS, `prisma.lead.findMany` devolvia 0 linhas em produção (Lead
+ * tem FORCE ROW LEVEL SECURITY) e o follow-up nunca disparava. ITEM-02: o contato nunca é lido por
+ * JOIN sob bypass (`Contact` não está no allowlist) — é lido por tenant, abaixo.
  */
 export async function runDailyFollowUpScan(): Promise<{
   eligible: number;
   sentCount: number;
   skippedOptOut: number;
+  failedOrganizationIds: string[];
 }> {
   logger.info('Iniciando job de follow-up diário do WhatsApp');
 
   const oneDayAgo = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000);
 
-  const leadsToFollowUp = await requestContext.run({ bypassRls: true }, () =>
-    prisma.lead.findMany({
-      where: {
-        // Lead excluído (soft delete) nunca recebe contato automático.
-        deletedAt: null,
-        status: { in: ['Lead_Recebido', 'Qualificacao_SDR'] },
-        lastInteraction: {
-          lte: oneDayAgo,
-        },
-      },
-    }),
-  );
+  // `await` DENTRO do callback do run(): `PrismaPromise` é lazy e só executa ao ser aguardada — fora
+  // do callback o AsyncLocalStorage já saiu de cena e a query rodaria sem tenant/bypass.
+  const organizations = await requestContext.run({ bypassRls: true }, async () => {
+    const rows = await prisma.organization.findMany({ select: { id: true } });
+    return rows;
+  });
+
+  const leadsToFollowUp: Array<{
+    id: string;
+    contactId: string | null;
+    organizationId: string;
+  }> = [];
+  const failedOrganizationIds: string[] = [];
+  for (const { id: orgId } of organizations) {
+    try {
+      const orgLeads = await requestContext.run({ tenantId: orgId }, async () => {
+        const rows = await prisma.lead.findMany({
+          where: {
+            organizationId: orgId,
+            // Lead excluído (soft delete) nunca recebe contato automático.
+            deletedAt: null,
+            status: { in: ['Lead_Recebido', 'Qualificacao_SDR'] },
+            lastInteraction: {
+              lte: oneDayAgo,
+            },
+          },
+          select: { id: true, contactId: true, organizationId: true },
+          orderBy: { lastInteraction: 'asc' },
+          take: MAX_LEADS_PER_ORGANIZATION,
+        });
+        return rows;
+      });
+      leadsToFollowUp.push(...orgLeads);
+    } catch (err: any) {
+      failedOrganizationIds.push(orgId);
+      logger.error({ err, organizationId: orgId }, 'Falha ao varrer follow-ups da organização');
+    }
+  }
 
   let sentCount = 0;
   let skippedOptOut = 0;
   for (const lead of leadsToFollowUp) {
-    if (!lead.contactId || !lead.organizationId) continue;
+    if (!lead.contactId) continue;
     const { contactId, organizationId } = lead;
 
     try {
@@ -119,10 +142,10 @@ export async function runDailyFollowUpScan(): Promise<{
   }
 
   logger.info(
-    { eligible: leadsToFollowUp.length, sentCount, skippedOptOut },
+    { eligible: leadsToFollowUp.length, sentCount, skippedOptOut, failedOrganizationIds },
     'Follow-up diário do WhatsApp concluído.',
   );
-  return { eligible: leadsToFollowUp.length, sentCount, skippedOptOut };
+  return { eligible: leadsToFollowUp.length, sentCount, skippedOptOut, failedOrganizationIds };
 }
 
 export function createFollowUpWorker() {
