@@ -140,6 +140,11 @@ describe('POST /webhook (Birth Voices Hub) — isolamento de tenant do segredo (
     expect(res.status).toBe(200);
     expect(res.body.outcome).toBe('lead-not-found');
     expect(prismaMock.lead.findFirst).toHaveBeenCalled();
+    // FIX-LEADS-TENANT-8: tenant explícito + deletedAt no where (não só RLS).
+    expect(prismaMock.lead.findFirst.mock.calls[0][0].where).toMatchObject({
+      organizationId: ORG_A,
+      deletedAt: null,
+    });
     expect(contextStore.some((s) => s.tenantId === ORG_A)).toBe(true);
   });
 
