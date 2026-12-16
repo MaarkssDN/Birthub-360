@@ -440,6 +440,11 @@ describe('Landing360', () => {
 
     fetchSpy.mockRestore();
   });
+  // Timeout explícito generoso só neste teste: ele renderiza a landing
+  // completa e, sob carga da suíte unitária inteira, já mediu 19,2 s
+  // (arquivo de 141,9 s em 16/12/2026), acima do testTimeout global de
+  // 15 s — flake de contenção de CPU, sem falha de asserção. As asserções
+  // abaixo seguem inalteradas.
   it('deve exibir os pilares de alta conversão (proposta de valor, urgência, provas sociais e credenciais)', () => {
     const { container } = renderWithProviders('/', 'intro');
 
@@ -466,7 +471,7 @@ describe('Landing360', () => {
     expect(container.querySelector('#lead-nome')).toBeInTheDocument();
     expect(container.querySelector('#lead-email')).toBeInTheDocument();
     expect(container.querySelector('#lead-whatsapp')).toBeInTheDocument();
-  });
+  }, 60_000);
 
   it('deve submeter o formulário de lead via API real e alternar a variante A/B', async () => {
     const { container } = renderWithProviders('/', 'intro');
