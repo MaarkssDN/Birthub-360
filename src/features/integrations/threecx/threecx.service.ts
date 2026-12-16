@@ -6,6 +6,7 @@ import { AuditService } from '../../../lib/audit/audit.service.js';
 import { last8DigitsIndex } from '../../../lib/crypto/piiIndex.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { assertLeadInTenant } from '../../../lib/tenantFkGuard.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { assertSafeExternalUrl, safeFetch } from '../../../shared/security/urlGuard.js';
 import { resolveCadencePendingVoiceTouch } from '../../cadence/infra/cadenceWebhookResolver.js';
@@ -283,6 +284,11 @@ export async function make3CXCall(
   const connections = await get3CXConnectionsForOrg(organizationId);
   const conn = connections.find((c) => c.id === connectionId) || connections[0];
   if (!conn) throw new AppError('Nenhum PABX 3CX conectado para esta organização.', 400);
+
+  // leadId vem do chamador (Click-to-Call) e a Activity pós-discagem usa FK
+  // simples (sem amarra de tenant): lead de outra organização é rejeitado
+  // antes de discar, não depois de gravar atividade cross-tenant.
+  if (leadId) await assertLeadInTenant(organizationId, leadId);
 
   const cleanNumber = destinationNumber.replace(/\D/g, '');
   if (!cleanNumber || cleanNumber.length < 8) {

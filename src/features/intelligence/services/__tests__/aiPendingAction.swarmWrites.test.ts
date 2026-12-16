@@ -535,3 +535,28 @@ describe('tipo desconhecido', () => {
     expect(result).toEqual({ sent: false, reason: 'unsupported_action' });
   });
 });
+
+describe('start_cadence (FIX-AUTORIZACAO-3-20261215)', () => {
+  it('lead de outro tenant (updateMany count 0): não grava Note na timeline alheia', async () => {
+    m.leadUpdateMany.mockResolvedValue({ count: 0 });
+    const result = await executeAction({
+      id: 'pa-cad-1',
+      action: 'start_cadence',
+      organizationId: ORG,
+      payload: { leadId: 'lead-de-outro-tenant', cadenceType: 'outbound' },
+    });
+    expect(result).toEqual({ sent: false, reason: 'lead_not_in_tenant' });
+    expect(m.noteCreate).not.toHaveBeenCalled();
+  });
+
+  it('lead do próprio tenant: inicia cadência e grava Note', async () => {
+    const result = await executeAction({
+      id: 'pa-cad-2',
+      action: 'start_cadence',
+      organizationId: ORG,
+      payload: { leadId: 'lead-1', cadenceType: 'outbound' },
+    });
+    expect(result).toEqual({ sent: true });
+    expect(m.noteCreate).toHaveBeenCalledTimes(1);
+  });
+});

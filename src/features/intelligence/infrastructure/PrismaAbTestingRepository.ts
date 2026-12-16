@@ -1,13 +1,17 @@
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { assertLeadInTenant } from '../../../lib/tenantFkGuard.js';
 import type { AbTestingRepository, LogPromptUsageInput } from '../domain/AbTesting.js';
 
 const WON = 'Negocios_Ganhos';
 
 export class PrismaAbTestingRepository implements AbTestingRepository {
   async recordPromptUsage(input: LogPromptUsageInput): Promise<void> {
-    const { leadId, promptVariant, promptName } = input;
+    const { organizationId, leadId, promptVariant, promptName } = input;
     try {
+      // A Note usa FK simples leadId (sem amarra de tenant): sem esta guarda,
+      // o registro de uso nasceria na timeline de lead de outra organização.
+      await assertLeadInTenant(organizationId, leadId);
       await prisma.note.create({
         data: {
           leadId,
@@ -20,9 +24,16 @@ export class PrismaAbTestingRepository implements AbTestingRepository {
     }
   }
 
-  async findLeadIdsForVariant(variant: 'A' | 'B', promptName: string): Promise<string[]> {
+  async findLeadIdsForVariant(
+    organizationId: string,
+    variant: 'A' | 'B',
+    promptName: string,
+  ): Promise<string[]> {
     const notes = await prisma.note.findMany({
-      where: { content: { contains: `variante '${variant}' do modelo '${promptName}'` } },
+      where: {
+        content: { contains: `variante '${variant}' do modelo '${promptName}'` },
+        lead: { organizationId },
+      },
       select: { leadId: true },
     });
     return Array.from(
@@ -30,10 +41,10 @@ export class PrismaAbTestingRepository implements AbTestingRepository {
     );
   }
 
-  async countConvertedLeads(leadIds: string[]): Promise<number> {
+  async countConvertedLeads(organizationId: string, leadIds: string[]): Promise<number> {
     if (leadIds.length === 0) return 0;
     return prisma.lead.count({
-      where: { id: { in: leadIds }, status: WON },
+      where: { id: { in: leadIds }, organizationId, status: WON },
     });
   }
 }
