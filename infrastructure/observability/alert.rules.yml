@@ -1,11 +1,10 @@
 # Regras de alerta do Prometheus local (infrastructure/observability/prometheus.yml, carregado
 # pelo container `prometheus` de docker-compose.opensource.yml — stack opcional, ligada via
 # `npm run infra:up`). Não há Alertmanager configurado neste repositório (nenhum
-# `alertmanager.yml`/serviço em docker-compose.opensource.yml) — os alertas abaixo ficam
-# visíveis em Prometheus (`/alerts`) e podem ser consultados pelo datasource Prometheus já
-# provisionado no Grafana (`grafana-datasources.yml`), mas não dispara notificação (Slack/e-mail/
-# PagerDuty) até que alguém configure um receptor. Isso é decisão de produto/operação (qual canal
-# usar), não uma correção de rotina — registrado como pendência abaixo, não fingido como pronto.
+# `alertmanager.yml`/serviço em docker-compose.opensource.yml) — rotas por severidade decididas
+# por Marcelo em 2026-12-13: P0/P1 e-mail + Central de Notificações, P2 só Central, P3 relatório
+# semanal. Slack não é o canal decidido. Envio real só após testes com destinatários simulados e
+# credencial SMTP sob custódia — até lá, visível em `/alerts`, não fingido como notificante.
 #
 # Cobertura pedida pela missão do Agente 10 (falha de migração, fila travada, sync Bitrix
 # falhando, 5xx acima de limiar, uso de IA fora do orçamento): dividida em dois grupos.
@@ -195,7 +194,7 @@ groups:
         expr: increase(bitrix_sync_failures_total[15m]) >= 5
         for: 0m
         labels:
-          severity: critical
+          severity: p0
         annotations:
           summary: '5+ falhas de sincronização Bitrix em 15min'
           description: >-
@@ -307,3 +306,54 @@ groups:
             silenciosamente inoperantes. Ver runbook → "Fila travada" / verificar `REDIS_URL` e
             conectividade de rede até a instância Redis.
           contract_metric_source: 'src/lib/queue/metrics.ts + src/lib/queue/redis.ts (real desde Onda 39)'
+
+  - name: birthhub-360.bitrix-drift.pendente-instrumentacao
+    rules:
+      # Contrato: gauges do item 2 da fatia 1 do Ruy 59 (driftMonitor/metrics).
+      # Scan a cada 6h; for: 13h = drift presente em 2 scans consecutivos
+      # (transitório de sync em andamento não acorda ninguém). Janela é
+      # proposta — Atlas 50 revisa (decisão 1 do desenho do Ruy).
+      - alert: BitrixDriftDetected
+        expr: bitrix_sync_drift_current > 0
+        for: 13h
+        labels:
+          severity: p1
+        annotations:
+          summary: 'Drift Bitrix persistente ({{ $labels.entity }}/{{ $labels.reason }})'
+          description: >-
+            {{ $value }} registro(s) divergentes por 2 scans consecutivos.
+            Ver relatório do scan (BitrixSyncLog) e runbook de reconciliação;
+            reparo é manual/aprovado, sem automação nesta fatia.
+          contract_metric_source: 'fatia 1 Ruy 59 — gauge ainda não existe'
+
+      # Frescor: cadência 6h + 1h de margem. Pega worker desligado/Redis fora,
+      # que hoje é silêncio indistinguível de "sem drift".
+      - alert: BitrixDriftScanStale
+        expr: >-
+          time() - bitrix_sync_drift_scan_last_success_timestamp_seconds
+          > 7 * 3600
+        for: 15m
+        labels:
+          severity: p0
+        annotations:
+          summary: 'Scan de drift Bitrix sem sucesso há mais de 7h ({{ $labels.entity }})'
+          description: >-
+            Último scan com sucesso fora da janela esperada (cadência 6h).
+            Verificar worker bitrixDriftScan, Redis/filas e logs; sem scan,
+            ausência de drift não é evidência de sincronia.
+          contract_metric_source: 'fatia 1 Ruy 59 — gauge ainda não existe'
+
+      # Incompletude virou rotina: teto de páginas atingido por 25h
+      # (~4 scans) ⇒ paginação precisa crescer, não é pico isolado.
+      - alert: BitrixDriftScanIncomplete
+        expr: bitrix_sync_drift_scan_incomplete == 1
+        for: 25h
+        labels:
+          severity: p2
+        annotations:
+          summary: 'Scan de drift Bitrix incompleto de forma recorrente ({{ $labels.entity }})'
+          description: >-
+            Teto de páginas atingido em scans consecutivos; registros além
+            do teto ficam como unknown-partial-scan. Revisar paginação/limite
+            antes de confiar no relatório de drift dessa entidade.
+          contract_metric_source: 'fatia 1 Ruy 59 — gauge ainda não existe'

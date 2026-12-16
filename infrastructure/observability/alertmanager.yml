@@ -1,16 +1,74 @@
+# Alertmanager — rotas por severidade (decisão de Marcelo, 2026-12-13).
+# P0/P1: e-mail + Central de Notificações. P2: só Central. P3: sem
+# notificação imediata (relatório consolidado semanal fora do Alertmanager).
+# Slack NÃO é o canal decidido. Nenhum envio real antes dos testes com
+# destinatários simulados; credencial SMTP é custódia (Marcelo/Safira) e
+# entra por ambiente, nunca neste arquivo. Placeholders abaixo devem ser
+# substituídos na implantação — enquanto vazios, nada notifica de verdade.
+global:
+  smtp_smarthost: "${ALERT_SMTP_SMARTHOST:-localhost:1025}"
+  smtp_from: "${ALERT_SMTP_FROM:-alertas@birthhub.local}"
+  smtp_auth_username: "${ALERT_SMTP_USERNAME:-}"
+  smtp_auth_password: "${ALERT_SMTP_PASSWORD:-}"
+  smtp_require_tls: false
+
 route:
-  group_by: ["alertname", "job"]
+  group_by: ["alertname", "entity", "reason"]
   group_wait: 30s
   group_interval: 5m
   repeat_interval: 4h
-  receiver: "slack_notifications"
+  receiver: "central-notificacoes"
+  routes:
+    - matchers:
+        - severity =~ "p0|critical"
+      receiver: "p0-email-central"
+      repeat_interval: 1h
+    - matchers:
+        - severity = "p1"
+      receiver: "p1-email-central"
+      repeat_interval: 6h
+    - matchers:
+        - severity =~ "p2|warning"
+      receiver: "central-notificacoes"
+      repeat_interval: 24h
+    - matchers:
+        - severity = "p3"
+      receiver: "p3-consolidado-semanal"
+      repeat_interval: 168h
+
+# Inibição: P0 aberto silencia P1/P2 do mesmo alerta/entidade (dedup).
+inhibit_rules:
+  - source_matchers:
+      - severity =~ "p0|critical"
+    target_matchers:
+      - severity =~ "p1|p2|warning"
+    equal: ["alertname", "entity"]
 
 receivers:
-  - name: "slack_notifications"
-    slack_configs:
-      - api_url: "${SLACK_WEBHOOK_URL}"
-        channel: "#alerts"
+  - name: "p0-email-central"
+    email_configs:
+      - to: "${ALERT_EMAIL_TO:-alertas@birthhub.local}"
         send_resolved: true
-        title: "[{{ .Status | toUpper }}] {{ .GroupLabels.alertname }}"
+        headers:
+          Subject: "[P0] {{ .GroupLabels.alertname }}"
         text: "{{ range .Alerts }}{{ .Annotations.summary }}\n{{ .Annotations.description }}\n{{ end }}"
-
+    webhook_configs:
+      - url: "${CENTRAL_NOTIFICACOES_WEBHOOK_URL:-http://localhost:9/central-notificacoes}"
+        send_resolved: true
+  - name: "p1-email-central"
+    email_configs:
+      - to: "${ALERT_EMAIL_TO:-alertas@birthhub.local}"
+        send_resolved: true
+        headers:
+          Subject: "[P1] {{ .GroupLabels.alertname }}"
+        text: "{{ range .Alerts }}{{ .Annotations.summary }}\n{{ .Annotations.description }}\n{{ end }}"
+    webhook_configs:
+      - url: "${CENTRAL_NOTIFICACOES_WEBHOOK_URL:-http://localhost:9/central-notificacoes}"
+        send_resolved: true
+  - name: "central-notificacoes"
+    webhook_configs:
+      - url: "${CENTRAL_NOTIFICACOES_WEBHOOK_URL:-http://localhost:9/central-notificacoes}"
+        send_resolved: true
+  # P3 não notifica: receptor nulo; o consolidado semanal lê o registro de
+  # ocorrências, não o Alertmanager.
+  - name: "p3-consolidado-semanal"
