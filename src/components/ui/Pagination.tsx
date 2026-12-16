@@ -69,14 +69,19 @@ export function Pagination({
     // <nav> nomeado: landmark de navegação para teclado/leitor de tela (WCAG 1.3.1/4.1.2).
     <nav
       aria-label="Paginação"
+      aria-busy={loading || undefined}
       className="p-4 border-t border-line bg-surface-2/50 flex flex-wrap items-center justify-between gap-4"
     >
       {/* Informações da página e total */}
       <div className="flex items-center gap-3">
         {loading && (
-          <Loader2 className="w-3.5 h-3.5 animate-spin text-brand shrink-0" aria-hidden="true" />
+          <Loader2
+            className="w-3.5 h-3.5 motion-safe:animate-spin text-brand shrink-0"
+            aria-hidden="true"
+          />
         )}
-        <span className="text-xs text-ink-2 font-semibold">
+        {/* Live region: mudança de página é anunciada sem mover o foco. */}
+        <span role="status" className="text-xs text-ink-2 font-semibold">
           Página {page} de {Math.max(1, totalPages)}
           {typeof totalItems === 'number' && itemLabel ? ` · ${formattedTotal} ${itemLabel}` : ''}
         </span>
@@ -84,7 +89,7 @@ export function Pagination({
         {/* Seletor de registros por página */}
         {onPageSizeChange && pageSize && (
           <div className="flex items-center gap-1.5 ml-2 pl-3 border-l border-line text-xs text-ink-2">
-            <label htmlFor={pageSizeId} className="font-medium text-[11px]">
+            <label htmlFor={pageSizeId} className="font-medium text-xs">
               Exibir:
             </label>
             <select
@@ -92,7 +97,7 @@ export function Pagination({
               value={pageSize}
               disabled={loading}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="bg-surface border border-line rounded-lg px-2 py-1 text-xs font-semibold text-ink focus:outline-none focus:ring-1 focus:ring-brand cursor-pointer"
+              className="bg-surface border border-line rounded-lg px-2 py-1 text-xs font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface cursor-pointer"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -115,7 +120,7 @@ export function Pagination({
             <label htmlFor={jumpInputId} className="sr-only">
               Ir para a página
             </label>
-            <span className="text-[11px] font-medium hidden sm:inline">Ir para:</span>
+            <span className="text-xs font-medium hidden sm:inline">Ir para:</span>
             <input
               id={jumpInputId}
               type="number"
@@ -131,7 +136,7 @@ export function Pagination({
                 }
               }}
               onBlur={handleJumpSubmit}
-              className="w-14 bg-surface border border-line rounded-lg px-2 py-1 text-xs font-semibold text-ink text-center focus:outline-none focus:ring-1 focus:ring-brand [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              className="w-14 bg-surface border border-line rounded-lg px-2 py-1 text-xs font-semibold text-ink text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
             <button type="submit" className="sr-only">
               Pular
@@ -147,7 +152,7 @@ export function Pagination({
             onClick={() => onPageChange(1)}
             title="Primeira página"
             aria-label="Primeira página"
-            className="p-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm active:scale-95 disabled:hover:scale-100 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs font-semibold"
+            className="p-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm motion-safe:active:scale-95 motion-safe:hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed motion-safe:transition-all motion-safe:duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface text-xs font-semibold"
           >
             <ChevronsLeft className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -160,7 +165,7 @@ export function Pagination({
           type="button"
           disabled={page === 1 || loading}
           onClick={() => onPageChange(Math.max(1, page - 1))}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm active:scale-95 disabled:hover:scale-100 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs font-semibold"
+          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm motion-safe:active:scale-95 motion-safe:hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed motion-safe:transition-all motion-safe:duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface text-xs font-semibold"
         >
           <ChevronLeft className="w-4 h-4" aria-hidden="true" />{' '}
           <span className="sr-only sm:not-sr-only">Anterior</span>
@@ -171,7 +176,7 @@ export function Pagination({
           type="button"
           disabled={page === totalPages || totalPages === 0 || loading}
           onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm active:scale-95 disabled:hover:scale-100 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs font-semibold"
+          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm motion-safe:active:scale-95 motion-safe:hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed motion-safe:transition-all motion-safe:duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface text-xs font-semibold"
         >
           <span className="sr-only sm:not-sr-only">Próxima</span>{' '}
           <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -185,7 +190,7 @@ export function Pagination({
             onClick={() => onPageChange(totalPages)}
             title="Última página"
             aria-label="Última página"
-            className="p-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm active:scale-95 disabled:hover:scale-100 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs font-semibold"
+            className="p-2 rounded-xl bg-surface/70 backdrop-blur-md border border-line text-ink-2 hover:bg-surface-elevated hover:shadow-sm motion-safe:active:scale-95 motion-safe:hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed motion-safe:transition-all motion-safe:duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface text-xs font-semibold"
           >
             <ChevronsRight className="w-4 h-4" aria-hidden="true" />
           </button>
