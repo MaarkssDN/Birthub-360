@@ -261,6 +261,7 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
 import { type ConnectionOptions, Queue, Worker } from 'bullmq';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
+import { SCHEDULER_SCAN_DEFAULTS } from '../../../lib/queue/queueDefaults.js';
 import { connection } from '../../../lib/queue/redis.js';
 
 export const STAGNATION_SCANNER_QUEUE_NAME = 'stagnation-scanner-queue';
@@ -300,6 +301,10 @@ export function createStagnationScannerWorker() {
 export async function scheduleStagnationScannerJob() {
   const queue = new Queue(STAGNATION_SCANNER_QUEUE_NAME, {
     connection: connection as ConnectionOptions,
+    // Retry curto em falha transitória (Redis/DB), mesmo padrão do cold-leads-scanner:
+    // sem isto, attempts=1 e a falha vira dead-letter de registro na 1ª tentativa,
+    // esperando o cron do dia seguinte (achado A6 da AUDIT-AUTOMACOES-20261215).
+    defaultJobOptions: SCHEDULER_SCAN_DEFAULTS,
   });
   registerQueueForMetrics(STAGNATION_SCANNER_QUEUE_NAME, queue);
 
