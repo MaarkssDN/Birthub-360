@@ -23,6 +23,7 @@ import {
 } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
+import { LoadingState } from '../feedback/LoadingState.js';
 
 export type DataTableColumnDef<T> = ColumnDef<T, unknown>;
 export type DataTableSortingState = SortingState;
@@ -44,6 +45,8 @@ interface DataTableProps<T> {
   sorting: DataTableSortingState;
   onSortingChange: (sorting: DataTableSortingState) => void;
   loading?: boolean;
+  /** Rótulo anunciado do carregamento inicial/atualização. */
+  loadingLabel?: string;
   emptyState?: ReactNode;
   /** Nome acessível da tabela (caption). */
   caption: string;
@@ -51,8 +54,6 @@ interface DataTableProps<T> {
   sortAnnouncement?: string;
   className?: string;
 }
-
-const SKELETON_ROWS = 8;
 
 function alignClass(align: DataTableColumnMeta['align']): string {
   return align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : 'text-left';
@@ -69,6 +70,7 @@ export function DataTable<T>({
   sorting,
   onSortingChange,
   loading = false,
+  loadingLabel = 'Carregando registros…',
   emptyState,
   caption,
   sortAnnouncement,
@@ -87,6 +89,15 @@ export function DataTable<T>({
     getCoreRowModel: getCoreRowModel(),
   });
 
+  // Carga inicial (sem linhas): estado canônico anunciado, não skeleton mudo.
+  if (loading && data.length === 0) {
+    return (
+      <div className={`flex h-full items-center justify-center p-8 ${className}`}>
+        <LoadingState variant="skeleton" label={loadingLabel} />
+      </div>
+    );
+  }
+
   if (!loading && data.length === 0) {
     return (
       <div className={`flex h-full items-center justify-center ${className}`}>
@@ -100,6 +111,11 @@ export function DataTable<T>({
       <p className="sr-only" aria-live="polite">
         {sortAnnouncement ?? ''}
       </p>
+      {loading && (
+        <p className="sr-only" role="status" aria-live="polite">
+          {loadingLabel}
+        </p>
+      )}
       {/* biome-ignore lint/a11y/useSemanticElements: região rolável genérica — section criaria landmark indevido (mesmo padrão de Table.tsx). */}
       <div
         role="group"
@@ -175,35 +191,25 @@ export function DataTable<T>({
             ))}
           </thead>
           <tbody>
-            {loading
-              ? Array.from({ length: SKELETON_ROWS }, (_, rowIndex) => (
-                  <tr key={rowIndex} className="h-[72px] animate-pulse border-b border-line">
-                    {columns.map((_column, columnIndex) => (
-                      <td key={columnIndex} className="px-4">
-                        <div className="h-4 w-3/4 rounded-lg bg-surface-2" />
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              : table.getRowModel().rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="h-[72px] border-b border-line transition-colors hover:bg-surface-2"
-                  >
-                    {row.getVisibleCells().map((cell) => {
-                      const meta = cell.column.columnDef.meta as DataTableColumnMeta | undefined;
-                      return (
-                        <td
-                          key={cell.id}
-                          style={widthStyle(meta?.width)}
-                          className={`px-4 align-middle text-sm text-ink ${alignClass(meta?.align)}`}
-                        >
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
+            {table.getRowModel().rows.map((row) => (
+              <tr
+                key={row.id}
+                className="h-[72px] border-b border-line transition-colors hover:bg-surface-2"
+              >
+                {row.getVisibleCells().map((cell) => {
+                  const meta = cell.column.columnDef.meta as DataTableColumnMeta | undefined;
+                  return (
+                    <td
+                      key={cell.id}
+                      style={widthStyle(meta?.width)}
+                      className={`px-4 align-middle text-sm text-ink ${alignClass(meta?.align)}`}
+                    >
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
           </tbody>
         </table>
         {loading ? (

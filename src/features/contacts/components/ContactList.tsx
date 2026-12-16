@@ -13,13 +13,14 @@ import {
   Trash2,
   User,
   Users,
-  WifiOff,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
-import { EmptyState } from '../../../components/ui/EmptyState.js';
+import { EmptyState } from '../../../components/feedback/EmptyState.js';
+import { ErrorState } from '../../../components/feedback/ErrorState.js';
+import { StaleDataIndicator } from '../../../components/feedback/StaleDataIndicator.js';
 import { Input } from '../../../components/ui/Input.js';
 import { LinkedinIcon as Linkedin } from '../../../components/ui/icons/LinkedinIcon.js';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
@@ -120,6 +121,11 @@ export function ContactList() {
   };
 
   const totalPages = meta?.totalPages ?? 1;
+  const hasLoaded = meta !== undefined;
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+  useEffect(() => {
+    if (meta !== undefined && !loading && !error) setLastUpdatedAt(new Date());
+  }, [meta, loading, error]);
 
   const handleDelete = useCallback(
     async (id: string) => {
@@ -378,6 +384,15 @@ export function ContactList() {
           }
         />
 
+        {error && hasLoaded && (
+          <StaleDataIndicator
+            message={`Não foi possível atualizar — exibindo os contatos anteriores. ${error}`}
+            lastUpdated={lastUpdatedAt ?? undefined}
+            onRefresh={() => void refetch()}
+            isRefreshing={loading}
+          />
+        )}
+
         {/* Tabela de contatos (DataTable headless, ordenação server-side) */}
         <div className="bg-surface/95 backdrop-blur-2xl rounded-2xl border border-line shadow-card overflow-hidden flex flex-col">
           <div className="h-[600px] flex flex-col">
@@ -396,18 +411,17 @@ export function ContactList() {
                   : undefined
               }
               loading={loading}
+              loadingLabel="Carregando contatos…"
               emptyState={
-                error ? (
-                  <EmptyState
-                    icon={<WifiOff className="w-8 h-8 text-brand" />}
+                error && !hasLoaded ? (
+                  <ErrorState
                     title="Não foi possível carregar os contatos"
-                    description={error}
-                    actionLabel="Tentar novamente"
-                    onAction={refetch}
+                    message={error}
+                    onRetry={() => void refetch()}
                   />
                 ) : (
                   <EmptyState
-                    icon={<User className="w-8 h-8 text-brand" />}
+                    icon={<User className="h-5 w-5" strokeWidth={1.5} />}
                     title="Nenhum contato encontrado"
                     description="Cadastre o primeiro decisor pra começar a acompanhar essa conta."
                     actionLabel="Adicionar Primeiro Contato"
