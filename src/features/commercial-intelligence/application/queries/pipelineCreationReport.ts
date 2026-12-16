@@ -16,6 +16,7 @@ import { loadScoredDeals } from '../scoring/dealScoring.js';
 import { applyScope } from '../scoring/scopeFilter.js';
 import { roundMoney } from '../shared/mathUtils.js';
 import { monthRange } from '../shared/period.js';
+import { isInReportingCurrency, reportingCurrencyOf } from '../shared/reportingCurrency.js';
 
 export async function buildPipelineCreation(
   repository: CommercialIntelligenceRepository,
@@ -24,13 +25,19 @@ export async function buildPipelineCreation(
   now: Date,
 ): Promise<PipelineCreation> {
   const { start, end } = monthRange(filter.month);
-  const { scored } = await loadScoredDeals(repository, organizationId, now);
+  const [{ scored }, goal] = await Promise.all([
+    loadScoredDeals(repository, organizationId, now),
+    repository.getGoal(organizationId, filter.month, 'NEW_MRR'),
+  ]);
+  const reportingCurrency = reportingCurrencyOf(goal?.currency);
+  const inCurrency = (d: DealRow) => isInReportingCurrency(d.currency, reportingCurrency);
   const inScope = applyScope(scored, filter);
   const created = inScope
     .filter((s) => s.deal.createdAt >= start && s.deal.createdAt < end)
     .map((s) => s.deal);
+  const createdInCurrency = created.filter(inCurrency);
 
-  const amount = roundMoney(created.reduce((sum, d) => sum + d.amount, 0));
+  const amount = roundMoney(createdInCurrency.reduce((sum, d) => sum + d.amount, 0));
 
   const groupBy = (key: (d: DealRow) => string | null) => {
     const map = new Map<string, { count: number; amount: number }>();
@@ -38,7 +45,7 @@ export async function buildPipelineCreation(
       const label = key(deal) || 'Não informado';
       const entry = map.get(label) ?? { count: 0, amount: 0 };
       entry.count += 1;
-      entry.amount += deal.amount;
+      if (inCurrency(deal)) entry.amount += deal.amount;
       map.set(label, entry);
     }
     return [...map.entries()]
@@ -46,7 +53,6 @@ export async function buildPipelineCreation(
       .sort((a, b) => b.amount - a.amount);
   };
 
-  const goal = await repository.getGoal(organizationId, filter.month, 'NEW_MRR');
   const closed = inScope
     .filter(
       (s) =>
@@ -89,7 +95,9 @@ export async function buildPipelineCreation(
       (s) => s.deal.createdAt < start && (s.deal.closedAt == null || s.deal.closedAt >= start),
     )
     .map((s) => s);
-  const carryoverAmount = roundMoney(carryoverDeals.reduce((sum, s) => sum + s.deal.amount, 0));
+  const carryoverAmount = roundMoney(
+    carryoverDeals.filter((s) => inCurrency(s.deal)).reduce((sum, s) => sum + s.deal.amount, 0),
+  );
   const stillOpen = carryoverDeals.filter((s) => isDealOpen(s.deal));
   const closedInPeriod = carryoverDeals.filter(
     (s) => s.deal.closedAt && s.deal.closedAt >= start && s.deal.closedAt < end,
@@ -99,13 +107,19 @@ export async function buildPipelineCreation(
     count: carryoverDeals.length,
     amount: carryoverAmount,
     stillOpenCount: stillOpen.length,
-    stillOpenAmount: roundMoney(stillOpen.reduce((sum, s) => sum + s.deal.amount, 0)),
+    stillOpenAmount: roundMoney(
+      stillOpen.filter((s) => inCurrency(s.deal)).reduce((sum, s) => sum + s.deal.amount, 0),
+    ),
     closedInPeriodCount: closedInPeriod.length,
     wonInPeriodAmount: roundMoney(
-      closedInPeriod.filter((s) => s.deal.stageIsWon).reduce((sum, s) => sum + s.deal.amount, 0),
+      closedInPeriod
+        .filter((s) => s.deal.stageIsWon && inCurrency(s.deal))
+        .reduce((sum, s) => sum + s.deal.amount, 0),
     ),
     lostInPeriodAmount: roundMoney(
-      closedInPeriod.filter((s) => s.deal.stageIsLost).reduce((sum, s) => sum + s.deal.amount, 0),
+      closedInPeriod
+        .filter((s) => s.deal.stageIsLost && inCurrency(s.deal))
+        .reduce((sum, s) => sum + s.deal.amount, 0),
     ),
     shareOfPeriodPipeline:
       periodPipeline > 0 ? roundMoney((carryoverAmount / periodPipeline) * 100) : null,
@@ -115,7 +129,8 @@ export async function buildPipelineCreation(
     period: filter.month,
     count: created.length,
     amount,
-    averageTicket: created.length > 0 ? roundMoney(amount / created.length) : null,
+    averageTicket:
+      createdInCurrency.length > 0 ? roundMoney(amount / createdInCurrency.length) : null,
     bySource: groupBy((d) => d.source),
     byOwner: groupBy((d) => d.owner),
     pipelineNeeded,
@@ -126,5 +141,7 @@ export async function buildPipelineCreation(
     pacePercent,
     paceGapAmount,
     carryover,
+    reportingCurrency,
+    excludedByCurrencyCount: inScope.filter((s) => !inCurrency(s.deal)).length,
   };
 }

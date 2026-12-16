@@ -36,6 +36,7 @@ import { loadScoredDeals, type ScoredDeal, type StageHistoryRow } from '../scori
 import { applyScope } from '../scoring/scopeFilter.js';
 import { daysBetween, median, roundMoney } from '../shared/mathUtils.js';
 import { monthRange } from '../shared/period.js';
+import { isInReportingCurrency, reportingCurrencyOf } from '../shared/reportingCurrency.js';
 
 const RECENT_LIMIT = 50;
 
@@ -112,6 +113,7 @@ function buildReentries(
   terminalStageIds: Set<string>,
   start: Date,
   end: Date,
+  reportingCurrency: string,
 ): ReentriesSummary {
   const dealById = new Map(inScope.map((s) => [s.deal.id, s]));
   const byLead = new Map<string, StageHistoryRow[]>();
@@ -156,7 +158,11 @@ function buildReentries(
   const reactivatedOpen = rows.filter((r) => r.currentStatus === 'aberto');
   const uniqueAmount = (list: ReentryRow[]) => {
     const seen = new Map<string, number>();
-    for (const r of list) seen.set(r.leadId, r.amount);
+    for (const r of list) {
+      if (isInReportingCurrency(dealById.get(r.leadId)?.deal.currency, reportingCurrency)) {
+        seen.set(r.leadId, r.amount);
+      }
+    }
     return roundMoney([...seen.values()].reduce((sum, v) => sum + v, 0));
   };
 
@@ -172,15 +178,20 @@ function buildReentries(
   };
 }
 
-function buildNoInteraction(inScope: ScoredDeal[], now: Date): NoInteractionSummary {
+function buildNoInteraction(
+  inScope: ScoredDeal[],
+  now: Date,
+  reportingCurrency: string,
+): NoInteractionSummary {
   const thresholdDays = FORECAST_RULES.STALE_INTERACTION_DAYS;
   const open = inScope.filter((s) => isDealOpen(s.deal));
-  const rows: NoInteractionRow[] = open
+  const stale = open
     .map((s) => ({
       s,
       days: s.deal.lastInteraction ? daysBetween(s.deal.lastInteraction, now) : null,
     }))
-    .filter(({ days }) => days == null || days > thresholdDays)
+    .filter(({ days }) => days == null || days > thresholdDays);
+  const rows: NoInteractionRow[] = stale
     .map(({ s, days }) => ({
       leadId: s.deal.id,
       title: s.deal.title,
@@ -197,7 +208,11 @@ function buildNoInteraction(inScope: ScoredDeal[], now: Date): NoInteractionSumm
     thresholdDays,
     openDealsEvaluated: open.length,
     count: rows.length,
-    amount: roundMoney(rows.reduce((sum, r) => sum + r.amount, 0)),
+    amount: roundMoney(
+      stale
+        .filter(({ s }) => isInReportingCurrency(s.deal.currency, reportingCurrency))
+        .reduce((sum, { s }) => sum + s.deal.amount, 0),
+    ),
     neverInteractedCount: rows.filter((r) => r.daysSinceInteraction == null).length,
     rows: rows.slice(0, RECENT_LIMIT),
   };
@@ -264,11 +279,11 @@ export async function buildJourney(
   filter: CommercialIntelligenceFilter,
   now: Date,
 ): Promise<JourneyReport> {
-  const { scored, stages, history, fieldChanges } = await loadScoredDeals(
-    repository,
-    organizationId,
-    now,
-  );
+  const [{ scored, stages, history, fieldChanges }, goal] = await Promise.all([
+    loadScoredDeals(repository, organizationId, now),
+    repository.getGoal(organizationId, filter.month, 'NEW_MRR'),
+  ]);
+  const reportingCurrency = reportingCurrencyOf(goal?.currency);
   const inScope = applyScope(scored, filter);
   const { start, end } = monthRange(filter.month);
   const terminalStageIds = new Set(stages.filter((s) => s.isWon || s.isLost).map((s) => s.id));
@@ -277,8 +292,12 @@ export async function buildJourney(
   return {
     period: filter.month,
     handoffs: buildHandoffs(inScope, fieldChanges, start, end),
-    reentries: buildReentries(inScope, history, terminalStageIds, start, end),
-    noInteraction: buildNoInteraction(inScope, now),
+    reentries: buildReentries(inScope, history, terminalStageIds, start, end, reportingCurrency),
+    noInteraction: buildNoInteraction(inScope, now, reportingCurrency),
     transitions: buildTransitions(inScope, history, sortOrderByStageId),
+    reportingCurrency,
+    excludedByCurrencyCount: inScope.filter(
+      (s) => !isInReportingCurrency(s.deal.currency, reportingCurrency),
+    ).length,
   };
 }
