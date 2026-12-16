@@ -142,7 +142,7 @@ export function Landing360Login({
               </div>
 
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider bg-[#00D4FF]/10 border border-[#00D4FF]/30 text-[#0284C7] dark:text-[#00D4FF] mb-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#00D4FF] animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#00D4FF] motion-safe:animate-pulse" />
                 <span>Revenue Command Center · Antessala</span>
               </div>
 
@@ -284,7 +284,13 @@ export function Landing360Login({
                     </label>
                     <input
                       id="sso-domain"
+                      name="sso-domain"
                       type="text"
+                      autoComplete="organization"
+                      inputMode="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       aria-invalid={Boolean(errorMessage)}

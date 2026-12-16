@@ -30,6 +30,7 @@ function AbExperimentDock({ abVariant, handleSwitchAbVariant }: AbExperimentDock
         <button
           type="button"
           className={`b360-ab-toggle-btn ${abVariant === 'A' ? 'active' : ''}`}
+          aria-pressed={abVariant === 'A'}
           onClick={() => handleSwitchAbVariant('A')}
           title="Variante A: Foco em Aceleração de Pipeline e Produtividade"
         >
@@ -38,6 +39,7 @@ function AbExperimentDock({ abVariant, handleSwitchAbVariant }: AbExperimentDock
         <button
           type="button"
           className={`b360-ab-toggle-btn ${abVariant === 'B' ? 'active' : ''}`}
+          aria-pressed={abVariant === 'B'}
           onClick={() => handleSwitchAbVariant('B')}
           title="Variante B: Foco em Multiplicação de Receita e Conversão"
         >
@@ -105,7 +107,7 @@ export function Landing360Footer({
             </div>
 
             <div className="b360-footer-col">
-              <h4>Plataforma</h4>
+              <h3>Plataforma</h3>
               <ul>
                 <li>
                   <button
@@ -151,7 +153,7 @@ export function Landing360Footer({
             </div>
 
             <div className="b360-footer-col">
-              <h4>Conectividade</h4>
+              <h3>Conectividade</h3>
               <ul>
                 <li>
                   <span>Bitrix24 (API Oficial)</span>
@@ -169,7 +171,7 @@ export function Landing360Footer({
             </div>
 
             <div className="b360-footer-col">
-              <h4>Governança</h4>
+              <h3>Governança</h3>
               <ul>
                 <li>
                   <Link to="/privacy" className="hover:text-[#00D4FF] transition-colors">
@@ -188,7 +190,6 @@ export function Landing360Footer({
               </ul>
             </div>
           </div>
-          <AbExperimentDock abVariant={abVariant} handleSwitchAbVariant={handleSwitchAbVariant} />
           <AbExperimentDock abVariant={abVariant} handleSwitchAbVariant={handleSwitchAbVariant} />
 
           <div className="b360-footer-bottom">
