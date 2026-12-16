@@ -356,6 +356,102 @@ describe('PrismaLeadRepository — validação de tenant das FKs (handoff 01A→
     expect(prismaMock.lead.update).toHaveBeenCalled();
   });
 
+  // FIX-LEADS-TENANT-20261215: contato e empresa do lead precisam ser coerentes entre si,
+  // não só do mesmo tenant; e vínculo soft-deletado não é vínculo válido.
+  it('create(): rejeita contato de outra empresa (mesmo tenant) com 400, sem gravar', async () => {
+    prismaMock.company.findFirst.mockResolvedValue({ id: 'company-1' });
+    prismaMock.contact.findFirst.mockResolvedValue({ id: 'contact-1', companyId: 'company-2' });
+    const repo = new PrismaLeadRepository();
+
+    await expect(
+      repo.create('org-1', {
+        status: 'Lead Recebido',
+        companyId: 'company-1',
+        contactId: 'contact-1',
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: 'Contato vinculado não pertence à empresa vinculada.',
+    });
+    expect(prismaMock.lead.create).not.toHaveBeenCalled();
+    expect(prismaMock.company.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'company-1', organizationId: 'org-1', deletedAt: null },
+      }),
+    );
+    expect(prismaMock.contact.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'contact-1', organizationId: 'org-1', deletedAt: null },
+      }),
+    );
+  });
+
+  it('create(): aceita contato pertencente à empresa vinculada', async () => {
+    prismaMock.company.findFirst.mockResolvedValue({ id: 'company-1' });
+    prismaMock.contact.findFirst.mockResolvedValue({ id: 'contact-1', companyId: 'company-1' });
+    prismaMock.lead.create.mockResolvedValue({
+      id: 'lead-1',
+      status: 'Lead_Recebido',
+      company: null,
+      contact: null,
+    });
+    const repo = new PrismaLeadRepository();
+
+    await repo.create('org-1', {
+      status: 'Lead Recebido',
+      companyId: 'company-1',
+      contactId: 'contact-1',
+    });
+
+    expect(prismaMock.lead.create).toHaveBeenCalled();
+  });
+
+  it('update() parcial: trocar só o contato para contato de outra empresa é rejeitado (par efetivo)', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({ companyId: 'company-1', contactId: 'contact-0' });
+    prismaMock.company.findFirst.mockResolvedValue({ id: 'company-1' });
+    prismaMock.contact.findFirst.mockResolvedValue({ id: 'contact-9', companyId: 'company-2' });
+    const repo = new PrismaLeadRepository();
+
+    await expect(repo.update('org-1', 'lead-1', { contactId: 'contact-9' })).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(prismaMock.lead.update).not.toHaveBeenCalled();
+  });
+
+  it('update() parcial: trocar só a empresa mantendo contato da empresa antiga é rejeitado', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({ companyId: 'company-1', contactId: 'contact-1' });
+    prismaMock.company.findFirst.mockResolvedValue({ id: 'company-2' });
+    prismaMock.contact.findFirst.mockResolvedValue({ id: 'contact-1', companyId: 'company-1' });
+    const repo = new PrismaLeadRepository();
+
+    await expect(repo.update('org-1', 'lead-1', { companyId: 'company-2' })).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(prismaMock.lead.update).not.toHaveBeenCalled();
+  });
+
+  it('update(): payload não força id/organizationId/soft-delete (FIX-LEADS-TENANT-2)', async () => {
+    prismaMock.lead.update.mockResolvedValue({
+      id: 'lead-1',
+      status: 'Lead_Recebido',
+      company: null,
+      contact: null,
+    });
+    const repo = new PrismaLeadRepository();
+
+    await repo.update('org-1', 'lead-1', {
+      title: 'Novo título',
+      organizationId: 'org-2',
+      deletedAt: new Date(),
+    } as never);
+
+    const call = prismaMock.lead.update.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'lead-1', organizationId: 'org-1' });
+    expect(call.data.organizationId).toBeUndefined();
+    expect(call.data.id).toBeUndefined();
+    expect(call.data.deletedAt).toBeUndefined();
+  });
+
   it('delete(): converte P2025 (lead inexistente ou isolado por RLS) em AppError 404', async () => {
     prismaMock.lead.update.mockRejectedValue(
       Object.assign(new Error('Record to update not found.'), { code: 'P2025' }),
