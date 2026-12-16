@@ -105,11 +105,12 @@ export class LeadDeduplicationService {
             // de soft-deletar — merge completo, ver doc da classe pra lista completa e por que
             // cada chamada roda sequencial (não dentro de um $transaction externo).
             await prisma.note.updateMany({
-              where: { leadId: { in: duplicateIds } },
+              // FIX-LEADS-TENANT-5: escopo pelo pai (Note/TimelineEvent sem organizationId).
+              where: { leadId: { in: duplicateIds }, lead: { organizationId } },
               data: { leadId: survivor.id },
             });
             await prisma.timelineEvent.updateMany({
-              where: { leadId: { in: duplicateIds } },
+              where: { leadId: { in: duplicateIds }, lead: { organizationId } },
               data: { leadId: survivor.id },
             });
             await prisma.activity.updateMany({

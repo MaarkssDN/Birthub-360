@@ -53,7 +53,7 @@ describe('PrismaContactRepository — validação de tenant de companyId (DEBT-0
       repo.create('org-1', { name: 'Fulano', companyId: '' } as never),
     ).rejects.toMatchObject({ statusCode: 400 });
     expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
-      where: { id: '', organizationId: 'org-1' },
+      where: { id: '', organizationId: 'org-1', deletedAt: null },
       select: { id: true },
     });
     expect(prismaMock.contact.create).not.toHaveBeenCalled();
@@ -67,7 +67,7 @@ describe('PrismaContactRepository — validação de tenant de companyId (DEBT-0
     await repo.create('org-1', { name: 'Fulano', companyId: 'company-1' } as never);
 
     expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
-      where: { id: 'company-1', organizationId: 'org-1' },
+      where: { id: 'company-1', organizationId: 'org-1', deletedAt: null },
       select: { id: true },
     });
     expect(prismaMock.contact.create).toHaveBeenCalled();
@@ -104,6 +104,38 @@ describe('PrismaContactRepository — validação de tenant de companyId (DEBT-0
 
     expect(prismaMock.company.findFirst).not.toHaveBeenCalled();
     expect(prismaMock.contact.update).toHaveBeenCalled();
+  });
+});
+
+describe('PrismaContactRepository — escrita autocontida no tenant (FIX-LEADS-TENANT-2)', () => {
+  it('update: where inclui organizationId e payload não transfere tenant nem força soft-delete', async () => {
+    prismaMock.contact.findFirst.mockResolvedValue({ id: 'ct1', organizationId: 'org-1' });
+    prismaMock.contact.update.mockResolvedValue({ id: 'ct1' });
+    const repo = new PrismaContactRepository();
+
+    await repo.update('org-1', 'ct1', {
+      name: 'Novo',
+      organizationId: 'org-2',
+      deletedAt: new Date(),
+    } as never);
+
+    const call = prismaMock.contact.update.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'ct1', organizationId: 'org-1' });
+    expect(call.data.organizationId).toBeUndefined();
+    expect(call.data.deletedAt).toBeUndefined();
+    expect(call.data.id).toBeUndefined();
+  });
+
+  it('delete: where inclui organizationId (antes só {id})', async () => {
+    prismaMock.contact.findFirst.mockResolvedValue({ id: 'ct1', organizationId: 'org-1' });
+    prismaMock.contact.delete = vi.fn().mockResolvedValue({ id: 'ct1' });
+    const repo = new PrismaContactRepository();
+
+    await repo.delete('org-1', 'ct1');
+
+    expect(prismaMock.contact.delete).toHaveBeenCalledWith({
+      where: { id: 'ct1', organizationId: 'org-1' },
+    });
   });
 });
 

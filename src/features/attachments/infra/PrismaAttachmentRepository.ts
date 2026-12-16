@@ -20,12 +20,18 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
     entityId: string,
   ): Promise<boolean> {
     if (entityType === 'lead') {
-      return !!(await prisma.lead.findFirst({ where: { id: entityId, organizationId } }));
+      return !!(await prisma.lead.findFirst({
+        where: { id: entityId, organizationId, deletedAt: null },
+      }));
     }
     if (entityType === 'company') {
-      return !!(await prisma.company.findFirst({ where: { id: entityId, organizationId } }));
+      return !!(await prisma.company.findFirst({
+        where: { id: entityId, organizationId, deletedAt: null },
+      }));
     }
-    return !!(await prisma.contact.findFirst({ where: { id: entityId, organizationId } }));
+    return !!(await prisma.contact.findFirst({
+      where: { id: entityId, organizationId, deletedAt: null },
+    }));
   }
 
   async findByEntity(
@@ -71,6 +77,6 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
   async delete(organizationId: string, attachmentId: string): Promise<Attachment | undefined> {
     const existing = await this.findOwned(organizationId, attachmentId);
     if (!existing) throw new AppError('Attachment not found', 404);
-    return prisma.attachment.delete({ where: { id: attachmentId } });
+    return prisma.attachment.delete({ where: { id: attachmentId, organizationId } });
   }
 }
