@@ -151,6 +151,9 @@ resource "aws_ssm_document" "app_metrics_agent" {
                     - targets: ['127.0.0.1:${var.app_metrics_worker_port}']
               PROM
               sed -i "s|__OPERATOR_TOKEN__|${TOKEN}|g" "$AGENT_ETC/prometheus.yaml"
+              # Token em claro só para root (agente roda como root): sem leitura p/ outros.
+              chmod 600 "$AGENT_ETC/prometheus.yaml"
+              unset TOKEN
 
               # 3) amazon-cloudwatch-agent.json — namespace próprio + ClusterName
               #    (exigido pelo coletor prometheus do CW Agent) + InstanceId.

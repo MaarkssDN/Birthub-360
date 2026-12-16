@@ -6,6 +6,25 @@
 > dependência humana B2.7; Docker/CLI terraform indisponível no ambiente).
 > Revisar com o Agente 00/Orquestrador antes de qualquer apply.
 
+## Verdade de estado — DEC-004 × este rascunho (FIX-IAC-AWS, 15/12/2026)
+
+- A conta AWS real da DEC-004 é **us-east-2, plano gratuito/créditos**, com
+  Lambda, tabela DynamoDB e orçamento com alertas 10/50/90% criados
+  **manualmente**; o e-mail de verificação dos alertas aguarda confirmação
+  de Marcelo e deploy/Postgres de produção estão adiados.
+- Este diretório descreve outra topologia ainda **não aplicada**:
+  EC2 single-node pago em **sa-east-1** (default de `aws_region`), EBS, EIP,
+  AWS Backup, S3 e CloudWatch. Ele **não** descreve, importa nem substitui
+  os recursos manuais da DEC-004.
+- `budgets.tf` codifica o orçamento mensal 10/50/90% de forma **opt-in**:
+  só cria o recurso se `budget_limit_amount` e `alarm_email` forem definidos
+  explicitamente. Com os defaults vazios, nenhum orçamento é criado e o
+  SNS de alarmes nasce sem assinatura (alarmes mudos) — não confundir com
+  os alertas manuais da DEC-004.
+- Antes de qualquer `plan/apply`: Marcelo/HYPERION precisa decidir região,
+  topologia e orçamento, com estimativa de custo. Produção segue NO-GO e
+  orçamento incremental R$ 0,00 até essa decisão.
+
 ## O que este rascunho cobre
 
 | Recurso | Arquivo | Lacuna do PEND-184 endereçada |
