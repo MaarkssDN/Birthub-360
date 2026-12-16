@@ -2,16 +2,18 @@ import type { CSSProperties, MouseEvent } from 'react';
 import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { hasRequiredRole } from '../../lib/auth/authorization.js';
+import { canAccessMesaTratamento, hasRequiredRole } from '../../lib/auth/authorization.js';
 import { BirthHubLogo } from '../brand/BirthHubLogo.js';
 import { useSidebarState } from './hooks/useSidebarState.js';
 import {
   getActiveModuleId,
   getModuleById,
+  getRailModules,
   getVisibleModuleItems,
+  navTarget,
+  resolveModuleHome,
   type ModuleNavItem,
   type ModuleNavPermissions,
-  PRODUCT_MODULES,
   type ProductModule,
 } from './moduleRegistry.js';
 import { getModuleTheme } from './moduleThemes.js';
@@ -85,10 +87,17 @@ function useModulePermissions(): ModuleNavPermissions {
     () => ({
       canAccessCommercialIntelligence,
       canAccessCopilotoIa,
+      canAccessMesaTratamento: !!currentUser && canAccessMesaTratamento(currentUser.role),
       canManageOperations,
       isAdmin,
     }),
-    [canAccessCommercialIntelligence, canAccessCopilotoIa, canManageOperations, isAdmin],
+    [
+      canAccessCommercialIntelligence,
+      canAccessCopilotoIa,
+      canManageOperations,
+      currentUser,
+      isAdmin,
+    ],
   );
 }
 
@@ -141,12 +150,17 @@ export function ModuleNavPanel({
 
   const handleModuleLaunch = (target: ProductModule) => {
     onNavigate?.();
-    if (!target.home) return;
+    // Mesmo destino resolvido do rail: home gated para este usuário cai para o
+    // primeiro item visível; módulo sem destino acessível não lança.
+    const home = resolveModuleHome(target, permissions);
+    if (!home) return;
     if (target.external) {
-      window.location.assign(target.home);
+      window.location.assign(home);
       return;
     }
-    openTab(target.items[0]?.tab ?? 'dashboard', target.home.replace(/^\/app\/?/, ''));
+    const visible = getVisibleModuleItems(target, permissions);
+    const homeItem = visible.find((i) => navTarget(i).split('?')[0] === home) ?? visible[0];
+    openTab(homeItem?.tab ?? 'dashboard', home.replace(/^\/app\/?/, ''));
   };
 
   const isHub = module.id === 'hub';
@@ -238,7 +252,7 @@ export function ModuleNavPanel({
             <p className="px-1 pb-1 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-2">
               Módulos
             </p>
-            {PRODUCT_MODULES.map((m) => {
+            {getRailModules(permissions).map((m) => {
               const Icon = m.icon;
               const mobileOnly = m.availability === 'mobile';
               const theme = getModuleTheme(m.id);
