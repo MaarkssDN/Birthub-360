@@ -87,3 +87,24 @@ describe('PrismaCompanyRepository — conversão de status "Em análise"', () =>
     expect(result.status).toBe('Ativo');
   });
 });
+describe('PrismaCompanyRepository — mass assignment de tenant (FIX-LEADS-TENANT-2)', () => {
+  it('update: payload com organizationId/id/deletedAt é ignorado, where segue no tenant', async () => {
+    prismaMock.company.findFirst.mockResolvedValue({ id: 'c1', organizationId: 'org-1' });
+    prismaMock.company.update.mockResolvedValue({ id: 'c1', status: 'Ativo' });
+    const repo = new PrismaCompanyRepository();
+
+    await repo.update('org-1', 'c1', {
+      tradeName: 'Novo Nome',
+      organizationId: 'org-2',
+      id: 'c-outro',
+      deletedAt: new Date(),
+    } as never);
+
+    const call = prismaMock.company.update.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'c1', organizationId: 'org-1' });
+    expect(call.data.organizationId).toBeUndefined();
+    expect(call.data.id).toBeUndefined();
+    expect(call.data.deletedAt).toBeUndefined();
+    expect(call.data.tradeName).toBe('Novo Nome');
+  });
+});

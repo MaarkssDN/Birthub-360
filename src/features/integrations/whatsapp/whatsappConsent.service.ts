@@ -203,7 +203,7 @@ export async function recordWhatsAppOptIn(
   const now = new Date().toISOString();
 
   await prisma.contact.update({
-    where: { id: contactId },
+    where: { id: contactId, organizationId },
     data: {
       customFields: {
         ...existing,
@@ -276,7 +276,7 @@ export async function revokeWhatsAppOptIn(
   const existing = (contact.customFields as Record<string, unknown> | null) ?? {};
   const previous = readOptIn(contact.customFields) ?? {};
   await prisma.contact.update({
-    where: { id: contactId },
+    where: { id: contactId, organizationId },
     data: {
       customFields: {
         ...existing,
