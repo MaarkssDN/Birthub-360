@@ -18,6 +18,7 @@
 
 import type { BitrixLeadWritebackPort } from '../../../shared/contracts/bitrixWriteback.contract.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
+import { normalizeCustomFieldCode } from '../../integrations/bitrix/service/customFieldCode.js';
 import type {
   CopilotoBitrixFieldMappingDTO,
   CopilotoCrmFieldSuggestionDTO,
@@ -37,10 +38,16 @@ export class CopilotoBitrixWritebackUseCases {
   ): Promise<CopilotoBitrixFieldMappingDTO> {
     if (!input.semanticField.trim()) throw new AppError('Campo "semanticField" vazio.', 400);
     if (!input.bitrixFieldCode.trim()) throw new AppError('Campo "bitrixFieldCode" vazio.', 400);
+    // Mesmo formato estrito UF_CRM_* do restante da integração: código livre aqui gravaria
+    // em campo arbitrário do portal no writeback (ou falharia só na hora de escrever).
+    const bitrixFieldCode = normalizeCustomFieldCode(input.bitrixFieldCode);
+    if (!bitrixFieldCode) {
+      throw new AppError('Campo "bitrixFieldCode" deve ter o formato UF_CRM_*.', 400);
+    }
     return this.repository.upsertBitrixFieldMapping(organizationId, {
       entityType: input.entityType,
       semanticField: input.semanticField.trim(),
-      bitrixFieldCode: input.bitrixFieldCode.trim(),
+      bitrixFieldCode,
     });
   }
 
