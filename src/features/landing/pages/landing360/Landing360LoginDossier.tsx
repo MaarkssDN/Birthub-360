@@ -8,10 +8,10 @@ export function Landing360LoginDossier() {
   return (
     <div className="hidden lg:flex flex-col justify-between col-span-5 space-y-6 pt-2">
       <div>
-        {/* Telemetria de Sistema ao Vivo */}
+        {/* Rótulo estático: sem telemetria medida nesta tela, nada de
+            ONLINE/pulso simulando estado ao vivo (verdade de estado). */}
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 mb-6 shadow-sm">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>BH360 COMMAND CENTER · ONLINE</span>
+          <span>BH360 COMMAND CENTER · ACESSO RESTRITO</span>
         </div>
 
         {/* Título de Alto Contraste Editorial */}
@@ -33,9 +33,9 @@ export function Landing360LoginDossier() {
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="font-mono text-xs font-bold text-slate-900 dark:text-white tracking-wide">
+                <h2 className="font-mono text-xs font-bold text-slate-900 dark:text-white tracking-wide">
                   01. Pipeline 360° Multi-Tenant
-                </h4>
+                </h2>
                 <p className="font-sans text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                   Postgres Row Level Security nativo, isolamento criptográfico por organização e
                   consultas otimizadas por índices e políticas de tenant.
@@ -50,12 +50,12 @@ export function Landing360LoginDossier() {
                 <Cpu className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="font-mono text-xs font-bold text-slate-900 dark:text-white tracking-wide">
+                <h2 className="font-mono text-xs font-bold text-slate-900 dark:text-white tracking-wide">
                   02. Enxame de IA Especialista
-                </h4>
+                </h2>
                 <p className="font-sans text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                   20+ agentes de prospecção, qualificação, forecast e coaching atuando em cadência
-                  sob política de zero alucinação.
+                  com políticas de verificação e supervisão humana.
                 </p>
               </div>
             </div>
@@ -67,12 +67,12 @@ export function Landing360LoginDossier() {
                 <Lock className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="font-mono text-xs font-bold text-slate-900 dark:text-white tracking-wide">
+                <h2 className="font-mono text-xs font-bold text-slate-900 dark:text-white tracking-wide">
                   03. Governança & LGPD Nativa
-                </h4>
+                </h2>
                 <p className="font-sans text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                   Criptografia AES-256-GCM em repouso para credenciais e PII, gestão de
-                  consentimento e trilha de auditoria viva imutável.
+                  consentimento e trilha de auditoria.
                 </p>
               </div>
             </div>
@@ -83,10 +83,10 @@ export function Landing360LoginDossier() {
       {/* Badges de Certificação e Conformidade Técnica */}
       <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/60 flex flex-wrap items-center gap-2 font-mono text-[10px] text-slate-600 dark:text-slate-400">
         <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60">
-          SOC-2 TYPE II READY
+          GOVERNANÇA E CONTROLES
         </span>
         <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60">
-          ISO 27001 READY
+          AUDITORIA E RASTREABILIDADE
         </span>
         <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60">
           LGPD POR DESIGN

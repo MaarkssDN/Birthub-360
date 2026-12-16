@@ -51,7 +51,7 @@ const PILLARS = [
     icon: Sparkles,
     title: 'IA Comercial',
     description:
-      'Copiloto contextual com guardrails: sugestão fundamentada, nunca resposta inventada.',
+      'Copiloto contextual com guardrails e verificação de fontes antes da sugestão.',
   },
   {
     icon: BarChart3,

@@ -275,7 +275,7 @@ export function PillarContent({
                   : 'bg-slate-100 text-slate-600 border-slate-300'
               }`}
             >
-              Simulação baseada em dados operacionais
+              Interface ilustrativa · dados simulados
             </span>
           </div>
 
@@ -291,10 +291,10 @@ export function PillarContent({
                 theme === 'dark' ? 'text-slate-300' : 'text-slate-700'
               }`}
             >
-              Impacto & Benefícios Mensuráveis
+              Cenários ilustrativos de impacto
             </h3>
             <span className="text-[9px] font-mono text-slate-400">
-              * Projeções baseadas em simulações
+              * Valores de simulação — não são resultados medidos
             </span>
           </div>
 
