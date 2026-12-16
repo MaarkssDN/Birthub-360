@@ -199,15 +199,16 @@ export const marketResearchTool = tool(
     // é simplesmente ignorado — semanticCache.get/set exigem organizationId e lançariam
     // "Tenancy violation".
     const organizationId = getTenantId();
-    const cacheParams = organizationId
-      ? {
-          organizationId,
-          model: 'market-research',
-          promptVersion: 'v1',
-          purpose: 'market-research',
-          promptText: cleanQuery,
-        }
-      : null;
+    if (!organizationId) {
+      return JSON.stringify({ success: false, erro: 'Contexto de organização ausente' }, null, 2);
+    }
+    const cacheParams = {
+      organizationId,
+      model: 'market-research',
+      promptVersion: 'v1',
+      purpose: 'market-research',
+      promptText: cleanQuery,
+    };
 
     if (cacheParams) {
       const cached = await semanticCache.get(cacheParams);

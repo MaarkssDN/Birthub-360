@@ -31,6 +31,10 @@ export const companyDiscoveryTool = tool(
     estado,
     cidade,
   }) => {
+    const organizationId = getTenantId();
+    if (!organizationId) {
+      return JSON.stringify({ success: false, erro: 'Contexto de organização ausente' }, null, 2);
+    }
     try {
       logger.info(
         { segmento, faturamentoMin, faturamentoMax, porte, localizacao, quantidade },
@@ -57,7 +61,6 @@ export const companyDiscoveryTool = tool(
       if (faturamentoMin) criteria.faturamentoMin = faturamentoMin / 5;
       if (faturamentoMax) criteria.faturamentoMax = faturamentoMax / 5;
 
-      const organizationId = getTenantId();
       const result = await discoverCandidates(criteria, organizationId);
 
       logger.info(

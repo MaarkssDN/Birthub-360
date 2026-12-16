@@ -11,8 +11,8 @@ import { prisma } from '../../../lib/prisma.js';
  * Permite consultar estágios reais de leads no pipeline comercial.
  */
 export const pipelineManagementTool = tool(
-  async ({ organizationId: explicitOrgId, stage, limit }) => {
-    const organizationId = getTenantId() || explicitOrgId;
+  async ({ stage, limit }) => {
+    const organizationId = getTenantId();
     if (!organizationId) {
       return JSON.stringify({ success: false, erro: 'Contexto de organização ausente' }, null, 2);
     }
@@ -74,10 +74,8 @@ export const pipelineManagementTool = tool(
     
     Parâmetros:
     - stage: Status/estágio específico para filtrar (opcional, ex: Em_Negociacao, Proposta_Enviada, Reuniao_Agendada)
-    - limit: Limite de resultados (padrão: 20)
-    - organizationId: (opcional, resolvido automaticamente do contexto do tenant)`,
+    - limit: Limite de resultados (padrão: 20)`,
     schema: z.object({
-      organizationId: z.string().optional().describe('ID da organização (opcional)'),
       stage: z.string().optional().describe('Status específico para filtrar (opcional)'),
       limit: z.number().optional().describe('Limite de resultados (padrão: 20)'),
     }),
@@ -90,8 +88,8 @@ export const pipelineManagementTool = tool(
  * Calcula forecast ponderado baseado em probabilidade de estágio real no banco.
  */
 export const forecastTool = tool(
-  async ({ organizationId: explicitOrgId }) => {
-    const organizationId = getTenantId() || explicitOrgId;
+  async () => {
+    const organizationId = getTenantId();
     if (!organizationId) {
       return JSON.stringify({ success: false, erro: 'Contexto de organização ausente' }, null, 2);
     }
@@ -154,10 +152,8 @@ export const forecastTool = tool(
     name: 'forecast',
     description: `Calcula forecast ponderado real do pipeline comercial.
     
-    Parâmetros:
-    - organizationId: (opcional, resolvido automaticamente do contexto do tenant)`,
+    Parâmetros:`,
     schema: z.object({
-      organizationId: z.string().optional().describe('ID da organização (opcional)'),
     }),
   },
 );
@@ -168,8 +164,8 @@ export const forecastTool = tool(
  * Registra uma ação real em AIPendingAction para aprovação/execução na fila de cadência.
  */
 export const cadenceTool = tool(
-  async ({ leadId, organizationId: explicitOrgId, canal, mensagem }) => {
-    const organizationId = getTenantId() || explicitOrgId;
+  async ({ leadId, canal, mensagem }) => {
+    const organizationId = getTenantId();
     if (!organizationId) {
       return JSON.stringify({ success: false, erro: 'Contexto de organização ausente' }, null, 2);
     }
@@ -245,11 +241,9 @@ export const cadenceTool = tool(
     Parâmetros:
     - leadId: ID do lead
     - canal: Canal de comunicação (email, whatsapp, linkedin, telegram, sms)
-    - mensagem: Conteúdo da mensagem
-    - organizationId: (opcional, resolvido automaticamente do contexto do tenant)`,
+    - mensagem: Conteúdo da mensagem`,
     schema: z.object({
       leadId: z.string().describe('ID do lead'),
-      organizationId: z.string().optional().describe('ID da organização (opcional)'),
       canal: z
         .enum(['email', 'whatsapp', 'linkedin', 'telegram', 'sms'])
         .describe('Canal de comunicação'),
