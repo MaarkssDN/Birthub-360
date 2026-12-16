@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Ban, Clock, ShieldQuestion } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/utils.js';
@@ -51,11 +51,12 @@ export function BlockedState({
   className,
 }: BlockedStateProps) {
   const t = TONE_STYLES[tone];
+  const reduceMotion = Boolean(useReducedMotion());
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.96 }}
+      initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.3 }}
+      transition={{ duration: reduceMotion ? 0 : 0.3 }}
       role="status"
       className={cn(
         'flex flex-col items-center justify-center rounded-card-lg border bg-surface p-10 text-center backdrop-blur-xl',
@@ -78,7 +79,7 @@ export function BlockedState({
         <button
           type="button"
           onClick={onAction}
-          className="mt-5 rounded-full border border-line bg-surface-2 px-4 py-2 text-xs font-bold uppercase tracking-wide text-ink-2 transition-colors hover:bg-brand/10 hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="mt-5 rounded-full border border-line bg-surface-2 px-4 py-2 text-xs font-bold uppercase tracking-wide text-ink-2 transition-colors hover:bg-brand/10 hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
           {actionLabel}
         </button>

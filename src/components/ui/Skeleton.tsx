@@ -7,7 +7,11 @@ export interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Skeleton({ className, shimmer = true, ...props }: SkeletonProps) {
   return (
+    // Decorativo: quem anuncia o carregamento é o contêiner (LoadingState/
+    // role=status da tela) — skeleton sozinho não anuncia, e vários na mesma
+    // tela não repetem o anúncio. Chamador pode sobrescrever via props.
     <div
+      aria-hidden="true"
       className={cn(
         'aurora-skeleton rounded-md transition-all duration-300',
         shimmer
@@ -23,6 +27,7 @@ export function Skeleton({ className, shimmer = true, ...props }: SkeletonProps)
 export function MetricSkeleton({ className }: { className?: string }) {
   return (
     <div
+      aria-hidden="true"
       className={cn('rounded-2xl border border-line bg-surface p-5 shadow-sm space-y-4', className)}
     >
       <div className="flex items-center justify-between">
@@ -43,6 +48,7 @@ export function MetricSkeleton({ className }: { className?: string }) {
 export function CardSkeleton({ className }: { className?: string }) {
   return (
     <div
+      aria-hidden="true"
       className={cn('rounded-2xl border border-line bg-surface p-6 shadow-sm space-y-4', className)}
     >
       <div className="flex items-center justify-between">
@@ -67,7 +73,10 @@ export function CardSkeleton({ className }: { className?: string }) {
 
 export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
   return (
-    <div className="w-full rounded-2xl border border-line bg-surface overflow-hidden shadow-sm">
+    <div
+      aria-hidden="true"
+      className="w-full rounded-2xl border border-line bg-surface overflow-hidden shadow-sm"
+    >
       <div className="flex items-center gap-4 px-4 py-3 border-b border-line bg-surface-2/60">
         {Array.from({ length: cols }).map((_, i) => (
           <Skeleton key={`th-${i}`} className="h-3.5 flex-1" />
@@ -91,7 +100,7 @@ export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: nu
 
 export function ListSkeleton({ items = 4 }: { items?: number }) {
   return (
-    <div className="space-y-2.5 w-full">
+    <div aria-hidden="true" className="space-y-2.5 w-full">
       {Array.from({ length: items }).map((_, i) => (
         <div
           key={`list-item-${i}`}
@@ -114,6 +123,7 @@ export function ListSkeleton({ items = 4 }: { items?: number }) {
 export function ChartSkeleton({ className }: { className?: string }) {
   return (
     <div
+      aria-hidden="true"
       className={cn('rounded-2xl border border-line bg-surface p-6 shadow-sm space-y-6', className)}
     >
       <div className="flex items-center justify-between">

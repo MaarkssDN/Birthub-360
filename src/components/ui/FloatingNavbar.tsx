@@ -1,6 +1,6 @@
 import { ArrowRight, Menu, Moon, Sun, X } from 'lucide-react';
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { cn } from '../../lib/utils.js';
 import { BirthHubLogo } from '../brand/BirthHubLogo.js';
 import { Button } from './Button.js';
@@ -38,6 +38,7 @@ export function FloatingNavbar({
 }: FloatingNavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuId = useId();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -65,7 +66,11 @@ export function FloatingNavbar({
         )}
       >
         {/* Logo Mark */}
-        <a href="#hero" className="flex items-center gap-2.5 sm:gap-3 group shrink-0 pl-1">
+        <a
+          href="#hero"
+          aria-label="Birth Hub 360° — voltar ao início"
+          className="flex items-center gap-2.5 sm:gap-3 group shrink-0 pl-1 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        >
           <div className="w-8 h-8 sm:w-9 sm:h-9 relative flex items-center justify-center">
             <BirthHubLogo variant="icon" title="Birth Hub 360" className="w-full h-full" />
           </div>
@@ -77,12 +82,12 @@ export function FloatingNavbar({
         </a>
 
         {/* Links Centrais (Desktop) */}
-        <nav className="hidden md:flex items-center gap-1 lg:gap-2">
+        <nav aria-label="Principal" className="hidden md:flex items-center gap-1 lg:gap-2">
           {links.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="px-3.5 py-1.5 rounded-full font-sans text-xs sm:text-[13px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+              className="px-3.5 py-1.5 rounded-full font-sans text-xs sm:text-[13px] font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               {link.label}
             </a>
@@ -121,27 +126,37 @@ export function FloatingNavbar({
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="md:hidden w-8 h-8 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10"
-            aria-label="Menu"
+            aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls={mobileMenuId}
           >
-            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            {mobileMenuOpen ? (
+              <X className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Menu className="w-4 h-4" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>
 
       {/* Menu Dropdown Mobile */}
       {mobileMenuOpen && (
-        <div className="md:hidden mt-2 p-4 rounded-3xl border border-black/5 dark:border-white/10 bg-white/95 dark:bg-[#141519]/95 backdrop-blur-2xl shadow-xl space-y-2">
+        <nav
+          id={mobileMenuId}
+          aria-label="Principal (móvel)"
+          className="md:hidden mt-2 p-4 rounded-3xl border border-black/5 dark:border-white/10 bg-white/95 dark:bg-[#141519]/95 backdrop-blur-2xl shadow-xl space-y-2"
+        >
           {links.map((link) => (
             <a
               key={link.href}
               href={link.href}
               onClick={() => setMobileMenuOpen(false)}
-              className="block px-4 py-2.5 rounded-2xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5"
+              className="block px-4 py-2.5 rounded-2xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               {link.label}
             </a>
           ))}
-        </div>
+        </nav>
       )}
     </header>
   );

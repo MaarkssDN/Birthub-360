@@ -52,16 +52,15 @@ export function ChannelDonut({
         </div>
       </div>
       {sorted.length === 0 ? (
-        <p className="min-w-[220px] flex-1 text-xs text-ink-2">{emptyLabel}</p>
+        <p className="min-w-[min(220px,100%)] flex-1 text-xs text-ink-2">{emptyLabel}</p>
       ) : (
-        <div className="min-w-[220px] flex-1 space-y-2">
+        <ul className="min-w-[min(220px,100%)] flex-1 space-y-2">
           {sorted.map(([label, value]) => {
             const pct = Math.round((value / total) * 1000) / 10;
             return (
-              // biome-ignore lint/a11y/noStaticElementInteractions: onMouseEnter só toca um efeito sonoro decorativo (role=presentation); não há ação a expor ao teclado.
-              <div
+              // biome-ignore lint/a11y/noStaticElementInteractions: onMouseEnter só toca um efeito sonoro decorativo; não há ação a expor ao teclado.
+              <li
                 key={label}
-                role="presentation"
                 onMouseEnter={() => {
                   if (soundHover) SoundFX.play('hover');
                 }}
@@ -72,19 +71,22 @@ export function ChannelDonut({
                   className="h-2.5 w-2.5 rounded-full shadow-xs transition-transform duration-200 group-hover:scale-125"
                   style={{ background: colorMap[label] ?? 'var(--ink-2)' }}
                 />
-                <span className="truncate text-xs font-bold text-ink group-hover:text-brand transition-colors">
+                <span
+                  title={formatLabel(label)}
+                  className="min-w-0 truncate text-xs font-bold text-ink group-hover:text-brand transition-colors"
+                >
                   {formatLabel(label)}
                 </span>
                 <span className="text-right font-mono text-[11px] font-semibold tabular-nums text-ink-2 group-hover:text-ink">
                   {value}{' '}
                   <span className="text-[10px] text-brand font-bold bg-brand/10 px-1.5 py-0.5 rounded-full border border-brand/20 ml-1">
-                    {pct}%
+                    {pct.toLocaleString('pt-BR')}%
                   </span>
                 </span>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, ChevronRight, Sparkles, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { SellerScore } from '../../features/gamification/domain/Gamification.js';
 import { BADGE_DEFINITIONS } from '../../features/gamification/domain/Gamification.js';
 import { SoundFX } from '../../lib/soundEffects.js';
@@ -29,8 +29,10 @@ export function GamificationWidget({
   show3DCore = true,
   sellerScore = null,
 }: GamificationWidgetProps) {
+  const reduceMotion = Boolean(useReducedMotion());
   const [activeTab, setActiveTab] = useState<'missions' | 'achievements'>('missions');
   const [showPanel, setShowPanel] = useState(false);
+  const panelId = useId();
   const [soundActive, setSoundActive] = useState(() => SoundFX.isEnabled());
 
   // Sem perfil real de gamificação não há XP/nível/missões a exibir —
@@ -191,11 +193,11 @@ export function GamificationWidget({
             {soundActive ? (
               <Volume2 className="h-4 w-4" />
             ) : (
-              <VolumeX className="h-4 w-4 text-ink-2/60" />
+              <VolumeX className="h-4 w-4 text-ink-2/80" />
             )}
           </Button>
 
-          {/* Toggle de Missões e Conquistas */}
+          {/* Toggle de Missões e Conquistas — WCAG 2.5.3: nome acessível contém o rótulo visível no início. */}
           <Button
             type="button"
             variant={showPanel ? 'cosmic' : 'secondary'}
@@ -207,7 +209,8 @@ export function GamificationWidget({
             shine={showPanel}
             className="text-xs font-semibold"
             aria-expanded={showPanel}
-            aria-label="Abrir missões e conquistas"
+            aria-controls={panelId}
+            aria-label={showPanel ? 'Missões & Badges (fechar)' : 'Missões & Badges (abrir)'}
           >
             <Zap className="h-3.5 w-3.5 text-brand" />
             <span>Missões & Badges</span>
@@ -223,15 +226,23 @@ export function GamificationWidget({
 
       {/* Barra de Progresso com Glow Metálico */}
       <div className="relative z-10 mt-4">
-        <div className="relative h-2.5 w-full overflow-hidden rounded-full border border-line/80 bg-surface-2/80 p-0.5">
+        <div
+          role="progressbar"
+          aria-label={`Progresso para o nível ${currentLevel + 1}`}
+          aria-valuemin={0}
+          aria-valuemax={nextLevelXp}
+          aria-valuenow={Math.min(xp, nextLevelXp)}
+          aria-valuetext={`${xp.toLocaleString('pt-BR')} de ${nextLevelXp.toLocaleString('pt-BR')} XP (${progressPercent}%)`}
+          className="relative h-2.5 w-full overflow-hidden rounded-full border border-line/80 bg-surface-2/80 p-0.5"
+        >
           <motion.div
-            initial={{ width: 0 }}
+            initial={{ width: reduceMotion ? `${progressPercent}%` : 0 }}
             animate={{ width: `${progressPercent}%` }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reduceMotion ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}
             className="relative h-full rounded-full bg-gradient-to-r from-brand via-brand-2 to-white shadow-glow-brand-strong"
           >
             {/* Feixe de luz correndo sobre o progresso */}
-            <span className="absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.7),transparent)] animate-pulse" />
+            <span className="absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.7),transparent)] animate-pulse motion-reduce:animate-none" />
           </motion.div>
         </div>
       </div>
@@ -240,10 +251,13 @@ export function GamificationWidget({
       <AnimatePresence>
         {showPanel && (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
+            initial={{ opacity: 0, height: reduceMotion ? 'auto' : 0 }}
             animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            exit={{ opacity: 0, height: reduceMotion ? 'auto' : 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
+            id={panelId}
+            role="region"
+            aria-label="Missões e conquistas"
             className="relative z-10 mt-4 overflow-hidden border-t border-line/70 pt-4"
           >
             {/* Tabs de Seleção */}
@@ -256,7 +270,7 @@ export function GamificationWidget({
                     setActiveTab('missions');
                   }}
                   className={cn(
-                    'rounded-control px-3 py-1 text-xs font-bold transition-all',
+                    'min-h-6 rounded-control px-3 py-1 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
                     activeTab === 'missions'
                       ? 'bg-brand text-on-brand shadow-sm'
                       : 'text-ink-2 hover:bg-surface-interactive hover:text-ink',
@@ -271,7 +285,7 @@ export function GamificationWidget({
                     setActiveTab('achievements');
                   }}
                   className={cn(
-                    'rounded-control px-3 py-1 text-xs font-bold transition-all',
+                    'min-h-6 rounded-control px-3 py-1 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
                     activeTab === 'achievements'
                       ? 'bg-brand text-on-brand shadow-sm'
                       : 'text-ink-2 hover:bg-surface-interactive hover:text-ink',
@@ -309,10 +323,12 @@ export function GamificationWidget({
                       <span
                         className={cn(
                           'text-xs transition-colors',
-                          mission.done ? 'line-through text-ink-2/70 font-medium' : 'font-semibold',
+                          mission.done ? 'line-through text-ink-2 font-medium' : 'font-semibold',
                         )}
                       >
                         {mission.title}
+                        {/* concluída era só check+cor+line-through */}
+                        {mission.done && <span className="sr-only"> (concluída)</span>}
                       </span>
                     </span>
                   </div>

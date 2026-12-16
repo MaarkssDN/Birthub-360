@@ -1,5 +1,5 @@
-import { motion, AnimatePresence } from 'framer-motion';
-import { Database, Brain, Sparkles, CheckCircle2, Zap } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { Brain, CheckCircle2, Database, Sparkles, Zap } from 'lucide-react';
 
 export type AiReasoningStep = 'CONTEXT' | 'ANALYSIS' | 'RECOMMENDATION' | 'APPROVAL' | 'EXECUTION';
 
@@ -47,6 +47,7 @@ const STEPS = [
 ] as const;
 
 export function AiReasoningPipeline({ currentStep, details }: AiReasoningPipelineProps) {
+  const reduceMotion = Boolean(useReducedMotion());
   const currentIndex = STEPS.findIndex((s) => s.id === currentStep);
 
   return (
@@ -64,9 +65,9 @@ export function AiReasoningPipeline({ currentStep, details }: AiReasoningPipelin
                 <div className="absolute left-3 top-8 bottom-[-16px] w-[1px] bg-white/5">
                   {(isPast || isActive) && (
                     <motion.div
-                      initial={{ height: 0 }}
+                      initial={reduceMotion ? false : { height: 0 }}
                       animate={{ height: '100%' }}
-                      transition={{ duration: 0.5 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.5 }}
                       className={`w-full bg-gradient-to-b ${isPast ? step.color : 'from-brand to-transparent'}`}
                     />
                   )}
@@ -88,13 +89,14 @@ export function AiReasoningPipeline({ currentStep, details }: AiReasoningPipelin
                         ? 'rgba(255,255,255,0.05)'
                         : 'rgba(0,0,0,0)',
                   }}
-                  className={`w-6 h-6 rounded-full border flex items-center justify-center transition-colors duration-500`}
+                  transition={{ duration: reduceMotion ? 0 : undefined }}
+                  className={`w-6 h-6 rounded-full border flex items-center justify-center transition-colors duration-500 motion-reduce:transition-none`}
                 >
                   <Icon
                     className={`w-3 h-3 ${isActive ? step.color : isPast ? 'text-[#F8F9FF]/50' : 'text-[#F8F9FF]/20'}`}
                   />
                 </motion.div>
-                {isActive && (
+                {isActive && !reduceMotion && (
                   <motion.div
                     layoutId="active-glow"
                     className="absolute inset-0 rounded-full animate-ping opacity-20 bg-brand"
@@ -115,9 +117,10 @@ export function AiReasoningPipeline({ currentStep, details }: AiReasoningPipelin
                 <AnimatePresence mode="wait">
                   {isActive && details?.[step.id as AiReasoningStep] && (
                     <motion.div
-                      initial={{ opacity: 0, height: 0 }}
+                      initial={reduceMotion ? false : { opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
+                      exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
+                      transition={{ duration: reduceMotion ? 0 : undefined }}
                       className="mt-1 text-[12px] font-sans text-[#F8F9FF]/70 max-w-sm overflow-hidden"
                     >
                       {details[step.id as AiReasoningStep]}

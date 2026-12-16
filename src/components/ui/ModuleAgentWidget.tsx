@@ -1,13 +1,13 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertCircle, Bot, RotateCcw, Send, Sparkles, Square, X } from 'lucide-react';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import './ModuleAgentWidget.css';
+import { useAuth } from '../../contexts/AuthContext.js';
 import {
   CHARACTER_CATALOG,
-  getCharacterOrFallback,
   type CharacterDefinition,
+  getCharacterOrFallback,
 } from '../../features/characters/characterCatalog.js';
-import { useAuth } from '../../contexts/AuthContext.js';
 import type { SwarmEvent } from '../../features/intelligence/agents/supervisor.agent.js';
 import { hasRequiredRole, MESA_TRATAMENTO_ROLES } from '../../lib/auth/authorization.js';
 import { SoundFX } from '../../lib/soundEffects.js';
@@ -38,6 +38,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
   const reduceMotion = useReducedMotion();
   const [isHovered, setIsHovered] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const panelId = useId();
   const [pipelineStep, setPipelineStep] = useState<AiReasoningStep>('CONTEXT');
   const [inputText, setInputText] = useState('');
   const [lastPrompt, setLastPrompt] = useState<string | null>(null);
@@ -294,11 +295,12 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         onClick={handleInteract}
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.95 }}
+        whileHover={reduceMotion ? undefined : { scale: 1.02 }}
+        whileTap={reduceMotion ? undefined : { scale: 0.95 }}
         aria-expanded={isExpanded}
-        aria-label={`Abrir copiloto ${agent.name}`}
-        className="relative flex items-center bg-surface-elevated/95 backdrop-blur-xl border border-white/10 p-1.5 pr-4 rounded-full shadow-2xl overflow-hidden group cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand"
+        aria-controls={panelId}
+        aria-label={`Abrir copiloto ${agent.name} (online)`}
+        className="relative flex items-center bg-surface-elevated/95 backdrop-blur-xl border border-white/10 p-1.5 pr-4 rounded-full shadow-2xl overflow-hidden group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
       >
         <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/5 to-white/0 translate-x-[-100%] group-hover:animate-[shimmer_1.5s_infinite]" />
 
@@ -308,13 +310,17 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
         >
           <img
             src={agent.svg}
-            alt={agent.ariaLabel}
+            alt=""
+            aria-hidden="true"
             className="w-7 h-7 drop-shadow-md"
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).src = FALLBACK_CHARACTER_SVG;
             }}
           />
-          <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 rounded-full border border-surface shadow-[0_0_8px_rgba(34,197,94,0.6)]" />
+          <div
+            aria-hidden="true"
+            className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 rounded-full border border-surface shadow-[0_0_8px_rgba(34,197,94,0.6)]"
+          />
         </div>
 
         <div className="ml-3 flex flex-col items-start justify-center">
@@ -380,6 +386,9 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+            id={panelId}
+            role="region"
+            aria-label={`Painel do copiloto ${agent.name}`}
             className="w-[400px] max-w-[calc(100vw-2rem)] rounded-2xl border border-[#F8F9FF]/10 shadow-2xl overflow-hidden flex flex-col max-h-[580px]"
             style={{
               background: 'rgba(6,13,26,0.97)',
@@ -395,7 +404,8 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
                 >
                   <img
                     src={agent.svg}
-                    alt={agent.ariaLabel}
+                    alt=""
+                    aria-hidden="true"
                     className="w-7 h-7"
                     onError={(e) => {
                       (e.currentTarget as HTMLImageElement).src = FALLBACK_CHARACTER_SVG;
@@ -424,7 +434,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
                   setIsExpanded(false);
                 }}
                 aria-label="Fechar painel do copiloto"
-                className="p-1.5 rounded-md hover:bg-[#F8F9FF]/10 text-[#F8F9FF]/40 hover:text-[#F8F9FF] transition-colors focus:outline-none focus:ring-1 focus:ring-brand"
+                className="p-1.5 rounded-md hover:bg-[#F8F9FF]/10 text-[#F8F9FF]/40 hover:text-[#F8F9FF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -433,7 +443,10 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
             {/* Contexto & Pipeline */}
             <div className="px-5 py-4 border-b border-[#F8F9FF]/10 overflow-y-auto">
               <p className="text-[#F8F9FF]/70 text-xs mb-4 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                <span
+                  aria-hidden="true"
+                  className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"
+                />
                 {agent.contextMsg}
               </p>
 
@@ -458,7 +471,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
                       type="button"
                       onClick={() => handleSend(lastPrompt)}
                       aria-label="Tentar novamente"
-                      className="px-2 py-1 bg-red-900/60 hover:bg-red-800/80 text-red-200 rounded text-[11px] font-semibold flex items-center gap-1 transition-colors shrink-0"
+                      className="min-h-6 px-2 py-1 bg-red-900/60 hover:bg-red-800/80 text-red-200 rounded text-[11px] font-semibold flex items-center gap-1 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
                     >
                       <RotateCcw className="w-3 h-3" />
                       Tentar
@@ -487,6 +500,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
             <div className="p-4 bg-black/30">
               <div className="relative">
                 <textarea
+                  autoComplete="off"
                   value={inputText}
                   disabled={isStreaming}
                   onChange={(e) => setInputText(e.target.value)}
@@ -498,14 +512,14 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
                   }}
                   aria-label={`Mensagem ou instrução para o copiloto ${agent.name}`}
                   placeholder={`Pergunte ao ${agent.name} sobre este módulo...`}
-                  className="w-full bg-[#F8F9FF]/5 border border-[#F8F9FF]/10 rounded-xl px-4 py-3 pr-12 text-sm text-[#F8F9FF] placeholder-[#F8F9FF]/30 focus:outline-none focus:border-brand/50 focus:ring-1 focus:ring-brand/50 resize-none h-16 disabled:opacity-50"
+                  className="w-full bg-[#F8F9FF]/5 border border-[#F8F9FF]/10 rounded-xl px-4 py-3 pr-12 text-sm text-[#F8F9FF] placeholder-[#F8F9FF]/60 focus:border-brand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface resize-none h-16 disabled:opacity-50"
                 />
                 {isStreaming ? (
                   <button
                     type="button"
                     onClick={handleCancel}
                     aria-label="Cancelar comando do copiloto"
-                    className="absolute right-2 bottom-2 p-2 rounded-lg bg-red-600/80 text-white font-bold hover:bg-red-600 transition-colors focus:outline-none focus:ring-1 focus:ring-red-400"
+                    className="absolute right-2 bottom-2 p-2 rounded-lg bg-red-600/80 text-white font-bold hover:bg-red-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
                   >
                     <Square className="w-3.5 h-3.5 fill-current" />
                   </button>
@@ -515,7 +529,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
                     onClick={() => handleSend()}
                     disabled={!inputText.trim()}
                     aria-label="Enviar comando para o copiloto"
-                    className="absolute right-2 bottom-2 p-2 rounded-lg bg-brand text-midnight font-bold hover:bg-brand-hover disabled:opacity-40 disabled:hover:bg-brand transition-colors focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="absolute right-2 bottom-2 p-2 rounded-lg bg-brand text-midnight font-bold hover:bg-brand-hover disabled:opacity-40 disabled:hover:bg-brand transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
                   >
                     <Send className="w-3.5 h-3.5" />
                   </button>

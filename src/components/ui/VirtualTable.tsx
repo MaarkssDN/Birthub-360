@@ -46,6 +46,8 @@ interface VirtualTableProps<T> {
   loading?: boolean;
   skeletonRows?: number;
   className?: string;
+  /** Nome acessível da tabela (duas na mesma tela precisam de nomes distintos). */
+  ariaLabel?: string;
 }
 
 const DEFAULT_ROW_HEIGHT = 56;
@@ -62,6 +64,7 @@ export function VirtualTable<T>({
   loading = false,
   skeletonRows = DEFAULT_SKELETON_ROWS,
   className = '',
+  ariaLabel = 'Tabela de dados',
 }: VirtualTableProps<T>) {
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -87,116 +90,133 @@ export function VirtualTable<T>({
   }
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: tabela virtualizada com divs posicionadas
-    <div
-      className={`flex flex-col ${className}`}
-      style={{ height }}
-      role="table"
-      aria-label="Tabela de dados"
-      aria-rowcount={rowCount + 1}
-    >
-      {/* Cabeçalho fixo (não virtualizado) — cabeçalho não é navegável por teclado (esta tabela
+    <div className={`flex flex-col ${className}`} style={{ height }}>
+      {/* Status persistente (paridade DataTable/Pagination): região sempre
+          montada, anuncia "Carregando…" uma vez ao ligar o loading —
+          aria-busy sozinho não garante anúncio. */}
+      <p className="sr-only" role="status">
+        {loading ? 'Carregando…' : ''}
+      </p>
+      {/* biome-ignore lint/a11y/useSemanticElements: tabela virtualizada com divs posicionadas */}
+      <div
+        className="flex min-h-0 flex-1 flex-col"
+        role="table"
+        aria-label={ariaLabel}
+        aria-rowcount={rowCount + 1}
+        aria-colcount={columns.length}
+        aria-busy={loading || undefined}
+      >
+        {/* Cabeçalho fixo (não virtualizado) — cabeçalho não é navegável por teclado (esta tabela
           não implementa grid ARIA completa com roving tabindex) — débito rastreado, não
           corrigido aqui para não expandir o escopo desta correção de CI. Também não pode usar
           <table>/<thead>/<tr>/<th> reais — o layout depende de divs posicionadas livremente
           (linhas virtualizadas com position:absolute, ver Container scrollável abaixo). */}
-      {/* biome-ignore lint/a11y/useFocusableInteractive: ver comentário acima */}
-      {/* biome-ignore lint/a11y/useSemanticElements: ver comentário acima */}
-      <div
-        className="sticky top-0 z-10 flex shrink-0 border-b border-line bg-surface/90 backdrop-blur-sm table-sticky-header immobile-element"
-        role="row"
-        aria-rowindex={1}
-      >
-        {columns.map((col) => (
-          // Mesmo débito do cabeçalho acima (não focável por teclado e não pode usar <th> real).
-          // biome-ignore lint/a11y/useFocusableInteractive: ver comentário acima
-          // biome-ignore lint/a11y/useSemanticElements: ver comentário acima
-          <div
-            key={col.key}
-            role="columnheader"
-            className={`flex-shrink-0 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-ink-2
-              ${col.align === 'center' ? 'text-center' : col.align === 'right' ? 'text-right' : 'text-left'}`}
-            style={colWidth(col.width)}
-          >
-            {col.header}
-          </div>
-        ))}
-      </div>
-
-      {/* Container scrollável virtualizado — tabela virtualizada não pode usar <tbody> real,
-          mesmo débito documentado do cabeçalho acima. */}
-      {/* biome-ignore lint/a11y/useSemanticElements: tabela virtualizada, ver comentário acima */}
-      <div
-        ref={parentRef}
-        className="flex-1 overflow-y-auto"
-        role="rowgroup"
-        // Div não-interativa com scroll — tabIndex é intencional (torna a região focável/rolável
-        // via teclado), não um erro de a11y. Mesmo padrão de CrmBoard.tsx.
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: scroll vertical via teclado, ver comentário acima
-        tabIndex={0}
-        aria-label="Tabela de dados"
-      >
-        {/* Spacer total — mantém o scroll bar proporcional */}
+        {/* biome-ignore lint/a11y/useFocusableInteractive: ver comentário acima */}
+        {/* biome-ignore lint/a11y/useSemanticElements: ver comentário acima */}
         <div
-          role="presentation"
-          style={{ height: totalHeight, width: '100%', position: 'relative' }}
+          className="sticky top-0 z-10 flex shrink-0 border-b border-line bg-surface/90 backdrop-blur-sm table-sticky-header immobile-element"
+          role="row"
+          aria-rowindex={1}
         >
-          {items.map((virtualRow) => {
-            const isLoading = loading;
-            const row = isLoading ? null : data[virtualRow.index];
+          {columns.map((col) => (
+            // Mesmo débito do cabeçalho acima (não focável por teclado e não pode usar <th> real).
+            // biome-ignore lint/a11y/useFocusableInteractive: ver comentário acima
+            // biome-ignore lint/a11y/useSemanticElements: ver comentário acima
+            <div
+              key={col.key}
+              role="columnheader"
+              className={`flex-shrink-0 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-ink-2
+              ${col.align === 'center' ? 'text-center' : col.align === 'right' ? 'text-right' : 'text-left'}`}
+              style={colWidth(col.width)}
+            >
+              {col.header}
+            </div>
+          ))}
+        </div>
 
-            return (
-              // Linha virtualizada com position:absolute — não pode virar <tr> real, mesmo débito
-              // documentado do cabeçalho/rowgroup acima.
-              // biome-ignore lint/a11y/useSemanticElements: tabela virtualizada, ver comentário acima
-              <div
-                key={row !== null ? getRowKey(row, virtualRow.index) : virtualRow.key}
-                role="row"
-                aria-rowindex={virtualRow.index + 2}
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  width: '100%',
-                  transform: `translateY(${virtualRow.start}px)`,
-                  height: `${virtualRow.size}px`,
-                }}
-                className={`flex items-center border-b border-line transition-colors duration-150 motion-gpu
-                  ${onRowClick && row ? 'cursor-pointer hover:bg-surface-2' : ''}
+        {/* Container scrollável virtualizado — tabela virtualizada não pode usar <tbody> real,
+          mesmo débito documentado do cabeçalho acima. */}
+        {/* biome-ignore lint/a11y/useSemanticElements: tabela virtualizada, ver comentário acima */}
+        <div
+          ref={parentRef}
+          className="flex-1 overflow-y-auto"
+          role="rowgroup"
+          // Div não-interativa com scroll — tabIndex é intencional (torna a região focável/rolável
+          // via teclado), não um erro de a11y. Mesmo padrão de CrmBoard.tsx.
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: scroll vertical via teclado, ver comentário acima
+          tabIndex={0}
+          aria-label={`${ariaLabel} — área de rolagem`}
+        >
+          {/* Spacer total — mantém o scroll bar proporcional */}
+          <div
+            role="presentation"
+            style={{ height: totalHeight, width: '100%', position: 'relative' }}
+          >
+            {items.map((virtualRow) => {
+              const isLoading = loading;
+              const row = isLoading ? null : data[virtualRow.index];
+
+              return (
+                // Linha virtualizada com position:absolute — não pode virar <tr> real, mesmo débito
+                // documentado do cabeçalho/rowgroup acima.
+                // biome-ignore lint/a11y/useSemanticElements: tabela virtualizada, ver comentário acima
+                <div
+                  key={row !== null ? getRowKey(row, virtualRow.index) : virtualRow.key}
+                  role="row"
+                  aria-rowindex={virtualRow.index + 2}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${virtualRow.start}px)`,
+                    height: `${virtualRow.size}px`,
+                  }}
+                  className={`flex items-center border-b border-line transition-colors duration-150 motion-gpu
+                  ${onRowClick && row ? 'cursor-pointer hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring' : ''}
                   ${isLoading ? 'animate-pulse' : ''}
                 `}
-                onClick={onRowClick && row ? () => onRowClick(row, virtualRow.index) : undefined}
-                onKeyDown={
-                  onRowClick && row
-                    ? (e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onRowClick(row, virtualRow.index);
+                  onClick={onRowClick && row ? () => onRowClick(row, virtualRow.index) : undefined}
+                  onKeyDown={
+                    onRowClick && row
+                      ? (e) => {
+                          // Só a própria linha: Enter/Espaço num controle
+                          // interno (botão/link) não pode disparar a linha.
+                          if (
+                            e.target === e.currentTarget &&
+                            (e.key === 'Enter' || e.key === ' ')
+                          ) {
+                            e.preventDefault();
+                            onRowClick(row, virtualRow.index);
+                          }
                         }
-                      }
-                    : undefined
-                }
-                tabIndex={onRowClick && row ? 0 : -1}
-              >
-                {columns.map((col) => (
-                  // biome-ignore lint/a11y/useSemanticElements: tabela virtualizada, ver comentário do cabeçalho acima
-                  <div
-                    key={col.key}
-                    role="cell"
-                    className={`flex-shrink-0 px-4 text-sm text-ink
+                      : undefined
+                  }
+                  tabIndex={onRowClick && row ? 0 : -1}
+                  aria-hidden={isLoading || undefined}
+                >
+                  {columns.map((col) => (
+                    // biome-ignore lint/a11y/useSemanticElements: tabela virtualizada, ver comentário do cabeçalho acima
+                    <div
+                      key={col.key}
+                      role="cell"
+                      className={`flex-shrink-0 px-4 text-sm text-ink
                       ${col.align === 'center' ? 'text-center' : col.align === 'right' ? 'text-right' : 'text-left'}`}
-                    style={colWidth(col.width)}
-                  >
-                    {isLoading
-                      ? (col.skeleton?.() ?? <div className="h-4 w-3/4 rounded-lg bg-surface-2" />)
-                      : row !== null
-                        ? col.render(row, virtualRow.index)
-                        : null}
-                  </div>
-                ))}
-              </div>
-            );
-          })}
+                      style={colWidth(col.width)}
+                    >
+                      {isLoading
+                        ? (col.skeleton?.() ?? (
+                            <div className="h-4 w-3/4 rounded-lg bg-surface-2" />
+                          ))
+                        : row !== null
+                          ? col.render(row, virtualRow.index)
+                          : null}
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>

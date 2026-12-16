@@ -4,7 +4,7 @@
  * Shown on the home screen between the Clock and the 2 main cards.
  */
 
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Activity,
   AlertTriangle,
@@ -16,7 +16,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { analyticsDB } from '../../lib/db.js';
 
 import { Badge } from './Badge.js';
@@ -37,10 +37,14 @@ interface Stats {
 }
 
 export function LiveStatsWidget() {
+  const reduceMotion = Boolean(useReducedMotion());
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [connected, setConnected] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Só a primeira carga é anunciada: o refresh de 60s não pode repetir
+  // "Conectando…" no leitor de tela a cada minuto.
+  const firstLoadDone = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,13 +60,19 @@ export function LiveStatsWidget() {
         error instanceof Error ? error.message : 'Falha ao carregar dados executivos.',
       );
     } finally {
+      firstLoadDone.current = true;
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     load();
-    const interval = setInterval(load, 60_000); // refresh every 60s
+    // WCAG 2.2.2: atualização automática não roda com a aba oculta
+    // (conteúdo não muda sob quem volta) nem repete anúncio (status só
+    // na primeira carga, acima).
+    const interval = setInterval(() => {
+      if (!document.hidden) load();
+    }, 60_000); // refresh every 60s
     return () => clearInterval(interval);
   }, [load]);
 
@@ -95,12 +105,19 @@ export function LiveStatsWidget() {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 15 }}
+      initial={{ opacity: 0, y: reduceMotion ? 0 : 15 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.2 }}
+      transition={{ delay: reduceMotion ? 0 : 0.2, duration: reduceMotion ? 0 : 0.3 }}
       className="w-full"
     >
-      <div className="p-6 rounded-card-lg border border-line/80 bg-surface-elevated/85 backdrop-blur-2xl shadow-card relative overflow-hidden text-ink font-sans">
+      <div
+        className="p-6 rounded-card-lg border border-line/80 bg-surface-elevated/85 backdrop-blur-2xl shadow-card relative overflow-hidden text-ink font-sans"
+        aria-busy={loading || undefined}
+      >
+        {/* Status persistente da primeira carga (spinner é decorativo). */}
+        <p className="sr-only" role="status">
+          {loading && !firstLoadDone.current ? 'Conectando…' : ''}
+        </p>
         <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-brand to-transparent" />
         <div className="pointer-events-none absolute -right-16 -top-16 h-36 w-36 rounded-full bg-brand/10 blur-2xl" />
 
@@ -128,11 +145,11 @@ export function LiveStatsWidget() {
               className="flex items-center gap-2 px-3.5 py-1.5 font-bold"
             >
               {loading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
               ) : connected ? (
-                <Wifi className="w-3.5 h-3.5" />
+                <Wifi className="w-3.5 h-3.5" aria-hidden="true" />
               ) : (
-                <WifiOff className="w-3.5 h-3.5" />
+                <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
               )}
               <span>
                 {loading ? 'Conectando...' : connected ? 'PostgreSQL Conectado' : 'Modo Offline'}
@@ -176,9 +193,12 @@ export function LiveStatsWidget() {
           {statCards.map((s, idx) => (
             <motion.div
               key={idx}
-              initial={{ opacity: 0, scale: 0.92 }}
+              initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.92 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.08 * idx }}
+              transition={{
+                delay: reduceMotion ? 0 : 0.08 * idx,
+                duration: reduceMotion ? 0 : 0.3,
+              }}
               className="group p-4 rounded-xl border border-line/80 bg-surface/75 backdrop-blur-xl flex items-center gap-3.5 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-card-hover"
             >
               <div className="p-2.5 rounded-xl bg-brand/10 border border-brand/20 shadow-[0_0_12px_rgba(212,175,55,0.15)] shrink-0 transition-transform duration-200 group-hover:scale-110 group-hover:rotate-3">
@@ -188,7 +208,10 @@ export function LiveStatsWidget() {
                 <p className={`text-xl font-mono font-black tabular-nums ${s.color}`}>
                   {loading || s.value == null ? '—' : s.value.toLocaleString('pt-BR')}
                 </p>
-                <p className="text-[11px] text-ink-2 font-semibold uppercase tracking-wider truncate">
+                <p
+                  title={s.label}
+                  className="text-[11px] text-ink-2 font-semibold uppercase tracking-wider truncate"
+                >
                   {s.label}
                 </p>
               </div>
@@ -212,15 +235,30 @@ export function LiveStatsWidget() {
                   estática de marca, proibida fora de tela pré-seleção — CLAUDE.md regra visual
                   3). Achado e corrigido no Piloto 007, ver .claude/PILOTS.md. */}
               <p className="text-lg font-black text-brand-2">
-                {stats.pipelineValue != null && stats.pipelineValue > 0
-                  ? `R$ ${(stats.pipelineValue / 1000).toFixed(0)}k`
-                  : 'R$ —'}
+                {stats.pipelineValue != null && stats.pipelineValue > 0 ? (
+                  <>
+                    <span aria-hidden="true">
+                      {`R$ ${(stats.pipelineValue / 1000).toFixed(0)}k`}
+                    </span>
+                    <span className="sr-only">
+                      {stats.pipelineValue.toLocaleString('pt-BR', {
+                        style: 'currency',
+                        currency: 'BRL',
+                        maximumFractionDigits: 0,
+                      })}
+                    </span>
+                  </>
+                ) : (
+                  'R$ —'
+                )}
               </p>
             </div>
             <div className="text-center">
               <p className="text-xs text-ink-2 font-medium">Taxa de Conversão</p>
               <p className="text-lg font-black text-brand">
-                {stats.conversionRate > 0 ? `${stats.conversionRate.toFixed(1)}%` : '—'}
+                {stats.conversionRate > 0
+                  ? `${stats.conversionRate.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
+                  : '—'}
               </p>
             </div>
           </div>

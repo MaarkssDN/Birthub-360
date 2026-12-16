@@ -4,6 +4,7 @@ import {
   flip,
   offset,
   type Placement,
+  safePolygon,
   shift,
   useDismiss,
   useFloating,
@@ -12,7 +13,7 @@ import {
   useInteractions,
   useRole,
 } from '@floating-ui/react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   cloneElement,
   isValidElement,
@@ -44,6 +45,7 @@ export function Tooltip({
   className,
   disabled = false,
 }: TooltipProps) {
+  const reduceMotion = Boolean(useReducedMotion());
   const [isOpen, setIsOpen] = useState(false);
   const tooltipId = useId();
 
@@ -58,6 +60,9 @@ export function Tooltip({
   const hover = useHover(context, {
     delay: { open: delay, close: 50 },
     enabled: !disabled,
+    // WCAG 1.4.13 (conteúdo em hover/foco): o ponteiro pode sair do
+    // gatilho e pousar sobre a dica sem ela sumir no caminho.
+    handleClose: safePolygon(),
   });
   const focus = useFocus(context, {
     enabled: !disabled,
@@ -71,10 +76,20 @@ export function Tooltip({
     return <>{children}</>;
   }
 
+  // Preserva um aria-describedby próprio do filho e soma o id da dica
+  // quando aberta — antes o spread de getReferenceProps vinha depois e
+  // o describedby do filho apagava a ligação com a dica.
+  const childProps = (children as ReactElement<{ [key: string]: unknown }>).props;
+  const describedBy = [
+    typeof childProps['aria-describedby'] === 'string' ? childProps['aria-describedby'] : undefined,
+    isOpen && !disabled && content ? tooltipId : undefined,
+  ]
+    .filter(Boolean)
+    .join(' ');
   const child = cloneElement(children as ReactElement<any>, {
+    ...getReferenceProps(childProps),
     ref: refs.setReference,
-    'aria-describedby': isOpen && content ? tooltipId : undefined,
-    ...getReferenceProps((children as ReactElement<{ [key: string]: unknown }>).props),
+    'aria-describedby': describedBy || undefined,
   });
 
   return (
@@ -84,22 +99,30 @@ export function Tooltip({
         <AnimatePresence>
           {isOpen && !disabled && content && (
             <motion.div
+              {...getFloatingProps()}
+              // id depois do spread: getFloatingProps traz um id próprio
+              // que sobrescrevia tooltipId e quebrava o aria-describedby.
               id={tooltipId}
               ref={refs.setFloating}
               style={floatingStyles}
               initial={{
                 opacity: 0,
-                scale: 0.95,
-                y: placement.startsWith('top') ? 4 : placement.startsWith('bottom') ? -4 : 0,
+                scale: reduceMotion ? 1 : 0.95,
+                y: reduceMotion
+                  ? 0
+                  : placement.startsWith('top')
+                    ? 4
+                    : placement.startsWith('bottom')
+                      ? -4
+                      : 0,
               }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.15, ease: 'easeOut' }}
+              exit={{ opacity: 0, scale: reduceMotion ? 1 : 0.95 }}
+              transition={{ duration: reduceMotion ? 0 : 0.15, ease: 'easeOut' }}
               className={cn(
-                'z-[9999] max-w-xs rounded-card border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink shadow-card pointer-events-none select-none',
+                'z-[9999] max-w-xs rounded-card border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink shadow-card select-none',
                 className,
               )}
-              {...getFloatingProps()}
             >
               {content}
             </motion.div>

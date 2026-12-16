@@ -19,6 +19,7 @@ import { api } from '../../lib/api.js';
 import { SoundFX } from '../../lib/soundEffects.js';
 import { WhatsAppIcon } from '../brand/CompanyBrandIcon.js';
 import { Button } from './Button.js';
+import { useConfirmDialog } from './ConfirmDialog.js';
 
 type Channel = 'email' | 'call' | 'message';
 type Tone = 'consultative' | 'direct' | 'roi_focused' | 'hyper_personalized';
@@ -102,7 +103,12 @@ export function AIEmailGenerator({
   const [messageResult, setMessageResult] = useState<MessageResult | null>(null);
 
   const [generating, setGenerating] = useState(false);
+  // WCAG 3.3.6 (prevenção de erro): regerar sobrescreve o resultado; se a
+  // pessoa editou o texto gerado, confirmar antes de descartar as edições.
+  const [edited, setEdited] = useState(false);
+  const { confirm, dialog } = useConfirmDialog();
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
   const [error, setError] = useState('');
 
   const meta = CHANNEL_META[channel];
@@ -125,6 +131,7 @@ export function AIEmailGenerator({
           { timeoutMs: 90_000 },
         );
         setEmailResult(response.result);
+        setEdited(false);
       } else if (channel === 'call') {
         const response = await api.post<{ result: CallScriptResult }>(
           '/api/intelligence/studio',
@@ -132,6 +139,7 @@ export function AIEmailGenerator({
           { timeoutMs: 90_000 },
         );
         setCallResult(response.result);
+        setEdited(false);
       } else {
         const response = await api.post<{ result: MessageResult }>(
           '/api/intelligence/studio',
@@ -139,9 +147,12 @@ export function AIEmailGenerator({
           { timeoutMs: 90_000 },
         );
         setMessageResult(response.result);
+        setEdited(false);
       }
       SoundFX.play('success');
       confetti({
+        // canvas-confetti lê a media query e não dispara p/ quem pede menos movimento.
+        disableForReducedMotion: true,
         particleCount: 50,
         spread: 60,
         origin: { y: 0.65 },
@@ -164,6 +175,20 @@ export function AIEmailGenerator({
     }
   };
 
+  const regenerate = async () => {
+    if (edited) {
+      const ok = await confirm({
+        title: 'Descartar suas edições?',
+        description:
+          'Você editou o texto gerado. Regerar substitui o conteúdo atual e as edições serão perdidas.',
+        confirmLabel: 'Regerar e descartar',
+        variant: 'danger',
+      });
+      if (!ok) return;
+    }
+    void generate();
+  };
+
   const copyToClipboard = () => {
     let text = '';
     if (channel === 'email' && emailResult) {
@@ -179,14 +204,31 @@ export function AIEmailGenerator({
       text = messageResult.body;
     }
     if (!text) return;
-    navigator.clipboard.writeText(text);
-    SoundFX.play('confirm');
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    // Mesmo padrão do CopyButton: rótulo "Copiar texto"/"Copiado!", sucesso
+    // anunciado em live region persistente e falha com role=alert (antes a
+    // promessa rejeitada era silenciosa e só o texto do botão mudava).
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        SoundFX.play('confirm');
+        setCopyError(false);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => {
+        SoundFX.play('error');
+        setCopied(false);
+        setCopyError(true);
+        setTimeout(() => setCopyError(false), 2000);
+      });
   };
 
   return (
-    <div className="relative overflow-hidden p-5 rounded-2xl border border-line/80 bg-surface/90 backdrop-blur-xl space-y-4 shadow-xl">
+    <div
+      className="relative overflow-hidden p-5 rounded-2xl border border-line/80 bg-surface/90 backdrop-blur-xl space-y-4 shadow-xl"
+      aria-busy={generating || undefined}
+    >
+      {dialog}
       {/* 2026 Top Specular Highlight */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-brand to-transparent opacity-80" />
 
@@ -227,7 +269,7 @@ export function AIEmailGenerator({
                 SoundFX.play('click');
                 setTone(value);
               }}
-              className={`px-2.5 py-1 rounded-lg transition-all active:scale-95 cursor-pointer ${
+              className={`min-h-6 px-2.5 py-1 rounded-lg transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
                 tone === value
                   ? 'bg-brand-active text-on-brand font-bold shadow-sm ring-1 ring-brand/30'
                   : 'text-ink-2 hover:text-ink'
@@ -254,7 +296,7 @@ export function AIEmailGenerator({
                 setError('');
                 setCopied(false);
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
                 channel === c
                   ? 'bg-brand-active text-on-brand shadow-sm ring-1 ring-brand/30'
                   : 'text-ink-2 hover:text-ink'
@@ -275,6 +317,12 @@ export function AIEmailGenerator({
           <span>{error}</span>
         </div>
       )}
+
+      {/* Status persistente: botão desabilitado trocando de texto não é
+          anunciado; a região sempre montada anuncia a geração uma vez. */}
+      <p className="sr-only" role="status">
+        {generating ? meta.ctaLoading : ''}
+      </p>
 
       {!hasResult ? (
         <div className="text-center p-6 border border-dashed border-line rounded-xl bg-surface-2 space-y-3">
@@ -312,7 +360,7 @@ export function AIEmailGenerator({
             className="w-full sm:w-auto shadow-lg shadow-brand/20 cursor-pointer"
           >
             {generating ? (
-              <RefreshCw className="w-4 h-4 animate-spin mr-2" />
+              <RefreshCw className="w-4 h-4 animate-spin mr-2" aria-hidden="true" />
             ) : (
               <Zap className="w-4 h-4 mr-2 text-amber-400" />
             )}
@@ -322,11 +370,23 @@ export function AIEmailGenerator({
       ) : (
         <div className="space-y-3">
           {channel === 'email' && emailResult && (
-            <EmailPanel result={emailResult} onChange={setEmailResult} />
+            <EmailPanel
+              result={emailResult}
+              onChange={(r) => {
+                setEmailResult(r);
+                setEdited(true);
+              }}
+            />
           )}
           {channel === 'call' && callResult && <CallScriptPanel result={callResult} />}
           {channel === 'message' && messageResult && (
-            <MessagePanel result={messageResult} onChange={setMessageResult} />
+            <MessagePanel
+              result={messageResult}
+              onChange={(r) => {
+                setMessageResult(r);
+                setEdited(true);
+              }}
+            />
           )}
 
           <div className="flex items-center justify-between pt-1 flex-wrap gap-2">
@@ -334,15 +394,26 @@ export function AIEmailGenerator({
               variant="ghost"
               size="sm"
               soundClick
-              onClick={generate}
+              onClick={() => void regenerate()}
               disabled={generating}
               className="text-xs text-indigo-400 active:scale-95"
             >
-              <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${generating ? 'animate-spin' : ''}`} />
+              <RefreshCw
+                className={`w-3.5 h-3.5 mr-1.5 ${generating ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
               Regerar com Novo Tom
             </Button>
 
             <div className="flex items-center gap-2">
+              <span role="status" className="sr-only">
+                {copied ? 'Copiado!' : ''}
+              </span>
+              {copyError && (
+                <span role="alert" className="sr-only">
+                  Não foi possível copiar
+                </span>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -350,28 +421,29 @@ export function AIEmailGenerator({
                 className="text-xs active:scale-95"
               >
                 {copied ? (
-                  <Check className="w-3.5 h-3.5 text-green-400 mr-1.5" />
+                  <Check className="w-3.5 h-3.5 text-green-400 mr-1.5" aria-hidden="true" />
                 ) : (
-                  <Copy className="w-3.5 h-3.5 mr-1.5" />
+                  <Copy className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
                 )}
-                {copied ? 'Copiado!' : 'Copiar Texto'}
+                {copied ? 'Copiado!' : 'Copiar texto'}
               </Button>
               {channel === 'email' && emailResult && (
                 <a
                   href={`mailto:?subject=${encodeURIComponent(emailResult.subject)}&body=${encodeURIComponent(emailResult.body)}`}
                   onClick={() => SoundFX.play('click')}
-                  className="inline-flex items-center justify-center text-xs font-bold px-3.5 py-1.5 rounded-md bg-brand-active text-on-brand hover:brightness-95 transition-all active:scale-95 shadow-md shadow-brand/20"
+                  aria-label="Enviar e-mail (abre seu cliente de e-mail)"
+                  className="inline-flex items-center justify-center text-xs font-bold px-3.5 py-1.5 rounded-md bg-brand-active text-on-brand hover:brightness-95 transition-all active:scale-95 shadow-md shadow-brand/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 >
-                  <Send className="w-3.5 h-3.5 mr-1.5" /> Enviar
+                  <Send className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" /> Enviar
                 </a>
               )}
               {channel === 'call' && phone && (
                 <a
                   href={`tel:${phone}`}
                   onClick={() => SoundFX.play('click')}
-                  className="inline-flex items-center justify-center text-xs font-bold px-3.5 py-1.5 rounded-md bg-brand-active text-on-brand hover:brightness-95 transition-all active:scale-95 shadow-md shadow-brand/20"
+                  className="inline-flex items-center justify-center text-xs font-bold px-3.5 py-1.5 rounded-md bg-brand-active text-on-brand hover:brightness-95 transition-all active:scale-95 shadow-md shadow-brand/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 >
-                  <Phone className="w-3.5 h-3.5 mr-1.5" /> Ligar para {phone}
+                  <Phone className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" /> Ligar para {phone}
                 </a>
               )}
               {channel === 'message' && messageResult && phone && (
@@ -379,8 +451,9 @@ export function AIEmailGenerator({
                   href={`https://wa.me/${toWhatsAppDigits(phone)}?text=${encodeURIComponent(messageResult.body)}`}
                   onClick={() => SoundFX.play('click')}
                   target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center text-xs font-bold px-3.5 py-1.5 rounded-md bg-brand-active text-on-brand hover:brightness-95 transition-all active:scale-95 shadow-md shadow-brand/20"
+                  rel="noopener noreferrer"
+                  aria-label={`Enviar WhatsApp para ${phone} (abre em nova guia)`}
+                  className="inline-flex items-center justify-center text-xs font-bold px-3.5 py-1.5 rounded-md bg-brand-active text-on-brand hover:brightness-95 transition-all active:scale-95 shadow-md shadow-brand/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 >
                   <WhatsAppIcon className="w-3.5 h-3.5 mr-1.5" /> Enviar WhatsApp
                 </a>
@@ -424,9 +497,10 @@ function EmailPanel({
         <input
           id="email-subject"
           type="text"
+          autoComplete="off"
           value={result.subject}
           onChange={(e) => onChange({ ...result, subject: e.target.value })}
-          className="w-full text-xs font-bold px-3 py-2 rounded-lg bg-surface-2 text-ink border border-line focus:outline-none focus:ring-1 focus:ring-brand"
+          className="w-full text-xs font-bold px-3 py-2 rounded-lg bg-surface-2 text-ink border border-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         />
       </div>
       <div>
@@ -439,9 +513,10 @@ function EmailPanel({
         <textarea
           id="email-body"
           rows={7}
+          autoComplete="off"
           value={result.body}
           onChange={(e) => onChange({ ...result, body: e.target.value })}
-          className="w-full text-xs px-3 py-2.5 rounded-lg bg-surface-2 text-ink border border-line focus:outline-none focus:ring-1 focus:ring-brand leading-relaxed font-sans"
+          className="w-full text-xs px-3 py-2.5 rounded-lg bg-surface-2 text-ink border border-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface leading-relaxed font-sans"
         />
       </div>
     </>
@@ -527,9 +602,10 @@ function MessagePanel({
         <textarea
           id="msg-body"
           rows={4}
+          autoComplete="off"
           value={result.body}
           onChange={(e) => onChange({ ...result, body: e.target.value })}
-          className="w-full text-xs px-3 py-2.5 rounded-lg bg-surface-2 text-ink border border-line focus:outline-none focus:ring-1 focus:ring-brand leading-relaxed font-sans"
+          className="w-full text-xs px-3 py-2.5 rounded-lg bg-surface-2 text-ink border border-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface leading-relaxed font-sans"
         />
       </div>
       <div>

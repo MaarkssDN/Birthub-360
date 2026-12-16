@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import * as React from 'react';
 
 import { cn } from '../../lib/utils.js';
+import { usePointerCancelOutside } from './pointerCancelOutside.js';
 
 const DrawerTrigger = DialogPrimitive.Trigger;
 const DrawerPortal = DialogPrimitive.Portal;
@@ -74,10 +75,7 @@ const DrawerHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 DrawerHeader.displayName = 'DrawerHeader';
 
 const DrawerFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn('flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2', className)}
-    {...props}
-  />
+  <div className={cn('flex flex-col gap-2 sm:flex-row sm:justify-end', className)} {...props} />
 );
 DrawerFooter.displayName = 'DrawerFooter';
 
@@ -127,6 +125,15 @@ function Drawer({
 }: DrawerProps) {
   const isConvenienceMode =
     isOpen !== undefined || onClose !== undefined || title !== undefined || subtitle !== undefined;
+  const effectiveOpen = open ?? isOpen ?? false;
+  const handleOpenChange = (newOpen: boolean) => {
+    if (onOpenChange) onOpenChange(newOpen);
+    if (!newOpen && onClose) onClose();
+  };
+  // WCAG 2.5.2: fechar fora só no pointerup (cancelável arrastando p/ dentro).
+  const { contentRef, onPointerDownOutside } = usePointerCancelOutside(
+    isConvenienceMode && effectiveOpen,
+  );
   if (!isConvenienceMode) {
     return (
       <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props}>
@@ -135,15 +142,11 @@ function Drawer({
     );
   }
 
-  const effectiveOpen = open ?? isOpen ?? false;
-  const handleOpenChange = (newOpen: boolean) => {
-    if (onOpenChange) onOpenChange(newOpen);
-    if (!newOpen && onClose) onClose();
-  };
-
   return (
     <DialogPrimitive.Root open={effectiveOpen} onOpenChange={handleOpenChange} {...props}>
       <DrawerContent
+        ref={contentRef}
+        onPointerDownOutside={onPointerDownOutside}
         side={side}
         // Sem subtitle, desliga o aria-describedby automático do Radix (evita referência vazia).
         {...(subtitle ? {} : { 'aria-describedby': undefined })}

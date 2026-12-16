@@ -170,9 +170,11 @@ export function KpiCard({
         </div>
 
         <div>
-          <h3 className="mb-1.5 font-mono text-[26px] font-bold leading-none tracking-tight text-ink">
+          {/* Valor não é título de seção (número solto no sumário) e,
+              com onSelect, heading dentro de <button> é HTML inválido. */}
+          <p className="mb-1.5 font-mono text-[26px] font-bold leading-none tracking-tight text-ink">
             {value}
-          </h3>
+          </p>
           <p className="text-[13px] font-medium text-ink-2">{displayLabel}</p>
         </div>
 
@@ -180,6 +182,11 @@ export function KpiCard({
           <div className="mt-2 flex items-center gap-1.5">
             {trend && (
               <span className={cn('text-xs leading-relaxed font-semibold', t.trend)}>
+                {/* Direção era só sinal + cor (WCAG 1.3.3): leitor de tela
+                    recebe "alta de"/"baixa de", visual idêntico. */}
+                <span className="sr-only">
+                  {trend.isPositive !== false ? 'alta de ' : 'baixa de '}
+                </span>
                 {trend.isPositive !== false ? '+' : '-'}
                 {trend.value}
                 {trend.text ? ` ${trend.text}` : ''}

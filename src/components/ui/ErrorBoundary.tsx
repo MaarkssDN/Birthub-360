@@ -39,6 +39,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, State> {
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
             {this.state.error?.message || 'Por favor recarregue a página ou contate o suporte.'}
           </p>
+          {/* WCAG 3.2.6 (ajuda consistente): o texto mandava recarregar/contatar
+              o suporte, mas não oferecia nenhuma ação — beco sem saída. A ajuda
+              oferecida precisa ser acionável no mesmo lugar. */}
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-4 inline-flex min-h-10 items-center justify-center rounded-md border border-input px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+          >
+            Recarregar a página
+          </button>
         </div>
       );
     }

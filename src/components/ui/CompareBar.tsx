@@ -27,6 +27,7 @@ const LABEL_OUTSIDE_THRESHOLD = 18;
 function CompareBarRow({
   seriesLabel,
   value,
+  max,
   widthPct,
   format,
   fillClassName,
@@ -34,6 +35,7 @@ function CompareBarRow({
 }: {
   seriesLabel: string;
   value: number;
+  max: number;
   widthPct: number;
   format: (value: number) => string;
   fillClassName: string;
@@ -44,8 +46,12 @@ function CompareBarRow({
   return (
     <div className="flex items-center gap-2">
       <div
-        role="img"
-        aria-label={`${seriesLabel}: ${formatted}`}
+        role="meter"
+        aria-label={seriesLabel}
+        aria-valuemin={0}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        aria-valuetext={formatted}
         className="h-5 flex-1 overflow-hidden rounded-full bg-surface-2"
       >
         <div
@@ -80,16 +86,18 @@ export function CompareBar({ label, seriesA, seriesB, format = defaultFormat }: 
       <span className="text-xs font-semibold text-ink">{label}</span>
       <div className="space-y-1">
         <CompareBarRow
-          seriesLabel={seriesA.label}
+          seriesLabel={`${label}: ${seriesA.label}`}
           value={seriesA.value}
+          max={max}
           widthPct={widthA}
           format={format}
           fillClassName="bg-brand/30"
           labelClassName="text-ink"
         />
         <CompareBarRow
-          seriesLabel={seriesB.label}
+          seriesLabel={`${label}: ${seriesB.label}`}
           value={seriesB.value}
+          max={max}
           widthPct={widthB}
           format={format}
           fillClassName="bg-brand"
@@ -126,8 +134,11 @@ export function DeltaPill({ value, suffix = '%', note }: DeltaPillProps) {
             : 'bg-surface-2 text-ink-2',
       )}
     >
+      <span className="sr-only">
+        {positive ? 'alta de ' : negative ? 'baixa de ' : 'sem variação: '}
+      </span>
       {positive ? '+' : ''}
-      {value}
+      {value.toLocaleString('pt-BR')}
       {suffix}
       {note ? ` (${note})` : ''}
     </span>

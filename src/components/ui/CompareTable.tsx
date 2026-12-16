@@ -66,16 +66,19 @@ export function CompareTable({
               <Fragment key={row.id}>
                 {showGroup && (
                   <tr key={`${row.id}-group`}>
-                    <td
+                    <th
+                      scope="rowgroup"
                       colSpan={columns.length + 1}
                       className="rounded-[6px] bg-brand/[0.08] px-2 pb-1.5 pt-2.5 text-[10px] font-black uppercase tracking-wide text-brand"
                     >
                       {row.group}
-                    </td>
+                    </th>
                   </tr>
                 )}
                 <tr className="border-b border-line last:border-b-0">
-                  <td className="px-2 py-2 align-top font-semibold text-ink">{row.label}</td>
+                  <th scope="row" className="px-2 py-2 text-left align-top font-semibold text-ink">
+                    {row.label}
+                  </th>
                   {row.cells.map((cell, i) => (
                     <td
                       key={columns[i]?.key ?? i}
@@ -86,6 +89,9 @@ export function CompareTable({
                       )}
                     >
                       {cell.value}
+                      {/* melhor/pior era só cor+negrito */}
+                      {cell.tone === 'melhor' && <span className="sr-only"> (melhor)</span>}
+                      {cell.tone === 'pior' && <span className="sr-only"> (pior)</span>}
                     </td>
                   ))}
                 </tr>

@@ -1,8 +1,13 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import { modalBackdropMotion, modalDialogMotion } from '../../lib/motion.js';
 
+/** @deprecated Sem consumidor real (só testes) e fora do barrel ui/index.ts.
+ * Use `Dialog` (ui/Dialog.tsx) — mesma API isOpen/onClose/title, com
+ * alertdialog, foco inicial configurável e cancelamento de ponteiro.
+ * Migração: docs/design-system/dedup-modal-bottomsheet.md. Remoção só
+ * após confirmar zero imports fora de testes (lote próprio). */
 export interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -10,6 +15,7 @@ export interface ModalProps {
   children: React.ReactNode;
 }
 
+/** @deprecated Use `Dialog`. Ver docs/design-system/dedup-modal-bottomsheet.md. */
 export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);

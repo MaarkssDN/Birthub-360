@@ -37,9 +37,14 @@ export function Checklist({
                 : 'border-brand/25 bg-brand/10 text-brand shadow-xs',
             )}
           >
-            <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+            {/* Check só no concluído: antes os dois estados tinham o mesmo
+                ícone e só a cor distinguia (WCAG 1.3.3/1.4.1). */}
+            {item.checked && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
           </span>
-          <span className="text-[13px] leading-relaxed text-ink font-medium">{item.text}</span>
+          <span className="text-[13px] leading-relaxed text-ink font-medium">
+            {item.text}
+            <span className="sr-only">{item.checked ? ' (concluído)' : ' (pendente)'}</span>
+          </span>
         </li>
       ))}
     </ul>

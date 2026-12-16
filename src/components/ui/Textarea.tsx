@@ -10,11 +10,11 @@ const textareaVariants = cva(
     variants: {
       variant: {
         default:
-          'border-line bg-surface px-4 py-3 hover:border-line-strong focus-visible:border-line-strong',
+          'border-input bg-surface px-4 py-3 hover:border-line-strong focus-visible:border-line-strong',
         filled:
           'border-transparent bg-surface-2 px-4 py-3 hover:bg-surface-subtle focus-visible:bg-surface',
         ghost: 'border-transparent bg-transparent px-4 py-3 hover:bg-surface-interactive',
-        holographic: 'border-line bg-surface px-4 py-3',
+        holographic: 'border-input bg-surface px-4 py-3',
       },
     },
     defaultVariants: {
@@ -25,12 +25,49 @@ const textareaVariants = cva(
 
 export interface TextareaProps
   extends React.TextareaHTMLAttributes<HTMLTextAreaElement>,
-    VariantProps<typeof textareaVariants> {}
+    VariantProps<typeof textareaVariants> {
+  /** Marca inválido (aria-invalid); associe a mensagem com aria-describedby e o nome com label/aria-label. */
+  error?: boolean;
+  /** Mensagem de erro renderizada e ligada ao campo via aria-describedby (implica aria-invalid). */
+  errorMessage?: string;
+  /** Dica renderizada abaixo do campo e ligada via aria-describedby (somada a describedby/erro). */
+  hint?: string;
+}
 
 const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
-  ({ className, variant, ...props }, ref) => {
+  ({ className, variant, error, errorMessage, hint, ...props }, ref) => {
+    const generatedId = React.useId();
+    const errorId = errorMessage ? `${props.id ?? generatedId}-erro` : undefined;
+    const hintId = hint ? `${props.id ?? generatedId}-dica` : undefined;
+    const describedBy =
+      [props['aria-describedby'], hintId, errorId].filter(Boolean).join(' ') || undefined;
+    const field = (
+      <textarea
+        className={cn(
+          textareaVariants({ variant, className }),
+          (error || errorMessage) && 'border-danger focus-visible:ring-danger',
+        )}
+        ref={ref}
+        {...props}
+        aria-describedby={describedBy}
+        aria-invalid={error || Boolean(errorMessage) || props['aria-invalid'] || undefined}
+      />
+    );
+    if (!errorMessage && !hint) return field;
     return (
-      <textarea className={cn(textareaVariants({ variant, className }))} ref={ref} {...props} />
+      <>
+        {field}
+        {hint && (
+          <p id={hintId} className="mt-1.5 text-xs text-ink-2">
+            {hint}
+          </p>
+        )}
+        {errorMessage && (
+          <p id={errorId} className="mt-1.5 text-xs font-medium text-danger">
+            {errorMessage}
+          </p>
+        )}
+      </>
     );
   },
 );

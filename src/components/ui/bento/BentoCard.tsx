@@ -90,6 +90,27 @@ export function BentoCard({
     onClick?.(e);
   };
 
+  // Paridade de teclado nos dois ramos (tilt e normal): com onClick o
+  // card é botão focável com Enter/Espaço e anel de foco visível.
+  const interactiveProps = onClick
+    ? {
+        role: 'button' as const,
+        tabIndex: 0,
+        onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+          if (
+            event.target === event.currentTarget &&
+            (event.key === 'Enter' || event.key === ' ')
+          ) {
+            event.preventDefault();
+            event.currentTarget.click();
+          }
+        },
+      }
+    : {};
+  const interactiveClasses = onClick
+    ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface'
+    : '';
+
   const spotlightOverlay = spotlight && isHovered && !reduceMotion && (
     <span
       aria-hidden="true"
@@ -118,7 +139,8 @@ export function BentoCard({
         onClick={handleClick}
         style={{ ...tiltStyle, ...style }}
         data-accent={variant === 'accent' ? 'pink' : variant === 'cosmic' ? 'iris' : undefined}
-        className={sharedClasses}
+        className={cn(sharedClasses, interactiveClasses)}
+        {...interactiveProps}
         {...(props as React.ComponentProps<typeof motion.div>)}
       >
         {spotlightOverlay}
@@ -128,26 +150,16 @@ export function BentoCard({
   }
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: com onClick o elemento recebe role=button, tabIndex=0 e Enter/Espaço; sem onClick os handlers são só de efeito visual (spotlight).
+    // biome-ignore lint/a11y/noStaticElementInteractions: com onClick o elemento recebe role=button, tabIndex=0 e Enter/Espaço via interactiveProps; sem onClick os handlers são só de efeito visual (spotlight).
+    // biome-ignore lint/a11y/useKeyWithClickEvents: onKeyDown vem no spread interactiveProps.
     <div
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onKeyDown={(event) => {
-        if (
-          onClick &&
-          event.target === event.currentTarget &&
-          (event.key === 'Enter' || event.key === ' ')
-        ) {
-          event.preventDefault();
-          event.currentTarget.click();
-        }
-      }}
+      {...interactiveProps}
       onPointerMove={handlePointerMove}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
       data-accent={variant === 'accent' ? 'pink' : variant === 'cosmic' ? 'iris' : undefined}
-      className={sharedClasses}
+      className={cn(sharedClasses, interactiveClasses)}
       style={style}
       {...props}
     >
