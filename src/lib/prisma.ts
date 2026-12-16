@@ -10,6 +10,7 @@ import {
   decryptSensitiveResult,
   ENCRYPTED_MODEL_FIELDS as ENCRYPTED_FIELDS,
 } from './crypto/piiFields.js';
+import { resolveDbPoolConfig } from './db/poolConfig.js';
 import { logger } from './logger.js';
 import {
   applyPiiEncryptionToWriteArgs,
@@ -53,15 +54,12 @@ const connectionString = env.DATABASE_URL || process.env.DATABASE_URL || '';
 // toda query (incluindo o Better Auth, que reusa este mesmo `prisma`/pool — ver `prismaAdapter`
 // em src/lib/auth.ts): "(EMAXCONNSESSION) max clients reached in session mode - max clients are
 // limited to pool_size: 15" e "Failed to get session" em toda rota autenticada.
+const poolConfig = resolveDbPoolConfig();
 const pool = new Pool({
   connectionString,
-  max: process.env.DB_POOL_MAX
-    ? parseInt(process.env.DB_POOL_MAX, 10)
-    : process.env.NODE_ENV === 'test'
-      ? 25
-      : 10, // Máximo de clients no pool — mantém margem abaixo do pool_size:15 do pooler Supabase em prod
-  idleTimeoutMillis: 30000, // Close idle clients after 30 seconds
-  connectionTimeoutMillis: 30000, // Return an error after 30 seconds if connection could not be established
+  max: poolConfig.max,
+  idleTimeoutMillis: poolConfig.idleTimeoutMillis,
+  connectionTimeoutMillis: poolConfig.connectionTimeoutMillis,
   allowExitOnIdle: true,
 });
 
