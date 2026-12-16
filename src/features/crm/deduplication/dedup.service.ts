@@ -3,6 +3,13 @@ export interface CrmContactCandidate {
   name: string;
   email?: string | null;
   phone?: string | null;
+  /**
+   * FIX-CODIGO-5-20261215: quando presente, escopa todas as chaves do detector legado
+   * por tenant — mesmo e-mail/telefone/nome em organizações diferentes nunca casa.
+   * Ausente mantém o comportamento histórico (caller garante lista de um tenant só);
+   * código novo deve usar `detectScoredDuplicates`, onde é obrigatório.
+   */
+  organizationId?: string;
 }
 
 /**
@@ -19,11 +26,7 @@ export interface ScoredCrmContact extends CrmContactCandidate {
 }
 
 export type DuplicateMatchReason =
-  | 'EMAIL'
-  | 'PHONE_E164'
-  | 'DOCUMENT'
-  | 'PHONETIC_NAME'
-  | 'FUZZY_NAME';
+  'EMAIL' | 'PHONE_E164' | 'DOCUMENT' | 'PHONETIC_NAME' | 'FUZZY_NAME';
 
 export interface ScoredDuplicateMatch {
   primaryId: string;
@@ -32,6 +35,12 @@ export interface ScoredDuplicateMatch {
   /** Score de similaridade 0..1 — match exato de chave forte fica >= 0.9; fuzzy usa Jaro-Winkler. */
   score: number;
   reasons: DuplicateMatchReason[];
+  /**
+   * FIX-CODIGO-4-20261215: false quando a única evidência é nome (fonético/fuzzy) —
+   * homônimo nunca é elegível a auto-merge, só a revisão humana. Chave forte
+   * (e-mail/telefone/documento válido) torna o par elegível.
+   */
+  autoMergeEligible: boolean;
 }
 
 /** Scores fixos por tipo de evidência — quanto mais forte a chave, maior o score. */
@@ -45,17 +54,43 @@ const EXACT_MATCH_SCORES: Record<Exclude<DuplicateMatchReason, 'FUZZY_NAME'>, nu
 /** Limiar default para casar nomes "parecidos" (ex.: acento/grafia divergente). */
 export const DEFAULT_FUZZY_NAME_THRESHOLD = 0.92;
 
+/**
+ * FIX-CODIGO-11-20261215: e-mail só é chave forte se tiver formato plausível.
+ * Bases importadas trazem placeholder compartilhado ("sem-email", "nao-tem",
+ * "teste") que, sem validação, casava pessoas distintas com score 1 e
+ * autoMergeEligible — mesmo defeito do documento sem dígito verificador.
+ */
+export function normalizeEmailKey(rawEmail: string | null | undefined): string | null {
+  const clean = rawEmail?.trim().toLowerCase();
+  if (!clean) return null;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean) ? clean : null;
+}
+
 export function normalizePhoneToE164(
   rawPhone: string | null | undefined,
   defaultCountryCode: string = '55',
 ): string | null {
   if (!rawPhone) return null;
   const digits = rawPhone.replace(/\D+/g, '');
-  if (digits.length < 10) return null;
-  if (digits.startsWith(defaultCountryCode) && digits.length >= 12) {
+  // FIX-CODIGO-11-20261215: placeholder de importação (99999999999, 0000000000)
+  // compartilhado por cadastros distintos não é telefone de ninguém — sem esta
+  // guarda virava chave forte 0.95 e autoMergeEligible entre estranhos.
+  if (/^(\d)\1+$/.test(digits)) return null;
+  // FIX-CODIGO-4-20261215: '+' explícito é E.164 como veio (8..15 dígitos, padrão ITU).
+  if (rawPhone.trim().startsWith('+')) {
+    return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
+  }
+  // Nacional BR: DDD (2) + número (8/9) = 10/11 dígitos — inclusive DDD 55, que antes
+  // recebia o DDI duplicado (+55 55 9xxxx virava +55559xxxx e nunca casava com o E.164).
+  if (digits.length === 10 || digits.length === 11) {
+    return `+${defaultCountryCode}${digits}`;
+  }
+  // Já com DDI e sem '+': DDI + DDD + número = 12/13 dígitos começando pelo DDI.
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith(defaultCountryCode)) {
     return `+${digits}`;
   }
-  return `+${defaultCountryCode}${digits}`;
+  // Qualquer outro comprimento é ambíguo/inválido — null em vez de inventar um número.
+  return null;
 }
 
 export function computePhoneticKeyPtBr(rawName: string): string {
@@ -84,54 +119,83 @@ export function detectDuplicateCrmContacts(
   const byEmail = new Map<string, string>();
   const byPhone = new Map<string, string>();
   const byPhonetic = new Map<string, string>();
+  const scoped = (c: CrmContactCandidate, value: string) =>
+    c.organizationId ? `${c.organizationId}|${value}` : value;
 
   for (const c of contacts) {
-    const cleanEmail = c.email?.trim().toLowerCase();
+    const cleanEmail = normalizeEmailKey(c.email);
     const e164 = normalizePhoneToE164(c.phone);
     const phonetic = computePhoneticKeyPtBr(c.name);
 
-    if (cleanEmail && byEmail.has(cleanEmail)) {
-      duplicates.push({
-        primaryId: byEmail.get(cleanEmail)!,
-        duplicateId: c.id,
-        reason: 'EMAIL',
-      });
-      continue;
-    }
-    if (e164 && byPhone.has(e164)) {
-      duplicates.push({
-        primaryId: byPhone.get(e164)!,
-        duplicateId: c.id,
-        reason: 'PHONE_E164',
-      });
-      continue;
-    }
-    if (phonetic && byPhonetic.has(phonetic)) {
-      duplicates.push({
-        primaryId: byPhonetic.get(phonetic)!,
-        duplicateId: c.id,
-        reason: 'PHONETIC_NAME',
-      });
-      continue;
+    const emailHit = cleanEmail ? byEmail.get(scoped(c, cleanEmail)) : undefined;
+    const phoneHit = e164 ? byPhone.get(scoped(c, e164)) : undefined;
+    const phoneticHit = phonetic ? byPhonetic.get(scoped(c, phonetic)) : undefined;
+
+    if (emailHit) {
+      duplicates.push({ primaryId: emailHit, duplicateId: c.id, reason: 'EMAIL' });
+    } else if (phoneHit) {
+      duplicates.push({ primaryId: phoneHit, duplicateId: c.id, reason: 'PHONE_E164' });
+    } else if (phoneticHit) {
+      duplicates.push({ primaryId: phoneticHit, duplicateId: c.id, reason: 'PHONETIC_NAME' });
     }
 
-    if (cleanEmail) byEmail.set(cleanEmail, c.id);
-    if (e164) byPhone.set(e164, c.id);
-    if (phonetic) byPhonetic.set(phonetic, c.id);
+    // Indexa sempre (primeiro portador vence), mesmo de quem casou — sem isso o
+    // transitivo A(email)-B(email+telefone)-C(telefone) perdia o C.
+    if (cleanEmail && !byEmail.has(scoped(c, cleanEmail))) {
+      byEmail.set(scoped(c, cleanEmail), c.id);
+    }
+    if (e164 && !byPhone.has(scoped(c, e164))) byPhone.set(scoped(c, e164), c.id);
+    if (phonetic && !byPhonetic.has(scoped(c, phonetic))) {
+      byPhonetic.set(scoped(c, phonetic), c.id);
+    }
   }
 
   return duplicates;
 }
 
+function hasValidCheckDigits(digits: string, weightsFor: (length: number) => number[]): boolean {
+  if (/^(\d)\1+$/.test(digits)) return false; // 111.111.111-11 etc. passam na conta, não são documento
+  for (const length of [digits.length - 2, digits.length - 1]) {
+    const weights = weightsFor(length);
+    const sum = weights.reduce((acc, weight, i) => acc + Number(digits[i]) * weight, 0);
+    const rest = sum % 11;
+    const expected = digits.length === 11 ? ((sum * 10) % 11) % 10 : rest < 2 ? 0 : 11 - rest;
+    if (expected !== Number(digits[length])) return false;
+  }
+  return true;
+}
+
+export function isValidCpf(digits: string): boolean {
+  return (
+    digits.length === 11 &&
+    hasValidCheckDigits(digits, (length) => Array.from({ length }, (_, i) => length + 1 - i))
+  );
+}
+
+export function isValidCnpj(digits: string): boolean {
+  return (
+    digits.length === 14 &&
+    hasValidCheckDigits(digits, (length) =>
+      Array.from({ length }, (_, i) => {
+        const weight = length + 1 - i;
+        return weight > 9 ? weight - 8 : weight;
+      }),
+    )
+  );
+}
+
 /**
- * Normaliza CPF/CNPJ para dígitos puros. Retorna `null` quando o documento não tem
- * comprimento válido (CPF=11, CNPJ=14) — validação de dígito verificador fica fora do
- * escopo desta camada (detecção, não verificação fiscal).
+ * Normaliza CPF/CNPJ para dígitos puros SOMENTE se o dígito verificador conferir
+ * (FIX-CODIGO-4-20261215). Antes, qualquer sequência de 11/14 dígitos virava chave forte
+ * com score 0.98 — um CPF inválido compartilhado (ex.: placeholder digitado igual em dois
+ * cadastros) casava como se fosse identidade comprovada. Documento inválido retorna
+ * `null` e simplesmente não participa da detecção como chave.
  */
 export function normalizeDocument(rawDocument: string | null | undefined): string | null {
   if (!rawDocument) return null;
   const digits = rawDocument.replace(/\D+/g, '');
-  if (digits.length === 11 || digits.length === 14) return digits;
+  if (digits.length === 11) return isValidCpf(digits) ? digits : null;
+  if (digits.length === 14) return isValidCnpj(digits) ? digits : null;
   return null;
 }
 
@@ -201,7 +265,9 @@ export function jaroWinklerSimilarity(a: string, b: string): number {
  * - adiciona `document` (CPF/CNPJ normalizado) como chave forte;
  * - adiciona match fuzzy de nome via Jaro-Winkler quando nenhuma chave exata bate
  *   (`FUZZY_NAME`, só reportado se `score >= fuzzyNameThreshold`);
- * - cada par carrega `score` + `reasons` para priorização/auditoria na UI de merge.
+ * - cada par carrega `score` + `reasons` para priorização/auditoria na UI de merge;
+ * - agrupamento é transitivo (union-find): A–B por e-mail e B–C por telefone colocam
+ *   A, B e C no mesmo grupo, mesmo que A e C não compartilhem chave direta.
  *
  * Complexidade: chaves exatas são O(n); o fuzzy é O(n²) limitado por bucket de inicial do
  * nome normalizado por tenant — aceitável para lotes de preview/varredura de higiene.
@@ -211,105 +277,136 @@ export function detectScoredDuplicates(
   options?: { fuzzyNameThreshold?: number },
 ): ScoredDuplicateMatch[] {
   const fuzzyThreshold = options?.fuzzyNameThreshold ?? DEFAULT_FUZZY_NAME_THRESHOLD;
-  const matches: ScoredDuplicateMatch[] = [];
 
-  const byEmail = new Map<string, ScoredCrmContact>();
-  const byPhone = new Map<string, ScoredCrmContact>();
-  const byDocument = new Map<string, ScoredCrmContact>();
-  const byPhonetic = new Map<string, ScoredCrmContact>();
-  const fuzzyBuckets = new Map<string, ScoredCrmContact[]>();
+  // FIX-CODIGO-4-20261215: union-find sobre os contatos. Antes, quem casava era
+  // descartado sem indexar suas chaves — o transitivo A(email)–B(email+telefone)–C(telefone)
+  // perdia o C, e quando e-mail e telefone apontavam para primários diferentes só o
+  // primeiro vínculo era reportado. Agora toda chave de todo contato é indexada, cada
+  // evidência une os dois registros e o componente inteiro vira um grupo: primário é o
+  // primeiro na ordem de entrada, os demais são duplicados com suas razões.
+  const parent = contacts.map((_, i) => i);
+  const find = (i: number): number => {
+    let root = i;
+    while (parent[root] !== root) root = parent[root];
+    while (parent[i] !== root) {
+      const next = parent[i];
+      parent[i] = root;
+      i = next;
+    }
+    return root;
+  };
+  const union = (a: number, b: number) => {
+    const [ra, rb] = [find(a), find(b)];
+    if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
+  };
+
+  const reasonsByIndex = contacts.map(() => new Set<DuplicateMatchReason>());
+  const fuzzyScoreByIndex = contacts.map(() => 0);
+  const link = (a: number, b: number, reason: DuplicateMatchReason, fuzzyScore = 0) => {
+    union(a, b);
+    reasonsByIndex[a].add(reason);
+    reasonsByIndex[b].add(reason);
+    if (fuzzyScore > 0) {
+      fuzzyScoreByIndex[a] = Math.max(fuzzyScoreByIndex[a], fuzzyScore);
+      fuzzyScoreByIndex[b] = Math.max(fuzzyScoreByIndex[b], fuzzyScore);
+    }
+  };
+
+  const byEmail = new Map<string, number>();
+  const byPhone = new Map<string, number>();
+  const byDocument = new Map<string, number>();
+  const byPhonetic = new Map<string, number>();
+  const fuzzyBuckets = new Map<string, number[]>();
 
   const tenantKey = (org: string, value: string) => `${org}${value}`;
   const fuzzyBucketKey = (org: string, normalizedName: string) =>
     `${org}|${normalizedName.charAt(0)}`;
 
-  const scoreFor = (reasons: DuplicateMatchReason[]): number => {
-    let best = 0;
-    for (const reason of reasons) {
-      if (reason !== 'FUZZY_NAME') best = Math.max(best, EXACT_MATCH_SCORES[reason]);
-    }
-    return best;
-  };
-
-  for (const c of contacts) {
-    const cleanEmail = c.email?.trim().toLowerCase() || null;
+  contacts.forEach((c, index) => {
+    const cleanEmail = normalizeEmailKey(c.email);
     const e164 = normalizePhoneToE164(c.phone);
     const document = normalizeDocument(c.document);
     const phonetic = computePhoneticKeyPtBr(c.name);
     const normalizedName = normalizeNameForSimilarity(c.name);
 
-    // Coleta TODAS as chaves exatas que batem com um registro já visto do mesmo tenant —
-    // um par pode ter e-mail E telefone iguais; registrar as duas razões melhora a auditoria.
-    const reasons: DuplicateMatchReason[] = [];
-    let primary: ScoredCrmContact | undefined;
-
-    if (cleanEmail) {
-      const hit = byEmail.get(tenantKey(c.organizationId, cleanEmail));
-      if (hit) {
-        primary ??= hit;
-        reasons.push('EMAIL');
-      }
-    }
-    if (e164) {
-      const hit = byPhone.get(tenantKey(c.organizationId, e164));
-      if (hit) {
-        primary ??= hit;
-        reasons.push('PHONE_E164');
-      }
-    }
-    if (document) {
-      const hit = byDocument.get(tenantKey(c.organizationId, document));
-      if (hit) {
-        primary ??= hit;
-        reasons.push('DOCUMENT');
-      }
-    }
-    if (phonetic) {
-      const hit = byPhonetic.get(tenantKey(c.organizationId, phonetic));
-      if (hit) {
-        primary ??= hit;
-        reasons.push('PHONETIC_NAME');
+    const exactKeys: Array<[Map<string, number>, string | null, DuplicateMatchReason]> = [
+      [byEmail, cleanEmail, 'EMAIL'],
+      [byPhone, e164, 'PHONE_E164'],
+      [byDocument, document, 'DOCUMENT'],
+      [byPhonetic, phonetic || null, 'PHONETIC_NAME'],
+    ];
+    let hasExactMatch = false;
+    for (const [map, value, reason] of exactKeys) {
+      if (!value) continue;
+      const hit = map.get(tenantKey(c.organizationId, value));
+      if (hit !== undefined) {
+        link(index, hit, reason);
+        hasExactMatch = true;
       }
     }
 
-    let fuzzyScore = 0;
-    if (!primary && normalizedName.length >= 4 && phonetic) {
+    if (!hasExactMatch && normalizedName.length >= 4 && phonetic) {
       const bucket = fuzzyBuckets.get(fuzzyBucketKey(c.organizationId, normalizedName)) ?? [];
-      for (const seen of bucket) {
-        const sim = jaroWinklerSimilarity(normalizedName, normalizeNameForSimilarity(seen.name));
-        if (sim >= fuzzyThreshold && sim > fuzzyScore) {
-          fuzzyScore = sim;
-          primary = seen;
+      let bestIndex: number | undefined;
+      let bestScore = 0;
+      for (const seenIndex of bucket) {
+        const sim = jaroWinklerSimilarity(
+          normalizedName,
+          normalizeNameForSimilarity(contacts[seenIndex].name),
+        );
+        if (sim >= fuzzyThreshold && sim > bestScore) {
+          bestScore = sim;
+          bestIndex = seenIndex;
         }
       }
-      if (primary) reasons.push('FUZZY_NAME');
+      if (bestIndex !== undefined) link(index, bestIndex, 'FUZZY_NAME', bestScore);
     }
 
-    if (primary && reasons.length > 0) {
-      const score = reasons.includes('FUZZY_NAME')
-        ? Math.max(scoreFor(reasons), fuzzyScore)
-        : scoreFor(reasons);
-      matches.push({
-        primaryId: primary.id,
-        duplicateId: c.id,
-        organizationId: c.organizationId,
-        score,
-        reasons,
-      });
-      continue;
+    // Indexa TODAS as chaves (primeiro portador vence), tenha casado ou não — é isso que
+    // fecha o transitivo para quem vier depois.
+    for (const [map, value] of exactKeys) {
+      if (!value) continue;
+      const key = tenantKey(c.organizationId, value);
+      if (!map.has(key)) map.set(key, index);
     }
-
-    if (cleanEmail) byEmail.set(tenantKey(c.organizationId, cleanEmail), c);
-    if (e164) byPhone.set(tenantKey(c.organizationId, e164), c);
-    if (document) byDocument.set(tenantKey(c.organizationId, document), c);
-    if (phonetic) byPhonetic.set(tenantKey(c.organizationId, phonetic), c);
     if (normalizedName.length >= 4) {
       const key = fuzzyBucketKey(c.organizationId, normalizedName);
       const bucket = fuzzyBuckets.get(key);
-      if (bucket) bucket.push(c);
-      else fuzzyBuckets.set(key, [c]);
+      if (bucket) bucket.push(index);
+      else fuzzyBuckets.set(key, [index]);
     }
-  }
+  });
+
+  const REASON_ORDER: DuplicateMatchReason[] = [
+    'EMAIL',
+    'PHONE_E164',
+    'DOCUMENT',
+    'PHONETIC_NAME',
+    'FUZZY_NAME',
+  ];
+  const STRONG_REASONS: DuplicateMatchReason[] = ['EMAIL', 'PHONE_E164', 'DOCUMENT'];
+
+  const matches: ScoredDuplicateMatch[] = [];
+  contacts.forEach((c, index) => {
+    const root = find(index);
+    if (root === index) return; // primário do componente (primeiro na entrada)
+    const reasons = REASON_ORDER.filter((reason) => reasonsByIndex[index].has(reason));
+    if (reasons.length === 0) return;
+    const exactScore = Math.max(
+      0,
+      ...reasons
+        .filter((reason) => reason !== 'FUZZY_NAME')
+        .map((reason) => EXACT_MATCH_SCORES[reason as Exclude<DuplicateMatchReason, 'FUZZY_NAME'>]),
+    );
+    matches.push({
+      primaryId: contacts[root].id,
+      duplicateId: c.id,
+      organizationId: c.organizationId,
+      score: Math.max(exactScore, fuzzyScoreByIndex[index]),
+      reasons,
+      autoMergeEligible: reasons.some((reason) => STRONG_REASONS.includes(reason)),
+    });
+  });
 
   return matches;
 }
@@ -351,6 +448,12 @@ export interface ContactMergePlan {
     duplicateId: string;
     conflictCount: number;
     filledFromDuplicate: string[];
+    /** Valores em conflito que NÃO foram aplicados (sobrevivente venceu) — revisão humana. */
+    discardedConflicts: Array<{
+      field: string;
+      survivorValue: string;
+      duplicateValue: string;
+    }>;
   };
 }
 
@@ -391,6 +494,7 @@ export function planContactMerge(
   const fields: PlannedMergedField[] = [];
   const conflicts: string[] = [];
   const filledFromDuplicate: string[] = [];
+  const discardedConflicts: ContactMergePlan['audit']['discardedConflicts'] = [];
 
   for (const field of fieldNames) {
     const primaryValue = primary.fields[field];
@@ -409,6 +513,7 @@ export function planContactMerge(
     } else {
       fields.push({ field, value: pTrim, source: 'primary', conflict: true });
       conflicts.push(field);
+      discardedConflicts.push({ field, survivorValue: pTrim, duplicateValue: dTrim });
     }
   }
 
@@ -425,6 +530,7 @@ export function planContactMerge(
       duplicateId: duplicate.id,
       conflictCount: conflicts.length,
       filledFromDuplicate,
+      discardedConflicts,
     },
   };
 }
