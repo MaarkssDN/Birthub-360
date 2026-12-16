@@ -201,8 +201,8 @@ export function WebhookMonitor() {
                       <td className="py-2.5 px-3 font-bold text-ink">
                         {ENTITY_LABEL[log.entityType] || log.entityType}
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-ink-2">
-                        {log.bitrixRecordId || '—'}
+                      <td className="py-2.5 px-3 text-ink-2">
+                        {log.bitrixRecordId ? 'Registro vinculado' : '—'}
                       </td>
                       <td className="py-2.5 px-3">
                         <Badge variant={statusBadgeVariant(log.status)}>
@@ -250,7 +250,6 @@ export function WebhookMonitor() {
                 ? `Bitrix → ${BRAND.shortName}`
                 : `${BRAND.shortName} → Bitrix`}{' '}
               — {ENTITY_LABEL[selectedLog.entityType] || selectedLog.entityType}
-              {selectedLog.bitrixRecordId ? ` #${selectedLog.bitrixRecordId}` : ''}
             </p>
             <div className="flex items-center gap-2">
               <Badge variant={statusBadgeVariant(selectedLog.status)}>

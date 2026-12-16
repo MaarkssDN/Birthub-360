@@ -151,17 +151,12 @@ export function AuditLogs() {
                         <div className="flex items-center gap-1.5">
                           <HardDrive className="w-3.5 h-3.5 text-brand/70" />
                           <span>{item.entity}</span>
-                          {item.entityId && (
-                            <span className="text-[10px] text-ink-2 font-mono bg-surface-2 px-1.5 py-0.5 rounded">
-                              {item.entityId.slice(0, 8)}...
-                            </span>
-                          )}
                         </div>
                       </td>
                       <td className="py-2.5 px-3 text-ink-2">
                         <div className="flex items-center gap-1">
                           <User className="w-3.5 h-3.5 text-ink-2/60" />
-                          <span>{item.actorId ? item.actorId.slice(0, 8) : 'Sistema / Job'}</span>
+                          <span>{item.actorId ? 'Usuário registrado' : 'Sistema / Job'}</span>
                         </div>
                       </td>
                       <td className="py-2.5 px-3 text-ink-2 font-mono text-[11px] max-w-xs truncate">

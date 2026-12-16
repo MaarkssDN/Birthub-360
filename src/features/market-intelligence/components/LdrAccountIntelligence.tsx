@@ -386,7 +386,14 @@ export function LdrAccountIntelligence() {
                     className="rounded-[var(--radius-control)] bg-[var(--color-surface-elevated)] p-3"
                   >
                     <div className="font-black uppercase text-[var(--color-heading-gold)]">
-                      {key}
+                      {(
+                        {
+                          fit: 'Aderência (ICP)',
+                          intent: 'Intenção',
+                          timing: 'Momento',
+                          relationship: 'Relacionamento',
+                        } as Record<string, string>
+                      )[key] ?? key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ')}
                     </div>
                     <div className="mt-1 text-lg font-black text-[var(--color-heading-gold)]">
                       {scoreLabel(value)}
