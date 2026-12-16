@@ -5,6 +5,11 @@
  * default global fica ali. O que É alterável em runtime, sem deploy, é o override por
  * organização (`OrganizationFeatureFlag`, via PUT/DELETE /api/feature-flags/:key, só ADMIN).
  *
+ * DEC-06 (ativações dormentes): as flags de Eixo nascem DESLIGADAS (`enabledByDefault: false`).
+ * Ativação é uma a uma, por override de organização piloto, com ID e pré-condições próprios —
+ * nunca em bloco e nunca por nascimento em banco/ambiente novo. Só `bug_report_module`
+ * (botão de UI, sem efeito em produção/credencial) nasce ligado.
+ *
  * Isto é deliberadamente mais restrito que "qualquer ADMIN pode criar/editar o default global de
  * qualquer flag": um ADMIN de uma organização não deve conseguir mudar o comportamento de TODAS
  * as outras organizações só alterando o catálogo global — só o próprio tenant.
@@ -25,67 +30,67 @@ export const FEATURE_FLAG_REGISTRY: readonly FeatureFlagDefinition[] = [
     key: 'BEHAVIORAL_ENGINE_ENABLED',
     description:
       'Ativa o motor de gamificação adaptativa e missões baseadas em gargalos comerciais (Eixo 4).',
-    enabledByDefault: true,
+    enabledByDefault: false,
   },
   {
     key: 'ADAPTIVE_CADENCE_ENABLED',
     description:
       'Ativa a otimização inteligente de cadências e resgate de leads estagnados do Self-Driving CRM (Eixo 7).',
-    enabledByDefault: true,
+    enabledByDefault: false,
   },
   {
     key: 'ROI_SIMULATOR_ENABLED',
     description:
       'Ativa a simulação econômica determinística em 3 cenários e geração de Business Cases (Eixo 17).',
-    enabledByDefault: true,
+    enabledByDefault: false,
   },
   {
     key: 'VALUE_REALIZATION_ENABLED',
     description:
       'Ativa o acompanhamento contínuo pós-venda de promessas e valor entregue ao cliente (Eixo 17).',
-    enabledByDefault: true,
+    enabledByDefault: false,
   },
   {
     key: 'REVENUE_ORACLE_ENABLED',
     description:
       'Ativa o Cockpit Executivo de projeção de receita, backtesting e simulação What-If (Eixo 20).',
-    enabledByDefault: true,
+    enabledByDefault: false,
   },
   {
     key: 'TERRITORY_RECOMMENDATIONS_ENABLED',
     description:
       'Ativa as recomendações supervisionadas de redistribuição equilibrada de contas e leads (Eixo 20).',
-    enabledByDefault: true,
+    enabledByDefault: false,
   },
   {
     key: 'BIMODAL_LIVE_VOICE_ENABLED',
     description:
       'Ativa o copiloto de voz bidirecional em tempo real para VoiceHub e Roleplay com suporte a barge-in (Eixo 5).',
-    enabledByDefault: true,
+    enabledByDefault: false,
   },
   {
     key: 'METHODOLOGICAL_TWINS_ENABLED',
     description:
       'Ativa os Digital Twins Metodológicos agregados e mentoria de técnicas comerciais de alta performance (Eixo 8).',
-    enabledByDefault: true,
+    enabledByDefault: false,
   },
   {
     key: 'MOBILE_EDGE_AI_ENABLED',
     description:
       'Ativa inteligência local no mobile, cache de briefings de visita e geofencing consentido (Eixo 9).',
-    enabledByDefault: true,
+    enabledByDefault: false,
   },
   {
     key: 'WAR_ROOM_ARENA_ENABLED',
     description:
       'Ativa a War Room Arena para duelos e treinamentos colaborativos de superação de objeções com gamificação (Eixo 14).',
-    enabledByDefault: true,
+    enabledByDefault: false,
   },
   {
     key: 'SHADOW_COPYWRITING_ENABLED',
     description:
       'Ativa o Shadow Copywriting para personalização de abordagens comerciais por vendedor com revisão humana obrigatória (Eixo 15).',
-    enabledByDefault: true,
+    enabledByDefault: false,
   },
 ];
 
