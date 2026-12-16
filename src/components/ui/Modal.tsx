@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { modalBackdropMotion, modalDialogMotion } from '../../lib/motion.js';
 
@@ -14,6 +14,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
   const modalRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const reduceMotion = Boolean(useReducedMotion());
+  const titleId = useId();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -79,7 +80,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
     <motion.div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
       ref={modalRef}
       tabIndex={-1}
       variants={reduceMotion ? undefined : modalBackdropMotion}
@@ -93,19 +94,19 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
         initial={reduceMotion ? undefined : 'hidden'}
         animate={reduceMotion ? undefined : 'show'}
         exit={reduceMotion ? undefined : 'exit'}
-        className="bg-white dark:bg-slate-900 rounded-lg p-6 max-w-md w-full focus-visible:ring-2 shadow-modal motion-gpu"
+        className="bg-surface text-ink border border-line rounded-lg p-6 max-w-md w-full shadow-modal motion-gpu"
       >
         <div className="flex justify-between items-center mb-4">
-          <h2 id="modal-title" className="text-xl font-bold">
+          <h2 id={titleId} className="text-xl font-bold">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar diálogo"
-            className="text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+            className="grid h-8 w-8 place-items-center rounded-full text-ink-2 hover:bg-surface-interactive hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
-            ✕
+            <span aria-hidden="true">✕</span>
           </button>
         </div>
         <div>{children}</div>

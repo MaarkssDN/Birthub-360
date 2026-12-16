@@ -36,14 +36,17 @@ export function CompareTable({
       aria-label="Tabela comparativa com rolagem horizontal"
       // biome-ignore lint/a11y/noNoninteractiveTabindex: scroll horizontal precisa ser focável por teclado (axe scrollable-region-focusable, WCAG 2.1.1).
       tabIndex={0}
-      className="overflow-x-auto rounded-[10px] border border-line"
+      className="overflow-x-auto rounded-xl border border-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
     >
-      <table className="w-full border-collapse text-[12.5px]">
+      <table className="w-full border-collapse text-sm">
+        <caption className="sr-only">
+          Tabela comparativa de métricas por coluna; células marcadas como melhor ou pior valor.
+        </caption>
         <thead>
           <tr>
             <th
               scope="col"
-              className="sticky top-0 bg-surface px-2 py-2 text-left text-[10.5px] font-bold uppercase tracking-wide text-ink-2"
+              className="sticky top-0 bg-surface px-2 py-2 text-left text-xs font-bold uppercase tracking-wide text-ink-2"
             >
               Métrica
             </th>
@@ -51,7 +54,7 @@ export function CompareTable({
               <th
                 key={col.key}
                 scope="col"
-                className="sticky top-0 bg-surface px-2 py-2 text-right text-[10.5px] font-bold uppercase tracking-wide text-ink-2"
+                className="sticky top-0 bg-surface px-2 py-2 text-right text-xs font-bold uppercase tracking-wide text-ink-2"
               >
                 {col.label}
               </th>
@@ -66,16 +69,19 @@ export function CompareTable({
               <Fragment key={row.id}>
                 {showGroup && (
                   <tr key={`${row.id}-group`}>
-                    <td
+                    <th
+                      scope="colgroup"
                       colSpan={columns.length + 1}
-                      className="rounded-[6px] bg-brand/[0.08] px-2 pb-1.5 pt-2.5 text-[10px] font-black uppercase tracking-wide text-brand"
+                      className="rounded-md bg-brand/[0.08] px-2 pb-1.5 pt-2.5 text-left text-xs font-black uppercase tracking-wide text-brand"
                     >
                       {row.group}
-                    </td>
+                    </th>
                   </tr>
                 )}
                 <tr className="border-b border-line last:border-b-0">
-                  <td className="px-2 py-2 align-top font-semibold text-ink">{row.label}</td>
+                  <th scope="row" className="px-2 py-2 text-left align-top font-semibold text-ink">
+                    {row.label}
+                  </th>
                   {row.cells.map((cell, i) => (
                     <td
                       key={columns[i]?.key ?? i}
@@ -86,6 +92,9 @@ export function CompareTable({
                       )}
                     >
                       {cell.value}
+                      {/* Tom melhor/pior não pode ser só cor. */}
+                      {cell.tone === 'melhor' && <span className="sr-only"> (melhor valor)</span>}
+                      {cell.tone === 'pior' && <span className="sr-only"> (pior valor)</span>}
                     </td>
                   ))}
                 </tr>
