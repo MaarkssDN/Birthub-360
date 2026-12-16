@@ -1,0 +1,34 @@
+{{- /* Fail-fast de render: tag mutável com IfNotPresent permite nó servir versão
+       antiga sem sinal; workflows publicam tag imutável por SHA (cd-homolog.yml). */ -}}
+{{- if eq .Values.image.tag "latest" }}
+{{- fail "image.tag='latest' proibido: use a tag imutável (SHA) publicada pelos workflows, ex. --set image.tag=<sha>" }}
+{{- end }}
+{{- /* Fail-fast de segredos: sem isto o chart instalava "com sucesso" sem
+       DATABASE_URL (obrigatória em src/config/env.ts) e só falhava em
+       crashloop. Com existingSecret, o conteúdo é responsabilidade do
+       operador e não é validável no render. */ -}}
+{{- if not .Values.existingSecret }}
+{{- if not (index .Values.secrets "DATABASE_URL") }}
+{{- fail "secrets.DATABASE_URL obrigatório (ou defina existingSecret): sem ele a app não sobe (src/config/env.ts)" }}
+{{- end }}
+{{- if and .Values.worker.enabled (not (index .Values.secrets "REDIS_URL")) }}
+{{- fail "secrets.REDIS_URL obrigatório com worker.enabled=true (ou defina existingSecret): worker dedicado exige Redis" }}
+{{- end }}
+{{- end }}
+{{- /* Ingress ligado com host placeholder/TLS sem secret nasce quebrado e
+       com ssl-redirect vira loop; falhar no render, não no cluster. */ -}}
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+{{- if hasSuffix ".local" .host }}
+{{- fail (printf "ingress.enabled com host placeholder %q: defina host real ou desligue o ingress" .host) }}
+{{- end }}
+{{- end }}
+{{- range .Values.ingress.tls }}
+{{- if not .secretName }}
+{{- fail "ingress.tls sem secretName: defina o secret TLS existente ou remova o bloco tls" }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if and .Values.autoscaling.enabled (gt .Values.autoscaling.minReplicas .Values.autoscaling.maxReplicas) }}
+{{- fail "autoscaling.minReplicas maior que maxReplicas" }}
+{{- end }}
