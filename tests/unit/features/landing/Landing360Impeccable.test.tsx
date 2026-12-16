@@ -220,7 +220,7 @@ describe('Landing360Impeccable', () => {
     submit();
     expect(await screen.findByText(/Credenciais inválidas/i)).toBeInTheDocument();
 
-    signInEmailMock.mockResolvedValueOnce({ error: null });
+    signInEmailMock.mockResolvedValueOnce({ data: { user: { id: 'user-1' } }, error: null });
     submit();
     await waitFor(() => {
       expect(signInEmailMock).toHaveBeenCalledWith(
@@ -245,14 +245,14 @@ describe('Landing360Impeccable', () => {
     fireEvent.click(screen.getByRole('button', { name: /Criar conta/i }));
     expect(await screen.findByText(/Domínio já registrado/i)).toBeInTheDocument();
 
-    signUpEmailMock.mockResolvedValueOnce({ error: null });
+    signUpEmailMock.mockResolvedValueOnce({ data: { user: { id: 'user-1' } }, error: null });
     fireEvent.click(screen.getByRole('button', { name: /Criar conta/i }));
     expect(await screen.findByText(/Conta criada! Verifique seu e-mail/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^Entrar$/i }));
     fireEvent.click(screen.getByRole('button', { name: /Esqueci a senha/i }));
     fireEvent.change(email, { target: { value: 'ana@empresa.com.br' } });
-    requestPasswordResetMock.mockResolvedValueOnce({});
+    requestPasswordResetMock.mockResolvedValueOnce({ data: { status: true }, error: null });
     fireEvent.click(screen.getByRole('button', { name: /Enviar link/i }));
     expect(await screen.findByText(/Link enviado! Verifique seu e-mail/i)).toBeInTheDocument();
     fireEvent.click(screen.getByText(/^Voltar$/));
@@ -294,7 +294,7 @@ describe('Landing360Impeccable', () => {
     expect(screen.getByPlaceholderText('seu@email.com')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /^SSO$/i }));
-    signInSocialMock.mockResolvedValueOnce({});
+    signInSocialMock.mockResolvedValueOnce({ data: { url: 'https://idp.example' }, error: null });
     fireEvent.click(screen.getByRole('button', { name: /Conectar via SSO/i }));
     await waitFor(() => {
       expect(signInSocialMock).toHaveBeenCalledWith(

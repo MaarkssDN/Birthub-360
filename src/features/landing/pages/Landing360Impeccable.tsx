@@ -136,12 +136,22 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setErr('');
     setOk('');
     setBusy(true);
     try {
       if (authMode === 'forgot') {
-        await authClient.requestPasswordReset({ email, redirectTo: '/reset-password' });
+        const r = await authClient.requestPasswordReset({
+          email,
+          redirectTo: '/reset-password',
+        });
+        // Nunca anunciar envio sem confirmação explícita do provedor.
+        if (r.error || !r.data) {
+          setErr(r.error?.message || 'Não foi possível enviar o link. Tente novamente.');
+          setBusy(false);
+          return;
+        }
         setOk('Link enviado! Verifique seu e-mail.');
         setBusy(false);
         return;
@@ -153,8 +163,8 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
           return;
         }
         const r = await authClient.signUp.email({ email, password: pw, name, callbackURL: '/app' });
-        if (r.error) {
-          setErr(r.error.message || 'Erro ao criar conta.');
+        if (r.error || !r.data) {
+          setErr(r.error?.message || 'Não foi possível confirmar a criação da conta.');
           setBusy(false);
           return;
         }
@@ -173,8 +183,8 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
         rememberMe: rem,
         callbackURL: '/app',
       });
-      if (r.error) {
-        setErr(r.error.message || 'Credenciais inválidas.');
+      if (r.error || !r.data) {
+        setErr(r.error?.message || 'Não foi possível confirmar o acesso. Tente novamente.');
         setBusy(false);
         return;
       }
@@ -184,14 +194,18 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
     setBusy(false);
   };
   const handleSso = async () => {
+    if (busy) return;
     setBusy(true);
     setErr('');
     try {
-      await authClient.signIn.social({
+      const r = await authClient.signIn.social({
         provider: 'microsoft',
         callbackURL: '/app',
         errorCallbackURL: `/login?error=sso_failed`,
       });
+      if (r?.error) {
+        setErr(r.error.message || 'Erro ao iniciar SSO.');
+      }
     } catch {
       setErr('Erro ao iniciar SSO.');
     }
