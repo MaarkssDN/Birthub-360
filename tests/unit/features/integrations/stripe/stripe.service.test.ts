@@ -54,6 +54,8 @@ vi.mock('@/lib/http', async (importOriginal) => ({
 import {
   connectStripe,
   createStripeCharge,
+  disconnectStripe,
+  getStripeCharge,
   setStripeWebhookSecret,
   testStripeConnection,
 } from '@/features/integrations/stripe/stripe.service';
@@ -443,5 +445,160 @@ describe('stripeRequest — INTEGRATION-002: retry/backoff em falha transiente',
       }),
     ).rejects.toThrow();
     expect(fetchWithTimeoutMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('FIX-BILLING — validação, tenant e falso sucesso', () => {
+  it('rejeita centavos fracionados, moeda e e-mail inválidos sem chamar a Stripe', async () => {
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(200, { object: 'balance' }));
+    const conn = await connectStripe(ORG_ID, { secretKey: 'sk_test_valid123' });
+    fetchWithTimeoutMock.mockClear();
+
+    await expect(
+      createStripeCharge(ORG_ID, conn.id, {
+        amountCents: 1000.5,
+        currency: 'BRL',
+        customerEmail: 'a@b.com',
+        idempotencyKey: 'attempt-frac',
+      }),
+    ).rejects.toThrow(/inteiro maior que zero/);
+    await expect(
+      createStripeCharge(ORG_ID, conn.id, {
+        amountCents: 1000,
+        currency: 'REAL',
+        customerEmail: 'a@b.com',
+        idempotencyKey: 'attempt-cur',
+      }),
+    ).rejects.toThrow(/Moeda inválida/);
+    await expect(
+      createStripeCharge(ORG_ID, conn.id, {
+        amountCents: 1000,
+        currency: 'BRL',
+        customerEmail: 'sem-arroba',
+        idempotencyKey: 'attempt-mail',
+      }),
+    ).rejects.toThrow(/E-mail do cliente inválido/);
+    expect(fetchWithTimeoutMock).not.toHaveBeenCalled();
+  });
+
+  it('envia metadata de tenant e devolve amount_received', async () => {
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(200, { object: 'balance' }));
+    const conn = await connectStripe(ORG_ID, { secretKey: 'sk_test_valid123' });
+    fetchWithTimeoutMock.mockResolvedValueOnce(
+      jsonResponse(200, {
+        id: 'pi_meta',
+        amount: 5000,
+        amount_received: 5000,
+        currency: 'brl',
+        status: 'succeeded',
+        created: 1700000000,
+      }),
+    );
+
+    const charge = await createStripeCharge(ORG_ID, conn.id, {
+      amountCents: 5000,
+      currency: 'BRL',
+      customerEmail: 'a@b.com',
+      idempotencyKey: 'attempt-meta',
+    });
+
+    expect(charge.amountReceivedCents).toBe(5000);
+    const body = fetchWithTimeoutMock.mock.calls.at(-1)?.[1]?.body as URLSearchParams;
+    expect(body.get('metadata[organizationId]')).toBe(ORG_ID);
+    expect(body.get('metadata[stripeConnectionId]')).toBe(conn.id);
+  });
+
+  it('getStripeCharge: 404 vira null, mas 401 é erro explícito (não falso "não encontrada")', async () => {
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(200, { object: 'balance' }));
+    const conn = await connectStripe(ORG_ID, { secretKey: 'sk_test_valid123' });
+
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(404, { error: { message: 'No such payment_intent' } }));
+    await expect(getStripeCharge(ORG_ID, conn.id, 'pi_inexistente')).resolves.toBeNull();
+
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(401, { error: { message: 'Invalid API Key' } }));
+    await expect(getStripeCharge(ORG_ID, conn.id, 'pi_123')).rejects.toThrow(/HTTP 401/);
+  });
+});
+
+describe('FIX-BILLING-2 — tenant e falso sucesso', () => {
+  it('recusa chave publicável pk_ sem chamar a Stripe nem persistir', async () => {
+    await expect(connectStripe(ORG_ID, { secretKey: 'pk_test_publica' })).rejects.toThrow(
+      /não a publicável/,
+    );
+    expect(fetchWithTimeoutMock).not.toHaveBeenCalled();
+    expect(stripeStore).toHaveLength(0);
+  });
+
+  it('disconnect de conexão inexistente/de outro tenant é 404, não sucesso falso', async () => {
+    await expect(disconnectStripe(ORG_ID, 'conn-de-outro-tenant')).rejects.toThrow(
+      /não encontrada para esta organização/,
+    );
+  });
+
+  it('recusa paymentMethodId fora do formato pm_ antes de cobrar', async () => {
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(200, { object: 'balance' }));
+    const conn = await connectStripe(ORG_ID, { secretKey: 'sk_test_valid123' });
+    fetchWithTimeoutMock.mockClear();
+
+    await expect(
+      createStripeCharge(ORG_ID, conn.id, {
+        amountCents: 1000,
+        currency: 'BRL',
+        customerEmail: 'a@b.com',
+        paymentMethodId: 'cartao-123',
+        idempotencyKey: 'attempt-pm',
+      }),
+    ).rejects.toThrow(/paymentMethodId inválido/);
+    expect(fetchWithTimeoutMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('FIX-BILLING-3 — verdade de ambiente', () => {
+  it('cobrança live lida com chave test é erro explícito, não verdade financeira', async () => {
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(200, { object: 'balance' }));
+    const conn = await connectStripe(ORG_ID, { secretKey: 'sk_test_valid123' });
+    fetchWithTimeoutMock.mockResolvedValueOnce(
+      jsonResponse(200, {
+        id: 'pi_live',
+        amount: 1000,
+        amount_received: 1000,
+        currency: 'brl',
+        status: 'succeeded',
+        livemode: true,
+        created: 1700000000,
+      }),
+    );
+
+    await expect(getStripeCharge(ORG_ID, conn.id, 'pi_live')).rejects.toThrow(
+      /ambiente divergente/,
+    );
+  });
+});
+
+describe('FIX-BILLING-4 — valor e duplicidade', () => {
+  it('recusa moeda zero-decimal JPY sem chamar a Stripe (não cobra 100x)', async () => {
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(200, { object: 'balance' }));
+    const conn = await connectStripe(ORG_ID, { secretKey: 'sk_test_valid123' });
+    fetchWithTimeoutMock.mockClear();
+
+    await expect(
+      createStripeCharge(ORG_ID, conn.id, {
+        amountCents: 1000,
+        currency: 'JPY',
+        customerEmail: 'a@b.com',
+        idempotencyKey: 'attempt-jpy',
+      }),
+    ).rejects.toThrow(/zero-decimal/);
+    expect(fetchWithTimeoutMock).not.toHaveBeenCalled();
+  });
+
+  it('recusa conectar a mesma chave duas vezes no mesmo tenant', async () => {
+    fetchWithTimeoutMock.mockResolvedValue(jsonResponse(200, { object: 'balance' }));
+    await connectStripe(ORG_ID, { secretKey: 'sk_test_valid123' });
+
+    await expect(connectStripe(ORG_ID, { secretKey: 'sk_test_valid123' })).rejects.toThrow(
+      /já está conectada/,
+    );
+    expect(stripeStore).toHaveLength(1);
   });
 });
