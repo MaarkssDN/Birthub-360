@@ -188,6 +188,7 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
     return prisma.copilotoConversation.findMany({
       where: {
         organizationId,
+        createdBy: filter.createdBy,
         status: filter.status,
         leadId: filter.leadId,
         companyId: filter.companyId,

@@ -234,6 +234,8 @@ export interface RecordConsentInput {
 }
 
 export interface ConversationFilter {
+  /** Ownership intra-tenant: SDR/CLOSER só listam as próprias conversas. */
+  createdBy?: string;
   status?: CopilotoConversationStatus;
   leadId?: string;
   companyId?: string;

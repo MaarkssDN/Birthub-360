@@ -65,6 +65,27 @@ function assertTransition(from: CopilotoConversationStatus, to: CopilotoConversa
   }
 }
 
+export interface CopilotoActor {
+  userId: string;
+  role: string;
+}
+
+const MANAGER_ROLES = new Set(['ADMIN', 'GESTOR']);
+
+/**
+ * Ownership intra-tenant (AUDIT-COPILOTO-20261215): ADMIN/GESTOR veem o tenant;
+ * SDR/CLOSER só as conversas que criaram. `createdBy` nulo (legado) não é
+ * acessível a operador — fail-closed, sem vazar transcrição alheia.
+ */
+export function canAccessConversation(
+  actor: CopilotoActor | undefined,
+  createdBy: string | null,
+): boolean {
+  if (!actor) return true; // chamadores internos/worker sem ator HTTP
+  if (MANAGER_ROLES.has(actor.role.toUpperCase())) return true;
+  return createdBy !== null && createdBy === actor.userId;
+}
+
 export class CopilotoIaUseCases {
   constructor(private repository: CopilotoIaRepository) {}
 
@@ -129,17 +150,26 @@ export class CopilotoIaUseCases {
   async getConversation(
     organizationId: string,
     id: string,
+    actor?: CopilotoActor,
   ): Promise<CopilotoConversationDetailDTO> {
     const conversation = await this.repository.getConversationById(organizationId, id);
-    if (!conversation) throw new AppError('Conversa não encontrada.', 404);
+    // 404 (não 403) para conversa alheia: não confirma existência a outro operador.
+    if (!conversation || !canAccessConversation(actor, conversation.createdBy)) {
+      throw new AppError('Conversa não encontrada.', 404);
+    }
     return conversation;
   }
 
   async listConversations(
     organizationId: string,
     filter: ConversationFilter,
+    actor?: CopilotoActor,
   ): Promise<CopilotoConversationDTO[]> {
-    return this.repository.listConversations(organizationId, filter);
+    const scoped =
+      actor && !MANAGER_ROLES.has(actor.role.toUpperCase())
+        ? { ...filter, createdBy: actor.userId }
+        : filter;
+    return this.repository.listConversations(organizationId, scoped);
   }
 
   private async requireState(organizationId: string, id: string) {
