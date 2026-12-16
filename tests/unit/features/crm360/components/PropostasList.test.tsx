@@ -79,3 +79,24 @@ describe('PropostasList — RBAC de escrita', () => {
     expect(screen.queryAllByRole('button', { name: /Novo Documento/i })).toHaveLength(0);
   });
 });
+
+describe('PropostasList — estados canônicos', () => {
+  it('erro inicial é alert com retry e não vira estado vazio', async () => {
+    server.use(
+      http.get(DOCUMENTS_URL, () =>
+        HttpResponse.json({ success: false, error: 'Banco indisponível' }, { status: 500 }),
+      ),
+    );
+    rtlRender(<PropostasList />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Não foi possível carregar os documentos');
+    expect(screen.queryByText('Nenhum documento comercial ainda')).toBeNull();
+    expect(screen.getByRole('button', { name: /Tentar novamente/ })).toBeTruthy();
+  });
+
+  it('loading inicial anuncia role=status com aria-busy', () => {
+    server.use(http.get(DOCUMENTS_URL, () => new Promise(() => {})));
+    rtlRender(<PropostasList />);
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+  });
+});
