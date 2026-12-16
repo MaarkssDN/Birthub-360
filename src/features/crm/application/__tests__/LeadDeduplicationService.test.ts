@@ -20,6 +20,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const leadGroupBy = vi.fn();
 const leadFindMany = vi.fn();
 const leadDeleteMany = vi.fn();
+const leadUpdate = vi.fn();
+const auditLog = vi.fn();
+const runInTransactionMock = vi.fn(async (fn: () => Promise<unknown>) => fn());
 const noteUpdateMany = vi.fn();
 const timelineEventUpdateMany = vi.fn();
 const activityUpdateMany = vi.fn();
@@ -47,6 +50,17 @@ const REMAINING_LEAD_RELATION_MODELS = [
   'emailMessage',
   'cadenceCalendarEvent',
   'dealClosureEvent',
+  // FIX-DEDUP-RESIDUO-20261215: as 10 relações com leadId que faltavam na lista de 22.
+  'agentMemory',
+  'multichannelCadenceEnrollment',
+  'externalCrmSyncLog',
+  'birthub360CallResult',
+  'callAttempt',
+  'leadTouchpoint',
+  'publicLeadConsent',
+  'flywheelApproachRecord',
+  'rebalanceApproval',
+  'flywheelFewShotExample',
 ] as const;
 type UpdateManyMock = ReturnType<typeof vi.fn<(...args: unknown[]) => unknown>>;
 const remainingUpdateManyMocks = Object.fromEntries(
@@ -54,11 +68,17 @@ const remainingUpdateManyMocks = Object.fromEntries(
 ) as Record<(typeof REMAINING_LEAD_RELATION_MODELS)[number], UpdateManyMock>;
 
 vi.mock('../../../../lib/prisma.js', () => ({
+  // FIX-DEDUP-JADE-20261215: no código real `runInTransaction` abre a transação e roteia
+  // toda operação do client estendido para ela (rollback do grupo inteiro em caso de falha).
+  // Aqui o mock só executa o callback — a atomicidade real exige Postgres (integração).
+  runInTransaction: (...args: unknown[]) =>
+    runInTransactionMock(...(args as [() => Promise<unknown>])),
   prisma: {
     lead: {
       groupBy: (...args: unknown[]) => leadGroupBy(...args),
       findMany: (...args: unknown[]) => leadFindMany(...args),
       deleteMany: (...args: unknown[]) => leadDeleteMany(...args),
+      update: (...args: unknown[]) => leadUpdate(...args),
     },
     note: {
       updateMany: (...args: unknown[]) => noteUpdateMany(...args),
@@ -80,12 +100,17 @@ vi.mock('../../../../lib/prisma.js', () => ({
 vi.mock('../../../../lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
+vi.mock('../../../../lib/audit/audit.service.js', () => ({
+  AuditService: { log: (...args: unknown[]) => auditLog(...args) },
+}));
 
 const { requestContext } = await import('../../../../lib/async-context.js');
-const { LeadDeduplicationService } = await import('../LeadDeduplicationService.js');
+const { LeadDeduplicationService, planLeadScalarMerge } =
+  await import('../LeadDeduplicationService.js');
 
 afterEach(() => {
   vi.clearAllMocks();
+  runInTransactionMock.mockImplementation(async (fn: () => Promise<unknown>) => fn());
 });
 
 describe('LeadDeduplicationService.deduplicateByEmail', () => {
@@ -162,10 +187,33 @@ describe('LeadDeduplicationService.deduplicateByEmail', () => {
         data: { leadId: 'lead-high-value' },
       });
     }
-    // As 19 relações restantes foram todas chamadas (nenhuma esquecida silenciosamente).
+    // As 29 relações restantes foram todas chamadas (nenhuma esquecida silenciosamente).
     for (const mock of Object.values(remainingUpdateManyMocks)) {
       expect(mock).toHaveBeenCalledTimes(1);
     }
+
+    // FIX-DEDUP-RESIDUO-20261215: amostra das 10 relações incluídas — com organizationId
+    // quando o model tem a coluna; CallAttempt não tem (tenant via leadId/RLS).
+    for (const model of [
+      'agentMemory',
+      'multichannelCadenceEnrollment',
+      'externalCrmSyncLog',
+      'birthub360CallResult',
+      'leadTouchpoint',
+      'publicLeadConsent',
+      'flywheelApproachRecord',
+      'rebalanceApproval',
+      'flywheelFewShotExample',
+    ] as const) {
+      expect(remainingUpdateManyMocks[model]).toHaveBeenCalledWith({
+        where: { leadId: { in: ['lead-mid-value', 'lead-low-value'] }, organizationId: 'org-1' },
+        data: { leadId: 'lead-high-value' },
+      });
+    }
+    expect(remainingUpdateManyMocks.callAttempt).toHaveBeenCalledWith({
+      where: { leadId: { in: ['lead-mid-value', 'lead-low-value'] } },
+      data: { leadId: 'lead-high-value' },
+    });
 
     // A reatribuição do dado dependente acontece ANTES do delete dos leads duplicados — senão a
     // policy de RLS de Note/TimelineEvent (que resolve o tenant via join com Lead) já não
@@ -297,5 +345,162 @@ describe('LeadDeduplicationService.previewDuplicates', () => {
     const result = await service.previewDuplicates('org-1');
 
     expect(result.groups).toEqual([]);
+  });
+});
+
+describe('FIX-DEDUP-JADE-20261215 — atomicidade, escalares e auditoria do merge', () => {
+  it('preenche só campos vazios do sobrevivente, une tags/customFields, não sobrescreve conflito e grava LEAD_MERGE com ator e snapshot', async () => {
+    leadGroupBy.mockResolvedValue([{ contactId: 'contact-1' }]);
+    leadFindMany.mockResolvedValue([
+      {
+        id: 'survivor',
+        amount: 5000,
+        currency: 'BRL',
+        title: null,
+        owner: 'ana',
+        status: 'Lead_Recebido',
+        tags: ['a'],
+        customFields: { origem: 'site' },
+      },
+      {
+        id: 'dup-1',
+        amount: 100,
+        currency: 'BRL',
+        title: 'Título do duplicado',
+        owner: 'bruno',
+        status: 'Qualificado',
+        tags: ['a', 'b'],
+        customFields: { origem: 'indicacao', segmento: 'transporte' },
+      },
+    ]);
+    noteUpdateMany.mockResolvedValue({ count: 3 });
+    leadDeleteMany.mockResolvedValue({ count: 1 });
+    auditLog.mockResolvedValue(undefined);
+
+    const service = new LeadDeduplicationService();
+    const result = await requestContext.run(
+      { tenantId: 'org-1', userId: 'user-42', role: 'ADMIN' },
+      () => service.deduplicateByEmail('org-1'),
+    );
+
+    expect(result).toEqual({ merged: 1 });
+    // Grupo inteiro dentro de uma transação (rollback em falha — prova real é integração PG).
+    expect(runInTransactionMock).toHaveBeenCalledTimes(1);
+    expect(runInTransactionMock.mock.calls[0][1]).toEqual({ organizationId: 'org-1' });
+
+    // Escalar vazio preenchido; owner preenchido NÃO sobrescrito; tags unidas;
+    // customFields completado por chave ausente sem trocar a existente.
+    expect(leadUpdate).toHaveBeenCalledWith({
+      where: { id: 'survivor' },
+      data: {
+        title: 'Título do duplicado',
+        tags: ['a', 'b'],
+        customFields: { origem: 'site', segmento: 'transporte' },
+      },
+    });
+
+    // Trilha completa na mesma transação, com ator preservado do contexto.
+    expect(auditLog).toHaveBeenCalledTimes(1);
+    const auditArg = auditLog.mock.calls[0][0] as Record<string, any>;
+    expect(auditArg.action).toBe('LEAD_MERGE');
+    expect(auditArg.entity).toBe('Lead');
+    expect(auditArg.entityId).toBe('survivor');
+    expect(auditArg.actorId).toBe('user-42');
+    expect(auditArg.tenantId).toBe('org-1');
+    expect(auditArg.beforeState.contactId).toBe('contact-1');
+    expect(auditArg.beforeState.duplicates).toEqual([
+      expect.objectContaining({ id: 'dup-1', title: 'Título do duplicado', owner: 'bruno' }),
+    ]);
+    expect(auditArg.afterState.duplicateIds).toEqual(['dup-1']);
+    expect(auditArg.afterState.filledFields).toEqual(
+      expect.arrayContaining(['title', 'tags', 'customFields']),
+    );
+    expect(auditArg.afterState.reassignmentCounts.note).toBe(3);
+    const conflictFields = (auditArg.afterState.conflicts as Array<{ field: string }>).map(
+      (c) => c.field,
+    );
+    expect(conflictFields).toEqual(
+      expect.arrayContaining(['owner', 'status', 'customFields.origem']),
+    );
+
+    // Auditoria depois do soft-delete e ainda dentro do callback transacional:
+    // se ela falhar, o rollback desfaz o merge inteiro.
+    expect(leadDeleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+      auditLog.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('falha no meio das reatribuições propaga e nunca chega ao soft-delete nem à trilha (grupo não mescla parcial)', async () => {
+    leadGroupBy.mockResolvedValue([{ contactId: 'contact-1' }]);
+    leadFindMany.mockResolvedValue([
+      { id: 'survivor', amount: 10 },
+      { id: 'dup-1', amount: 5 },
+    ]);
+    noteUpdateMany.mockResolvedValue({ count: 1 });
+    timelineEventUpdateMany.mockRejectedValue(new Error('falha na reatribuição'));
+
+    const service = new LeadDeduplicationService();
+    await expect(service.deduplicateByEmail('org-1')).rejects.toThrow('falha na reatribuição');
+
+    expect(leadDeleteMany).not.toHaveBeenCalled();
+    expect(auditLog).not.toHaveBeenCalled();
+    expect(leadUpdate).not.toHaveBeenCalled();
+  });
+
+  it('preserva userId/role do contexto durante as queries (ator não se perde no merge)', async () => {
+    let storeDuranteBusca: { tenantId?: string; userId?: string } | undefined;
+    leadGroupBy.mockImplementation(async () => {
+      storeDuranteBusca = requestContext.getStore();
+      return [];
+    });
+
+    const service = new LeadDeduplicationService();
+    await requestContext.run({ tenantId: 'org-1', userId: 'user-42', role: 'ADMIN' }, () =>
+      service.deduplicateByEmail('org-1'),
+    );
+
+    expect(storeDuranteBusca?.tenantId).toBe('org-1');
+    expect(storeDuranteBusca?.userId).toBe('user-42');
+  });
+
+  it('planLeadScalarMerge: amount vazio só preenche na mesma moeda; bitrixLeadId nunca é copiado', () => {
+    const mesmaMoeda = planLeadScalarMerge(
+      { id: 's', amount: null, currency: 'BRL', bitrixLeadId: null },
+      [{ id: 'd', amount: 900, currency: 'BRL', bitrixLeadId: '123' }],
+    );
+    expect(mesmaMoeda.data).toEqual({ amount: 900 });
+    expect(mesmaMoeda.conflicts.map((c) => c.field)).toContain('bitrixLeadId');
+
+    const moedaDiferente = planLeadScalarMerge({ id: 's', amount: null, currency: 'BRL' }, [
+      { id: 'd', amount: 900, currency: 'USD' },
+    ]);
+    expect(moedaDiferente.data).toEqual({});
+    expect(moedaDiferente.conflicts.map((c) => c.field)).toEqual(
+      expect.arrayContaining(['amount', 'currency']),
+    );
+  });
+});
+
+describe('FIX-DEDUP-RESIDUO-20261215 — cobertura de relações leadId no schema', () => {
+  it('toda relação com leadId no schema está na lista de reatribuição e nenhuma tem unique envolvendo leadId', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const schema = readFileSync(join(process.cwd(), 'prisma/schema.prisma'), 'utf8');
+    const camel = (name: string) =>
+      name === 'WhatsAppMessage' ? 'whatsAppMessage' : name[0].toLowerCase() + name.slice(1);
+    const withLeadId: string[] = [];
+    for (const match of schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)) {
+      const [, model, body] = match;
+      if (!/^\s*leadId\b/m.test(body)) continue;
+      withLeadId.push(camel(model));
+      // Unique envolvendo leadId faria o updateMany em lote colidir com o sobrevivente.
+      for (const unique of body.matchAll(/@@unique\(\[([^\]]+)\]\)/g)) {
+        expect(unique[1], `${model} @@unique`).not.toContain('leadId');
+      }
+      expect(body, `${model} leadId @unique`).not.toMatch(/^\s*leadId\b.*@unique/m);
+    }
+    const covered = ['note', 'timelineEvent', 'activity', ...REMAINING_LEAD_RELATION_MODELS].sort();
+    expect(withLeadId.sort()).toEqual(covered);
+    expect(withLeadId).toHaveLength(32);
   });
 });
