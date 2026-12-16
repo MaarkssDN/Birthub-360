@@ -45,6 +45,7 @@ export function useLanding360LeadForm(abVariant: HeroVariant) {
 
   const handleLeadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (leadLoading) return;
     setLeadError('');
     // LGPD: consentimento nunca pré-marcado — o envio exige a caixa marcada.
     if (!leadForm.consent) {
@@ -82,7 +83,10 @@ export function useLanding360LeadForm(abVariant: HeroVariant) {
         success?: boolean;
         error?: string;
       } | null;
-      if (!res.ok || data?.ok === false || data?.success === false) {
+      // Verdade de estado: sucesso só com confirmação explícita do servidor
+      // (contrato real: 202 { ok: true }). Um 2xx com corpo vazio/ambíguo
+      // (proxy, HTML, JSON inesperado) NÃO é solicitação recebida.
+      if (!res.ok || (data?.ok !== true && data?.success !== true)) {
         setLeadError(leadSubmitErrorMessage(data?.error));
         return;
       }
