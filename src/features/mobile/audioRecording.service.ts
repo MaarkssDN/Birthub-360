@@ -8,6 +8,14 @@
  */
 
 import {
+  isFieldMeetingConsentMethod,
+  isFieldMeetingConsentTextVersion,
+  MAX_FIELD_MEETING_AUDIO_BYTES,
+  MAX_FIELD_MEETING_DURATION_MS,
+  normalizeFieldMeetingAudioMimeType,
+  parseFieldMeetingTimestamp,
+} from './fieldMeetingConsent.js';
+import {
   type FieldMeetingAudioPayload,
   type OfflineQueueItem,
   offlineSyncService,
@@ -21,19 +29,30 @@ export interface AudioRecordingResult {
   mimeType: string;
   sizeBytes: number;
   durationMs: number;
+  recordedAt: string;
+  consentGrantedAt: string;
+  consentMethod: string;
+  textVersion: string;
 }
 
 export interface AudioRecordingOptions {
   mimeType?: string;
   audioBitsPerSecond?: number;
   timeSliceMs?: number;
+  /** Consentimento do titular é pré-condição da captura, não só do envio. */
+  consentGranted: boolean;
+  consentGrantedAt?: string;
+  consentMethod?: string;
+  textVersion?: string;
 }
 
 export interface RecordFieldMeetingInput {
   title: string;
-  leadId?: string;
+  /** Obrigatório: vincula a gravação ao titular (erasure/retenção LGPD). */
+  leadId: string;
   meetingNotes?: string;
   consentGranted: boolean;
+  consentGrantedAt: string;
   consentMethod?: string;
   textVersion?: string;
 }
@@ -47,6 +66,11 @@ export class AudioRecordingService {
   private pausedTime = 0;
   private totalPausedDuration = 0;
   private onStateChangeListeners = new Set<(state: AudioRecordingState) => void>();
+  private consentSnapshot: {
+    consentGrantedAt: string;
+    consentMethod: string;
+    textVersion: string;
+  } | null = null;
 
   /**
    * Verifica se o ambiente possui suporte à API de gravação de áudio MediaRecorder.
@@ -86,8 +110,9 @@ export class AudioRecordingService {
    * Verifica permissão de microfone.
    */
   public async hasPermission(): Promise<boolean> {
+    // Fail-closed: permissão desconhecida não é permissão concedida.
     if (typeof navigator === 'undefined' || !navigator.permissions) {
-      return true; // Assume permissão solicitada on-demand caso permissions API não exista
+      return false;
     }
     try {
       const permission = await navigator.permissions.query({
@@ -95,7 +120,7 @@ export class AudioRecordingService {
       });
       return permission.state === 'granted';
     } catch {
-      return true;
+      return false;
     }
   }
 
@@ -119,10 +144,32 @@ export class AudioRecordingService {
   /**
    * Inicia a gravação de áudio da reunião.
    */
-  public async startRecording(options?: AudioRecordingOptions): Promise<void> {
-    if (this.state === 'recording') {
-      return;
+  public async startRecording(options: AudioRecordingOptions): Promise<void> {
+    if (this.state === 'recording' || this.state === 'paused') {
+      throw new Error('Já existe uma gravação em andamento ou pausada.');
     }
+    if (!options?.consentGranted) {
+      throw new Error('Gravação não pode iniciar sem consentimento prévio do titular (LGPD).');
+    }
+    const consentMethod = options.consentMethod || 'FIELD_VERBAL_CONSENT';
+    const textVersion = options.textVersion || 'v1.0';
+    if (!isFieldMeetingConsentMethod(consentMethod)) {
+      throw new Error('Método de consentimento não reconhecido.');
+    }
+    if (!isFieldMeetingConsentTextVersion(textVersion)) {
+      throw new Error('Versão do texto de consentimento não reconhecida.');
+    }
+    const consentGrantedAt = options.consentGrantedAt
+      ? parseFieldMeetingTimestamp(options.consentGrantedAt)
+      : new Date();
+    if (!consentGrantedAt || consentGrantedAt.getTime() > Date.now() + 5 * 60 * 1000) {
+      throw new Error('Horário do consentimento inválido.');
+    }
+    this.consentSnapshot = {
+      consentGrantedAt: consentGrantedAt.toISOString(),
+      consentMethod,
+      textVersion,
+    };
 
     if (!this.isSupported()) {
       throw new Error('Gravação de áudio não é suportada neste navegador ou ambiente.');
@@ -149,9 +196,19 @@ export class AudioRecordingService {
       this.mediaRecorder = new MediaRecorder(this.stream);
     }
 
+    let capturedBytes = 0;
     this.mediaRecorder.ondataavailable = (event: BlobEvent) => {
       if (event.data && event.data.size > 0) {
+        capturedBytes += event.data.size;
         this.audioChunks.push(event.data);
+        // Teto de captura: chunks vivem em memória até o stop; sem limite, uma
+        // gravação esquecida estoura memória e nunca entra na fila (50 MB/4 h).
+        if (
+          capturedBytes > MAX_FIELD_MEETING_AUDIO_BYTES ||
+          this.getDurationMs() > MAX_FIELD_MEETING_DURATION_MS
+        ) {
+          void this.stopRecording().catch(() => undefined);
+        }
       }
     };
 
@@ -176,7 +233,10 @@ export class AudioRecordingService {
   /**
    * Retoma a gravação pausada.
    */
-  public resumeRecording(): void {
+  public resumeRecording(consentGranted: boolean): void {
+    if (!consentGranted) {
+      throw new Error('Gravação não pode retomar sem consentimento vigente do titular (LGPD).');
+    }
     if (this.state !== 'paused' || !this.mediaRecorder) return;
     if (this.mediaRecorder.state === 'paused') {
       this.totalPausedDuration += Date.now() - this.pausedTime;
@@ -199,6 +259,21 @@ export class AudioRecordingService {
       if (!this.mediaRecorder) {
         return reject(new Error('MediaRecorder indisponível.'));
       }
+      // onstop pode nunca disparar (aba suspensa/driver): sem timeout a UI
+      // fica presa em "gravando" e o áudio nunca é entregue nem descartado.
+      const timeout = setTimeout(() => {
+        this.cleanup();
+        this.setState('idle');
+        reject(new Error('Tempo esgotado ao finalizar a gravação.'));
+      }, 10_000);
+      const settle =
+        <T>(fn: (value: T) => void) =>
+        (value: T) => {
+          clearTimeout(timeout);
+          fn(value);
+        };
+      const resolveOnce = settle(resolve);
+      const rejectOnce = settle(reject);
 
       this.mediaRecorder.onstop = async () => {
         try {
@@ -209,22 +284,30 @@ export class AudioRecordingService {
           this.cleanup();
           this.setState('stopped');
 
-          resolve({
+          const consent = this.consentSnapshot;
+          resolveOnce({
             blob,
             base64,
             mimeType: effectiveMimeType,
             sizeBytes: blob.size,
             durationMs,
+            recordedAt: new Date(this.startTime).toISOString(),
+            consentGrantedAt: consent?.consentGrantedAt ?? new Date(this.startTime).toISOString(),
+            consentMethod: consent?.consentMethod ?? 'FIELD_VERBAL_CONSENT',
+            textVersion: consent?.textVersion ?? 'v1.0',
           });
         } catch (err) {
           this.cleanup();
           this.setState('idle');
-          reject(err);
+          rejectOnce(err instanceof Error ? err : new Error(String(err)));
         }
       };
 
       if (this.mediaRecorder.state !== 'inactive') {
         this.mediaRecorder.stop();
+      } else if (this.mediaRecorder.onstop) {
+        // Já inativo (ex.: parado pelo teto de captura): dispara o fechamento.
+        this.mediaRecorder.onstop(new Event('stop'));
       }
     });
   }
@@ -241,6 +324,7 @@ export class AudioRecordingService {
       }
     }
     this.cleanup();
+    this.consentSnapshot = null;
     this.setState('idle');
   }
 
@@ -323,18 +407,49 @@ export class AudioRecordingService {
         'Gravação de reunião não pode ser enfileirada sem consentimento prévio do titular (LGPD).',
       );
     }
+    if (!input.leadId?.trim()) {
+      throw new Error('Gravação de reunião exige lead vinculado ao titular (LGPD).');
+    }
+    const consentMethod = input.consentMethod || 'FIELD_VERBAL_CONSENT';
+    const textVersion = input.textVersion || 'v1.0';
+    if (!isFieldMeetingConsentMethod(consentMethod)) {
+      throw new Error('Método de consentimento não reconhecido.');
+    }
+    if (!isFieldMeetingConsentTextVersion(textVersion)) {
+      throw new Error('Versão do texto de consentimento não reconhecida.');
+    }
+    const consentGrantedAt = parseFieldMeetingTimestamp(input.consentGrantedAt);
+    const recordedAt = parseFieldMeetingTimestamp(recordingResult.recordedAt);
+    if (!consentGrantedAt || !recordedAt) {
+      throw new Error('Horários de consentimento/gravação inválidos.');
+    }
+    if (consentGrantedAt.getTime() > recordedAt.getTime() + 5 * 60 * 1000) {
+      throw new Error('Consentimento posterior ao início da gravação.');
+    }
+    if (!normalizeFieldMeetingAudioMimeType(recordingResult.mimeType)) {
+      throw new Error('Formato de áudio não suportado.');
+    }
+    if (
+      recordingResult.sizeBytes <= 0 ||
+      recordingResult.sizeBytes > MAX_FIELD_MEETING_AUDIO_BYTES ||
+      recordingResult.durationMs <= 0 ||
+      recordingResult.durationMs > MAX_FIELD_MEETING_DURATION_MS
+    ) {
+      throw new Error('Áudio fora dos limites de tamanho/duração permitidos.');
+    }
 
     const payload: FieldMeetingAudioPayload = {
       title: input.title,
-      leadId: input.leadId,
+      leadId: input.leadId.trim(),
       audioData: recordingResult.base64,
       audioMimeType: recordingResult.mimeType,
       audioSizeBytes: recordingResult.sizeBytes,
       durationMs: recordingResult.durationMs,
-      recordedAt: new Date().toISOString(),
+      recordedAt: recordedAt.toISOString(),
       consentGranted: true,
-      consentMethod: input.consentMethod || 'FIELD_VERBAL_CONSENT',
-      textVersion: input.textVersion || 'v1.0',
+      consentGrantedAt: consentGrantedAt.toISOString(),
+      consentMethod,
+      textVersion,
       meetingNotes: input.meetingNotes,
     };
 

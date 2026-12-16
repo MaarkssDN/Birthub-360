@@ -130,6 +130,10 @@ describe('OfflineSyncService com storage criptografado', () => {
       audioMimeType: 'audio/webm',
       audioSizeBytes: 7,
       meetingNotes: 'PII: paciente João, plano Ouro',
+      leadId: 'lead-real-1',
+      durationMs: 1000,
+      recordedAt: new Date().toISOString(),
+      consentGrantedAt: new Date().toISOString(),
       consentGranted: true,
     });
     // Aguarda persistência assíncrona (enqueue dispara persistQueue fire-and-forget;

@@ -8,6 +8,14 @@
  */
 
 import { api } from '../../lib/api.js';
+import {
+  isFieldMeetingConsentMethod,
+  isFieldMeetingConsentTextVersion,
+  MAX_FIELD_MEETING_AUDIO_BYTES,
+  MAX_FIELD_MEETING_DURATION_MS,
+  normalizeFieldMeetingAudioMimeType,
+  parseFieldMeetingTimestamp,
+} from './fieldMeetingConsent.js';
 import { createDefaultOfflineStorage } from './services/encryptedOfflineStorage.service.js';
 import type { StorageAdapter } from './services/offlineStorageAdapter.js';
 
@@ -29,6 +37,7 @@ export interface FieldMeetingAudioPayload {
   durationMs?: number;
   recordedAt?: string;
   consentGranted: boolean;
+  consentGrantedAt: string;
   consentMethod?: string;
   textVersion?: string;
   meetingNotes?: string;
@@ -114,7 +123,18 @@ export interface OfflineSyncServiceOptions {
    * reenviada sob a sessão de outra conta no mesmo aparelho.
    */
   tenantId?: string;
+  /**
+   * Fail-closed: sem escopo de tenant/usuário vinculado via `setTenantScope`,
+   * nada é enfileirado nem sincronizado. O singleton de produção usa isto para
+   * nunca reenviar áudio de uma conta sob a sessão de outra no mesmo aparelho.
+   */
+  requireTenantScope?: boolean;
+  /** TTL de retenção local do áudio de campo na fila (default 7 dias). */
+  queueTtlMs?: number;
 }
+
+/** Retenção local máxima do áudio de campo pendente/falho no aparelho. */
+export const DEFAULT_OFFLINE_AUDIO_QUEUE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const DEFAULT_STORAGE_KEY = 'birthhub_offline_sync_queue_v1';
 const DEFAULT_ID_MAP_KEY = 'birthhub_offline_id_mappings_v1';
@@ -347,6 +367,11 @@ export class OfflineSyncService {
   private maxRetries: number;
   private storageKey: string;
   private idMapKey: string;
+  private tenantScope: string | null;
+  private readonly requireTenantScope: boolean;
+  private readonly queueTtlMs: number;
+  private readonly explicitStorageKeys: boolean;
+  private scopeReady: Promise<void> | null = null;
 
   private queue: OfflineQueueItem[] = [];
   private idMap = new Map<string, string>();
@@ -369,7 +394,11 @@ export class OfflineSyncService {
     // Isolamento multi-tenant: com tenantId e sem chaves explícitas, o storage da
     // fila é namespacado por tenant — mutações pendentes de uma conta nunca são
     // reenviadas sob a sessão de outra conta no mesmo dispositivo.
-    const tenantSuffix = options.tenantId ? `:${options.tenantId}` : '';
+    this.tenantScope = options.tenantId?.trim() || null;
+    this.requireTenantScope = options.requireTenantScope ?? false;
+    this.queueTtlMs = options.queueTtlMs ?? DEFAULT_OFFLINE_AUDIO_QUEUE_TTL_MS;
+    this.explicitStorageKeys = Boolean(options.storageKey || options.idMapKey);
+    const tenantSuffix = this.tenantScope ? `:${this.tenantScope}` : '';
     this.storageKey = options.storageKey || `${DEFAULT_STORAGE_KEY}${tenantSuffix}`;
     this.idMapKey = options.idMapKey || `${DEFAULT_ID_MAP_KEY}${tenantSuffix}`;
 
@@ -387,6 +416,63 @@ export class OfflineSyncService {
         void this.sync();
       }
     });
+  }
+
+  private whenReady(): Promise<void> {
+    return this.scopeReady ?? this.ready;
+  }
+
+  public getTenantScope(): string | null {
+    return this.tenantScope;
+  }
+
+  /**
+   * Vincula a fila ao escopo tenant+usuário da sessão atual. Trocar de escopo
+   * troca as chaves de storage (fila da conta anterior fica isolada na chave
+   * dela, nunca é carregada nem sincronizada sob a nova sessão).
+   */
+  public async setTenantScope(scope: string | null): Promise<void> {
+    const normalized = scope?.trim() || null;
+    if (normalized === this.tenantScope) {
+      await this.whenReady();
+      return;
+    }
+    await this.whenReady();
+    await this.persistQueue();
+    await this.persistIdMap();
+    this.tenantScope = normalized;
+    if (!this.explicitStorageKeys) {
+      const suffix = normalized ? `:${normalized}` : '';
+      this.storageKey = `${DEFAULT_STORAGE_KEY}${suffix}`;
+      this.idMapKey = `${DEFAULT_ID_MAP_KEY}${suffix}`;
+    }
+    this.queue = [];
+    this.idMap = new Map();
+    this.scopeReady = this.loadFromStorage().then(() => {
+      this.emit({ type: 'queue_loaded', pendingCount: this.getPendingCount() });
+    });
+    await this.scopeReady;
+  }
+
+  private assertTenantScopeForWrite(): void {
+    if (this.requireTenantScope && !this.tenantScope) {
+      throw new Error('Fila offline sem escopo de tenant/usuário vinculado; operação recusada.');
+    }
+  }
+
+  /**
+   * Retenção local: áudio de campo pendente/falho expira após o TTL e é
+   * removido do aparelho, em vez de ficar retido indefinidamente.
+   */
+  public purgeExpiredAudioQueue(now: number = Date.now()): number {
+    const cutoff = now - this.queueTtlMs;
+    const before = this.queue.length;
+    this.queue = this.queue.filter(
+      (item) => item.type !== 'FIELD_MEETING_AUDIO' || item.timestamp >= cutoff,
+    );
+    const removed = before - this.queue.length;
+    if (removed > 0) void this.persistQueue();
+    return removed;
   }
 
   /**
@@ -407,6 +493,16 @@ export class OfflineSyncService {
             }
           }
           this.queue = parsed;
+          // Migração: itens gravados antes do carimbo de escopo, dentro do
+          // storage já namespacado deste tenant, pertencem a este escopo.
+          if (this.tenantScope) {
+            for (const item of this.queue) {
+              if (item && typeof item === 'object' && !item.meta?.tenantScope) {
+                item.meta = { ...(item.meta ?? {}), tenantScope: this.tenantScope };
+              }
+            }
+          }
+          this.purgeExpiredAudioQueue();
           void this.persistQueue();
         }
       }
@@ -494,7 +590,9 @@ export class OfflineSyncService {
     dependsOnTempId?: string;
     meta?: Record<string, unknown>;
   }): Promise<OfflineQueueItem<T>> {
-    await this.ready;
+    await this.whenReady();
+    this.assertTenantScopeForWrite();
+    this.purgeExpiredAudioQueue();
     const item: OfflineQueueItem<T> = {
       id: generateTemporaryId('op'),
       // Chave estável gerada UMA vez no enqueue: persiste com o item e é reenviada
@@ -510,7 +608,7 @@ export class OfflineSyncService {
       maxRetries: this.maxRetries,
       temporaryId: params.temporaryId,
       dependsOnTempId: params.dependsOnTempId,
-      meta: params.meta,
+      meta: { ...(params.meta ?? {}), tenantScope: this.tenantScope ?? undefined },
     };
 
     this.queue.push(item as OfflineQueueItem);
@@ -550,7 +648,7 @@ export class OfflineSyncService {
     leadId: string,
     leadData: Record<string, unknown>,
   ): Promise<OfflineQueueItem> {
-    await this.ready;
+    await this.whenReady();
     const isTemp = leadId.startsWith('temp_') || this.queue.some((q) => q.temporaryId === leadId);
 
     return this.enqueue({
@@ -570,7 +668,7 @@ export class OfflineSyncService {
     leadId: string,
     noteData: { content: string; author: string },
   ): Promise<OfflineQueueItem> {
-    await this.ready;
+    await this.whenReady();
     const isTemp = leadId.startsWith('temp_') || this.queue.some((q) => q.temporaryId === leadId);
 
     return this.enqueue({
@@ -590,7 +688,32 @@ export class OfflineSyncService {
     payload: FieldMeetingAudioPayload,
     tempId?: string,
   ): Promise<OfflineQueueItem<FieldMeetingAudioPayload>> {
-    await this.ready;
+    await this.whenReady();
+    if (!payload.consentGranted) {
+      throw new Error('Áudio de campo sem consentimento do titular não entra na fila.');
+    }
+    if (!payload.leadId?.trim()) {
+      throw new Error('Áudio de campo exige lead vinculado ao titular (LGPD).');
+    }
+    if (
+      !isFieldMeetingConsentMethod(payload.consentMethod || 'FIELD_VERBAL_CONSENT') ||
+      !isFieldMeetingConsentTextVersion(payload.textVersion || 'v1.0') ||
+      !parseFieldMeetingTimestamp(payload.consentGrantedAt) ||
+      !parseFieldMeetingTimestamp(payload.recordedAt)
+    ) {
+      throw new Error('Consentimento do áudio de campo inválido ou incompleto.');
+    }
+    if (
+      !payload.audioData ||
+      !normalizeFieldMeetingAudioMimeType(payload.audioMimeType) ||
+      payload.audioSizeBytes <= 0 ||
+      payload.audioSizeBytes > MAX_FIELD_MEETING_AUDIO_BYTES ||
+      !payload.durationMs ||
+      payload.durationMs <= 0 ||
+      payload.durationMs > MAX_FIELD_MEETING_DURATION_MS
+    ) {
+      throw new Error('Áudio de campo fora dos limites/formato permitidos.');
+    }
     const isTemp =
       payload.leadId &&
       (payload.leadId.startsWith('temp_') ||
@@ -681,7 +804,18 @@ export class OfflineSyncService {
    * Executa a sincronização completa da fila pendente contra o backend.
    */
   public async syncQueue(): Promise<SyncResult> {
-    await this.ready;
+    await this.whenReady();
+    this.purgeExpiredAudioQueue();
+    if (this.requireTenantScope && !this.tenantScope) {
+      // Sem sessão vinculada, nada sai do aparelho (fail-closed).
+      return {
+        processed: 0,
+        succeeded: 0,
+        failed: 0,
+        remaining: this.getPendingCount(),
+        errors: [],
+      };
+    }
     if (!this.isOnline()) {
       const pendingCount = this.getPendingCount();
       return {
@@ -720,6 +854,17 @@ export class OfflineSyncService {
         // Verifica se a conexão caiu no meio do processo
         if (!this.isOnline()) {
           break;
+        }
+
+        const itemScope = item.meta?.tenantScope;
+        if (typeof itemScope === 'string' && itemScope !== this.tenantScope) {
+          // Item de outra conta/tenant: nunca enviar sob a sessão atual.
+          item.status = 'failed';
+          item.lastError = 'Item de outro escopo de tenant/usuário; sincronização recusada.';
+          failed++;
+          errors.push({ id: item.id, error: item.lastError });
+          this.emit({ type: 'item_failed', item, error: new Error(item.lastError) });
+          continue;
         }
 
         const { resolvedEndpoint, resolvedPayload, blocked, blockReason } =
@@ -819,7 +964,7 @@ export class OfflineSyncService {
    * Reinicia itens que falharam de volta para 'pending' e reexecuta sincronização.
    */
   public async retryFailed(): Promise<SyncResult> {
-    await this.ready;
+    await this.whenReady();
     for (const item of this.queue) {
       if (item.status === 'failed') {
         item.status = 'pending';
@@ -835,11 +980,13 @@ export class OfflineSyncService {
    * Limpa todas as operações e mapeamentos da fila offline.
    */
   public async clearQueue(): Promise<void> {
-    await this.ready;
+    await this.whenReady();
     this.queue = [];
     this.idMap.clear();
-    void this.storage.removeItem(this.storageKey);
-    void this.storage.removeItem(this.idMapKey);
+    await Promise.all([
+      this.storage.removeItem(this.storageKey),
+      this.storage.removeItem(this.idMapKey),
+    ]);
     this.emit({ type: 'queue_cleared' });
   }
 
@@ -910,4 +1057,4 @@ export class OfflineSyncService {
 /**
  * Instância singleton exportada para uso geral na aplicação.
  */
-export const offlineSyncService = new OfflineSyncService();
+export const offlineSyncService = new OfflineSyncService({ requireTenantScope: true });

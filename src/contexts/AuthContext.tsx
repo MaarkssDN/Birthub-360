@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useEffect } from 'react';
 import {
   canAccessCommercialIntelligence,
   canAccessCopilotoIa,
@@ -11,6 +11,7 @@ import { authClient } from '../lib/auth-client.js';
 
 export interface UserSession {
   id: string;
+  organizationId: string | null;
   name: string;
   email: string;
   role: string;
@@ -84,6 +85,7 @@ function titleForRole(role: string): string {
 // mesmo formato usado pelo middleware de autenticação do servidor (authenticateToken.ts).
 interface SessionUser {
   id: string;
+  organizationId?: string | null;
   name?: string | null;
   email: string;
   role?: string;
@@ -103,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const permissions = permissionsForRole(role);
         return {
           id: sessionUser.id,
+          organizationId: sessionUser.organizationId ?? null,
           name: sessionUser.name || sessionUser.email.split('@')[0],
           email: sessionUser.email,
           role,
@@ -114,6 +117,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
       })()
     : null;
+
+  // Fila offline (áudio de campo/PII) vinculada ao escopo tenant+usuário da
+  // sessão: sem sessão, nada enfileira/sincroniza; troca de conta troca a
+  // chave de storage e nunca reenvia itens da conta anterior.
+  const sessionScope =
+    sessionUser?.id && sessionUser.organizationId
+      ? `${sessionUser.organizationId}:${sessionUser.id}`
+      : null;
+  useEffect(() => {
+    let cancelled = false;
+    void import('../features/mobile/offlineSync.service.js')
+      .then(async ({ offlineSyncService }) => {
+        if (!cancelled) await offlineSyncService.setTenantScope(sessionScope);
+      })
+      .catch(() => {
+        // Fila indisponível: singleton é fail-closed sem escopo vinculado.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionScope]);
 
   const logout = async () => {
     try {
@@ -154,7 +178,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // pelo expurgo (o resíduo, se houver, é purgado no próximo logout).
       try {
         const { offlineSyncService } = await import('../features/mobile/offlineSync.service.js');
-        const purge = offlineSyncService.clearQueue().then(() => 'done' as const);
+        const purge = offlineSyncService
+          .clearQueue()
+          .then(() => offlineSyncService.setTenantScope(null))
+          .then(() => 'done' as const);
         const timeout = new Promise<'timeout'>((resolve) =>
           setTimeout(() => resolve('timeout'), 3000),
         );
