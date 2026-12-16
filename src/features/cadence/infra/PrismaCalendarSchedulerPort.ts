@@ -88,6 +88,8 @@ export const prismaCalendarSchedulerPort: CalendarSchedulerPort = {
         start: draft.start,
         end: draft.end,
         attendees: draft.attendeeEmails,
+        timeZone: DEFAULT_TIMEZONE,
+        idempotencyKey: `cadence:${draft.leadId}:${draft.start.toISOString()}`,
       });
       googleEventId = result.googleEventId;
       meetUrl = result.meetUrl;

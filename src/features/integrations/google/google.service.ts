@@ -1,9 +1,10 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { env } from '../../../config/env.js';
 import { fetchWithTimeout, withTimeout } from '../../../lib/http.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { acquireDistributedLock } from '../../../lib/queue/distributedLock.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 
 /** Mesmo teto usado nas chamadas REST diretas (fetchWithTimeout) — google-auth-library não expõe
@@ -51,30 +52,46 @@ function createOAuthClient(): OAuth2Client {
  * organizationId e uma prova HMAC de que veio de nós, não de um callback forjado por outra
  * origem. `authenticateToken` já exige sessão válida no callback — isto é defesa adicional.
  */
-function signState(organizationId: string): string {
+const STATE_TTL_MS = 10 * 60_000;
+
+function signState(organizationId: string, userId: string): string {
   if (!env.BETTER_AUTH_SECRET) {
     throw new GoogleNotConfiguredError(
       'BETTER_AUTH_SECRET ausente — necessário para assinar o state do OAuth.',
     );
   }
-  const nonce = Date.now().toString(36);
-  const payload = `${organizationId}.${nonce}`;
+  // FIX-CALENDARIO-REUNIOES-3: state vinculado ao usuário que iniciou, com expiração de 10 min
+  // e nonce aleatório — antes era só org + timestamp, reutilizável indefinidamente por qualquer
+  // gestor da organização.
+  const expiresAt = Date.now() + STATE_TTL_MS;
+  const nonce = randomBytes(16).toString('hex');
+  const payload = [organizationId, userId, String(expiresAt), nonce]
+    .map(encodeURIComponent)
+    .join('.');
   const signature = createHmac('sha256', env.BETTER_AUTH_SECRET).update(payload).digest('hex');
   return Buffer.from(`${payload}.${signature}`, 'utf8').toString('base64url');
 }
 
-/** Verifica o `state` devolvido pelo Google e devolve o organizationId nele, ou null se inválido. */
-export function verifyState(state: string, expectedOrganizationId: string): boolean {
+/** Verifica o `state`: HMAC, organização, usuário iniciador e expiração. */
+export function verifyState(
+  state: string,
+  expectedOrganizationId: string,
+  expectedUserId: string,
+): boolean {
   if (!env.BETTER_AUTH_SECRET) return false;
   try {
     const decoded = Buffer.from(state, 'base64url').toString('utf8');
-    const [organizationId, nonce, signature] = decoded.split('.');
-    if (!organizationId || !nonce || !signature) return false;
-    if (organizationId !== expectedOrganizationId) return false;
-
-    const expected = createHmac('sha256', env.BETTER_AUTH_SECRET)
-      .update(`${organizationId}.${nonce}`)
-      .digest('hex');
+    const parts = decoded.split('.');
+    if (parts.length !== 5) return false;
+    const [orgEnc, userEnc, expiresEnc, nonce, signature] = parts;
+    const organizationId = decodeURIComponent(orgEnc);
+    const userId = decodeURIComponent(userEnc);
+    const expiresAt = Number(decodeURIComponent(expiresEnc));
+    if (!organizationId || !userId || !nonce || !signature) return false;
+    if (organizationId !== expectedOrganizationId || userId !== expectedUserId) return false;
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return false;
+    const payload = parts.slice(0, 4).join('.');
+    const expected = createHmac('sha256', env.BETTER_AUTH_SECRET).update(payload).digest('hex');
     const receivedBuf = Buffer.from(signature, 'utf8');
     const expectedBuf = Buffer.from(expected, 'utf8');
     return receivedBuf.length === expectedBuf.length && timingSafeEqual(receivedBuf, expectedBuf);
@@ -84,7 +101,7 @@ export function verifyState(state: string, expectedOrganizationId: string): bool
 }
 
 /** URL real de consentimento OAuth do Google — `state` prova que o callback corresponde a este pedido. */
-export function getGoogleAuthUrl(organizationId: string): string {
+export function getGoogleAuthUrl(organizationId: string, userId: string): string {
   const client = createOAuthClient();
   return client.generateAuthUrl({
     access_type: 'offline',
@@ -92,7 +109,7 @@ export function getGoogleAuthUrl(organizationId: string): string {
     // refresh_token na PRIMEIRA autorização de um usuário para um client, a menos que force).
     prompt: 'consent',
     scope: SCOPES,
-    state: signState(organizationId),
+    state: signState(organizationId, userId),
   });
 }
 
@@ -114,9 +131,9 @@ async function fetchConnectedEmail(accessToken: string): Promise<string> {
       502,
     );
   }
-  const data = (await response.json()) as { email?: string };
-  if (!data.email) {
-    throw new AppError('Resposta do Google não trouxe um e-mail.', 502);
+  const data = (await response.json()) as { email?: string; email_verified?: boolean };
+  if (!data.email || data.email_verified === false) {
+    throw new AppError('Conta Google sem e-mail verificado — conexão recusada.', 502);
   }
   return data.email;
 }
@@ -129,12 +146,13 @@ async function fetchConnectedEmail(accessToken: string): Promise<string> {
  */
 export async function completeGoogleCallback(
   organizationId: string,
+  userId: string,
   rawCode: unknown,
   rawState: unknown,
 ): Promise<{ email: string }> {
   const code = typeof rawCode === 'string' ? rawCode : '';
   const state = typeof rawState === 'string' ? rawState : '';
-  const stateIsValid = verifyState(state, organizationId);
+  const stateIsValid = verifyState(state, organizationId, userId);
   if (!code || !state) {
     throw new AppError('Parâmetros ausentes no retorno do Google.', 400);
   }
@@ -218,6 +236,37 @@ export async function getGoogleStatus(
 }
 
 export async function disconnectGoogle(organizationId: string): Promise<void> {
+  const connection = await prisma.googleWorkspaceConnection.findUnique({
+    where: { organizationId },
+    select: { refreshToken: true },
+  });
+  if (connection?.refreshToken) {
+    // Revoga no Google (best-effort): apagar só a linha local deixava o refresh_token válido
+    // na conta conectada. Falha de rede não impede a desconexão local.
+    try {
+      const response = await fetchWithTimeout(
+        'https://oauth2.googleapis.com/revoke',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ token: connection.refreshToken }).toString(),
+        },
+        15_000,
+        ['oauth2.googleapis.com'],
+      );
+      if (!response.ok) {
+        logger.warn(
+          { organizationId, status: response.status },
+          '[google] Revogação do token recusada; desconectando localmente mesmo assim.',
+        );
+      }
+    } catch (err) {
+      logger.warn(
+        { err, organizationId },
+        '[google] Falha ao revogar token; desconectando localmente mesmo assim.',
+      );
+    }
+  }
   await prisma.googleWorkspaceConnection.deleteMany({ where: { organizationId } });
 }
 
@@ -232,41 +281,90 @@ async function getValidAccessToken(organizationId: string, forceRefresh = false)
   if (!connection) {
     throw new GoogleNotConnectedError('Esta organização ainda não conectou uma conta Google.');
   }
-
   if (!forceRefresh && connection.expiresAt.getTime() > Date.now() + 60_000) {
     return connection.accessToken;
   }
+  return refreshAccessTokenSerialized(organizationId, forceRefresh);
+}
 
-  const client = createOAuthClient();
-  client.setCredentials({ refresh_token: connection.refreshToken });
-  const { credentials } = await withTimeout(
-    client.refreshAccessToken(),
-    OAUTH_TOKEN_TIMEOUT_MS,
-  ).catch((err) => {
-    logger.warn({ err, organizationId }, '[google] Falha/timeout ao renovar o access_token');
+/**
+ * FIX-CALENDARIO-REUNIOES-3: renovação serializada por tenant (lock distribuído + espera com
+ * releitura). Sem isto, chamadas concorrentes renovavam com o mesmo refresh_token e se
+ * sobrescreviam; a perdedora podia gravar token já invalidado.
+ */
+async function refreshAccessTokenSerialized(
+  organizationId: string,
+  forceRefresh: boolean,
+): Promise<string> {
+  const lock = await acquireDistributedLock(`google:token-refresh:${organizationId}`, 30);
+  if (!lock.acquired) {
+    // Outra réplica está renovando: aguarda e reaproveita o token novo, sem renovar de novo.
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const current = await prisma.googleWorkspaceConnection.findUnique({
+        where: { organizationId },
+      });
+      if (!current) {
+        throw new GoogleNotConnectedError('Esta organização ainda não conectou uma conta Google.');
+      }
+      if (current.expiresAt.getTime() > Date.now() + 60_000) {
+        return current.accessToken;
+      }
+    }
     throw new AppError(
-      'Não foi possível renovar a conexão com o Google agora (timeout ou falha de comunicação).',
-      502,
-    );
-  });
-  if (!credentials.access_token) {
-    throw new AppError(
-      'Falha ao renovar o access_token do Google (refresh_token pode ter sido revogado).',
+      'Renovação da conexão com o Google em andamento — tente novamente em instantes.',
       409,
     );
   }
-
-  await prisma.googleWorkspaceConnection.update({
-    where: { organizationId },
-    data: {
-      accessToken: credentials.access_token,
-      expiresAt: new Date(credentials.expiry_date || Date.now() + 3600_000),
-      // O Google às vezes reemite um refresh_token novo na renovação; guarda quando vier.
-      ...(credentials.refresh_token ? { refreshToken: credentials.refresh_token } : {}),
-    },
-  });
-
-  return credentials.access_token;
+  try {
+    // Releitura sob lock: outra renovação pode ter concluído entre a leitura inicial e o lock.
+    const connection = await prisma.googleWorkspaceConnection.findUnique({
+      where: { organizationId },
+    });
+    if (!connection) {
+      throw new GoogleNotConnectedError('Esta organização ainda não conectou uma conta Google.');
+    }
+    if (!forceRefresh && connection.expiresAt.getTime() > Date.now() + 60_000) {
+      return connection.accessToken;
+    }
+    const client = createOAuthClient();
+    client.setCredentials({ refresh_token: connection.refreshToken });
+    const { credentials } = await withTimeout(
+      client.refreshAccessToken(),
+      OAUTH_TOKEN_TIMEOUT_MS,
+    ).catch((err) => {
+      const message = err instanceof Error ? err.message : String(err);
+      if (/invalid_grant/i.test(message)) {
+        // Refresh revogado/expirado: erro acionável (reconectar), não 502 genérico repetido.
+        throw new AppError(
+          'Conexão com o Google expirada ou revogada — reconecte a conta em Integrações.',
+          409,
+        );
+      }
+      logger.warn({ err, organizationId }, '[google] Falha/timeout ao renovar o access_token');
+      throw new AppError(
+        'Não foi possível renovar a conexão com o Google agora (timeout ou falha de comunicação).',
+        502,
+      );
+    });
+    if (!credentials.access_token) {
+      throw new AppError(
+        'Falha ao renovar o access_token do Google (refresh_token pode ter sido revogado).',
+        409,
+      );
+    }
+    await prisma.googleWorkspaceConnection.update({
+      where: { organizationId },
+      data: {
+        accessToken: credentials.access_token,
+        expiresAt: new Date(credentials.expiry_date || Date.now() + 3600_000),
+        ...(credentials.refresh_token ? { refreshToken: credentials.refresh_token } : {}),
+      },
+    });
+    return credentials.access_token;
+  } finally {
+    await lock.release();
+  }
 }
 
 export interface UpcomingCalendarEvent {
@@ -283,6 +381,9 @@ export interface UpcomingCalendarEvent {
    * do Google) — usado para sugerir automaticamente qual Lead vincular (`leads/lookup?q=<email>`),
    * nunca para vincular sozinho: a extensão só oferece a sugestão, o clique continua do usuário. */
   attendees: string[];
+  /** true quando o Google devolve `date` (dia inteiro) em vez de `dateTime` — sem isto o
+   * consumidor tratava '2026-08-03' como instante e deslocava o evento conforme o fuso local. */
+  allDay: boolean;
 }
 
 /** Próximos eventos reais do Google Calendar da conta conectada — prova de que a integração funciona de verdade. */
@@ -294,9 +395,11 @@ export async function getUpcomingCalendarEvents(
 
   const params = new URLSearchParams({
     timeMin: new Date().toISOString(),
-    maxResults: String(maxResults),
+    // Teto no serviço (não só no caller): maxResults cru permitia pedir a agenda inteira.
+    maxResults: String(Math.min(50, Math.max(1, Math.trunc(maxResults) || 5))),
     singleEvents: 'true',
     orderBy: 'startTime',
+    timeZone: 'America/Sao_Paulo',
   });
   let response = await fetchWithTimeout(
     `https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`,
@@ -348,6 +451,7 @@ export async function getUpcomingCalendarEvents(
     attendees: (item.attendees || [])
       .filter((attendee) => !attendee.self && attendee.email)
       .map((attendee) => attendee.email as string),
+    allDay: !item.start?.dateTime && !!item.start?.date,
   }));
 }
 
@@ -356,6 +460,80 @@ export interface CreateCalendarEventInput {
   start: Date;
   end: Date;
   attendees?: string[];
+  /** Fuso IANA do evento (default America/Sao_Paulo) — enviado ao Google junto do dateTime. */
+  timeZone?: string;
+  /**
+   * Chave de idempotência do caller (ex.: `booking:<activityId>`). Com ela, o ID do evento é
+   * determinístico por tenant: retry após timeout ambíguo recebe 409 do Google e devolve o
+   * evento já criado, em vez de duplicar a reunião.
+   */
+  idempotencyKey?: string;
+  description?: string;
+  location?: string;
+  /** Lembretes popup em minutos antes do início (0–40320, máx. 5). */
+  reminderMinutes?: number[];
+  /** RRULE única validada (ex.: 'RRULE:FREQ=WEEKLY;COUNT=4'). */
+  recurrenceRule?: string;
+}
+
+const DEFAULT_CALENDAR_TIMEZONE = 'America/Sao_Paulo';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateCreateInput(input: CreateCalendarEventInput): {
+  summary: string;
+  attendees: string[];
+  timeZone: string;
+} {
+  const summary = input.summary?.trim();
+  if (!summary || summary.length > 1024) {
+    throw new AppError('Título do evento é obrigatório (máx. 1024 caracteres).', 400);
+  }
+  if (
+    !(input.start instanceof Date) ||
+    !(input.end instanceof Date) ||
+    Number.isNaN(input.start.getTime()) ||
+    Number.isNaN(input.end.getTime()) ||
+    input.end <= input.start
+  ) {
+    throw new AppError('Intervalo do evento inválido: fim deve ser posterior ao início.', 400);
+  }
+  const attendees = [...new Set((input.attendees ?? []).map((e) => e.trim().toLowerCase()))];
+  if (attendees.length > 100 || attendees.some((e) => !EMAIL_RE.test(e))) {
+    throw new AppError('Lista de participantes inválida (e-mails válidos, máx. 100).', 400);
+  }
+  if (input.description && input.description.length > 8192) {
+    throw new AppError('Descrição do evento excede 8192 caracteres.', 400);
+  }
+  if (input.location && input.location.length > 1024) {
+    throw new AppError('Local do evento excede 1024 caracteres.', 400);
+  }
+  const reminderMinutes = input.reminderMinutes ?? [];
+  if (
+    reminderMinutes.length > 5 ||
+    reminderMinutes.some((m) => !Number.isInteger(m) || m < 0 || m > 40320)
+  ) {
+    throw new AppError('Lembretes inválidos (inteiros 0–40320 min, máx. 5).', 400);
+  }
+  if (
+    input.recurrenceRule &&
+    (!/^RRULE:[A-Z0-9;=,\-]+$/.test(input.recurrenceRule) || input.recurrenceRule.length > 512)
+  ) {
+    throw new AppError('Regra de recorrência inválida.', 400);
+  }
+  const timeZone = input.timeZone ?? DEFAULT_CALENDAR_TIMEZONE;
+  try {
+    new Intl.DateTimeFormat('pt-BR', { timeZone });
+  } catch {
+    throw new AppError(`Fuso horário inválido: ${timeZone}.`, 400);
+  }
+  return { summary, attendees, timeZone };
+}
+
+/** ID determinístico tenant-scoped: mesma chave em outra organização gera outro ID (sem colisão
+ * nem vazamento de existência entre tenants). Hex é subconjunto do alfabeto aceito pelo Google. */
+function deterministicEventId(organizationId: string, idempotencyKey: string): string {
+  const hash = createHash('sha256').update(`${organizationId}:${idempotencyKey}`).digest('hex');
+  return `bh${hash.slice(0, 40)}`;
 }
 
 export interface CreateCalendarEventResult {
@@ -363,6 +541,9 @@ export interface CreateCalendarEventResult {
   /** Link real do Google Meet (`hangoutLink`) — `null` quando a videochamada não ficou pronta a
    * tempo (evento em si foi criado normalmente; quem chamou decide se tenta de novo depois). */
   meetUrl: string | null;
+  /** FIX-CALENDARIO-REUNIOES-6: 'pending' = evento criado, sala Meet ainda provisionando
+   * (caller deve reconsultar, não tratar como sem Meet); 'ready' = meetUrl presente. */
+  meetStatus: 'ready' | 'pending';
   /** UID usado pelo Google para este evento — vira o UID do convite ICS enviado por e-mail, para
    * o cliente de calendário do destinatário reconhecer o mesmo evento. */
   iCalUID: string | null;
@@ -383,15 +564,27 @@ export async function createCalendarEvent(
   organizationId: string,
   input: CreateCalendarEventInput,
 ): Promise<CreateCalendarEventResult> {
+  const { summary, attendees, timeZone } = validateCreateInput(input);
   let accessToken = await getValidAccessToken(organizationId);
 
-  const eventId = `atlascic${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const eventId = input.idempotencyKey
+    ? deterministicEventId(organizationId, input.idempotencyKey)
+    : `atlascic${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const eventPayload = {
     id: eventId,
-    summary: input.summary,
-    start: { dateTime: input.start.toISOString() },
-    end: { dateTime: input.end.toISOString() },
-    attendees: input.attendees ? input.attendees.map((email) => ({ email })) : undefined,
+    summary,
+    start: { dateTime: input.start.toISOString(), timeZone },
+    end: { dateTime: input.end.toISOString(), timeZone },
+    attendees: attendees.length ? attendees.map((email) => ({ email })) : undefined,
+    description: input.description,
+    location: input.location,
+    reminders: input.reminderMinutes?.length
+      ? {
+          useDefault: false,
+          overrides: input.reminderMinutes.map((minutes) => ({ method: 'popup', minutes })),
+        }
+      : undefined,
+    recurrence: input.recurrenceRule ? [input.recurrenceRule] : undefined,
     conferenceData: {
       createRequest: {
         requestId: eventId,
@@ -435,6 +628,19 @@ export async function createCalendarEvent(
       15_000,
       ['www.googleapis.com'],
     );
+  }
+
+  if (!response.ok && response.status === 409 && input.idempotencyKey) {
+    // Replay idempotente: o evento desta chave já existe (retry após timeout ambíguo).
+    const existing = await fetchWithTimeout(
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventId}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      15_000,
+      ['www.googleapis.com'],
+    );
+    if (existing.ok) {
+      response = existing;
+    }
   }
 
   if (!response.ok) {
@@ -487,8 +693,130 @@ export async function createCalendarEvent(
       { organizationId, meetUrl },
       'Google devolveu um link de Meet fora do domínio esperado.',
     );
-    return { googleEventId: event.id, meetUrl: null, iCalUID: event.iCalUID ?? null };
+    return { googleEventId: event.id, meetUrl: null, meetStatus: 'pending', iCalUID: event.iCalUID ?? null };
   }
 
-  return { googleEventId: event.id, meetUrl, iCalUID: event.iCalUID ?? null };
+  return { googleEventId: event.id, meetUrl, meetStatus: meetUrl ? 'ready' : 'pending', iCalUID: event.iCalUID ?? null };
+}
+
+/**
+ * FIX-CALENDARIO-REUNIOES-4: cancelamento idempotente no Google (404/410 = já cancelado,
+ * sucesso). Sem isto, cancelar no CRM deixava a reunião viva na agenda/Meet.
+ */
+export async function cancelCalendarEvent(
+  organizationId: string,
+  googleEventId: string,
+): Promise<{ cancelled: true; alreadyGone: boolean }> {
+  if (!googleEventId?.trim()) {
+    throw new AppError('googleEventId é obrigatório para cancelar.', 400);
+  }
+  const accessToken = await getValidAccessToken(organizationId);
+  const response = await fetchWithTimeout(
+    `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(googleEventId)}?sendUpdates=none`,
+    { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } },
+    15_000,
+    ['www.googleapis.com'],
+  );
+  if (response.status === 404 || response.status === 410) {
+    return { cancelled: true, alreadyGone: true };
+  }
+  if (!response.ok) {
+    throw new AppError(
+      `Falha ao cancelar evento no Google Calendar (HTTP ${response.status}).`,
+      502,
+    );
+  }
+  return { cancelled: true, alreadyGone: false };
+}
+
+/** Reagendamento (PATCH só de start/end) com a mesma validação de intervalo/fuso da criação. */
+export async function rescheduleCalendarEvent(
+  organizationId: string,
+  googleEventId: string,
+  input: { start: Date; end: Date; timeZone?: string },
+): Promise<{ googleEventId: string }> {
+  if (!googleEventId?.trim()) {
+    throw new AppError('googleEventId é obrigatório para reagendar.', 400);
+  }
+  const { timeZone } = validateCreateInput({
+    summary: 'reagendamento',
+    start: input.start,
+    end: input.end,
+    timeZone: input.timeZone,
+  });
+  const accessToken = await getValidAccessToken(organizationId);
+  const response = await fetchWithTimeout(
+    `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(googleEventId)}?sendUpdates=none`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        start: { dateTime: input.start.toISOString(), timeZone },
+        end: { dateTime: input.end.toISOString(), timeZone },
+      }),
+    },
+    15_000,
+    ['www.googleapis.com'],
+  );
+  if (!response.ok) {
+    throw new AppError(
+      `Falha ao reagendar evento no Google Calendar (HTTP ${response.status}).`,
+      502,
+    );
+  }
+  const data = (await response.json()) as { id?: string };
+  return { googleEventId: data.id ?? googleEventId };
+}
+
+/**
+ * FIX-CALENDARIO-REUNIOES-5: freebusy real da agenda conectada. Antes o conflito só era
+ * checado contra Activity local — reunião criada direto no Google não bloqueava o booking.
+ */
+export async function checkCalendarFreeBusy(
+  organizationId: string,
+  input: { start: Date; end: Date; timeZone?: string },
+): Promise<{ busy: { start: string; end: string }[]; hasConflict: boolean }> {
+  const { timeZone } = validateCreateInput({
+    summary: 'freebusy',
+    start: input.start,
+    end: input.end,
+    timeZone: input.timeZone,
+  });
+  if (input.end.getTime() - input.start.getTime() > 31 * 24 * 3600_000) {
+    throw new AppError('Janela de freebusy excede 31 dias.', 400);
+  }
+  const accessToken = await getValidAccessToken(organizationId);
+  const response = await fetchWithTimeout(
+    'https://www.googleapis.com/calendar/v3/freeBusy',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        timeMin: input.start.toISOString(),
+        timeMax: input.end.toISOString(),
+        timeZone,
+        items: [{ id: 'primary' }],
+      }),
+    },
+    15_000,
+    ['www.googleapis.com'],
+  );
+  if (!response.ok) {
+    throw new AppError(`Falha ao consultar disponibilidade no Google (HTTP ${response.status}).`, 502);
+  }
+  const data = (await response.json()) as {
+    calendars?: Record<string, { busy?: { start: string; end: string }[]; errors?: unknown[] }>;
+  };
+  const primary = data.calendars?.primary;
+  if (!primary || (primary.errors && primary.errors.length > 0)) {
+    throw new AppError('Google não devolveu a disponibilidade da agenda conectada.', 502);
+  }
+  const busy = primary.busy ?? [];
+  return { busy, hasConflict: busy.length > 0 };
 }
