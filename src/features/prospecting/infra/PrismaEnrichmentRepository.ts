@@ -50,14 +50,32 @@ export class PrismaEnrichmentRepository implements IEnrichmentRepository {
     return lead?.companyId ?? null;
   }
 
-  async updateCompany(id: string, data: Prisma.CompanyUpdateInput): Promise<Company> {
-    return prisma.company.update({ where: { id }, data });
+  async updateCompany(
+    id: string,
+    organizationId: string,
+    data: Prisma.CompanyUpdateInput,
+  ): Promise<Company> {
+    // Tenant no próprio WHERE (não só na leitura anterior): update por id solto
+    // dependia de o chamador ter escopado antes e de não haver troca de tenant
+    // entre leitura e escrita.
+    const { count } = await prisma.company.updateMany({
+      where: { id, organizationId },
+      data,
+    });
+    if (count === 0) throw new Error('Company not found for tenant');
+    const updated = await prisma.company.findFirst({ where: { id, organizationId } });
+    if (!updated) throw new Error('Company not found for tenant');
+    return updated;
   }
 
   async findContactsEmailsAndPhones(
     companyId: string,
+    organizationId: string,
   ): Promise<Pick<Contact, 'email' | 'phone'>[]> {
-    return prisma.contact.findMany({ where: { companyId }, select: { email: true, phone: true } });
+    return prisma.contact.findMany({
+      where: { companyId, organizationId },
+      select: { email: true, phone: true },
+    });
   }
 
   async createContacts(data: Prisma.ContactCreateManyInput[]): Promise<number> {
