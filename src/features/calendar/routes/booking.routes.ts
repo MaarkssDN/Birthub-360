@@ -22,7 +22,14 @@ import { AppError } from '../../../shared/middlewares/errorHandler.js';
 interface GoogleCalendarServiceContract {
   createCalendarEvent(
     organizationId: string,
-    input: { summary: string; start: Date; end: Date; attendees?: string[] },
+    input: {
+      summary: string;
+      start: Date;
+      end: Date;
+      attendees?: string[];
+      timeZone?: string;
+      idempotencyKey?: string;
+    },
   ): Promise<{ googleEventId: string; meetUrl: string | null; iCalUID: string | null }>;
 }
 
@@ -477,6 +484,8 @@ publicBookingRouter.post(
           attendees: [body.email, hostUser.email].filter(
             (e): e is string => !!e && e.trim() !== '',
           ),
+          timeZone: DEFAULT_BOOKING_TIMEZONE,
+          idempotencyKey: `booking:${activity.id}`,
         });
         meetUrl = event.meetUrl;
         googleEventId = event.googleEventId;
