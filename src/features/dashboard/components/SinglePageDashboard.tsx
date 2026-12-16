@@ -61,7 +61,7 @@ function greeting() {
 export function SinglePageDashboard() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const { data: stats, loading, error, refetch } = useAnalyticsDashboard(6);
+  const { data: stats, loading, error, lastUpdated, refetch } = useAnalyticsDashboard(6);
   const isOnline = useOnlineStatus();
   const { bitrixConnections } = useBitrixIntegration();
   const hasBitrixActive = bitrixConnections.length > 0;
@@ -97,7 +97,9 @@ export function SinglePageDashboard() {
   const maxFunnelCount = Math.max(...funnel.map((f) => f.count), 1);
   const byTemp = stats?.byTemperature ?? [];
 
-  if (error) {
+  // Erro em tela cheia só quando não há dado nenhum; com dado anterior,
+  // o dashboard segue visível com banner de desatualizado (ver render).
+  if (error && !stats) {
     return (
       <div className="flex-1 overflow-y-auto bg-bg p-6 lg:p-8">
         <Card
@@ -130,7 +132,8 @@ export function SinglePageDashboard() {
     );
   }
 
-  if (loading) {
+  // Skeleton só na carga inicial; refetch mantém o conteúdo (stale).
+  if (loading && !stats) {
     return (
       <div className="flex-1 overflow-y-auto bg-bg p-6 lg:p-8">
         <div className="max-w-[96rem] mx-auto space-y-6 animate-pulse">
@@ -847,6 +850,23 @@ export function SinglePageDashboard() {
   return (
     <div className="flex-1 overflow-y-auto bg-bg text-ink relative">
       <div className="w-full max-w-[98rem] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+        {error && stats && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-ink"
+          >
+            <span>
+              Falha ao atualizar os indicadores — exibindo os últimos dados carregados
+              {lastUpdated
+                ? ` às ${lastUpdated.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                : ''}
+              . {error}
+            </span>
+            <Button type="button" size="sm" variant="outline" onClick={() => refetch()}>
+              Tentar novamente
+            </Button>
+          </div>
+        )}
         {/* ── COMMAND CENTER HEADER ────────────────────────────────────────── */}
         <motion.header
           className="relative rounded-2xl border border-line bg-surface/80 backdrop-blur-xl p-6 sm:p-8 flex flex-col md:flex-row md:items-end md:justify-between gap-6 shadow-sm"
