@@ -42,16 +42,36 @@ export function RoiSimulatorModal({
   const annualRecoverableRevenue = monthlyRecoverableRevenue * 12;
 
   useEffect(() => {
+    if (!isOpen) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape') {
         onClose();
+        return;
+      }
+      // Focus trap: aria-modal exige que o Tab não escape do diálogo.
+      if (e.key === 'Tab' && modalRef.current) {
+        const focusables = modalRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      modalRef.current?.focus();
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown);
+    modalRef.current?.focus();
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      previouslyFocused?.focus?.();
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -225,7 +245,7 @@ export function RoiSimulatorModal({
           </div>
 
           {/* Card de Impacto Projetado */}
-          <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 space-y-4">
+          <div aria-live="polite" className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-3.5 rounded-xl bg-rose-50/80 dark:bg-slate-900/60 border border-rose-200 dark:border-rose-500/30">
                 <div className="text-[11px] font-mono text-rose-400 uppercase font-semibold">
@@ -256,8 +276,9 @@ export function RoiSimulatorModal({
             <div className="flex items-center gap-2 pt-2 border-t border-slate-200 dark:border-slate-800/80 text-xs font-mono text-slate-600 dark:text-slate-200">
               <Zap className="w-4 h-4 text-cyan-400 shrink-0" />
               <span>
-                <strong>Estimativa de +15 horas semanais</strong> por vendedor ao automatizar
-                preenchimento de CRM e cadências de contato.
+                <strong>Premissa ilustrativa de até +15 horas semanais</strong> por vendedor ao
+                automatizar preenchimento de CRM e cadências de contato — não é medição da sua
+                operação.
               </span>
             </div>
           </div>
