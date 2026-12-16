@@ -19,7 +19,7 @@ async function assertContactCompanyInTenant(
 ): Promise<void> {
   if (companyId === null || companyId === undefined) return;
   const found = await prisma.company.findFirst({
-    where: { id: companyId, organizationId },
+    where: { id: companyId, organizationId, deletedAt: null },
     select: { id: true },
   });
   if (!found) throw new AppError('Empresa vinculada não encontrada.', 400);
@@ -120,7 +120,7 @@ export class PrismaContactRepository implements ContactRepository {
   ): Promise<void> {
     if (!companyId) return;
     const company = await prisma.company.findFirst({
-      where: { id: companyId, organizationId },
+      where: { id: companyId, organizationId, deletedAt: null },
       select: { id: true },
     });
     if (!company) {
@@ -137,6 +137,11 @@ export class PrismaContactRepository implements ContactRepository {
     return prisma.contact.create({
       data: {
         ...data,
+        // FIX-LEADS-TENANT-2: id/soft-delete nunca vêm do payload (mass assignment).
+        id: undefined,
+        deletedAt: undefined,
+        deletedBy: undefined,
+        deleteReason: undefined,
         organizationId,
         birthDate: data.birthDate ? new Date(data.birthDate) : null,
       } as Prisma.ContactUncheckedCreateInput,
@@ -159,15 +164,24 @@ export class PrismaContactRepository implements ContactRepository {
       await assertContactCompanyInTenant(organizationId, data.companyId);
     }
 
+    // FIX-LEADS-TENANT-2: escrita autocontida no tenant (antes where só {id}, dependendo
+    // do pré-check + RLS) e sem transferência de tenant/soft-delete via payload.
     return prisma.contact.update({
-      where: { id },
-      data: updateData as Prisma.ContactUpdateInput,
+      where: { id, organizationId },
+      data: {
+        ...updateData,
+        id: undefined,
+        organizationId: undefined,
+        deletedAt: undefined,
+        deletedBy: undefined,
+        deleteReason: undefined,
+      } as Prisma.ContactUpdateInput,
     });
   }
 
   async delete(organizationId: string, id: string): Promise<Contact> {
     const existing = await prisma.contact.findFirst({ where: { id, organizationId } });
     if (!existing) throw new AppError('Contact not found', 404);
-    return prisma.contact.delete({ where: { id } });
+    return prisma.contact.delete({ where: { id, organizationId } });
   }
 }
