@@ -20,9 +20,17 @@ spec:
       app.kubernetes.io/component: web
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
+      {{- if or (not .Values.existingConfigMap) (not .Values.existingSecret) .Values.podAnnotations }}
       annotations:
+        {{- if not .Values.existingConfigMap }}
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- end }}
+        {{- if not .Values.existingSecret }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
       labels:
         {{- include "birthhub-360.selectorLabels" . | nindent 8 }}
@@ -46,9 +54,9 @@ spec:
               protocol: TCP
           envFrom:
             - configMapRef:
-                name: {{ include "birthhub-360.fullname" . }}-config
+                name: {{ include "birthhub-360.configName" . }}
             - secretRef:
-                name: {{ include "birthhub-360.fullname" . }}-secret
+                name: {{ include "birthhub-360.secretName" . }}
           # Boot roda prisma migrate deploy antes do Node subir; liveness so comeca apos o startup passar.
           startupProbe:
             httpGet:
@@ -71,6 +79,10 @@ spec:
             periodSeconds: 10
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

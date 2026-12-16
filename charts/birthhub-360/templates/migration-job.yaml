@@ -58,9 +58,9 @@ spec:
           command: ["npx", "prisma", "migrate", "deploy"]
           envFrom:
             - configMapRef:
-                name: {{ include "birthhub-360.fullname" . }}-config
+                name: {{ include "birthhub-360.configName" . }}
             - secretRef:
-                name: {{ include "birthhub-360.fullname" . }}-secret
+                name: {{ include "birthhub-360.secretName" . }}
           resources:
             {{- toYaml .Values.migrations.resources | nindent 12 }}
 {{- end }}

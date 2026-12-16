@@ -14,9 +14,14 @@ replicaCount: 2
 # porém repositório antigo) num IMAGE_NAME separado — alinhado ao mesmo valor nesta mesma onda de
 # correção, ver .agents/handoffs/onda-c0/11-para-10-argocd-ghcr-nome-antigo.md.
 image:
-  repository: ghcr.io/maarkss1/birthub-360
+  # Owner atual do repositório oficial (MaarkssDN/Birthub-360); workflows publicam
+  # ghcr.io/${{ github.repository }}:<sha>. O valor anterior (maarkss1) era owner antigo.
+  repository: ghcr.io/maarkssdn/birthub-360
   pullPolicy: IfNotPresent
-  tag: 'latest'
+  # Sem default mutável: cd-homolog.yml grava aqui a tag imutável (SHA do commit).
+  # Vazio cai no appVersion do Chart.yaml só para render local; 'latest' é rejeitado
+  # em templates/validations.yaml (IfNotPresent + latest = nó rodando versão velha).
+  tag: ''
 
 imagePullSecrets: []
 nameOverride: ''
@@ -84,7 +89,9 @@ autoscaling:
   minReplicas: 2
   maxReplicas: 10
   targetCPUUtilizationPercentage: 80
-  targetMemoryUtilizationPercentage: 80
+  # Memória desligada (0): escalar por memória de processo Node tende a thrash
+  # (heap não devolve rápido) e mascara vazamento; religar só com evidência de carga.
+  targetMemoryUtilizationPercentage: 0
 
 # Job Helm (pre-install/pre-upgrade hook, ver templates/migration-job.yaml) que roda
 # `npx prisma migrate deploy` antes de qualquer Deployment/Rollout novo ser aplicado. Se o Job
@@ -147,6 +154,16 @@ tolerations: []
 
 affinity: {}
 
+# Espalha réplicas entre nós (soft: ScheduleAnyway não bloqueia cluster de 1 nó),
+# para o PDB não ser anulado por todas as réplicas no mesmo nó.
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/component: web
+
 env:
   NODE_ENV: 'production'
   PORT: '3000'
@@ -159,6 +176,13 @@ env:
   LITELLM_URL: 'http://birthhub-360-litellm:4000'
   TEMPORAL_ADDRESS: 'temporal:7233'
   TEMPORAL_NAMESPACE: 'default'
+
+# PREFERIDO em qualquer ambiente real: Secret/ConfigMap criados fora do chart
+# (External Secrets, Sealed Secrets, kubectl) — o chart não cria, não grava
+# plaintext em values e NÃO apaga no teardown (cleanup só toca o que ele criou).
+# Vazio = chart gerencia via env/secrets abaixo (só dev/homolog descartável).
+existingSecret: ''
+existingConfigMap: ''
 
 secrets:
   # JWT_SECRET: "secret"
