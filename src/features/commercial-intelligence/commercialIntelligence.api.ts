@@ -918,10 +918,8 @@ export async function downloadExecutiveExport(
   filter: CommercialFilter,
   format: ExportFormat,
 ): Promise<void> {
-  const token = localStorage.getItem('token');
   const response = await fetch(`${BASE}/export?${qs(filter, { format })}`, {
     credentials: 'include',
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);
