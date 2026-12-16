@@ -44,6 +44,24 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
     return count > 0;
   }
 
+  async leadOwnership(
+    organizationId: string,
+    leadId: string,
+    userId: string,
+  ): Promise<'missing' | 'own' | 'other'> {
+    const lead = await prisma.lead.findFirst({
+      where: { id: leadId, organizationId },
+      select: { owner: true },
+    });
+    if (!lead) return 'missing';
+    if (lead.owner === userId) return 'own';
+    if (lead.owner) {
+      const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+      if (user?.name && user.name === lead.owner) return 'own';
+    }
+    return 'other';
+  }
+
   async companyExists(organizationId: string, id: string): Promise<boolean> {
     const count = await prisma.company.count({ where: { id, organizationId } });
     return count > 0;
@@ -167,6 +185,7 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
         audioObjectKey: true,
         audioMimeType: true,
         leadId: true,
+        createdBy: true,
       },
     });
   }
@@ -188,6 +207,7 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
     return prisma.copilotoConversation.findMany({
       where: {
         organizationId,
+        createdBy: filter.createdBy,
         status: filter.status,
         leadId: filter.leadId,
         companyId: filter.companyId,
