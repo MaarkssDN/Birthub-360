@@ -577,7 +577,7 @@ export function Landing360PublicPage({
             <article key={integ.name} className="b360-integration-card">
               <div className="b360-integration-header">
                 <div className="b360-integration-title">
-                  <img src={integ.icon} alt={`${integ.name} logo`} />
+                  <img src={integ.icon} alt={`${integ.name} logo`} width={44} height={44} loading="lazy" decoding="async" />
                   <h3>{integ.name}</h3>
                 </div>
                 <span className={`b360-status-pill ${integ.status}`}>
@@ -607,7 +607,7 @@ export function Landing360PublicPage({
         </div>
 
         {/* Selos de Segurança e Certificações */}
-        <div className="b360-trust-seals" aria-label="Garantias de segurança e conformidade">
+        <div className="b360-trust-seals" role="group" aria-label="Garantias de segurança e conformidade">
           <div className="b360-seal-item">
             <ShieldCheck className="w-5 h-5 text-emerald-400" />
             <span>Criptografia AES-256 Ponta a Ponta</span>
@@ -697,7 +697,7 @@ export function Landing360PublicPage({
             {/* Bloco do Formulário ou Sucesso */}
             <div>
               {leadSubmitted ? (
-                <div className="text-center py-8 space-y-4 rounded-2xl bg-slate-900/80 dark:bg-[#071322]/90 p-6 border border-emerald-500/30">
+                <div role="status" aria-live="polite" className="text-center py-8 space-y-4 rounded-2xl bg-slate-900/80 dark:bg-[#071322]/90 p-6 border border-emerald-500/30">
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400">
                     <CheckCircle2 className="h-8 w-8" />
                   </div>
@@ -756,6 +756,7 @@ export function Landing360PublicPage({
                       value={leadForm.nome}
                       onChange={(e) => setLeadForm({ ...leadForm, nome: e.target.value })}
                       placeholder="Ex: Mariana Albuquerque"
+                      autoComplete="name"
                       className="b360-form-input"
                     />
                   </div>
@@ -774,6 +775,7 @@ export function Landing360PublicPage({
                       value={leadForm.email}
                       onChange={(e) => setLeadForm({ ...leadForm, email: e.target.value })}
                       placeholder="voce@suaempresa.com.br"
+                      autoComplete="email"
                       className="b360-form-input"
                     />
                   </div>
@@ -791,19 +793,22 @@ export function Landing360PublicPage({
                       value={leadForm.whatsapp}
                       onChange={(e) => setLeadForm({ ...leadForm, whatsapp: e.target.value })}
                       placeholder="(11) 99999-9999"
+                      autoComplete="tel"
+                      inputMode="tel"
                       className="b360-form-input"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-mono text-slate-300 mb-1.5">
+                  <fieldset className="m-0 border-0 p-0">
+                    <legend className="block text-xs font-mono text-slate-300 mb-1.5">
                       Tamanho da Equipe Comercial
-                    </label>
+                    </legend>
                     <div className="b360-team-chips">
                       {['1 a 5', '6 a 15', '16 a 50', '50+'].map((sz) => (
                         <button
                           key={sz}
                           type="button"
+                          aria-pressed={leadForm.equipe === sz}
                           onClick={() => setLeadForm({ ...leadForm, equipe: sz })}
                           className={`b360-chip-btn ${leadForm.equipe === sz ? 'active' : ''}`}
                         >
@@ -811,7 +816,7 @@ export function Landing360PublicPage({
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </fieldset>
 
                   <div className="pt-1">
                     <label className="flex items-start gap-2 text-[11px] text-slate-400 cursor-pointer">
@@ -833,7 +838,7 @@ export function Landing360PublicPage({
                   )}
 
                   <div className="pt-2">
-                    <button type="submit" disabled={leadLoading} className="b360-submit-cta">
+                    <button type="submit" disabled={leadLoading} aria-busy={leadLoading} className="b360-submit-cta">
                       {leadLoading
                         ? 'Enviando Solicitação...'
                         : 'SOLICITAR DEMONSTRAÇÃO GRATUITA →'}

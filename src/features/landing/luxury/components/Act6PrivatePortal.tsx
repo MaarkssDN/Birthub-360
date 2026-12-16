@@ -27,7 +27,11 @@ export function Act6PrivatePortal() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.email || !form.consent) return;
+    if (isSubmitting) return;
+    if (!form.email || !form.consent) {
+      setError('Informe o e-mail corporativo e autorize o contato (LGPD) para continuar.');
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
