@@ -343,6 +343,23 @@ describe('CopilotoBitrixWritebackUseCases', () => {
       ).rejects.toThrow('bitrixFieldCode');
     });
 
+    it('rejeita bitrixFieldCode fora do formato UF_CRM_* e normaliza minúsculas', async () => {
+      await expect(
+        useCases.upsertFieldMapping(ORG_ID, {
+          entityType: 'LEAD',
+          semanticField: 'principal_dor',
+          bitrixFieldCode: 'TITLE',
+        }),
+      ).rejects.toThrow('UF_CRM_*');
+
+      const mapping = await useCases.upsertFieldMapping(ORG_ID, {
+        entityType: 'LEAD',
+        semanticField: 'principal_dor',
+        bitrixFieldCode: ' uf_crm_1700000000009 ',
+      });
+      expect(mapping.bitrixFieldCode).toBe('UF_CRM_1700000000009');
+    });
+
     it('cria o mapeamento com sucesso', async () => {
       const mapping = await useCases.upsertFieldMapping(ORG_ID, {
         entityType: 'LEAD',
