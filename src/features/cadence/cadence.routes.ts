@@ -13,16 +13,17 @@ import {
 } from '../../shared/services/optOutCheck.service.js';
 import { recordOptOut } from '../../shared/services/optOutService.js';
 import { checkCadenceStartEligibility } from './application/cadenceEligibility.js';
+import { resumeCadenceRunGuarded } from './application/resumeCadenceRun.js';
 import { scheduleVerifiedMeeting } from './application/scheduleMeeting.js';
 import { deactivateCadenceSequence } from './application/sequenceService.js';
 import {
   type CadenceRunStatus,
   pauseCadenceRun,
-  resumeCadenceRun,
   startCadenceRun,
   stopCadenceManually,
   validateSequence,
 } from './domain/cadence.js';
+import { hasLeadReplied } from './infra/hasLeadReplied.js';
 import { prismaCadenceRunRepository } from './infra/PrismaCadenceRunRepository.js';
 import { prismaCadenceSequenceRepository } from './infra/PrismaCadenceSequenceRepository.js';
 import { prismaCalendarSchedulerPort } from './infra/PrismaCalendarSchedulerPort.js';
@@ -481,7 +482,47 @@ router.post(
     try {
       const { organizationId } = (req as AuthRequest).user;
       const run = await loadOwnRun(organizationId, routeParam(req.params.id, 'id'));
-      const updated = resumeCadenceRun(run);
+      // Retomada protegida: opt-out/resposta durante a pausa encerram o run em vez de
+      // reativá-lo (precedência do domínio). Sequência ilegível com run pausado é
+      // fail-closed (422) — nunca retomar às cegas sem saber os canais a checar.
+      let sequenceChannels: Array<'email' | 'whatsapp' | 'voice'> = [];
+      let contactOptOutBlocked = false;
+      if (run.status === 'paused') {
+        const sequenceRow = await prisma.cadenceSequence.findFirst({
+          where: { id: run.sequenceId, organizationId },
+          select: { id: true, name: true, touches: true },
+        });
+        const sequence = sequenceRow ? parseCadenceSequenceDefinition(sequenceRow) : null;
+        if (!sequence) {
+          throw new AppError(
+            'Sequência do run inválida/inacessível — retomada bloqueada até regularizar.',
+            422,
+          );
+        }
+        sequenceChannels = [...new Set(sequence.touches.map((t) => t.channel))];
+        const lead = await prisma.lead.findFirst({
+          where: { id: run.leadId, organizationId },
+          select: { contactId: true },
+        });
+        if (lead?.contactId) {
+          for (const channel of sequenceChannels) {
+            const check = await checkOptOutStatus(lead.contactId, channel, organizationId);
+            if (check.blocked) contactOptOutBlocked = true;
+          }
+        }
+      }
+      const updated = await resumeCadenceRunGuarded(
+        {
+          optOutRepo: prismaOptOutRepository,
+          subjectResolver: prismaLeadSubjectResolver,
+          hasLeadReplied,
+          contactOptOutBlocked,
+        },
+        organizationId,
+        run,
+        sequenceChannels,
+        new Date(),
+      );
       await prismaCadenceRunRepository.save(updated);
       res.json({ success: true, data: updated });
     } catch (error: any) {

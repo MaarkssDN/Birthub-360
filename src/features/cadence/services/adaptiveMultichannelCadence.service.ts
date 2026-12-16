@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
@@ -18,7 +17,22 @@ import {
   type OptOutSubject,
   recordOptOut,
 } from '../application/optOutService.js';
+import { hasLeadReplied } from '../infra/hasLeadReplied.js';
 import { prismaOptOutRepository } from '../infra/PrismaOptOutRepository.js';
+
+/**
+ * Porta de despacho real de um passo adaptativo. Quem integra um canal de verdade
+ * (e-mail/WhatsApp/voz) injeta esta função; ela só resolve com o identificador REAL
+ * devolvido pelo provedor. Sem dispatcher injetado, `executeNextStep` é fail-closed:
+ * nenhum sucesso é declarado, nenhum `messageId` é fabricado e o passo não avança
+ * (antes: "execução simulada bem-sucedida" com `msg-<uuid>` inventado — verdade de
+ * envio falsa, residual MOD-07 FIX-CADENCIAS-2).
+ */
+export type AdaptiveStepDispatcher = (params: {
+  organizationId: string;
+  enrollment: MultichannelCadenceEnrollment;
+  step: CadenceStep;
+}) => Promise<{ messageId?: string; callId?: string }>;
 
 export class AdaptiveMultichannelCadenceService implements IMultichannelCadencePort {
   private cadenceStepsStore = new Map<string, CadenceStep[]>();
@@ -26,6 +40,12 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
   constructor(
     private readonly enrollmentsStore: IMultichannelCadenceEnrollmentStore = prismaMultichannelCadenceEnrollmentStore,
     private readonly optOutRepo: OptOutRepository = prismaOptOutRepository,
+    private readonly hasLeadRepliedFn: (
+      organizationId: string,
+      leadId: string,
+      since: Date,
+    ) => Promise<boolean> = hasLeadReplied,
+    private readonly stepDispatcher: AdaptiveStepDispatcher | null = null,
   ) {
     // Configurar uma cadência modelo padrão (Passo 1: E-mail -> Passo 2: WhatsApp -> Passo 3: Voz)
     this.cadenceStepsStore.set('default-b2b-cadence', [
@@ -67,6 +87,22 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
       throw new Error('Tenancy violation: organizationId obrigatório para matrícula em cadência');
     }
 
+    // Opt-out é a trava mais forte: matrícula com descadastro em qualquer canal da
+    // cadência nem nasce (mesma regra do POST /api/cadence/runs). Sujeito completo
+    // leadId+e-mail+telefone para casar opt-out gravado só por um identificador.
+    const steps = this.cadenceStepsStore.get(params.cadenceId) || [];
+    const subject = await this.resolveOptOutSubject(params.organizationId, params.leadId, {
+      email: params.contactEmail,
+      phone: params.contactPhone,
+    });
+    for (const channel of new Set(steps.map((step) => step.channel))) {
+      if (await isOptedOut(this.optOutRepo, params.organizationId, subject, channel)) {
+        throw new Error(
+          `Matrícula bloqueada: opt-out registrado para o canal '${channel}' (ou global) deste lead.`,
+        );
+      }
+    }
+
     const enrollment = await this.enrollmentsStore.enroll({
       organizationId: params.organizationId,
       cadenceId: params.cadenceId,
@@ -92,14 +128,14 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
       throw new Error(`Enrollment ${enrollmentId} não encontrado no tenant ${organizationId}`);
     }
 
-    if (enrollment.status === 'opted_out' || enrollment.status === 'completed') {
+    if (enrollment.status !== 'active') {
       return {
         stepNumber: enrollment.currentStep,
         channel: 'email',
         executedAt: new Date().toISOString(),
         success: false,
-        suppressedByOptOut: true,
-        suppressionReason: `Cadência já finalizada ou suspensa por opt-out prévio (status: ${enrollment.status})`,
+        suppressedByOptOut: enrollment.status === 'opted_out',
+        suppressionReason: `Cadência não está ativa (status: ${enrollment.status}) — nenhum passo executado.`,
       };
     }
 
@@ -161,7 +197,67 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
       };
     }
 
-    // Execução simulada bem-sucedida do passo
+    // Condição `no_reply`: resposta do lead desde a matrícula encerra a cadência sem
+    // executar o passo. O corte é `enrolledAt` (DEBT-0008) — resposta histórica anterior
+    // à matrícula nunca encerra. Data de matrícula ilegível é fail-closed.
+    if (step.condition === 'no_reply') {
+      const enrolledAt = new Date(enrollment.enrolledAt);
+      if (Number.isNaN(enrolledAt.getTime())) {
+        throw new Error(
+          `Enrollment ${enrollmentId} com enrolledAt inválido — passo bloqueado (fail-closed).`,
+        );
+      }
+      if (await this.hasLeadRepliedFn(organizationId, enrollment.leadId, enrolledAt)) {
+        await this.enrollmentsStore.update(organizationId, enrollmentId, { status: 'completed' });
+        return {
+          stepNumber: step.stepNumber,
+          channel: step.channel,
+          executedAt: new Date().toISOString(),
+          success: false,
+          suppressedByOptOut: false,
+          suppressionReason:
+            'Lead respondeu desde a matrícula — cadência encerrada sem novo toque.',
+        };
+      }
+    }
+
+    // Verdade de envio: sem dispatcher real injetado, nada foi enviado — fail-closed
+    // sem avançar o passo nem fabricar identificador. Com dispatcher, só avança com o
+    // resultado real dele; erro do provedor propaga sem avançar (retry é do chamador).
+    if (!this.stepDispatcher) {
+      logger.error(
+        { organizationId, enrollmentId, leadId: enrollment.leadId, channel: step.channel },
+        '[MultichannelCadence] Passo NÃO executado: nenhum dispatcher real configurado (fail-closed).',
+      );
+      return {
+        stepNumber: step.stepNumber,
+        channel: step.channel,
+        executedAt: new Date().toISOString(),
+        success: false,
+        suppressedByOptOut: false,
+        suppressionReason:
+          'Execução não realizada: cadência adaptativa sem dispatcher real configurado (fail-closed, nenhum envio simulado).',
+      };
+    }
+
+    const dispatched = await this.stepDispatcher({ organizationId, enrollment, step });
+    if (!dispatched.messageId && !dispatched.callId) {
+      // Dispatcher que não devolve identificador do provedor não prova envio.
+      logger.error(
+        { organizationId, enrollmentId, leadId: enrollment.leadId, channel: step.channel },
+        '[MultichannelCadence] Dispatcher não devolveu messageId/callId — passo não avançado.',
+      );
+      return {
+        stepNumber: step.stepNumber,
+        channel: step.channel,
+        executedAt: new Date().toISOString(),
+        success: false,
+        suppressedByOptOut: false,
+        suppressionReason:
+          'Execução não comprovada: dispatcher não devolveu identificador do provedor.',
+      };
+    }
+
     const executedAt = new Date().toISOString();
     await this.enrollmentsStore.update(organizationId, enrollmentId, {
       currentStep: enrollment.currentStep + 1,
@@ -169,7 +265,7 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
     });
 
     logger.info(
-      `[MultichannelCadence] Passo ${step.stepNumber} (${step.channel}) executado com sucesso para lead ${enrollment.leadId}.`,
+      `[MultichannelCadence] Passo ${step.stepNumber} (${step.channel}) despachado para lead ${enrollment.leadId}.`,
     );
 
     return {
@@ -178,7 +274,8 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
       executedAt,
       success: true,
       suppressedByOptOut: false,
-      messageId: `msg-${randomUUID()}`,
+      messageId: dispatched.messageId,
+      callId: dispatched.callId,
     };
   }
 
