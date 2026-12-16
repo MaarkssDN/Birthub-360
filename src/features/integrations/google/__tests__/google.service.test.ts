@@ -104,6 +104,36 @@ describe('getGoogleAuthUrl / verifyState', () => {
 
     expect(verifyState(`${state}x`, ORG)).toBe(false);
   });
+
+  // FIX-AUTH-2-20261215 (Nera 96): nonce aleatório + TTL — state vazado não vale para sempre.
+  it('gera states distintos a cada emissão (nonce aleatório)', async () => {
+    const { getGoogleAuthUrl } = await import('../google.service.js');
+    getGoogleAuthUrl(ORG);
+    getGoogleAuthUrl(ORG);
+    const states = generateAuthUrlMock.mock.calls.map((call) => call[0].state);
+
+    expect(states).toHaveLength(2);
+    expect(states[0]).not.toBe(states[1]);
+  });
+
+  it('rejeita state expirado (TTL de 10 minutos) e aceita dentro da janela', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-15T20:00:00-03:00'));
+      const { getGoogleAuthUrl, verifyState, GOOGLE_OAUTH_STATE_TTL_MS } =
+        await import('../google.service.js');
+      getGoogleAuthUrl(ORG);
+      const [[{ state }]] = generateAuthUrlMock.mock.calls.map((call) => call);
+
+      vi.setSystemTime(Date.now() + GOOGLE_OAUTH_STATE_TTL_MS - 1000);
+      expect(verifyState(state, ORG)).toBe(true);
+
+      vi.setSystemTime(Date.now() + 2000);
+      expect(verifyState(state, ORG)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('processGoogleCallback', () => {

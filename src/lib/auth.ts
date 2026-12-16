@@ -125,7 +125,7 @@ export const auth = betterAuth({
     onPasswordReset: async ({ user }) => {
       await prisma.user.update({
         where: { id: user.id },
-        data: { failedLoginAttempts: 0, lockedUntil: null },
+        data: { failedLoginAttempts: 0, lockedUntil: null, mustChangePassword: false },
       });
       await AuditService.log({
         action: 'UPDATE',
@@ -263,6 +263,20 @@ export const auth = betterAuth({
     // (senha errada, usuário inexistente), ou a sessão/usuário criados quando teve sucesso —
     // mesmo mecanismo que `getEndpointResponse` do próprio better-auth usa internamente.
     after: createAuthMiddleware(async (ctx) => {
+      // FIX-AUTH-2-20261215 (Nera 96): troca de senha bem-sucedida limpa a flag
+      // mustChangePassword NO SERVIDOR. A flag virou input:false (ver additionalFields),
+      // então o cliente não consegue mais limpá-la sozinho sem trocar a senha.
+      if (ctx.path === '/change-password') {
+        if (isAPIError(ctx.context.returned)) return;
+        const userId = (ctx.context as any)?.session?.user?.id;
+        if (typeof userId === 'string' && userId) {
+          await prisma.user.update({
+            where: { id: userId },
+            data: { mustChangePassword: false },
+          });
+        }
+        return;
+      }
       if (ctx.path !== '/sign-in/email') return;
       const email = typeof ctx.body?.email === 'string' ? ctx.body.email.toLowerCase() : null;
       if (!email) return;
@@ -381,11 +395,14 @@ export const auth = betterAuth({
         required: false,
         input: false,
       },
-      // O próprio usuário PODE limpar essa flag (input: true, padrão) — é exatamente
-      // o que a tela de troca de senha obrigatória faz depois de uma troca bem-sucedida.
+      // FIX-AUTH-2-20261215 (Nera 96): input:false — antes o próprio usuário podia limpar
+      // a flag via updateUser SEM trocar a senha temporária (e authenticateToken nem
+      // checava a flag). Agora só o servidor limpa, após /change-password ou reset
+      // bem-sucedidos (hooks acima), e o middleware bloqueia a API enquanto a flag estiver ativa.
       mustChangePassword: {
         type: 'boolean',
         defaultValue: false,
+        input: false,
       },
       lockedUntil: {
         type: 'date',
