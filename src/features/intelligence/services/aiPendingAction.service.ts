@@ -291,10 +291,15 @@ export async function executeAction(action: ExecutableAction): Promise<Execution
       if (!action.organizationId || !payload.leadId) {
         return { sent: false, reason: 'unsupported_action' };
       }
-      await prisma.lead.updateMany({
+      const { count } = await prisma.lead.updateMany({
         where: { id: payload.leadId, organizationId: action.organizationId },
         data: { status: 'Cadencia_Iniciada' },
       });
+      // count 0 = lead de outro tenant (ou inexistente): a Note abaixo usa FK
+      // simples e gravaria na timeline alheia mesmo com o update escopado.
+      if (count === 0) {
+        return { sent: false, reason: 'lead_not_in_tenant' };
+      }
       await prisma.note.create({
         data: {
           leadId: payload.leadId,
