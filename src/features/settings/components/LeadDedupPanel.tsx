@@ -70,8 +70,31 @@ export function LeadDedupPanel() {
   const handleMerge = async () => {
     setMerging(true);
     try {
-      const result = await api.post<{ merged: number }>('/api/leads/dedup/merge');
-      toast.success(`${result.merged} lead(s) duplicado(s) mesclado(s) com sucesso.`);
+      // Envia exatamente os grupos exibidos no preview: o servidor só mescla o que foi
+      // confirmado e pula grupo que mudou desde a prévia (nunca mescla o que não foi visto).
+      const result = await api.post<{
+        merged: number;
+        groupsSkippedStale: number;
+        groupsRemaining: number;
+      }>('/api/leads/dedup/merge', {
+        groups: groups.map((group) => ({
+          contactId: group.contactId,
+          survivorId: group.survivorId,
+          duplicateIds: group.duplicateIds,
+        })),
+      });
+      const extras = [
+        result.groupsSkippedStale > 0
+          ? `${result.groupsSkippedStale} grupo(s) alterado(s) desde a prévia foram pulados`
+          : null,
+        result.groupsRemaining > 0
+          ? `${result.groupsRemaining} grupo(s) restam para a próxima rodada`
+          : null,
+      ].filter(Boolean);
+      toast.success(
+        `${result.merged} lead(s) duplicado(s) mesclado(s) com sucesso.` +
+          (extras.length > 0 ? ` ${extras.join('; ')}.` : ''),
+      );
       await loadPreview();
     } catch (err: any) {
       clientLogger.error({ err }, 'Erro ao mesclar leads duplicados');
