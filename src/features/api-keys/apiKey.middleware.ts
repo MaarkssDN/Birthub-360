@@ -11,6 +11,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { logger } from '../../lib/logger.js';
 import { requestContext } from '../../lib/async-context.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
+import { type ApiKeyScope, isGrantableApiKeyScope } from './apiKey.scopes.js';
 import { apiKeyMatchesScope, verifyApiKey } from './apiKey.service.js';
 
 function extractRawKey(req: Request): string | null {
@@ -21,7 +22,7 @@ function extractRawKey(req: Request): string | null {
   return null;
 }
 
-export function apiKeyAuth(requiredScope?: string) {
+export function apiKeyAuth(requiredScope?: ApiKeyScope) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const rawKey = extractRawKey(req);
     if (!rawKey) {
@@ -33,7 +34,12 @@ export function apiKeyAuth(requiredScope?: string) {
       res.status(401).json({ success: false, error: 'API key inválida, revogada ou expirada.' });
       return;
     }
-    if (requiredScope && !apiKeyMatchesScope(key, requiredScope)) {
+    // Fail-closed também em runtime: escopo exigido fora do catálogo (erro de
+    // montagem) nega em vez de virar rota aberta para qualquer chave válida.
+    if (
+      requiredScope &&
+      (!isGrantableApiKeyScope(requiredScope) || !apiKeyMatchesScope(key, requiredScope))
+    ) {
       logger.warn({ apiKeyId: key.id, scope: requiredScope }, 'API key sem escopo suficiente');
       res.status(403).json({ success: false, error: 'API key sem permissão para este recurso.' });
       return;

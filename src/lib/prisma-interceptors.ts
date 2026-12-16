@@ -123,6 +123,10 @@ import { TENANT_INJECTED_MODELS } from './tenant-scoping-registry.js';
  * As tabelas de identidade do Better Auth (User/Organization/Session/Account/Verification)
  * são o caso original: as rotas de login/signup/sessão precisam localizar usuário/sessão/
  * organização antes de haver um tenant conhecido.
+ * TeamInvite (lote A2) e TwoFactor (lote A1) entram pelo mesmo motivo: o aceite de convite
+ * localiza a linha por tokenHash antes de conhecer o tenant do convite (escrita seguinte já
+ * roda tenant-scoped), e o plugin twoFactor opera sob o contexto de /api/auth, sem tenant.
+ * Sem esta entrada o bypass é negado em produção e os dois fluxos quebram (dev/test mascara).
  */
 export const BYPASS_RLS_ALLOWED_MODELS = [
   'User',
@@ -141,6 +145,8 @@ export const BYPASS_RLS_ALLOWED_MODELS = [
   'PublicBookingLink',
   'VoiceHubConnection',
   'APIKey',
+  'TeamInvite',
+  'TwoFactor',
 ];
 
 /**
