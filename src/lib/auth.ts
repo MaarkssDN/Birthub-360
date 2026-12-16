@@ -9,6 +9,7 @@ import { AuditService } from './audit/audit.service.js';
 import { hashPasswordArgon2id, verifyPasswordHash } from './auth/password-hash.js';
 import { rehashLegacyPasswordOnLogin } from './auth/rehash-on-login.js';
 import { resolveSecureCookiesEnabled } from './auth/cookie-security.js';
+import { recordFailedLoginAttempt } from './auth/login-lockout.js';
 import { logAuthMailerMissing } from './auth/mailer-alert.js';
 import { MailerNotConfiguredError, sendEmail } from './email/mailer.js';
 import { logger } from './logger.js';
@@ -282,15 +283,31 @@ export const auth = betterAuth({
       if (!user) return;
 
       if (failed) {
-        const attempts = user.failedLoginAttempts + 1;
-        const shouldLock = attempts >= MAX_FAILED_LOGIN_ATTEMPTS;
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            failedLoginAttempts: attempts,
-            ...(shouldLock ? { lockedUntil: new Date(Date.now() + LOCKOUT_DURATION_MS) } : {}),
+        // FIX-AUTH-3-20261215 (Nera 96): incremento atômico — o read-modify-write anterior
+        // perdia contagens sob tentativas paralelas (ver src/lib/auth/login-lockout.ts).
+        await recordFailedLoginAttempt(
+          {
+            incrementFailedAttempts: (userId) =>
+              prisma.user.update({
+                where: { id: userId },
+                data: { failedLoginAttempts: { increment: 1 } },
+                select: { failedLoginAttempts: true },
+              }),
+            lockIfNotLocked: async (userId, lockedUntil, now) =>
+              (
+                await prisma.user.updateMany({
+                  where: {
+                    id: userId,
+                    OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
+                  },
+                  data: { lockedUntil },
+                })
+              ).count,
           },
-        });
+          user.id,
+          MAX_FAILED_LOGIN_ATTEMPTS,
+          LOCKOUT_DURATION_MS,
+        );
       } else if (user.failedLoginAttempts > 0) {
         // Login bem-sucedido zera o contador — o titular real digitando a senha certa
         // não deve ficar acumulando "quase bloqueios" de tentativas erradas antigas.
