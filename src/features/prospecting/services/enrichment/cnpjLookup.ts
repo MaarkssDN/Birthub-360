@@ -56,7 +56,8 @@ export interface CnpjLookupResult {
     cnae: string;
     cnaeDescription: string;
     size: string;
-    employeeCountEstimate: number;
+    /** null quando o codigo_porte é desconhecido — nunca inventar o maior porte. */
+    employeeCountEstimate: number | null;
     address: string;
     city: string;
     state: string;
@@ -159,7 +160,20 @@ export async function fetchCnpjData(cnpjRaw: string): Promise<CnpjLookupResult> 
   let raw: BrasilApiCnpjResponse;
   try {
     raw = (await res.json()) as BrasilApiCnpjResponse;
-    if (!raw || typeof raw.razao_social !== 'string' || sanitizeCnpj(raw.cnpj ?? '') !== cnpj)
+    if (
+      !raw ||
+      typeof raw !== 'object' ||
+      Array.isArray(raw) ||
+      typeof raw.razao_social !== 'string' ||
+      !raw.razao_social.trim() ||
+      sanitizeCnpj(typeof raw.cnpj === 'string' ? raw.cnpj : '') !== cnpj ||
+      (raw.capital_social !== undefined &&
+        raw.capital_social !== null &&
+        !Number.isFinite(raw.capital_social)) ||
+      (raw.cnae_fiscal !== undefined &&
+        raw.cnae_fiscal !== null &&
+        !Number.isFinite(raw.cnae_fiscal))
+    )
       return {
         found: false,
         cnpj: formatCnpj(cnpj),
@@ -174,10 +188,21 @@ export async function fetchCnpjData(cnpjRaw: string): Promise<CnpjLookupResult> 
       error: 'invalid_response',
     };
   }
-  const employeeEstimate =
-    PORTE_TO_EMPLOYEE_ESTIMATE[raw.codigo_porte] ?? PORTE_TO_EMPLOYEE_ESTIMATE[5];
+  const employeeEstimate = PORTE_TO_EMPLOYEE_ESTIMATE[raw.codigo_porte] ?? null;
 
-  const addressParts = [raw.logradouro, raw.numero, raw.complemento, raw.bairro].filter(Boolean);
+  const asText = (v: unknown): string => (typeof v === 'string' ? v : '');
+  const addressParts = [raw.logradouro, raw.numero, raw.complemento, raw.bairro]
+    .map(asText)
+    .filter(Boolean);
+  const qsa = (Array.isArray(raw.qsa) ? raw.qsa : [])
+    .filter(
+      (s): s is { nome_socio: string; qualificacao_socio: string } =>
+        !!s && typeof s === 'object' && typeof s.nome_socio === 'string' && !!s.nome_socio.trim(),
+    )
+    .map((s) => ({
+      nome: s.nome_socio,
+      qualificacao: typeof s.qualificacao_socio === 'string' ? s.qualificacao_socio : '',
+    }));
   const phones = [formatPhone(raw.ddd_telefone_1), formatPhone(raw.ddd_telefone_2)].filter(
     (p): p is string => !!p,
   );
@@ -197,14 +222,14 @@ export async function fetchCnpjData(cnpjRaw: string): Promise<CnpjLookupResult> 
       cnae: String(raw.cnae_fiscal),
       cnaeDescription: raw.cnae_fiscal_descricao,
       size: raw.porte,
-      employeeCountEstimate: employeeEstimate.count,
+      employeeCountEstimate: employeeEstimate?.count ?? null,
       address: addressParts.join(', '),
       city: raw.municipio,
       state: raw.uf,
       zipCode: raw.cep,
       phones,
       emails: raw.email ? [raw.email] : [],
-      qsa: (raw.qsa || []).map((s) => ({ nome: s.nome_socio, qualificacao: s.qualificacao_socio })),
+      qsa,
     },
   };
 }
@@ -229,6 +254,17 @@ export async function fetchCepData(cepRaw: string): Promise<CepLookupResult> {
     });
     if (!res.ok) return { found: false, source: 'BrasilAPI-CEP' };
     const data = await res.json();
+    // found:true só com forma mínima comprovada — corpo vazio/inesperado não é endereço.
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      typeof data.city !== 'string' ||
+      !data.city.trim() ||
+      typeof data.state !== 'string' ||
+      !data.state.trim()
+    ) {
+      return { found: false, source: 'BrasilAPI-CEP' };
+    }
     return {
       found: true,
       source: 'BrasilAPI-CEP',

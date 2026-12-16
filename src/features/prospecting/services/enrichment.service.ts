@@ -275,14 +275,16 @@ export async function enrichCompany(
     return buildCachedEnrichmentResult(company, options);
   }
 
-  await repo.updateCompany(companyId, {
+  await repo.updateCompany(companyId, organizationId, {
     enrichmentStatus: 'Enriquecendo',
   });
 
   try {
     return await runEnrichment(company, options, repo);
   } catch (error: any) {
-    await repo.updateCompany(companyId, { enrichmentStatus: 'Falhou' }).catch(() => {});
+    await repo
+      .updateCompany(companyId, organizationId, { enrichmentStatus: 'Falhou' })
+      .catch(() => {});
     throw error;
   }
 }
@@ -373,7 +375,8 @@ async function saveDecisionMakersAsContacts(
   const validCandidates = candidates.filter((c) => c.name && c.name !== 'Sem Nome');
   if (validCandidates.length === 0) return 0;
 
-  const existingContacts = await repo.findContactsEmailsAndPhones(companyId);
+  if (!organizationId) return 0;
+  const existingContacts = await repo.findContactsEmailsAndPhones(companyId, organizationId);
   const newContacts = filterNewContacts(validCandidates, existingContacts);
 
   const skippedCount = validCandidates.length - newContacts.length;
@@ -396,7 +399,7 @@ async function saveDecisionMakersAsContacts(
       source: sourceLabel,
       emailStatus: await resolveEmailStatus(c.email),
       companyId,
-      organizationId: organizationId || '',
+      organizationId,
     })),
   );
   return repo.createContacts(contactsData);
@@ -521,7 +524,7 @@ async function runEnrichment(
         dataAbertura: new Date(lookup.data.dataAbertura),
         cnae: lookup.data.cnae,
         size: lookup.data.size,
-        employeeCount: lookup.data.employeeCountEstimate,
+        employeeCount: lookup.data.employeeCountEstimate ?? undefined,
         address: lookup.data.address,
         city: lookup.data.city,
         state: lookup.data.state,
@@ -854,7 +857,7 @@ async function runEnrichment(
     updateData.observations = `Resumo do enriquecimento — ${summaryParts.join('; ')}.`;
   }
 
-  const updated = await repo.updateCompany(companyId, {
+  const updated = await repo.updateCompany(companyId, company.organizationId, {
     ...updateData,
     enrichmentStatus: 'Enriquecido',
     enrichmentSource: enrichmentSourceLabel,
