@@ -4,7 +4,7 @@ description: Auditoria de acessibilidade baseada em WCAG 2.2 AA para React/Next.
 ---
 
 REGRAS DO BIRTH HUB 360°:
-- docs/design/BIRTHHUB-360-DESIGN-LANGUAGE.md é a autoridade visual máxima.
+- Autoridade visual: hierarquia Genesis — deliberações D1–D12 > `identidade-visual/v2/FONTE-DE-VERDADE.md` > manuais de `identidade-visual/` > `identidade-visual/brand-system/` > `DESIGN.md` > skills/instruções. `docs/design/BIRTHHUB-360-DESIGN-LANGUAGE.md` é referência histórica, não autoridade. Tokens em execução: `src/styles/globals.css`.
 - Preserve a identidade existente quando o pedido for refinamento.
 - Não invente dados, funcionalidades ou estados.
 - Não faça refatorações não relacionadas.

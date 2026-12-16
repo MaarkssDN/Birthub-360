@@ -2,9 +2,9 @@
 
 **Propósito:** consolidar em uma única matriz todos os conflitos de identidade/design encontrados na auditoria, com fontes envolvidas, impacto de cada alternativa e recomendação — separando o que já tem decisão oficial do que depende de aprovação humana.
 
-**Escopo:** conflitos entre documentos, código, tokens, ativos e propostas; inclui as 12 pendências do §19 de `_FATOS-CANONICOS.md` e conflitos adicionais identificados nesta onda. Não resolve nenhuma pendência — apenas estrutura a decisão.
+**Escopo:** conflitos entre documentos, código, tokens, ativos e propostas; inclui as 12 pendências do §19 de `_FATOS-CANONICOS.md` e conflitos adicionais identificados nesta onda. As pendências foram resolvidas pela homologação D1–D12; este documento é o registro e o mapa de reconciliação.
 
-**Estado da informação:** itens marcados **PENDENTE** exigem decisão humana/orquestrador; itens **DECIDIDO** citam a decisão oficial existente. Recomendações são **[PROPOSTO]**.
+**Estado da informação (reconciliado em 2026-12-12, ondas 01–02 Genesis):** C1–C13 e C15 foram homologados/resolvidos pelas deliberações D1–D12 de 2026-11-19 (`.agents/runs/00-deliberacoes-humanas-genesis-brand-system-20261119.md`); **C14 foi resolvido na onda 04 (2026-12-12)**: skills `.agents/skills/birthhub-*` e espelhos `.claude/skills/`, `.claude/CLAUDE.md`, `.claude/agents/birthhub-design-director.md`, `.agents/BIRTH_HUB_DESIGN_CONSTITUTION.md` e `AGENTS.md` apontam à hierarquia Genesis; `DESIGN-LANGUAGE.md` é referência histórica. O corpo das tabelas abaixo é o registro histórico anterior à homologação: onde ele disser "decisão oficial não existe", "PENDENTE" ou apresentar recomendação **[PROPOSTO]**, prevalecem o título HOMOLOGADO de cada item e a deliberação correspondente. Mapa: C1→D1 (grafia Birth Hub 360°), C2/C12→D6 (PR #368 fechado sem merge; Neon vigente), C3→D2 (29 personagens), C4→D10 (logo 30%/140×24/32×32), C5→D7 (canvas #F4F7FB), C6→D11 (motion 100–250ms operacional), C7→D3 (--module-accent), C8→D4 (contraste CTA light), C9→D5 (CSS morto), C10→D8 (orbit5 deprecated), C11→D9 (V2 = Referência Arquitetural Avançada), C13→D12 (.env mitigado).
 
 **Data de referência:** 2026-11-19
 
@@ -185,7 +185,7 @@
 | Confiança | Alta quanto ao risco; conteúdo desconhecido |
 | Depende de aprovação humana? | Não para reportar; rotação depende do processo do 15 |
 
-### C14 — Governança: docs/skills apontando para autoridade errada — **CONFLITO ATIVO**
+### C14 — Governança: docs/skills apontando para autoridade errada — **RESOLVIDO (onda 04, 2026-12-12)**
 
 | Campo | Conteúdo |
 |---|---|

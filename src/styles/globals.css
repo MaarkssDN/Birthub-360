@@ -241,7 +241,8 @@
   --grad-titles: linear-gradient(135deg, #00d4ff 0%, #ff2d9b 50%, #ffc107 100%);
   --grad-cta: linear-gradient(135deg, #ff2d9b 0%, #00d4ff 100%);
 
-  --bg: #f0efe9;
+  /* Canvas light canônico D7 (#F4F7FB) — alinhado a tokens vivos/official-identity na onda 03 Genesis; #F0EFE9 era resíduo sombreado em runtime. */
+  --bg: #f4f7fb;
   --surface: #ffffff;
   --surface-2: #f1f5f9;
   --surface-subtle: #e2e8f0;
@@ -265,6 +266,7 @@
   /* Paleta Oficial */
   --midnight: #0b132b;
   --sunset: #ef4444;
+  /* Red-violet canônico (decisão 007 Genesis, 2026-12-12): #8B5CF6. Rosa #FF2D9B não é alias. */
   --red-violet: #8b5cf6;
   --red-violet-active: var(--red-violet);
   --gold: #ffc107;
@@ -274,7 +276,8 @@
   --brand: #00d4ff;
   --brand-2: #ff2d9b;
   --on-brand: #041c32;
-  --iris: #8b5cf6;
+  /* Íris homologada #8B7DFF: token separado do red-violet (decisão 007 Genesis). */
+  --iris: #8b7dff;
   --orbit-blue: #00d4ff;
   --red: #ef4444;
   --pink: #ff2d9b;
@@ -839,6 +842,9 @@
   --color-primary: var(--brand-text);
   --color-muted: var(--surface-2);
 
+  /* Semânticos crus (decisão 007 Genesis): uso apenas gráfico/badge/fundo.
+     Como TEXTO, usar os derivados AA oficiais --color-*-active (success/
+     warning/danger/info), que já escurecem no claro e clareiam no escuro. */
   --color-success: #22c55e;
   --color-warning: #f59e0b;
   --color-danger: #ef4444;

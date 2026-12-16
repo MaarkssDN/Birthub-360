@@ -1,3 +1,12 @@
+> **ACERVO LEGADO — não é fonte oficial (consolidação Genesis, 2026-12-12).**
+> Estes ativos e normas (paleta `#2563EB`/`#7C3AED`/`#D4AF37`, proteção de
+> 20%, mínimos 120px/24px) são anteriores à identidade Neon homologada.
+> Fontes oficiais: logos mestres em `identidade-visual/birthhub360/logos/`
+> (espelho em `public/brand/`), proteção mínima de 30%, logo horizontal
+> mínimo 140×24px, símbolo mínimo 32×32px (D10); paleta Neon `#00D4FF`,
+> `#FF2D9B`, `#FFC107`, `#8B7DFF`, fundos `#F4F7FB`/`#0D0D0D`. Preservado
+> como histórico; não usar em superfícies novas.
+
 # BIRTHUB 360 — CATÁLOGO DE ATIVOS VISUAIS
 
 ## Especificações Técnicas, Formatos, Proporções e Condições de Uso

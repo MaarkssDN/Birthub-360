@@ -3,7 +3,7 @@
 <!-- impeccable:design-schema 1 -->
 
 Escopo: produto web autenticado (`/app/*`) — modo **Operate**.  
-Autoridade normativa: Manual Oficial de Identidade Visual 2026 e Manual de Identidade do Produto (Nova pasta).  
+Autoridade normativa, nesta ordem: deliberações humanas D1–D12 (2026-11-19) e decisões posteriores; `identidade-visual/v2/FONTE-DE-VERDADE.md`; manuais oficiais de `identidade-visual/`; `identidade-visual/brand-system/`; este documento. `src/styles/globals.css` é a autoridade técnica dos tokens em execução.  
 Regra expressa de governança: Landing Page e Tela de Login permanecem intocadas.
 
 ## Mundo visual
@@ -16,7 +16,7 @@ Fonte normativa: `src/styles/official-identity.css` e `src/styles/globals.css`.
 
 | Papel | Dark Oficial | Light Oficial | Descrição |
 |---|---|---|---|
-| Fundo Canvas `--bg` | Preto Neon `#0D0D0D` | Canvas Claro `#F8FAFC` | Fundo principal da aplicação |
+| Fundo Canvas `--bg` | Preto Neon `#0D0D0D` | Canvas Claro `#F4F7FB` | Fundo principal da aplicação (canvas light ratificado na D7; `#F8FAFC` é resíduo legado, só superfície de código) |
 | Fundo Cards `--surface` | Fundo Cards `#14141A` | Branco Puro `#FFFFFF` | Superfície de cartões e modais |
 | Superfície 2 `--surface2` | `#1C1C24` | `#F1F5F9` | Elementos aninhados, tabelas e pílulas |
 | Texto Principal `--ink` | Branco Neon `#F8F9FF` | Azul Escuro `#0B132B` | Leitura de alto contraste |

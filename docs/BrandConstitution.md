@@ -1,13 +1,18 @@
-# Constituição da Marca — Birth Hub 360º
+# Constituição da Marca — Birth Hub 360°
 
 Diretrizes institucionais, identidade visual, paleta, tipografia e princípios de
-experiência da **Birth Hub 360º**.
+experiência da **Birth Hub 360°** (grafia canônica homologada na D1; identificadores técnicos `birthub-360`/`birthhub360` permanecem).
 
-> Este arquivo é o resumo em texto. A fonte de verdade operacional é
+> Este arquivo é o resumo em texto. Hierarquia normativa: (1) deliberações
+> humanas D1–D12 (2026-11-19) e decisões posteriores; (2)
+> `identidade-visual/v2/FONTE-DE-VERDADE.md`; (3) manuais oficiais de
+> `identidade-visual/`; (4) `identidade-visual/brand-system/` (biblioteca
+> oficial única de consolidação); (5) `DESIGN.md` e este resumo; (6)
+> skills/instruções/referências. A fonte operacional de ativos é
 > **`identidade-visual/birthhub360/`** (logos vetoriais mestre, tokens em
-> `tokens/birthhub360.{css,json,ts}` e as telas `BirthHub360_*.html`) e
-> **`src/config/brand.ts`** (a mesma identidade em código).
-> Em caso de divergência, valem aqueles.
+> `tokens/birthhub360.{css,json,ts}`) e **`src/config/brand.ts`**;
+> `src/styles/globals.css` é a autoridade técnica dos tokens em execução.
+> Em caso de divergência, vale a hierarquia acima.
 >
 > Substituiu a constituição da marca anterior (laranja `#FF5618`, Montserrat /
 > Space Grotesk), aposentada em 09/2026.
@@ -18,7 +23,7 @@ experiência da **Birth Hub 360º**.
 
 - **Propósito:** dar à inteligência uma forma em que se pode confiar.
 - **Posicionamento:** ecossistema inteligente e unificado que atua como central de
-  comando 360º para negócios — conectando dados, IA, automações e processos, e
+  comando 360° para negócios — conectando dados, IA, automações e processos, e
   transformando o que está disperso em direção clara.
 - **Tagline:** _"Sua central de comando inteligente: integrando dados,
   potencializando decisões e acelerando a execução."_
@@ -41,6 +46,8 @@ experiência da **Birth Hub 360º**.
 | **Azul Leitura (texto)** | `#70D6FF` | `--ink` / `--color-neon-text` *(em `src/styles/globals.css`)* | Cor de texto corrido **efetiva** no app hoje (corpo, subtítulos, leitura sobre fundo escuro). Divergência pendente: o token canônico `--color-text-primary` em `identidade-visual/birthhub360/tokens/birthhub360.css` ainda vale `#F8F9FF` — reconciliação rastreada no handoff `11-para-03-*`. |
 | **Fundo de Cards** | `#14141A` | `--palette-neon-card` / `--color-neon-card` / `--color-surface` | Superfícies e cartões de conteúdo. |
 | **Bordas Glow** | `rgba(0, 212, 255, 0.22)` | `--palette-border` / `--color-neon-border` / `--color-border` | Bordas com efeito neon sutil. |
+| **Íris (IA)** | `#8B7DFF` | `--palette-neon-iris` | IA, copiloto e agentes. |
+| **Fundo Claro (canvas light)** | `#F4F7FB` | `--palette-bg` / `--color-background` | Canvas do tema claro, ratificado na D7. `#F8FAFC` é resíduo legado (só superfície de código). |
 
 ### Variações e Gradientes Principais
 
@@ -78,18 +85,21 @@ offline no Android via Capacitor):
 ## 4. Logotipo e Grafismos
 
 O emblema concentra a tese da marca em um traço: um **B** de leitura geométrica
-como núcleo, cercado por um **anel dourado** e por uma **órbita cromática 360º**.
+como núcleo, cercado por um **anel dourado** e por uma **órbita cromática 360°**.
 
 | Elemento     | Significado                              |
 | ------------ | ---------------------------------------- |
 | B geométrico | Núcleo proprietário e memorável.         |
 | Anel dourado | Precisão, valor e confiança.             |
-| Órbita 360º  | Conexão, movimento e continuidade.       |
+| Órbita 360°  | Conexão, movimento e continuidade.       |
 | Azul + roxo  | Tecnologia, inteligência e profundidade. |
 
 Arquivos-mestre em `identidade-visual/birthhub360/logos/` (símbolo, ícone reduzido
-e assinatura horizontal). Área de proteção: `X` = 1/4 do raio externo, livre em
-todo o perímetro. Mínimos: 32 px ícone/favicon, 96 px símbolo completo.
+e assinatura horizontal), espelhados em `public/brand/`. **Área de proteção
+mínima: 30%**, livre em todo o perímetro. **Dimensões mínimas: logo horizontal
+140×24px; símbolo isolado 32×32px** (norma homologada na D10, que substitui as
+normas anteriores de 1/4 do raio e 96px). `birthub-360-assets/` é acervo
+legado (paleta e normas anteriores ao Neon), não fonte oficial.
 
 **Não faça:** distorcer proporções · girar o símbolo · trocar as cores do anel ·
 adicionar sombras externas aleatórias · inserir texto dentro da órbita · usar
@@ -125,4 +135,7 @@ ação — sem exagero promocional, sempre orientada a inteligência, decisão e
   limpas, fundos escuros, luz pontual dourada, órbitas azul/roxo. Nada de banco de
   imagens genérico.
 - Antes de criar token, variante ou padrão visual novo, leia
-  `.claude/CLAUDE.md` e a skill `design-system`.
+  `identidade-visual/v2/FONTE-DE-VERDADE.md` e
+  `identidade-visual/brand-system/` (biblioteca oficial única). Nenhum
+  documento concorrente — inclusive `docs/design/BIRTHHUB-360-DESIGN-LANGUAGE.md`,
+  referência histórica — é autoridade visual máxima.

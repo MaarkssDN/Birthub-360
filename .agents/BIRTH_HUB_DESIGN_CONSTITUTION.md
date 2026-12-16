@@ -2,18 +2,26 @@
 
 **Status:** vigente para qualquer trabalho de interface  
 **Marca:** Birth Hub 360°  
-**Última revisão:** 2026-09-15
+**Última revisão:** 2026-12-12 (onda 04 Genesis — hierarquia reconciliada)
 
 ## 1. Autoridade e precedência
 
-Esta constituição é o contrato superior dos agentes de interface. Em qualquer conflito, a ordem de autoridade é:
+Esta constituição é o contrato dos agentes de interface, subordinado à
+hierarquia Genesis aprovada. Em qualquer conflito normativo de marca, a
+ordem de autoridade é:
 
-1. requisitos funcionais existentes da plataforma;
-2. Brandbook oficial Birth Hub 360° e seus ativos-mestre;
-3. Design System e tokens existentes no repositório;
-4. arquitetura atual da aplicação;
-5. skill Anthropic `frontend-design`;
-6. skill Vercel `web-design-guidelines`.
+1. deliberações humanas D1–D12 (2026-11-19) e decisões humanas posteriores;
+2. `identidade-visual/v2/FONTE-DE-VERDADE.md`;
+3. manuais oficiais de `identidade-visual/` (Brandbook > Manual Visual > Manual Produto > Catálogo) e seus ativos-mestre;
+4. `identidade-visual/brand-system/` (biblioteca oficial única; `docs/brand-system/` descontinuado);
+5. `DESIGN.md`, `PRODUCT.md` e esta constituição;
+6. skills/instruções/referências — inclusive `frontend-design` e `web-design-guidelines`, consultoras sem autoridade de marca. `docs/design/BIRTHHUB-360-DESIGN-LANGUAGE.md` é referência histórica.
+Requisitos funcionais e arquitetura atual limitam a implementação, sem
+revogar a identidade homologada. `src/styles/globals.css` é a autoridade
+técnica dos tokens em execução e deve refletir o homologado: Neon
+`#00D4FF`/`#FF2D9B`/`#FFC107`/`#8B7DFF`, fundos `#F4F7FB`/`#0D0D0D`,
+Sora/Inter/IBM Plex Mono, 29 personagens, logo 30%/140×24/32×32, motion
+operacional 100–250ms.
 
 As skills externas são consultoras. Elas não podem substituir arbitrariamente logotipo, identidade Birth Hub 360°, cores oficiais, tokens, Sora, Inter, iconografia oficial, identidade de motion, arquitetura funcional, navegação ou funcionalidades existentes.
 
@@ -48,7 +56,8 @@ O produto é uma ferramenta operacional de uso recorrente. Clareza, velocidade d
 ## 3. Tipografia oficial
 
 - **Sora:** títulos, identidade, headings e labels importantes;
-- **Inter:** interface, corpo, campos, tabelas e dados.
+- **Inter:** interface, corpo, campos, tabelas e dados;
+- **IBM Plex Mono:** dados tabulares, métricas, logs e código.
 
 `frontend-design` e `web-design-guidelines` não têm autoridade para trocar essas famílias por preferência estética. Fontes devem permanecer self-hosted sempre que já houver ativos locais. Tipos auxiliares só podem existir com função comprovada, acessibilidade verificada e aprovação do Design System.
 
