@@ -44,7 +44,7 @@ export async function searchSearXNG(query: string, maxRecords = 5): Promise<News
     const data = (await res.json()) as {
       results?: Array<{ title?: string; url?: string; content?: string }>;
     };
-    return (data.results || [])
+    return (Array.isArray(data?.results) ? data.results : [])
       .slice(0, maxRecords)
       .filter((r): r is { title: string; url: string } => Boolean(r.title && r.url))
       .map((r) => {
@@ -111,7 +111,7 @@ export async function searchCompanyNews(companyName: string): Promise<NewsMentio
     if (!text.trim()) return [];
 
     const data = JSON.parse(text) as GdeltDocResponse;
-    return (data.articles || [])
+    return (Array.isArray(data?.articles) ? data.articles : [])
       .filter((a): a is Required<GdeltArticle> => Boolean(a.title && a.url && a.domain))
       .map((a) => ({
         title: a.title,

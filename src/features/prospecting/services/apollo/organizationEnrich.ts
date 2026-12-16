@@ -1,5 +1,6 @@
 import { getPaidProspectingKey } from '../../../../config/prospecting-integrations.js';
 import { fetchWithProviderRetry } from '../../../../lib/enrichment/providerFetch.js';
+import { sanitizeProviderError } from '../../../../lib/enrichment/sanitizeProviderError.js';
 import { consumeProspectingProviderCredit } from '../providerBudget.js';
 import { recordProviderCallCost } from '../providerCostMetrics.js';
 import { checkProviderRateLimit } from '../providerRateLimit.js';
@@ -44,7 +45,7 @@ export async function enrichOrganizationByDomain(
       const text = await res.text().catch(() => '');
       return {
         organization: null,
-        error: `Apollo Organization Enrich respondeu ${res.status}: ${text.slice(0, 150)}`,
+        error: `Apollo Organization Enrich respondeu ${res.status}: ${sanitizeProviderError(text)}`,
       };
     }
 

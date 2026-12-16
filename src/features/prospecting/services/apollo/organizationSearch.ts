@@ -310,7 +310,7 @@ export async function fetchApolloCandidates(
 
     recordProviderCallCost('apollo');
     const data = (await res.json()) as ApolloSearchResponse;
-    let organizations = data.organizations || [];
+    let organizations = Array.isArray(data?.organizations) ? data.organizations : [];
 
     if (needsFoundedYearFilter) {
       organizations = organizations.filter((org) => {
