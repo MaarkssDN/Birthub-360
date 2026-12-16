@@ -36,6 +36,11 @@ import { PiiConsentRequiredError } from '../../../../shared/services/aiPiiConsen
 import { assertPiiExternalConsent } from '../../services/guardrails.service.js';
 import { recordAgentFailure, saveAgentMemory } from '../agentMemory.store.js';
 import { getLearningProfile } from '../learning.agent.js';
+import {
+  AGENT_EXECUTION_DEADLINE_MS,
+  AGENT_RECURSION_LIMIT,
+  wrapToolsWithTimeout,
+} from './toolTimeout.js';
 
 export interface SerializedMessage {
   role: string;
@@ -479,8 +484,11 @@ export class AgentExecutor {
       const { buildModelWithFallback } = await import('../fallback.util.js');
       const { createReactAgent } = await import('@langchain/langgraph/prebuilt');
 
-      const model = buildModelWithFallback(toolsModelName, tools);
-      const agent = createReactAgent({ llm: model, tools: tools as any });
+      // Timeout por tool + teto de passos + deadline global: o loop ReAct não
+      // pode rodar sem bound de tempo/custo (resíduo P1 da AUDIT-TOOLS).
+      const boundedTools = wrapToolsWithTimeout(tools);
+      const model = buildModelWithFallback(toolsModelName, boundedTools);
+      const agent = createReactAgent({ llm: model, tools: boundedTools as any });
 
       const governanceCallback = new ReactLoopGovernanceCallbackHandler({
         organizationId: context.organizationId,
@@ -498,6 +506,8 @@ export class AgentExecutor {
         },
         {
           callbacks: [governanceCallback],
+          recursionLimit: AGENT_RECURSION_LIMIT,
+          signal: AbortSignal.timeout(AGENT_EXECUTION_DEADLINE_MS),
         },
       );
 
