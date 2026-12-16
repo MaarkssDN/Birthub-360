@@ -14,6 +14,8 @@
 export interface StripeChargeResult {
   paymentId: string;
   amountCents: number;
+  /** `amount_received` da Stripe; quando presente, é o valor que a conciliação confere. */
+  amountReceivedCents?: number;
   currency: string;
   status: string;
   createdAt: string;
