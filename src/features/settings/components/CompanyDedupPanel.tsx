@@ -31,7 +31,7 @@ interface DedupCompany {
 
 interface DedupGroup {
   key: string;
-  matchedBy: 'cnpj' | 'tradeName';
+  matchedBy: 'cnpj' | 'tradeName' | 'mixed';
   survivorId: string;
   duplicateIds: string[];
   companies: DedupCompany[];
@@ -149,7 +149,12 @@ export function CompanyDedupPanel() {
                     className="p-4 bg-surface-2/40 rounded-2xl border border-line space-y-2"
                   >
                     <p className="text-[10px] font-semibold text-ink-2 uppercase tracking-wide">
-                      Casado por {group.matchedBy === 'cnpj' ? 'CNPJ' : 'nome fantasia'}
+                      Casado por{' '}
+                      {group.matchedBy === 'cnpj'
+                        ? 'CNPJ'
+                        : group.matchedBy === 'mixed'
+                          ? 'CNPJ + nome fantasia'
+                          : 'nome fantasia'}
                     </p>
                     {group.companies.map((company) => (
                       <div

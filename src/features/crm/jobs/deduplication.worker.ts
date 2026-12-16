@@ -52,7 +52,7 @@ export async function runDeduplicationJob(): Promise<DeduplicationOrgResult[]> {
       // humano), não uma regressão.
       const duplicateEmails = await prisma.contact.groupBy({
         by: ['emailIndex'],
-        where: { organizationId },
+        where: { organizationId, deletedAt: null },
         having: {
           emailIndex: { _count: { gt: 1 } },
         },
@@ -62,7 +62,7 @@ export async function runDeduplicationJob(): Promise<DeduplicationOrgResult[]> {
 
       const duplicatePhones = await prisma.contact.groupBy({
         by: ['phoneIndex'],
-        where: { organizationId },
+        where: { organizationId, deletedAt: null },
         having: {
           phoneIndex: { _count: { gt: 1 } },
         },
