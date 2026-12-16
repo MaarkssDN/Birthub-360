@@ -1,5 +1,6 @@
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { assertLeadInTenant } from '../../../lib/tenantFkGuard.js';
 import type {
   ConversationSignalDraft,
   ConversationSignalPort,
@@ -13,6 +14,9 @@ import type {
  */
 export const prismaConversationSignalPort: ConversationSignalPort = {
   async record(draft: ConversationSignalDraft): Promise<void> {
+    // ConversationSignal/TimelineEvent usam FK simples leadId: conferir o
+    // lead no tenant do draft antes de gravar sinal/timeline cross-tenant.
+    await assertLeadInTenant(draft.organizationId, draft.leadId);
     await prisma.conversationSignal.create({
       data: {
         organizationId: draft.organizationId,

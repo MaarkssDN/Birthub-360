@@ -25,7 +25,10 @@ export class WebRTCChannelService {
     logger.info({ sessionId, targetNumber }, 'Connecting WebRTC channel (LiveKit)...');
 
     const callId = sipOptions?.callId || `sip-call-${sessionId}`;
-    const organizationId = sipOptions?.organizationId || 'default-org';
+    // Sem fallback de tenant: sessão sem organização não faz handshake
+    // (o bridge rejeita organizationId ausente) em vez de operar num
+    // tenant fictício e gravar atividade fora de qualquer organização real.
+    const organizationId = sipOptions?.organizationId || '';
 
     const handshakeRes = await sipWebRtcBridgeService.handshake({
       sessionId,
