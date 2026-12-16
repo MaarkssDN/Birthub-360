@@ -53,6 +53,16 @@ describe('hiringScenarioSimulator.simulateHiringScenario — honestidade sobre a
     expect(result.cycleExceedsWindow).toBe(false);
   });
 
+  it('entradas inválidas não fabricam receita: reps fracionário, média negativa/NaN, win rate >100', () => {
+    expect(simulateHiringScenario(2.5, 50_000, 3, 30, 20, 'BRL').available).toBe(false);
+    expect(simulateHiringScenario(2, -1, 3, 30, 20, 'BRL').available).toBe(false);
+    expect(simulateHiringScenario(2, Number.NaN, 3, 30, 20, 'BRL').available).toBe(false);
+    const badWin = simulateHiringScenario(2, 50_000, 3, 150, 20, 'BRL');
+    expect(badWin.available).toBe(true);
+    expect(badWin.winRatePct).toBeNull();
+    expect(badWin.estimatedIncrementalRevenue).toBeNull();
+  });
+
   it('sem Ciclo de Venda calculável, nunca assume que o ciclo excede a janela', () => {
     const result = simulateHiringScenario(2, 50_000, 3, 30, null, 'BRL');
     expect(result.cycleExceedsWindow).toBe(false);

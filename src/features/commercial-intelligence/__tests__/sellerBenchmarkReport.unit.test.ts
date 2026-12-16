@@ -111,7 +111,10 @@ function lost(id: string, owner: string): DealRow {
 }
 
 class FakeRepository implements CommercialIntelligenceRepository {
-  constructor(public deals: DealRow[] = []) {}
+  constructor(
+    public deals: DealRow[] = [],
+    public goalCurrency: string | null = null,
+  ) {}
   async findDeals(): Promise<DealRow[]> {
     return this.deals;
   }
@@ -156,7 +159,16 @@ class FakeRepository implements CommercialIntelligenceRepository {
     return { owners: [], products: [], sources: [], icps: [], companies: [] };
   }
   async getGoal(): Promise<CommercialGoalDTO | null> {
-    return null;
+    return this.goalCurrency
+      ? {
+          period: PERIOD,
+          metric: 'NEW_MRR',
+          amount: 100_000,
+          currency: this.goalCurrency,
+          updatedAt: NOW.toISOString(),
+          createdBy: null,
+        }
+      : null;
   }
   async getGoals(): Promise<Map<string, CommercialGoalDTO>> {
     return new Map();
@@ -219,5 +231,24 @@ describe('sellerBenchmarkReport.buildSellerBenchmark', () => {
     const repo = new FakeRepository([won('a', 'ana', 10_000, 10)]);
     const report = await buildSellerBenchmark(repo, 'org-1', { month: PERIOD }, NOW);
     expect(report.sellers.map((s) => s.owner)).toEqual(['ana']);
+  });
+
+  it('ticket/openAmount só na moeda da meta; USD não soma como BRL e excluídos são expostos', async () => {
+    const repo = new FakeRepository(
+      [
+        won('a1', 'ana', 10_000, 10),
+        { ...won('a2', 'ana', 999_000, 10), currency: 'USD' },
+        deal({ id: 'a3', owner: 'ana', amount: 5_000 }),
+        deal({ id: 'a4', owner: 'ana', amount: 777_000, currency: 'USD' }),
+      ],
+      'BRL',
+    );
+    const report = await buildSellerBenchmark(repo, 'org-1', { month: PERIOD }, NOW);
+    const ana = report.sellers.find((s) => s.owner === 'ana');
+    expect(report.reportingCurrency).toBe('BRL');
+    expect(report.excludedByCurrencyCount).toBe(2);
+    expect(ana?.averageTicketWon).toBe(10_000);
+    expect(ana?.openAmount).toBe(5_000);
+    expect(ana?.wonCount).toBe(2); // contagem/win rate incluem todas as moedas
   });
 });

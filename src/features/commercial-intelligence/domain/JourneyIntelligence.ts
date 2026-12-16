@@ -62,6 +62,8 @@ export interface CloseDateIntelligenceReport {
   /** Negócios abertos com ≥1 adiamento, ordenados por slips desc, depois valor desc. */
   deals: CloseDateDealRow[];
   rulesVersion: ForecastRulesVersion;
+  reportingCurrency?: string;
+  excludedByCurrencyCount?: number;
 }
 
 // ─── Jornada do cliente (handoffs, reentradas, sem interação, transições) ────
@@ -168,4 +170,6 @@ export interface JourneyReport {
   reentries: ReentriesSummary;
   noInteraction: NoInteractionSummary;
   transitions: StageTransitionsSummary;
+  reportingCurrency?: string;
+  excludedByCurrencyCount?: number;
 }
