@@ -20,6 +20,7 @@ import { isDealOpen } from '../pipelineEligibility.js';
 import { buildStageDurationStats, loadScoredDeals } from '../scoring/dealScoring.js';
 import { applyScope } from '../scoring/scopeFilter.js';
 import { median, roundMoney } from '../shared/mathUtils.js';
+import { isInReportingCurrency, reportingCurrencyOf } from '../shared/reportingCurrency.js';
 
 /**
  * Amostra mínima de passagens CONCLUÍDAS por etapa para confiar na duração média como baseline —
@@ -45,7 +46,11 @@ export async function buildFunnelBottlenecks(
   filter: CommercialIntelligenceFilter,
   now: Date,
 ): Promise<FunnelBottleneckReport> {
-  const { scored, stages, history } = await loadScoredDeals(repository, organizationId, now);
+  const [{ scored, stages, history }, goal] = await Promise.all([
+    loadScoredDeals(repository, organizationId, now),
+    repository.getGoal(organizationId, filter.month, 'NEW_MRR'),
+  ]);
+  const reportingCurrency = reportingCurrencyOf(goal?.currency);
   const inScope = applyScope(scored, filter);
   const open = inScope.filter((s) => isDealOpen(s.deal));
 
@@ -65,7 +70,7 @@ export async function buildFunnelBottlenecks(
     if (!s.deal.pipelineStageId) continue;
     const entry = countByStage.get(s.deal.pipelineStageId) ?? { count: 0, amount: 0 };
     entry.count += 1;
-    entry.amount += s.deal.amount;
+    if (isInReportingCurrency(s.deal.currency, reportingCurrency)) entry.amount += s.deal.amount;
     countByStage.set(s.deal.pipelineStageId, entry);
   }
 
@@ -123,5 +128,9 @@ export async function buildFunnelBottlenecks(
     warningMultiplier: BOTTLENECK_WARNING_MULTIPLIER,
     minSampleSizeForBaseline: MIN_SAMPLE_SIZE_FOR_BASELINE,
     trackingSince,
+    reportingCurrency,
+    excludedByCurrencyCount: open.filter(
+      (s) => !isInReportingCurrency(s.deal.currency, reportingCurrency),
+    ).length,
   };
 }
