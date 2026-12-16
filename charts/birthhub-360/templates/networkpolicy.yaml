@@ -1,0 +1,28 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "birthhub-360.fullname" . }}
+  labels:
+    {{- include "birthhub-360.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "birthhub-360.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # Só de dentro do namespace (ingress controller no mesmo ns ou ajuste).
+    - from:
+        - podSelector: {}
+      ports:
+        - {protocol: TCP, port: 3000}
+        - {protocol: TCP, port: 3006}
+  egress:
+    - ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+        - {protocol: TCP, port: 443}
+        {{- range .Values.networkPolicy.egressPorts }}
+        - {protocol: TCP, port: {{ . }}}
+        {{- end }}
+{{- end }}

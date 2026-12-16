@@ -1,10 +1,27 @@
+{{- if not .Values.existingConfigMap }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: {{ include "birthhub-360.fullname" . }}-config
   labels:
     {{- include "birthhub-360.labels" . | nindent 4 }}
+  {{- if .Values.migrations.enabled }}
+  # Hook com peso menor que o Job de migração (-5): hooks pre-install/pre-upgrade
+  # executam ANTES dos recursos comuns do release, então sem isto o Job
+  # (migration-job.yaml) subia referenciando um ConfigMap ainda inexistente na
+  # primeira instalação (CreateContainerConfigError) e abortava o release.
+  # before-hook-creation recria o recurso a cada upgrade (sem isso, a criação do
+  # hook falharia com "already exists"); ele persiste após o hook porque os pods
+  # do Deployment/Rollout/worker consomem este ConfigMap via envFrom.
+  # Ressalva: recurso de hook não é removido por `helm uninstall` — remoção
+  # manual em teardown. Com migrations.enabled=false, volta a ser recurso comum.
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+  {{- end }}
 data:
   {{- range $key, $value := .Values.env }}
   {{ $key }}: {{ $value | quote }}
   {{- end }}
+{{- end }}
