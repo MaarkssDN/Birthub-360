@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/utils.js';
 
 const badgeVariants = cva(
-  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-[-0.011em] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium tracking-[-0.011em] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
   {
     variants: {
       variant: {
@@ -27,17 +27,19 @@ const badgeVariants = cva(
 );
 
 export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
+  extends React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {
   dot?: boolean;
 }
 
 function Badge({ className, variant, dot, children, ...props }: BadgeProps) {
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props}>
+    // span (não div): badge é phrasing content e pode viver dentro de <p>,
+    // headings e botões sem violar o content model do HTML (paridade v2).
+    <span className={cn(badgeVariants({ variant }), className)} {...props}>
       {dot && <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />}
       {children}
-    </div>
+    </span>
   );
 }
 

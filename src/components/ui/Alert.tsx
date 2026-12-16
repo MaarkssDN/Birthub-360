@@ -58,7 +58,14 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     const IconComponent = severityIcons[severity ?? 'info'];
 
     return (
-      <div ref={ref} role="alert" className={cn(alertVariants({ severity }), className)} {...props}>
+      <div
+        ref={ref}
+        // error/warning interrompem (alert/assertive); success/info/brand
+        // anunciam sem interromper (status/polite) — WCAG 4.1.3.
+        role={severity === 'error' || severity === 'warning' ? 'alert' : 'status'}
+        className={cn(alertVariants({ severity }), className)}
+        {...props}
+      >
         {/* Ícone de severidade é redundante para leitor de tela — role="alert" já
             anuncia o conteúdo textual; aria-hidden evita ruído. */}
         <div aria-hidden="true" className={iconWellVariants({ severity })}>
@@ -66,11 +73,11 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
         </div>
         <div className="min-w-0 flex-1 pt-1">
           {title && (
-            <h5 className="mb-1 font-display text-sm font-semibold leading-none tracking-[-0.02em] text-ink">
+            <p className="mb-1 font-display text-sm font-semibold leading-none tracking-[-0.02em] text-ink">
               {title}
-            </h5>
+            </p>
           )}
-          <div className="text-[13px] leading-relaxed text-ink-2">{children}</div>
+          <div className="text-sm leading-relaxed text-ink-2">{children}</div>
         </div>
         {onClose && (
           <button
@@ -79,7 +86,7 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
             className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             aria-label="Fechar alerta"
           >
-            <X className="h-4 w-4" strokeWidth={1.5} />
+            <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           </button>
         )}
       </div>

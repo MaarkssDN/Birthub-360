@@ -30,12 +30,23 @@ const selectVariants = cva(
 
 export interface SelectProps
   extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'size'>,
-    VariantProps<typeof selectVariants> {}
+    VariantProps<typeof selectVariants> {
+  error?: boolean;
+}
 
 const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
-  ({ className, variant, size, ...props }, ref) => {
+  ({ className, variant, size, error, ...props }, ref) => {
     return (
-      <select className={cn(selectVariants({ variant, size, className }))} ref={ref} {...props} />
+      <select
+        className={cn(
+          selectVariants({ variant, size }),
+          error && 'border-danger focus-visible:ring-danger',
+          className,
+        )}
+        ref={ref}
+        {...props}
+        aria-invalid={error || props['aria-invalid'] || undefined}
+      />
     );
   },
 );
