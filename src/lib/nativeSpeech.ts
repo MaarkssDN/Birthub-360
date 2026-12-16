@@ -3,8 +3,9 @@ import { SpeechRecognition as NativeSpeechPlugin } from '@capacitor-community/sp
 import { clientLogger } from './clientLogger.js';
 
 /**
- * Fábrica de reconhecimento de voz que funciona na web e dentro do app
- * Capacitor (Android/iOS).
+ * Fábrica de reconhecimento de voz que funciona na web e no app Capacitor
+ * onde o plugin está registrado na bridge (hoje: Android; no iOS o plugin
+ * não é compatível com SPM e createSpeechRecognition retorna null).
  *
  * Contexto (handoff 09→02, Onda 8): `VoiceCommandWidget` e demais consumidores
  * usam só a Web Speech API (`window.SpeechRecognition`), que não existe no
@@ -34,9 +35,15 @@ class NativeSpeechRecognitionAdapter implements SpeechRecognitionLike {
   onerror: SpeechRecognitionLike['onerror'] = null;
   onend: SpeechRecognitionLike['onend'] = null;
 
-  private started = false;
+  // FIX-CAPACITOR-20261215 (F5): estado explícito da sessão. `active` é ligado
+  // sincronamente em start() (antes de qualquer await), então start() duplo ou
+  // concorrente não abre duas escutas; stop() não impede um start() futuro na
+  // mesma instância; listeners são removidos ao encerrar e só são marcados
+  // como prontos depois de registrados com sucesso.
+  private active = false;
   private stoppedByUser = false;
-  private listenersReady = false;
+  private endEmitted = false;
+  private listenerHandles: Array<{ remove: () => Promise<void> }> = [];
   private partialTranscript = '';
 
   private emitPartial(matches: string[]): void {
@@ -57,25 +64,50 @@ class NativeSpeechRecognitionAdapter implements SpeechRecognitionLike {
     this.onresult?.({ resultIndex: 0, results: [item] } as SpeechRecognitionEventLike);
   }
 
+  private emitEndOnce(): void {
+    if (this.endEmitted) return;
+    this.endEmitted = true;
+    this.onend?.();
+  }
+
   private async ensureListeners(): Promise<void> {
-    if (this.listenersReady) return;
-    this.listenersReady = true;
-    await NativeSpeechPlugin.addListener('partialResults', (data) => {
-      if (this.interimResults !== false) {
-        this.emitPartial(data.matches ?? []);
-      }
-    });
-    await NativeSpeechPlugin.addListener('listeningState', (data) => {
-      if (data.status === 'stopped') {
-        this.started = false;
-        this.onend?.();
-      }
-    });
+    if (this.listenerHandles.length > 0) return;
+    const handles: Array<{ remove: () => Promise<void> }> = [];
+    try {
+      handles.push(
+        await NativeSpeechPlugin.addListener('partialResults', (data) => {
+          if (this.active && this.interimResults !== false) {
+            this.emitPartial(data.matches ?? []);
+          }
+        }),
+      );
+      handles.push(
+        await NativeSpeechPlugin.addListener('listeningState', (data) => {
+          if (data.status === 'stopped') {
+            this.emitEndOnce();
+          }
+        }),
+      );
+      this.listenerHandles = handles;
+    } catch (err) {
+      // Registro parcial não pode vazar listener nem marcar como pronto:
+      // remove o que foi registrado e propaga para a próxima tentativa.
+      await Promise.all(handles.map((handle) => handle.remove().catch(() => undefined)));
+      throw err;
+    }
+  }
+
+  private async removeListeners(): Promise<void> {
+    const handles = this.listenerHandles;
+    this.listenerHandles = [];
+    await Promise.all(handles.map((handle) => handle.remove().catch(() => undefined)));
   }
 
   start(): void {
-    if (this.started || this.stoppedByUser) return;
+    if (this.active) return;
+    this.active = true;
     this.stoppedByUser = false;
+    this.endEmitted = false;
     this.partialTranscript = '';
     void this.startInternal();
   }
@@ -88,41 +120,49 @@ class NativeSpeechRecognitionAdapter implements SpeechRecognitionLike {
         return;
       }
       const perms = await NativeSpeechPlugin.requestPermissions();
-      if (perms.speechRecognition === 'denied') {
+      if (perms.speechRecognition !== 'granted') {
         this.fail();
         return;
       }
+      if (this.stoppedByUser) return;
       await this.ensureListeners();
-      this.started = true;
+      if (this.stoppedByUser) return;
       const result = await NativeSpeechPlugin.start({
         language: this.lang || 'pt-BR',
         maxResults: 5,
         partialResults: this.interimResults !== false,
         popup: false,
       });
-      this.started = false;
-      // O plugin resolve com os matches finais quando a escuta termina.
-      this.emitFinal(result.matches ?? []);
-      this.onend?.();
-      // Modo contínuo: reinicia a escuta até stop() explícito.
-      if (this.continuous && !this.stoppedByUser) {
-        this.start();
+      if (!this.stoppedByUser) {
+        // O plugin resolve com os matches finais quando a escuta termina.
+        this.emitFinal(result.matches ?? []);
+        this.emitEndOnce();
       }
     } catch (err) {
-      clientLogger.error({ err }, 'Falha no reconhecimento de voz nativo');
-      this.fail();
+      if (!this.stoppedByUser) {
+        clientLogger.error({ err }, 'Falha no reconhecimento de voz nativo');
+        this.fail();
+      }
+    } finally {
+      const shouldRestart = this.continuous && !this.stoppedByUser && this.active;
+      this.active = false;
+      await this.removeListeners();
+      // Modo contínuo: reinicia a escuta até stop() explícito.
+      if (shouldRestart) {
+        this.start();
+      }
     }
   }
 
   private fail(): void {
-    this.started = false;
     this.onerror?.();
-    this.onend?.();
+    this.emitEndOnce();
   }
 
   stop(): void {
     this.stoppedByUser = true;
-    this.started = false;
+    this.emitEndOnce();
+    void this.removeListeners();
     void NativeSpeechPlugin.stop().catch((err) => {
       clientLogger.error({ err }, 'Falha ao parar reconhecimento de voz nativo');
     });
