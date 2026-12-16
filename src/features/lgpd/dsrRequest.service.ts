@@ -11,6 +11,7 @@ import { consentAuditChain } from '../../lib/security/consentChainFactory.js';
 import { MailerNotConfiguredError, sendEmail } from '../../lib/email/mailer.js';
 import { lgpdService } from './lgpd.service.js';
 import type { DsrRequestInput, DsrVerifyInput } from './dsrRequest.schema.js';
+import { validatePrivacySlug } from './privacySlug.js';
 
 /**
  * Canal público de solicitação DSR (LGPD art. 18) — implementação do handoff
@@ -59,7 +60,20 @@ export class DsrSubjectNotFoundError extends Error {
 const VERIFICATION_TOKEN_TTL_MS = 72 * 60 * 60 * 1000; // 72h (spec do 21: 24–72h)
 const RESPONSE_DEADLINE_DAYS = 15; // LGPD art. 19
 
-function resolveDsrOrganizationId(): string {
+async function resolveDsrOrganizationId(slug?: string): Promise<string | null> {
+  if (slug !== undefined) {
+    const validated = validatePrivacySlug(slug);
+    if (!validated.ok) return null;
+    // Bypass escopado só neste lookup (B1 Pietro): rota pública sem tenant,
+    // Organization tem FORCE RLS; select mínimo, resto escopado por tenant.
+    const org = await requestContext.run({ bypassRls: true }, () =>
+      prisma.organization.findUnique({
+        where: { privacySlug: validated.slug },
+        select: { id: true },
+      }),
+    );
+    return org?.id ?? null;
+  }
   const organizationId = (
     process.env.LANDING_LEAD_ORGANIZATION_ID ??
     env.LANDING_LEAD_ORGANIZATION_ID ??
@@ -192,8 +206,9 @@ export type CreateDsrResult = 'created' | 'no_subject';
  * verificação, que só sai quando o contato é encontrado (o submit em si não
  * vaza existência: a resposta HTTP é a mesma).
  */
-export async function createDataSubjectRequest(input: DsrRequestInput): Promise<CreateDsrResult> {
-  const organizationId = resolveDsrOrganizationId();
+export async function createDataSubjectRequest(input: DsrRequestInput, slug?: string): Promise<CreateDsrResult> {
+  const organizationId = await resolveDsrOrganizationId(slug);
+  if (!organizationId) return 'no_subject';
   const emailIndex = contactEmailIndex(input.email);
   if (!emailIndex) throw new DsrUnavailableError();
 
@@ -259,14 +274,16 @@ export interface DsrVerifyResult {
  * mesma chamada (o titular já provou posse do e-mail — não há motivo para um
  * segundo passo manual em direitos automatizáveis).
  */
-export async function verifyDataSubjectRequest(input: DsrVerifyInput): Promise<DsrVerifyResult> {
-  const organizationId = resolveDsrOrganizationId();
+export async function verifyDataSubjectRequest(input: DsrVerifyInput, slug?: string): Promise<DsrVerifyResult> {
+  const organizationId = await resolveDsrOrganizationId(slug);
+  if (!organizationId) throw new DsrInvalidTokenError();
 
   return requestContext.run({ tenantId: organizationId }, async () => {
     const request = await prisma.dataSubjectRequest.findUnique({
       where: { protocol: input.protocol },
     });
     if (
+      request?.organizationId !== organizationId ||
       request?.status !== 'PENDING_VERIFICATION' ||
       !request.verificationTokenHash ||
       !request.verificationExpiresAt ||
@@ -373,13 +390,14 @@ export interface DsrStatusView {
  * Acompanhamento pelo token opaco de status. Devolve apenas metadados do
  * pedido — nenhum dado do titular, nenhum e-mail, nenhum contactId.
  */
-export async function getDataSubjectRequestStatus(statusToken: string): Promise<DsrStatusView> {
-  const organizationId = resolveDsrOrganizationId();
+export async function getDataSubjectRequestStatus(statusToken: string, slug?: string): Promise<DsrStatusView> {
+  const organizationId = await resolveDsrOrganizationId(slug);
+  if (!organizationId) throw new DsrInvalidTokenError();
   const tokenHash = sha256Hex(statusToken);
 
   return requestContext.run({ tenantId: organizationId }, async () => {
     const request = await prisma.dataSubjectRequest.findFirst({
-      where: { statusTokenHash: tokenHash },
+      where: { statusTokenHash: tokenHash, organizationId },
       select: {
         protocol: true,
         rightType: true,
