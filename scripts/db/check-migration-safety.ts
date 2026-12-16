@@ -2,10 +2,14 @@
  * Non-Destructive Migration Safety Gate — BirthHub 360
  *
  * Scans all migration SQL files in prisma/migrations/ to detect destructive commands:
- * - DROP TABLE
- * - DROP COLUMN
- * - DROP CONSTRAINT
- * - ALTER TABLE ... DROP
+ * - DROP TABLE / COLUMN / CONSTRAINT (incl. multi-line statements and IF EXISTS)
+ * - DROP INDEX / TYPE / FUNCTION / VIEW / SEQUENCE / SCHEMA (new migrations)
+ * - TRUNCATE, DELETE without WHERE, RENAME, ALTER COLUMN TYPE, SET NOT NULL (new)
+ *
+ * New migrations (after ROLLBACK_GUARD_CUTOFF) also need idempotence guards
+ * (IF NOT EXISTS / duplicate_object / DROP POLICY IF EXISTS) so a rollout can
+ * be safely re-run after a partial failure, and a *guarded* rollback plan:
+ * a bare `-- ROLLBACK:` marker with no plan text does not pass.
  *
  * Enforces strict 'Expand -> Migrate -> Contract' policy.
  * Historical migrations applied prior to Phase 1 governance are whitelisted in FROZEN_HISTORICAL_DROPS.
@@ -48,6 +52,36 @@ const DESTRUCTIVE_PATTERNS = [
   /\bALTER\s+TABLE\s+.*\bDROP\s+(?!CONSTRAINT\s+IF\s+EXISTS)\b/i,
 ];
 
+// Última migration presente na main 3177f9dc (2026-12-15). As regras de
+// idempotência/rollback guardado abaixo são prospectivas: migrations já
+// aplicadas são imutáveis e não podem ser reescritas para satisfazer o gate.
+export const ROLLBACK_GUARD_CUTOFF = '20261211230000';
+
+export function isNewMigration(migrationName: string): boolean {
+  const stamp = migrationName.slice(0, 14);
+  return /^\d{14}$/.test(stamp) && stamp > ROLLBACK_GUARD_CUTOFF;
+}
+
+// Destrutivo para migrations NOVAS. Inclui o que a varredura legada isentava
+// (`DROP CONSTRAINT IF EXISTS` — derrubar FK/CHECK continua destrutivo mesmo
+// idempotente) e comandos que a lista legada não cobria.
+const DESTRUCTIVE_PATTERNS_NEW = [
+  /\bDROP\s+TABLE\s+(?!IF\s+EXISTS\s+"_)/i,
+  /\bALTER\s+TABLE\b[\s\S]*\bDROP\s+(COLUMN|CONSTRAINT)\b/i,
+  /\bDROP\s+(INDEX|TYPE|FUNCTION|VIEW|SEQUENCE|SCHEMA)\b/i,
+  /^\s*TRUNCATE\b/i,
+  /\bRENAME\s+(TO|COLUMN)\b/i,
+  /\bALTER\s+COLUMN\s+\S+\s+(SET\s+DATA\s+)?TYPE\b/i,
+  /\bALTER\s+COLUMN\s+\S+\s+SET\s+NOT\s+NULL\b/i,
+];
+
+const IDEMPOTENCE_PATTERNS: Array<{ pattern: RegExp; hint: string }> = [
+  { pattern: /\bCREATE\s+TABLE\s+(?!IF\s+NOT\s+EXISTS)/i, hint: 'CREATE TABLE sem IF NOT EXISTS' },
+  { pattern: /\bCREATE\s+(UNIQUE\s+)?INDEX\s+(CONCURRENTLY\s+)?(?!IF\s+NOT\s+EXISTS)/i, hint: 'CREATE INDEX sem IF NOT EXISTS' },
+  { pattern: /\bADD\s+COLUMN\s+(?!IF\s+NOT\s+EXISTS)/i, hint: 'ADD COLUMN sem IF NOT EXISTS' },
+  { pattern: /\bCREATE\s+(EXTENSION|SCHEMA|SEQUENCE)\s+(?!IF\s+NOT\s+EXISTS)/i, hint: 'CREATE EXTENSION/SCHEMA/SEQUENCE sem IF NOT EXISTS' },
+];
+
 // Marker exigido pelo runbook docs/security/runbooks/MIGRATION_ROLLBACK.md (Passo 4):
 // toda migration nova classificada como destrutiva deve nascer com um bloco
 // `-- ROLLBACK:` comentado no próprio migration.sql. O gate automatizado exige o
@@ -55,12 +89,110 @@ const DESTRUCTIVE_PATTERNS = [
 // conforme docs/architecture/MIGRATION_SAFETY_POLICY.md seção 3.
 const ROLLBACK_BLOCK_PATTERN = /^\s*--\s*ROLLBACK\s*:/im;
 
+// Rollback *guardado*: o marcador precisa trazer o plano (texto na mesma linha
+// e/ou nas linhas de comentário seguintes), não apenas existir. Um
+// `-- ROLLBACK:` vazio é exatamente o falso sucesso que o runbook proíbe.
+export function hasGuardedRollbackBlock(sqlContent: string): boolean {
+  const lines = sqlContent.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^\s*--\s*ROLLBACK\s*:\s*(.*)$/i);
+    if (!m) continue;
+    let plan = m[1].trim();
+    for (let j = i + 1; j < lines.length; j++) {
+      const next = lines[j].match(/^\s*--\s?(.*)$/);
+      if (!next) break;
+      plan += ' ' + next[1].trim();
+    }
+    if (plan.replace(/\s+/g, ' ').trim().length >= 30) return true;
+  }
+  return false;
+}
+
+function stripSqlComments(sql: string): string {
+  return sql
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
+}
+
+function splitStatements(sql: string): string[] {
+  // Varredura por statement (não por linha): `ALTER TABLE x\n DROP COLUMN y`
+  // escapava da varredura legada linha-a-linha.
+  return stripSqlComments(sql)
+    .split(';')
+    .map((st) => st.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+}
+
 export interface SafetyCheckResult {
   migrationName: string;
   isHistorical: boolean;
+  isNewMigration: boolean;
   hasRollbackBlock: boolean;
+  hasGuardedRollbackBlock: boolean;
   destructiveQueries: string[];
+  idempotenceViolations: string[];
   passed: boolean;
+}
+
+export function auditMigrationSql(migrationName: string, sqlContent: string): SafetyCheckResult {
+  const statements = splitStatements(sqlContent);
+  const fresh = isNewMigration(migrationName);
+  const patterns = fresh ? DESTRUCTIVE_PATTERNS_NEW : DESTRUCTIVE_PATTERNS;
+
+  const destructiveQueries: string[] = [];
+  for (const statement of statements) {
+    if (/\bDROP\s+POLICY\b/i.test(statement)) continue;
+    // DELETE sem WHERE em migration nova apaga a tabela inteira: destrutivo.
+    const unguardedDelete =
+      fresh && /\bDELETE\s+FROM\b/i.test(statement) && !/\bWHERE\b/i.test(statement);
+    if (unguardedDelete || patterns.some((pattern) => pattern.test(statement))) {
+      destructiveQueries.push(statement.slice(0, 200));
+    }
+  }
+
+  const idempotenceViolations: string[] = [];
+  if (fresh) {
+    const code = stripSqlComments(sqlContent);
+    for (const { pattern, hint } of IDEMPOTENCE_PATTERNS) {
+      if (pattern.test(code)) idempotenceViolations.push(hint);
+    }
+    // CREATE TYPE não aceita IF NOT EXISTS no Postgres: exige guarda
+    // DO $$ ... EXCEPTION WHEN duplicate_object (ou checagem em pg_type).
+    if (/\bCREATE\s+TYPE\b/i.test(code) && !/duplicate_object|pg_type/i.test(code)) {
+      idempotenceViolations.push('CREATE TYPE sem guarda duplicate_object/pg_type');
+    }
+    // CREATE POLICY não é idempotente: exige DROP POLICY IF EXISTS da mesma
+    // policy antes, para re-execução após falha parcial não travar o rollout.
+    for (const m of code.matchAll(/\bCREATE\s+POLICY\s+"([^"]+)"/gi)) {
+      const dropGuard = new RegExp(`DROP\\s+POLICY\\s+IF\\s+EXISTS\\s+"${m[1]}"`, 'i');
+      if (!dropGuard.test(code)) {
+        idempotenceViolations.push(`CREATE POLICY "${m[1]}" sem DROP POLICY IF EXISTS prévio`);
+      }
+    }
+  }
+
+  const isHistorical = FROZEN_HISTORICAL_DROPS.has(migrationName);
+  const hasRollbackBlock = ROLLBACK_BLOCK_PATTERN.test(sqlContent);
+  const guarded = hasGuardedRollbackBlock(sqlContent);
+  const legacyPassed = destructiveQueries.length === 0 || isHistorical || hasRollbackBlock;
+  // Migration nova: destrutivo só com rollback guardado (plano real, não só o
+  // marcador) e nenhuma violação de idempotência.
+  const passed = fresh
+    ? (destructiveQueries.length === 0 || guarded) && idempotenceViolations.length === 0
+    : legacyPassed;
+
+  return {
+    migrationName,
+    isHistorical,
+    isNewMigration: fresh,
+    hasRollbackBlock,
+    hasGuardedRollbackBlock: guarded,
+    destructiveQueries,
+    idempotenceViolations,
+    passed,
+  };
 }
 
 export function auditMigrations(migrationsDir: string): SafetyCheckResult[] {
@@ -78,38 +210,7 @@ export function auditMigrations(migrationsDir: string): SafetyCheckResult[] {
     } catch {
       continue;
     }
-
-    const destructiveQueries: string[] = [];
-    const lines = sqlContent.split('\n');
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (trimmed.startsWith('--')) continue; // Skip comments
-      // Skip policy drops: DROP POLICY IF EXISTS
-      if (/\bDROP\s+POLICY\b/i.test(trimmed)) continue;
-
-      for (const pattern of DESTRUCTIVE_PATTERNS) {
-        if (pattern.test(trimmed)) {
-          destructiveQueries.push(trimmed);
-          break;
-        }
-      }
-    }
-
-    const isHistorical = FROZEN_HISTORICAL_DROPS.has(entry);
-    const hasRollbackBlock = ROLLBACK_BLOCK_PATTERN.test(sqlContent);
-    // Migration destrutiva nova passa o gate automatizado somente se declarar o
-    // plano de rollback (`-- ROLLBACK:`). Migrações históricas congeladas são
-    // imutáveis e já aplicadas — permanecem whitelisted.
-    const passed = destructiveQueries.length === 0 || isHistorical || hasRollbackBlock;
-
-    results.push({
-      migrationName: entry,
-      isHistorical,
-      hasRollbackBlock,
-      destructiveQueries,
-      passed,
-    });
+    results.push(auditMigrationSql(entry, sqlContent));
   }
 
   return results;
@@ -132,8 +233,11 @@ export function runMigrationSafetyGate(): void {
       for (const q of v.destructiveQueries) {
         console.error(`      ${q}`);
       }
-      if (!v.hasRollbackBlock) {
-        console.error('      -> missing `-- ROLLBACK:` block (required by docs/security/runbooks/MIGRATION_ROLLBACK.md Passo 4)');
+      for (const q of v.idempotenceViolations) {
+        console.error(`      idempotence: ${q}`);
+      }
+      if (v.destructiveQueries.length > 0 && !v.hasGuardedRollbackBlock) {
+        console.error('      -> missing guarded `-- ROLLBACK:` plan (marker + plan text, required by docs/security/runbooks/MIGRATION_ROLLBACK.md Passo 4)');
       }
     }
     console.error('\nPolicy violation: Destructive migrations require a `-- ROLLBACK:` block; non-destructive changes should follow the Expand -> Migrate -> Contract pattern.');
