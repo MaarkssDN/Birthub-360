@@ -1,5 +1,6 @@
 import { getPaidProspectingKey } from '../../../config/prospecting-integrations.js';
 import { fetchWithProviderRetry } from '../../../lib/enrichment/providerFetch.js';
+import { sanitizeProviderError } from '../../../lib/enrichment/sanitizeProviderError.js';
 import { logger } from '../../../lib/logger.js';
 import { consumeProspectingProviderCredit } from './providerBudget.js';
 import { buildProviderCacheKey, withProviderCache } from './providerCache.js';
@@ -99,12 +100,19 @@ async function findEmailViaHunterUncached(
       logger.error({ status: res.status, domain }, 'Hunter.io Email Finder respondeu erro');
       return {
         email: null,
-        error: `Hunter Email Finder respondeu ${res.status}: ${text.slice(0, 150)}`,
+        error: `Hunter Email Finder respondeu ${res.status}: ${sanitizeProviderError(text)}`,
       };
     }
     recordProviderCallCost('hunter');
     const data = (await res.json()) as HunterEmailFinderResponse;
-    return { email: data?.data?.email || null, score: data?.data?.score };
+    const foundEmail = data?.data?.email;
+    return {
+      email:
+        typeof foundEmail === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(foundEmail)
+          ? foundEmail
+          : null,
+      score: typeof data?.data?.score === 'number' ? data.data.score : undefined,
+    };
   } catch (error: any) {
     logger.error({ err: error, domain }, 'Error querying Hunter.io');
     return {
@@ -169,12 +177,12 @@ async function findPeopleViaDomainSearchUncached(
       const text = await res.text().catch(() => '');
       return {
         contacts: [],
-        error: `Hunter Domain Search respondeu ${res.status}: ${text.slice(0, 150)}`,
+        error: `Hunter Domain Search respondeu ${res.status}: ${sanitizeProviderError(text)}`,
       };
     }
     recordProviderCallCost('hunter');
     const data = (await res.json()) as HunterDomainSearchResponse;
-    const emails = data?.data?.emails || [];
+    const emails = Array.isArray(data?.data?.emails) ? data.data.emails : [];
 
     const contacts: HunterPersonContact[] = emails
       .filter((e) => e.first_name || e.last_name)

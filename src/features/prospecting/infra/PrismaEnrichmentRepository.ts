@@ -1,4 +1,5 @@
 import type { Company, Prisma, Contact, EnrichmentLog } from '@prisma/client';
+import { redactEnrichmentRawData } from '../../../lib/enrichment/redactRawData.js';
 import { prisma } from '../../../lib/prisma.js';
 import type { IEnrichmentRepository } from '../domain/IEnrichmentRepository.js';
 export type { IEnrichmentRepository };
@@ -50,14 +51,32 @@ export class PrismaEnrichmentRepository implements IEnrichmentRepository {
     return lead?.companyId ?? null;
   }
 
-  async updateCompany(id: string, data: Prisma.CompanyUpdateInput): Promise<Company> {
-    return prisma.company.update({ where: { id }, data });
+  async updateCompany(
+    id: string,
+    organizationId: string,
+    data: Prisma.CompanyUpdateInput,
+  ): Promise<Company> {
+    // Tenant no próprio WHERE (não só na leitura anterior): update por id solto
+    // dependia de o chamador ter escopado antes e de não haver troca de tenant
+    // entre leitura e escrita.
+    const { count } = await prisma.company.updateMany({
+      where: { id, organizationId },
+      data,
+    });
+    if (count === 0) throw new Error('Company not found for tenant');
+    const updated = await prisma.company.findFirst({ where: { id, organizationId } });
+    if (!updated) throw new Error('Company not found for tenant');
+    return updated;
   }
 
   async findContactsEmailsAndPhones(
     companyId: string,
+    organizationId: string,
   ): Promise<Pick<Contact, 'email' | 'phone'>[]> {
-    return prisma.contact.findMany({ where: { companyId }, select: { email: true, phone: true } });
+    return prisma.contact.findMany({
+      where: { companyId, organizationId },
+      select: { email: true, phone: true },
+    });
   }
 
   async createContacts(data: Prisma.ContactCreateManyInput[]): Promise<number> {
@@ -69,14 +88,31 @@ export class PrismaEnrichmentRepository implements IEnrichmentRepository {
   async createEnrichmentLog(
     data: Prisma.EnrichmentLogUncheckedCreateInput,
   ): Promise<EnrichmentLog> {
-    return prisma.enrichmentLog.create({ data });
+    // PII minimizada na escrita: rawData nunca guarda QSA/e-mails/telefones integrais.
+    return prisma.enrichmentLog.create({
+      data: { ...data, rawData: redactEnrichmentRawData(data.rawData) },
+    });
   }
 
   async deleteEnrichmentLogsCreatedBefore(cutoff: Date): Promise<number> {
-    const res = await prisma.enrichmentLog.deleteMany({
-      where: { createdAt: { lt: cutoff } },
-    });
-    return res.count;
+    // Expurgo em lotes limitados: um deleteMany global sem teto pode travar a
+    // tabela num backlog grande. Cada chamada remove no máximo 20×500; o restante
+    // sai no próximo ciclo de retenção (oportunista, por processo).
+    let total = 0;
+    for (let batch = 0; batch < 20; batch += 1) {
+      const expired = await prisma.enrichmentLog.findMany({
+        where: { createdAt: { lt: cutoff } },
+        select: { id: true },
+        take: 500,
+      });
+      if (expired.length === 0) break;
+      const res = await prisma.enrichmentLog.deleteMany({
+        where: { id: { in: expired.map((log) => log.id) } },
+      });
+      total += res.count;
+      if (expired.length < 500) break;
+    }
+    return total;
   }
 }
 
