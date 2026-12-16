@@ -32,10 +32,13 @@ export class PrismaCadenceRateLimitPort implements CadenceRateLimitPort {
     since: Date,
     until: Date,
   ): Promise<number> {
+    // Conta também o toque pendente de confirmação (voz despachada aguardando webhook,
+    // persistido como Skipped+providerMessageId — DEBT-0009): ele já atingiu o contato,
+    // e ignorá-lo deixava outra cadência furar o cap/espaçamento na mesma janela.
     return prisma.cadenceTouchAttempt.count({
       where: {
         organizationId,
-        result: 'Sent',
+        OR: [{ result: 'Sent' }, { result: 'Skipped', providerMessageId: { not: null } }],
         attemptedAt: { gte: since, lte: until },
         cadenceRun: { leadId, organizationId },
       },
@@ -79,7 +82,11 @@ export class PrismaCadenceRateLimitPort implements CadenceRateLimitPort {
 
   async findLastSentTouch(organizationId: string, leadId: string): Promise<LastSentTouch | null> {
     const row = await prisma.cadenceTouchAttempt.findFirst({
-      where: { organizationId, result: 'Sent', cadenceRun: { leadId, organizationId } },
+      where: {
+        organizationId,
+        OR: [{ result: 'Sent' }, { result: 'Skipped', providerMessageId: { not: null } }],
+        cadenceRun: { leadId, organizationId },
+      },
       orderBy: { attemptedAt: 'desc' },
       select: { channel: true, attemptedAt: true },
     });
