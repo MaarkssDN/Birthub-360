@@ -79,6 +79,8 @@ export const getTenantId = (): string | undefined => {
   return requestContext.getStore()?.tenantId;
 };
 
+export const getRole = (): string | undefined => requestContext.getStore()?.role;
+
 export const getUserId = (): string | undefined => {
   return requestContext.getStore()?.userId;
 };
