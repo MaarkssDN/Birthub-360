@@ -160,7 +160,7 @@ describe('POST /webhook/:connectionId', () => {
       .send(body);
 
     expect(res.status).toBe(200);
-    expect(res.body.outcome).toBe('logged');
+    expect(res.body.outcome).toBe('logged-no-reconciliation');
     // Só a resolução do connectionId->organização usa bypassRls (nenhuma escrita acontece hoje,
     // só log) — mesmo raciocínio de bitrix.webhook.test.ts.
     expect(contextStore.some((s) => s.bypassRls === true)).toBe(true);
@@ -185,5 +185,83 @@ describe('POST /webhook/:connectionId', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.outcome).toBe('duplicate-delivery');
+  });
+
+  it('FIX-BILLING: evento ignorado não consome o claim de idempotência', async () => {
+    const { claimWebhookDelivery } = await import('@/shared/security/webhookReplayGuard');
+    prismaMock.stripeConnection.findUnique.mockResolvedValue(CONNECTION);
+    const app = await buildApp();
+    const { body, header } = signedRequest({ id: 'evt_ignorado', type: 'customer.created' });
+
+    const res = await request(app)
+      .post('/webhook/conn-1')
+      .set('Content-Type', 'application/json')
+      .set('Stripe-Signature', header)
+      .send(body);
+
+    expect(res.status).toBe(200);
+    expect(claimWebhookDelivery).not.toHaveBeenCalled();
+  });
+
+  it('FIX-BILLING: dedupe indisponível em evento financeiro responde 503 (fail-closed, sem falso sucesso)', async () => {
+    const { claimWebhookDelivery, webhookDeliveryFingerprint } = await import(
+      '@/shared/security/webhookReplayGuard'
+    );
+    vi.mocked(claimWebhookDelivery).mockResolvedValueOnce('unavailable');
+    prismaMock.stripeConnection.findUnique.mockResolvedValue(CONNECTION);
+    const app = await buildApp();
+    const { body, header } = signedRequest({
+      id: 'evt_sem_dedupe',
+      type: 'payment_intent.succeeded',
+      data: { object: { id: 'pi_123' } },
+    });
+
+    const res = await request(app)
+      .post('/webhook/conn-1')
+      .set('Content-Type', 'application/json')
+      .set('Stripe-Signature', header)
+      .send(body);
+
+    expect(res.status).toBe(503);
+    // Fingerprint escopado por tenant+conexão+evento.
+    expect(webhookDeliveryFingerprint).toHaveBeenCalledWith('org-1', 'conn-1', 'evt_sem_dedupe');
+  });
+
+  it('FIX-BILLING-2: evento financeiro sem objeto identificável é 400 e não consome claim', async () => {
+    const { claimWebhookDelivery } = await import('@/shared/security/webhookReplayGuard');
+    prismaMock.stripeConnection.findUnique.mockResolvedValue(CONNECTION);
+    const app = await buildApp();
+    const { body, header } = signedRequest({ id: 'evt_sem_objeto', type: 'invoice.paid', data: { object: {} } });
+
+    const res = await request(app)
+      .post('/webhook/conn-1')
+      .set('Content-Type', 'application/json')
+      .set('Stripe-Signature', header)
+      .send(body);
+
+    expect(res.status).toBe(400);
+    expect(claimWebhookDelivery).not.toHaveBeenCalled();
+  });
+
+  it('FIX-BILLING-2: invoice/subscription/dispute são eventos financeiros tratados com TTL de 72h', async () => {
+    const { claimWebhookDelivery } = await import('@/shared/security/webhookReplayGuard');
+    prismaMock.stripeConnection.findUnique.mockResolvedValue(CONNECTION);
+    const app = await buildApp();
+    const { body, header } = signedRequest({
+      id: 'evt_invoice_1',
+      type: 'invoice.payment_failed',
+      livemode: false,
+      data: { object: { id: 'in_123' } },
+    });
+
+    const res = await request(app)
+      .post('/webhook/conn-1')
+      .set('Content-Type', 'application/json')
+      .set('Stripe-Signature', header)
+      .send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.outcome).toBe('logged-no-reconciliation');
+    expect(claimWebhookDelivery).toHaveBeenCalledWith('stripe', 'fingerprint-de-teste', 72 * 60 * 60);
   });
 });
