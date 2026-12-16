@@ -1,0 +1,5 @@
+{{- /* Fail-fast de render: tag mutável com IfNotPresent permite nó servir versão
+       antiga sem sinal; workflows publicam tag imutável por SHA (cd-homolog.yml). */ -}}
+{{- if eq .Values.image.tag "latest" }}
+{{- fail "image.tag='latest' proibido: use a tag imutável (SHA) publicada pelos workflows, ex. --set image.tag=<sha>" }}
+{{- end }}
