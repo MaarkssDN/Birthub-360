@@ -100,6 +100,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       shine = false,
       magnetic = false,
       disabled,
+      type,
       children,
       ...props
     },
@@ -110,6 +111,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const buttonContent = (
       <Comp
         {...(props as any)}
+        // type="button" por padrão: evita submit acidental em formulários
+        // (paridade com ui/v2/Button). Submit exige type="submit" explícito.
+        type={asChild ? undefined : (type ?? 'button')}
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         disabled={loading || disabled}
