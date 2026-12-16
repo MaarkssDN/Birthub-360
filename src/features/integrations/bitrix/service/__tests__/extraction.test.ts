@@ -21,6 +21,7 @@ const prismaMock = {
     findFirst: vi.fn(),
     findMany: vi.fn(),
     delete: vi.fn(),
+    deleteMany: vi.fn(),
   },
 };
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
@@ -66,20 +67,30 @@ vi.mock('../extractionFiles.js', () => filesMock);
 // checkpoint/cancelamento) não dependem do conteúdo dos arquivos, só da sequência de chamadas.
 const spoolWriters = new Map<string, { rows: number }>();
 const spoolMock = {
-  openEntitySpoolWriter: vi.fn(async (_org: string, _run: string, entity: string) => {
-    const state = { rows: 0 };
-    spoolWriters.set(entity, state);
-    return {
-      append: vi.fn(async (rows: Record<string, unknown>[]) => {
-        state.rows += rows.length;
-      }),
-      close: vi.fn(async () => ({
-        spoolPath: `/tmp/spool/${entity}.jsonl`,
-        rowCount: state.rows,
-      })),
-      discard: vi.fn(async () => undefined),
-    };
-  }),
+  openEntitySpoolWriter: vi.fn(
+    async (
+      _org: string,
+      _run: string,
+      entity: string,
+      options?: { append?: boolean; initialRowCount?: number },
+    ) => {
+      const state =
+        options?.append && spoolWriters.has(entity)
+          ? spoolWriters.get(entity)!
+          : { rows: options?.append ? (options.initialRowCount ?? 0) : 0 };
+      spoolWriters.set(entity, state);
+      return {
+        append: vi.fn(async (rows: Record<string, unknown>[]) => {
+          state.rows += rows.length;
+        }),
+        close: vi.fn(async () => ({
+          spoolPath: `/tmp/spool/${entity}.jsonl`,
+          rowCount: state.rows,
+        })),
+        discard: vi.fn(async () => undefined),
+      };
+    },
+  ),
   writeCsvFromSpool: vi.fn(async () => ({ sizeBytes: 10 })),
   writeJsonFromSpools: vi.fn(async () => ({ sizeBytes: 10 })),
   buildXlsxWorkbookFromSpools: vi.fn(async () => Buffer.from('xlsx-content')),
@@ -302,9 +313,9 @@ describe('executeExtractionRun — paginação, progresso, cancelamento e resili
       Buffer.from('xlsx-content'),
     );
 
-    expect(prismaMock.bitrixExtractionRun.update).toHaveBeenCalledWith(
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'run-1' },
+        where: { id: 'run-1', organizationId: 'org-1', status: 'running' },
         data: expect.objectContaining({
           status: 'completed',
           totalCount: 3,
@@ -440,8 +451,9 @@ describe('executeExtractionRun — paginação, progresso, cancelamento e resili
     // conseguiu — não trava a linha em "running" para sempre. status='completed_partial' (valor
     // de enum próprio) distingue esta extração de 500 páginas de uma que de fato esgotou o
     // portal em 1 página — não fica mais escondido só em errorMessage.
-    expect(prismaMock.bitrixExtractionRun.update).toHaveBeenCalledWith(
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { id: 'run-1', organizationId: 'org-1', status: 'running' },
         data: expect.objectContaining({
           status: 'completed_partial',
           totalCount: 500,
@@ -463,8 +475,9 @@ describe('executeExtractionRun — paginação, progresso, cancelamento e resili
     const { executeExtractionRun } = await import('../extraction.js');
     await executeExtractionRun('org-1', 'run-1');
 
-    expect(prismaMock.bitrixExtractionRun.update).toHaveBeenCalledWith(
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { id: 'run-1', organizationId: 'org-1', status: 'running' },
         data: expect.objectContaining({ status: 'completed', errorMessage: null }),
       }),
     );
@@ -513,10 +526,12 @@ describe('checkpoint incremental (Onda 41) — retomada real entre execuções, 
     );
     prismaMock.bitrixExtractionRun.findMany.mockResolvedValue([]);
     let capturedProgress: { entities: Array<Record<string, unknown>> } | undefined;
-    prismaMock.bitrixExtractionRun.update.mockImplementation(
-      async (args: { data: { progress: unknown } }) => {
-        capturedProgress = args.data.progress as typeof capturedProgress;
-        return {};
+    prismaMock.bitrixExtractionRun.updateMany.mockImplementation(
+      async (args: { data: { status?: string; progress?: unknown } }) => {
+        if (args.data.status === 'completed') {
+          capturedProgress = args.data.progress as typeof capturedProgress;
+        }
+        return { count: 1 };
       },
     );
     clientMock.callBitrix.mockResolvedValueOnce({ result: [{ ID: '1' }], next: null });
@@ -638,7 +653,9 @@ describe('checkpoint incremental (Onda 41) — retomada real entre execuções, 
     const { executeExtractionRun } = await import('../extraction.js');
     await executeExtractionRun('org-1', 'run-1');
 
-    const updateCall = prismaMock.bitrixExtractionRun.update.mock.calls[0][0] as {
+    const updateCall = prismaMock.bitrixExtractionRun.updateMany.mock.calls.find(
+      (call) => (call[0] as { data: { status?: string } }).data.status === 'completed_partial',
+    )![0] as {
       data: { progress: { entities: Array<Record<string, unknown>> } };
     };
     const entry = updateCall.data.progress.entities.find((e) => e.entity === 'lead')!;
@@ -707,11 +724,13 @@ describe('getExtractionRun / listExtractionRuns — isolamento de tenant', () =>
 describe('deleteExtractionRun — exclusão precisa remover o arquivo, não só a linha (LGPD)', () => {
   it('remove os arquivos em disco E a linha do histórico', async () => {
     prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue({ id: 'run-1' });
-    prismaMock.bitrixExtractionRun.delete.mockResolvedValue({});
+    prismaMock.bitrixExtractionRun.deleteMany.mockResolvedValue({ count: 1 });
     const { deleteExtractionRun } = await import('../extraction.js');
     await deleteExtractionRun('org-1', 'run-1');
     expect(filesMock.deleteExtractionRunFiles).toHaveBeenCalledWith('org-1', 'run-1');
-    expect(prismaMock.bitrixExtractionRun.delete).toHaveBeenCalledWith({ where: { id: 'run-1' } });
+    expect(prismaMock.bitrixExtractionRun.deleteMany).toHaveBeenCalledWith({
+      where: { id: 'run-1', organizationId: 'org-1' },
+    });
   });
 
   it('404 sem deletar nada quando a extração não é desta organização', async () => {
@@ -827,8 +846,9 @@ describe('Resiliência e retentativas na extração (06/06A)', () => {
     await executeExtractionRun('org-1', 'run-1');
 
     expect(clientMock.callBitrix).toHaveBeenCalledTimes(2);
-    expect(prismaMock.bitrixExtractionRun.update).toHaveBeenCalledWith(
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { id: 'run-1', organizationId: 'org-1', status: 'running' },
         data: expect.objectContaining({ status: 'completed', totalCount: 1 }),
       }),
     );
@@ -880,20 +900,23 @@ describe('retryExtractionRun — retentativa manual/operador', () => {
     prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue(
       baseRun({ status: 'failed', errorMessage: 'Erro anterior', attempts: 2 }),
     );
-    prismaMock.bitrixExtractionRun.update.mockResolvedValue(
-      baseRun({ status: 'queued', errorMessage: null }),
-    );
-    // Para não prosseguir na execução background neste teste:
-    prismaMock.bitrixExtractionRun.updateMany.mockResolvedValueOnce({ count: 0 });
+    // 1º updateMany = requeue condicional (vence); 2º = claim da execução background (não prossegue).
+    prismaMock.bitrixExtractionRun.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
 
     const { retryExtractionRun } = await import('../extraction.js');
     const result = await retryExtractionRun('org-1', 'run-1');
 
     expect(result.status).toBe('queued');
     expect(filesMock.deleteExtractionRunFiles).toHaveBeenCalledWith('org-1', 'run-1');
-    expect(prismaMock.bitrixExtractionRun.update).toHaveBeenCalledWith(
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'run-1' },
+        where: {
+          id: 'run-1',
+          organizationId: 'org-1',
+          status: { in: ['completed', 'completed_partial', 'failed', 'cancelled'] },
+        },
         data: expect.objectContaining({
           status: 'queued',
           errorMessage: null,
@@ -918,7 +941,9 @@ describe('reconcileStuckRuns — recuperação de execuções travadas', () => {
     prismaMock.bitrixExtractionRun.findMany.mockResolvedValue([
       { id: 'run-stuck-1', organizationId: 'org-1', attempts: 1, correlationId: 'c1' },
     ]);
-    prismaMock.bitrixExtractionRun.updateMany.mockResolvedValueOnce({ count: 0 });
+    prismaMock.bitrixExtractionRun.updateMany
+      .mockResolvedValueOnce({ count: 1 }) // requeue condicional vence
+      .mockResolvedValueOnce({ count: 0 }); // claim da execução background não prossegue
 
     const { reconcileStuckRuns } = await import('../extraction.js');
     const result = await reconcileStuckRuns('org-1', 1000);
@@ -926,9 +951,24 @@ describe('reconcileStuckRuns — recuperação de execuções travadas', () => {
     expect(result.reconciledCount).toBe(1);
     expect(result.retriedCount).toBe(1);
     expect(result.failedCount).toBe(0);
-    expect(prismaMock.bitrixExtractionRun.update).toHaveBeenCalledWith(
+    // Heartbeat: só é "presa" quem não progride (updatedAt) há mais que o timeout.
+    expect(prismaMock.bitrixExtractionRun.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'run-stuck-1' },
+        where: expect.objectContaining({
+          status: 'running',
+          startedAt: { lte: expect.any(Date) },
+          updatedAt: { lte: expect.any(Date) },
+        }),
+      }),
+    );
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'run-stuck-1',
+          organizationId: 'org-1',
+          status: 'running',
+          updatedAt: { lte: expect.any(Date) },
+        }),
         data: expect.objectContaining({ status: 'queued' }),
       }),
     );
@@ -947,9 +987,89 @@ describe('reconcileStuckRuns — recuperação de execuções travadas', () => {
     expect(result.failedCount).toBe(1);
     expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'run-stuck-max', organizationId: 'org-1', status: 'running' },
+        where: expect.objectContaining({
+          id: 'run-stuck-max',
+          organizationId: 'org-1',
+          status: 'running',
+          updatedAt: { lte: expect.any(Date) },
+        }),
         data: expect.objectContaining({ status: 'failed' }),
       }),
+    );
+  });
+
+  it('não reenfileira quando o update condicional perde a corrida (run voltou a progredir ou outro reconciliador venceu)', async () => {
+    prismaMock.bitrixExtractionRun.findMany.mockResolvedValue([
+      { id: 'run-stuck-2', organizationId: 'org-1', attempts: 1, correlationId: 'c3' },
+    ]);
+    prismaMock.bitrixExtractionRun.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    const { reconcileStuckRuns } = await import('../extraction.js');
+    const result = await reconcileStuckRuns('org-1', 1000);
+
+    expect(result.retriedCount).toBe(0);
+    expect(result.failedCount).toBe(0);
+  });
+});
+
+describe('FIX-BITRIX-BATCH-20261215 — cursor, cancelamento na finalização e retry concorrente', () => {
+  it('retoma do cursor da última página gravada após falha transitória, sem refazer nem duplicar', async () => {
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue(baseRun({ entities: ['lead'] }));
+    clientMock.callBitrix
+      .mockResolvedValueOnce({ result: [{ ID: '1' }, { ID: '2' }], next: 50 })
+      .mockRejectedValueOnce(new Error('Bitrix24 aplicou limite de chamadas (HTTP 429).'))
+      .mockRejectedValueOnce(new Error('Bitrix24 aplicou limite de chamadas (HTTP 429).'))
+      .mockRejectedValueOnce(new Error('Bitrix24 aplicou limite de chamadas (HTTP 429).'))
+      .mockResolvedValueOnce({ result: [{ ID: '3' }], next: null });
+
+    const { executeExtractionRun } = await import('../extraction.js');
+    await executeExtractionRun('org-1', 'run-1');
+
+    const starts = clientMock.callBitrix.mock.calls.map(
+      (call) => (call[2] as { start: number }).start,
+    );
+    expect(starts).toEqual([0, 50, 50, 50, 50]); // nunca volta a start=0
+    expect(spoolMock.openEntitySpoolWriter).toHaveBeenLastCalledWith('org-1', 'run-1', 'lead', {
+      append: true,
+      initialRowCount: 2,
+    });
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'run-1', organizationId: 'org-1', status: 'running' },
+        data: expect.objectContaining({ status: 'completed', totalCount: 3 }),
+      }),
+    );
+  });
+
+  it('cancelamento durante a geração de arquivos não é sobrescrito para completed', async () => {
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue(baseRun({ entities: ['lead'] }));
+    clientMock.callBitrix.mockResolvedValueOnce({ result: [{ ID: '1' }], next: null });
+    // A finalização condicional perde (status já não é 'running'); o resto vence.
+    prismaMock.bitrixExtractionRun.updateMany.mockImplementation(async (args: any) =>
+      args?.data?.status === 'completed' ? { count: 0 } : { count: 1 },
+    );
+
+    const { executeExtractionRun } = await import('../extraction.js');
+    await executeExtractionRun('org-1', 'run-1');
+
+    expect(prismaMock.bitrixExtractionRun.update).not.toHaveBeenCalled();
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'run-1', organizationId: 'org-1', status: 'running' },
+        data: expect.objectContaining({ status: 'completed' }),
+      }),
+    );
+  });
+
+  it('retry concorrente: quem perde o update condicional recebe erro de já em andamento', async () => {
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue(
+      baseRun({ status: 'failed', attempts: 1 }),
+    );
+    prismaMock.bitrixExtractionRun.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    const { retryExtractionRun } = await import('../extraction.js');
+    await expect(retryExtractionRun('org-1', 'run-1')).rejects.toThrow(
+      'Esta extração já está em andamento ou na fila.',
     );
   });
 });

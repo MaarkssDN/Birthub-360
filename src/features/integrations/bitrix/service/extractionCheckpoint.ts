@@ -37,6 +37,12 @@ export interface ExtractionEntityProgress {
    * checkpoint (requisito 3 do handoff).
    */
   checkpointTo?: string;
+  /**
+   * Cursor de paginação (`next` do Bitrix) da próxima página ainda não gravada no spool,
+   * atualizado a cada página concluída. `null`/ausente = nenhuma página pendente conhecida
+   * (início, entidade esgotada ou cancelada). É a base da retomada sem refazer a entidade.
+   */
+  nextStart?: number | null;
   /** Presente só quando esta execução de fato retomou de um checkpoint anterior — valor ISO usado como `from` efetivo. Ausente = full-scan do período pedido (primeira vez, ou checkpoint não encontrado/aplicável). */
   resumedFrom?: string;
 }
