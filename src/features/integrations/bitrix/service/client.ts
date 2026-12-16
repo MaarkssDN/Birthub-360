@@ -564,6 +564,21 @@ export async function callBitrix<T>(
       }
       if (!(err instanceof TransientBitrixError)) throw err; // erro inesperado/abortado (bug de código ou cancelamento do chamador) — propaga cru, sem retentar
       lastError = err;
+      // Métodos de CRIAÇÃO (*.add) não são idempotentes: timeout/rede/5xx são AMBÍGUOS —
+      // o Bitrix pode ter criado o registro e a resposta se perdido. Retentar criaria
+      // duplicado (lead/comentário/tarefa/atividade). Só 429/QUERY_LIMIT_EXCEEDED prova
+      // que a chamada NÃO executou, então só esse caso retenta em método de criação.
+      // O chamador trata a falha e reconcilia (ex.: dedup findbycomm na próxima rodada).
+      if (method.endsWith('.add') && err.statusCode !== 429) {
+        logger.error(
+          { correlationId, method, statusCode: err.statusCode, attempt },
+          '[bitrix] Falha ambígua em método de criação — sem retry para não duplicar registro',
+        );
+        throw new AppError(
+          'Não foi possível confirmar se o registro foi criado no Bitrix24 — verifique antes de tentar novamente para não duplicar.',
+          err.statusCode,
+        );
+      }
       logger.warn(
         { correlationId, method, statusCode: err.statusCode, attempt, maxAttempts },
         '[bitrix] Falha recuperável — ' +
@@ -595,17 +610,23 @@ export async function callBitrix<T>(
   );
 }
 
-let statusLabelCache: { webhookUrl: string; labels: Map<string, string> } | null = null;
+// Cache por conexão com TTL: antes era uma única entrada global sem expiração — tenants
+// alternados expulsavam o cache um do outro a cada chamada e uma etapa renomeada no portal
+// ficava com o nome velho para sempre (até restart).
+const STATUS_LABEL_CACHE_TTL_MS = 5 * 60 * 1000;
+const statusLabelCache = new Map<string, { labels: Map<string, string>; fetchedAt: number }>();
 
 /** ID → nome de exibição de cada etapa (inclui as etapas customizadas do cliente, ex: "Novo Lead (Distribuidoras)"). */
 export async function getStatusLabels(webhookUrl: string): Promise<Map<string, string>> {
-  if (statusLabelCache?.webhookUrl === webhookUrl) return statusLabelCache.labels;
+  const cached = statusLabelCache.get(webhookUrl);
+  if (cached && Date.now() - cached.fetchedAt < STATUS_LABEL_CACHE_TTL_MS) return cached.labels;
   const data = await callBitrix<{ result: Array<{ STATUS_ID: string; NAME: string }> }>(
     webhookUrl,
     'crm.status.list',
     { filter: { ENTITY_ID: 'STATUS' } },
   );
   const labels = new Map(data.result.map((s) => [s.STATUS_ID, s.NAME]));
-  statusLabelCache = { webhookUrl, labels };
+  if (statusLabelCache.size >= 256) statusLabelCache.clear();
+  statusLabelCache.set(webhookUrl, { labels, fetchedAt: Date.now() });
   return labels;
 }
