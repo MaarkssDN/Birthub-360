@@ -5,6 +5,7 @@ import {
   type ProviderContext,
 } from './BaseProvider.js';
 import { logger } from '../../logger.js';
+import { withTimeout } from '../../http.js';
 
 export class GeminiLiveProvider extends BaseProvider {
   public id = 'GoogleGemini';
@@ -37,14 +38,14 @@ export class GeminiLiveProvider extends BaseProvider {
         apiKey,
       });
 
-      const response = await ai.models.generateContent({
+      const response = await withTimeout(ai.models.generateContent({
         model: 'gemini-2.5-flash',
         contents: input,
         config: {
           systemInstruction: context ? JSON.stringify(context) : 'Você é um assistente de voz.',
           temperature: 0.7,
         },
-      });
+      }), 30_000);
 
       if (!response.text) {
         throw new Error('Gemini retornou resposta vazia.');
@@ -62,7 +63,9 @@ export class GeminiLiveProvider extends BaseProvider {
   }
 
   public async checkHealth(): Promise<boolean> {
-    return true;
+    // Saúde fabricada (return true) fazia o FailoverEngine escolher um provedor sem
+    // credencial como se estivesse saudável — mesmo padrão dos demais providers.
+    return !!process.env.GEMINI_API_KEY;
   }
 
   public async destroy(): Promise<void> {

@@ -42,7 +42,8 @@ export class TwilioProvider extends BaseProvider {
   }
 
   public async checkHealth(): Promise<boolean> {
-    return true;
+    // Sem stream conectado não há saúde a reportar — return true era fabricado.
+    return !!this.wss;
   }
 
   public async destroy(): Promise<void> {
