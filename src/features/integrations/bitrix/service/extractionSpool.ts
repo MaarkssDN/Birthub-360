@@ -11,8 +11,7 @@ import { sanitizeCsvCell } from './extractionFiles.js';
  * Antes desta mudança, `executeExtractionRun` acumulava TODOS os registros de TODAS as entidades
  * em memória (`ExtractionEntityDataset.rows`) e só então gerava CSV/JSON/XLSX — memória crescia
  * linearmente com o volume extraído. O spool grava cada página direto em disco (JSONL por
- * entidade) durante a paginação: o pico transitório passa a ser ~1 página; o piso final é o
- * workbook XLSX (inerentemente O(n) — ver `buildXlsxWorkbookFromSpools`).
+ * entidade) durante a paginação: o pico transitório passa a ser ~1 página; o XLSX final também é gerado em streaming (ver `writeXlsxFromSpools`).
  *
  * Este módulo só conhece caminhos de arquivo — quem decide QUANDO abrir/fechar o spool é
  * `extraction.ts`. Nada aqui toca Prisma nem a API do Bitrix.
@@ -53,19 +52,46 @@ function spoolFilePath(organizationId: string, runId: string, entity: string): s
 }
 
 /**
- * Abos o spool JSONL de uma entidade ('w' — trunca). Chamada uma vez por TENTATIVA de extração
- * da entidade: uma retentativa recomeça do zero, então o conteúdo da tentativa anterior é
- * descartado (nunca duplica registros no arquivo final).
+ * Abre o spool JSONL de uma entidade. Por padrão trunca ('w'); com `options.append`, retoma o
+ * spool do segmento anterior sem truncar — usado só quando o cursor já avançou além das
+ * páginas gravadas, para a retomada não duplicar registros no arquivo final.
  */
+/**
+ * Inspeciona o spool persistido de uma entidade (retomada após restart): conta as linhas
+ * JSON válidas em disco. `exists:false` quando não há arquivo. Quem chama só retoma se
+ * `rowCount` bater exatamente com o progresso persistido — divergência (escrita parcial,
+ * arquivo removido, outro processo) força refazer a entidade, nunca duplicar/pular.
+ */
+export async function inspectEntitySpool(
+  organizationId: string,
+  runId: string,
+  entity: string,
+): Promise<{ exists: boolean; rowCount: number; spoolPath: string }> {
+  const filePath = spoolFilePath(organizationId, runId, entity);
+  let rowCount = 0;
+  try {
+    for await (const _row of iterateSpoolRows(filePath)) rowCount++;
+  } catch {
+    return { exists: false, rowCount: 0, spoolPath: filePath };
+  }
+  return { exists: true, rowCount, spoolPath: filePath };
+}
+
 export async function openEntitySpoolWriter(
   organizationId: string,
   runId: string,
   entity: string,
+  /**
+   * Retomada por cursor: `append` reabre o spool existente sem truncar (segmento anterior já
+   * gravado e cursor já avançado além dele) e `initialRowCount` preserva a contagem real.
+   * Sem `append`, comportamento original: trunca e recomeça do zero.
+   */
+  options?: { append?: boolean; initialRowCount?: number },
 ): Promise<EntitySpoolWriter> {
   const filePath = spoolFilePath(organizationId, runId, entity);
   await fs.mkdir(path.dirname(filePath), { recursive: true });
-  const handle = await fs.open(filePath, 'w');
-  let rowCount = 0;
+  const handle = await fs.open(filePath, options?.append ? 'a' : 'w');
+  let rowCount = options?.append ? (options.initialRowCount ?? 0) : 0;
   let closed = false;
 
   return {
@@ -110,11 +136,7 @@ export async function* iterateSpoolRows(
         if (!line.trim()) continue;
         try {
           yield JSON.parse(line) as Record<string, unknown>;
-        } catch {
-          // Linha corrompida no spool (escrita interrompida por crash) — pula em vez de
-          // derrubar a geração do arquivo inteiro; o spool é derivado, a fonte é o Bitrix.
-          continue;
-        }
+        } catch {}
       }
     }
     if (buffer.trim()) {
@@ -247,14 +269,25 @@ export async function writeJsonFromSpools(
 }
 
 /**
- * Workbook XLSX consolidado lendo os spools linha a linha. LIMITAÇÃO DOCUMENTADA: o ExcelJS
- * monta o workbook inteiro em memória antes de serializar — o XLSX continua O(n) em heap por
- * natureza do formato. O que esta mudança elimina é a retenção dos registros em
- * `Record<string,unknown>[]` durante a paginação e as strings CSV/JSON completas simultâneas;
- * o piso de memória passa a ser o workbook, não páginas+datasets+payloads inteiros.
+ * Workbook XLSX consolidado em STREAMING (FIX-BITRIX-BATCH-3): usa o WorkbookWriter do
+ * ExcelJS gravando direto no arquivo final, linha a linha com commit por linha — elimina
+ * o piso O(n) em heap do workbook em memória + Buffer inteiro da implementação anterior.
+ * Duas passagens pelo spool por entidade (cabeçalhos, depois linhas), ambas em disco.
  */
-export async function buildXlsxWorkbookFromSpools(datasets: SpooledDatasetMeta[]): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook();
+export async function writeXlsxFromSpools(
+  organizationId: string,
+  runId: string,
+  filename: string,
+  datasets: SpooledDatasetMeta[],
+): Promise<{ sizeBytes: number }> {
+  const dir = runDir(organizationId, runId);
+  await fs.mkdir(dir, { recursive: true });
+  const target = path.join(dir, path.basename(filename));
+  const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
+    filename: target,
+    useStyles: true,
+    useSharedStrings: false,
+  });
   workbook.creator = 'Birth Hub 360 Prospector — Extrações Bitrix24';
   workbook.created = new Date();
 
@@ -265,35 +298,39 @@ export async function buildXlsxWorkbookFromSpools(datasets: SpooledDatasetMeta[]
       for (const key of Object.keys(row)) headerSet.add(key);
     }
     const headers = Array.from(headerSet);
-
     if (headers.length === 0) {
-      sheet.addRow(['Nenhum registro encontrado para esta entidade com os filtros aplicados.']);
+      sheet
+        .addRow(['Nenhum registro encontrado para esta entidade com os filtros aplicados.'])
+        .commit();
+      sheet.commit();
       continue;
     }
-
     sheet.columns = headers.map((h) => ({
       header: h,
       key: h,
       width: Math.min(40, Math.max(12, h.length + 2)),
     }));
-    for await (const row of iterateSpoolRows(dataset.spoolPath)) {
-      sheet.addRow(
-        headers.reduce<Record<string, unknown>>((acc, h) => {
-          acc[h] = serializeXlsxCell(row[h]);
-          return acc;
-        }, {}),
-      );
-    }
     sheet.getRow(1).font = { bold: true };
     sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } };
+    for await (const row of iterateSpoolRows(dataset.spoolPath)) {
+      sheet
+        .addRow(
+          headers.reduce<Record<string, unknown>>((acc, h) => {
+            acc[h] = serializeXlsxCell(row[h]);
+            return acc;
+          }, {}),
+        )
+        .commit();
+    }
+    sheet.commit();
   }
-
-  if (workbook.worksheets.length === 0) {
-    workbook.addWorksheet('Sem dados');
+  if (datasets.length === 0) {
+    const sheet = workbook.addWorksheet('Sem dados');
+    sheet.commit();
   }
-
-  const buffer = await workbook.xlsx.writeBuffer();
-  return Buffer.from(buffer);
+  await workbook.commit();
+  const stat = await fs.stat(target);
+  return { sizeBytes: stat.size };
 }
 
 /** Remove o diretório de spools de uma execução após a geração bem-sucedida dos arquivos finais. */
