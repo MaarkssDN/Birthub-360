@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.js';
 import { initPostHogClient } from './lib/analytics/posthog-client.js';
 import { initSentry } from './lib/monitoring/sentry.js';
+import { initNativeShell } from './lib/nativeShell.js';
 import { mobileTokenStorage } from './mobile/security/storage.js';
 
 initSentry(false);
@@ -43,3 +44,10 @@ createRoot(rootElement).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// App nativo: StatusBar Obsidian + splash escondido só DEPOIS do primeiro
+// frame pintado (antes, hide() no bootstrap revelava tela em branco enquanto
+// o React ainda montava). No-op na web; não aguardar bridge lenta.
+requestAnimationFrame(() => {
+  void initNativeShell();
+});

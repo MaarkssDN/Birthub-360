@@ -8,9 +8,12 @@ const mocks = vi.hoisted(() => ({
   start: vi.fn(async () => ({ matches: ['abrir crm'] })),
   stop: vi.fn(async () => {}),
   listeners: {} as Record<string, (data: any) => void>,
+  removes: [] as Array<ReturnType<typeof vi.fn>>,
   addListener: vi.fn(async (event: string, cb: (data: any) => void) => {
     mocks.listeners[event] = cb;
-    return { remove: vi.fn() };
+    const remove = vi.fn(async () => {});
+    mocks.removes.push(remove);
+    return { remove };
   }),
 }));
 
@@ -43,6 +46,7 @@ describe('createSpeechRecognition', () => {
     mocks.requestPermissions.mockResolvedValue({ speechRecognition: 'granted' });
     mocks.start.mockResolvedValue({ matches: ['abrir crm'] });
     mocks.listeners = {};
+    mocks.removes = [];
     window.SpeechRecognition = undefined;
     window.webkitSpeechRecognition = undefined;
   });
@@ -146,5 +150,109 @@ describe('createSpeechRecognition', () => {
     rec.stop();
     await flush();
     expect(mocks.stop).toHaveBeenCalled();
+  });
+
+  it('start() duplo não abre duas escutas e remove listeners ao encerrar', async () => {
+    mocks.isNativePlatform.mockReturnValue(true);
+    const rec = createSpeechRecognition()!;
+    rec.start();
+    rec.start();
+    await flush();
+    await flush();
+    expect(mocks.start).toHaveBeenCalledTimes(1);
+    expect(mocks.removes.length).toBeGreaterThan(0);
+    for (const remove of mocks.removes) expect(remove).toHaveBeenCalled();
+  });
+
+  it('permite novo start() na mesma instância depois de stop()', async () => {
+    mocks.isNativePlatform.mockReturnValue(true);
+    const rec = createSpeechRecognition()!;
+    rec.start();
+    await flush();
+    await flush();
+    rec.stop();
+    await flush();
+    rec.start();
+    await flush();
+    await flush();
+    expect(mocks.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('permissão não concedida (prompt) não inicia a escuta', async () => {
+    mocks.isNativePlatform.mockReturnValue(true);
+    mocks.requestPermissions.mockResolvedValue({ speechRecognition: 'prompt' });
+    const rec = createSpeechRecognition()!;
+    const onerror = vi.fn();
+    rec.onerror = onerror;
+    rec.start();
+    await flush();
+    await flush();
+    expect(mocks.start).not.toHaveBeenCalled();
+    expect(onerror).toHaveBeenCalled();
+  });
+
+  it('contínuo com final vazio não entra em loop de restart', async () => {
+    mocks.isNativePlatform.mockReturnValue(true);
+    mocks.start.mockResolvedValue({ matches: [] });
+    const rec = createSpeechRecognition()!;
+    rec.continuous = true;
+    rec.start();
+    await flush();
+    await flush();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(mocks.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('contínuo com permissão negada não repete pedido em loop', async () => {
+    mocks.isNativePlatform.mockReturnValue(true);
+    mocks.requestPermissions.mockResolvedValue({ speechRecognition: 'denied' });
+    const rec = createSpeechRecognition()!;
+    rec.continuous = true;
+    rec.start();
+    await flush();
+    await flush();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(mocks.requestPermissions).toHaveBeenCalledTimes(1);
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+
+  it('start durante encerramento pós-stop não é engolido: reinicia ao terminar', async () => {
+    mocks.isNativePlatform.mockReturnValue(true);
+    let releaseFirst: (value: { matches: string[] }) => void = () => undefined;
+    mocks.start
+      .mockImplementationOnce(
+        () => new Promise((resolve) => { releaseFirst = resolve; }),
+      )
+      .mockResolvedValue({ matches: ['crm'] });
+    const rec = createSpeechRecognition()!;
+    rec.start();
+    await flush();
+    rec.stop();
+    rec.start();
+    releaseFirst({ matches: [] });
+    await flush();
+    await flush();
+    await flush();
+    expect(mocks.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('partial repetido com mesmo texto não reemite onresult', async () => {
+    mocks.isNativePlatform.mockReturnValue(true);
+    let release: (value: { matches: string[] }) => void = () => undefined;
+    mocks.start.mockImplementationOnce(
+      () => new Promise((resolve) => { release = resolve; }),
+    );
+    const rec = createSpeechRecognition()!;
+    const onresult = vi.fn();
+    rec.onresult = onresult;
+    rec.start();
+    await flush();
+    await flush();
+    mocks.listeners.partialResults?.({ matches: ['abrir', 'crm'] });
+    mocks.listeners.partialResults?.({ matches: ['abrir', 'crm'] });
+    mocks.listeners.partialResults?.({ matches: ['abrir', 'crm', 'agora'] });
+    expect(onresult).toHaveBeenCalledTimes(2);
+    release({ matches: ['abrir crm agora'] });
+    await flush();
   });
 });
