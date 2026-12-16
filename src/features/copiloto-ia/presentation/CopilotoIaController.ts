@@ -205,7 +205,9 @@ export class CopilotoIaController {
       const granted = body.granted === true;
       const method = requireString(body, 'method');
       const textVersion = requireString(body, 'textVersion');
-      const actorId = optionalString(body, 'actorId') ?? userId;
+      // actorId nunca vem do corpo: consentimento e auditoria registram sempre o usuário
+      // autenticado, senão qualquer SDR/CLOSER registraria consentimento em nome de outro.
+      const actorId = userId;
       const conversationId = routeParam(req.params.id, 'id');
       const record = await this.useCases.recordConsent(organizationId, conversationId, {
         method,
