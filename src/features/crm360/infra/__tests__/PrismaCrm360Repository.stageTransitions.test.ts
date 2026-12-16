@@ -20,10 +20,12 @@ const prismaMock = {
   crmPipeline: {
     findUnique: vi.fn(),
     upsert: vi.fn(),
+    findFirst: vi.fn(),
     findFirstOrThrow: vi.fn(),
   },
   lead: {
     findFirstOrThrow: vi.fn(),
+    findMany: vi.fn(),
     update: vi.fn(),
     count: vi.fn(),
     updateMany: vi.fn(),
@@ -314,5 +316,87 @@ describe('PrismaCrm360Repository.convertLead — conversão mão única', () => 
     });
     expect(prismaMock.lead.update).not.toHaveBeenCalled();
     expect(recordStageTransitionMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('PrismaCrm360Repository.getBoardLeads — kanban sem falso sucesso', () => {
+  function mockDefaultPipelines() {
+    prismaMock.crmPipeline.findUnique.mockImplementation(async ({ where }: any) => {
+      const name = where.organizationId_name.name;
+      const isLead = name === 'Funil de Leads';
+      return {
+        id: isLead ? 'pipe-lead' : 'pipe-deal',
+        name,
+        active: true,
+        isDefault: true,
+        entity: isLead ? CrmPipelineEntity.Lead : CrmPipelineEntity.Negocio,
+        sortOrder: isLead ? 0 : 1,
+        organizationId: ORG,
+        stages: Array.from({ length: 20 }, (_, i) => ({
+          id: `stage-${i}`,
+          leadStatus: LeadStatus.Nova_Oportunidade,
+        })),
+      };
+    });
+    prismaMock.lead.count.mockResolvedValue(0);
+  }
+
+  it('rejeita funil inválido em vez de cair em Negocio silenciosamente', async () => {
+    await expect(makeRepo().getBoardLeads(ORG, 'FunilInexistente')).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(prismaMock.lead.findMany).not.toHaveBeenCalled();
+  });
+
+  it('pipelineId explícito inexistente/cross-tenant → 404, sem fallback para o default', async () => {
+    mockDefaultPipelines();
+    prismaMock.crmPipeline.findFirst.mockResolvedValue(null);
+    await expect(
+      makeRepo().getBoardLeads(ORG, 'Negocio', 'pipe-de-outra-org'),
+    ).rejects.toMatchObject({ statusCode: 404 });
+    // findFirst só foi chamado para o pipeline pedido — nenhum fallback default depois.
+    expect(prismaMock.crmPipeline.findFirst).toHaveBeenCalledTimes(1);
+    expect(prismaMock.lead.findMany).not.toHaveBeenCalled();
+  });
+
+  it('pipelineId de outro funil → 400 (board não mistura etapas de Lead com deals)', async () => {
+    mockDefaultPipelines();
+    prismaMock.crmPipeline.findFirst.mockResolvedValue({
+      id: 'pipe-lead',
+      entity: CrmPipelineEntity.Lead,
+      organizationId: ORG,
+      stages: [],
+    });
+    await expect(makeRepo().getBoardLeads(ORG, 'Negocio', 'pipe-lead')).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(prismaMock.lead.findMany).not.toHaveBeenCalled();
+  });
+
+  it('board válido filtra soft-deleted e escopa organizationId/funnel/pipeline', async () => {
+    mockDefaultPipelines();
+    prismaMock.crmPipeline.findFirst.mockResolvedValue({
+      id: 'pipe-deal',
+      entity: CrmPipelineEntity.Negocio,
+      organizationId: ORG,
+      stages: [
+        { id: 'stage-deal-1', name: 'Nova Oportunidade', leadStatus: LeadStatus.Nova_Oportunidade },
+      ],
+    });
+    prismaMock.lead.findMany.mockResolvedValue([
+      { id: LEAD_ID, status: LeadStatus.Nova_Oportunidade },
+    ]);
+    const result = await makeRepo().getBoardLeads(ORG, 'Negocio', 'pipe-deal');
+    expect(result.leads).toHaveLength(1);
+    expect(prismaMock.lead.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          organizationId: ORG,
+          funnel: LeadFunnel.Negocio,
+          deletedAt: null,
+          pipelineId: 'pipe-deal',
+        },
+      }),
+    );
   });
 });
