@@ -7,9 +7,9 @@ import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
 import { SCHEDULER_SCAN_DEFAULTS } from '../../../lib/queue/queueDefaults.js';
 import { connection } from '../../../lib/queue/redis.js';
 import { container } from '../../../shared/di/container.js';
-import { isWithinCadenceBusinessWindow } from '../domain/businessWindow.js';
 import { type AdvanceCadenceRunDeps, advanceCadenceRun } from '../application/cadenceService.js';
 import { loadCadenceRateLimitPolicy } from '../application/rateLimitConfig.js';
+import { isWithinCadenceBusinessWindow } from '../domain/businessWindow.js';
 import {
   applyPolicyGuardrailFailure,
   type CadenceChannel,
@@ -62,6 +62,25 @@ function getVoicePort(): VoiceCallPort | undefined {
 export const CADENCE_RUN_QUEUE_NAME = 'cadence-run-scanner';
 const SCAN_INTERVAL_MS = 5 * 60 * 1000;
 const MAX_RUNS_PER_TICK = 500;
+
+/**
+ * Rotação de página do scan: ordenar só por `startedAt asc` com teto por tick deixava os
+ * runs mais antigos — muitos apenas aguardando janela comercial/rate limit, sem sair de
+ * Active — ocuparem todas as vagas para sempre, e runs novos vencidos nunca eram vistos
+ * quando havia >500 ativos. O offset avança a cada tick e dá a volta, garantindo que toda
+ * página seja visitada; a trava por run continua impedindo despacho duplicado entre réplicas.
+ */
+export function nextScanOffset(
+  totalActive: number,
+  currentOffset: number,
+  pageSize: number,
+): number {
+  if (totalActive <= pageSize || pageSize <= 0) return 0;
+  const next = currentOffset + pageSize;
+  return next >= totalActive ? 0 : next;
+}
+
+let scanOffset = 0;
 
 const VALID_CHANNELS: CadenceChannel[] = ['email', 'whatsapp', 'voice'];
 
@@ -137,13 +156,16 @@ export async function scanAndAdvanceCadenceRuns(
   // (só liberado para os models CadenceRun/CadenceSequence — ver comentário em src/lib/prisma.ts).
   // A partir daqui, cada run é processado com o tenant real escopado — nunca com bypass.
   const { activeRuns, sequences } = await requestContext.run({ bypassRls: true }, async () => {
+    const totalActive = await prisma.cadenceRun.count({ where: { status: 'Active' } });
+    if (scanOffset >= totalActive) scanOffset = 0;
     const runs = await prisma.cadenceRun.findMany({
       where: { status: 'Active' },
       select: { id: true, organizationId: true, sequenceId: true },
       // orderBy torna a varredura justa/determinística com >500 runs ativos (achado 3 do handoff
       // 44→17): sem ordenação o Postgres poderia devolver sempre o mesmo subconjunto e runs no fim
       // da fila nunca seriam processados. `startedAt` asc = quem espera há mais tempo vai primeiro.
-      orderBy: { startedAt: 'asc' },
+      orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
+      skip: scanOffset,
       take: MAX_RUNS_PER_TICK,
     });
 
@@ -179,6 +201,7 @@ export async function scanAndAdvanceCadenceRuns(
         definition: parseCadenceSequenceDefinition(row),
       });
     }
+    scanOffset = nextScanOffset(totalActive, scanOffset, MAX_RUNS_PER_TICK);
     return { activeRuns: runs, sequences: seqMap };
   });
 
