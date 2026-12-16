@@ -14,7 +14,14 @@
 import Autoplay from 'embla-carousel-autoplay';
 import useEmblaCarousel from 'embla-carousel-react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 interface CarouselProps {
   children: ReactNode;
@@ -39,7 +46,15 @@ export function Carousel({
   slideClassName = '',
   onSlideChange,
 }: CarouselProps) {
-  const plugins = autoPlay > 0 ? [Autoplay({ delay: autoPlay, stopOnInteraction: true })] : [];
+  // WCAG 2.2.2: autoplay nunca roda para quem pede movimento reduzido.
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const plugins =
+    autoPlay > 0 && !prefersReducedMotion
+      ? [Autoplay({ delay: autoPlay, stopOnInteraction: true })]
+      : [];
 
   const [emblaRef, emblaApi] = useEmblaCarousel(
     { loop, align: 'start', skipSnaps: false },
@@ -75,6 +90,20 @@ export function Carousel({
   const scrollPrev = useCallback(() => emblaApi?.scrollPrev(), [emblaApi]);
   const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi]);
   const scrollTo = useCallback((index: number) => emblaApi?.scrollTo(index), [emblaApi]);
+  const dotRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const handleDotKeyDown = (event: KeyboardEvent, index: number) => {
+    let next: number | null = null;
+    if (event.key === 'ArrowRight') next = (index + 1) % scrollSnaps.length;
+    else if (event.key === 'ArrowLeft')
+      next = (index - 1 + scrollSnaps.length) % scrollSnaps.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = scrollSnaps.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    dotRefs.current[next]?.focus();
+    scrollTo(next);
+  };
 
   return (
     // <section aria-label> produziria a mesma role region na árvore de acessibilidade que
@@ -99,23 +128,27 @@ export function Carousel({
             onClick={scrollPrev}
             disabled={!canPrev && !loop}
             aria-label="Slide anterior"
-            className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm transition-colors
+            className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface
               disabled:opacity-0 disabled:pointer-events-none hover:border-brand/40 hover:text-brand"
           >
-            <ChevronLeft className="h-5 w-5" />
+            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={scrollNext}
             disabled={!canNext && !loop}
             aria-label="Próximo slide"
-            className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm transition-colors
+            className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface
               disabled:opacity-0 disabled:pointer-events-none hover:border-brand/40 hover:text-brand"
           >
-            <ChevronRight className="h-5 w-5" />
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
           </button>
         </>
       )}
+
+      <span role="status" className="sr-only">
+        {scrollSnaps.length > 0 ? `Slide ${selectedIndex + 1} de ${scrollSnaps.length}` : ''}
+      </span>
 
       {/* Dots de paginação */}
       {showDots && scrollSnaps.length > 1 && (
@@ -127,12 +160,17 @@ export function Carousel({
           {scrollSnaps.map((_, idx) => (
             <button
               key={idx}
+              ref={(el) => {
+                dotRefs.current[idx] = el;
+              }}
               type="button"
               role="tab"
               aria-selected={idx === selectedIndex}
-              aria-label={`Ir para slide ${idx + 1}`}
+              aria-label={`Ir para slide ${idx + 1} de ${scrollSnaps.length}`}
+              tabIndex={idx === selectedIndex ? 0 : -1}
+              onKeyDown={(event) => handleDotKeyDown(event, idx)}
               onClick={() => scrollTo(idx)}
-              className={`h-2 rounded-full transition-colors duration-300
+              className={`h-2 rounded-full motion-safe:transition-colors motion-safe:duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface
                 ${idx === selectedIndex ? 'w-6 bg-brand' : 'w-2 bg-line hover:bg-ink-2'}`}
             />
           ))}
