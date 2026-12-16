@@ -81,6 +81,12 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Câmera/microfone são usados quando presentes (OCR/gravação de campo), mas
+         não são requisito de instalação: sem uses-feature required="false", a
+         loja filtra o app em dispositivos sem esse hardware. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
     <!-- CAMERA — uso funcional real, não especulativo (regra deste AGENTS.md: "não solicitar
          permissão sem uso funcional correspondente"). OcrCapturePanel.tsx
          (src/features/prospecting/components/prospecting-hub/OcrCapturePanel.tsx, propriedade do
