@@ -54,7 +54,17 @@ export class InvalidDealPatchError extends Error {
   }
 }
 
-function assertValidDealPatch(patch: DealUpdatePatch): void {
+const PATCH_KEYS = new Set(['title', 'stageId', 'valueCents']);
+
+function normalizeId(value: string | undefined, field: string): string {
+  const normalized = value?.trim();
+  if (!normalized) throw new Error(`${field} é obrigatório para atualizar um Deal.`);
+  return normalized;
+}
+
+function assertValidDealPatch(patch: DealUpdatePatch): DealUpdatePatch {
+  // Chave desconhecida não pode ser ignorada em silêncio queimando version:
+  // o caller acreditaria que gravou um campo que nunca foi persistido.
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
     throw new InvalidDealPatchError('o patch deve ser um objeto.');
   }
@@ -64,6 +74,10 @@ function assertValidDealPatch(patch: DealUpdatePatch): void {
   if (keys.length === 0) {
     // Patch vazio não deve queimar um incremento de `version` nem gravar no-op.
     throw new InvalidDealPatchError('o patch não pode ser vazio.');
+  }
+  const unknown = keys.filter((k) => !PATCH_KEYS.has(k));
+  if (unknown.length > 0) {
+    throw new InvalidDealPatchError(`campo(s) desconhecido(s): ${unknown.join(', ')}.`);
   }
   if (patch.title !== undefined) {
     if (typeof patch.title !== 'string' || !patch.title.trim() || patch.title.length > 500) {
@@ -81,6 +95,27 @@ function assertValidDealPatch(patch: DealUpdatePatch): void {
   ) {
     throw new InvalidDealPatchError('valueCents deve ser um inteiro >= 0 (centavos).');
   }
+  return {
+    ...(patch.title !== undefined ? { title: patch.title.trim() } : {}),
+    ...(patch.stageId !== undefined ? { stageId: patch.stageId.trim() } : {}),
+    ...(patch.valueCents !== undefined ? { valueCents: patch.valueCents } : {}),
+  };
+}
+
+function assertReturnedRecord(
+  record: DealRecord,
+  tenantId: string,
+  dealId: string,
+  expectedVersion: number,
+): DealRecord {
+  // Não confiar cegamente no port: registro de outro tenant/deal ou sem o
+  // incremento de version é falso sucesso, não atualização comprovada.
+  if (record.tenantId !== tenantId || record.id !== dealId || record.version !== expectedVersion + 1) {
+    throw new Error(
+      `Repositório retornou registro inconsistente para o Deal "${dealId}" do tenant informado.`,
+    );
+  }
+  return record;
 }
 
 export class DealsService {
@@ -92,22 +127,23 @@ export class DealsService {
     expectedVersion: number;
     patch: DealUpdatePatch;
   }): Promise<DealRecord> {
-    if (!params.tenantId?.trim()) {
-      throw new Error('tenantId é obrigatório para atualizar um Deal.');
-    }
-    if (!params.dealId?.trim()) {
-      throw new Error('dealId é obrigatório para atualizar um Deal.');
-    }
+    const tenantId = normalizeId(params.tenantId, 'tenantId');
+    const dealId = normalizeId(params.dealId, 'dealId');
     if (!Number.isInteger(params.expectedVersion) || params.expectedVersion < 1) {
       throw new Error('expectedVersion deve ser um inteiro positivo (>= 1).');
     }
-    assertValidDealPatch(params.patch);
+    const patch = assertValidDealPatch(params.patch);
 
-    const updated = await this.repo.updateIfVersionMatches(params);
+    const updated = await this.repo.updateIfVersionMatches({
+      tenantId,
+      dealId,
+      expectedVersion: params.expectedVersion,
+      patch,
+    });
     if (!updated) {
-      throw new OptimisticLockConflictError(params.dealId, params.expectedVersion);
+      throw new OptimisticLockConflictError(dealId, params.expectedVersion);
     }
-    return updated;
+    return assertReturnedRecord(updated, tenantId, dealId, params.expectedVersion);
   }
 
   async batchUpdateDealStagesAtomically(params: {
@@ -115,12 +151,8 @@ export class DealsService {
     targetStageId: string;
     deals: readonly { dealId: string; expectedVersion: number }[];
   }): Promise<DealRecord[]> {
-    if (!params.tenantId?.trim()) {
-      throw new Error('tenantId é obrigatório para atualização em lote de Deals.');
-    }
-    if (!params.targetStageId?.trim()) {
-      throw new Error('targetStageId é obrigatório para atualização em lote de Deals.');
-    }
+    const tenantId = normalizeId(params.tenantId, 'tenantId');
+    const targetStageId = normalizeId(params.targetStageId, 'targetStageId');
     if (!Array.isArray(params.deals) || params.deals.length === 0) {
       throw new Error('A lista de deals para atualização em lote não pode ser vazia.');
     }
@@ -128,10 +160,11 @@ export class DealsService {
     // OptimisticLockConflictError (a versão já foi incrementada pela 1ª) — erro enganoso
     // para o que é um defeito de entrada do cliente. Detectar antes de abrir a transação.
     const seen = new Set<string>();
-    for (const item of params.deals) {
-      if (!item.dealId?.trim()) {
-        throw new Error('dealId é obrigatório em cada item do lote de Deals.');
-      }
+    const items = params.deals.map((item) => ({
+      dealId: normalizeId(item.dealId, 'dealId'),
+      expectedVersion: item.expectedVersion,
+    }));
+    for (const item of items) {
       if (!Number.isInteger(item.expectedVersion) || item.expectedVersion < 1) {
         throw new Error(
           `expectedVersion deve ser um inteiro positivo (>= 1) para o deal "${item.dealId}".`,
@@ -146,17 +179,17 @@ export class DealsService {
     }
     return this.repo.runInTransaction(async (txRepo) => {
       const results: DealRecord[] = [];
-      for (const item of params.deals) {
+      for (const item of items) {
         const updated = await txRepo.updateIfVersionMatches({
-          tenantId: params.tenantId,
+          tenantId,
           dealId: item.dealId,
           expectedVersion: item.expectedVersion,
-          patch: { stageId: params.targetStageId },
+          patch: { stageId: targetStageId },
         });
         if (!updated) {
           throw new OptimisticLockConflictError(item.dealId, item.expectedVersion);
         }
-        results.push(updated);
+        results.push(assertReturnedRecord(updated, tenantId, item.dealId, item.expectedVersion));
       }
       return results;
     });
