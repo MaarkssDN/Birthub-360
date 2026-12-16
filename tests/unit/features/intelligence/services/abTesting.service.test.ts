@@ -31,7 +31,7 @@ afterEach(() => {
 
 describe('ABTestingService.getConversionRates', () => {
   it('retorna 0/0 (zero real) quando nenhuma variante tem interação rastreada', async () => {
-    await expect(abTestingService.getConversionRates('roleplay-v3')).resolves.toEqual({
+    await expect(abTestingService.getConversionRates('org-1', 'roleplay-v3')).resolves.toEqual({
       variantA: 0,
       variantB: 0,
     });
@@ -49,12 +49,16 @@ describe('ABTestingService.getConversionRates', () => {
       Promise.resolve(where.id.in.includes('lead-1') ? 1 : 0),
     );
 
-    const rates = await abTestingService.getConversionRates('roleplay-v3');
+    const rates = await abTestingService.getConversionRates('org-1', 'roleplay-v3');
 
     expect(rates.variantA).toBe(50); // 1 ganho de 2 leads distintos (lead-1, lead-2)
     expect(rates.variantB).toBe(0); // lead-3 não ganho
+    // FIX-LEADS-TENANT-9: tracking escopado pelo tenant do lead.
     expect(noteFindMany).toHaveBeenCalledWith({
-      where: { content: { contains: "variante 'A' do modelo 'roleplay-v3'" } },
+      where: {
+        content: { contains: "variante 'A' do modelo 'roleplay-v3'" },
+        lead: { organizationId: 'org-1' },
+      },
       select: { leadId: true },
     });
   });

@@ -196,7 +196,15 @@ export class ActivityService {
       async (tx) => {
         const updated = await tx.activity.update({
           where: { id, organizationId },
-          data: updateData,
+          // FIX-LEADS-TENANT-3: sem transferência de tenant/soft-delete via payload.
+          data: {
+            ...updateData,
+            id: undefined,
+            organizationId: undefined,
+            deletedAt: undefined,
+            deletedBy: undefined,
+            deleteReason: undefined,
+          },
         });
         if (statusChanged) {
           await tx.timelineEvent.create({
@@ -250,7 +258,7 @@ export class ActivityService {
     });
     if (!existing) throw new AppError('Activity not found', 404);
     return prisma.activity.update({
-      where: { id },
+      where: { id, organizationId },
       data: { deletedAt: new Date() },
     });
   }
