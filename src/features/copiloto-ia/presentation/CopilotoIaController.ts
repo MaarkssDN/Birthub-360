@@ -102,18 +102,22 @@ export class CopilotoIaController {
 
   listConversations = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { organizationId } = (req as AuthRequest).user;
+      const { organizationId, id: userId, role } = (req as AuthRequest).user;
       const query = req.query as Record<string, string | undefined>;
       const status =
         query.status && VALID_STATUSES.includes(query.status as CopilotoConversationStatus)
           ? (query.status as CopilotoConversationStatus)
           : undefined;
-      const conversations = await this.useCases.listConversations(organizationId, {
-        status,
-        leadId: query.leadId || undefined,
-        companyId: query.companyId || undefined,
-        contactId: query.contactId || undefined,
-      });
+      const conversations = await this.useCases.listConversations(
+        organizationId,
+        {
+          status,
+          leadId: query.leadId || undefined,
+          companyId: query.companyId || undefined,
+          contactId: query.contactId || undefined,
+        },
+        { userId, role },
+      );
       res.json({ success: true, data: conversations });
     } catch (error: any) {
       next(error);
@@ -122,10 +126,11 @@ export class CopilotoIaController {
 
   getConversation = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { organizationId } = (req as AuthRequest).user;
+      const { organizationId, id: userId, role } = (req as AuthRequest).user;
       const conversation = await this.useCases.getConversation(
         organizationId,
         routeParam(req.params.id, 'id'),
+        { userId, role },
       );
       res.json({ success: true, data: conversation });
     } catch (error: any) {
@@ -205,7 +210,9 @@ export class CopilotoIaController {
       const granted = body.granted === true;
       const method = requireString(body, 'method');
       const textVersion = requireString(body, 'textVersion');
-      const actorId = optionalString(body, 'actorId') ?? userId;
+      // actorId nunca vem do corpo: consentimento e auditoria registram sempre o usuário
+      // autenticado, senão qualquer SDR/CLOSER registraria consentimento em nome de outro.
+      const actorId = userId;
       const conversationId = routeParam(req.params.id, 'id');
       const record = await this.useCases.recordConsent(organizationId, conversationId, {
         method,
