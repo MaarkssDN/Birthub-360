@@ -3,11 +3,11 @@
   "description": "Inventário aprovado da suíte tests/security/** (ONDA-020 / DEC-03 / PEND-112). O gate 'Security Gate' falha se a suíte estiver ausente, se a contagem de casos divergir deste inventário, se houver falha de segurança ou skip sem justificativa aprovada registrada em allowedSkips.",
   "approvedBy": "ONDA-020 (sessão secundária, agente 02-Bento/13-Nilo)",
   "approvedAt": "2026-11-28",
-  "totalCases": 40,
+  "totalCases": 41,
   "allowedSkips": [],
   "files": {
     "tests/security/commercialV3.security.test.ts": {
-      "cases": 13,
+      "cases": 14,
       "class": "unit-integration (supertest + mocks; sem banco)",
       "scope": "RBAC 6 personas, multi-tenancy de organizationId, prompt injection, handoffs viaSupervisor, isolamento de skills"
     },
