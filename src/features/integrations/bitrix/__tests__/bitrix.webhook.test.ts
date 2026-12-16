@@ -16,10 +16,12 @@ vi.mock('@/lib/logger', () => ({
 // webhookReplayGuard.test.ts); aqui só precisa estar neutra para não interferir nos cenários deste
 // arquivo (idempotência de negócio, RLS, métricas de falha).
 const claimWebhookDeliveryMock = vi.fn().mockResolvedValue('fresh');
+const releaseWebhookDeliveryMock = vi.fn().mockResolvedValue(undefined);
 const validateWebhookTimestampMock = vi.fn().mockReturnValue({ valid: true });
 
 vi.mock('@/shared/security/webhookReplayGuard', () => ({
   claimWebhookDelivery: claimWebhookDeliveryMock,
+  releaseWebhookDelivery: releaseWebhookDeliveryMock,
   validateWebhookTimestamp: validateWebhookTimestampMock,
   webhookDeliveryFingerprint: vi.fn(() => 'fingerprint-de-teste'),
 }));
@@ -36,8 +38,8 @@ vi.mock('@/lib/async-context', () => ({
 
 const prismaMock = {
   bitrixConnection: { findUnique: vi.fn() },
-  lead: { findFirst: vi.fn(), update: vi.fn() },
-  contact: { update: vi.fn() },
+  lead: { findFirst: vi.fn(), updateMany: vi.fn() },
+  contact: { updateMany: vi.fn() },
   bitrixSyncLog: { create: vi.fn() },
 };
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
@@ -85,6 +87,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   contextStore.length = 0;
   prismaMock.bitrixSyncLog.create.mockResolvedValue({});
+  prismaMock.lead.updateMany.mockResolvedValue({ count: 1 });
+  prismaMock.contact.updateMany.mockResolvedValue({ count: 1 });
   bitrixSyncFailuresTotal.reset();
 });
 
@@ -154,7 +158,7 @@ describe('POST /webhook/:connectionId', () => {
       .send('auth[application_token]=segredo-correto&event=ONCRMLEADUPDATE&data[FIELDS][ID]=123');
 
     expect(res.status).toBe(200);
-    expect(prismaMock.lead.update).not.toHaveBeenCalled();
+    expect(prismaMock.lead.updateMany).not.toHaveBeenCalled();
     expect(clientMock.callBitrix).not.toHaveBeenCalled();
     expect(prismaMock.bitrixSyncLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -173,7 +177,7 @@ describe('POST /webhook/:connectionId', () => {
       qualification: null,
     });
     clientMock.callBitrix.mockResolvedValue({ result: { ID: '123', STATUS_ID: 'IN_PROCESS' } });
-    prismaMock.lead.update.mockResolvedValue({});
+    prismaMock.lead.updateMany.mockResolvedValue({ count: 1 });
 
     const app = await buildApp();
     const res = await request(app)
@@ -184,9 +188,9 @@ describe('POST /webhook/:connectionId', () => {
     expect(clientMock.callBitrix).toHaveBeenCalledWith(CONNECTION.webhookUrl, 'crm.lead.get', {
       id: '123',
     });
-    expect(prismaMock.lead.update).toHaveBeenCalledWith(
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'lead-local-1' },
+        where: { id: 'lead-local-1', organizationId: 'org-1' },
         data: expect.objectContaining({ bitrixStageLabel: 'IN_PROCESS' }),
       }),
     );
@@ -296,7 +300,7 @@ describe('POST /webhook/:connectionId', () => {
       qualification: null,
     });
     clientMock.callBitrix.mockResolvedValue({ result: { ID: '123', STATUS_ID: 'CONVERTED' } });
-    prismaMock.lead.update.mockResolvedValue({});
+    prismaMock.lead.updateMany.mockResolvedValue({ count: 1 });
 
     const { processQueuedWebhookEvent } = await import('../bitrix.webhook.js');
     await processQueuedWebhookEvent(enqueueBitrixWebhookEventMock.mock.calls[0][0]);
@@ -370,5 +374,46 @@ describe('POST /webhook/:connectionId', () => {
     expect(res.status).toBe(401);
     expect(prismaMock.lead.findFirst).not.toHaveBeenCalled();
     expect(prismaMock.bitrixSyncLog.create).not.toHaveBeenCalled();
+  });
+
+  it('falha ao enfileirar responde 500 e LIBERA o claim de replay (retry do Bitrix não é descartado como duplicado)', async () => {
+    prismaMock.bitrixConnection.findUnique.mockResolvedValue(CONNECTION);
+    enqueueBitrixWebhookEventMock.mockRejectedValueOnce(new Error('redis fora'));
+    const app = await buildApp();
+    const res = await request(app)
+      .post('/webhook/conn-1')
+      .send('auth[application_token]=segredo-correto&event=ONCRMLEADUPDATE&data[FIELDS][ID]=123');
+    expect(res.status).toBe(500);
+    expect(releaseWebhookDeliveryMock).toHaveBeenCalledWith('bitrix', 'fingerprint-de-teste');
+  });
+
+  it('serializa eventos concorrentes da MESMA entidade (sem lost update) e não bloqueia entidades distintas', async () => {
+    const { processEvent } = await import('../bitrix.webhook.js');
+    prismaMock.lead.findFirst.mockResolvedValue({
+      id: 'lead-local-1',
+      organizationId: 'org-1',
+      bitrixLeadId: '123',
+      contactId: null,
+      qualification: null,
+    });
+    let active = 0;
+    let maxActive = 0;
+    clientMock.callBitrix.mockImplementation(async () => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 20));
+      active -= 1;
+      return { result: { ID: '123', STATUS_ID: 'IN_PROCESS' } };
+    });
+    await Promise.all([
+      processEvent('org-1', 'conn-1', CONNECTION.webhookUrl, 'ONCRMLEADUPDATE', '123', 'fp-a'),
+      processEvent('org-1', 'conn-1', CONNECTION.webhookUrl, 'ONCRMLEADUPDATE', '123', 'fp-b'),
+      processEvent('org-1', 'conn-1', CONNECTION.webhookUrl, 'ONCRMLEADUPDATE', '123', 'fp-c'),
+    ]);
+    expect(maxActive).toBe(1);
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledTimes(3);
+    for (const call of prismaMock.lead.updateMany.mock.calls) {
+      expect(call[0].where).toEqual({ id: 'lead-local-1', organizationId: 'org-1' });
+    }
   });
 });
