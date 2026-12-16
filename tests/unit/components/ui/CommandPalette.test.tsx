@@ -219,3 +219,22 @@ describe('CommandPalette', () => {
     });
   });
 });
+
+describe('CommandPalette — padrão combobox/listbox (FIX-DESIGN-SYSTEM-5)', () => {
+  it('input é combobox com activedescendant e opções são role=option', () => {
+    renderPaletteAt();
+    openWithCtrlK();
+    const input = screen.getByRole('combobox', { name: /Buscar empresa/ });
+    const listbox = screen.getByRole('listbox', { name: 'Resultados' });
+    expect(input).toHaveAttribute('aria-controls', listbox.id);
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    const options = screen.getAllByRole('option');
+    expect(options.length).toBeGreaterThan(0);
+    expect(options[0]).toHaveAttribute('aria-selected', 'true');
+    expect(input).toHaveAttribute('aria-activedescendant', options[0].id);
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    const optionsAfter = screen.getAllByRole('option');
+    expect(optionsAfter[1]).toHaveAttribute('aria-selected', 'true');
+    expect(input).toHaveAttribute('aria-activedescendant', optionsAfter[1].id);
+  });
+});

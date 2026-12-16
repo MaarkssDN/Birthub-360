@@ -41,12 +41,13 @@ export function ThemeSwitcher({ currentStyle, onStyleChange, className }: ThemeS
   };
 
   return (
-    <div
+    <fieldset
       className={cn(
         'flex items-center gap-1 p-1 rounded-xl bg-surface-elevated/80 backdrop-blur-md border border-line',
         className,
       )}
     >
+      <legend className="sr-only">Estilo visual</legend>
       {styles.map((style) => (
         <motion.button
           key={style.value}
@@ -60,6 +61,8 @@ export function ThemeSwitcher({ currentStyle, onStyleChange, className }: ThemeS
           )}
           whileHover={!shouldReduceMotion ? { scale: 1.05 } : undefined}
           whileTap={!shouldReduceMotion ? { scale: 0.95 } : undefined}
+          aria-pressed={currentStyle === style.value}
+          aria-label={style.label}
           title={style.label}
         >
           {style.icon}
@@ -74,7 +77,7 @@ export function ThemeSwitcher({ currentStyle, onStyleChange, className }: ThemeS
           )}
         </motion.button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -126,6 +129,7 @@ export function QuickThemeToggle({
       )}
       whileHover={!shouldReduceMotion ? { scale: 1.1, rotate: 15 } : undefined}
       whileTap={!shouldReduceMotion ? { scale: 0.9 } : undefined}
+      aria-label={`Mudar estilo (atual: ${currentStyle})`}
       title={`Mudar estilo (atual: ${currentStyle})`}
     >
       {getIcon()}
