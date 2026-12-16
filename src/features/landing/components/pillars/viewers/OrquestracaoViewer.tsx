@@ -71,7 +71,7 @@ export function OrquestracaoViewer({ theme = 'dark' }: PillarViewerProps) {
           }`}
         >
           <span
-            className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold animate-pulse ${
+            className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold motion-safe:animate-pulse ${
               isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-100 text-amber-800'
             }`}
           >

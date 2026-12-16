@@ -11,6 +11,8 @@ interface MagneticButtonProps {
   strength?: number;
   playSound?: boolean;
   disabled?: boolean;
+  'aria-pressed'?: boolean;
+  'aria-label'?: string;
 }
 
 export function MagneticButton({
@@ -21,6 +23,8 @@ export function MagneticButton({
   strength = 0.28,
   playSound = true,
   disabled = false,
+  'aria-pressed': ariaPressed,
+  'aria-label': ariaLabel,
 }: MagneticButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -57,6 +61,8 @@ export function MagneticButton({
       ref={buttonRef}
       type={type}
       disabled={disabled}
+      aria-pressed={ariaPressed}
+      aria-label={ariaLabel}
       onClick={handleClick}
       onMouseMove={handleMouseMove}
       onMouseEnter={handleMouseEnter}
