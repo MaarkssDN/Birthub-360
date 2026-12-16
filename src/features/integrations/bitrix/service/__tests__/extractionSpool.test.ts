@@ -67,6 +67,35 @@ describe('extractionSpool — escrita incremental JSONL', () => {
     const partialPath = path.join(TMP_ROOT, ORG, RUN, 'spool', 'activity.jsonl');
     await expect(fs.stat(partialPath)).rejects.toThrow();
   });
+
+  it('retomada append preserva o segmento anterior e soma rowCount sem duplicar', async () => {
+    const { openEntitySpoolWriter, iterateSpoolRows } = await import('../extractionSpool.js');
+    const first = await openEntitySpoolWriter(ORG, RUN, 'company');
+    await first.append([{ ID: '1' }, { ID: '2' }]);
+    await first.close();
+
+    const resumed = await openEntitySpoolWriter(ORG, RUN, 'company', {
+      append: true,
+      initialRowCount: 2,
+    });
+    await resumed.append([{ ID: '3' }]);
+    const meta = await resumed.close();
+
+    expect(meta.rowCount).toBe(3);
+    const ids: string[] = [];
+    for await (const row of iterateSpoolRows(meta.spoolPath)) ids.push(String(row.ID));
+    expect(ids).toEqual(['1', '2', '3']);
+  });
+
+  it('inspectEntitySpool conta linhas válidas e reporta ausência sem lançar', async () => {
+    const { inspectEntitySpool } = await import('../extractionSpool.js');
+    const present = await inspectEntitySpool(ORG, RUN, 'company');
+    expect(present.exists).toBe(true);
+    expect(present.rowCount).toBe(3);
+    const absent = await inspectEntitySpool(ORG, RUN, 'entidade-inexistente');
+    expect(absent.exists).toBe(false);
+    expect(absent.rowCount).toBe(0);
+  });
 });
 
 describe('extractionSpool — geração de arquivos finais em streaming', () => {
@@ -126,22 +155,23 @@ describe('extractionSpool — geração de arquivos finais em streaming', () => 
     expect(parsed.data.deal).toHaveLength(1);
   });
 
-  it('buildXlsxWorkbookFromSpools gera workbook legível com uma aba por entidade', async () => {
+  it('writeXlsxFromSpools gera workbook legível em streaming, uma aba por entidade', async () => {
     const ExcelJS = await import('exceljs');
-    const { openEntitySpoolWriter, buildXlsxWorkbookFromSpools } = await import(
-      '../extractionSpool.js'
-    );
+    const { openEntitySpoolWriter, writeXlsxFromSpools } = await import('../extractionSpool.js');
     const spool = await openEntitySpoolWriter(ORG, RUN, 'lead');
     await spool.append([{ ID: '1', NAME: 'Ana' }]);
     const { spoolPath, rowCount } = await spool.close();
 
-    const buffer = await buildXlsxWorkbookFromSpools([
+    const { sizeBytes } = await writeXlsxFromSpools(ORG, RUN, 'extraction.xlsx', [
       { entity: 'lead', label: 'Leads', rowCount, spoolPath },
     ]);
-    expect(buffer.length).toBeGreaterThan(0);
+    expect(sizeBytes).toBeGreaterThan(0);
+    const { readExtractionFile } = await import('../extractionFiles.js');
+    const buffer = await readExtractionFile(ORG, RUN, 'extraction.xlsx');
+    expect(buffer).not.toBeNull();
 
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer);
+    await workbook.xlsx.load(buffer!);
     expect(workbook.worksheets).toHaveLength(1);
     expect(workbook.worksheets[0].name).toBe('Leads');
     const row = workbook.worksheets[0].getRow(2);
@@ -158,5 +188,19 @@ describe('extractionSpool — geração de arquivos finais em streaming', () => 
     await deleteExtractionSpool(ORG, RUN);
     const spoolDir = path.join(TMP_ROOT, ORG, RUN, 'spool');
     await expect(fs.stat(spoolDir)).rejects.toThrow();
+  });
+
+  it('truncateEntitySpool mantém só as primeiras linhas válidas', async () => {
+    const { openEntitySpoolWriter, truncateEntitySpool, inspectEntitySpool, iterateSpoolRows } =
+      await import('../extractionSpool.js');
+    const spool = await openEntitySpoolWriter(ORG, RUN, 'deal');
+    await spool.append([{ ID: '1' }, { ID: '2' }, { ID: '3' }, { ID: '4' }]);
+    const { spoolPath } = await spool.close();
+    await truncateEntitySpool(ORG, RUN, 'deal', 2);
+    const info = await inspectEntitySpool(ORG, RUN, 'deal');
+    expect(info.rowCount).toBe(2);
+    const ids: string[] = [];
+    for await (const row of iterateSpoolRows(spoolPath)) ids.push(String(row.ID));
+    expect(ids).toEqual(['1', '2']);
   });
 });
