@@ -34,8 +34,10 @@ export class LocalStorageAdapter implements StorageAdapter {
         window.localStorage.setItem(key, value);
         return;
       }
-    } catch {
-      // QuotaExceededError ou restrições de sandbox
+    } catch (err) {
+      // QuotaExceededError NÃO pode virar sucesso silencioso em memória:
+      // propaga para quem enfileira saber que nada foi persistido.
+      if (typeof window !== 'undefined' && window.localStorage) throw err;
     }
     this.inMemoryFallback.set(key, value);
   }
