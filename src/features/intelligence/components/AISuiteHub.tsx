@@ -591,7 +591,6 @@ export function AISuiteHub() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold text-title-iris truncate group-hover:text-brand transition-colors">
-                        <span className="text-xs font-mono text-ink-3 mr-1.5">#{cap.id}</span>
                         {cap.title}
                       </h3>
                       <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-surface-2 border border-border/50 text-ink-3 shadow-[var(--shadow-card)]">

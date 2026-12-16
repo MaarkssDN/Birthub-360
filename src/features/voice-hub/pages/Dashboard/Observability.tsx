@@ -382,8 +382,8 @@ export default function ObservabilityPage() {
                           <TableCell className="font-mono text-xs font-semibold">
                             {span.name}
                           </TableCell>
-                          <TableCell className="font-mono text-xs text-slate-500">
-                            {span.sessionId}
+                          <TableCell className="text-xs text-slate-500">
+                            Sessão registrada
                           </TableCell>
                           <TableCell>
                             <Badge
@@ -421,14 +421,6 @@ export default function ObservabilityPage() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase block">
-                        Span ID
-                      </span>
-                      <span className="font-mono text-xs text-slate-700 dark:text-slate-300 block mt-0.5">
-                        {selectedSpan.id}
-                      </span>
-                    </div>
                     <div>
                       <span className="text-[10px] font-bold text-slate-400 uppercase block">
                         Duração

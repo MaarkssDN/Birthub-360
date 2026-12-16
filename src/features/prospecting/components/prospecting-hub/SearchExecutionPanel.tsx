@@ -17,6 +17,47 @@ interface Execution {
   }>;
 }
 
+// RES-004: nome/estado amigáveis, nunca chave técnica de provedor/status.
+const STATUS_LABEL: Record<string, string> = {
+  completed: 'concluída',
+  complete: 'concluída',
+  success: 'concluída',
+  succeeded: 'concluída',
+  partial: 'parcial',
+  running: 'em execução',
+  pending: 'pendente',
+  queued: 'na fila',
+  failed: 'falhou',
+  error: 'erro',
+  cancelled: 'cancelada',
+  canceled: 'cancelada',
+  not_validated: 'não validado',
+  validated: 'validado',
+  unavailable: 'indisponível',
+};
+
+function providerLabel(provider: string): string {
+  const known: Record<string, string> = {
+    googlePlaces: 'Google Places',
+    google_places: 'Google Places',
+    apollo: 'Apollo',
+    hunter: 'Hunter',
+    clearbit: 'Clearbit',
+    lusha: 'Lusha',
+    zoominfo: 'ZoomInfo',
+  };
+  if (known[provider]) return known[provider];
+  const words = provider
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[-_]+/g, ' ')
+    .trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Provedor';
+}
+
+function statusLabel(status: string): string {
+  return STATUS_LABEL[status] ?? status.replace(/[-_]+/g, ' ');
+}
+
 export function SearchExecutionPanel({ searchId }: { searchId: string }) {
   const [execution, setExecution] = useState<Execution | null>(null);
   const [loading, setLoading] = useState(false);
@@ -49,7 +90,8 @@ export function SearchExecutionPanel({ searchId }: { searchId: string }) {
       {execution && (
         <div className="space-y-1">
           <p>
-            Status registrado: {execution.status} · Resultados: {execution.totalResults}
+            Status registrado: {statusLabel(execution.status)} · Resultados:{' '}
+            {execution.totalResults}
           </p>
           <p>
             Início: {new Date(execution.startedAt).toLocaleString('pt-BR')} · Duração:{' '}
@@ -61,8 +103,8 @@ export function SearchExecutionPanel({ searchId }: { searchId: string }) {
           </p>
           {(execution.providersCalled ?? []).map((call, i) => (
             <p key={i}>
-              {call.provider}: {call.status} · {call.resultCount} resultados · estimativa USD{' '}
-              {call.costUsd}
+              {providerLabel(call.provider)}: {statusLabel(call.status)} · {call.resultCount}{' '}
+              resultados · estimativa USD {call.costUsd}
             </p>
           ))}
         </div>
