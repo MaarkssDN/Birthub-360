@@ -39,54 +39,82 @@ export async function runDeduplicationJob(): Promise<DeduplicationOrgResult[]> {
   );
 
   const results: DeduplicationOrgResult[] = [];
+  const failures: Array<{ organizationId: string; error: unknown }> = [];
 
   for (const { id: organizationId } of organizations) {
-    await requestContext.run({ tenantId: organizationId }, async () => {
-      // Contact.email/phone cifrados em repouso (ver src/lib/crypto/piiFields.ts) — o mesmo
-      // texto puro nunca produz o mesmo ciphertext duas vezes (IV aleatório por valor), então
-      // agrupar pela coluna cifrada nunca encontraria duplicata nenhuma. Agrupa pelos índices
-      // cegos determinísticos em vez disso (mesmo valor → mesmo índice, ver
-      // src/lib/crypto/piiIndex.ts); `emailIndex` normaliza e-mail (trim + lowercase) antes
-      // de indexar, então também passa a agrupar variações de maiúsculas/minúsculas do mesmo
-      // e-mail como duplicata — refinamento correto para este fim (achar o MESMO e-mail
-      // humano), não uma regressão.
-      const duplicateEmails = await prisma.contact.groupBy({
-        by: ['emailIndex'],
-        where: { organizationId },
-        having: {
-          emailIndex: { _count: { gt: 1 } },
-        },
-      });
+    // Isolamento por tenant: a falha de UMA organização não pode abortar a varredura das
+    // demais nem descartar os resultados já obtidos (antes, um erro no meio do loop derrubava
+    // o job inteiro e nenhum tenant seguinte era escaneado, semana após semana se o erro
+    // fosse determinístico naquele tenant).
+    try {
+      await requestContext.run({ tenantId: organizationId }, async () => {
+        // Contact.email/phone cifrados em repouso (ver src/lib/crypto/piiFields.ts) — o mesmo
+        // texto puro nunca produz o mesmo ciphertext duas vezes (IV aleatório por valor), então
+        // agrupar pela coluna cifrada nunca encontraria duplicata nenhuma. Agrupa pelos índices
+        // cegos determinísticos em vez disso (mesmo valor → mesmo índice, ver
+        // src/lib/crypto/piiIndex.ts); `emailIndex` normaliza e-mail (trim + lowercase) antes
+        // de indexar, então também passa a agrupar variações de maiúsculas/minúsculas do mesmo
+        // e-mail como duplicata — refinamento correto para este fim (achar o MESMO e-mail
+        // humano), não uma regressão.
+        // As duas agregações são independentes: rodam em paralelo dentro do mesmo contexto de
+        // tenant. O filtro `not: null` vai no WHERE (antes o grupo NULL era agrupado no banco e
+        // descartado em memória) — contato sem e-mail/telefone nunca é duplicata de ninguém.
+        const [emailDupes, phoneDupes] = await Promise.all([
+          prisma.contact.groupBy({
+            by: ['emailIndex'],
+            where: { organizationId, emailIndex: { not: null } },
+            having: {
+              emailIndex: { _count: { gt: 1 } },
+            },
+          }),
+          prisma.contact.groupBy({
+            by: ['phoneIndex'],
+            where: { organizationId, phoneIndex: { not: null } },
+            having: {
+              phoneIndex: { _count: { gt: 1 } },
+            },
+          }),
+        ]);
 
-      const emailDupes = duplicateEmails.filter((e) => !!e.emailIndex);
+        // No futuro, isso poderia realizar o "merge" usando os IDs dos Leads associados.
+        // Por enquanto, apenas detecta e envia logs para a organização ou diretoria sobre a base suja.
+        logger.info(
+          {
+            organizationId,
+            duplicatesByEmail: emailDupes.length,
+            duplicatesByPhone: phoneDupes.length,
+          },
+          'Rotina de Deduplicação executada com sucesso.',
+        );
 
-      const duplicatePhones = await prisma.contact.groupBy({
-        by: ['phoneIndex'],
-        where: { organizationId },
-        having: {
-          phoneIndex: { _count: { gt: 1 } },
-        },
-      });
-
-      const phoneDupes = duplicatePhones.filter((e) => !!e.phoneIndex);
-
-      // No futuro, isso poderia realizar o "merge" usando os IDs dos Leads associados.
-      // Por enquanto, apenas detecta e envia logs para a organização ou diretoria sobre a base suja.
-      logger.info(
-        {
+        results.push({
           organizationId,
           duplicatesByEmail: emailDupes.length,
           duplicatesByPhone: phoneDupes.length,
-        },
-        'Rotina de Deduplicação executada com sucesso.',
-      );
-
-      results.push({
-        organizationId,
-        duplicatesByEmail: emailDupes.length,
-        duplicatesByPhone: phoneDupes.length,
+        });
       });
-    });
+    } catch (error) {
+      failures.push({ organizationId, error });
+      logger.error(
+        { err: error, organizationId },
+        'Falha na varredura de deduplicação desta organização; seguindo para as demais.',
+      );
+    }
+  }
+
+  if (failures.length > 0) {
+    logger.error(
+      {
+        failedOrganizations: failures.map((f) => f.organizationId),
+        scannedOrganizations: results.length,
+      },
+      'Varredura de deduplicação concluída com falhas por organização.',
+    );
+    // Falha total continua sendo falha do job (retry/DLQ do BullMQ); falha parcial devolve o
+    // resultado dos tenants escaneados em vez de descartar tudo.
+    if (results.length === 0) {
+      throw failures[0].error;
+    }
   }
 
   return results;
