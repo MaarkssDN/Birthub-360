@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { scrollBehavior } from '../../../lib/motion.js';
 // Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
 import '../../../styles/page-accents/p03-titles.css';
 import { Bot, Database, Globe, Link2, RefreshCw, Send, Sparkles } from 'lucide-react';
@@ -33,7 +34,7 @@ export function ChatbookHub() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
   }, []);
 
   return (

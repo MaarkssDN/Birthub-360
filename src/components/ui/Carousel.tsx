@@ -15,6 +15,7 @@ import Autoplay from 'embla-carousel-autoplay';
 import useEmblaCarousel from 'embla-carousel-react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { usePrefersReducedMotion } from '../../lib/motion.js';
 
 interface CarouselProps {
   children: ReactNode;
@@ -39,7 +40,11 @@ export function Carousel({
   slideClassName = '',
   onSlideChange,
 }: CarouselProps) {
-  const plugins = autoPlay > 0 ? [Autoplay({ delay: autoPlay, stopOnInteraction: true })] : [];
+  const prefersReduced = usePrefersReducedMotion();
+  const plugins =
+    autoPlay > 0 && !prefersReduced
+      ? [Autoplay({ delay: autoPlay, stopOnInteraction: true, stopOnMouseEnter: true })]
+      : [];
 
   const [emblaRef, emblaApi] = useEmblaCarousel(
     { loop, align: 'start', skipSnaps: false },

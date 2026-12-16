@@ -53,7 +53,12 @@ export function RealtimeFeed() {
               SoundFX.play('success');
               try {
                 import('canvas-confetti').then((m) => {
-                  m.default({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+                  m.default({
+                    disableForReducedMotion: true,
+                    particleCount: 50,
+                    spread: 60,
+                    origin: { y: 0.6 },
+                  });
                 });
               } catch {
                 // ignore
