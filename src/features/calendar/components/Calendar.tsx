@@ -3,6 +3,8 @@ import {
   type DragEndEvent,
   DragOverlay,
   type DragStartEvent,
+  KeyboardCode,
+  KeyboardSensor,
   PointerSensor,
   useDraggable,
   useDroppable,
@@ -48,6 +50,7 @@ import {
   moveToDay,
 } from '../calendar.util.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
+import { handleActivityCardKeyDown } from '../activityKeyboard.js';
 import { BookingLinksModal } from './BookingLinksModal.js';
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -113,23 +116,18 @@ function DraggableActivity({
       role="button"
       tabIndex={0}
       aria-label={`${activity.type} — ${activitySubject(activity)} — ${activity.status}`}
-      // `{...listeners}` do dnd-kit já traz o próprio onKeyDown (Space ativa o pickup de
-      // arrastar) — sobrescrever sem chamá-lo primeiro reproduziria o mesmo bug real já
-      // encontrado e corrigido em CrmBoard.tsx/KanbanCard (onKeyDown customizado apagando o do
-      // dnd-kit, drag por teclado ficava inoperável). Enter abre o detalhe, sem colidir com Space.
-      onKeyDown={(e) => {
-        if (canDrag) listeners?.onKeyDown?.(e);
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          e.currentTarget.click();
-        }
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          onOpen(activity);
-        }
-      }}
+      // Um significado por tecla (activityKeyboard.ts): Enter abre uma vez; Space é o
+      // pickup/drop do KeyboardSensor quando pode arrastar, ou abre quando não pode.
+      // Antes Enter disparava click()+onOpen() e Space competia com o pickup.
+      onKeyDown={(e) =>
+        handleActivityCardKeyDown(e, {
+          canDrag,
+          onOpen: () => onOpen(activity),
+          onDragKeyDown: (event) => listeners?.onKeyDown?.(event as never),
+        })
+      }
       onClick={() => onOpen(activity)}
-      className={`${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${isDragging ? 'opacity-30' : ''}`}
+      className={`rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${isDragging ? 'opacity-30' : ''}`}
     >
       <ActivityCard activity={activity} />
     </div>
@@ -214,7 +212,19 @@ export function Calendar() {
 
   // Distância mínima antes de virar arrasto: sem isso, um clique simples no card já
   // iniciaria drag e o usuário nunca conseguiria abrir o detalhe.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    // Drag por teclado: Space pega/solta, Esc cancela, setas movem. Enter fica fora
+    // dos códigos do sensor para continuar sendo só "abrir detalhe" (mesmo padrão
+    // do CrmBoard). Sem este sensor, o Space do card não tinha pickup real.
+    useSensor(KeyboardSensor, {
+      keyboardCodes: {
+        start: [KeyboardCode.Space],
+        cancel: [KeyboardCode.Esc],
+        end: [KeyboardCode.Space],
+      },
+    }),
+  );
 
   const load = useCallback(async (ref: Date) => {
     setLoading(true);
