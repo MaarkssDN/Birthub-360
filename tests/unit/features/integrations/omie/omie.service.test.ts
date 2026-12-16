@@ -26,7 +26,13 @@ vi.mock('@/lib/prisma', () => ({
       findFirst: (...args: [{ where: { id: string; organizationId: string } }]) =>
         findFirstOmieMock(...args),
       findMany: () => Promise.resolve(omieStore),
-      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      deleteMany: (args: { where: { id: string; organizationId: string } }) => {
+        const before = omieStore.length;
+        omieStore = omieStore.filter(
+          (c) => !(c.id === args.where.id && c.organizationId === args.where.organizationId),
+        );
+        return Promise.resolve({ count: before - omieStore.length });
+      },
     },
   },
 }));
@@ -39,6 +45,7 @@ vi.mock('@/lib/http', async (importOriginal) => ({
 
 import {
   connectOmie,
+  disconnectOmie,
   testOmieConnection,
   upsertOmieCustomer,
 } from '@/features/integrations/omie/omie.service';
@@ -334,5 +341,42 @@ describe('E2–E4 — faultcode isolado, sucesso confirmado e documento válido'
       (fetchWithTimeoutMock.mock.calls[0][1] as { body: string }).body,
     );
     expect(sentBody.param[0].cnpj_cpf).toBe('20540912000163');
+  });
+});
+
+describe('verdade de estado — corpo inválido e desconexão inexistente (auditoria 58 ELISA)', () => {
+  it('connectOmie NÃO persiste credencial quando HTTP 200 vem com corpo não-JSON', async () => {
+    fetchWithTimeoutMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+    });
+    await expect(
+      connectOmie(ORG_ID, { appKey: 'valid-key', appSecret: 'valid-secret' }),
+    ).rejects.toThrow(/corpo inválido/);
+    expect(omieStore).toHaveLength(0);
+  });
+
+  it('testOmieConnection reporta falha (não sucesso) com corpo JSON não-objeto', async () => {
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(200, { clientes_encontrados: [] }));
+    const conn = await connectOmie(ORG_ID, { appKey: 'valid-key', appSecret: 'valid-secret' });
+    fetchWithTimeoutMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(['inesperado']),
+    });
+    const result = await testOmieConnection(ORG_ID, conn.id);
+    expect(result.success).toBe(false);
+  });
+
+  it('disconnectOmie de conexão inexistente/de outro tenant é 404, não sucesso', async () => {
+    await expect(disconnectOmie(ORG_ID, 'nao-existe')).rejects.toThrow(/não encontrada/);
+  });
+
+  it('disconnectOmie remove a conexão do próprio tenant', async () => {
+    fetchWithTimeoutMock.mockResolvedValueOnce(jsonResponse(200, { clientes_encontrados: [] }));
+    const conn = await connectOmie(ORG_ID, { appKey: 'valid-key', appSecret: 'valid-secret' });
+    await disconnectOmie(ORG_ID, conn.id);
+    expect(omieStore).toHaveLength(0);
   });
 });
