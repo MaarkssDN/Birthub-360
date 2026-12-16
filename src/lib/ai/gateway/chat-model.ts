@@ -13,7 +13,12 @@ import { assertAiBudgetNotExceeded } from '../budget.js';
 import { tokenQuotaService } from '../finops/tokenQuota.service.js';
 import { detectPII, detectToxicity } from '../guardrails/index.js';
 import { recordAiUsageCost } from '../metrics.js';
-import { toolRegistry } from '../tools/registry.js';
+import {
+  aiToolRegistry,
+  ToolInputValidationError,
+  ToolUnavailableError,
+} from '../tools/executor.js';
+import { toolRegistry, ToolPermissionError } from '../tools/registry.js';
 import {
   type DynamicRoutingOptions,
   recordLatency,
@@ -230,12 +235,21 @@ async function callWithDynamicRouting(
   );
 }
 
+/** Teto duro de rodadas de tool calling por invocação (custo/loop do modelo). */
+export const MAX_TOOL_ROUNDS = 10;
+
 function parseToolArguments(rawArgs: string): Record<string, unknown> {
   if (!rawArgs?.trim()) return {};
-  const parsed = JSON.parse(rawArgs);
-  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-    ? (parsed as Record<string, unknown>)
-    : {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawArgs);
+  } catch {
+    throw new Error('Argumentos da tool não são JSON válido.');
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('Argumentos da tool devem ser um objeto JSON.');
+  }
+  return parsed as Record<string, unknown>;
 }
 
 /**
@@ -284,18 +298,38 @@ export const getAiModel = (
       }
 
       const toolContext = options?.toolContext;
-      const tools: ChatCompletionToolDefinition[] | undefined = toolContext
-        ? toolRegistry.getAvailableTools(toolContext).map((tool) => ({
-            type: 'function',
+      // Tenant do contexto autenticado prevalece: toolContext divergente é violação
+      // de tenancy, nunca uma forma de operar em outro tenant.
+      const contextTenantId = requestContext.getStore()?.tenantId;
+      if (toolContext && contextTenantId && toolContext.tenantId !== contextTenantId) {
+        throw new Error('toolContext.tenantId diverge do tenant autenticado.');
+      }
+      // Nunca anunciar tool que execute() recusaria: tools com metadados passam pelo
+      // filtro de disponibilidade do aiToolRegistry; as demais seguem o engine.
+      let tools: ChatCompletionToolDefinition[] | undefined;
+      if (toolContext) {
+        const availableMeta = new Set(
+          (await aiToolRegistry.listToolsForModel(toolContext)).map((tool) => tool.name),
+        );
+        tools = toolRegistry
+          .getAvailableTools(toolContext)
+          .filter(
+            (tool) => !aiToolRegistry.getDefinition(tool.name) || availableMeta.has(tool.name),
+          )
+          .map((tool) => ({
+            type: 'function' as const,
             function: {
               name: tool.name,
               description: tool.description,
               parameters: tool.parameters,
             },
-          }))
-        : undefined;
+          }));
+      }
 
-      const maxToolRounds = Math.max(1, options?.maxToolRounds ?? 5);
+      const requestedRounds = options?.maxToolRounds ?? 5;
+      const maxToolRounds = Number.isFinite(requestedRounds)
+        ? Math.min(MAX_TOOL_ROUNDS, Math.max(1, Math.floor(requestedRounds)))
+        : 5;
       const sessionId = options?.sessionId ?? `gateway-${agentContext}-${invokeStartedAt}`;
 
       let response!: ChatCompletionResponse;
@@ -338,18 +372,33 @@ export const getAiModel = (
         });
 
         for (const toolCall of toolCalls) {
-          const parsedArgs = parseToolArguments(toolCall.function.arguments);
-          const result = await toolRegistry.executeTool(
-            sessionId,
-            toolCall.function.name,
-            parsedArgs,
-            toolContext,
-          );
+          // Execução sempre pelo aiToolRegistry: aplica argsSchema (zod) e
+          // isAvailable fail-closed antes do engine (que revalida permissão).
+          // Erro de validação/disponibilidade/execução volta ao modelo como
+          // mensagem tool recuperável; negação de permissão propaga (fail-closed).
+          let content: string;
+          try {
+            const parsedArgs = parseToolArguments(toolCall.function.arguments);
+            const result = await aiToolRegistry.execute(
+              sessionId,
+              toolCall.function.name,
+              parsedArgs,
+              toolContext,
+            );
+            content = typeof result === 'string' ? result : (JSON.stringify(result) ?? 'null');
+          } catch (error) {
+            if (error instanceof ToolPermissionError) throw error;
+            const detail =
+              error instanceof ToolInputValidationError || error instanceof ToolUnavailableError
+                ? error.message
+                : `Tool '${toolCall.function.name}' falhou (${error instanceof Error ? error.name : 'erro desconhecido'}).`;
+            content = JSON.stringify({ error: detail });
+          }
           conversationMessages.push({
             role: 'tool',
             tool_call_id: toolCall.id,
             name: toolCall.function.name,
-            content: typeof result === 'string' ? result : JSON.stringify(result),
+            content,
           });
         }
       }
