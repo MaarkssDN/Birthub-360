@@ -125,6 +125,14 @@ describe('forecastEngine.scoreOpportunity — motor determinístico (não-IA)', 
     expect(scoreOpportunity(baseSignals({ stageProbability: 5 })).tier).toBe('Upside');
   });
 
+  it('entrada inválida (NaN/negativa) não propaga para probabilidade nem valor', () => {
+    const nan = scoreOpportunity(baseSignals({ amount: Number.NaN, stageProbability: Number.NaN }));
+    expect(Number.isFinite(nan.probability)).toBe(true);
+    expect(nan.weightedValue).toBe(0);
+    const negative = scoreOpportunity(baseSignals({ amount: -50_000, stageProbability: 80 }));
+    expect(negative.weightedValue).toBe(0);
+  });
+
   it('valor ponderado = valor * probabilidade final', () => {
     const result = scoreOpportunity(
       baseSignals({
