@@ -62,9 +62,11 @@ describe('matchesConditions', () => {
     expect(matchesConditions({ status: '', owner: 'Marcelo' }, data)).toBe(true);
   });
 
-  it('ignora condições que não são objeto', () => {
-    expect(matchesConditions('lixo', data)).toBe(true);
-    expect(matchesConditions([1, 2], data)).toBe(true);
+  it('condição malformada é fail-closed: não dispara ação por config inválida', () => {
+    expect(matchesConditions('lixo', data)).toBe(false);
+    expect(matchesConditions([1, 2], data)).toBe(false);
+    expect(matchesConditions(42, data)).toBe(false);
+    expect(matchesConditions(true, data)).toBe(false);
   });
 });
 
