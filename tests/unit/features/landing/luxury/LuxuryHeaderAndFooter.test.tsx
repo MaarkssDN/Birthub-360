@@ -40,7 +40,7 @@ describe('LuxuryHeaderHUD & LuxuryFooter', () => {
     expect(screen.getByText(/Todos os direitos reservados/i)).toBeInTheDocument();
   });
 
-  it('LuxuryHeaderHUD alterna estilo ao rolar e atualiza a telemetria de latência', () => {
+  it('LuxuryHeaderHUD alterna estilo ao rolar e não exibe telemetria fabricada', () => {
     vi.useFakeTimers();
     try {
       const { container } = render(
@@ -65,15 +65,13 @@ describe('LuxuryHeaderHUD & LuxuryFooter', () => {
       });
       expect(header.className).toContain('py-6');
 
-      // Intervalo de jitter de latência (4.5s) — Math.random fixo torna determinístico
-      vi.spyOn(Math, 'random').mockReturnValue(0.9);
-      const latencyEl = screen.getByText(/ms/);
-      expect(latencyEl.textContent).toBe('11.4ms');
+      // Verdade de estado: sem latência/ONLINE inventados nem intervalo.
       act(() => {
-        vi.advanceTimersByTime(4600);
+        vi.advanceTimersByTime(10000);
       });
-      // jitter = 0.9*1.8-0.9 = 0.72 → 11.4+0.72 = 12.12 → '12.1ms'
-      expect(screen.getByText('12.1ms')).toBeInTheDocument();
+      expect(screen.queryByText(/LATÊNCIA:/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/\d+(\.\d)?ms/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/ONLINE/)).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
       vi.restoreAllMocks();

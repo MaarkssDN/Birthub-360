@@ -27,7 +27,11 @@ export function Act6PrivatePortal() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.email || !form.consent) return;
+    if (isSubmitting) return;
+    if (!form.email || !form.consent) {
+      setError('Informe o e-mail corporativo e autorize o contato (LGPD) para continuar.');
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
@@ -132,7 +136,9 @@ export function Act6PrivatePortal() {
                 </label>
                 <input
                   id="portal-name"
+                  name="nome"
                   type="text"
+                  autoComplete="name"
                   required
                   value={form.nome}
                   onFocus={() => SoundFX.play('focus')}
@@ -149,7 +155,10 @@ export function Act6PrivatePortal() {
                   </label>
                   <input
                     id="portal-email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
+                    inputMode="email"
                     required
                     value={form.email}
                     onFocus={() => SoundFX.play('focus')}
@@ -164,7 +173,10 @@ export function Act6PrivatePortal() {
                   </label>
                   <input
                     id="portal-whatsapp"
+                    name="whatsapp"
                     type="tel"
+                    autoComplete="tel"
+                    inputMode="tel"
                     required
                     value={form.whatsapp}
                     onFocus={() => SoundFX.play('focus')}
@@ -181,7 +193,9 @@ export function Act6PrivatePortal() {
                 </label>
                 <input
                   id="portal-company"
+                  name="empresa"
                   type="text"
+                  autoComplete="organization"
                   value={form.empresa}
                   onFocus={() => SoundFX.play('focus')}
                   onChange={(e) => setForm({ ...form, empresa: e.target.value })}
