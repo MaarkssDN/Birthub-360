@@ -79,9 +79,23 @@ export function buildFailureState(
   };
 }
 
+/**
+ * Escopo da DLQ (B2-15): com organização, o registro é do tenant e pode carregar o
+ * payload sanitizado para reprocessamento tenant-scoped. Sem organização, o registro
+ * é de sistema/global e guarda SOMENTE metadados — nunca o payload do job, que pode
+ * conter dados de um tenant e vazaria num scan global sem organização (decisão
+ * vigente: scan de DLQ só com metadados globais).
+ */
+export type DeadLetterScope = 'tenant' | 'system';
+
+export function deadLetterScope(input: Pick<DeadLetterInput, 'organizationId'>): DeadLetterScope {
+  return input.organizationId ? 'tenant' : 'system';
+}
+
 /** Nunca lança: failure-state não pode transformar a falha original numa segunda falha. */
 export async function recordDeadLetter(input: DeadLetterInput): Promise<void> {
   const failure = buildFailureState(input);
+  const scope = deadLetterScope(input);
   try {
     await prisma.auditLog.create({
       data: {
@@ -92,6 +106,7 @@ export async function recordDeadLetter(input: DeadLetterInput): Promise<void> {
         details: JSON.stringify({
           queue: input.queue,
           jobName: input.jobName,
+          scope,
           attempts: failure.attempts,
           attemptsMade: failure.attempts, // compatibilidade com leitores antigos
           lastError: failure.lastError,
@@ -99,7 +114,9 @@ export async function recordDeadLetter(input: DeadLetterInput): Promise<void> {
           failedAt: failure.failedAt,
           correlationId: failure.correlationId,
           reprocessKey: failure.reprocessKey,
-          data: input.data !== undefined ? sanitize(input.data) : undefined,
+          // Payload só em escopo tenant; em escopo system/global, metadados apenas.
+          data:
+            scope === 'tenant' && input.data !== undefined ? sanitize(input.data) : undefined,
         }),
       },
     });
