@@ -13,21 +13,23 @@ import {
 } from '../../shared/services/optOutCheck.service.js';
 import { recordOptOut } from '../../shared/services/optOutService.js';
 import { checkCadenceStartEligibility } from './application/cadenceEligibility.js';
+import { resumeCadenceRunGuarded } from './application/resumeCadenceRun.js';
 import { scheduleVerifiedMeeting } from './application/scheduleMeeting.js';
 import { deactivateCadenceSequence } from './application/sequenceService.js';
 import {
   type CadenceRunStatus,
   pauseCadenceRun,
-  resumeCadenceRun,
   startCadenceRun,
   stopCadenceManually,
   validateSequence,
 } from './domain/cadence.js';
+import { hasLeadReplied } from './infra/hasLeadReplied.js';
 import { prismaCadenceRunRepository } from './infra/PrismaCadenceRunRepository.js';
 import { prismaCadenceSequenceRepository } from './infra/PrismaCadenceSequenceRepository.js';
 import { prismaCalendarSchedulerPort } from './infra/PrismaCalendarSchedulerPort.js';
 import { prismaLeadSubjectResolver } from './infra/PrismaLeadSubjectResolver.js';
 import { prismaMeetingConfirmationNotePort } from './infra/PrismaMeetingConfirmationNotePort.js';
+import { redisCadenceRunLock } from './infra/RedisCadenceRunLock.js';
 import { parseCadenceSequenceDefinition } from './jobs/cadenceRun.worker.js';
 
 /**
@@ -362,7 +364,7 @@ router.post(
       const { leadId, sequenceId } = req.body as z.infer<typeof startRunSchema>;
 
       const lead = await prisma.lead.findFirst({
-        where: { id: leadId, organizationId },
+        where: { id: leadId, organizationId, deletedAt: null },
         select: { id: true, contactId: true },
       });
       if (!lead) throw new AppError('Lead não encontrado nesta organização.', 404);
@@ -452,6 +454,31 @@ router.post(
  * retomar um que não está `paused`, devolve o run inalterado em vez de lançar — a rota só decide
  * se o run existe, nunca reimplementa essa regra.
  */
+/**
+ * Pausar/retomar/parar precisa da MESMA trava do ciclo do worker: sem ela, um ciclo em
+ * andamento gravava o estado stale por cima da parada manual e o run voltava a Active —
+ * o contato continuava sendo acionado depois do stop. Com a trava ocupada, 409 honesto
+ * para tentar de novo em segundos, nunca gravação concorrente silenciosa.
+ */
+async function withCadenceRunLock<T>(
+  organizationId: string,
+  runId: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const lock = await redisCadenceRunLock.acquire(organizationId, runId);
+  if (!lock.acquired) {
+    throw new AppError(
+      'Execução de cadência em processamento neste momento — tente novamente.',
+      409,
+    );
+  }
+  try {
+    return await fn();
+  } finally {
+    await lock.release();
+  }
+}
+
 async function loadOwnRun(organizationId: string, id: string) {
   const run = await prismaCadenceRunRepository.findById(organizationId, id);
   if (!run) throw new AppError('Execução de cadência não encontrada nesta organização.', 404);
@@ -464,9 +491,13 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const run = await loadOwnRun(organizationId, routeParam(req.params.id, 'id'));
-      const updated = pauseCadenceRun(run, new Date());
-      await prismaCadenceRunRepository.save(updated);
+      const runId = routeParam(req.params.id, 'id');
+      const updated = await withCadenceRunLock(organizationId, runId, async () => {
+        const run = await loadOwnRun(organizationId, runId);
+        const paused = pauseCadenceRun(run, new Date());
+        await prismaCadenceRunRepository.save(paused);
+        return paused;
+      });
       res.json({ success: true, data: updated });
     } catch (error: any) {
       next(error);
@@ -480,9 +511,53 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const run = await loadOwnRun(organizationId, routeParam(req.params.id, 'id'));
-      const updated = resumeCadenceRun(run);
-      await prismaCadenceRunRepository.save(updated);
+      const runId = routeParam(req.params.id, 'id');
+      const updated = await withCadenceRunLock(organizationId, runId, async () => {
+        const run = await loadOwnRun(organizationId, runId);
+        // Retomada protegida: opt-out/resposta durante a pausa encerram o run em vez de
+        // reativá-lo (precedência do domínio). Sequência ilegível com run pausado é
+        // fail-closed (422) — nunca retomar às cegas sem saber os canais a checar.
+        let sequenceChannels: Array<'email' | 'whatsapp' | 'voice'> = [];
+        let contactOptOutBlocked = false;
+        if (run.status === 'paused') {
+          const sequenceRow = await prisma.cadenceSequence.findFirst({
+            where: { id: run.sequenceId, organizationId },
+            select: { id: true, name: true, touches: true },
+          });
+          const sequence = sequenceRow ? parseCadenceSequenceDefinition(sequenceRow) : null;
+          if (!sequence) {
+            throw new AppError(
+              'Sequência do run inválida/inacessível — retomada bloqueada até regularizar.',
+              422,
+            );
+          }
+          sequenceChannels = [...new Set(sequence.touches.map((t) => t.channel))];
+          const lead = await prisma.lead.findFirst({
+            where: { id: run.leadId, organizationId, deletedAt: null },
+            select: { contactId: true },
+          });
+          if (lead?.contactId) {
+            for (const channel of sequenceChannels) {
+              const check = await checkOptOutStatus(lead.contactId, channel, organizationId);
+              if (check.blocked) contactOptOutBlocked = true;
+            }
+          }
+        }
+        const resumed = await resumeCadenceRunGuarded(
+          {
+            optOutRepo: prismaOptOutRepository,
+            subjectResolver: prismaLeadSubjectResolver,
+            hasLeadReplied,
+            contactOptOutBlocked,
+          },
+          organizationId,
+          run,
+          sequenceChannels,
+          new Date(),
+        );
+        await prismaCadenceRunRepository.save(resumed);
+        return resumed;
+      });
       res.json({ success: true, data: updated });
     } catch (error: any) {
       next(error);
@@ -496,9 +571,13 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const run = await loadOwnRun(organizationId, routeParam(req.params.id, 'id'));
-      const updated = stopCadenceManually(run, new Date());
-      await prismaCadenceRunRepository.save(updated);
+      const runId = routeParam(req.params.id, 'id');
+      const updated = await withCadenceRunLock(organizationId, runId, async () => {
+        const run = await loadOwnRun(organizationId, runId);
+        const stopped = stopCadenceManually(run, new Date());
+        await prismaCadenceRunRepository.save(stopped);
+        return stopped;
+      });
       res.json({ success: true, data: updated });
     } catch (error: any) {
       next(error);
@@ -522,7 +601,7 @@ router.post(
       const { proposedStart, proposedEnd } = req.body as z.infer<typeof scheduleMeetingSchema>;
 
       const lead = await prisma.lead.findFirst({
-        where: { id: leadId, organizationId },
+        where: { id: leadId, organizationId, deletedAt: null },
         select: { id: true, title: true, contact: { select: { email: true } } },
       });
       if (!lead) throw new AppError('Lead não encontrado nesta organização.', 404);
