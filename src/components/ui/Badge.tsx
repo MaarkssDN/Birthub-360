@@ -27,17 +27,19 @@ const badgeVariants = cva(
 );
 
 export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
+  extends React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {
   dot?: boolean;
 }
 
 function Badge({ className, variant, dot, children, ...props }: BadgeProps) {
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props}>
+    // span (não div): badge é phrasing content e pode viver dentro de <p>,
+    // headings e botões sem violar o content model do HTML (paridade v2).
+    <span className={cn(badgeVariants({ variant }), className)} {...props}>
       {dot && <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />}
       {children}
-    </div>
+    </span>
   );
 }
 
