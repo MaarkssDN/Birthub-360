@@ -63,7 +63,7 @@ export function Landing360Topbar({
           <nav className="b360-topnav" aria-label="Navegação principal">
             <a href="#destaques">11 módulos</a>
             <a href="#ia">IA Comercial</a>
-            <a href="#provas-sociais">Casos & Métricas</a>
+            <a href="#provas-sociais">Confiança & Segurança</a>
             <a href="#demonstracao">Agendar Demo</a>
             <a href="#ecossistema">Integrações</a>
             <button
@@ -99,7 +99,7 @@ export function Landing360Topbar({
                 IA Comercial
               </a>
               <a href="#provas-sociais" onClick={() => setMobileNavOpen(false)}>
-                Casos & Métricas
+                Confiança & Segurança
               </a>
               <a href="#demonstracao" onClick={() => setMobileNavOpen(false)}>
                 Agendar Demo
@@ -124,13 +124,14 @@ export function Landing360Topbar({
               type="button"
               onClick={toggleTheme}
               className={`p-2 rounded-full border transition-colors ${theme === 'dark' ? 'border-slate-700/60 bg-slate-900/60 text-slate-300 hover:text-[#00D4FF]' : 'border-slate-300/80 bg-white/90 text-slate-700 hover:text-sky-600 shadow-sm'}`}
+              aria-pressed={theme === 'dark'}
               aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
               title={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
             >
               {theme === 'dark' ? (
-                <Sun className="w-4 h-4 text-[#FFC107]" />
+                <Sun className="w-4 h-4 text-[#FFC107]" aria-hidden="true" />
               ) : (
-                <Moon className="w-4 h-4 text-[#0284c7] dark:text-[#00D4FF]" />
+                <Moon className="w-4 h-4 text-[#0284c7] dark:text-[#00D4FF]" aria-hidden="true" />
               )}
             </button>
 

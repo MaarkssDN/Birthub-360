@@ -48,6 +48,15 @@ vi.mock('@/features/landing/components/CinematicFX.js', async (importOriginal) =
     useB360ScrollParallax: () => null,
     useB360ScrollVelocityInertia: () => null,
     useB360SectionProgress: () => ({ progress: 0, isIntersecting: false }),
+    // Componentes canvas/rAF perpétuos puramente visuais: sem neutralizar,
+    // monopolizam o event loop do jsdom e os testes estouram o timeout de
+    // 15s sob contenção (evidência do lote 11), sem mudar o DOM assertado.
+    B360DataStreamCursor: () => null,
+    B360UnifiedPipelineFlow: () => null,
+    B360FloatingNodes: () => null,
+    B360FloatingGravityNodes: () => null,
+    B360AmbientFX: () => null,
+    B360ScrollProgress: () => null,
   };
 });
 
@@ -160,7 +169,7 @@ describe('Landing360', () => {
       target: { value: 'SenhaForte123!' },
     });
 
-    signInEmailMock.mockResolvedValueOnce({ error: null });
+    signInEmailMock.mockResolvedValueOnce({ data: { user: { id: 'user-1' } }, error: null });
     fireEvent.submit(form);
 
     await waitFor(() => {
@@ -173,6 +182,25 @@ describe('Landing360', () => {
         '/app/crm/leads?status=novo&pagina=2',
       );
     });
+  });
+
+  it('não navega com resultado de login ambíguo (data null, error null)', async () => {
+    const { container } = renderWithProviders('/login', 'login');
+    const form = container.querySelector('#auth-panel-email') as HTMLFormElement;
+    fireEvent.change(container.querySelector('#login-email') as HTMLInputElement, {
+      target: { value: 'executivo@empresa.com.br' },
+    });
+    fireEvent.change(container.querySelector('#login-password') as HTMLInputElement, {
+      target: { value: 'SenhaForte123!' },
+    });
+    signInEmailMock.mockResolvedValueOnce({ data: null, error: null });
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(container.querySelector('#auth-error-message')).toHaveTextContent(
+        /Não foi possível confirmar o acesso/i,
+      );
+    });
+    expect(screen.getByTestId('location-probe')).toHaveTextContent('/login');
   });
 
   it('deve navegar para a rota original quando o usuário já está autenticado ao abrir /login', async () => {
@@ -203,7 +231,7 @@ describe('Landing360', () => {
       target: { value: 'SenhaForte123!' },
     });
 
-    signInEmailMock.mockResolvedValueOnce({ error: null });
+    signInEmailMock.mockResolvedValueOnce({ data: { user: { id: 'user-1' } }, error: null });
     fireEvent.submit(form);
 
     await waitFor(() => {
@@ -343,7 +371,7 @@ describe('Landing360', () => {
       expect(getAlert()).toHaveTextContent(/Credenciais inválidas/i);
     });
 
-    signInEmailMock.mockResolvedValueOnce({ error: null });
+    signInEmailMock.mockResolvedValueOnce({ data: { user: { id: 'user-1' } }, error: null });
     fireEvent.submit(getForm());
     await waitFor(() => {
       expect(signInEmailMock).toHaveBeenCalledTimes(2);
@@ -365,7 +393,7 @@ describe('Landing360', () => {
       expect(getAlert()).toHaveTextContent(/Domínio já registrado/i);
     });
 
-    signUpEmailMock.mockResolvedValueOnce({ error: null });
+    signUpEmailMock.mockResolvedValueOnce({ data: { user: { id: 'user-1' } }, error: null });
     fireEvent.submit(getForm());
     await waitFor(() => {
       expect(getStatus()).toHaveTextContent(/Solicitação de provisionamento enviada/i);
@@ -381,7 +409,7 @@ describe('Landing360', () => {
       expect(getAlert()).toHaveTextContent(/Limite excedido/i);
     });
 
-    requestPasswordResetMock.mockResolvedValueOnce({ error: null });
+    requestPasswordResetMock.mockResolvedValueOnce({ data: { status: true }, error: null });
     fireEvent.submit(getForm());
     await waitFor(() => {
       expect(getStatus()).toHaveTextContent(/Link de redefinição de senha enviado/i);
@@ -428,7 +456,7 @@ describe('Landing360', () => {
       ok: true,
       json: async () => ({ success: true, providerName: 'Okta', provider: 'okta' }),
     } as Response);
-    signInSocialMock.mockResolvedValueOnce({});
+    signInSocialMock.mockResolvedValueOnce({ data: { url: 'https://idp.example' }, error: null });
 
     fireEvent.click(screen.getByText(/Continuar com SSO/i));
     await waitFor(() => {
@@ -456,7 +484,9 @@ describe('Landing360', () => {
     expect(ctaLinks.length).toBeGreaterThan(0);
 
     // 5. Selos de credibilidade reais da plataforma (sem métricas/depoimentos fabricados)
-    expect(screen.getByText(/Criptografia AES-256 Ponta a Ponta/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Criptografia AES-256-GCM em repouso/i).length).toBeGreaterThan(0);
+    // Verdade de estado: sem alegação ponta-a-ponta nem certificação ISO.
+    expect(screen.queryByText(/Ponta a Ponta|ISO 27001/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Isolamento Multi-Tenant via Postgres RLS/i)).toBeInTheDocument();
     expect(screen.queryByText(/\+42%/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/R\$ 180M\+/i)).not.toBeInTheDocument();
@@ -474,7 +504,7 @@ describe('Landing360', () => {
     // Endpoint público real: POST /api/public/demo-leads (Agente 01).
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(new Response('{}', { status: 202 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 202, headers: { 'Content-Type': 'application/json' } }));
 
     const nomeInput = container.querySelector('#lead-nome') as HTMLInputElement;
     const emailInput = container.querySelector('#lead-email') as HTMLInputElement;
@@ -589,7 +619,7 @@ describe('Landing360', () => {
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(new Response('{}', { status: 202 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 202, headers: { 'Content-Type': 'application/json' } }));
 
     const nomeInput = container.querySelector('#lead-nome') as HTMLInputElement;
     const emailInput = container.querySelector('#lead-email') as HTMLInputElement;
@@ -665,6 +695,29 @@ describe('Landing360', () => {
     expect(body.consentTextVersion).toBe('landing-demo-v1');
     expect(body.purpose).toBe('agendamento_demonstracao');
 
+    fetchSpy.mockRestore();
+  });
+
+  it('não trata 2xx com corpo ambíguo como solicitação recebida', async () => {
+    const { container } = renderWithProviders('/', 'intro');
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('{}', { status: 202 }));
+    fireEvent.change(container.querySelector('#lead-nome') as HTMLInputElement, {
+      target: { value: 'Resposta Ambigua' },
+    });
+    fireEvent.change(container.querySelector('#lead-email') as HTMLInputElement, {
+      target: { value: 'ambigua@empresa.com.br' },
+    });
+    fireEvent.click(container.querySelector('input[type="checkbox"]') as HTMLInputElement);
+    const submitBtn = screen.getByRole('button', {
+      name: /SOLICITAR DEMONSTRAÇÃO GRATUITA/i,
+    });
+    fireEvent.submit(submitBtn.closest('form') as HTMLFormElement);
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Não foi possível enviar/i);
+    });
+    expect(screen.queryByText(/Solicitação Recebida!/i)).not.toBeInTheDocument();
     fetchSpy.mockRestore();
   });
 

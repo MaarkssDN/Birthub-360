@@ -202,9 +202,14 @@ export function Act2Dissonance() {
                 key={item.name}
                 className="flex flex-col items-center justify-center p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] hover:border-white/[0.15] hover:bg-white/[0.04] transition-all group"
               >
+                {/* Decorativo: o nome já está em texto abaixo (evita leitura duplicada) */}
                 <img
                   src={item.src}
-                  alt={item.name}
+                  alt=""
+                  width={24}
+                  height={24}
+                  loading="lazy"
+                  decoding="async"
                   className="h-6 w-6 object-contain opacity-70 group-hover:opacity-100 transition-opacity filter brightness-110"
                 />
                 <span className="mt-2 text-[11px] font-mono text-[#9EADC8] group-hover:text-[#F8F9FF] transition-colors">
