@@ -70,7 +70,7 @@ export interface ModuleNavItem {
   /** Agrupa itens sob um subtítulo dentro do painel do módulo. */
   section?: string;
   /** Gate de visibilidade equivalente ao da antiga sidebarSections. */
-  requires?: 'copilotoIa' | 'commercialIntelligence' | 'operations' | 'admin';
+  requires?: 'copilotoIa' | 'commercialIntelligence' | 'mesaTratamento' | 'operations' | 'admin';
 }
 
 export interface ProductModule {
@@ -97,6 +97,7 @@ export interface ProductModule {
 export interface ModuleNavPermissions {
   canAccessCommercialIntelligence?: boolean;
   canAccessCopilotoIa?: boolean;
+  canAccessMesaTratamento?: boolean;
   canManageOperations?: boolean;
   isAdmin?: boolean;
 }
@@ -237,10 +238,17 @@ export const PRODUCT_MODULES: ProductModule[] = [
     home: '/app/forecast',
     extraTabs: ['settings_predictability'],
     extraPaths: ['settings/pillars/predictability'],
+    // Rotas forecast/metas/pipeline_ponderado são RequireRole(COMMERCIAL_INTELLIGENCE_ROLES)
+    // em AppLayout — o item de navegação precisa do mesmo gate, senão SDR/CLOSER/VISUALIZADOR
+    // veem o P05 inteiro e caem em "Acesso restrito" ao clicar.
     items: [
-      item('forecast', 'Forecast'),
-      item('metas', 'Metas e Projeções'),
-      item('pipeline_ponderado', 'Pipeline Ponderado'),
+      { tab: 'forecast', label: 'Forecast', requires: 'commercialIntelligence' },
+      { tab: 'metas', label: 'Metas e Projeções', requires: 'commercialIntelligence' },
+      {
+        tab: 'pipeline_ponderado',
+        label: 'Pipeline Ponderado',
+        requires: 'commercialIntelligence',
+      },
     ],
   },
   {
@@ -325,7 +333,7 @@ export const PRODUCT_MODULES: ProductModule[] = [
       // voice-hub/outbound/dialer seguem em NAV_HIDDEN_TABS (503 MODULE_NOT_READY
       // intencional — handoff 17→12). Mesa de Tratamento é o único destino web
       // liberado do pilar até o Agente 12 reabrir o gate.
-      { tab: 'mesa-tratamento', label: 'Mesa de Tratamento' },
+      { tab: 'mesa-tratamento', label: 'Mesa de Tratamento', requires: 'mesaTratamento' },
     ],
   },
   {
@@ -376,6 +384,8 @@ function itemVisible(itemDef: ModuleNavItem, permissions: ModuleNavPermissions):
       return !!permissions.canAccessCopilotoIa;
     case 'commercialIntelligence':
       return !!permissions.canAccessCommercialIntelligence;
+    case 'mesaTratamento':
+      return !!permissions.canAccessMesaTratamento;
     case 'operations':
       return !!permissions.canManageOperations;
     case 'admin':
@@ -383,6 +393,33 @@ function itemVisible(itemDef: ModuleNavItem, permissions: ModuleNavPermissions):
     default:
       return true;
   }
+}
+
+export function navTarget(itemDef: ModuleNavItem): string {
+  const base = itemDef.path ?? itemDef.tab;
+  return `/app/${base}${itemDef.query ? `?${itemDef.query}` : ''}`;
+}
+
+/**
+ * Destino de entrada do módulo para ESTE usuário. A `home` declarada pode ser uma rota
+ * gated que o usuário não pode abrir (ex.: P07 home=/app/integrations, operations-only) —
+ * nesse caso cai para o primeiro item visível (P07 → /app/bitrix). Sem nenhum item visível
+ * e sem home acessível, retorna null: o módulo não deve aparecer no rail/lançador.
+ * Módulos externos (M11) e mobile (M10) mantêm a home declarada: o gate real é a rota
+ * top-level (RequireModuleAccess) / a disponibilidade, não o item de navegação.
+ */
+export function resolveModuleHome(
+  module: ProductModule,
+  permissions: ModuleNavPermissions,
+): string | null {
+  if (module.external || module.availability === 'mobile') return module.home;
+  const visible = getVisibleModuleItems(module, permissions);
+  if (module.home) {
+    const homeItem = module.items.find((i) => navTarget(i).split('?')[0] === module.home);
+    if (!homeItem || visible.includes(homeItem)) return module.home;
+  }
+  const firstVisible = visible[0];
+  return firstVisible ? navTarget(firstVisible) : null;
 }
 
 export function getVisibleModuleItems(
@@ -397,13 +434,10 @@ export function getRailModules(permissions: ModuleNavPermissions): ProductModule
   return PRODUCT_MODULES.filter((m) => {
     if (m.id === 'm10') return true; // sempre visível: informa que é o app mobile
     if (m.external) return true; // M11: a rota top-level aplica RequireModuleAccess
-    return getVisibleModuleItems(m, permissions).length > 0 || m.home !== null;
+    // Sem o antigo `|| m.home !== null`, que anulava o filtro: módulo cujos itens são
+    // todos gated para este usuário (ex.: P05/P08 para VISUALIZADOR) sai do rail.
+    return resolveModuleHome(m, permissions) !== null;
   });
-}
-
-export function navTarget(itemDef: ModuleNavItem): string {
-  const base = itemDef.path ?? itemDef.tab;
-  return `/app/${base}${itemDef.query ? `?${itemDef.query}` : ''}`;
 }
 
 function pathPrefixes(module: ProductModule): string[] {

@@ -1,11 +1,17 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { hasRequiredRole } from '../../lib/auth/authorization.js';
+import { canAccessMesaTratamento, hasRequiredRole } from '../../lib/auth/authorization.js';
 import { SoundFX } from '../../lib/soundEffects.js';
 import { BirthHubLogo } from '../brand/BirthHubLogo.js';
 import { Icon3D } from '../icons/Icon3D.js';
-import { getActiveModuleId, getRailModules, type ProductModule } from './moduleRegistry.js';
+import {
+  getActiveModuleId,
+  getRailModules,
+  resolveModuleHome,
+  type ModuleNavPermissions,
+  type ProductModule,
+} from './moduleRegistry.js';
 
 interface ModuleRailProps {
   /** Painel contextual recolhido — rail ganha o botão de reabrir. */
@@ -62,16 +68,23 @@ export function ModuleRail({ panelCollapsed, onTogglePanel }: ModuleRailProps) {
   const canManageOperations =
     !!currentUser && hasRequiredRole(currentUser.role, ['ADMIN', 'GESTOR']);
 
-  const modules = useMemo(
-    () =>
-      getRailModules({
-        canAccessCommercialIntelligence,
-        canAccessCopilotoIa,
-        canManageOperations,
-        isAdmin,
-      }),
-    [canAccessCommercialIntelligence, canAccessCopilotoIa, canManageOperations, isAdmin],
+  const permissions = useMemo<ModuleNavPermissions>(
+    () => ({
+      canAccessCommercialIntelligence,
+      canAccessCopilotoIa,
+      canAccessMesaTratamento: !!currentUser && canAccessMesaTratamento(currentUser.role),
+      canManageOperations,
+      isAdmin,
+    }),
+    [
+      canAccessCommercialIntelligence,
+      canAccessCopilotoIa,
+      canManageOperations,
+      currentUser,
+      isAdmin,
+    ],
   );
+  const modules = useMemo(() => getRailModules(permissions), [permissions]);
 
   const goHome = () => {
     SoundFX.play('navigate');
@@ -79,14 +92,17 @@ export function ModuleRail({ panelCollapsed, onTogglePanel }: ModuleRailProps) {
   };
 
   const openModule = (module: ProductModule) => {
-    if (module.id === activeModuleId && module.home) return;
+    // Home resolvida por permissão: nunca navegar para uma home gated que este
+    // usuário não pode abrir (ex.: P07 /app/integrations para não-operations).
+    const home = resolveModuleHome(module, permissions);
+    if (!home || (module.id === activeModuleId && !module.external)) return;
     SoundFX.play('navigate');
-    if (module.external && module.home) {
+    if (module.external) {
       // M11 Social Selling é rota top-level própria (RequireModuleAccess).
-      window.location.assign(module.home);
+      window.location.assign(home);
       return;
     }
-    if (module.home) void navigate(module.home);
+    void navigate(home);
   };
 
   return (
