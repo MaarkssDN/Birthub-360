@@ -8,13 +8,15 @@ export function Act4TacticalEngine() {
   const [activeConsole, setActiveConsole] = useState<'copilot' | 'swarm' | 'pipeline'>('copilot');
   const [callSeconds, setCallSeconds] = useState(252); // 04:12
 
-  // Cronômetro vivo da chamada simulada
+  // Cronômetro da chamada simulada: pausa com a aba oculta (sem custo
+  // de render em segundo plano) e só roda na vista do copiloto.
   useEffect(() => {
+    if (activeConsole !== 'copilot') return;
     const timer = setInterval(() => {
-      setCallSeconds((prev) => prev + 1);
+      if (!document.hidden) setCallSeconds((prev) => prev + 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [activeConsole]);
 
   const formatCallTime = (secs: number) => {
     const m = Math.floor(secs / 60)
@@ -73,8 +75,9 @@ export function Act4TacticalEngine() {
             </div>
 
             {/* Alternador de Vistas do Console */}
-            <div className="flex items-center gap-2 bg-black/40 p-1 rounded-lg border border-white/[0.06]">
+            <div role="group" aria-label="Vistas do console ilustrativo" className="flex items-center gap-2 bg-black/40 p-1 rounded-lg border border-white/[0.06]">
               <MagneticButton
+                aria-pressed={activeConsole === 'copilot'}
                 onClick={() => handleConsoleChange('copilot')}
                 playSound={false}
                 className={`px-3 py-1.5 rounded-md font-mono text-xs transition-colors ${
@@ -86,6 +89,7 @@ export function Act4TacticalEngine() {
                 Copiloto em Chamada
               </MagneticButton>
               <MagneticButton
+                aria-pressed={activeConsole === 'swarm'}
                 onClick={() => handleConsoleChange('swarm')}
                 playSound={false}
                 className={`px-3 py-1.5 rounded-md font-mono text-xs transition-colors ${
@@ -97,6 +101,7 @@ export function Act4TacticalEngine() {
                 Enxame de Agentes IA
               </MagneticButton>
               <MagneticButton
+                aria-pressed={activeConsole === 'pipeline'}
                 onClick={() => handleConsoleChange('pipeline')}
                 playSound={false}
                 className={`px-3 py-1.5 rounded-md font-mono text-xs transition-colors ${
@@ -122,7 +127,7 @@ export function Act4TacticalEngine() {
                         Sessão de voz ilustrativa #8291
                       </span>
                       <span className="flex items-center gap-1.5 text-xs font-mono text-[#22C55E]">
-                        <span className="h-2 w-2 rounded-full bg-[#22C55E] animate-ping" />
+                        <span className="h-2 w-2 rounded-full bg-[#22C55E] motion-safe:animate-ping" />
                         {formatCallTime(callSeconds)} simulados
                       </span>
                     </div>
@@ -166,8 +171,8 @@ export function Act4TacticalEngine() {
                     <div className="p-4 rounded-lg bg-black/60 border border-[#00D4FF]/20 text-sm text-[#F8F9FF] leading-relaxed space-y-2">
                       <p>
                         <strong>Argumento-Chave:</strong> Destaque o isolamento multi-tenant a nível
-                        de banco com RLS (Row Level Security) nativo no PostgreSQL. Nenhum tenant
-                        tem acesso aos dados de outro.
+                        de banco com RLS (Row Level Security) nativo no PostgreSQL, com acesso
+                        isolado por organização.
                       </p>
                       <p className="text-xs text-[#9EADC8] font-mono">
                         Conformidade LGPD por design, auditoria contínua e criptografia AES-256 em
@@ -198,7 +203,7 @@ export function Act4TacticalEngine() {
                     <span className="font-mono text-xs text-[#00D4FF] font-bold">
                       AGENTE 05 · PROSPECÇÃO
                     </span>
-                    <span className="h-2 w-2 rounded-full bg-[#00D4FF] animate-pulse" />
+                    <span className="h-2 w-2 rounded-full bg-[#00D4FF] motion-safe:animate-pulse" />
                   </div>
                   <p className="text-xs text-[#9EADC8]">
                     Varredura contínua de sinais de expansão, abertura de filiais e contratações em
@@ -217,7 +222,7 @@ export function Act4TacticalEngine() {
                     <span className="font-mono text-xs text-[#FF2D9B] font-bold">
                       AGENTE 07 · COPILOTO IA
                     </span>
-                    <span className="h-2 w-2 rounded-full bg-[#FF2D9B] animate-pulse" />
+                    <span className="h-2 w-2 rounded-full bg-[#FF2D9B] motion-safe:animate-pulse" />
                   </div>
                   <p className="text-xs text-[#9EADC8]">
                     Geração de diagnósticos de gargalo de pipeline e recomendações de fechamento
@@ -236,7 +241,7 @@ export function Act4TacticalEngine() {
                     <span className="font-mono text-xs text-[#FFC107] font-bold">
                       AGENTE 12 · VOZ &amp; CALLS
                     </span>
-                    <span className="h-2 w-2 rounded-full bg-[#FFC107] animate-pulse" />
+                    <span className="h-2 w-2 rounded-full bg-[#FFC107] motion-safe:animate-pulse" />
                   </div>
                   <p className="text-xs text-[#9EADC8]">
                     Transcrição semântica com detecção de sentimento e intenção de compra.
