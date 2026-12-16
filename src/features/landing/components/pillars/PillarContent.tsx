@@ -112,7 +112,7 @@ export function PillarContent({
             Pilar {pillar.num} / 11
           </span>
           <span className="ml-auto inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
             {pillar.availability}
           </span>
         </div>
@@ -204,7 +204,7 @@ export function PillarContent({
           <div className="relative inline-flex group p-[2px] rounded-full overflow-hidden transition-all duration-300 hover:scale-[1.02] shadow-[0_0_20px_rgba(0,212,255,0.2),0_0_25px_rgba(255,45,155,0.15)]">
             {/* Halo Multicolorido Vivo (Sleep Cycle Inspired) */}
             <span
-              className={`absolute inset-0 bg-gradient-to-r ${accent.haloGradient} rounded-full opacity-90 group-hover:opacity-100 blur-[2px] transition-opacity duration-300 animate-pulse`}
+              className={`absolute inset-0 bg-gradient-to-r ${accent.haloGradient} rounded-full opacity-90 group-hover:opacity-100 blur-[2px] transition-opacity duration-300 motion-safe:animate-pulse`}
             />
             <button
               type="button"
@@ -275,7 +275,7 @@ export function PillarContent({
                   : 'bg-slate-100 text-slate-600 border-slate-300'
               }`}
             >
-              Simulação baseada em dados operacionais
+              Interface ilustrativa · dados simulados
             </span>
           </div>
 
@@ -291,10 +291,10 @@ export function PillarContent({
                 theme === 'dark' ? 'text-slate-300' : 'text-slate-700'
               }`}
             >
-              Impacto & Benefícios Mensuráveis
+              Cenários ilustrativos de impacto
             </h3>
             <span className="text-[9px] font-mono text-slate-400">
-              * Projeções baseadas em simulações
+              * Valores de simulação — não são resultados medidos
             </span>
           </div>
 
