@@ -316,6 +316,9 @@ export interface StripeChargeInput {
 export interface StripeChargeResult {
   paymentId: string;
   amountCents: number;
+  /** Valor efetivamente recebido/capturado (`amount_received`); pode ser menor que
+   * `amountCents` em captura parcial — conciliação deve olhar para este campo. */
+  amountReceivedCents: number;
   currency: string;
   status: string;
   createdAt: string;
@@ -325,6 +328,7 @@ function parsePaymentIntent(json: Record<string, unknown>): StripeChargeResult {
   return {
     paymentId: String(json.id ?? ''),
     amountCents: Number(json.amount ?? 0),
+    amountReceivedCents: Number(json.amount_received ?? json.amount ?? 0),
     currency: String(json.currency ?? '').toUpperCase(),
     status: String(json.status ?? 'unknown'),
     createdAt: json.created
@@ -345,8 +349,16 @@ export async function createStripeCharge(
   });
   if (!connection) throw new AppError('Conexão Stripe não encontrada.', 404);
 
-  if (!Number.isFinite(input.amountCents) || input.amountCents <= 0) {
-    throw new AppError('Valor da cobrança deve ser maior que zero (em centavos).', 400);
+  // Sem arredondamento silencioso: centavo fracionado é erro do chamador, não um valor
+  // que possamos "ajeitar" — cobrar valor diferente do pretendido é falso sucesso.
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+    throw new AppError('Valor da cobrança deve ser um inteiro maior que zero (em centavos).', 400);
+  }
+  if (!/^[A-Za-z]{3}$/.test(input.currency?.trim() ?? '')) {
+    throw new AppError('Moeda inválida — esperado código ISO de 3 letras (ex.: BRL).', 400);
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.customerEmail?.trim() ?? '')) {
+    throw new AppError('E-mail do cliente inválido para o recibo da cobrança.', 400);
   }
 
   // INTEGRATION-001: nunca deixar a chave de idempotência ser opcional na prática — sem ela, um
@@ -365,7 +377,11 @@ export async function createStripeCharge(
   }
 
   const body = new URLSearchParams();
-  body.append('amount', String(Math.round(input.amountCents)));
+  body.append('amount', String(input.amountCents));
+  // Vínculo de tenant na própria Stripe: webhook/conciliação conseguem provar a qual
+  // organização/conexão a cobrança pertence, em vez de confiar só em valor/moeda.
+  body.append('metadata[organizationId]', organizationId);
+  body.append('metadata[stripeConnectionId]', connectionId);
   body.append('currency', input.currency.toLowerCase());
   body.append('receipt_email', input.customerEmail);
   if (input.description) body.append('description', input.description);
@@ -421,6 +437,14 @@ export async function getStripeCharge(
   if (!connection) throw new AppError('Conexão Stripe não encontrada.', 404);
 
   const res = await stripeRequest(connection.secretKey, `/v1/payment_intents/${paymentId}`);
-  if (!res.ok) return null;
+  // Só 404 é "não existe". Chave inválida/sem permissão (401/403) mascarada como null
+  // virava "cobrança não encontrada" na conciliação — falso diagnóstico operacional.
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new AppError(
+      `Stripe recusou a consulta da cobrança (HTTP ${res.status}) — verifique a conexão/chave.`,
+      502,
+    );
+  }
   return parsePaymentIntent(res.json);
 }

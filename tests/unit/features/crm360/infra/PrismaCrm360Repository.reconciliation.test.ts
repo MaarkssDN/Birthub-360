@@ -330,4 +330,46 @@ describe('reconcileFaturaStripePayment — BILLING-003: só grava Pago com confi
       repo.reconcileFaturaStripePayment(ORG, DOC_ID, 'conn-1', 'pi_123'),
     ).rejects.toThrow(/já foi usada para reconciliar outra Fatura/);
   });
+
+  it('FIX-BILLING: fatura já paga com OUTRA cobrança é rejeitada sem sobrescrever o vínculo', async () => {
+    crmCommercialDocumentFindFirst.mockResolvedValue(
+      baseDocument({ status: 'Pago', stripePaymentIntentId: 'pi_original' }),
+    );
+
+    await expect(
+      repo.reconcileFaturaStripePayment(ORG, DOC_ID, 'conn-1', 'pi_outro'),
+    ).rejects.toThrow(/já foi reconciliada com outra cobrança/);
+    expect(getStripeChargeMock).not.toHaveBeenCalled();
+    expect(crmCommercialDocumentUpdate).not.toHaveBeenCalled();
+  });
+
+  it('FIX-BILLING: captura parcial (amount_received menor) não quita a fatura', async () => {
+    crmCommercialDocumentFindFirst.mockResolvedValue(baseDocument({ total: 499 }));
+    getStripeChargeMock.mockResolvedValue({
+      paymentId: 'pi_123',
+      amountCents: 49900,
+      amountReceivedCents: 10000,
+      currency: 'BRL',
+      status: 'succeeded',
+      createdAt: new Date().toISOString(),
+    });
+
+    await expect(
+      repo.reconcileFaturaStripePayment(ORG, DOC_ID, 'conn-1', 'pi_123'),
+    ).rejects.toThrow(/Valor recebido/);
+    expect(crmCommercialDocumentUpdate).not.toHaveBeenCalled();
+  });
+
+  it('FIX-BILLING: fatura paga não aceita edição de conteúdo/valores', async () => {
+    crmCommercialDocumentFindFirst.mockResolvedValue({ type: 'Fatura', status: 'Pago' });
+
+    await expect(
+      repo.updateDocumentContent(ORG, DOC_ID, {
+        title: 'Alterada',
+        currency: 'USD',
+        lineItems: [],
+      } as never),
+    ).rejects.toThrow(/já paga não pode ser editada/);
+    expect(crmCommercialDocumentUpdate).not.toHaveBeenCalled();
+  });
 });

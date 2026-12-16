@@ -80,23 +80,35 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  // A assinatura já prova autenticidade; o id do evento (estável mesmo em reentrega, garantido
-  // pela própria Stripe) já basta como fingerprint — mesmo raciocínio de webhookDeliveryFingerprint
-  // nos outros webhooks deste projeto.
-  const replayCheck = await claimWebhookDelivery(
-    'stripe',
-    webhookDeliveryFingerprint(connectionId, event.id),
-  );
-  if (replayCheck === 'replay') {
-    res.status(200).json({ success: true, outcome: 'duplicate-delivery' });
-    return;
-  }
-
   if (!EVENTS_OF_INTEREST.has(event.type)) {
     // Eventos que não tratamos ainda (ex.: customer.created) são aceitos de propósito — devolver
     // erro faria o Dashboard da Stripe mostrar o endpoint como "falhando" por eventos que nunca
     // vamos processar. Mesmo padrão de bitrix.webhook.ts/birthVoice.webhook.ts.
     res.status(200).json({ success: true, ignored: event.type });
+    return;
+  }
+
+  // Idempotência SÓ para eventos financeiros que tratamos: reivindicar o fingerprint de
+  // eventos ignorados consumia o claim sem efeito nenhum e podia mascarar uma entrega
+  // posterior. O fingerprint inclui organizationId+connectionId (tenant): o mesmo event.id
+  // em outra conexão/organização nunca colide nem é descartado como duplicado alheio.
+  const replayCheck = await claimWebhookDelivery(
+    'stripe',
+    webhookDeliveryFingerprint(connection.organizationId, connectionId, event.id),
+  );
+  if (replayCheck === 'replay') {
+    res.status(200).json({ success: true, outcome: 'duplicate-delivery' });
+    return;
+  }
+  if (replayCheck === 'unavailable') {
+    // Fail-closed para evento financeiro: sem dedupe disponível, responder sucesso seria
+    // falso sucesso (a Stripe não reentrega e um replay passaria como evento novo).
+    // 503 faz a Stripe reentregar depois, quando o guard voltar.
+    logger.error(
+      { organizationId: connection.organizationId, connectionId, eventId: event.id },
+      '[stripe] Dedupe de webhook indisponível — evento financeiro não aceito, aguardando reentrega',
+    );
+    res.status(503).json({ success: false, error: 'Dedupe indisponível, tente novamente.' });
     return;
   }
 
@@ -112,7 +124,9 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
     '[stripe] Webhook de pagamento recebido e autenticado (sem reconciliação com Fatura ainda — BILLING-003)',
   );
 
-  res.status(200).json({ success: true, outcome: 'logged' });
+  // Honestidade operacional: hoje o receiver só autentica e loga, NÃO concilia a Fatura.
+  // O outcome diz isso explicitamente em vez de um sucesso genérico que parece processado.
+  res.status(200).json({ success: true, outcome: 'logged-no-reconciliation' });
 }
 
 const router = Router();
