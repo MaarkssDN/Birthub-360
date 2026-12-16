@@ -69,9 +69,12 @@ export function useBitrixIntegration() {
         await fetchBitrixConnections();
         toast.success('Bitrix24 conectado com sucesso.');
       } else {
+        // A URL contém o token: limpa também em falha, nunca fica no estado do input.
+        setBitrixWebhookInput('');
         toast.error(data.error || 'Não foi possível conectar ao Bitrix24.');
       }
     } catch (error: any) {
+      setBitrixWebhookInput('');
       clientLogger.error({ err: error }, 'Failed to connect Bitrix24');
       toast.error('Não foi possível conectar ao Bitrix24.');
     }
