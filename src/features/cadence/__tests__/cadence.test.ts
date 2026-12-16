@@ -864,3 +864,26 @@ describe('sequenceDefinitionForRun — isolamento de tenant no scan (POS4-17-CAD
     ).toBeNull();
   });
 });
+
+describe('validateSequence — limites e ciclo de fallback', () => {
+  const base = { id: 's', name: 'x' };
+  it('rejeita delay negativo e maxAttempts fora de 1..5', () => {
+    const errors = validateSequence({
+      ...base,
+      touches: [{ order: 1, channel: 'voice', delayHoursFromPrevious: -1, maxAttempts: 99 }],
+    });
+    expect(errors.some((e) => e.includes('delayHoursFromPrevious'))).toBe(true);
+    expect(errors.some((e) => e.includes('maxAttempts'))).toBe(true);
+  });
+
+  it('rejeita ciclo de fallback 1→2→1', () => {
+    const errors = validateSequence({
+      ...base,
+      touches: [
+        { order: 1, channel: 'voice', delayHoursFromPrevious: 0, fallbackTouchOrder: 2 },
+        { order: 2, channel: 'voice', delayHoursFromPrevious: 0, fallbackTouchOrder: 1 },
+      ],
+    });
+    expect(errors.some((e) => e.includes('ciclo de fallbackTouchOrder'))).toBe(true);
+  });
+});

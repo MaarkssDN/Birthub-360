@@ -1,7 +1,7 @@
 import { toE164BR } from '../../../lib/phone.js';
 import { prisma } from '../../../lib/prisma.js';
-import { resolveBusinessTimeZone } from '../domain/businessWindow.js';
 import type { LeadSubjectResolver } from '../application/cadenceService.js';
+import { resolveBusinessTimeZone } from '../domain/businessWindow.js';
 
 /**
  * Resolve o sujeito de opt-out (e-mail/telefone) a partir do `Lead.contact` — o único lugar onde
@@ -17,7 +17,7 @@ import type { LeadSubjectResolver } from '../application/cadenceService.js';
 export const prismaLeadSubjectResolver: LeadSubjectResolver = {
   async resolve(organizationId, leadId) {
     const lead = await prisma.lead.findFirst({
-      where: { id: leadId, organizationId },
+      where: { id: leadId, organizationId, deletedAt: null },
       select: {
         customFields: true,
         contact: { select: { email: true, whatsapp: true, phone: true } },

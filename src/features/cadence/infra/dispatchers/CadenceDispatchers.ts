@@ -52,7 +52,7 @@ export interface VoiceCallPort {
 
 async function resolveLeadPhone(organizationId: string, leadId: string): Promise<string | null> {
   const lead = await prisma.lead.findFirst({
-    where: { id: leadId, organizationId },
+    where: { id: leadId, organizationId, deletedAt: null },
     select: { contact: { select: { whatsapp: true, phone: true } } },
   });
   return lead?.contact?.whatsapp ?? lead?.contact?.phone ?? null;
@@ -60,7 +60,7 @@ async function resolveLeadPhone(organizationId: string, leadId: string): Promise
 
 async function resolveLeadEmail(organizationId: string, leadId: string): Promise<string | null> {
   const lead = await prisma.lead.findFirst({
-    where: { id: leadId, organizationId },
+    where: { id: leadId, organizationId, deletedAt: null },
     select: { contact: { select: { email: true } } },
   });
   return lead?.contact?.email ?? null;
@@ -71,7 +71,7 @@ async function resolveLeadContactId(
   leadId: string,
 ): Promise<string | null> {
   const lead = await prisma.lead.findFirst({
-    where: { id: leadId, organizationId },
+    where: { id: leadId, organizationId, deletedAt: null },
     select: { contactId: true },
   });
   return lead?.contactId ?? null;
@@ -114,7 +114,7 @@ async function resolveCadenceTemplateContext(
   leadId: string,
 ): Promise<Record<string, unknown>> {
   const lead = await prisma.lead.findFirst({
-    where: { id: leadId, organizationId },
+    where: { id: leadId, organizationId, deletedAt: null },
     select: {
       owner: true,
       contact: { select: { name: true } },
@@ -259,7 +259,7 @@ export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
             status: 'Concluida' as never,
             owner: 'Cadência Multicanal',
             date: new Date(),
-            observations: `Toque de cadência WhatsApp enviado (ordem ${touch.order}):\n${messageBody}`,
+            observations: `Toque de cadência WhatsApp despachado para envio, sem confirmação do provedor (ordem ${touch.order}):\n${messageBody}`,
           },
         })
         .catch((err) =>
@@ -273,7 +273,7 @@ export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
         .create({
           data: {
             type: 'whatsapp',
-            description: `Disparo de cadência via WhatsApp: "${messageBody.slice(0, 150)}"`,
+            description: `Despacho de cadência via WhatsApp (confirmação do provedor pendente): "${messageBody.slice(0, 150)}"`,
             leadId: run.leadId,
           },
         })
@@ -297,6 +297,15 @@ export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
         ),
       );
 
+      // sendWhatsAppMessage devolve `true` tanto para envio direto quanto para comando
+      // apenas enfileirado no broker, sem identificador do provedor (contrato de
+      // integrações — residual Luna/G4). O toque avança como despachado, mas NENHUM
+      // registro acima afirma entrega confirmada; providerMessageId segue null de
+      // propósito para não fabricar prova.
+      logger.warn(
+        { organizationId: run.organizationId, leadId: run.leadId, touchOrder: touch.order },
+        'Toque WhatsApp despachado sem identificador/confirmação do provedor (enfileirado ou enviado).',
+      );
       return { result: 'sent' as const, providerMessageId: null };
     } catch (err: any) {
       const message = err instanceof Error ? err.message : String(err);
@@ -368,6 +377,12 @@ export const emailCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
     const body = `${renderedBody}${EMAIL_OPTOUT_SUFFIX}`;
     try {
       const { messageId } = await sendEmail({ to: email, subject, text: body });
+      if (!messageId) {
+        return {
+          result: 'failed' as const,
+          error: 'Envio de e-mail não comprovado: provedor não devolveu messageId.',
+        };
+      }
 
       // Registra Activity e TimelineEvent de saída para visualização no CRM
       await prisma.activity
@@ -467,10 +482,17 @@ export function buildVoiceCadenceDispatcher(
 
       try {
         const result = await voicePort.callLead(run.organizationId, run.leadId, 'sdr');
-        return {
-          result: 'pending' as const,
-          providerMessageId: result.callSid ?? result.sessionId ?? null,
-        };
+        const providerMessageId = result.callSid || result.sessionId || null;
+        if (!providerMessageId) {
+          // Pending sem identificador persiste como skipped+null, que NÃO conta como
+          // pendência (isPendingConfirmation) — o run re-despacharia a ligação em loop
+          // a cada tick. Sem prova, é falha honesta com política normal de retry.
+          return {
+            result: 'failed' as const,
+            error: 'Ligação não comprovada: provedor de voz não devolveu callSid/sessionId.',
+          };
+        }
+        return { result: 'pending' as const, providerMessageId };
       } catch (err: any) {
         const message = err instanceof Error ? err.message : String(err);
         logger.warn(
