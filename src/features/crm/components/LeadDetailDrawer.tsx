@@ -5,7 +5,7 @@ import { EntityAttachments } from '../../../components/crm/EntityAttachments.js'
 import { AIEmailGenerator } from '../../../components/ui/AIEmailGenerator.js';
 import { Button } from '../../../components/ui/Button.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
-import { Timeline, type TimelineItem } from '../../../components/ui/Timeline.js';
+import { Timeline } from '../../../components/ui/Timeline.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { useActivePlaybook } from '../../../hooks/useActivePlaybook.js';
 import { useActiveRecord } from '../../../hooks/useActiveRecord.js';
@@ -30,7 +30,10 @@ import { PredictiveScoringNbaCard } from '../../intelligence/components/Predicti
 import { type BantQualificationData, calculateLeadScore } from '../domain/leadScoreCalculator.js';
 // Central unificada de conversas (item #18) — mescla lead.timeline com WhatsApp/e-mail/ligações.
 import {
+  type ConversationSource,
   type RawTimelineEvent,
+  timelineItemType,
+  timelineTypeLabel,
   useUnifiedLeadConversation,
 } from '../hooks/useUnifiedLeadConversation.js';
 import { LeadActionBar } from './LeadActionBar.js';
@@ -40,20 +43,14 @@ import { LeadDetailDrawerHeader } from './LeadDetailDrawerHeader.js';
 import { LeadDetailDrawerNotesSection } from './LeadDetailDrawerNotesSection.js';
 import { LeadCompanySection, LeadContactSection } from './LeadDetailDrawerProfileSections.js';
 
-// TimelineEvent.type já vem do backend (PrismaLeadRepository.ts) restrito a estes 6 valores —
-// rótulo em português pra exibição; qualquer valor fora da lista cai no fallback (o próprio type).
-const TIMELINE_TYPE_LABELS: Record<string, string> = {
-  creation: 'Lead criado',
-  edition: 'Dados atualizados',
-  movement: 'Mudança de etapa',
-  activity: 'Atividade registrada',
-  comment: 'Comentário',
-  generic: 'Evento',
-};
-
-const TIMELINE_ITEM_TYPE: Record<string, TimelineItem['type']> = {
-  movement: 'status_change',
-  comment: 'note',
+// Rótulos pt-BR de TimelineEvent.type vivem em useUnifiedLeadConversation.ts
+// (timelineTypeLabel/timelineItemType), cobrindo todos os tipos que os produtores reais
+// gravam — inclusive conversion e social_selling, que antes caíam no fallback e exibiam
+// o type cru em inglês.
+const FAILED_SOURCE_LABEL: Record<ConversationSource, string> = {
+  whatsapp: 'WhatsApp',
+  email: 'e-mail',
+  voice: 'ligações',
 };
 
 // UX-11 (DEBT-0065): apiFetch (src/lib/api.ts) propaga erros HTTP como `Error(message)` sem
@@ -371,16 +368,21 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
   // migration ou campo novo foi necessário para esta seção.
   const nativeTimelineEvents: RawTimelineEvent[] = (lead?.timeline ?? []).map((event) => ({
     id: event.id,
-    title: TIMELINE_TYPE_LABELS[event.type] ?? event.type,
+    title: timelineTypeLabel(event.type),
     description: event.description,
     createdAt: event.createdAt,
-    type: TIMELINE_ITEM_TYPE[event.type],
+    type: timelineItemType(event.type),
+    nativeType: event.type,
   }));
   // Central unificada de conversas (item #18) — mescla os eventos nativos acima com WhatsApp,
   // e-mail e ligações de voz do mesmo lead num único feed cronológico. Ver
   // `useUnifiedLeadConversation.ts` — três buscas independentes, nunca bloqueiam a timeline
-  // nativa se uma integração falhar.
-  const { items: timelineItems } = useUnifiedLeadConversation(lead?.id ?? '', nativeTimelineEvents);
+  // nativa se uma integração falhar; a fonte que falhar é avisada abaixo, não silenciada.
+  const {
+    items: timelineItems,
+    loading: timelineLoading,
+    failedSources: timelineFailedSources,
+  } = useUnifiedLeadConversation(lead?.id ?? '', nativeTimelineEvents);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -484,9 +486,31 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
                     · CRM, WhatsApp, e-mail e ligações num só feed
                   </span>
                 </h3>
+                {timelineLoading && (
+                  <p className="text-[11px] text-ink-2" role="status">
+                    Carregando WhatsApp, e-mail e ligações…
+                  </p>
+                )}
+                {lead.timelineTruncated && (
+                  <p className="text-[11px] text-ink-2" role="status">
+                    Mostrando os 50 eventos nativos mais recentes — eventos anteriores não foram
+                    carregados.
+                  </p>
+                )}
+                {timelineFailedSources.length > 0 && (
+                  <p className="text-[11px] text-ink-2" role="alert">
+                    Não foi possível carregar{' '}
+                    {timelineFailedSources.map((source) => FAILED_SOURCE_LABEL[source]).join(', ')}{' '}
+                    agora — o feed abaixo pode estar incompleto.
+                  </p>
+                )}
                 <Timeline
                   items={timelineItems}
-                  emptyMessage="Nenhum evento registrado para este lead ainda."
+                  emptyMessage={
+                    timelineLoading
+                      ? 'Carregando eventos deste lead…'
+                      : 'Nenhum evento registrado para este lead ainda.'
+                  }
                 />
               </section>
 
