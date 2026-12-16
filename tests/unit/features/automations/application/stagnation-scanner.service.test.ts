@@ -14,8 +14,12 @@ vi.mock('node-cron', () => ({
 // sem precisar de um Redis/BullMQ real — mesmo padrão de mock (`class`, não arrow function) usado
 // em coldCall.worker.test.ts/swarmScheduler.worker.test.ts.
 const workerOn = vi.fn();
+const queueConstructor = vi.fn();
 vi.mock('bullmq', () => {
   class MockQueue {
+    constructor(...args: unknown[]) {
+      queueConstructor(...args);
+    }
     on() {
       /* no-op */
     }
@@ -72,8 +76,14 @@ vi.mock('../../../../../src/lib/logger.js', () => ({
 }));
 
 const { requestContext } = await import('../../../../../src/lib/async-context.js');
-const { runStagnationScan, createStagnationScannerWorker, STAGNATION_SCANNER_QUEUE_NAME } =
-  await import('../../../../../src/features/automations/application/stagnation-scanner.service.js');
+const {
+  runStagnationScan,
+  createStagnationScannerWorker,
+  scheduleStagnationScannerJob,
+  STAGNATION_SCANNER_QUEUE_NAME,
+} = await import('../../../../../src/features/automations/application/stagnation-scanner.service.js');
+const { SCHEDULER_SCAN_DEFAULTS } =
+  await import('../../../../../src/lib/queue/queueDefaults.js');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -285,5 +295,17 @@ describe('createStagnationScannerWorker — dead-letter na última tentativa', (
     );
 
     expect(recordDeadLetterMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('scheduleStagnationScannerJob', () => {
+  it('cria a fila com SCHEDULER_SCAN_DEFAULTS (retry em falha transitória, achado A6)', async () => {
+    await scheduleStagnationScannerJob();
+
+    expect(queueConstructor).toHaveBeenCalledWith(
+      STAGNATION_SCANNER_QUEUE_NAME,
+      expect.objectContaining({ defaultJobOptions: SCHEDULER_SCAN_DEFAULTS }),
+    );
+    expect(SCHEDULER_SCAN_DEFAULTS.attempts).toBeGreaterThan(1);
   });
 });
