@@ -7,6 +7,7 @@ import { enqueueSdrOutboundDraft } from '../../../lib/queue/agent.worker.js';
 import { isWithinCallWindow } from '../../integrations/birth-voice/coldCall.policy.js';
 import { type AutonomyRole, runAutonomyRole } from './autonomyRoleRunner.service.js';
 import { draftNegotiatorReply } from './negotiatorReply.service.js';
+import { isSwarmRuntimeDisabled } from './swarmKillSwitch.service.js';
 
 const CLOSED_STATUSES: LeadStatus[] = [
   'Negocios_Ganhos',
@@ -104,12 +105,15 @@ export async function enabledOrganizations(): Promise<string[]> {
     const orgs = await requestContext.run({ bypassRls: true }, () =>
       prisma.organization.findMany({ select: { id: true } }),
     );
-    return orgs.map((organization) => organization.id);
+    return orgs
+      .map((organization) => organization.id)
+      .filter((id) => !isSwarmRuntimeDisabled(id));
   }
   return rawOrgs
     .split(',')
     .map((id) => id.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .filter((id) => !isSwarmRuntimeDisabled(id));
 }
 
 async function findDueFollowUps(organizationId: string, now: Date): Promise<Candidate[]> {

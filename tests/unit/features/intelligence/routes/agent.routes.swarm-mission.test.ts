@@ -117,6 +117,28 @@ describe('POST /api/agent/swarm/mission', () => {
     expect(logSwarmActionMock).toHaveBeenCalled();
   });
 
+  it('auditoria de início falhando recusa a missão sem executar (trilha garantida)', async () => {
+    logSwarmActionMock.mockRejectedValueOnce(new Error('audit indisponível'));
+    const res = await request(buildApp()).post('/api/agent/swarm/mission').send(validBody);
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(executeMissionMock).not.toHaveBeenCalled();
+    expect(releaseSlotMock).toHaveBeenCalledWith('org-1', 'sess-1');
+    expect(logSwarmActionMock).toHaveBeenCalledWith(
+      expect.objectContaining({ strict: true, action: 'swarm_mission_start' }),
+    );
+  });
+
+  it('kill switch do runtime responde 503, não 500 genérico', async () => {
+    const err = new Error('Swarm runtime disabled for this organization') as Error & {
+      statusCode: number;
+    };
+    err.statusCode = 503;
+    executeMissionMock.mockRejectedValueOnce(err);
+    const res = await request(buildApp()).post('/api/agent/swarm/mission').send(validBody);
+    expect(res.status).toBe(503);
+    expect(releaseSlotMock).toHaveBeenCalledWith('org-1', 'sess-1');
+  });
+
   it('gera sessionId quando não informado', async () => {
     const { sessionId: _omit, ...body } = validBody;
     const res = await request(buildApp()).post('/api/agent/swarm/mission').send(body);

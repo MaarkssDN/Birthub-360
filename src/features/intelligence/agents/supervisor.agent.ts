@@ -1,9 +1,11 @@
 import { type AIMessage, type BaseMessage, HumanMessage } from '@langchain/core/messages';
 import { StateGraph } from '@langchain/langgraph';
 import { checkpointer, ensureCheckpointerReady } from '../../../lib/ai/checkpointer.js';
-import { getTenantId } from '../../../lib/async-context.js';
+import { getTenantId, TenantContextMissingError } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
 import { assertPiiExternalConsent } from '../services/guardrails.service.js';
+import { assertSwarmRuntimeEnabled } from '../services/swarmKillSwitch.service.js';
+import { recordSwarmMissionRefused } from '../services/swarmMetrics.service.js';
 import {
   detectSubSwarm,
   getAllCatalogAgents,
@@ -95,20 +97,50 @@ const workflow = new StateGraph(SwarmState)
 const swarmApp = workflow.compile({ checkpointer });
 
 export class SwarmOrchestrator {
+  /**
+   * Tenant obrigatório, fail-closed (71 Clara, Lote 1 do desenho runtime-enxame):
+   * sem tenant explícito nem de contexto, a missão é recusada — nunca roda num
+   * tenant fictício nem compartilha thread de checkpoint entre chamadores sem
+   * contexto. Tenant explícito divergente do contexto também é recusado: um
+   * chamador interno não despacha missão em outra organização por parâmetro.
+   */
+  private requireTenantId(explicit?: string): string {
+    const explicitId = explicit?.trim() || undefined;
+    const contextId = getTenantId()?.trim() || undefined;
+    if (explicitId && contextId && explicitId !== contextId) {
+      // Recusa observável (ressalva R2 do G4): evento + motivo, sem nenhum id de
+      // organização no log — não vaza dado de outra org para quem lê a trilha.
+      logger.warn({ event: 'swarm_tenant_refused', reason: 'mismatch' }, 'Swarm mission refused');
+      recordSwarmMissionRefused('tenant_mismatch');
+      throw new TenantContextMissingError(
+        'Tenant context mismatch: explicit organizationId diverges from request tenant',
+      );
+    }
+    const tenantId = explicitId || contextId;
+    if (!tenantId) {
+      logger.warn({ event: 'swarm_tenant_refused', reason: 'missing' }, 'Swarm mission refused');
+      recordSwarmMissionRefused('missing_tenant');
+      throw new TenantContextMissingError();
+    }
+    return tenantId;
+  }
+
   async executeMission(mission: string, sessionId?: string, leadId?: string) {
+    const tenantId = this.requireTenantId();
+    assertSwarmRuntimeEnabled(tenantId);
     const sid = sessionId || `swarm-mission-${Date.now()}`;
     // thread_id prefixado pelo tenant (AI-002, onda 20). `sessionId` chega cru do corpo da
     // requisição HTTP (POST /swarm/mission) — sem o prefixo, duas organizações que
     // (coincidentemente ou não) mandassem o mesmo sessionId reaproveitariam o checkpoint uma
     // da outra, já que o checkpointer deste grafo é compartilhado por todo o processo.
     const config = {
-      configurable: { thread_id: `${getTenantId() ?? 'unknown-tenant'}:${sid}` },
+      configurable: { thread_id: `${tenantId}:${sid}` },
       recursionLimit: 25,
     };
 
     try {
       // AI-007 (parte 3): gate fail-closed antes de enviar PII a provedor externo
-      assertPiiExternalConsent(getTenantId());
+      assertPiiExternalConsent(tenantId);
       // AI-002 (onda 32): garante que as tabelas do checkpointer Postgres existam
       await ensureCheckpointerReady();
       const finalState = await swarmApp.invoke(
@@ -128,14 +160,16 @@ export class SwarmOrchestrator {
     onChunk: (event: SwarmEvent) => void,
     leadId?: string,
   ) {
+    const tenantId = this.requireTenantId();
+    assertSwarmRuntimeEnabled(tenantId);
     const sid = sessionId || `swarm-mission-${Date.now()}`;
     const config = {
-      configurable: { thread_id: `${getTenantId() ?? 'unknown-tenant'}:${sid}` },
+      configurable: { thread_id: `${tenantId}:${sid}` },
       recursionLimit: 25,
     };
 
     try {
-      assertPiiExternalConsent(getTenantId());
+      assertPiiExternalConsent(tenantId);
       await ensureCheckpointerReady();
       const stream = await swarmApp.stream(
         { messages: [new HumanMessage(mission)], mission, leadId: leadId || '' },
@@ -179,7 +213,8 @@ export class SwarmOrchestrator {
     const { commercialAgentV3Orchestrator } = await import(
       '../commercial-v3/services/commercialAgentV3Orchestrator.service.js'
     );
-    const orgId = options?.organizationId || getTenantId() || 'org_default';
+    const orgId = this.requireTenantId(options?.organizationId);
+    assertSwarmRuntimeEnabled(orgId);
     assertPiiExternalConsent(orgId);
 
     return commercialAgentV3Orchestrator.dispatchMission({
