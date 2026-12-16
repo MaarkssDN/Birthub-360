@@ -45,6 +45,9 @@ export type SwarmRejectionReason =
   | 'missing-contact-info'
   | 'unsupported-channel'
   | 'queue-unavailable'
+  | 'missing-idempotency-key'
+  | 'idempotency-key-reuse'
+  | 'unproven-delivery'
   | 'internal-error';
 
 /**
@@ -66,6 +69,12 @@ export interface EnqueueSwarmActionInput {
   organizationId: string;
   leadId: string;
   channel: SwarmCadenceChannel;
+  /**
+   * Chave de idempotência do toque (obrigatória para executar; fallback:
+   * `metadata.correlationId`). Retry com a mesma chave+payload devolve o resultado
+   * original sem re-despachar; mesma chave com payload diferente é rejeitada.
+   */
+  idempotencyKey?: string;
   /** Conteúdo ou template da mensagem, roteiro de voz, ou descrição da tarefa */
   content?: string;
   /** Data solicitada para o toque (opcional) */
@@ -96,6 +105,12 @@ export interface SwarmTouchNotification {
   leadId: string;
   organizationId: string;
   channel: SwarmCadenceChannel;
+  /**
+   * Chave de idempotência do toque (obrigatória para executar; fallback:
+   * `metadata.correlationId`). Retry com a mesma chave+payload devolve o resultado
+   * original sem re-despachar; mesma chave com payload diferente é rejeitada.
+   */
+  idempotencyKey?: string;
   status: SwarmDeliveryStatus;
   occurredAt: Date;
   details?: {

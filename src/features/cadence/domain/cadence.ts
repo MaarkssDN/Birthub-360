@@ -194,6 +194,27 @@ export function validateSequence(sequence: CadenceSequenceDefinition): string[] 
 
   const validOrders = new Set(sequence.touches.map((t) => t.order));
   for (const touch of sequence.touches) {
+    if (!Number.isInteger(touch.delayHoursFromPrevious) || touch.delayHoursFromPrevious < 0) {
+      errors.push(`Toque ${touch.order}: delayHoursFromPrevious inválido.`);
+    }
+    if (
+      touch.maxAttempts !== undefined &&
+      (!Number.isInteger(touch.maxAttempts) || touch.maxAttempts < 1 || touch.maxAttempts > 5)
+    ) {
+      errors.push(`Toque ${touch.order}: maxAttempts fora de 1..5.`);
+    }
+    // Ciclo de fallback (1→2→1) nunca progride: segue a cadeia com visitados.
+    const visited = new Set<number>([touch.order]);
+    let cursor: CadenceTouch | undefined = touch;
+    while (cursor?.fallbackTouchOrder != null) {
+      const nextOrder = cursor.fallbackTouchOrder;
+      if (visited.has(nextOrder)) {
+        errors.push(`Toque ${touch.order}: ciclo de fallbackTouchOrder detectado.`);
+        break;
+      }
+      visited.add(nextOrder);
+      cursor = sequence.touches.find((t) => t.order === nextOrder);
+    }
     if ((touch.channel === 'email' || touch.channel === 'whatsapp') && !touch.templateRef?.trim()) {
       errors.push(`Toque ${touch.order}: conteúdo obrigatório para ${touch.channel}.`);
     }
