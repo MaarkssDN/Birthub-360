@@ -38,6 +38,7 @@ export class VoiceboxProvider extends BaseProvider {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: input, voice: voiceId }),
+        signal: AbortSignal.timeout(30_000),
       });
 
       if (!response.ok) {
@@ -68,7 +69,7 @@ export class VoiceboxProvider extends BaseProvider {
   public async checkHealth(): Promise<boolean> {
     if (!this.isAvailable) return false;
     try {
-      const res = await fetch(`${this.apiUrl}/docs`, { method: 'GET' });
+      const res = await fetch(`${this.apiUrl}/docs`, { method: 'GET', signal: AbortSignal.timeout(5_000) });
       return res.ok;
     } catch {
       return false;

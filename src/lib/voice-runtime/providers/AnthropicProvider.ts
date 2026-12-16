@@ -40,6 +40,7 @@ export class AnthropicProvider extends BaseProvider {
           messages: [{ role: 'user', content: String(input) }],
           max_tokens: 1024,
         }),
+        signal: AbortSignal.timeout(30_000),
       });
 
       if (!res.ok) {

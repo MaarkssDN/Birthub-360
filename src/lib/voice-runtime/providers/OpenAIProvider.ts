@@ -41,6 +41,7 @@ export class OpenAIRealtimeProvider extends BaseProvider {
           ],
           temperature: 0.7,
         }),
+        signal: AbortSignal.timeout(30_000),
       });
 
       if (!res.ok) {
