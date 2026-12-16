@@ -1,7 +1,7 @@
 import { type AIMessage, type BaseMessage, HumanMessage } from '@langchain/core/messages';
 import { StateGraph } from '@langchain/langgraph';
 import { checkpointer, ensureCheckpointerReady } from '../../../lib/ai/checkpointer.js';
-import { getTenantId } from '../../../lib/async-context.js';
+import { getTenantId, getUserId } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
 import { assertPiiExternalConsent } from '../services/guardrails.service.js';
 import {
@@ -94,6 +94,19 @@ const workflow = new StateGraph(SwarmState)
 // AI-002 (onda 32): checkpointer real (Postgres, compartilhado — src/lib/ai/checkpointer.ts).
 const swarmApp = workflow.compile({ checkpointer });
 
+/**
+ * Chave do checkpoint LangGraph: tenant + usuário + sessionId do cliente.
+ * Sem o usuário, dois operadores do mesmo tenant que reutilizassem (ou adivinhassem)
+ * o mesmo sessionId herdariam o histórico um do outro (AUDIT-COPILOTO-20261215).
+ */
+export function buildSwarmThreadId(
+  tenantId: string | undefined,
+  userId: string | undefined,
+  sessionId: string,
+): string {
+  return `${tenantId ?? 'unknown-tenant'}:${userId ?? 'unknown-user'}:${sessionId}`;
+}
+
 export class SwarmOrchestrator {
   async executeMission(mission: string, sessionId?: string, leadId?: string) {
     const sid = sessionId || `swarm-mission-${Date.now()}`;
@@ -102,7 +115,7 @@ export class SwarmOrchestrator {
     // (coincidentemente ou não) mandassem o mesmo sessionId reaproveitariam o checkpoint uma
     // da outra, já que o checkpointer deste grafo é compartilhado por todo o processo.
     const config = {
-      configurable: { thread_id: `${getTenantId() ?? 'unknown-tenant'}:${sid}` },
+      configurable: { thread_id: buildSwarmThreadId(getTenantId(), getUserId(), sid) },
       recursionLimit: 25,
     };
 
@@ -130,7 +143,7 @@ export class SwarmOrchestrator {
   ) {
     const sid = sessionId || `swarm-mission-${Date.now()}`;
     const config = {
-      configurable: { thread_id: `${getTenantId() ?? 'unknown-tenant'}:${sid}` },
+      configurable: { thread_id: buildSwarmThreadId(getTenantId(), getUserId(), sid) },
       recursionLimit: 25,
     };
 

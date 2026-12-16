@@ -1,6 +1,7 @@
 // Extraído de supervisor.agent.ts (handoff 00-para-13 / DIV-AGENTE-13-002) — nós adaptadores
 // que executam cada especialista do enxame com a instrução lapidada pelo supervisor.
 // Comportamento idêntico ao original: mesmos agentes, mesma sessão, mesmos eventos.
+import { getUserId } from '../../../../lib/async-context.js';
 import { logger } from '../../../../lib/logger.js';
 import { BDRAgent } from '../bdr.agent.js';
 import { CloserAgent } from '../closer.agent.js';
@@ -26,9 +27,12 @@ function swarmSessionId(
   role: 'sdr' | 'bdr' | 'closer' | 'crm' | 'ops',
   state: SwarmStateType,
 ): string {
+  // Usuário na chave: sem ele, operadores do mesmo tenant compartilhavam a AgentMemory
+  // do especialista para o mesmo lead/step (AUDIT-COPILOTO-20261215).
+  const userId = getUserId() ?? 'unknown-user';
   return state.leadId
-    ? `swarm-${role}-lead_${state.leadId}-${state.step}`
-    : `swarm-${role}-${state.step}`;
+    ? `swarm-${role}-user_${userId}-lead_${state.leadId}-${state.step}`
+    : `swarm-${role}-user_${userId}-${state.step}`;
 }
 
 // Adapters que executam os sub-agentes com a instrução lapidada pelo supervisor (não mais o texto cru do roteamento).
