@@ -5952,6 +5952,102 @@ paths:
   # verify-openapi-drift só passou a enxergá-los após suporte a mount sem path
   # (TAREFA-SANEAMENTO-037 / BT360-DT-0083). Todas exigem papel de escrita
   # (ADMIN/GESTOR/CLOSER/SDR) e respondem `{ success, data }`.
+  /agent/commercial-cell/account-detective/run:
+    post:
+      tags: [Agent]
+      summary: >-
+        Gera o Dossiê Executivo da conta a partir do cadastro REAL da empresa no tenant (CNPJ, CNAE,
+        segmento, porte, notas e contatos). Nenhum dado é fabricado; hipóteses vêm marcadas como tal.
+        Conta de outro tenant responde 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [companyId]
+              properties:
+                companyId: { type: string, minLength: 1, maxLength: 200, pattern: '\S' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500':
+          description: Contexto de organização (tenant) não inicializado na requisição
+
+  /agent/commercial-cell/devils-advocate/run:
+    post:
+      tags: [Agent]
+      summary: >-
+        Revisa o forecast de um negócio (Lead) do tenant: estagnação (histórico de etapas), tempo sem
+        interação e viés de otimismo. Sinais ausentes no CRM ficam `null` e listados em `dataGaps`.
+        Negócio sem probabilidade declarada responde 422; de outro tenant, 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dealId]
+              properties:
+                dealId: { type: string, minLength: 1, maxLength: 200, pattern: '\S' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'Negócio sem probabilidade declarada: não há forecast a revisar' }
+        '500':
+          description: Contexto de organização (tenant) não inicializado na requisição
+
+  /agent/commercial-cell/promise-guardian/run:
+    post:
+      tags: [Agent]
+      summary: >-
+        Extrai compromissos comerciais (heurísticas determinísticas) do texto de uma interação e os
+        devolve como `pending_human_review`. NÃO persiste (`persisted: false`) e não cria tarefa no CRM
+        — persistência depende de tabela nova (handoff 70→11/12). leadId/dealId de outro tenant → 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [interactionId, sourceType, content, sellerName]
+              properties:
+                interactionId: { type: string, minLength: 1, maxLength: 200, pattern: '\S' }
+                sourceType: { type: string, enum: [meeting, voice_call, whatsapp, email] }
+                content: { type: string, minLength: 1, maxLength: 20000, pattern: '\S' }
+                sellerName: { type: string, minLength: 1, maxLength: 200, pattern: '\S' }
+                leadId: { type: string, minLength: 1, maxLength: 200, pattern: '\S' }
+                dealId: { type: string, minLength: 1, maxLength: 200, pattern: '\S' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataEnvelope'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500':
+          description: Contexto de organização (tenant) não inicializado na requisição
+
   /agent/commercial-cell/ldr-intelligence/run:
     post:
       tags: [Agent]
