@@ -50,9 +50,12 @@ export async function runDeduplicationJob(): Promise<DeduplicationOrgResult[]> {
       // de indexar, então também passa a agrupar variações de maiúsculas/minúsculas do mesmo
       // e-mail como duplicata — refinamento correto para este fim (achar o MESMO e-mail
       // humano), não uma regressão.
+      // FIX-CODIGO-10-20261215: contato soft-deletado não é duplicata viva — sem
+      // deletedAt: null, par (vivo + deletado) e par de deletados inflavam a
+      // contagem semanal para sempre, mesmo após a limpeza.
       const duplicateEmails = await prisma.contact.groupBy({
         by: ['emailIndex'],
-        where: { organizationId },
+        where: { organizationId, deletedAt: null, emailIndex: { not: null } },
         having: {
           emailIndex: { _count: { gt: 1 } },
         },
@@ -62,7 +65,7 @@ export async function runDeduplicationJob(): Promise<DeduplicationOrgResult[]> {
 
       const duplicatePhones = await prisma.contact.groupBy({
         by: ['phoneIndex'],
-        where: { organizationId },
+        where: { organizationId, deletedAt: null, phoneIndex: { not: null } },
         having: {
           phoneIndex: { _count: { gt: 1 } },
         },

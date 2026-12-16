@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  detectDuplicateCrmContacts,
   detectScoredDuplicates,
   jaroWinklerSimilarity,
   normalizeDocument,
@@ -22,7 +23,7 @@ const contact = (over: Partial<ScoredCrmContact> & { id: string }): ScoredCrmCon
 describe('normalizeDocument', () => {
   it('extrai dígitos de CPF e CNPJ mascarados', () => {
     expect(normalizeDocument('123.456.789-09')).toBe('12345678909');
-    expect(normalizeDocument('12.345.678/0001-90')).toBe('12345678000190');
+    expect(normalizeDocument('11.222.333/0001-81')).toBe('11222333000181');
     expect(normalizeDocument('12345678909')).toBe('12345678909');
   });
 
@@ -71,8 +72,8 @@ describe('detectScoredDuplicates — chaves exatas', () => {
     const matches = detectScoredDuplicates([
       contact({ id: 'c1', phone: '(11) 98765-4321' }),
       contact({ id: 'c2', phone: '+55 11 98765-4321' }),
-      contact({ id: 'c3', name: 'Empresa A', document: '12.345.678/0001-90' }),
-      contact({ id: 'c4', name: 'Empresa B', document: '12345678000190' }),
+      contact({ id: 'c3', name: 'Empresa A', document: '11.222.333/0001-81' }),
+      contact({ id: 'c4', name: 'Empresa B', document: '11222333000181' }),
     ]);
     const phone = matches.find((m) => m.reasons.includes('PHONE_E164'));
     const doc = matches.find((m) => m.reasons.includes('DOCUMENT'));
@@ -207,5 +208,106 @@ describe('planContactMerge — fusão segura (dry-run)', () => {
     expect(() => planContactMerge(primary, { ...primary, fields: { ...primary.fields } })).toThrow(
       /itself/,
     );
+  });
+});
+
+describe('FIX-CODIGO-4-20261215 — documento válido, DDD 55, transitivo e guarda de homônimo', () => {
+  it('documento com dígito verificador inválido ou repetido não vira chave', () => {
+    expect(normalizeDocument('123.456.789-00')).toBeNull(); // CPF dígito errado
+    expect(normalizeDocument('111.111.111-11')).toBeNull(); // repetido
+    expect(normalizeDocument('12.345.678/0001-90')).toBeNull(); // CNPJ dígito errado
+    const matches = detectScoredDuplicates([
+      contact({ id: 'c1', name: 'Pessoa Um', document: '123.456.789-00' }),
+      contact({ id: 'c2', name: 'Pessoa Dois', document: '12345678900' }),
+    ]);
+    expect(matches.filter((m) => m.reasons.includes('DOCUMENT'))).toHaveLength(0);
+  });
+
+  it('telefone DDD 55 não recebe DDI duplicado e casa com o E.164', () => {
+    expect(normalizePhoneToE164('(55) 98765-4321')).toBe('+5555987654321');
+    expect(normalizePhoneToE164('55 98765-4321')).toBe('+5555987654321');
+    expect(normalizePhoneToE164('+55 55 98765-4321')).toBe('+5555987654321');
+    expect(normalizePhoneToE164('12345678901234')).toBeNull();
+    const matches = detectScoredDuplicates([
+      contact({ id: 'c1', name: 'Pessoa Um', phone: '(55) 98765-4321' }),
+      contact({ id: 'c2', name: 'Pessoa Dois', phone: '+55 55 98765-4321' }),
+    ]);
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toMatchObject({
+      primaryId: 'c1',
+      duplicateId: 'c2',
+      autoMergeEligible: true,
+    });
+  });
+
+  it('transitivo A-B-C: e-mail liga A-B, telefone liga B-C, grupo único com primário A', () => {
+    const matches = detectScoredDuplicates([
+      contact({ id: 'a', name: 'Alpha Um', email: 'a@x.com' }),
+      contact({ id: 'b', name: 'Beta Dois', email: 'a@x.com', phone: '(11) 90000-0002' }),
+      contact({ id: 'c', name: 'Gama Tres', phone: '+55 11 90000-0002' }),
+    ]);
+    expect(matches).toHaveLength(2);
+    expect(matches.map((m) => [m.primaryId, m.duplicateId])).toEqual([
+      ['a', 'b'],
+      ['a', 'c'],
+    ]);
+    expect(matches[1].reasons).toContain('PHONE_E164');
+  });
+
+  it('e-mail e telefone apontando para primários diferentes unem os dois grupos', () => {
+    const matches = detectScoredDuplicates([
+      contact({ id: 'a', name: 'Alpha Um', email: 'a@x.com' }),
+      contact({ id: 'd', name: 'Delta Quatro', phone: '(11) 90000-0004' }),
+      contact({ id: 'b', name: 'Beta Dois', email: 'a@x.com', phone: '+55 11 90000-0004' }),
+    ]);
+    // b liga a+d: d deixa de ser primário isolado e entra como duplicado de a.
+    expect(matches.map((m) => m.duplicateId).sort()).toEqual(['b', 'd']);
+    expect(matches.every((m) => m.primaryId === 'a')).toBe(true);
+  });
+
+  it('só nome (fonético/fuzzy) não é elegível a auto-merge — homônimo vai para revisão', () => {
+    const matches = detectScoredDuplicates([
+      contact({ id: 'c1', name: 'Jose Silva', email: 'jose1@x.com' }),
+      contact({ id: 'c2', name: 'Jose Silva', email: 'jose2@x.com' }),
+    ]);
+    expect(matches).toHaveLength(1);
+    expect(matches[0].autoMergeEligible).toBe(false);
+    expect(matches[0].reasons).not.toContain('EMAIL');
+  });
+
+  it('planContactMerge audita os valores descartados em conflito', () => {
+    const plan = planContactMerge(
+      { id: 's1', organizationId: 'org-1', fields: { email: 'ana@x.com' } },
+      { id: 'd1', organizationId: 'org-1', fields: { email: 'outra@x.com' } },
+    );
+    expect(plan.audit.discardedConflicts).toEqual([
+      { field: 'email', survivorValue: 'ana@x.com', duplicateValue: 'outra@x.com' },
+    ]);
+  });
+});
+
+describe('FIX-CODIGO-5-20261215 — detector legado escopado por tenant e transitivo', () => {
+  it('mesmo e-mail em organizações diferentes não casa quando organizationId vem', () => {
+    const matches = detectDuplicateCrmContacts([
+      { id: 'a', organizationId: 'org-1', name: 'Ana Um', email: 'a@x.com' },
+      { id: 'b', organizationId: 'org-2', name: 'Ana Dois', email: 'a@x.com' },
+      { id: 'c', organizationId: 'org-2', name: 'Ana Tres', email: 'a@x.com' },
+    ]);
+    expect(matches).toEqual([{ primaryId: 'b', duplicateId: 'c', reason: 'EMAIL' }]);
+  });
+
+  it('transitivo: quem casou também indexa suas chaves', () => {
+    const matches = detectDuplicateCrmContacts([
+      { id: 'a', organizationId: 'org-1', name: 'Alpha Um', email: 'a@x.com' },
+      {
+        id: 'b',
+        organizationId: 'org-1',
+        name: 'Beta Dois',
+        email: 'a@x.com',
+        phone: '(11) 90000-0002',
+      },
+      { id: 'c', organizationId: 'org-1', name: 'Gama Tres', phone: '+55 11 90000-0002' },
+    ]);
+    expect(matches.map((m) => m.duplicateId)).toEqual(['b', 'c']);
   });
 });
