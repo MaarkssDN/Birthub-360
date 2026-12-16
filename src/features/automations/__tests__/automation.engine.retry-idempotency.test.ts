@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   activityCreate: vi.fn(),
   notificationCreate: vi.fn(),
   historyRecord: vi.fn(),
+  deadLetterRecord: vi.fn(),
   sendEmail: vi.fn(),
   loggerInfo: vi.fn(),
   loggerWarn: vi.fn(),
@@ -27,7 +28,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    automation: { findMany: mocks.automationFindMany, update: mocks.automationUpdate },
+    automation: {
+      findMany: mocks.automationFindMany,
+      update: mocks.automationUpdate,
+      updateMany: mocks.automationUpdate,
+    },
     activity: { create: mocks.activityCreate },
   },
 }));
@@ -42,6 +47,10 @@ vi.mock('@/features/notifications/notification.service', () => ({
 
 vi.mock('@/features/automations/automation-history.service', () => ({
   automationHistoryService: { record: mocks.historyRecord },
+}));
+
+vi.mock('@/lib/queue/deadLetter', () => ({
+  recordDeadLetter: mocks.deadLetterRecord,
 }));
 
 vi.mock('@/lib/email/mailer', () => ({
@@ -61,6 +70,10 @@ vi.mock('@/lib/queue/redis', () => ({
       if (expiresAt !== undefined && expiresAt > now) return null;
       mocks.redisStore.set(key, now + ttlSeconds * 1000);
       return 'OK';
+    }),
+    del: vi.fn(async (key: string) => {
+      const existed = mocks.redisStore.delete(key);
+      return existed ? 1 : 0;
     }),
   },
 }));
@@ -98,6 +111,7 @@ describe('AutomationEngine — retry com backoff', () => {
     mocks.redisStore.clear();
     mocks.automationUpdate.mockResolvedValue({});
     mocks.historyRecord.mockResolvedValue(undefined);
+    mocks.deadLetterRecord.mockResolvedValue(undefined);
     mocks.notificationCreate.mockResolvedValue({ id: 'notif-1' });
   });
 
@@ -134,12 +148,27 @@ describe('AutomationEngine — retry com backoff', () => {
 
     expect(executed).toBe(0);
     expect(mocks.sendEmail).toHaveBeenCalledTimes(3);
-    expect(mocks.automationUpdate).not.toHaveBeenCalled();
+    // Verdade de estado: lastRunAt avança mesmo em falha (sem runCount de sucesso).
+    expect(mocks.automationUpdate).toHaveBeenCalledWith({
+      where: { id: 'auto-1', organizationId: 'org-1' },
+      data: { lastRunAt: expect.any(Date) },
+    });
     expect(mocks.historyRecord).toHaveBeenCalledTimes(1);
     const history = mocks.historyRecord.mock.calls[0][0];
     expect(history.status).toBe('failed');
     expect(history.retryCount).toBe(2);
     expect(history.error).toBeInstanceOf(Error);
+    // DLQ durável registrada e claim liberado: replay do mesmo evento reprocessa.
+    expect(mocks.deadLetterRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queue: 'automation-action',
+        organizationId: 'org-1',
+        attemptsMade: 3,
+      }),
+    );
+    mocks.sendEmail.mockReset().mockResolvedValue({ id: 'email-ok' });
+    const replay = await automationEngine.handle(baseEvent);
+    expect(replay).toBe(1);
   }, 10_000);
 
   it('erro de configuração da própria regra (destinatário de e-mail ausente) não entra em retry: falha uma única vez, sem tentar de novo', async () => {
@@ -163,6 +192,7 @@ describe('AutomationEngine — idempotência de disparo', () => {
     mocks.redisStore.clear();
     mocks.automationUpdate.mockResolvedValue({});
     mocks.historyRecord.mockResolvedValue(undefined);
+    mocks.deadLetterRecord.mockResolvedValue(undefined);
     mocks.notificationCreate.mockResolvedValue({ id: 'notif-1' });
     mocks.automationFindMany.mockResolvedValue([makeAutomation()]);
   });
@@ -174,10 +204,13 @@ describe('AutomationEngine — idempotência de disparo', () => {
     expect(firstRun).toBe(1);
     expect(secondRun).toBe(0);
     expect(mocks.notificationCreate).toHaveBeenCalledTimes(1);
-    // A segunda chamada nem chega a rodar a ação, então não deveria nem passar por
-    // `automation.update`/histórico de execução novamente.
+    // A segunda chamada não roda a ação nem telemetria de sucesso, mas deixa
+    // estado estruturado skipped_duplicate (não só log).
     expect(mocks.automationUpdate).toHaveBeenCalledTimes(1);
-    expect(mocks.historyRecord).toHaveBeenCalledTimes(1);
+    expect(mocks.historyRecord).toHaveBeenCalledTimes(2);
+    expect(mocks.historyRecord.mock.calls[1][0]).toEqual(
+      expect.objectContaining({ status: 'skipped_duplicate', reason: 'duplicate_trigger_claim' }),
+    );
   });
 
   it('dois eventos com conteúdo distinto (mesma automação/entidade) NÃO são deduplicados — cada um é um evento de negócio real', async () => {

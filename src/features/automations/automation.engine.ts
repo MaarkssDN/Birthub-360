@@ -4,6 +4,7 @@ import { requestContext } from '../../lib/async-context.js';
 import { fromPrismaAutomationAction, toPrismaAutomationTrigger } from '../../lib/enumMap.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
+import { recordDeadLetter } from '../../lib/queue/deadLetter.js';
 import {
   type NotificationKind,
   notificationService,
@@ -19,6 +20,7 @@ import { automationHistoryService } from './automation-history.service.js';
 import {
   buildTriggerIdempotencyKey,
   claimAutomationTrigger,
+  releaseAutomationTrigger,
 } from './automation-idempotency.service.js';
 import { cadenceIntegrationService } from './cadenceIntegration.service.js';
 
@@ -114,7 +116,10 @@ function isConditionOperator(value: unknown): value is ConditionOperator {
  */
 export function matchesConditions(conditions: unknown, data: Record<string, unknown>): boolean {
   if (conditions == null) return true;
-  if (typeof conditions !== 'object' || Array.isArray(conditions)) return true;
+  // Fail-closed: condição malformada (string/número/array gravados por importação ou
+  // edição manual) NÃO é "sem filtro" — disparar ação externa por config inválida é
+  // pior do que não disparar e deixar a regra visível para correção.
+  if (typeof conditions !== 'object' || Array.isArray(conditions)) return false;
 
   const entries = Object.entries(conditions as Record<string, unknown>);
   // Objeto vazio significa "sem filtro", não "nunca casa".
@@ -266,6 +271,23 @@ export class AutomationEngine {
             },
             'Ciclo de automação detectado (A→B→A): execução abortada na 2ª iteração.',
           );
+          await this.recordHistorySafely({
+            automationId: automation.id,
+            automationName: automation.name,
+            organizationId: event.organizationId,
+            correlationId,
+            trigger: event.trigger,
+            entity: event.entity,
+            entityId: event.entityId,
+            action,
+            actionConfig: automation.actionConfig,
+            eventData: event.data,
+            status: 'blocked_cycle',
+            reason: 'cycle_detected',
+            startedAt: new Date(),
+            finishedAt: new Date(),
+            retryCount: 0,
+          });
           continue;
         }
 
@@ -292,6 +314,23 @@ export class AutomationEngine {
             },
             'Disparo de automação ignorado: mesmo evento já processado dentro da janela de dedupe.',
           );
+          await this.recordHistorySafely({
+            automationId: automation.id,
+            automationName: automation.name,
+            organizationId: event.organizationId,
+            correlationId,
+            trigger: event.trigger,
+            entity: event.entity,
+            entityId: event.entityId,
+            action,
+            actionConfig: automation.actionConfig,
+            eventData: event.data,
+            status: 'skipped_duplicate',
+            reason: 'duplicate_trigger_claim',
+            startedAt: new Date(),
+            finishedAt: new Date(),
+            retryCount: 0,
+          });
           continue;
         }
 
@@ -301,11 +340,8 @@ export class AutomationEngine {
         );
 
         if (result.success) {
-          await prisma.automation.update({
-            where: { id: automation.id },
-            data: { lastRunAt: new Date(), runCount: { increment: 1 } },
-          });
           executed++;
+          await this.recordTelemetrySafely(automation.id, event.organizationId, true);
 
           await this.recordHistorySafely({
             automationId: automation.id,
@@ -341,6 +377,32 @@ export class AutomationEngine {
             error: result.error,
             retryCount: result.attempts - 1,
           });
+          // Verdade de estado + DLQ: falha final não some no log. O registro
+          // dead-letter (AuditLog QUEUE_DEAD_LETTER, sanitizado, com reprocessKey)
+          // é a trilha durável para reprocessamento manual governado; a fila de
+          // execução durável completa (outbox/BullMQ) segue como frente do dono
+          // de filas, sem fingir que este registro já reexecuta sozinho.
+          await recordDeadLetter({
+            queue: 'automation-action',
+            jobId: correlationId,
+            jobName: action,
+            organizationId: event.organizationId,
+            attemptsMade: result.attempts,
+            error: result.error,
+            correlationId,
+            data: {
+              automationId: automation.id,
+              automationName: automation.name,
+              trigger: event.trigger,
+              entity: event.entity,
+              entityId: event.entityId,
+              idempotencyKey,
+            },
+          });
+          // Claim feito antes de executar não pode bloquear o replay legítimo
+          // após falha final (perda silenciosa pelo TTL).
+          if (claim === 'claimed') await releaseAutomationTrigger(idempotencyKey);
+          await this.recordTelemetrySafely(automation.id, event.organizationId, false);
           logger.error(
             {
               err: result.error,
@@ -349,7 +411,7 @@ export class AutomationEngine {
               correlationId,
               attempts: result.attempts,
             },
-            'Automação falhou ao executar após esgotar as tentativas',
+            'Automação falhou ao executar após esgotar as tentativas; registrada em dead-letter e claim liberado para replay.',
           );
         }
       }
@@ -357,6 +419,31 @@ export class AutomationEngine {
       logger.error({ err, trigger: event.trigger }, 'Falha ao avaliar automações');
     }
     return executed;
+  }
+
+  /**
+   * Telemetria tenant-scoped e fail-safe: `lastRunAt` avança também em falha final
+   * (regra que só falha não pode parecer "nunca rodou"), `runCount` só em sucesso.
+   * Falha aqui não desfaz a ação nem impede o histórico das demais regras.
+   */
+  private async recordTelemetrySafely(
+    automationId: string,
+    organizationId: string,
+    success: boolean,
+  ): Promise<void> {
+    try {
+      await prisma.automation.updateMany({
+        where: { id: automationId, organizationId },
+        data: success
+          ? { lastRunAt: new Date(), runCount: { increment: 1 } }
+          : { lastRunAt: new Date() },
+      });
+    } catch (err: any) {
+      logger.error(
+        { err, automationId, organizationId },
+        'Falha ao atualizar telemetria da automação',
+      );
+    }
   }
 
   private async recordHistorySafely(

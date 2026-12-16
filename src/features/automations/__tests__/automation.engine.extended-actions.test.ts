@@ -16,6 +16,7 @@ vi.mock('../automation-idempotency.service.js', async (importOriginal) => {
   return {
     ...actual,
     claimAutomationTrigger: vi.fn().mockResolvedValue('claimed'),
+    releaseAutomationTrigger: vi.fn().mockResolvedValue(undefined),
   };
 });
 

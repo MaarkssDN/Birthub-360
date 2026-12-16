@@ -31,8 +31,11 @@ export class AutomationController {
 
   createAutomation = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { organizationId } = (req as AuthRequest).user;
-      const created = await this.automationUseCases.createAutomation(organizationId, req.body);
+      const { organizationId, id: userId, email } = (req as AuthRequest).user;
+      const created = await this.automationUseCases.createAutomation(organizationId, req.body, {
+        userId,
+        email,
+      });
       res.status(201).json({ success: true, data: created });
     } catch (error: any) {
       next(error);
