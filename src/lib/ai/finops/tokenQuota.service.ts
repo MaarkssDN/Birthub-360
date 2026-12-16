@@ -17,7 +17,7 @@ import { requestContext } from '../../async-context.js';
 import { getLangfuseClient } from '../../langfuse.js';
 import { logger } from '../../logger.js';
 import { prisma } from '../../prisma.js';
-import { cacheConnection } from '../../queue/redis.js';
+import { cacheConnection, redisConfigured } from '../../queue/redis.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import {
   recordTokenQuotaAlert,
@@ -181,10 +181,20 @@ export class TokenQuotaService {
    * Fail-open caso Postgres/Redis estejam indisponíveis (retorna 0 para não interromper chamadas críticas).
    */
   async getMonthlyTokenUsage(organizationId: string): Promise<number> {
+    // Tenant com ':' colidiria com o uso cacheado de outro tenant: não
+    // cacheia (recalcula escopado), nunca compartilha. Valor cacheado
+    // corrompido (NaN/negativo) é expulso — NaN desligaria a quota.
+    const cacheable = /^[A-Za-z0-9._-]+$/.test(organizationId);
     const cacheKey = `${CACHE_KEY_PREFIX}${organizationId}:${currentMonthKey()}`;
     try {
-      const cached = await cacheConnection.get(cacheKey);
-      if (cached !== null) return Number(cached);
+      if (cacheable && redisConfigured) {
+        const cached = await cacheConnection.get(cacheKey);
+        if (cached !== null) {
+          const parsed = Number(cached);
+          if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+          await cacheConnection.del(cacheKey).catch(() => undefined);
+        }
+      }
     } catch (err: unknown) {
       logger.warn(
         { err, organizationId },
@@ -193,7 +203,7 @@ export class TokenQuotaService {
     }
 
     const now = Date.now();
-    const local = localTokenUsageCache.get(cacheKey);
+    const local = cacheable ? localTokenUsageCache.get(cacheKey) : undefined;
     if (local && local.expiresAt > now) return local.value;
 
     let fresh: number;
@@ -218,9 +228,17 @@ export class TokenQuotaService {
       return 0;
     }
 
-    localTokenUsageCache.set(cacheKey, { value: fresh, expiresAt: now + CACHE_TTL_SECONDS * 1000 });
+    if (cacheable) {
+      if (localTokenUsageCache.size >= 500 && !localTokenUsageCache.has(cacheKey)) {
+        const oldestKey = localTokenUsageCache.keys().next().value;
+        if (oldestKey !== undefined) localTokenUsageCache.delete(oldestKey);
+      }
+      localTokenUsageCache.set(cacheKey, { value: fresh, expiresAt: now + CACHE_TTL_SECONDS * 1000 });
+    }
     try {
-      await cacheConnection.set(cacheKey, fresh.toString(), 'EX', CACHE_TTL_SECONDS);
+      if (cacheable && redisConfigured) {
+        await cacheConnection.set(cacheKey, fresh.toString(), 'EX', CACHE_TTL_SECONDS);
+      }
     } catch (err: unknown) {
       logger.warn(
         { err, organizationId },
@@ -488,7 +506,12 @@ export class TokenQuotaService {
     const { organizationId, model, tokens, tier = 'starter' } = params;
     recordTokenUsage(organizationId, tier, model, tokens);
 
-    if (!organizationId || !Number.isFinite(tokens) || tokens <= 0) {
+    if (
+      !organizationId ||
+      !/^[A-Za-z0-9._-]+$/.test(organizationId) ||
+      !Number.isFinite(tokens) ||
+      tokens <= 0
+    ) {
       return;
     }
 
@@ -501,9 +524,16 @@ export class TokenQuotaService {
     }
 
     try {
-      const exists = await cacheConnection.exists(cacheKey);
-      if (exists) {
-        await cacheConnection.incrby(cacheKey, delta);
+      if (redisConfigured) {
+        // Atômico: exists+incrby separados tinham corrida — a chave podia
+        // expirar entre os dois e o incrby a recriava SEM TTL, congelando
+        // um uso parcial como se fosse o total do mês.
+        await cacheConnection.eval(
+          "if redis.call('exists', KEYS[1]) == 1 then return redis.call('incrby', KEYS[1], ARGV[1]) end return 0",
+          1,
+          cacheKey,
+          String(delta),
+        );
       }
     } catch (err: unknown) {
       logger.warn(
