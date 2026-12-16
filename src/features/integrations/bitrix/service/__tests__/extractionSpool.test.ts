@@ -67,6 +67,35 @@ describe('extractionSpool — escrita incremental JSONL', () => {
     const partialPath = path.join(TMP_ROOT, ORG, RUN, 'spool', 'activity.jsonl');
     await expect(fs.stat(partialPath)).rejects.toThrow();
   });
+
+  it('retomada append preserva o segmento anterior e soma rowCount sem duplicar', async () => {
+    const { openEntitySpoolWriter, iterateSpoolRows } = await import('../extractionSpool.js');
+    const first = await openEntitySpoolWriter(ORG, RUN, 'company');
+    await first.append([{ ID: '1' }, { ID: '2' }]);
+    await first.close();
+
+    const resumed = await openEntitySpoolWriter(ORG, RUN, 'company', {
+      append: true,
+      initialRowCount: 2,
+    });
+    await resumed.append([{ ID: '3' }]);
+    const meta = await resumed.close();
+
+    expect(meta.rowCount).toBe(3);
+    const ids: string[] = [];
+    for await (const row of iterateSpoolRows(meta.spoolPath)) ids.push(String(row.ID));
+    expect(ids).toEqual(['1', '2', '3']);
+  });
+
+  it('inspectEntitySpool conta linhas válidas e reporta ausência sem lançar', async () => {
+    const { inspectEntitySpool } = await import('../extractionSpool.js');
+    const present = await inspectEntitySpool(ORG, RUN, 'company');
+    expect(present.exists).toBe(true);
+    expect(present.rowCount).toBe(3);
+    const absent = await inspectEntitySpool(ORG, RUN, 'entidade-inexistente');
+    expect(absent.exists).toBe(false);
+    expect(absent.rowCount).toBe(0);
+  });
 });
 
 describe('extractionSpool — geração de arquivos finais em streaming', () => {
