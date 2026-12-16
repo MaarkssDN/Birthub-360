@@ -146,7 +146,9 @@ describe('AnalyticsUseCases.dashboard — widgets antes hardcoded para vazio ago
   });
 
   it('callHeatmap agrupa os timestamps reais de ligação em (dia da semana, hora)', async () => {
-    const wednesday14h = new Date('2026-08-12T14:30:00');
+    // 17:30Z = 14:30 em America/Sao_Paulo (quarta) — heatmap é sempre
+    // no fuso comercial, nunca na hora local do servidor (UTC no CI).
+    const wednesday14h = new Date('2026-08-12T17:30:00Z');
     const repo = buildFakeRepository({
       findCallActivityTimestamps: vi.fn().mockResolvedValue([wednesday14h, wednesday14h]),
     });
@@ -154,9 +156,7 @@ describe('AnalyticsUseCases.dashboard — widgets antes hardcoded para vazio ago
 
     const dashboard = await useCases.dashboard(ORG);
 
-    expect(dashboard.callHeatmap).toEqual([
-      { dayOfWeek: wednesday14h.getDay(), hour: 14, count: 2 },
-    ]);
+    expect(dashboard.callHeatmap).toEqual([{ dayOfWeek: 3, hour: 14, count: 2 }]);
   });
 
   it('performanceReport calcula leadsQualified/conversionRate a partir de dois agrupamentos reais (atribuídos x qualificados)', async () => {
@@ -300,15 +300,43 @@ describe('AnalyticsUseCases.getMetrics — agregação defensiva', () => {
     expect(result).toEqual({ metrics: [], total: 0 });
   });
 
-  it('retorna { metrics: [], total: 0 } defensivamente quando o repositório lança erro', async () => {
+  it('propaga o erro do repositório — falha nunca vira sucesso zerado', async () => {
     const repo = buildFakeRepository({
-      countAllLeads: vi.fn().mockRejectedValue(new Error('Database empty or unavailable')),
+      countAllLeads: vi.fn().mockRejectedValue(new Error('Database unavailable')),
     });
     const useCases = new AnalyticsUseCases(repo);
 
-    const result = await useCases.getMetrics(ORG);
+    await expect(useCases.getMetrics(ORG)).rejects.toThrow('Database unavailable');
+  });
 
-    expect(result).toEqual({ metrics: [], total: 0 });
+  it('cohort: closedAt anterior a createdAt não conta como ganho em 30/60 dias', async () => {
+    const rows: CohortLeadRow[] = [
+      {
+        createdAt: new Date('2026-07-10T03:00:00Z'),
+        closedAt: new Date('2026-07-01T03:00:00Z'),
+        status: 'Negocios_Ganhos',
+      },
+    ];
+    const repo = buildFakeRepository({ findLeadsForCohort: vi.fn().mockResolvedValue(rows) });
+    const useCases = new AnalyticsUseCases(repo);
+
+    const cohorts = await useCases.cohortAnalysis(ORG, 3, new Date('2026-08-15T12:00:00Z'));
+
+    expect(cohorts).toEqual([{ month: '2026-07', total: 1, won30d: 0, won60d: 0 }]);
+  });
+
+  it('dashboard: tenant só com leads perdidos não é isEmpty', async () => {
+    const repo = buildFakeRepository({
+      groupLostLeadsByReason: vi
+        .fn()
+        .mockResolvedValue([{ value: 'Preço', count: 2 }] as GroupCount[]),
+    });
+    const useCases = new AnalyticsUseCases(repo);
+
+    const dashboard = await useCases.dashboard(ORG);
+
+    expect(dashboard.isEmpty).toBe(false);
+    expect(dashboard.lostReasons).toEqual([{ label: 'Preço', count: 2 }]);
   });
 
   it('retorna métricas agregadas e total quando existem leads', async () => {

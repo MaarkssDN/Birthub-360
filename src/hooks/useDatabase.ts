@@ -3,7 +3,7 @@
  * Provides loading state, error handling, refetch, and CRUD mutations for all modules.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   analyticsApi,
   type ProductivityHeatmapSlot,
@@ -30,17 +30,28 @@ function useFetch<T>(fetcher: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  // Guarda de sequência: só a chamada mais recente pode gravar estado —
+  // resposta antiga (race entre refetch/mudança de deps) nunca sobrescreve
+  // dado mais novo nem apaga um erro posterior.
+  const requestSeq = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++requestSeq.current;
     setLoading(true);
     setError(null);
     try {
       const result = await fetcher();
+      if (seq !== requestSeq.current) return;
       setData(result);
+      setLastUpdated(new Date());
     } catch (e: any) {
+      if (seq !== requestSeq.current) return;
+      // Erro em refetch mantém o dado anterior (stale) — quem renderiza
+      // decide entre tela de erro (sem dado) e banner de desatualizado.
       setError(e instanceof Error ? e.message : 'Erro ao carregar dados');
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
     // biome-ignore lint/correctness/useExhaustiveDependencies: `deps` é parâmetro genérico do hook (não um array literal) — cada chamador informa suas próprias dependências.
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
@@ -49,7 +60,7 @@ function useFetch<T>(fetcher: () => Promise<T>, deps: unknown[] = []) {
     load();
   }, [load]);
 
-  return { data, loading, error, refetch: load };
+  return { data, loading, error, lastUpdated, refetch: load };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

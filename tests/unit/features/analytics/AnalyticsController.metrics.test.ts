@@ -34,6 +34,24 @@ describe('AnalyticsController — tratamento defensivo em /api/analytics', () =>
     );
   });
 
+  it('retorna 401 (não 200 vazio) quando não há organização no contexto', async () => {
+    const mockUseCases = {
+      getMetrics: vi.fn(),
+    } as unknown as AnalyticsUseCases;
+    const controller = new AnalyticsController(mockUseCases);
+    const req = { user: {} } as unknown as Request;
+    const jsonMock = vi.fn();
+    const statusMock = vi.fn().mockReturnValue({ json: jsonMock });
+    const res = { status: statusMock, json: jsonMock } as unknown as Response;
+    const next = vi.fn();
+
+    await controller.getMetrics(req, res, next);
+
+    expect(statusMock).toHaveBeenCalledWith(401);
+    expect(mockUseCases.getMetrics).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+  });
+
   it('encaminha o erro para next() quando a agregação estoura exceção', async () => {
     const testError = new Error('Connection failed or table empty');
     const mockUseCases = {

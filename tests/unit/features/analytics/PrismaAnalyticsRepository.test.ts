@@ -121,7 +121,32 @@ describe('PrismaAnalyticsRepository.findCallActivityTimestamps', () => {
     const result = await repo.findCallActivityTimestamps(ORG);
 
     expect(activity.findMany.mock.calls[0][0].where.type).toBe('Ligacao');
+    // Janela de 180 dias — nunca all-time sem limite.
+    expect(activity.findMany.mock.calls[0][0].where.createdAt.gte).toBeInstanceOf(Date);
     expect(result).toHaveLength(1);
+  });
+});
+
+describe('PrismaAnalyticsRepository.calculateRealTmq', () => {
+  it('amostra recente (desc) e uma duração por lead (primeira qualificação)', async () => {
+    stageHistory.findMany.mockResolvedValue([
+      // Lead A: 3 etapas — só a primeira (dia 2) conta.
+      { leadId: 'a', enteredAt: new Date('2026-08-10T00:00:00Z') },
+      { leadId: 'a', enteredAt: new Date('2026-08-05T00:00:00Z') },
+      { leadId: 'a', enteredAt: new Date('2026-08-03T00:00:00Z') },
+      // Lead B: qualificado no dia 4.
+      { leadId: 'b', enteredAt: new Date('2026-08-05T00:00:00Z') },
+    ]);
+    lead.findMany.mockResolvedValue([
+      { id: 'a', createdAt: new Date('2026-08-01T00:00:00Z') },
+      { id: 'b', createdAt: new Date('2026-08-01T00:00:00Z') },
+    ]);
+
+    const tmq = await repo.calculateRealTmq(ORG);
+
+    // (2 + 4) / 2 = 3 — sem dedupe seria (9+4+2+4)/4 = 4.75.
+    expect(tmq).toBe(3);
+    expect(stageHistory.findMany.mock.calls[0][0].orderBy).toEqual({ enteredAt: 'desc' });
   });
 });
 
