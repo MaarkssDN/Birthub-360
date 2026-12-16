@@ -51,7 +51,7 @@ vi.mock('../google.service.js', async (importOriginal) => {
 import { googleRoutes } from '../google.routes.js';
 import { GoogleNotConfiguredError, GoogleNotConnectedError } from '../google.service.js';
 
-function buildApp(withUser = true) {
+function buildApp(withUser = true, role = 'ADMIN') {
   const app = express();
   app.use(express.json());
   if (withUser) {
@@ -59,7 +59,7 @@ function buildApp(withUser = true) {
       (req as unknown as { user: { id: string; organizationId: string; role: string } }).user = {
         id: 'test-user',
         organizationId: 'org-1',
-        role: 'ADMIN',
+        role,
       };
       next();
     });
@@ -85,7 +85,7 @@ describe('GET /api/google/auth-url', () => {
       success: true,
       data: { url: 'https://accounts.google.com/o/oauth2/v2/auth?mock=1' },
     });
-    expect(getGoogleAuthUrlMock).toHaveBeenCalledWith('org-1');
+    expect(getGoogleAuthUrlMock).toHaveBeenCalledWith('org-1', 'test-user');
   });
 
   it('devolve 409 (não 5xx) quando o serviço não está configurado (GOOGLE_CLIENT_ID/SECRET ausentes)', async () => {
@@ -126,7 +126,7 @@ describe('GET /api/google/callback', () => {
     expect(res.status).toBe(302);
     const location = new URL(res.headers.location, 'https://app.example');
     expect(location.searchParams.get('google')).toBe('connected');
-    expect(completeGoogleCallbackMock).toHaveBeenCalledWith('org-1', 'c1', 's1');
+    expect(completeGoogleCallbackMock).toHaveBeenCalledWith('org-1', 'test-user', 'c1', 's1');
   });
 
   it('sem code/state a rota repassa undefined ao serviço, que rejeita → redirect de erro', async () => {
@@ -138,7 +138,7 @@ describe('GET /api/google/callback', () => {
     const res = await request(app).get('/api/google/callback');
 
     expect(res.status).toBe(302);
-    expect(completeGoogleCallbackMock).toHaveBeenCalledWith('org-1', undefined, undefined);
+    expect(completeGoogleCallbackMock).toHaveBeenCalledWith('org-1', 'test-user', undefined, undefined);
     const location = new URL(res.headers.location, 'https://app.example');
     expect(location.searchParams.get('google')).toBe('error');
     expect(location.searchParams.get('message')).toBe('Parâmetros ausentes no retorno do Google.');
@@ -218,6 +218,18 @@ describe('GET /api/google/calendar/upcoming', () => {
       success: false,
       error: 'Esta organização ainda não conectou uma conta Google.',
     });
+  });
+});
+
+describe('autorização de gestão (AUDIT-CALENDARIO-20261215)', () => {
+  it('papel sem gestão não obtém auth-url nem conclui callback (credencial do tenant)', async () => {
+    const app = buildApp(true, 'VISUALIZADOR');
+    const authRes = await request(app).get('/api/google/auth-url');
+    expect(authRes.status).toBe(403);
+    expect(getGoogleAuthUrlMock).not.toHaveBeenCalled();
+    const cbRes = await request(app).get('/api/google/callback').query({ code: 'c1', state: 's1' });
+    expect(cbRes.status).toBe(403);
+    expect(completeGoogleCallbackMock).not.toHaveBeenCalled();
   });
 });
 
