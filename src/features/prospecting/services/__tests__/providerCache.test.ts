@@ -18,6 +18,8 @@ vi.mock('@/lib/queue/redis.js', () => ({
   cacheConnection: {
     get: (...args: unknown[]) => cacheGet(...args),
     set: (...args: unknown[]) => cacheSet(...args),
+    scan: vi.fn(async () => ['0', []]),
+    del: vi.fn(async () => 0),
   },
 }));
 
@@ -27,6 +29,7 @@ vi.mock('@/lib/logger.js', () => ({
 
 import {
   buildProviderCacheKey,
+  setCachedProviderResult,
   DEFAULT_PROVIDER_CACHE_TTL_SECONDS,
   resetProviderCacheForTests,
   withProviderCache,
@@ -50,6 +53,29 @@ describe('buildProviderCacheKey', () => {
       fullName: 'joão silva',
     });
     expect(a).toBe(b);
+  });
+
+  it('parâmetros com separador embutido não colidem com outro conjunto de parâmetros', () => {
+    const a = buildProviderCacheKey('apollo', 'people-match', { a: 'x"&b="y' });
+    const b = buildProviderCacheKey('apollo', 'people-match', { a: 'x', b: 'y' });
+    expect(a).not.toBe(b);
+  });
+
+  it('tenant com separador cai no bucket anônimo, nunca no de outro tenant', () => {
+    const key = requestContext.run({ tenantId: 'org-a:apollo' }, () =>
+      buildProviderCacheKey('apollo', 'people-match', { domain: 'empresa.com' }),
+    );
+    expect(key).toContain(':no-tenant:');
+    expect(() => buildProviderCacheKey('apollo:x', 'people-match', {})).toThrow(/provider/);
+  });
+
+  it('ttlSeconds inválido é rejeitado (sem entrada eterna no fallback)', async () => {
+    await expect(setCachedProviderResult('k', { v: 1 }, { ttlSeconds: Number.NaN })).rejects.toThrow(
+      /ttlSeconds/,
+    );
+    await expect(setCachedProviderResult('k', { v: 1 }, { ttlSeconds: 0 })).rejects.toThrow(
+      /ttlSeconds/,
+    );
   });
 
   it('produz chaves diferentes para parâmetros diferentes', () => {
