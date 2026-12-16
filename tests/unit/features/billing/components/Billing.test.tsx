@@ -114,4 +114,32 @@ describe('Billing', () => {
     expect(screen.queryByText(/5\.000\.000/)).not.toBeInTheDocument();
     expect(screen.queryByText(/utilizado/i)).not.toBeInTheDocument();
   });
+
+  it('erro sem dados usa role=alert canônico e loading anuncia role=status', async () => {
+    getMock.mockReturnValue(new Promise(() => {}));
+    const { unmount } = render(<Billing />);
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+    unmount();
+
+    getMock.mockRejectedValue(new Error('Falha ao carregar consumo'));
+    render(<Billing />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Não foi possível carregar o consumo');
+  });
+
+  it('falha no refetch mantém dados anteriores com indicador stale', async () => {
+    const user = userEvent.setup();
+    render(<Billing />);
+    expect(await screen.findByText('US$ 12.35')).toBeInTheDocument();
+
+    getMock.mockRejectedValue(new Error('Timeout na atualização'));
+    await user.click(screen.getByRole('button', { name: 'Recarregar' }));
+
+    const stale = await screen.findByTestId('feedback-stale-indicator');
+    expect(stale.getAttribute('role')).toBe('status');
+    expect(stale.textContent).toContain('exibindo os dados anteriores');
+    expect(stale.textContent).toContain('Última sincronização:');
+    expect(screen.getByText('US$ 12.35')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });
