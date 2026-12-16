@@ -76,3 +76,18 @@ describe('filterNewContacts', () => {
     expect(filterNewContacts([], [{ email: 'a@b.com', phone: null }])).toEqual([]);
   });
 });
+
+describe('filterNewContacts — dedupe dentro do lote (58 ELISA, 5ª frente)', () => {
+  it('mesmo decisor repetido na resposta do provider entra uma vez só', () => {
+    const result = filterNewContacts(
+      [
+        { email: 'joao@empresa.com.br', phone: null },
+        { email: 'JOAO@empresa.com.br', phone: '11999998888' },
+        { email: null, phone: '(11) 99999-8888' },
+        { email: 'maria@empresa.com.br', phone: null },
+      ],
+      [],
+    );
+    expect(result).toHaveLength(2);
+  });
+});
