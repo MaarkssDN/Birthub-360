@@ -57,6 +57,7 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
         id: lead.id,
         title: lead.title,
         amount: lead.amount ?? 0,
+        currency: lead.currency ?? 'BRL',
         owner: lead.owner,
         source: lead.source,
         channel: lead.channel,

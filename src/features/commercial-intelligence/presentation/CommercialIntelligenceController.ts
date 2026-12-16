@@ -448,16 +448,22 @@ export class CommercialIntelligenceController {
       const { organizationId, id: userId } = (req as AuthRequest).user;
       const period = parseMonth(req.body?.period);
       const amount = Number(req.body?.amount);
-      if (!Number.isFinite(amount) || amount < 0) {
+      if (!Number.isFinite(amount) || amount <= 0) {
         res
           .status(400)
-          .json({ success: false, error: 'amount precisa ser um número maior ou igual a zero' });
+          .json({ success: false, error: 'amount precisa ser um número maior que zero' });
         return;
       }
       const currency =
         typeof req.body?.currency === 'string' && req.body.currency.trim()
-          ? req.body.currency.toUpperCase()
+          ? req.body.currency.trim().toUpperCase()
           : 'BRL';
+      if (!/^[A-Z]{3}$/.test(currency)) {
+        res
+          .status(400)
+          .json({ success: false, error: 'currency precisa ser um código ISO 4217 de 3 letras' });
+        return;
+      }
       const data = await this.useCases.setGoal(organizationId, period, amount, userId, currency);
       res.json({ success: true, data });
     } catch (error: any) {
