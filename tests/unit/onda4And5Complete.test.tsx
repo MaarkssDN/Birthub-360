@@ -307,6 +307,7 @@ describe('[Onda 4 & Onda 5] Validação integral dos 36 itens (P2 e P3)', () => 
         { localId: 'm2', externalGoogleEventId: 'g-active', status: 'SCHEDULED' },
       ],
       remoteEvents: [{ id: 'g-active', status: 'confirmed' }],
+      completeSnapshot: true,
     });
     expect(calSync.cancelledLocalIds).toEqual(['m1']);
     expect(calSync.activeLocalIds).toEqual(['m2']);

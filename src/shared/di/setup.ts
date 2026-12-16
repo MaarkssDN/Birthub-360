@@ -79,6 +79,7 @@ import { bitrixEventMeshBridge } from '../../features/integrations/bitrix/servic
 // e resolvido via `container.resolve<GoogleCalendarServiceContract>('GoogleCalendarService')` com
 // o tipo estrutural local já usado por `agent.routes.ts`.
 import {
+  checkCalendarFreeBusy,
   createCalendarEvent,
   getUpcomingCalendarEvents,
 } from '../../features/integrations/google/google.service.js';
@@ -236,7 +237,11 @@ export function setupDI() {
       new AccountIntelligenceService(db, orgId),
   });
   container.register('SignatureRequestRepositoryPort', prismaSignatureRequestRepository);
-  container.register('GoogleCalendarService', { createCalendarEvent, getUpcomingCalendarEvents });
+  container.register('GoogleCalendarService', {
+    createCalendarEvent,
+    getUpcomingCalendarEvents,
+    checkCalendarFreeBusy,
+  });
   container.register('WhatsAppSenderPort', { sendWhatsAppMessage });
   container.register('VoiceCallPort', { callLead });
   // Agent Runtime Genérico (PROMPT 4) — executores reais por trás de `toolExecutors.ts`
