@@ -275,6 +275,38 @@ export interface ConversationFilter {
   contactId?: string;
 }
 
+export type ContextualAssistantSurface =
+  | 'crm'
+  | 'prospeccao'
+  | 'gestao'
+  | 'pipeline'
+  | 'agenda'
+  | 'metricas';
+export type ContextualAssistantEntityType = 'lead' | 'company' | 'contact' | 'deal';
+
+export interface ContextualAssistantInput {
+  message: string;
+  history?: { role: 'user' | 'assistant'; content: string }[];
+  context?: {
+    surface: ContextualAssistantSurface;
+    entityType?: ContextualAssistantEntityType;
+    entityId?: string;
+  };
+}
+
+export interface ContextualAssistantResultDTO {
+  answer: string;
+  model: string;
+  usage: { totalTokens: number; promptTokens: number; completionTokens: number };
+  context: NonNullable<ContextualAssistantInput['context']>;
+  autonomy: {
+    reads: 'automatic';
+    drafts: 'draft_only';
+    externalWrites: 'human_approval_required';
+    blocked: readonly ['financial', 'delete', 'permission'];
+  };
+}
+
 export interface UpsertBitrixFieldMappingInput {
   entityType: CopilotoCrmEntityType;
   semanticField: string;
@@ -290,6 +322,8 @@ function qs(params: Record<string, string | undefined>): string {
 }
 
 export const copilotoIaApi = {
+  askContextualAssistant: (input: ContextualAssistantInput) =>
+    api.post<ContextualAssistantResultDTO>(`${BASE}/contextual-assistant`, input),
   listConversations: (filter: ConversationFilter = {}) =>
     api.get<CopilotoConversationDTO[]>(
       `${BASE}/conversations${qs(filter as Record<string, string | undefined>)}`,
