@@ -22,8 +22,19 @@ import { AppError } from '../../../shared/middlewares/errorHandler.js';
 interface GoogleCalendarServiceContract {
   createCalendarEvent(
     organizationId: string,
-    input: { summary: string; start: Date; end: Date; attendees?: string[] },
+    input: {
+      summary: string;
+      start: Date;
+      end: Date;
+      attendees?: string[];
+      timeZone?: string;
+      idempotencyKey?: string;
+    },
   ): Promise<{ googleEventId: string; meetUrl: string | null; iCalUID: string | null }>;
+  checkCalendarFreeBusy?(
+    organizationId: string,
+    input: { start: Date; end: Date; timeZone?: string },
+  ): Promise<{ busy: { start: string; end: string }[]; hasConflict: boolean }>;
 }
 
 const DEFAULT_BOOKING_TIMEZONE = 'America/Sao_Paulo';
@@ -355,6 +366,37 @@ publicBookingRouter.post(
             );
           }
 
+          // FIX-CALENDARIO-REUNIOES-7: conflito também contra a agenda real do Google
+          // (freebusy) — reunião criada direto no Google não aparecia no Activity local.
+          // Fail-open com log: Google não conectado/indisponível não bloqueia o booking.
+          try {
+            const googleCalendar =
+              container.resolve<GoogleCalendarServiceContract>('GoogleCalendarService');
+            if (googleCalendar.checkCalendarFreeBusy) {
+              const start = new Date(`${body.date}T${body.time}:00`);
+              const { hasConflict } = await googleCalendar.checkCalendarFreeBusy(
+                link.organizationId,
+                {
+                  start,
+                  end: new Date(start.getTime() + link.durationMin * 60_000),
+                  timeZone: DEFAULT_BOOKING_TIMEZONE,
+                },
+              );
+              if (hasConflict) {
+                throw new AppError(
+                  'Este horário está ocupado na agenda do anfitrião. Escolha outro horário.',
+                  409,
+                );
+              }
+            }
+          } catch (err) {
+            if (err instanceof AppError && err.statusCode === 409) throw err;
+            logger.warn(
+              { err, organizationId: link.organizationId },
+              'Freebusy do Google indisponível no booking público; seguindo só com conflito local.',
+            );
+          }
+
           // 1. Cria ou encontra a Empresa. `Contact.companyId` é obrigatório e é FK real para
           // `Company` (@relation, onDelete: Cascade) — CORRIGIDO (Onda 2, Agente 04): quando o
           // formulário público não pedia nome de empresa (`body.company` opcional), o código
@@ -477,6 +519,8 @@ publicBookingRouter.post(
           attendees: [body.email, hostUser.email].filter(
             (e): e is string => !!e && e.trim() !== '',
           ),
+          timeZone: DEFAULT_BOOKING_TIMEZONE,
+          idempotencyKey: `booking:${activity.id}`,
         });
         meetUrl = event.meetUrl;
         googleEventId = event.googleEventId;
