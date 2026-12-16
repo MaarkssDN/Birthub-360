@@ -30,7 +30,11 @@ export const Fab = React.forwardRef<HTMLButtonElement, FabProps>(
         )}
         {...props}
       >
-        {icon && <span className="text-xl">{icon}</span>}
+        {icon && (
+          <span className="text-xl" aria-hidden="true">
+            {icon}
+          </span>
+        )}
         {label && <span className="text-sm font-extrabold tracking-wide">{label}</span>}
         {children}
       </button>
