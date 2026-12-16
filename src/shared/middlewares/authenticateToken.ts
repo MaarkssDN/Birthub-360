@@ -3,6 +3,12 @@ import type { NextFunction, Request, Response } from 'express';
 import { isAuthorizedLoginEmail } from '../../config/access-policy.js';
 import { requestContext } from '../../lib/async-context.js';
 import { UNVERIFIED_ROLE } from '../../lib/auth/authorization.js';
+import {
+  isAllowedWhilePasswordChangeRequired,
+  isPasswordChangeRequired,
+  PASSWORD_CHANGE_REQUIRED_CODE,
+  PASSWORD_CHANGE_REQUIRED_MESSAGE,
+} from '../../lib/auth/must-change-password.js';
 import { auth } from '../../lib/auth.js';
 import { logger } from '../../lib/logger.js';
 import type { getTenantPrisma } from '../../lib/tenant-prisma.js';
@@ -46,6 +52,7 @@ export const authenticateToken = async (
       role: string;
       organizationId: string;
       lockedUntil?: string | Date | null;
+      mustChangePassword?: unknown;
     };
 
     if (user.lockedUntil) {
@@ -56,6 +63,20 @@ export const authenticateToken = async (
           .json({ success: false, error: 'Conta temporariamente bloqueada por segurança.' });
         return;
       }
+    }
+
+    // DEM-20261211-005: senha temporária/padrão não opera a API — só troca de senha, sign-out e
+    // get-session ficam liberados (ver must-change-password.ts).
+    if (
+      isPasswordChangeRequired(user.mustChangePassword) &&
+      !isAllowedWhilePasswordChangeRequired(req.originalUrl)
+    ) {
+      res.status(403).json({
+        success: false,
+        code: PASSWORD_CHANGE_REQUIRED_CODE,
+        error: PASSWORD_CHANGE_REQUIRED_MESSAGE,
+      });
+      return;
     }
 
     if (!isAuthorizedLoginEmail(user.email)) {
