@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { env } from '../../../config/env.js';
 import { fetchWithTimeout, withTimeout } from '../../../lib/http.js';
@@ -50,30 +50,47 @@ function createOAuthClient(): OAuth2Client {
  * Assina um `state` sem estado (sem precisar de Redis/sessão): o próprio valor carrega o
  * organizationId e uma prova HMAC de que veio de nós, não de um callback forjado por outra
  * origem. `authenticateToken` já exige sessão válida no callback — isto é defesa adicional.
+ *
+ * FIX-AUTH-2-20261215 (Nera 96, resíduo da AUDIT-AUTH-20261215): o nonce era
+ * `Date.now().toString(36)` (previsível) e o state nunca expirava — um state vazado era
+ * reutilizável para sempre. Agora: nonce aleatório de 16 bytes + instante de emissão
+ * assinado, com TTL de 10 minutos na verificação (tolerância de 60s para relógio adiantado).
+ * States no formato antigo (sem emissão) são rejeitados — o fluxo em andamento só precisa
+ * reiniciar a conexão.
  */
+export const GOOGLE_OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+const STATE_CLOCK_SKEW_MS = 60 * 1000;
+
 function signState(organizationId: string): string {
   if (!env.BETTER_AUTH_SECRET) {
     throw new GoogleNotConfiguredError(
       'BETTER_AUTH_SECRET ausente — necessário para assinar o state do OAuth.',
     );
   }
-  const nonce = Date.now().toString(36);
-  const payload = `${organizationId}.${nonce}`;
+  const nonce = randomBytes(16).toString('base64url');
+  const payload = `${organizationId}.${nonce}.${Date.now()}`;
   const signature = createHmac('sha256', env.BETTER_AUTH_SECRET).update(payload).digest('hex');
   return Buffer.from(`${payload}.${signature}`, 'utf8').toString('base64url');
 }
 
-/** Verifica o `state` devolvido pelo Google e devolve o organizationId nele, ou null se inválido. */
+/** Verifica o `state` devolvido pelo Google: HMAC, organização e janela de validade. */
 export function verifyState(state: string, expectedOrganizationId: string): boolean {
   if (!env.BETTER_AUTH_SECRET) return false;
   try {
     const decoded = Buffer.from(state, 'base64url').toString('utf8');
-    const [organizationId, nonce, signature] = decoded.split('.');
-    if (!organizationId || !nonce || !signature) return false;
+    const parts = decoded.split('.');
+    if (parts.length !== 4) return false;
+    const [organizationId, nonce, issuedAtRaw, signature] = parts;
+    if (!organizationId || !nonce || !issuedAtRaw || !signature) return false;
     if (organizationId !== expectedOrganizationId) return false;
 
+    const issuedAt = Number(issuedAtRaw);
+    if (!Number.isFinite(issuedAt)) return false;
+    const ageMs = Date.now() - issuedAt;
+    if (ageMs > GOOGLE_OAUTH_STATE_TTL_MS || ageMs < -STATE_CLOCK_SKEW_MS) return false;
+
     const expected = createHmac('sha256', env.BETTER_AUTH_SECRET)
-      .update(`${organizationId}.${nonce}`)
+      .update(`${organizationId}.${nonce}.${issuedAtRaw}`)
       .digest('hex');
     const receivedBuf = Buffer.from(signature, 'utf8');
     const expectedBuf = Buffer.from(expected, 'utf8');

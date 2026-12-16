@@ -46,14 +46,9 @@ export function ChangePasswordGate() {
       return;
     }
 
-    const clearResult = await authClient.updateUser({ mustChangePassword: false });
-    if (clearResult?.error) {
-      setError(
-        'Senha trocada, mas não consegui liberar o acesso automaticamente. Recarregue a página.',
-      );
-      setIsSubmitting(false);
-      return;
-    }
+    // FIX-AUTH-2-20261215 (Nera 96): mustChangePassword é limpa NO SERVIDOR após a troca
+    // (hook /change-password em src/lib/auth.ts; campo input:false). O cliente não limpa
+    // mais a flag — era exatamente o bypass que permitia pular a troca.
 
     // Best-effort: e-mail de boas-vindas nunca deve atrasar ou bloquear a entrada no app —
     // se falhar (SMTP fora do ar, etc.), o usuário já trocou a senha e precisa continuar.
