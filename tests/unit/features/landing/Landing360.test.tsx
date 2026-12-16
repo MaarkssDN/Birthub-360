@@ -474,7 +474,7 @@ describe('Landing360', () => {
     // Endpoint público real: POST /api/public/demo-leads (Agente 01).
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(new Response('{}', { status: 202 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 202, headers: { 'Content-Type': 'application/json' } }));
 
     const nomeInput = container.querySelector('#lead-nome') as HTMLInputElement;
     const emailInput = container.querySelector('#lead-email') as HTMLInputElement;
@@ -589,7 +589,7 @@ describe('Landing360', () => {
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(new Response('{}', { status: 202 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 202, headers: { 'Content-Type': 'application/json' } }));
 
     const nomeInput = container.querySelector('#lead-nome') as HTMLInputElement;
     const emailInput = container.querySelector('#lead-email') as HTMLInputElement;
@@ -665,6 +665,29 @@ describe('Landing360', () => {
     expect(body.consentTextVersion).toBe('landing-demo-v1');
     expect(body.purpose).toBe('agendamento_demonstracao');
 
+    fetchSpy.mockRestore();
+  });
+
+  it('não trata 2xx com corpo ambíguo como solicitação recebida', async () => {
+    const { container } = renderWithProviders('/', 'intro');
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('{}', { status: 202 }));
+    fireEvent.change(container.querySelector('#lead-nome') as HTMLInputElement, {
+      target: { value: 'Resposta Ambigua' },
+    });
+    fireEvent.change(container.querySelector('#lead-email') as HTMLInputElement, {
+      target: { value: 'ambigua@empresa.com.br' },
+    });
+    fireEvent.click(container.querySelector('input[type="checkbox"]') as HTMLInputElement);
+    const submitBtn = screen.getByRole('button', {
+      name: /SOLICITAR DEMONSTRAÇÃO GRATUITA/i,
+    });
+    fireEvent.submit(submitBtn.closest('form') as HTMLFormElement);
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Não foi possível enviar/i);
+    });
+    expect(screen.queryByText(/Solicitação Recebida!/i)).not.toBeInTheDocument();
     fetchSpy.mockRestore();
   });
 
