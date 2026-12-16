@@ -86,7 +86,7 @@ router.post(
       }
       const sid = sessionId || `swarm-mission-${Date.now()}`;
       // Gate de concorrência/idempotência: mesmo sessionId nunca executa 2x na org.
-      const slot = await acquireMissionSlot(organizationId, sid);
+      const slot = await acquireMissionSlot(organizationId, `${userId}:${sid}`);
       if (slot === 'duplicate') {
         res.status(409).json({
           success: false,
@@ -115,7 +115,7 @@ router.post(
         // Retorna a última mensagem ou todo o contexto no formato esperado pelo api.ts (data envelope)
         res.json({ success: true, data: { messages: result.map((m) => m.content) } });
       } finally {
-        releaseMissionSlot(organizationId, sid);
+        releaseMissionSlot(organizationId, `${userId}:${sid}`);
       }
     } catch (err: any) {
       next(err);
@@ -146,7 +146,7 @@ router.post(
 
       // Gate de concorrência/idempotência com feedback SSE real:
       // 'queued' informa a posição na fila; 'duplicate'/'timeout' encerram com erro.
-      const slot = await acquireMissionSlot(organizationId, sid, (position) => {
+      const slot = await acquireMissionSlot(organizationId, `${userId}:${sid}`, (position) => {
         res.write(
           `event: queued\ndata: ${JSON.stringify({ type: 'queued', sessionId: sid, position })}\n\n`,
         );
@@ -207,7 +207,7 @@ router.post(
         });
         throw streamErr;
       } finally {
-        releaseMissionSlot(organizationId, sid);
+        releaseMissionSlot(organizationId, `${userId}:${sid}`);
         if (!res.writableEnded) res.end();
       }
     } catch (err: any) {
