@@ -7,6 +7,8 @@ export interface ResolvedFeatureFlag {
   isOverridden: boolean;
   /** Id do ADMIN que fez a última alteração do override — só presente quando `isOverridden`. */
   updatedByUserId?: string | null;
+  /** Nome do ADMIN que alterou — a UI exibe o nome, nunca o id (RES-004). */
+  updatedByName?: string | null;
   /** Quando o override foi alterado pela última vez — string ISO (serializada via JSON). */
   updatedAt?: string | null;
 }

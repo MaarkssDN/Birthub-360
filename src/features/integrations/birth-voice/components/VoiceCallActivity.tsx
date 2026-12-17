@@ -152,7 +152,7 @@ export function VoiceCallActivity() {
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-ink">
-                    {call.leadTitle || `Lead ${call.leadId}`}
+                    {call.leadTitle || 'Lead vinculado'}
                   </p>
                   {call.summary && <p className="truncate text-xs text-ink-2">{call.summary}</p>}
                 </div>

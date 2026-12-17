@@ -362,7 +362,7 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
                                 <span className="font-bold text-xs text-ink truncate">
-                                  {l.title || l.companyTitle || `Lead #${l.id}`}
+                                  {l.title || l.companyTitle || 'Lead sem título'}
                                 </span>
                                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface border border-line text-ink-2 font-medium">
                                   {l.statusLabel || l.statusId}
@@ -421,7 +421,7 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
                                 <span className="font-bold text-xs text-ink truncate">
-                                  {d.title || `Negócio #${d.id}`}
+                                  {d.title || 'Negócio sem título'}
                                 </span>
                                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface border border-line text-ink-2 font-medium">
                                   {d.stageLabel || d.stageId}
