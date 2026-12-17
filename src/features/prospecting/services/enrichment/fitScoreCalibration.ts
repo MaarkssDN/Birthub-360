@@ -123,7 +123,27 @@ function qualityForTier(sampleSize: number, distinctMonths: number): FitScoreCal
 export function calibrateFitScoreFromClosedLeads(
   samples: ClosedLeadFitOutcome[],
 ): FitScoreCalibrationResult {
-  const ordered = [...samples].sort((a, b) => a.closedAt.getTime() - b.closedAt.getTime());
+  // Amostra inválida não entra na calibração (score fora de 0-100/NaN, data inválida, won não
+  // booleano) e lead duplicado conta uma vez — senão a taxa observada é falso sucesso amostral.
+  const valid = samples.filter(
+    (sample) =>
+      sample.leadId?.trim() &&
+      Number.isFinite(sample.score) &&
+      sample.score >= 0 &&
+      sample.score <= 100 &&
+      typeof sample.won === 'boolean' &&
+      sample.closedAt instanceof Date &&
+      !Number.isNaN(sample.closedAt.getTime()),
+  );
+  const orderedAll = [...valid].sort(
+    (a, b) => a.closedAt.getTime() - b.closedAt.getTime() || a.leadId.localeCompare(b.leadId),
+  );
+  const seenLeadIds = new Set<string>();
+  const ordered = orderedAll.filter((sample) => {
+    if (seenLeadIds.has(sample.leadId)) return false;
+    seenLeadIds.add(sample.leadId);
+    return true;
+  });
 
   const byTier = new Map<FitScoreTier, ClosedLeadFitOutcome[]>(
     TIER_ORDER.map((tier) => [tier, []]),
@@ -188,11 +208,14 @@ export function calibrateFitScoreFromClosedLeads(
 export async function fetchClosedLeadFitOutcomes(
   organizationId: string,
 ): Promise<ClosedLeadFitOutcome[]> {
-  if (!organizationId) return [];
+  if (!organizationId?.trim()) return [];
+  const tenantId = organizationId.trim();
 
   const leads = await prisma.lead.findMany({
     where: {
-      organizationId,
+      organizationId: tenantId,
+      // Company de outro tenant não pode contaminar a calibração via FK não composta.
+      company: { organizationId: tenantId },
       deletedAt: null,
       companyId: { not: null },
       closedAt: { not: null },

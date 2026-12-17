@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { discoverCriteriaSchema } from '../../schemas/discoverCriteria.schema.js';
+import { ExclusionSet } from '../../utils/exclusionSet.js';
+import type { ProspectCandidate } from '../prospectTypes.js';
 import {
   annotateTurboCandidate,
+  compareTurboCandidates,
   getTurboFilterWarnings,
   hasUnavailableDiscoveryFilter,
   matchesTurboLocalFilters,
 } from '../turboQuality.js';
-import type { ProspectCandidate } from '../prospectTypes.js';
-import { discoverCriteriaSchema } from '../../schemas/discoverCriteria.schema.js';
-import { ExclusionSet } from '../../utils/exclusionSet.js';
+
 const candidate = (): ProspectCandidate => ({
   tradeName: 'Empresa Teste',
   legalNameGuess: null,
@@ -140,5 +142,51 @@ describe('Turbo: critérios verificáveis', () => {
     c.cnpjGuess = '00.000.000/0001-91';
     annotateTurboCandidate(c);
     expect(c.metrics?.identificationConfidence).toBe(0);
+  });
+
+  it('pesos inválidos e critério duplicado não inflam nem quebram o score', () => {
+    const evaluation = {
+      criterion: 'segment',
+      label: 'Segmento',
+      type: 'SOFT_FILTER' as const,
+      expected: 'Tech',
+      observed: 'Tech',
+      status: 'matched' as const,
+      source: 'apollo',
+      reason: 'Confirmado',
+    };
+    const c = candidate();
+    c.requirementEvaluations = [evaluation, { ...evaluation }];
+    annotateTurboCandidate(c, { segment: Number.NaN });
+    expect(c.fitScoreEstimate).toBe(0);
+    annotateTurboCandidate(c, { segment: -10 });
+    expect(c.fitScoreEstimate).toBe(0);
+    annotateTurboCandidate(c, { segment: 10 });
+    expect(c.fitScoreEstimate).toBe(100);
+    expect(c.metrics?.factors).toHaveLength(1);
+  });
+
+  it('palavra vazia não exclui todos e CNAE compara só dígitos', () => {
+    const c = candidate();
+    c.companyData = { cnae: '4930-2/02' };
+    const criteria = {
+      segmento: '',
+      localizacao: '',
+      quantidade: 20,
+      segmentoDetalhes: {
+        palavrasExcluir: ['', '   '],
+        palavrasObrigatorias: [''],
+        cnaePrincipal: '4930202',
+      },
+    };
+    expect(matchesTurboLocalFilters(c, criteria)).toBe(true);
+  });
+
+  it('ranking determinístico com desempate e NaN ao fim', () => {
+    const a = { ...candidate(), tradeName: 'Beta', fitScoreEstimate: 50 };
+    const b = { ...candidate(), tradeName: 'Alfa', fitScoreEstimate: 50 };
+    const nan = { ...candidate(), tradeName: 'Aaa', fitScoreEstimate: Number.NaN };
+    const ranked = [a, nan, b].sort(compareTurboCandidates);
+    expect(ranked.map((c) => c.tradeName)).toEqual(['Alfa', 'Beta', 'Aaa']);
   });
 });

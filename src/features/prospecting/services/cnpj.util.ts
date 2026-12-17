@@ -41,10 +41,13 @@ const CNPJ_FORMATTED_RE = /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g;
  * Retorna lista deduplicada e validada por `isValidCnpj` (dígito verificador oficial) —
  * formatação pontuada preservada, mesmo formato que `fetchCnpjData`/`formatCnpj` esperam.
  */
+const MAX_CNPJ_CANDIDATES = 10;
+
 export async function extractCnpjCandidatesByName(companyName: string): Promise<string[]> {
-  if (!companyName) return [];
+  const name = companyName?.trim().slice(0, 200);
+  if (!name) return [];
   try {
-    const q = encodeURIComponent(`${companyName} cnpj`);
+    const q = encodeURIComponent(`${name} cnpj`);
     const url = `https://${DUCKDUCKGO_HTML_HOST}/html/?q=${q}`;
     const res = await fetchWithTimeout(
       url,
@@ -54,7 +57,7 @@ export async function extractCnpjCandidatesByName(companyName: string): Promise<
     );
     if (!res.ok) {
       logger.warn(
-        { status: res.status, companyName },
+        { status: res.status, companyName: name },
         'extractCnpjCandidatesByName: DuckDuckGo respondeu erro ao buscar CNPJ por nome',
       );
       return [];
@@ -71,11 +74,14 @@ export async function extractCnpjCandidatesByName(companyName: string): Promise<
       if (!isValidCnpj(formatted)) continue;
       seen.add(digits);
       candidates.push(formatted);
+      // Teto: cada candidato vira chamada BrasilAPI downstream; página com dezenas de
+      // CNPJs não pode gerar dezenas de verificações por candidato de descoberta.
+      if (candidates.length >= MAX_CNPJ_CANDIDATES) break;
     }
     return candidates;
   } catch (error: any) {
     logger.warn(
-      { err: error, companyName },
+      { err: error, companyName: name },
       'extractCnpjCandidatesByName: falha ao buscar CNPJ por nome via DuckDuckGo',
     );
     return [];

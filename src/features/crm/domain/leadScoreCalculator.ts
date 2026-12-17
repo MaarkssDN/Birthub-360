@@ -45,6 +45,14 @@ export interface LeadScoreResult {
 /**
  * Calcula determinística e auditavelmente o Lead Score (0 a 100) baseado no framework BANT/SPIN
  */
+function normalizeBantValue(value: string | undefined): string {
+  return (value ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
 export function calculateLeadScore(data: BantQualificationData = {}): LeadScoreResult {
   let budgetScore: number;
   let authorityScore: number;
@@ -52,7 +60,7 @@ export function calculateLeadScore(data: BantQualificationData = {}): LeadScoreR
   let timingScore: number;
 
   // 1. Budget (0 a 25)
-  switch (data.budget) {
+  switch (normalizeBantValue(data.budget)) {
     case 'aprovado':
       budgetScore = 25;
       break;
@@ -68,17 +76,17 @@ export function calculateLeadScore(data: BantQualificationData = {}): LeadScoreR
   }
 
   // 2. Authority (0 a 25)
-  switch (data.authority) {
+  switch (normalizeBantValue(data.authority)) {
     case 'decisor_clevel':
-    case 'Decisor':
+    case 'decisor':
       authorityScore = 25;
       break;
     case 'influenciador_gerente':
-    case 'Influenciador':
+    case 'influenciador':
       authorityScore = 18;
       break;
     case 'usuario_operacional':
-    case 'Usuário':
+    case 'usuario':
       authorityScore = 10;
       break;
     default:
@@ -87,17 +95,17 @@ export function calculateLeadScore(data: BantQualificationData = {}): LeadScoreR
   }
 
   // 3. Need (0 a 25)
-  switch (data.need) {
+  switch (normalizeBantValue(data.need)) {
     case 'critica_urgente':
-    case 'Alto':
+    case 'alto':
       needScore = 25;
       break;
     case 'moderada_otimizacao':
-    case 'Médio':
+    case 'medio':
       needScore = 15;
       break;
     case 'curiosidade_benchmarking':
-    case 'Baixo':
+    case 'baixo':
       needScore = 5;
       break;
     default:
@@ -110,7 +118,7 @@ export function calculateLeadScore(data: BantQualificationData = {}): LeadScoreR
   // o bônus não é mais aplicado (ver comentário de `activePlaybook` acima).
 
   // 4. Timing (0 a 25)
-  switch (data.timing) {
+  switch (normalizeBantValue(data.timing)) {
     case 'imediato_30d':
       timingScore = 25;
       break;

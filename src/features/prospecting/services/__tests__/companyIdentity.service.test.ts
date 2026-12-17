@@ -33,6 +33,7 @@ describe('resolveCompanyIdentity — fallback por nome não reabre empresa soft-
 
     expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
       where: expect.objectContaining({ organizationId: 'org-1', deletedAt: null }),
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
   });
 
@@ -46,5 +47,13 @@ describe('resolveCompanyIdentity — fallback por nome não reabre empresa soft-
     });
 
     expect(result).toEqual({ company: activeCompany, method: 'name-heuristic' });
+  });
+});
+
+describe('resolveCompanyIdentity — limites (FIX-PROSPECCAO-10)', () => {
+  it('tenant ou nome vazios não consultam o banco nem casam empresa vazia', async () => {
+    const result = await resolveCompanyIdentity({ organizationId: ' ', tradeName: '  ' });
+    expect(result).toEqual({ company: null, method: 'none' });
+    expect(prismaMock.company.findFirst).not.toHaveBeenCalled();
   });
 });
