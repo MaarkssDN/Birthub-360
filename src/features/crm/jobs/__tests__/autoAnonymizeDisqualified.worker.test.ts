@@ -24,7 +24,7 @@ const db = vi.hoisted(() => ({
   organizations: [] as Array<{ id: string }>,
   leads: [] as FakeLead[],
   contacts: [] as FakeContact[],
-  leadReads: [] as Array<{ store: Store; where: any; returnedOrgs: string[] }>,
+  leadReads: [] as Array<{ store: Store; where: any; orderBy?: any; returnedOrgs: string[] }>,
   contactReads: [] as Array<{ store: Store }>,
   organizationReads: [] as Array<{ store: Store }>,
 }));
@@ -58,22 +58,27 @@ vi.mock('../../../../lib/prisma.js', () => ({
         db.leadReads.push({
           store: store ? { ...store } : undefined,
           where: args?.where,
+          orderBy: args?.orderBy,
           returnedOrgs: rows.map((r) => r.organizationId),
         });
         return rows.map((r) => ({ id: r.id, contactId: r.contactId }));
       },
     },
     contact: {
-      findFirst: async (args: any) => {
+      // Leitura em lote (FIX-QUERY-INDICES-3-20261215): 1 findMany por organização com
+      // id IN (...), em vez de 1 findFirst por lead. RLS simulada pelo tenant do contexto.
+      findMany: async (args: any) => {
         const store = getStore.fn();
         db.contactReads.push({ store: store ? { ...store } : undefined });
-        const found = db.contacts.find(
-          (c) =>
-            c.organizationId === store?.tenantId &&
-            c.id === args.where.id &&
-            c.name === args.where.name,
-        );
-        return found ? { id: found.id } : null;
+        const ids: string[] = args.where.id.in;
+        return db.contacts
+          .filter(
+            (c) =>
+              c.organizationId === store?.tenantId &&
+              ids.includes(c.id) &&
+              c.name === args.where.name,
+          )
+          .map((c) => ({ id: c.id }));
       },
     },
   },
@@ -207,5 +212,45 @@ describe('runAutoAnonymizeSweep — descoberta por tenant, sem bypass em Lead', 
       throw new Error('banco fora');
     };
     await expect(runAutoAnonymizeSweep()).rejects.toThrow('banco fora');
+  });
+});
+
+describe('runAutoAnonymizeSweep — lote e ordem estável (FIX-QUERY-INDICES-3-20261215)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getStore.fn = () => requestContext.getStore() as Store;
+    db.leadReads = [];
+    db.contactReads = [];
+    db.organizationReads = [];
+  });
+
+  it('busca leads com orderBy estável e checa contatos anonimizados em 1 leitura por organização', async () => {
+    seedTwoTenants();
+    eraseDataSubjectMock.mockResolvedValue({});
+
+    await runAutoAnonymizeSweep();
+
+    for (const read of db.leadReads) {
+      expect(read.orderBy).toEqual([{ updatedAt: 'asc' }, { id: 'asc' }]);
+    }
+    // 2 organizações = 2 leituras de contato em lote, não 1 por lead.
+    expect(db.contactReads).toHaveLength(2);
+  });
+
+  it('contato repetido em vários leads é apagado uma única vez', async () => {
+    db.organizations = [{ id: ORG_A }];
+    db.leads = [
+      { id: 'lead-1', organizationId: ORG_A, contactId: 'contact-x' },
+      { id: 'lead-2', organizationId: ORG_A, contactId: 'contact-x' },
+      { id: 'lead-3', organizationId: ORG_A, contactId: 'contact-x' },
+    ];
+    db.contacts = [{ id: 'contact-x', organizationId: ORG_A, name: 'Titular X' }];
+    eraseDataSubjectMock.mockClear();
+    eraseDataSubjectMock.mockResolvedValue({});
+
+    const result = await runAutoAnonymizeSweep();
+
+    expect(eraseDataSubjectMock).toHaveBeenCalledTimes(1);
+    expect(result.anonymizedCount).toBe(1);
   });
 });
