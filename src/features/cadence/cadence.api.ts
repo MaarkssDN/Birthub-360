@@ -64,6 +64,8 @@ export interface CadenceRunDTO {
   id: string;
   organizationId: string;
   leadId: string;
+  /** Nome do lead — a UI exibe o nome, nunca o id (RES-004). */
+  leadName?: string | null;
   sequenceId: string;
   status: CadenceRunStatus;
   currentTouchOrder: number;

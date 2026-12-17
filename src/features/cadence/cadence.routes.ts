@@ -179,7 +179,30 @@ router.get('/runs', async (req: Request, res: Response, next: NextFunction): Pro
       organizationId,
       status ? { status } : undefined,
     );
-    res.json({ success: true, data: runs });
+    // RES-004: nome do lead resolvido (escopado à organização) para a UI
+    // nunca precisar exibir `leadId`.
+    const leadIds = [...new Set(runs.map((run) => run.leadId))];
+    const leads = leadIds.length
+      ? await prisma.lead.findMany({
+          where: { id: { in: leadIds }, organizationId },
+          select: {
+            id: true,
+            title: true,
+            contact: { select: { name: true } },
+            company: { select: { tradeName: true } },
+          },
+        })
+      : [];
+    const nameById = new Map(
+      leads.map((lead) => [
+        lead.id,
+        lead.contact?.name || lead.company?.tradeName || lead.title || null,
+      ]),
+    );
+    res.json({
+      success: true,
+      data: runs.map((run) => ({ ...run, leadName: nameById.get(run.leadId) ?? null })),
+    });
   } catch (error: any) {
     next(error);
   }
