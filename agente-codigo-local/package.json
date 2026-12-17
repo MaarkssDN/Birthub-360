@@ -23,7 +23,7 @@
     "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "react-example": "file:..",
+    "birthhub360": "file:..",
     "vite": "8.3.3",
     "ws": "^8.21.3"
   },

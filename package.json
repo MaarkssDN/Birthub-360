@@ -1,5 +1,6 @@
 {
-  "name": "react-example",
+  "name": "birthhub360",
+  "description": "Birth Hub 360° — Inteligência Comercial e Execução: dados, inteligência artificial, CRM, automação e execução comercial em um único centro de comando.",
   "private": true,
   "version": "0.0.1",
   "type": "module",

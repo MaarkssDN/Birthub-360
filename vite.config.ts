@@ -34,9 +34,11 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icons/*.png'],
         manifest: {
-          name: 'Birth Hub 360 — Central de Inteligência Comercial',
+          name: 'Birth Hub 360° — Inteligência Comercial e Execução',
+          lang: 'pt-BR',
           short_name: 'Birth Hub 360',
-          description: 'CRM com IA para equipes comerciais de alta performance',
+          description:
+            'Birth Hub 360° conecta dados, inteligência artificial, CRM, automação e execução comercial em um único centro de comando.',
           theme_color: '#F4F7FB',
           background_color: '#F4F7FB',
           display: 'standalone',
