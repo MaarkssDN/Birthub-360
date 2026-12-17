@@ -149,7 +149,8 @@ export async function runTranscribeConversationJob(
       await assertAiBudgetNotExceeded();
 
       const { signedUrl } = await getDownloadUrl(state.audioObjectKey);
-      const audioRes = await fetch(signedUrl);
+      // Timeout no download: storage pendurado não pode travar o worker.
+      const audioRes = await fetch(signedUrl, { signal: AbortSignal.timeout(60_000) });
       if (!audioRes.ok) {
         throw new Error(`Download do áudio da conversa falhou (HTTP ${audioRes.status}).`);
       }
