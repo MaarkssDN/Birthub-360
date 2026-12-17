@@ -1,6 +1,7 @@
 import { type Job, Queue, Worker } from 'bullmq';
 import { SDROutboundDraftAgent } from '../../features/intelligence/agents/sdrOutboundDraft.agent.js';
 import { requestContext } from '../async-context.js';
+import { workerConcurrencyWithinPoolBudget } from '../db/poolConfig.js';
 import { logger } from '../logger.js';
 import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
 import { recordQueueJobCompleted, registerQueueForMetrics } from './metrics.js';
@@ -92,7 +93,7 @@ export function createAgentWorker() {
         throw error;
       }
     },
-    { connection, concurrency: 5 },
+    { connection, concurrency: workerConcurrencyWithinPoolBudget(5) },
   );
 
   worker.on('failed', (job, err) => {
