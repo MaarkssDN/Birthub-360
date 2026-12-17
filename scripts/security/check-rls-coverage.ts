@@ -14,7 +14,11 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { analyzeRlsState, tenantTableViolations } from './rls-policy-analysis.js';
+import {
+  analyzeRlsState,
+  globalTableViolations,
+  tenantTableViolations,
+} from './rls-policy-analysis.js';
 
 const ROOT = process.cwd();
 const SCHEMA_PATH = join(ROOT, 'prisma', 'schema.prisma');
@@ -57,9 +61,13 @@ function parseSchema(): ModelInfo[] {
 }
 
 function collectMigrationSql(): string {
+  // FIX-RLS-TENANT-20261215: ordem de migration é a ordem lexicográfica dos diretórios;
+  // readdirSync não garante ordem — sem sort, o "estado final" podia ser calculado errado.
   const files = readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
     .filter((d) => d.isDirectory())
-    .map((d) => join(MIGRATIONS_DIR, d.name, 'migration.sql'));
+    .map((d) => d.name)
+    .sort()
+    .map((name) => join(MIGRATIONS_DIR, name, 'migration.sql'));
   return files.map((f) => readFileSync(f, 'utf8')).join('\n');
 }
 
@@ -90,7 +98,16 @@ function main(): void {
   const finalState = analyzeRlsState(sql);
   let checked = 0;
   for (const model of models) {
-    if (!model.hasOrgId || ALLOWLIST.has(model.table)) continue;
+    if (ALLOWLIST.has(model.table)) continue;
+    if (!model.hasOrgId) {
+      // Tabela global: leitura de catálogo pode ser aberta, escrita não (ver
+      // globalTableViolations). Sem isso, Plan/Integration/grants eram graváveis
+      // por qualquer sessão de tenant via policy FOR ALL USING/WITH CHECK (true).
+      for (const violation of globalTableViolations(finalState.get(resolve(model.table)))) {
+        failures.push(`${model.name} (tabela "${model.table}"): ${violation}`);
+      }
+      continue;
+    }
     checked += 1;
     if (!enabled.has(model.table)) {
       failures.push(`${model.name} (tabela "${model.table}"): sem ENABLE ROW LEVEL SECURITY`);
