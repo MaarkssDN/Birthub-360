@@ -53,7 +53,12 @@ export function RealtimeFeed() {
               SoundFX.play('success');
               try {
                 import('canvas-confetti').then((m) => {
-                  m.default({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+                  m.default({
+                    disableForReducedMotion: true,
+                    particleCount: 50,
+                    spread: 60,
+                    origin: { y: 0.6 },
+                  });
                 });
               } catch {
                 // ignore
@@ -136,7 +141,7 @@ export function RealtimeFeed() {
             {events.map((ev) => (
               <li
                 key={ev.id}
-                className="flex items-center justify-between text-xs p-3 rounded-xl border border-line bg-surface-2/40 hover:bg-surface-2/80 hover:border-brand/30 transition-all duration-200 shadow-xs"
+                className="flex items-center justify-between text-xs p-3 rounded-xl border border-line bg-surface-2/40 hover:bg-surface-2/80 hover:border-brand/30 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 shadow-xs"
               >
                 <div className="flex items-center gap-2.5">
                   <span

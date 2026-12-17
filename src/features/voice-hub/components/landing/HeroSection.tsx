@@ -55,7 +55,7 @@ export function HeroSection({ onOpenDemo }: HeroSectionProps): React.ReactElemen
             >
               <Link
                 to="/login"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-brand text-midnight font-bold text-sm tracking-wide shadow-lg hover:bg-amber-400 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-brand text-midnight font-bold text-sm tracking-wide shadow-lg hover:bg-amber-400 transition-[transform,opacity,background-color,border-color,box-shadow,color] hover:scale-[1.02] active:scale-[0.98]"
               >
                 <span>Acessar Plataforma</span>
                 <ArrowRight className="w-4 h-4" />
@@ -65,7 +65,7 @@ export function HeroSection({ onOpenDemo }: HeroSectionProps): React.ReactElemen
                 <button
                   type="button"
                   onClick={onOpenDemo}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-white font-medium text-sm border border-white/10 transition-all"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-white font-medium text-sm border border-white/10 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                 >
                   <Play className="w-4 h-4 text-white/60 fill-current" />
                   <span>Ver Demonstração</span>

@@ -365,7 +365,7 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
               type="button"
               onClick={toggleListening}
               aria-label={isListening ? 'Parar microfone' : 'Iniciar microfone'}
-              className={`w-16 h-16 flex items-center justify-center rounded-full shadow-lg transition-all ${
+              className={`w-16 h-16 flex items-center justify-center rounded-full shadow-lg transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                 isListening
                   ? 'bg-red-500 text-white shadow-red-500/20 animate-pulse'
                   : 'bg-iris text-white hover:bg-iris hover:scale-105 shadow-indigo-600/20'
@@ -378,7 +378,7 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Encerrar demonstração"
-              className="w-12 h-12 flex items-center justify-center rounded-full bg-slate-800 text-slate-400 hover:bg-slate-700 transition-all hover:text-white"
+              className="w-12 h-12 flex items-center justify-center rounded-full bg-slate-800 text-slate-400 hover:bg-slate-700 transition-[transform,opacity,background-color,border-color,box-shadow,color] hover:text-white"
             >
               <PhoneOff className="w-5 h-5" />
             </button>

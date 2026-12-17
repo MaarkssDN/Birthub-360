@@ -15,6 +15,7 @@ import { ExperienceModeProvider } from './contexts/ExperienceModeContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
 import { I18nProvider } from './i18n/index.js';
 import { isDesignV2Enabled, DESIGN_V2_FLAGS } from './config/feature-flags.js';
+import { usePrefersReducedMotion } from './lib/motion.js';
 
 const SetupWizard = lazy(() =>
   import('./features/onboarding/components/SetupWizard.js').then((m) => ({
@@ -74,11 +75,13 @@ const PublicBookingPage = lazy(() =>
 
 export default function App() {
   const landingV2 = isDesignV2Enabled(DESIGN_V2_FLAGS.NEW_LANDING);
+  // Toggle in-app de reduced-motion força "always"; sem ele, "user" (SO).
+  const prefersReduced = usePrefersReducedMotion();
   return (
     // reducedMotion="user" faz o framer-motion respeitar prefers-reduced-motion do SO/navegador,
     // complementando o @media (prefers-reduced-motion: reduce) já aplicado às animações CSS puras
     // em globals.css (que não cobre transitions/animate props do framer-motion).
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={prefersReduced ? 'always' : 'user'}>
       <I18nProvider>
         <ThemeProvider>
           <ExperienceModeProvider>

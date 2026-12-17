@@ -50,14 +50,14 @@ export function FloatingNavbar({
   return (
     <header
       className={cn(
-        'sticky top-3 sm:top-5 z-50 w-full max-w-6xl mx-auto px-3 sm:px-6 transition-all duration-300',
+        'sticky top-3 sm:top-5 z-50 w-full max-w-6xl mx-auto px-3 sm:px-6 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300',
         className,
       )}
       {...props}
     >
       <div
         className={cn(
-          'flex items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 rounded-full transition-all duration-300',
+          'flex items-center justify-between px-3 sm:px-5 py-2 sm:py-2.5 rounded-full transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300',
           'border border-black/5 dark:border-white/10 backdrop-blur-2xl shadow-[0_4px_24px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.5)]',
           scrolled
             ? 'bg-white/90 dark:bg-[#121316]/95 border-black/10 dark:border-white/15'
