@@ -12,7 +12,15 @@ export function computeBackoffMs(
   policy: BackoffPolicy = DEFAULT_BACKOFF,
   random: () => number = Math.random,
 ): number {
-  const n = Math.max(1, Math.floor(attempt));
-  const cap = Math.min(policy.maxMs, policy.baseMs * 2 ** (n - 1));
-  return Math.floor(random() * cap);
+  // Política/entrada inválida nunca vira delay NaN, negativo ou infinito:
+  // NaN em setTimeout/BullMQ degrada para retry imediato em loop quente.
+  const baseMs =
+    Number.isFinite(policy.baseMs) && policy.baseMs > 0 ? policy.baseMs : DEFAULT_BACKOFF.baseMs;
+  const maxMs =
+    Number.isFinite(policy.maxMs) && policy.maxMs > 0 ? policy.maxMs : DEFAULT_BACKOFF.maxMs;
+  const n = Number.isFinite(attempt) ? Math.max(1, Math.floor(attempt)) : 1;
+  const cap = Math.min(maxMs, baseMs * 2 ** Math.min(n - 1, 30));
+  const r = random();
+  const unit = Number.isFinite(r) ? Math.min(1, Math.max(0, r)) : 0;
+  return Math.floor(unit * cap);
 }
