@@ -8,84 +8,66 @@ import type { Crm360UseCases } from '../application/Crm360UseCases.js';
 export class Crm360Controller {
   constructor(private crm360UseCases: Crm360UseCases) {}
 
-  getOverview = async (req: Request, res: Response, _next: NextFunction) => {
+  /**
+   * FIX-PIPELINES-8: handlers de pipeline/board/mover/converter acessavam
+   * `req.user.organizationId` sem guarda — sessão sem usuário/organização virava
+   * TypeError 500 em vez de 401 (overview/deals já tinham a guarda da 1ª frente).
+   * Retorna o orgId ou já responde 401 e devolve null.
+   */
+  private requireOrganizationId(req: Request, res: Response): string | null {
+    const orgId = (req as AuthRequest).user?.organizationId;
+    if (typeof orgId !== 'string' || !orgId.trim()) {
+      res.status(401).json({ success: false, error: 'Organização não identificada na sessão.' });
+      return null;
+    }
+    return orgId;
+  }
+
+  getOverview = async (req: Request, res: Response, next: NextFunction) => {
+    // FIX-PIPELINES-DEALS-20261215: sem organização ou com falha real, responder
+    // success:true com KPIs zerados é falso sucesso — o cockpit exibia "pipeline vazio"
+    // para o que era erro de autenticação/banco. O frontend já trata erro (CrmOverview).
+    const orgId = (req as AuthRequest).user?.organizationId;
+    if (!orgId) {
+      return res
+        .status(401)
+        .json({ success: false, error: 'Organização não identificada na sessão.' });
+    }
     try {
-      const orgId = (req as AuthRequest).user?.organizationId;
-      if (!orgId) {
-        return res.json({
-          success: true,
-          data: {
-            kpis: {
-              leads: 0,
-              openDeals: 0,
-              wonDeals: 0,
-              lostDeals: 0,
-              conversionRate: 0,
-              pipelineValue: 0,
-              weightedPipeline: 0,
-              overdueActivities: 0,
-              todayActivities: 0,
-              pendingDocuments: 0,
-            },
-            focusActivities: [],
-            recentDeals: [],
-            stageCounts: [],
-          },
-        });
-      }
       const data = await this.crm360UseCases.getOverview(orgId);
       res.json({ success: true, data });
     } catch (error) {
-      // TAREFA-SANEAMENTO-018 (BT360-DT-0024): fallback de zeros é mantido para não quebrar
-      // o carregamento do painel, mas a falha real precisa ser observável no log.
-      logger.error({ err: error }, 'crm360.getOverview falhou — respondendo KPIs zerados');
-      res.json({
-        success: true,
-        data: {
-          kpis: {
-            leads: 0,
-            openDeals: 0,
-            wonDeals: 0,
-            lostDeals: 0,
-            conversionRate: 0,
-            pipelineValue: 0,
-            weightedPipeline: 0,
-            overdueActivities: 0,
-            todayActivities: 0,
-            pendingDocuments: 0,
-          },
-          focusActivities: [],
-          recentDeals: [],
-          stageCounts: [],
-        },
-      });
+      logger.error({ err: error, organizationId: orgId }, 'crm360.getOverview falhou');
+      next(error);
     }
   };
 
   /**
    * GET /api/crm/deals
-   * Handler defensivo para consulta de negócios:
-   * Retorna array vazio em vez de estourar exceção não tratada no carregamento de /app/crm360.
-   * TAREFA-SANEAMENTO-018 (BT360-DT-0024): o catch silencioso anterior escondia falhas reais
-   * de banco/RLS — agora o erro é registrado no log antes do fallback de resposta.
+   * FIX-PIPELINES-DEALS-20261215: lista vazia só quando realmente não há negócios.
+   * Sem organização → 401; falha de banco/RLS → erro propagado (antes: 200 + [],
+   * indistinguível de "sem negócios").
    */
-  getDeals = async (req: Request, res: Response, _next: NextFunction) => {
+  getDeals = async (req: Request, res: Response, next: NextFunction) => {
     const orgId = (req as AuthRequest).user?.organizationId;
     if (!orgId) {
-      return res.status(200).json([]);
+      return res
+        .status(401)
+        .json({ success: false, error: 'Organização não identificada na sessão.' });
     }
     try {
       const data = await this.crm360UseCases.getDeals(orgId);
       return res.status(200).json(Array.isArray(data) ? data : []);
     } catch (error) {
       logger.error({ err: error, organizationId: orgId }, 'crm360.getDeals falhou');
-      return res.status(200).json([]);
+      next(error);
     }
   };
 
   getPipelines = async (req: Request, res: Response, next: NextFunction) => {
+    const orgId = this.requireOrganizationId(req, res);
+    if (!orgId) return;
     try {
-      const orgId = (req as AuthRequest).user.organizationId;
       const data = await this.crm360UseCases.getPipelines(orgId);
       res.json({ success: true, data });
     } catch (error: any) {
@@ -94,10 +76,24 @@ export class Crm360Controller {
   };
 
   getBoardLeads = async (req: Request, res: Response, next: NextFunction) => {
+    const orgId = this.requireOrganizationId(req, res);
+    if (!orgId) return;
+    // Query repetida/objeto (qs) chegava castada como string e estourava 500 no Prisma.
+    const { funnel, pipelineId } = req.query;
+    if (
+      (funnel !== undefined && typeof funnel !== 'string') ||
+      (pipelineId !== undefined && typeof pipelineId !== 'string')
+    ) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'funnel e pipelineId devem ser strings únicas.' });
+    }
     try {
-      const orgId = (req as AuthRequest).user.organizationId;
-      const { funnel, pipelineId } = req.query as { funnel?: string; pipelineId?: string };
-      const data = await this.crm360UseCases.getBoardLeads(orgId, funnel, pipelineId);
+      const data = await this.crm360UseCases.getBoardLeads(
+        orgId,
+        funnel?.trim() || undefined,
+        pipelineId?.trim() || undefined,
+      );
       res.json({ success: true, data });
     } catch (error: any) {
       next(error);
@@ -105,9 +101,29 @@ export class Crm360Controller {
   };
 
   moveRecord = async (req: Request, res: Response, next: NextFunction) => {
+    const orgId = this.requireOrganizationId(req, res);
+    if (!orgId) return;
+    const actorUserId = (req as AuthRequest).user?.id;
+    // Body nulo/sem stageId válido virava TypeError/erro de validação do Prisma (500);
+    // entrada do cliente é 400.
+    const body = (req.body ?? {}) as { stageId?: unknown; expectedCloseDate?: unknown };
+    if (typeof body.stageId !== 'string' || !body.stageId.trim()) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'stageId é obrigatório e deve ser uma string.' });
+    }
+    const stageId = body.stageId.trim();
+    const { expectedCloseDate } = body;
+    if (
+      expectedCloseDate !== undefined &&
+      typeof expectedCloseDate !== 'string' &&
+      typeof expectedCloseDate !== 'number'
+    ) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'expectedCloseDate deve ser uma data válida.' });
+    }
     try {
-      const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
-      const { stageId, expectedCloseDate } = req.body;
       const leadId = routeParam(req.params.id, 'id');
       const data = await this.crm360UseCases.updateLeadStage(
         orgId,
@@ -133,8 +149,9 @@ export class Crm360Controller {
   };
 
   convertLead = async (req: Request, res: Response, next: NextFunction) => {
+    const orgId = this.requireOrganizationId(req, res);
+    if (!orgId) return;
     try {
-      const orgId = (req as AuthRequest).user.organizationId;
       const leadId = routeParam(req.params.id, 'id');
       const data = await this.crm360UseCases.convertLead(orgId, leadId);
 

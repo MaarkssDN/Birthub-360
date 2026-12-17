@@ -143,7 +143,12 @@ describe('PrismaLeadRepository — sincronia CRM-011 (status ⇄ pipelineStage)'
 
     expect(prismaMock.lead.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'lead-1', organizationId: 'org-1' },
+        where: {
+          id: 'lead-1',
+          organizationId: 'org-1',
+          deletedAt: null,
+          status: 'Nova_Oportunidade',
+        },
         data: expect.objectContaining({
           status: 'Proposta_Enviada',
           pipelineId: 'pipeline-negocio',
@@ -212,7 +217,12 @@ describe('PrismaLeadRepository — sincronia CRM-011 (status ⇄ pipelineStage)'
     expect(prismaMock.lead.update).toHaveBeenCalledTimes(1);
     expect(prismaMock.lead.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'lead-1', organizationId: 'org-1' },
+        where: {
+          id: 'lead-1',
+          organizationId: 'org-1',
+          deletedAt: null,
+          status: 'Nova_Oportunidade',
+        },
         data: expect.objectContaining({
           status: 'Qualificacao_SDR',
           owner: 'user-9',
@@ -366,5 +376,128 @@ describe('PrismaLeadRepository — validação de tenant das FKs (handoff 01A→
       statusCode: 404,
       message: 'Lead not found',
     });
+  });
+});
+
+/**
+ * FIX-PIPELINES-DEALS-3 — caminho legado de `status` (Kanban legado/agentes de IA):
+ * concorrência, soft-delete, closedAt e etapa sincronizada ativa/do mesmo funil.
+ */
+describe('PrismaLeadRepository — estágios/concorrência (3ª frente pipelines/deals)', () => {
+  it('updateStatus: soft-deleted não é movível (404, sem escrita)', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue(null);
+    const repo = new PrismaLeadRepository();
+    await expect(repo.updateStatus('org-1', 'lead-1', 'Proposta Enviada')).rejects.toMatchObject({
+      statusCode: 404,
+    });
+    expect(prismaMock.lead.findFirst).toHaveBeenCalledWith({
+      where: { id: 'lead-1', organizationId: 'org-1', deletedAt: null },
+    });
+    expect(prismaMock.lead.update).not.toHaveBeenCalled();
+  });
+
+  it('updateStatus: movimentação concorrente (P2025 na guarda) → 409, sem histórico', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({
+      id: 'lead-1',
+      status: 'Nova_Oportunidade',
+      funnel: 'Negocio',
+      closedAt: null,
+      pipelineId: 'pipeline-negocio',
+      pipelineStageId: 'stage-nova-oportunidade',
+    });
+    prismaMock.crmPipelineStage.findFirst.mockResolvedValue(null);
+    prismaMock.lead.update.mockRejectedValue(
+      Object.assign(new Error('Record to update not found.'), { code: 'P2025' }),
+    );
+    const repo = new PrismaLeadRepository();
+    await expect(repo.updateStatus('org-1', 'lead-1', 'Proposta Enviada')).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    expect(recordStageTransitionMock).not.toHaveBeenCalled();
+  });
+
+  it('updateStatus: já fechado e continua fechado preserva o closedAt original', async () => {
+    const closedAt = new Date('2026-11-20T12:00:00Z');
+    prismaMock.lead.findFirst.mockResolvedValue({
+      id: 'lead-1',
+      status: 'Negocios_Ganhos',
+      funnel: 'Negocio',
+      closedAt,
+      pipelineId: 'pipeline-negocio',
+      pipelineStageId: 'stage-ganhos',
+    });
+    prismaMock.crmPipelineStage.findFirst.mockResolvedValue(null);
+    prismaMock.lead.update.mockResolvedValue({
+      id: 'lead-1',
+      status: 'Negocios_Ganhos',
+      company: null,
+      contact: null,
+      timeline: [],
+    });
+    const repo = new PrismaLeadRepository();
+    await repo.updateStatus('org-1', 'lead-1', 'Negócios Ganhos');
+    expect(prismaMock.lead.update.mock.calls[0][0].data.closedAt).toBe(closedAt);
+  });
+
+  it('updateStatus: etapa sincronizada exige pipeline ativo e entidade do funil', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({
+      id: 'lead-1',
+      status: 'Nova_Oportunidade',
+      funnel: 'Negocio',
+      closedAt: null,
+      pipelineId: 'pipeline-negocio',
+      pipelineStageId: 'stage-nova-oportunidade',
+    });
+    prismaMock.crmPipelineStage.findFirst.mockResolvedValue(null);
+    prismaMock.lead.update.mockResolvedValue({
+      id: 'lead-1',
+      status: 'Proposta_Enviada',
+      company: null,
+      contact: null,
+      timeline: [],
+    });
+    const repo = new PrismaLeadRepository();
+    await repo.updateStatus('org-1', 'lead-1', 'Proposta Enviada');
+    expect(prismaMock.crmPipelineStage.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          pipeline: { organizationId: 'org-1', active: true, entity: 'Negocio' },
+        }),
+      }),
+    );
+  });
+
+  it('update(): com sincronia de etapa, guarda otimista + deletedAt no where; P2025 → 409', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({
+      expectedCloseAt: null,
+      owner: null,
+      pipelineId: 'pipeline-negocio',
+      pipelineStageId: 'stage-nova-oportunidade',
+      status: 'Nova_Oportunidade',
+      closedAt: null,
+      funnel: 'Negocio',
+    });
+    prismaMock.crmPipelineStage.findFirst.mockResolvedValue({
+      id: 'stage-proposta',
+      name: 'Proposta Enviada',
+      probability: 45,
+      isWon: false,
+      isLost: false,
+      pipelineId: 'pipeline-negocio',
+    });
+    prismaMock.lead.update.mockRejectedValue(
+      Object.assign(new Error('Record to update not found.'), { code: 'P2025' }),
+    );
+    const repo = new PrismaLeadRepository();
+    await expect(
+      repo.update('org-1', 'lead-1', { status: 'Proposta Enviada' }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    expect(prismaMock.lead.update.mock.calls[0][0].where).toEqual({
+      id: 'lead-1',
+      organizationId: 'org-1',
+      deletedAt: null,
+      pipelineStageId: 'stage-nova-oportunidade',
+    });
+    expect(recordStageTransitionMock).not.toHaveBeenCalled();
   });
 });
