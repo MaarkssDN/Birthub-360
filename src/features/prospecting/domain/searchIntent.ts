@@ -123,10 +123,38 @@ export interface SearchIntent {
 
 function splitList(value: string | undefined): string[] {
   if (!value) return [];
-  return value
-    .split(',')
-    .map((v) => v.trim())
-    .filter(Boolean);
+  return dedupe(
+    value
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean),
+  );
+}
+
+function dedupe(values: string[]): string[] {
+  const seen = new Set<string>();
+  return values.filter((value) => {
+    const key = value.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Número de faixa válido: finito e >= 0; inválido vira undefined (não é filtro real). */
+function validBound(value: number | undefined): number | undefined {
+  return value != null && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+/** Par min/max coerente: faixa invertida é descartada, não vira filtro impossível silencioso. */
+function validRange(
+  min: number | undefined,
+  max: number | undefined,
+): [number | undefined, number | undefined] {
+  const validMin = validBound(min);
+  const validMax = validBound(max);
+  if (validMin != null && validMax != null && validMin > validMax) return [undefined, undefined];
+  return [validMin, validMax];
 }
 
 /** Mesma regra de `buildLocationLabel` (prospecting.service.ts): cidade+estado > estado > região
@@ -149,57 +177,82 @@ function resolveLocationLabel(
  * estratégia em cima dela.
  */
 export function buildSearchIntent(criteria: ProspectCriteriaLike): SearchIntent {
-  const freeTextTerms = [
-    criteria.icp?.trim(),
-    criteria.volume?.trim(),
-    ...splitList(criteria.palavrasChave),
-    ...(criteria.decisorCargos?.map((c) => c.trim()).filter(Boolean) || []),
-  ].filter((v): v is string => !!v);
+  const decisionMakerTitles = dedupe(
+    criteria.decisorCargos?.map((c) => c.trim()).filter(Boolean) || [],
+  );
+  const freeTextTerms = dedupe(
+    [
+      criteria.icp?.trim(),
+      criteria.volume?.trim(),
+      ...splitList(criteria.palavrasChave),
+      ...decisionMakerTitles,
+    ].filter((v): v is string => !!v),
+  );
 
-  const isCitySpecific = !!(criteria.cidade && criteria.estado);
+  const city = criteria.cidade?.trim() || undefined;
+  const state = criteria.estado?.trim() || undefined;
+  const isCitySpecific = !!(city && state);
+  const technologiesInclude = splitList(criteria.tecnologias);
+  const technologiesExclude = splitList(criteria.tecnologiasExcluir);
+  const [annualRevenueMin, annualRevenueMax] = validRange(
+    criteria.faturamentoMin,
+    criteria.faturamentoMax,
+  );
+  const [foundedYearMin, foundedYearMax] = validRange(
+    criteria.anoFundacaoMin,
+    criteria.anoFundacaoMax,
+  );
+  const employeeRange = criteria.porte?.trim() || undefined;
 
   const hasFirmographicFilter = !!(
-    criteria.porte ||
-    criteria.faturamentoMin != null ||
-    criteria.faturamentoMax != null ||
-    criteria.faturamentoMensalMin != null ||
-    criteria.faturamentoMensalMax != null ||
-    criteria.anoFundacaoMin != null ||
-    criteria.anoFundacaoMax != null ||
-    criteria.tecnologias ||
-    criteria.tecnologiasExcluir ||
+    employeeRange ||
+    annualRevenueMin != null ||
+    annualRevenueMax != null ||
+    validBound(criteria.faturamentoMensalMin) != null ||
+    validBound(criteria.faturamentoMensalMax) != null ||
+    foundedYearMin != null ||
+    foundedYearMax != null ||
+    technologiesInclude.length > 0 ||
+    technologiesExclude.length > 0 ||
     criteria.apenasCapitalAberto
   );
 
   return {
-    segment: criteria.segmento,
+    segment: criteria.segmento?.trim() ?? '',
     freeTextTerms,
     companyName: criteria.nomeEmpresa?.trim() || undefined,
     location: {
-      label: resolveLocationLabel(criteria),
-      city: criteria.cidade,
-      state: criteria.estado,
+      label: resolveLocationLabel({
+        cidade: city,
+        estado: state,
+        localizacao: criteria.localizacao?.trim() ?? '',
+      }),
+      city,
+      state,
       excluded: splitList(criteria.localizacaoExcluir),
       isCitySpecific,
     },
     firmographics: {
-      employeeRange: criteria.porte,
-      annualRevenueMin: criteria.faturamentoMin,
-      annualRevenueMax: criteria.faturamentoMax,
-      foundedYearMin: criteria.anoFundacaoMin,
-      foundedYearMax: criteria.anoFundacaoMax,
-      technologiesInclude: splitList(criteria.tecnologias),
-      technologiesExclude: splitList(criteria.tecnologiasExcluir),
+      employeeRange,
+      annualRevenueMin,
+      annualRevenueMax,
+      foundedYearMin,
+      foundedYearMax,
+      technologiesInclude,
+      technologiesExclude,
       publicCompanyOnly: !!criteria.apenasCapitalAberto,
     },
     needsFirmographicFiltering: hasFirmographicFilter,
-    decisionMakerTitles: criteria.decisorCargos?.map((c) => c.trim()).filter(Boolean) || [],
-    needsDecisionMakerContacts: !!(criteria.decisorCargos && criteria.decisorCargos.length > 0),
-    quantityRequested: Math.max(
-      1,
-      Math.min(MAX_LEADS_PER_SEARCH, criteria.quantidade || MAX_LEADS_PER_SEARCH),
-    ),
-    page: criteria.pagina,
-    excludeNames: criteria.excludeNames || [],
+    decisionMakerTitles,
+    needsDecisionMakerContacts: decisionMakerTitles.length > 0,
+    quantityRequested:
+      Number.isFinite(criteria.quantidade) && criteria.quantidade !== 0
+        ? Math.max(1, Math.min(MAX_LEADS_PER_SEARCH, Math.floor(criteria.quantidade)))
+        : MAX_LEADS_PER_SEARCH,
+    page:
+      criteria.pagina != null && Number.isFinite(criteria.pagina) && criteria.pagina >= 1
+        ? Math.floor(criteria.pagina)
+        : undefined,
+    excludeNames: dedupe(criteria.excludeNames?.map((n) => n.trim()).filter(Boolean) || []),
   };
 }

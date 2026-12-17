@@ -67,6 +67,20 @@ export async function runEnrichmentCascade(
   companyId: string,
   options: CascadeEnrichmentOptions = {},
 ): Promise<CascadeEnrichmentResult> {
+  if (!organizationId?.trim() || !companyId?.trim()) {
+    throw new AppError('organizationId e companyId são obrigatórios.', 400);
+  }
+  organizationId = organizationId.trim();
+  companyId = companyId.trim();
+  // Escrita sempre escopada ao tenant: update por id puro gravaria em company de outro tenant
+  // se o id divergisse entre a leitura inicial e a escrita. 0 linhas = não aplicado.
+  const updateCompanyInTenant = async (data: Record<string, unknown>): Promise<boolean> => {
+    const updated = await prisma.company.updateMany({
+      where: { id: companyId, organizationId, deletedAt: null },
+      data: data as never,
+    });
+    return updated.count === 1;
+  };
   const startedAt = Date.now();
   logger.info(
     { organizationId, companyId, options },
@@ -140,17 +154,18 @@ export async function runEnrichmentCascade(
           }
 
           // Atualiza campos firmográficos Apollo
-          await prisma.company.update({
-            where: { id: companyId },
-            data: {
-              website: website || company.website,
-              logoUrl: org.logo_url || company.logoUrl,
-              technologies: org.technology_names || company.technologies,
-              keywords: org.keywords || company.keywords,
-              apolloOrgId: org.id || company.apolloOrgId,
-              enrichmentStatus: 'Enriquecendo',
-            },
+          const apolloApplied = await updateCompanyInTenant({
+            website: website || company.website,
+            logoUrl: org.logo_url || company.logoUrl,
+            technologies: org.technology_names || company.technologies,
+            keywords: org.keywords || company.keywords,
+            apolloOrgId: org.id || company.apolloOrgId,
+            enrichmentStatus: 'Enriquecendo',
           });
+          if (!apolloApplied) {
+            apolloEnriched = false;
+            apolloError = apolloError || 'Empresa fora do tenant ao gravar dados Apollo.';
+          }
         } else if (orgRes.error) {
           // Organização não veio, mas não foi por "esse domínio não existe" — a Apollo
           // respondeu com erro real (chave inválida, upstream fora do ar, plano sem
@@ -251,24 +266,26 @@ export async function runEnrichmentCascade(
         placePhone = place.nationalPhoneNumber || undefined;
         placeRating = place.rating || undefined;
 
-        await prisma.company.update({
-          where: { id: companyId },
-          data: {
-            googleRating: place.rating ?? company.googleRating,
-            googleReviewsCount: place.userRatingCount ?? company.googleReviewsCount,
-            businessHours:
-              place.businessHours != null
-                ? (place.businessHours as Prisma.InputJsonValue)
-                : company.businessHours != null
-                  ? (company.businessHours as Prisma.InputJsonValue)
-                  : undefined,
-            address: company.address || place.formattedAddress || undefined,
-            phones:
-              placePhone && !company.phones.includes(placePhone)
-                ? [...company.phones, placePhone]
-                : company.phones,
-          },
+        const placesApplied = await updateCompanyInTenant({
+          googleRating: place.rating ?? company.googleRating,
+          googleReviewsCount: place.userRatingCount ?? company.googleReviewsCount,
+          businessHours:
+            place.businessHours != null
+              ? (place.businessHours as Prisma.InputJsonValue)
+              : company.businessHours != null
+                ? (company.businessHours as Prisma.InputJsonValue)
+                : undefined,
+          address: company.address || place.formattedAddress || undefined,
+          phones:
+            placePhone && !company.phones.includes(placePhone)
+              ? [...company.phones, placePhone]
+              : company.phones,
         });
+        if (!placesApplied) {
+          googlePlacesEnriched = false;
+          googlePlacesError =
+            googlePlacesError || 'Empresa fora do tenant ao gravar dados Google Places.';
+        }
       } else if (placesFetchError) {
         googlePlacesError = placesFetchError;
       }
@@ -336,23 +353,19 @@ export async function runEnrichmentCascade(
       : 'no_new_data';
 
   // Finaliza status da Company e grava log de auditoria
-  await prisma.company.update({
-    where: { id: companyId },
-    data: {
-      // 'Falhou' só quando NENHUM passo trouxe dado novo E pelo menos um provider quebrou de
-      // verdade — um "no_new_data" limpo (todos os providers responderam, sem novidade) ainda
-      // conta como um ciclo de enriquecimento completo, mesmo padrão de `enrichment.service.ts`.
-      enrichmentStatus: status === 'failed' ? 'Falhou' : 'Enriquecido',
-      enrichmentSource: 'Cascade:Apollo->Hunter->GooglePlaces',
-      enrichedAt: new Date(),
-    },
+  await updateCompanyInTenant({
+    // 'Falhou' só quando NENHUM passo trouxe dado novo E pelo menos um provider quebrou de
+    // verdade — um "no_new_data" limpo (todos os providers responderam, sem novidade) ainda
+    // conta como um ciclo de enriquecimento completo, mesmo padrão de `enrichment.service.ts`.
+    enrichmentStatus: status === 'failed' ? 'Falhou' : 'Enriquecido',
+    enrichmentSource: 'Cascade:Apollo->Hunter->GooglePlaces',
+    enrichedAt: new Date(),
   });
 
   if (status !== 'failed') {
-    const fetchCompanyFn = prisma.company.findUnique || prisma.company.findFirst;
-    const freshCompany = fetchCompanyFn
-      ? await fetchCompanyFn({ where: { id: companyId } as any })
-      : null;
+    const freshCompany = await prisma.company.findFirst({
+      where: { id: companyId, organizationId, deletedAt: null },
+    });
     if (freshCompany && prisma.lead?.updateMany) {
       const fit = computeFitScore({
         situacaoCadastral: freshCompany.situacaoCadastral,
@@ -369,6 +382,8 @@ export async function runEnrichmentCascade(
           companyId,
           organizationId,
           deletedAt: null,
+          // Score de lead fechado/desqualificado é histórico: não reescrever com fit atual.
+          status: { notIn: ['Negocios_Ganhos', 'Negocios_Perdidos', 'Lead_Desqualificado'] },
         },
         data: {
           score: fit.score,

@@ -60,6 +60,10 @@ export async function resolveCompanyIdentity(
   input: CompanyIdentityInput,
 ): Promise<CompanyIdentityResolution> {
   try {
+    const organizationId = input.organizationId?.trim();
+    const tradeName = input.tradeName?.trim();
+    if (!organizationId || !tradeName) return { company: null, method: 'none' };
+    const legalName = input.legalName?.trim() || tradeName;
     const cnpj = toDeterministicCnpj(input.cnpj);
     if (cnpj) {
       // CNPJs de Company nem sempre chegam ao banco no mesmo formato (alguns fluxos
@@ -77,14 +81,17 @@ export async function resolveCompanyIdentity(
       const [found] = await withRlsContext(
         (tx) => tx.$queryRaw<{ id: string }[]>`
                 SELECT id FROM "Company"
-                WHERE "organizationId" = ${input.organizationId}
+                WHERE "organizationId" = ${organizationId}
                   AND cnpj IS NOT NULL
                   AND regexp_replace(cnpj, '\\D', '', 'g') = ${cnpj}
+                ORDER BY "createdAt" ASC, id ASC
                 LIMIT 1
             `,
       );
       if (found) {
-        const company = await prisma.company.findUnique({ where: { id: found.id } });
+        const company = await prisma.company.findFirst({
+          where: { id: found.id, organizationId },
+        });
         if (company) return { company, method: 'cnpj' };
       }
     }
@@ -98,13 +105,14 @@ export async function resolveCompanyIdentity(
     // qualquer tela que já filtra deletados mesmo tendo um Lead ativo pendurado nela.
     const company = await prisma.company.findFirst({
       where: {
-        organizationId: input.organizationId,
+        organizationId,
         deletedAt: null,
         OR: [
-          { tradeName: { equals: input.tradeName, mode: 'insensitive' } },
-          { legalName: { equals: input.legalName || input.tradeName, mode: 'insensitive' } },
+          { tradeName: { equals: tradeName, mode: 'insensitive' } },
+          { legalName: { equals: legalName, mode: 'insensitive' } },
         ],
       },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     return { company, method: company ? 'name-heuristic' : 'none' };
   } catch {
