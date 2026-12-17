@@ -177,7 +177,10 @@ export function DataTable<T>({
           <tbody>
             {loading
               ? Array.from({ length: SKELETON_ROWS }, (_, rowIndex) => (
-                  <tr key={rowIndex} className="h-[72px] animate-pulse border-b border-line">
+                  <tr
+                    key={rowIndex}
+                    className="h-[72px] motion-safe:animate-pulse border-b border-line"
+                  >
                     {columns.map((_column, columnIndex) => (
                       <td key={columnIndex} className="px-4">
                         <div className="h-4 w-3/4 rounded-lg bg-surface-2" />

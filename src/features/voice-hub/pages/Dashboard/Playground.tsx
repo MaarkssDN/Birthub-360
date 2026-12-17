@@ -397,9 +397,9 @@ export default function PlaygroundPage() {
 
           {/* Audio Waveform Real-time Visualizer */}
           {isListening && (
-            <div className="px-6 py-2 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-4 transition-all animate-fade-in">
+            <div className="px-6 py-2 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-4 transition-[transform,opacity,background-color,border-color,box-shadow,color] animate-fade-in">
               <div className="text-xs font-semibold text-slate-500 flex items-center gap-2">
-                <span className="w-2.5 h-2.5 bg-red-500 rounded-full animate-ping"></span>
+                <span className="w-2.5 h-2.5 bg-red-500 rounded-full motion-safe:animate-ping"></span>
                 <span className="text-red-600">Reconhecimento ativo...</span>
               </div>
               <div className="flex-1 max-w-xs flex justify-end">
@@ -436,9 +436,9 @@ export default function PlaygroundPage() {
                 type="button"
                 onClick={toggleListening}
                 aria-label={isListening ? 'Parar de ouvir' : 'Ouvir mensagem'}
-                className={`p-3 rounded-full transition-all ${
+                className={`p-3 rounded-full transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                   isListening
-                    ? 'bg-red-100 text-red-600 hover:bg-red-200 animate-pulse'
+                    ? 'bg-red-100 text-red-600 hover:bg-red-200 motion-safe:animate-pulse'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >

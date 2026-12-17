@@ -187,7 +187,7 @@ export function ProspectingToolsHub() {
                         </span>
                       ) : (
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wide bg-ok/15 text-ok-active dark:text-ok border border-ok/30 flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-ok animate-pulse" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-ok motion-safe:animate-pulse" />
                           Pronto
                         </span>
                       )}

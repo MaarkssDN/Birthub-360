@@ -112,7 +112,7 @@ export function Sidebar() {
     location.pathname === path || location.pathname.startsWith(`${path}/`);
 
   const navItemClass = (path: string) =>
-    `flex items-center justify-between group/item p-2.5 rounded-xl transition-all duration-200 text-xs font-semibold ${
+    `flex items-center justify-between group/item p-2.5 rounded-xl transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 text-xs font-semibold ${
       isActive(path)
         ? 'shadow-[0_2px_10px_rgba(0,0,0,0.08)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.3)] ring-1 ring-black/5 dark:ring-white/10'
         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/90 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white hover:translate-x-1'
@@ -241,7 +241,7 @@ export function Sidebar() {
   ];
 
   return (
-    <div className="w-64 bg-white/95 dark:bg-[#0c121e]/95 text-slate-800 dark:text-slate-200 h-screen flex flex-col p-4 shrink-0 overflow-y-auto border-r border-slate-200/80 dark:border-slate-800/80 shadow-[4px_0_24px_rgba(0,0,0,0.03)] dark:shadow-[4px_0_24px_rgba(0,0,0,0.25)] backdrop-blur-2xl relative select-none">
+    <div className="w-64 bg-white/95 dark:bg-[#0c121e]/95 text-slate-800 dark:text-slate-200 h-screen flex flex-col p-4 shrink-0 overflow-y-auto border-r border-slate-200/80 dark:border-slate-800/80 shadow-[4px_0_24px_rgba(0,0,0,0.03)] dark:shadow-[4px_0_24px_rgba(0,0,0,0.25)] backdrop-blur-lg relative select-none">
       {/* Brand Header */}
       <div className="mb-4 flex items-center justify-between px-2">
         <div className="flex items-center gap-3">
@@ -268,7 +268,7 @@ export function Sidebar() {
       <button
         type="button"
         onClick={triggerSearch}
-        className="mb-4 flex items-center justify-between gap-2 px-3 py-2 bg-slate-100/80 dark:bg-white/[0.04] hover:bg-slate-200/80 dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 rounded-xl text-xs transition-all border border-slate-200/80 dark:border-white/[0.08] text-left cursor-pointer shadow-sm hover:scale-[1.01] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D4FF]"
+        className="mb-4 flex items-center justify-between gap-2 px-3 py-2 bg-slate-100/80 dark:bg-white/[0.04] hover:bg-slate-200/80 dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 rounded-xl text-xs transition-[transform,opacity,background-color,border-color,box-shadow,color] border border-slate-200/80 dark:border-white/[0.08] text-left cursor-pointer shadow-sm hover:scale-[1.01] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00D4FF]"
       >
         <div className="flex items-center gap-2">
           <Search className="h-3.5 w-3.5 text-slate-400" />
@@ -465,7 +465,7 @@ export function Sidebar() {
       <div className="mt-auto pt-3 border-t border-slate-200/80 dark:border-slate-800/80">
         <div className="px-2 py-1">
           {sessionStatus === 'loading' && !user ? (
-            <div className="flex items-center gap-2.5 text-left animate-pulse">
+            <div className="flex items-center gap-2.5 text-left motion-safe:animate-pulse">
               <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0" />
               <div className="space-y-1.5 flex-1">
                 <div className="h-2.5 w-24 rounded bg-slate-200 dark:bg-slate-800" />

@@ -11,6 +11,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { motion, useInView, useReducedMotion, useScroll, useSpring } from 'framer-motion';
+import { scrollBehavior } from '../../../lib/motion.js';
 import type React from 'react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -833,7 +834,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
       {/* Scroll to top */}
       <button
         className={`lp-scroll-top${showTop ? ' lp-scroll-top--vis' : ''}`}
-        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}
         aria-label="Voltar ao topo"
       >
         <ArrowUp className="w-5 h-5" />

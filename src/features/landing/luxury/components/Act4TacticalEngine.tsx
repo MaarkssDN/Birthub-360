@@ -122,7 +122,7 @@ export function Act4TacticalEngine() {
                         Sessão de voz ilustrativa #8291
                       </span>
                       <span className="flex items-center gap-1.5 text-xs font-mono text-[#22C55E]">
-                        <span className="h-2 w-2 rounded-full bg-[#22C55E] animate-ping" />
+                        <span className="h-2 w-2 rounded-full bg-[#22C55E] motion-safe:animate-ping" />
                         {formatCallTime(callSeconds)} simulados
                       </span>
                     </div>
@@ -198,7 +198,7 @@ export function Act4TacticalEngine() {
                     <span className="font-mono text-xs text-[#00D4FF] font-bold">
                       AGENTE 05 · PROSPECÇÃO
                     </span>
-                    <span className="h-2 w-2 rounded-full bg-[#00D4FF] animate-pulse" />
+                    <span className="h-2 w-2 rounded-full bg-[#00D4FF] motion-safe:animate-pulse" />
                   </div>
                   <p className="text-xs text-[#9EADC8]">
                     Varredura contínua de sinais de expansão, abertura de filiais e contratações em
@@ -217,7 +217,7 @@ export function Act4TacticalEngine() {
                     <span className="font-mono text-xs text-[#FF2D9B] font-bold">
                       AGENTE 07 · COPILOTO IA
                     </span>
-                    <span className="h-2 w-2 rounded-full bg-[#FF2D9B] animate-pulse" />
+                    <span className="h-2 w-2 rounded-full bg-[#FF2D9B] motion-safe:animate-pulse" />
                   </div>
                   <p className="text-xs text-[#9EADC8]">
                     Geração de diagnósticos de gargalo de pipeline e recomendações de fechamento
@@ -236,7 +236,7 @@ export function Act4TacticalEngine() {
                     <span className="font-mono text-xs text-[#FFC107] font-bold">
                       AGENTE 12 · VOZ &amp; CALLS
                     </span>
-                    <span className="h-2 w-2 rounded-full bg-[#FFC107] animate-pulse" />
+                    <span className="h-2 w-2 rounded-full bg-[#FFC107] motion-safe:animate-pulse" />
                   </div>
                   <p className="text-xs text-[#9EADC8]">
                     Transcrição semântica com detecção de sentimento e intenção de compra.

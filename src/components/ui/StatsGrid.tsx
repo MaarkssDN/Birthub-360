@@ -67,7 +67,7 @@ export function StatsGrid({ stats = DEFAULT_STATS, className, ...props }: StatsG
       {stats.map((stat, i) => (
         <div
           key={stat.label}
-          className="relative group rounded-3xl border border-black/5 dark:border-white/10 bg-white/90 dark:bg-[#13151B]/90 backdrop-blur-xl p-6 sm:p-7 shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.5)] hover:border-black/15 dark:hover:border-white/20 transition-all duration-300 hover:-translate-y-1"
+          className="relative group rounded-3xl border border-black/5 dark:border-white/10 bg-white/90 dark:bg-[#13151B]/90 backdrop-blur-xl p-6 sm:p-7 shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.5)] hover:border-black/15 dark:hover:border-white/20 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 hover:-translate-y-1"
           style={{
             borderColor: `${stat.highlightColor}30`,
           }}

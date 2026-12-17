@@ -70,7 +70,7 @@ export function ForecastHub() {
             <button
               type="button"
               onClick={() => setActiveTab('standard')}
-              className={`rounded-lg px-3 py-1.5 transition-all flex items-center gap-1.5 ${
+              className={`rounded-lg px-3 py-1.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center gap-1.5 ${
                 activeTab === 'standard'
                   ? 'bg-brand text-on-brand shadow-sm font-bold'
                   : 'text-ink-2 hover:text-ink'
@@ -81,7 +81,7 @@ export function ForecastHub() {
             <button
               type="button"
               onClick={() => setActiveTab('predictiveOracle')}
-              className={`rounded-lg px-3 py-1.5 transition-all flex items-center gap-1.5 ${
+              className={`rounded-lg px-3 py-1.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center gap-1.5 ${
                 activeTab === 'predictiveOracle'
                   ? 'bg-brand text-on-brand shadow-sm font-bold'
                   : 'text-ink-2 hover:text-ink'

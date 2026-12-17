@@ -117,7 +117,12 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
       SoundFX.play('success');
       try {
         const confetti = (await import('canvas-confetti')).default;
-        confetti({ particleCount: 70, spread: 80, origin: { y: 0.5 } });
+        confetti({
+          disableForReducedMotion: true,
+          particleCount: 70,
+          spread: 80,
+          origin: { y: 0.5 },
+        });
       } catch {
         // ignore
       }
@@ -141,7 +146,12 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
       SoundFX.play('success');
       try {
         const confetti = (await import('canvas-confetti')).default;
-        confetti({ particleCount: 70, spread: 80, origin: { y: 0.5 } });
+        confetti({
+          disableForReducedMotion: true,
+          particleCount: 70,
+          spread: 80,
+          origin: { y: 0.5 },
+        });
       } catch {
         // ignore
       }
@@ -485,7 +495,7 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
               type="button"
               onClick={handleImportSelected}
               disabled={importing || selectedIds.size === 0}
-              className="relative overflow-hidden px-5 py-2.5 bg-brand text-on-brand hover:brightness-110 active:scale-95 rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm hover:shadow-glow-brand w-full sm:w-auto cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative overflow-hidden px-5 py-2.5 bg-brand text-on-brand hover:brightness-110 active:scale-95 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm hover:shadow-glow-brand w-full sm:w-auto cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div
                 className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full hover:translate-x-full transition-transform duration-1000 pointer-events-none"

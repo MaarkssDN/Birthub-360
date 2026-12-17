@@ -285,7 +285,7 @@ export function UnifiedTimelineWidget() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar por contato, empresa, responsável ou evento..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-surface border border-line text-xs text-ink placeholder:text-ink-2 focus:outline-hidden focus:ring-1 focus:ring-brand font-interface transition-all"
+              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-surface border border-line text-xs text-ink placeholder:text-ink-2 focus:outline-hidden focus:ring-1 focus:ring-brand font-interface transition-[transform,opacity,background-color,border-color,box-shadow,color]"
             />
           </div>
 
@@ -301,7 +301,7 @@ export function UnifiedTimelineWidget() {
                   key={p}
                   type="button"
                   onClick={() => setPeriod(p)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
                     isSelected
                       ? 'bg-brand text-white font-bold shadow-xs'
                       : 'text-ink-2 hover:text-ink hover:bg-surface-2'
@@ -324,7 +324,7 @@ export function UnifiedTimelineWidget() {
             <button
               type="button"
               onClick={() => setEntityType('all')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
                 entityType === 'all'
                   ? 'bg-ink text-surface shadow-xs'
                   : 'bg-surface text-ink-2 hover:text-ink border border-line'
@@ -341,7 +341,7 @@ export function UnifiedTimelineWidget() {
                   key={typeKey}
                   type="button"
                   onClick={() => setEntityType(typeKey)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
                     isSelected
                       ? 'bg-brand text-white font-bold shadow-xs'
                       : 'bg-surface text-ink-2 hover:text-ink border border-line'
@@ -359,7 +359,7 @@ export function UnifiedTimelineWidget() {
             <button
               type="button"
               onClick={() => setOutcome('all')}
-              className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+              className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
                 outcome === 'all'
                   ? 'bg-ink text-surface'
                   : 'bg-surface text-ink-2 hover:text-ink border border-line'
@@ -375,7 +375,7 @@ export function UnifiedTimelineWidget() {
                   key={outKey}
                   type="button"
                   onClick={() => setOutcome(outKey)}
-                  className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                  className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
                     isSelected
                       ? cfg.badge + ' font-extrabold ring-1 ring-brand'
                       : 'bg-surface text-ink-2 border-line hover:text-ink'
@@ -465,7 +465,7 @@ export function UnifiedTimelineWidget() {
                   <motion.div
                     key={event.id}
                     variants={staggerItem}
-                    className="relative group rounded-2xl border border-line bg-surface p-4 hover:border-brand/40 hover:shadow-xs transition-all"
+                    className="relative group rounded-2xl border border-line bg-surface p-4 hover:border-brand/40 hover:shadow-xs transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                   >
                     {/* Node marker pin on timeline track */}
                     <div

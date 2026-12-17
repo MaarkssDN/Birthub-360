@@ -157,7 +157,7 @@ export function NotificationCenter({ className = '' }: { className?: string }) {
             {state.status === 'loading' && (
               <div className="space-y-2.5" aria-label="Carregando notificações">
                 {[0, 1, 2].map((i) => (
-                  <div key={i} className="h-16 rounded-lg bg-slate-900 animate-pulse" />
+                  <div key={i} className="h-16 rounded-lg bg-slate-900 motion-safe:animate-pulse" />
                 ))}
               </div>
             )}
