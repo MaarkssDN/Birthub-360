@@ -1,6 +1,8 @@
-import { execSync } from 'node:child_process';
+import { exec } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type {
@@ -54,21 +56,25 @@ function cleanAuditEnv(): NodeJS.ProcessEnv {
 }
 
 /**
- * `npm`/`npx`/`cyclonedx-npm` são `.cmd` no Windows — `execFileSync` sem shell falha com
- * ENOENT/EINVAL. `execSync` com string literal roda via shell do SO em qualquer plataforma
+ * `npm`/`npx`/`cyclonedx-npm` são `.cmd` no Windows — `execFile` sem shell falha com
+ * ENOENT/EINVAL. `exec` com string literal roda via shell do SO em qualquer plataforma
  * (mesmo padrão documentado em check-audit-waivers.ts). Não há input externo na linha.
+ * Assíncrono de propósito: a interface já é Promise, mas a implementação anterior
+ * usava execSync e bloqueava o event loop durante todo o audit/SBOM.
  */
+const execAsync = promisify(exec);
 export class NodeSecuritySweepScanner implements SecuritySweepScanner {
   constructor(private readonly cwd: string = process.cwd()) {}
 
   async runAuditJson(): Promise<string> {
     try {
-      return execSync(AUDIT_COMMAND, {
+      const { stdout } = await execAsync(AUDIT_COMMAND, {
         cwd: this.cwd,
         encoding: 'utf-8',
         env: cleanAuditEnv(),
         maxBuffer: MAX_BUFFER,
       });
+      return stdout;
     } catch (err) {
       // `npm audit` sai com código != 0 quando encontra vulnerabilidade — o JSON completo
       // continua em err.stdout. Sem stdout válido, propaga o erro (fail-closed).
@@ -81,12 +87,12 @@ export class NodeSecuritySweepScanner implements SecuritySweepScanner {
   }
 
   async generateSbom(): Promise<SbomArtifact> {
-    const dir = mkdtempSync(path.join(tmpdir(), 'bh360-sbom-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'bh360-sbom-'));
     const sbomPath = path.join(dir, 'sbom.cdx.json');
     try {
       // Mesma ferramenta e flags de `npm run security:sbom` (package.json), mas em arquivo
       // temporário para não sujar o working tree a cada sweep.
-      execSync(
+      await execAsync(
         `npx --no-install cyclonedx-npm --ignore-npm-errors --output-reproducible --output-format JSON --output-file "${sbomPath}"`,
         {
           cwd: this.cwd,
@@ -95,7 +101,7 @@ export class NodeSecuritySweepScanner implements SecuritySweepScanner {
           maxBuffer: MAX_BUFFER,
         },
       );
-      const content = readFileSync(sbomPath);
+      const content = await readFile(sbomPath);
       const bom = JSON.parse(content.toString('utf-8')) as { components?: unknown };
       return {
         sha256Digest: createHash('sha256').update(content).digest('hex'),
@@ -103,7 +109,7 @@ export class NodeSecuritySweepScanner implements SecuritySweepScanner {
         generatedAt: new Date().toISOString(),
       };
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      await rm(dir, { recursive: true, force: true });
     }
   }
 

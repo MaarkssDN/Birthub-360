@@ -65,6 +65,9 @@ export async function transcribeAudioWithWhisper(
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}` },
     body: form,
+    // Transcrição de áudio longo leva tempo, mas provedor pendurado não pode
+    // segurar o worker indefinidamente.
+    signal: AbortSignal.timeout(180_000),
   });
 
   if (!res.ok) {
