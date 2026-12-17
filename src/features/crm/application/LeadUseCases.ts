@@ -82,6 +82,17 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
       validated.owner = actor.userId;
     }
 
+    // owner só com espaços (payload/import) é "sem dono": sem normalizar,
+    // ele é truthy, pula o round-robin abaixo e o lead nasce com dono
+    // fantasma '   ' que nenhum vendedor enxerga como seu.
+    if (
+      validated.owner !== undefined &&
+      validated.owner !== null &&
+      validated.owner.trim() === ''
+    ) {
+      validated.owner = null;
+    }
+
     // Bloqueia lead duplicado para a mesma empresa no mesmo funil (Lead x Negócio já são
     // objetos distintos por natureza, ver LeadFunnel — não impedimos os dois coexistirem).
     // Cobre o caso de um vendedor tentar capturar uma empresa que outro já capturou.
