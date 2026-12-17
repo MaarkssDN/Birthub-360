@@ -46,6 +46,7 @@ import {
 } from './src/bootstrap/observability.js';
 import { mountApiDocs } from './src/bootstrap/apiDocs.js';
 import { mountHealthChecks } from './src/bootstrap/healthchecks.js';
+import { applyHttpTimeouts } from './src/bootstrap/httpTimeouts.js';
 import { mountAuthHandler } from './src/bootstrap/auth.js';
 import { mountBullBoard } from './src/bootstrap/bullBoard.js';
 import { mountFeatureRoutes } from './src/bootstrap/routes.js';
@@ -116,6 +117,7 @@ async function startServer() {
   bootstrapApplicationServices();
 
   const server = app.listen(PORT, '0.0.0.0', () => {
+    applyHttpTimeouts(server);
     logger.info({ port: PORT, env: env.NODE_ENV }, `Server running on http://localhost:${PORT}`);
   });
 
