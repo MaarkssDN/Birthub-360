@@ -64,12 +64,16 @@ export interface QueueFailureState {
 export function buildFailureState(
   input: Pick<
     DeadLetterInput,
-    'queue' | 'jobId' | 'jobName' | 'attemptsMade' | 'error' | 'correlationId'
+    'queue' | 'jobId' | 'jobName' | 'organizationId' | 'attemptsMade' | 'error' | 'correlationId'
   >,
 ): QueueFailureState {
   const lastError = sanitizeError(input.error);
   const correlationId = input.correlationId ?? null;
-  const stableIdentity = `${input.queue}:${input.jobId ?? input.jobName}:${correlationId ?? 'no-correlation'}`;
+  // A organização entra na identidade: o mesmo jobId/correlationId em tenants
+  // distintos são falhas distintas e nunca podem colidir na mesma reprocessKey
+  // (B2-15 — isolamento tenant também na idempotência da DLQ).
+  const organizationId = input.organizationId?.trim() || 'system';
+  const stableIdentity = `${organizationId}:${input.queue}:${input.jobId ?? input.jobName}:${correlationId ?? 'no-correlation'}`;
   return {
     attempts: input.attemptsMade,
     lastError,
@@ -79,19 +83,38 @@ export function buildFailureState(
   };
 }
 
+/**
+ * Escopo da DLQ (B2-15): com organização, o registro é do tenant e pode carregar o
+ * payload sanitizado para reprocessamento tenant-scoped. Sem organização, o registro
+ * é de sistema/global e guarda SOMENTE metadados — nunca o payload do job, que pode
+ * conter dados de um tenant e vazaria num scan global sem organização (decisão
+ * vigente: scan de DLQ só com metadados globais).
+ */
+export type DeadLetterScope = 'tenant' | 'system';
+
+export function deadLetterScope(input: Pick<DeadLetterInput, 'organizationId'>): DeadLetterScope {
+  return input.organizationId?.trim() ? 'tenant' : 'system';
+}
+
 /** Nunca lança: failure-state não pode transformar a falha original numa segunda falha. */
 export async function recordDeadLetter(input: DeadLetterInput): Promise<void> {
   const failure = buildFailureState(input);
+  const scope = deadLetterScope(input);
   try {
     await prisma.auditLog.create({
       data: {
+        // Id determinístico derivado da reprocessKey: evento de falha repetido
+        // (worker reiniciado, listener duplicado, replay) não duplica o registro
+        // da DLQ — a segunda gravação colide na PK e é tratada como já registrada.
+        id: `dlq_${failure.reprocessKey}`,
         action: 'QUEUE_DEAD_LETTER',
         entity: 'Queue',
         entityId: input.jobId ?? null,
-        tenantId: input.organizationId ?? '',
+        tenantId: input.organizationId?.trim() ?? '',
         details: JSON.stringify({
           queue: input.queue,
           jobName: input.jobName,
+          scope,
           attempts: failure.attempts,
           attemptsMade: failure.attempts, // compatibilidade com leitores antigos
           lastError: failure.lastError,
@@ -99,11 +122,15 @@ export async function recordDeadLetter(input: DeadLetterInput): Promise<void> {
           failedAt: failure.failedAt,
           correlationId: failure.correlationId,
           reprocessKey: failure.reprocessKey,
-          data: input.data !== undefined ? sanitize(input.data) : undefined,
+          // Payload só em escopo tenant; em escopo system/global, metadados apenas.
+          data: scope === 'tenant' && input.data !== undefined ? sanitize(input.data) : undefined,
         }),
       },
     });
   } catch (err: any) {
+    // P2002 = unique violation na PK determinística: este failure state já foi
+    // registrado — idempotência cumprida, não é falha nova nem falso sucesso.
+    if (err?.code === 'P2002') return;
     logger.error(
       { err, queue: input.queue, jobId: input.jobId },
       'Falha ao registrar job na dead-letter',
