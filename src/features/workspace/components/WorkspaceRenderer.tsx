@@ -32,12 +32,11 @@ export interface WorkspaceLayoutDef {
 // ============================================================================
 
 // Componentes Placeholders genéricos para o Renderer
-function PlaceholderWidget({ code, config }: { code: string; config?: any }) {
+function PlaceholderWidget(_props: { code: string; config?: any }) {
   return (
     <div className="flex min-h-[120px] flex-col items-center justify-center rounded-card border border-dashed border-line bg-surface p-4 text-center">
       <Layers className="mb-2 h-6 w-6 text-ink-2 opacity-50" />
       <span className="text-sm font-semibold text-ink-2">Widget não encontrado</span>
-      <span className="text-xs text-ink-2 opacity-70">Code: {code}</span>
     </div>
   );
 }

@@ -44,10 +44,37 @@ export class PrismaFeatureFlagRepository implements FeatureFlagRepository {
       orderBy: { key: 'asc' },
     });
 
-    return flags.map((flag) => ({
-      ...flag,
-      organizationOverride: flag.organizationOverrides[0] ?? null,
-    }));
+    // RES-004: resolve o nome de quem alterou (escopado à organização) para a UI
+    // nunca precisar exibir `updatedByUserId`.
+    const actorIds = [
+      ...new Set(
+        flags
+          .map((flag) => flag.organizationOverrides[0]?.updatedByUserId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    const actors = actorIds.length
+      ? await prisma.user.findMany({
+          where: { id: { in: actorIds }, organizationId },
+          select: { id: true, name: true },
+        })
+      : [];
+    const nameById = new Map(actors.map((actor) => [actor.id, actor.name]));
+
+    return flags.map((flag) => {
+      const override = flag.organizationOverrides[0] ?? null;
+      return {
+        ...flag,
+        organizationOverride: override
+          ? {
+              ...override,
+              updatedByName: override.updatedByUserId
+                ? (nameById.get(override.updatedByUserId) ?? null)
+                : null,
+            }
+          : null,
+      };
+    });
   }
 
   async upsertOrganizationOverride(

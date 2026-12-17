@@ -37,6 +37,35 @@ import { BlockedState, SourceRequiredIcon } from '../../../components/ui/Blocked
 import { Skeleton } from '../../../components/ui/Skeleton.js';
 import { api } from '../../../lib/api.js';
 
+// RES-004: a UI mostra nome/estado amigáveis, nunca a chave técnica do provedor.
+const PROVIDER_STATUS_LABEL: Record<string, string> = {
+  active: 'ativo',
+  available: 'disponível',
+  configured: 'configurado',
+  connected: 'conectado',
+  disabled: 'desativado',
+  error: 'erro',
+  healthy: 'saudável',
+  not_configured: 'não configurado',
+  not_validated: 'não validado',
+  ok: 'ok',
+  partial: 'parcial',
+  unavailable: 'indisponível',
+  unknown: 'desconhecido',
+};
+
+function providerLabel(id: string): string {
+  const spaced = id
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[-_]+/g, ' ')
+    .trim();
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : 'Provedor';
+}
+
+function providerStatusLabel(status: string): string {
+  return PROVIDER_STATUS_LABEL[status] ?? status.replace(/[-_]+/g, ' ');
+}
+
 type ProviderState = {
   id: string;
   configured?: boolean;
@@ -269,8 +298,8 @@ export function ProspeccaoInteligenteHub() {
                 </CardHeader>
                 <CardContent className="flex flex-wrap gap-2 border-t border-[var(--line)] pt-4">
                   {(providers || []).map((p) => (
-                    <Badge key={p.id} variant="outline" className="text-xs font-mono">
-                      {p.id}: {p.status}
+                    <Badge key={p.id} variant="outline" className="text-xs">
+                      {providerLabel(p.id)}: {providerStatusLabel(p.status)}
                       {p.configured === false ? ' · não configurado' : ''}
                     </Badge>
                   ))}
