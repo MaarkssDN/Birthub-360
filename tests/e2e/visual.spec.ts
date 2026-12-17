@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { navigateViaSidebar, signUp, uniqueTestEmail, waitForAppReady } from './helpers';
+import { waitForUiSettled } from './ui-settle';
 
 // Regressão visual das telas-chave, light e dark. Primeira execução (`npx playwright test
 // tests/e2e/visual.spec.ts --update-snapshots`) gera os PNGs de baseline em
@@ -70,7 +71,7 @@ test.describe('Regressão visual', () => {
       await setTheme(page, theme);
       await signUp(page, { email: uniqueTestEmail(`visual-dash-${theme}`) });
       await waitForAppReady(page);
-      await page.waitForTimeout(1000);
+      await waitForUiSettled(page);
       await expect(page).toHaveScreenshot(`dashboard-${theme}.png`, {
         ...DASHBOARD_SCREENSHOT_OPTIONS,
         mask: [
@@ -98,7 +99,7 @@ test.describe('Regressão visual', () => {
       await expect(page.getByRole('heading', { name: 'Lead Recebido' }).first()).toBeVisible({
         timeout: 30_000,
       });
-      await page.waitForTimeout(1000);
+      await waitForUiSettled(page);
       await expect(page).toHaveScreenshot(`crm-board-${theme}.png`, SCREENSHOT_OPTIONS);
     });
   }

@@ -52,7 +52,7 @@ describe('Drawer', () => {
     expect(screen.getByRole('button', { name: 'Fechar gaveta' })).toHaveFocus();
   });
 
-  it.skip('devolve o foco ao elemento que estava focado antes de abrir, quando fecha', async () => {
+  it('devolve o foco ao elemento que estava focado antes de abrir, quando fecha', async () => {
     const user = userEvent.setup();
     function Harness() {
       const [open, setOpen] = useState(false);

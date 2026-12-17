@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { waitForUiSettled } from './ui-settle';
 
 const EVIDENCE_DIR = path.resolve(process.cwd(), 'docs/homologacao/evidence-fase-05');
 
@@ -175,7 +176,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       await expect(dialog).toBeVisible();
 
       // Aguardar o foco inicial assentar no botão principal do modal
-      await page.waitForTimeout(100);
+      await waitForUiSettled(page);
 
       // Pressionar Tab repetidamente e verificar que o foco permanece no dialog
       for (let i = 0; i < 6; i++) {
@@ -281,7 +282,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       // Alternar repetidamente 4 vezes (teste de robustez)
       for (let i = 0; i < 4; i++) {
         await themeToggle.click();
-        await page.waitForTimeout(100);
+        await waitForUiSettled(page);
       }
 
       // Garantir que está em Light e recarregar a página para testar persistência
@@ -409,7 +410,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
     }, testInfo) => {
       await page.goto('/');
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(500);
+      await waitForUiSettled(page);
 
       const axeResults = await new AxeBuilder({ page }).analyze();
       const blocking = axeResults.violations.filter((v) =>
@@ -429,7 +430,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
     }, testInfo) => {
       await page.goto('/login');
       await page.waitForLoadState('domcontentloaded');
-      await page.waitForTimeout(500);
+      await waitForUiSettled(page);
 
       const axeResults = await new AxeBuilder({ page })
         .include('#root')

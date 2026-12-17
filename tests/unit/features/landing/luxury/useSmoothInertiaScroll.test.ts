@@ -86,9 +86,8 @@ describe('useSmoothInertiaScroll', () => {
     window.dispatchEvent(wheel);
 
     expect(wheel.defaultPrevented).toBe(true);
-    // rAF do jsdom dispara em ~16ms; aguarda o primeiro frame de interpolação
-    await new Promise((r) => setTimeout(r, 60));
-    expect(window.scrollTo).toHaveBeenCalled();
+    // Espera determinística pelo primeiro frame de interpolação (rAF), sem sleep fixo.
+    await vi.waitFor(() => expect(window.scrollTo).toHaveBeenCalled());
   });
 
   it('não intercepta wheel originado dentro de input/textarea', () => {

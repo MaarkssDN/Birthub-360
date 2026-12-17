@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signUp, uniqueTestEmail } from './helpers';
+import { waitForUiSettled } from './ui-settle';
 
 // Cobertura oficial do Kanban do CRM (Etapa 06) — antes desta suíte não existia nenhum teste E2E
 // real de drag por mouse, drag por teclado, KanbanCard ou LeadDetailDrawer (só navegação, ver
@@ -250,14 +251,14 @@ test.describe('Kanban do CRM — drag e drop', () => {
     await expect(page.getByText(/sobre a coluna Cadência Iniciada/)).toBeVisible({
       timeout: 10_000,
     });
-    // O listener do dnd-kit já está ativo; a pausa curta aguarda o measureDroppableContainers
+    // O listener do dnd-kit já está ativo; waitForUiSettled aguarda o measureDroppableContainers
     // assíncrono entre movimentos sequenciais.
-    await page.waitForTimeout(200);
+    await waitForUiSettled(page);
     await page.keyboard.press('ArrowRight'); // Cadência Iniciada -> Qualificação (SDR)
     await expect(page.getByText(/sobre a coluna Qualificação \(SDR\)/)).toBeVisible({
       timeout: 10_000,
     });
-    await page.waitForTimeout(200);
+    await waitForUiSettled(page);
     await page.keyboard.press('ArrowLeft'); // Qualificação (SDR) -> Cadência Iniciada
     await expect(page.getByText(/sobre a coluna Cadência Iniciada/)).toBeVisible({
       timeout: 10_000,
