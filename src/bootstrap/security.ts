@@ -20,6 +20,22 @@ export const ALLOWED_ORIGINS = env.ALLOWED_ORIGINS
  * Deve rodar antes de qualquer outra etapa de bootstrap — falha rápido no boot em vez de deixar
  * a aplicação subir "saudável" enquanto rejeita todo tráfego real por CORS.
  */
+/**
+ * Filtro de compressão: delega ao filtro padrão do `compression` (tipos
+ * compressíveis + respeito a `Cache-Control: no-transform`), exceto para
+ * SSE — stream de eventos não pode ser bufferizado pelo compressor.
+ */
+export function shouldCompressResponse(
+  req: Parameters<typeof compression.filter>[0],
+  res: Parameters<typeof compression.filter>[1],
+): boolean {
+  const contentType = String(res.getHeader('Content-Type') ?? '');
+  if (contentType.includes('text/event-stream')) return false;
+  const cacheControl = String(res.getHeader('Cache-Control') ?? '');
+  if (/(?:^|,)\s*no-transform\b/.test(cacheControl)) return false;
+  return compression.filter(req, res);
+}
+
 export function assertAllowedOriginsConfigured(): void {
   if (env.NODE_ENV === 'production' && !env.ALLOWED_ORIGINS) {
     console.error('FATAL ERROR: ALLOWED_ORIGINS não está definida em produção. Encerrando.');
@@ -220,6 +236,8 @@ export function applySecurityMiddleware(app: Express): void {
   // Proteção CSRF
   app.use(csrfGuard);
 
-  // Compressão gzip/brotli — reduz tamanho de resposta até 70%
-  app.use(compression());
+  // Compressão gzip/brotli — reduz tamanho de resposta até 70%.
+  // SSE (text/event-stream) fica fora: o compressor bufferiza os eventos e o
+  // heartbeat, atrasando o stream e anulando o keepalive contra proxies.
+  app.use(compression({ filter: shouldCompressResponse }));
 }

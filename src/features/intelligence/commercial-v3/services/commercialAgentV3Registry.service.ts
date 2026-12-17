@@ -42,6 +42,12 @@ export class CommercialAgentV3RegistryService {
   > = new Map();
   private handoffs: Record<string, Array<[string, string, string]>> = {};
   private executionPolicy: Record<string, unknown> = {};
+  // Cache LRU limitado do conteúdo dos playbooks (assets estáticos): sem ele,
+  // cada leitura repetia readFileSync no caminho da requisição.
+  private playbookContentCache = new Map<string, string>();
+  private playbookContentCacheChars = 0;
+  private static readonly PLAYBOOK_CACHE_MAX_ENTRIES = 64;
+  private static readonly PLAYBOOK_CACHE_MAX_CHARS = 4_000_000;
 
   private constructor() {
     this.loadCatalog();
@@ -118,10 +124,32 @@ export class CommercialAgentV3RegistryService {
     const pb = playbooks.find((p) => p.id === playbookId);
     if (!pb) return null;
 
+    const cacheKey = `${agentId}:${playbookId}`;
+    const cachedContent = this.playbookContentCache.get(cacheKey);
+    if (cachedContent !== undefined) {
+      // LRU: reinsertion marca como mais recente.
+      this.playbookContentCache.delete(cacheKey);
+      this.playbookContentCache.set(cacheKey, cachedContent);
+      return { playbook: pb, content: cachedContent };
+    }
+
     const fullPath = path.join(ASSETS_ROOT, pb.path);
     if (!fs.existsSync(fullPath)) return null;
 
     const content = fs.readFileSync(fullPath, 'utf-8');
+    if (content.length <= CommercialAgentV3RegistryService.PLAYBOOK_CACHE_MAX_CHARS) {
+      this.playbookContentCache.set(cacheKey, content);
+      this.playbookContentCacheChars += content.length;
+      while (
+        this.playbookContentCache.size > CommercialAgentV3RegistryService.PLAYBOOK_CACHE_MAX_ENTRIES ||
+        this.playbookContentCacheChars > CommercialAgentV3RegistryService.PLAYBOOK_CACHE_MAX_CHARS
+      ) {
+        const oldest = this.playbookContentCache.keys().next().value;
+        if (oldest === undefined) break;
+        this.playbookContentCacheChars -= this.playbookContentCache.get(oldest)?.length ?? 0;
+        this.playbookContentCache.delete(oldest);
+      }
+    }
     return {
       playbook: pb,
       content,
