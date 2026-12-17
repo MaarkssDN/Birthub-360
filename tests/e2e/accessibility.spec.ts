@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { navigateViaSidebar, signUp, uniqueTestEmail, waitForAppReady } from './helpers';
+import { waitForUiSettled } from './ui-settle';
 
 // Varredura automática de acessibilidade (axe-core) nas telas principais. Não bloqueia em toda e
 // qualquer violação — o app tem um backlog conhecido de achados `moderate`/`minor` (ver
@@ -83,9 +84,9 @@ async function assertNoBlockingViolations(
   // enxerga animações da Web Animations API nativa — quando o Framer Motion anima `opacity` via
   // spring/tween simples, ele usa requestAnimationFrame e escreve o estilo diretamente, sem passar
   // por `Element.animate()`, daí o wait anterior resolver instantaneamente sem a animação ter de
-  // fato terminado. Buffer fixo cobre a maior entrada de tela conhecida no app (relógio da
-  // LoginScreen, 0.55s) com folga adicional pra variação de performance do runner de CI.
-  await page.waitForTimeout(1000);
+  // fato terminado. waitForUiSettled observa a geometria até estabilizar (ver ui-settle.ts),
+  // cobrindo a entrada do relógio da LoginScreen (0.55s) sem buffer fixo.
+  await waitForUiSettled(page);
   const results = await new AxeBuilder({ page }).analyze();
 
   await testInfo.attach('axe-results', {

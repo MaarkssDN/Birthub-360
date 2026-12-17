@@ -127,6 +127,22 @@ function Drawer({
 }: DrawerProps) {
   const isConvenienceMode =
     isOpen !== undefined || onClose !== undefined || title !== undefined || subtitle !== undefined;
+  const effectiveOpen = open ?? isOpen ?? false;
+  // Modo conveniência não usa DrawerTrigger: sem gatilho registrado, o Radix não
+  // tem para onde devolver o foco ao fechar. Capturamos o elemento focado na
+  // transição fechado→aberto e restauramos em onCloseAutoFocus (requisito de
+  // acessibilidade: foco volta ao gatilho no fechamento).
+  const previouslyFocusedRef = React.useRef<HTMLElement | null>(null);
+  const wasOpenRef = React.useRef(false);
+  // Captura durante o render da transição: num efeito, o Radix já teria movido
+  // o foco para dentro do painel e o gatilho original se perderia.
+  if (effectiveOpen && !wasOpenRef.current && typeof document !== 'undefined') {
+    previouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+  React.useEffect(() => {
+    wasOpenRef.current = effectiveOpen;
+  }, [effectiveOpen]);
   if (!isConvenienceMode) {
     return (
       <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props}>
@@ -135,7 +151,6 @@ function Drawer({
     );
   }
 
-  const effectiveOpen = open ?? isOpen ?? false;
   const handleOpenChange = (newOpen: boolean) => {
     if (onOpenChange) onOpenChange(newOpen);
     if (!newOpen && onClose) onClose();
@@ -145,6 +160,13 @@ function Drawer({
     <DialogPrimitive.Root open={effectiveOpen} onOpenChange={handleOpenChange} {...props}>
       <DrawerContent
         side={side}
+        onCloseAutoFocus={(event) => {
+          const target = previouslyFocusedRef.current;
+          if (target && document.contains(target)) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}
         // Sem subtitle, desliga o aria-describedby automático do Radix (evita referência vazia).
         {...(subtitle ? {} : { 'aria-describedby': undefined })}
       >

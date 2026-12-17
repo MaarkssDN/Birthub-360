@@ -1,7 +1,11 @@
 import { test, expect } from '@playwright/test';
 
-const BASE_URL = 'http://localhost:3024';
-
+// Auditoria visual manual (fora do gate: testIgnore em playwright.config.ts).
+// Correção FIX-CI-GATES-20261215 frente 4 (achados AUDIT-TESTES-20261215):
+// sem URL/porta hardcoded (usa o baseURL do config), sem caminho Windows
+// hardcoded (artefatos via testInfo.outputPath), sem waitForTimeout fixo
+// (aguarda document.fonts.ready) e sem engolir erro em try/catch — rota que
+// falha reprova o teste, com asserções reais de resposta e título.
 const ROUTES = [
   { path: '/', name: 'Welcome Screen', public: true },
   { path: '/login', name: 'Login Screen', public: true },
@@ -57,76 +61,36 @@ const ROUTES = [
 ];
 
 test.describe('Visual Audit', () => {
-  test.beforeEach(async ({ page }) => {
-    // Wait for fonts to load
-    await page.waitForLoadState('networkidle');
-  });
+  for (const route of ROUTES) {
+    test(`Capture: ${route.name} (${route.path})`, async ({ page }, testInfo) => {
+      const response = await page.goto(route.path, {
+        waitUntil: 'networkidle',
+        timeout: 30000,
+      });
+      expect(response, `sem resposta HTTP para ${route.path}`).not.toBeNull();
+      expect(response!.status(), `status HTTP de ${route.path}`).toBeLessThan(400);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await expect(page).toHaveTitle(/.+/);
 
-  ROUTES.forEach((route) => {
-    test(`Capture: ${route.name} (${route.path})`, async ({ page }) => {
-      const url = `${BASE_URL}${route.path}`;
+      const safeName = route.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+      await page.screenshot({
+        path: testInfo.outputPath(`${safeName}.png`),
+        fullPage: true,
+      });
 
-      try {
-        await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
-
-        // Wait for page to be ready
-        await page.waitForTimeout(2000);
-
-        // Take full page screenshot
-        const safeName = route.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
-        await page.screenshot({
-          path: `C:\\Github\\Birthub-360\\visual-audit\\${safeName}.png`,
-          fullPage: true,
-        });
-
-        // Capture accessibility tree
-        const accessibilityTree = await page.accessibility.snapshot();
-
-        // Capture page title
-        const title = await page.title();
-
-        // Capture URL
-        const currentUrl = page.url();
-
-        // Save metadata
-        const metadata = {
-          route: route.path,
-          name: route.name,
-          title,
-          url: currentUrl,
-          public: route.public,
-          timestamp: new Date().toISOString(),
-          accessible: !!accessibilityTree,
-        };
-
-        // Save metadata to JSON
-        const fs = await import('fs');
-        const path = await import('path');
-        const metadataPath = path.join(
-          'C:\\Github\\Birthub-360\\visual-audit',
-          `${safeName}-metadata.json`
-        );
-        fs.writeFileSync(metadataPath, JSON.stringify(metadata, null, 2));
-
-        console.log(`✓ Captured: ${route.name}`);
-      } catch (error) {
-        console.error(`✗ Failed: ${route.name}`, error.message);
-        // Save error metadata
-        const fs = await import('fs');
-        const path = await import('path');
-        const safeName = route.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
-        const errorMetadata = {
-          route: route.path,
-          name: route.name,
-          error: error.message,
-          timestamp: new Date().toISOString(),
-        };
-        const errorPath = path.join(
-          'C:\\Github\\Birthub-360\\visual-audit',
-          `${safeName}-error.json`
-        );
-        fs.writeFileSync(errorPath, JSON.stringify(errorMetadata, null, 2));
-      }
+      const metadata = {
+        route: route.path,
+        name: route.name,
+        title: await page.title(),
+        url: page.url(),
+        public: route.public,
+        timestamp: new Date().toISOString(),
+        ariaSnapshot: await page.locator('body').ariaSnapshot(),
+      };
+      await testInfo.attach(`${safeName}-metadata.json`, {
+        body: JSON.stringify(metadata, null, 2),
+        contentType: 'application/json',
+      });
     });
-  });
+  }
 });

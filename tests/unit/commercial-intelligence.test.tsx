@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { CommercialIntelligenceHub } from '../../src/features/commercial-intelligence/components/CommercialIntelligenceHub';
 import { BrowserRouter } from 'react-router-dom';
@@ -15,13 +15,13 @@ vi.mock('../../src/contexts/AuthContext', () => ({
 
 describe('CommercialIntelligenceHub', () => {
   it('renders without crashing', () => {
-    render(
+    const { container } = render(
       <BrowserRouter>
         <AuthProvider>
           <CommercialIntelligenceHub />
         </AuthProvider>
       </BrowserRouter>,
     );
-    expect(true).toBe(true);
+    expect(container.firstChild).not.toBeNull();
   });
 });

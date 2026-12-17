@@ -133,14 +133,32 @@ describe('Security - SQL Injection Prevention', () => {
   });
 
   describe('Verificação de prepared statements', () => {
-    it('Prisma usa prepared statements por padrão', () => {
-      // Este teste é documentacional - o Prisma usa prepared statements
-      // automaticamente para todas as queries, prevenindo SQL injection
-      // Se alguém usar raw SQL via prisma.$queryRaw(), deve sanitizar manualmente
-
-      // Verifica se não há uso de $queryRaw com concatenação de string
-      // (grep manual seria necessário, este é um placeholder)
-      expect(true).toBe(true);
+    it('uso de $queryRawUnsafe/$executeRawUnsafe restrito aos arquivos aprovados', async () => {
+      // Guard estático (achado P2 AUDIT-TESTES-20261215): o Prisma usa prepared
+      // statements por padrão, mas as variantes Unsafe executam a string como
+      // recebida — valores só são seguros se passados como parâmetros. Este
+      // teste congela o conjunto de arquivos de src/ que chamam as variantes
+      // Unsafe; um arquivo novo usando Unsafe reprova aqui e exige revisão de
+      // segurança + atualização consciente desta lista (nunca só para ficar verde).
+      const { readdir, readFile } = await import('node:fs/promises');
+      const path = await import('node:path');
+      const srcDir = path.resolve(process.cwd(), 'src');
+      const entries = await readdir(srcDir, { recursive: true });
+      const callPattern = /\$(queryRawUnsafe|executeRawUnsafe)\s*[<(]/;
+      const offenders: string[] = [];
+      for (const entry of entries) {
+        if (!/\.(ts|tsx)$/.test(entry)) continue;
+        const content = await readFile(path.join(srcDir, entry), 'utf8');
+        if (callPattern.test(content)) {
+          offenders.push(`src/${entry.split(path.sep).join('/')}`);
+        }
+      }
+      expect(offenders.sort()).toEqual([
+        'src/bootstrap/dbRoleCheck.ts',
+        'src/features/prospecting/outbound/server/db.ts',
+        'src/lib/prisma.ts',
+        'src/lib/queue/outbox/prismaOutbox.repository.ts',
+      ]);
     });
   });
 });
