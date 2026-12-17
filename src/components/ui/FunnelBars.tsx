@@ -45,7 +45,7 @@ export function FunnelBars({
             >
               <div
                 className={cn(
-                  'h-full rounded-full transition-all duration-700 relative overflow-hidden',
+                  'h-full rounded-full transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-700 relative overflow-hidden',
                   TONE_BAR[item.tone ?? 'brand'],
                 )}
                 style={{ width: `${widthPct}%` }}

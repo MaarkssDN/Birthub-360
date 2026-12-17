@@ -53,7 +53,7 @@ export function SpotlightCard({
       onMouseMove={handleMouseMove}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`relative rounded-2xl bg-[#14141A] border border-white/[0.08] overflow-hidden transition-all duration-300 ${className}`}
+      className={`relative rounded-2xl bg-[#14141A] border border-white/[0.08] overflow-hidden transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${className}`}
     >
       {/* Luz cáustica pontual reativa ao cursor (Spotlight Beam) */}
       <div

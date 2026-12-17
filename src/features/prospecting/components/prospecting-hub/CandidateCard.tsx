@@ -243,7 +243,7 @@ export function CandidateCard({
         <div className="mt-1 mr-3">
           <input
             type="checkbox"
-            className="rounded border-line text-brand focus:ring-brand w-5 h-5 cursor-pointer transition-transform active:scale-90"
+            className="rounded border-line text-brand focus:ring-brand w-5 h-5 cursor-pointer transition-transform motion-safe:active:scale-90"
             aria-label={`Selecionar ${candidate.tradeName}`}
             disabled={candidate.source === 'googlePlaces'}
             checked={!!isSelected}
@@ -272,7 +272,7 @@ export function CandidateCard({
               }`}
             >
               {finalScore >= 75 && (
-                <span className="w-1.5 h-1.5 rounded-full bg-success animate-ping" />
+                <span className="w-1.5 h-1.5 rounded-full bg-success motion-safe:animate-ping" />
               )}
               <TrendingUp size={11} /> Fit {finalScore}% {isEstimate && '(estimado)'}
             </div>
@@ -657,7 +657,7 @@ export function CandidateCard({
                 }}
                 disabled={isPromoting || isRejecting || candidate.source === 'googlePlaces'}
                 title="Descarta este candidato e o exclui de buscas futuras"
-                className="bg-surface-2 border border-line text-ink-2 px-4 py-2.5 rounded-xl font-bold text-xs hover:border-danger/50 hover:text-danger-active dark:hover:text-danger transition-[transform,border-color,color] duration-[var(--dur-fast,160ms)] hover:scale-[1.01] active:scale-95 flex items-center gap-2 w-full sm:w-auto justify-center disabled:opacity-60 cursor-pointer"
+                className="bg-surface-2 border border-line text-ink-2 px-4 py-2.5 rounded-xl font-bold text-xs hover:border-danger/50 hover:text-danger-active dark:hover:text-danger transition-[transform,border-color,color] duration-[var(--dur-fast,160ms)] motion-safe:hover:scale-[1.01] motion-safe:active:scale-95 flex items-center gap-2 w-full sm:w-auto justify-center disabled:opacity-60 cursor-pointer"
               >
                 {isRejecting ? (
                   <Loader2 className="animate-spin" size={15} />
@@ -674,10 +674,10 @@ export function CandidateCard({
                 onPromote();
               }}
               disabled={isPromoting || isRejecting || candidate.source === 'googlePlaces'}
-              className="relative overflow-hidden bg-[var(--color-interactive-primary)] hover:bg-[var(--color-interactive-hover)] text-on-brand px-5 py-2.5 rounded-xl font-bold text-xs hover:brightness-110 active:scale-95 transition-[transform,background-color,box-shadow,filter] duration-[var(--dur-fast,160ms)] flex items-center gap-2 shadow-card hover:scale-[1.02] w-full sm:w-auto justify-center disabled:opacity-60 cursor-pointer"
+              className="relative overflow-hidden bg-[var(--color-interactive-primary)] hover:bg-[var(--color-interactive-hover)] text-on-brand px-5 py-2.5 rounded-xl font-bold text-xs hover:brightness-110 motion-safe:active:scale-95 transition-[transform,background-color,box-shadow,filter] duration-[var(--dur-fast,160ms)] flex items-center gap-2 shadow-card motion-safe:hover:scale-[1.02] w-full sm:w-auto justify-center disabled:opacity-60 cursor-pointer"
             >
               <div
-                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full hover:translate-x-full transition-transform duration-[var(--dur-slowest,500ms)] pointer-events-none"
+                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full motion-safe:hover:translate-x-full transition-transform duration-[var(--dur-slowest,500ms)] pointer-events-none"
                 aria-hidden="true"
               />
               {isPromoting ? (

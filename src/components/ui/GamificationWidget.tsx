@@ -130,7 +130,7 @@ export function GamificationWidget({
   const progressPercent = Math.min(100, Math.round((xp / nextLevelXp) * 100));
 
   return (
-    <div className="relative overflow-hidden rounded-card-lg border border-brand/40 bg-surface-elevated/85 backdrop-blur-2xl p-5 shadow-glow-brand transition-all duration-300">
+    <div className="relative overflow-hidden rounded-card-lg border border-brand/40 bg-surface-elevated/85 backdrop-blur-lg p-5 shadow-glow-brand transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300">
       {/* Luz Especular de Fundo */}
       <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand/15 blur-3xl" />
       <div className="pointer-events-none absolute -left-16 -bottom-16 h-48 w-48 rounded-full bg-accent-cyan/10 blur-3xl" />
@@ -231,7 +231,7 @@ export function GamificationWidget({
             className="relative h-full rounded-full bg-gradient-to-r from-brand via-brand-2 to-white shadow-glow-brand-strong"
           >
             {/* Feixe de luz correndo sobre o progresso */}
-            <span className="absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.7),transparent)] animate-pulse" />
+            <span className="absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.7),transparent)] motion-safe:animate-pulse" />
           </motion.div>
         </div>
       </div>
@@ -256,7 +256,7 @@ export function GamificationWidget({
                     setActiveTab('missions');
                   }}
                   className={cn(
-                    'rounded-control px-3 py-1 text-xs font-bold transition-all',
+                    'rounded-control px-3 py-1 text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color]',
                     activeTab === 'missions'
                       ? 'bg-brand text-on-brand shadow-sm'
                       : 'text-ink-2 hover:bg-surface-interactive hover:text-ink',
@@ -271,7 +271,7 @@ export function GamificationWidget({
                     setActiveTab('achievements');
                   }}
                   className={cn(
-                    'rounded-control px-3 py-1 text-xs font-bold transition-all',
+                    'rounded-control px-3 py-1 text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color]',
                     activeTab === 'achievements'
                       ? 'bg-brand text-on-brand shadow-sm'
                       : 'text-ink-2 hover:bg-surface-interactive hover:text-ink',
@@ -289,7 +289,7 @@ export function GamificationWidget({
                   <div
                     key={mission.id}
                     className={cn(
-                      'flex w-full items-center justify-between rounded-xl border p-3 text-xs text-left transition-all duration-200',
+                      'flex w-full items-center justify-between rounded-xl border p-3 text-xs text-left transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200',
                       mission.done
                         ? 'border-success/40 bg-success/10 text-ink-2'
                         : 'border-line/70 bg-surface/70 text-ink',
@@ -330,7 +330,7 @@ export function GamificationWidget({
                       key={item.id}
                       maxTiltDegrees={5}
                       className={cn(
-                        'rounded-xl border p-3 flex flex-col justify-between transition-all backdrop-blur-md',
+                        'rounded-xl border p-3 flex flex-col justify-between transition-[transform,opacity,background-color,border-color,box-shadow,color] backdrop-blur-md',
                         item.unlocked
                           ? 'border-brand/35 bg-surface-elevated/90 shadow-sm'
                           : 'border-line/50 bg-surface/40 opacity-60',

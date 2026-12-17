@@ -69,7 +69,7 @@ export function CadenceRunsSection() {
                 type="button"
                 onClick={() => toggleStatus(status)}
                 aria-pressed={statusFilter.has(status)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-[color,background-color,border-color] duration-[var(--dur-fast,160ms)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-[color,background-color,border-color] duration-[var(--dur-fast,160ms)] motion-safe:active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   statusFilter.has(status)
                     ? 'bg-brand-active text-on-brand border-brand-active shadow-sm'
                     : 'bg-surface-2 text-ink-2 border-line hover:text-ink'

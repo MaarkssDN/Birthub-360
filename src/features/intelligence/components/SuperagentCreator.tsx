@@ -797,9 +797,9 @@ $status | ConvertTo-Json -Depth 3
               />
             )}
             {generating ? (
-              <Cpu size={18} className="animate-pulse" />
+              <Cpu size={18} className="motion-safe:animate-pulse" />
             ) : (
-              <Power size={18} className="group-hover:scale-110 transition-transform" />
+              <Power size={18} className="motion-safe:group-hover:scale-110 transition-transform" />
             )}
             {generating ? 'Projetando Superagente...' : 'Gerar Projeto de Superagente'}
           </button>

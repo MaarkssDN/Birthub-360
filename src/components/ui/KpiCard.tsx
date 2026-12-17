@@ -126,9 +126,9 @@ export function KpiCard({
   };
 
   const sharedClassName = cn(
-    'bh-platform-card group relative w-full overflow-hidden rounded-card border border-line bg-surface/90 dark:bg-[#0f172a]/85 backdrop-blur-md p-5 text-left text-ink shadow-card transition-all duration-200 border-t border-t-white/20 dark:border-t-white/10',
+    'bh-platform-card group relative w-full overflow-hidden rounded-card border border-line bg-surface/90 dark:bg-[#0f172a]/85 backdrop-blur-md p-5 text-left text-ink shadow-card transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 border-t border-t-white/20 dark:border-t-white/10',
     onSelect &&
-      'cursor-pointer active:scale-[0.98] hover:-translate-y-1 hover:border-line-strong hover:shadow-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+      'cursor-pointer motion-safe:active:scale-[0.98] motion-safe:hover:-translate-y-1 hover:border-line-strong hover:shadow-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
     active &&
       'border-brand/60 bg-surface-elevated shadow-[0_0_0_2px_color-mix(in_srgb,var(--brand)_25%,transparent)]',
     className,
@@ -150,7 +150,7 @@ export function KpiCard({
         <div className="flex items-start justify-between">
           <span
             className={cn(
-              'flex h-[38px] w-[38px] items-center justify-center rounded-xl border transition-all duration-300 group-hover:scale-110 group-hover:rotate-3',
+              'flex h-[38px] w-[38px] items-center justify-center rounded-xl border transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 motion-safe:group-hover:scale-110 motion-safe:group-hover:rotate-3',
               t.chip,
             )}
           >
@@ -163,7 +163,7 @@ export function KpiCard({
               aria-hidden="true"
               title="Card ativo"
             >
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-75" />
+              <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-brand opacity-75" />
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
             </span>
           )}

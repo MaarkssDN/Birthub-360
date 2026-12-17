@@ -113,7 +113,9 @@ export function FirstStepsChecklist() {
             })}
           >
             <div
-              className={cn('h-full rounded-full bg-brand transition-all')}
+              className={cn(
+                'h-full rounded-full bg-brand transition-[transform,opacity,background-color,border-color,box-shadow,color]',
+              )}
               style={{ width: `${progressPercent}%` }}
             />
           </div>
