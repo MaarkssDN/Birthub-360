@@ -369,7 +369,7 @@ export function FieldMeetingRecorder({
         {/* Indicador de Status Visual */}
         <div className="flex items-center gap-2">
           {recordingState === 'recording' && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 animate-pulse">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 motion-safe:animate-pulse">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-600" />
               Gravando Áudio em Campo...
             </span>

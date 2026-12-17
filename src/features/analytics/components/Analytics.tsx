@@ -70,7 +70,7 @@ function DecisionInstrument({
     <Card
       variant="stat"
       padding="sm"
-      className="relative overflow-hidden group/decision transition-all duration-300 bg-[#1C1D24] border-white/5"
+      className="relative overflow-hidden group/decision transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 bg-[#1C1D24] border-white/5"
     >
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#8B7DFF]/40 to-transparent opacity-0 group-hover/decision:opacity-100 transition-opacity duration-700 z-20"

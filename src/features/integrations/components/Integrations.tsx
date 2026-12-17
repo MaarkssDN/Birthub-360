@@ -127,7 +127,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('whatsapp');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'whatsapp' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'whatsapp' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <WhatsAppIcon className="w-5 h-5 shrink-0" /> WhatsApp
           </button>
@@ -137,7 +137,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('google');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'google' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'google' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <GoogleIcon className="w-5 h-5 shrink-0" /> Google Workspace
           </button>
@@ -147,7 +147,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('bitrix');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'bitrix' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'bitrix' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <Bitrix24Icon className="w-5 h-5 shrink-0" /> Bitrix24
           </button>
@@ -157,7 +157,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('hubspot');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'hubspot' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'hubspot' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <HubSpotIcon className="w-5 h-5 shrink-0" /> HubSpot
           </button>
@@ -167,7 +167,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('pipedrive');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'pipedrive' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'pipedrive' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <PipedriveIcon className="w-5 h-5 shrink-0" /> Pipedrive
           </button>
@@ -177,7 +177,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('rdstation');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'rdstation' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'rdstation' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <RDStationIcon className="w-5 h-5 shrink-0" /> RD Station
           </button>
@@ -187,7 +187,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('monday');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'monday' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'monday' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <MondayIcon className="w-5 h-5 shrink-0" /> Monday.com
           </button>
@@ -197,7 +197,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('3cx');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === '3cx' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === '3cx' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <ThreeCXIcon className="w-5 h-5 shrink-0" /> PABX 3CX
           </button>
@@ -207,7 +207,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('voice-hub');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'voice-hub' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'voice-hub' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <span className="text-lg">🎙️</span> SDR de Voz IA
           </button>
@@ -217,7 +217,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('slack');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'slack' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'slack' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <SlackIcon className="w-5 h-5 shrink-0" /> Slack
           </button>
@@ -227,7 +227,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('stripe');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'stripe' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'stripe' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <StripeIcon className="w-5 h-5 shrink-0" /> Stripe
           </button>
@@ -237,7 +237,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('omie');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'omie' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'omie' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <OmieIcon className="w-5 h-5 shrink-0" /> Omie ERP
           </button>
@@ -247,7 +247,7 @@ export function Integrations() {
               SoundFX.play('navigate');
               setActiveTab('webhooks');
             }}
-            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'webhooks' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
+            className={`shrink-0 lg:w-full flex items-center gap-2 lg:gap-3 px-3 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${activeTab === 'webhooks' ? 'bg-brand/10 text-brand font-semibold border border-brand/30 shadow-sm' : 'text-ink-2 hover:bg-surface-interactive hover:text-ink border border-transparent'}`}
           >
             <Activity className="w-4 h-4 text-brand" /> Webhooks & Monitor
           </button>
@@ -328,7 +328,7 @@ export function Integrations() {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`w-3 h-3 rounded-full ${status === 'connected' ? 'bg-success' : status === 'connecting' ? 'bg-warning animate-pulse' : 'bg-danger'}`}
+                      className={`w-3 h-3 rounded-full ${status === 'connected' ? 'bg-success' : status === 'connecting' ? 'bg-warning motion-safe:animate-pulse' : 'bg-danger'}`}
                     ></span>
                     <span className="text-sm font-medium text-ink">
                       {status === 'connected'

@@ -212,7 +212,7 @@ export default function DevelopersPage() {
                         type="button"
                         onClick={() => handleRevokeKey(k.id, k.name)}
                         disabled={k.revoked || revokingId === k.id}
-                        className="p-2 hover:bg-red-100 rounded text-red-900 hover:text-red-650 border border-slate-200 hover:border-red-200 bg-white shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                        className="p-2 hover:bg-red-100 rounded text-red-900 hover:text-red-650 border border-slate-200 hover:border-red-200 bg-white shadow-sm transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
                         title={k.revoked ? 'Chave já revogada' : 'Revogar chave de API'}
                       >
                         {k.revoked ? (
@@ -375,7 +375,7 @@ export default function DevelopersPage() {
                         type="button"
                         onClick={() => handleRegenerateWebhookSecret(w.id, w.url)}
                         disabled={regeneratingWebhookId === w.id || deletingWebhookId === w.id}
-                        className="p-2 hover:bg-slate-100 rounded text-red-900 hover:text-slate-700 border border-slate-200 bg-white shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                        className="p-2 hover:bg-slate-100 rounded text-red-900 hover:text-slate-700 border border-slate-200 bg-white shadow-sm transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
                         title="Regenerar segredo do webhook"
                       >
                         <RefreshCw
@@ -386,7 +386,7 @@ export default function DevelopersPage() {
                         type="button"
                         onClick={() => handleDeleteWebhook(w.id, w.url)}
                         disabled={deletingWebhookId === w.id || regeneratingWebhookId === w.id}
-                        className="p-2 hover:bg-red-100 rounded text-red-900 hover:text-red-650 border border-slate-200 hover:border-red-200 bg-white shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                        className="p-2 hover:bg-red-100 rounded text-red-900 hover:text-red-650 border border-slate-200 hover:border-red-200 bg-white shadow-sm transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
                         title="Remover endpoint de webhook"
                       >
                         <Trash2 className="h-4 w-4" />

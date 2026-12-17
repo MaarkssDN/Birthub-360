@@ -341,8 +341,8 @@ export function CurrentLeadCard({ lead, leadStatuses, onRegistered }: CurrentLea
                 >
                   {dictation.isDictating ? (
                     <>
-                      <Square className="h-3 w-3 animate-pulse" aria-hidden="true" /> Gravando...
-                      pare para concluir
+                      <Square className="h-3 w-3 motion-safe:animate-pulse" aria-hidden="true" />{' '}
+                      Gravando... pare para concluir
                     </>
                   ) : (
                     <>

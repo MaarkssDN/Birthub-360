@@ -32,7 +32,7 @@ export function LuxuryHeaderHUD({ onOpenPrivateAccess }: LuxuryHeaderHUDProps) {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+      className={`fixed top-0 left-0 right-0 z-50 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${
         scrolled
           ? 'py-3 bg-[#0D0D0D]/85 backdrop-blur-xl border-b border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.6)]'
           : 'py-6 bg-transparent'
@@ -60,7 +60,7 @@ export function LuxuryHeaderHUD({ onOpenPrivateAccess }: LuxuryHeaderHUDProps) {
           {/* Telemetria Central (Desktop) */}
           <div className="hidden lg:flex items-center gap-6 px-4 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.06] backdrop-blur-md">
             <div className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E] animate-pulse" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E] motion-safe:animate-pulse" />
               <span className="font-mono text-xs text-[#9EADC8]">
                 CORE: <span className="text-[#F8F9FF] font-semibold">ONLINE</span>
               </span>

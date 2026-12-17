@@ -182,7 +182,12 @@ export function ProspectingHub() {
       SoundFX.play('success');
       try {
         const confetti = (await import('canvas-confetti')).default;
-        confetti({ particleCount: 75, spread: 80, origin: { y: 0.5 } });
+        confetti({
+          disableForReducedMotion: true,
+          particleCount: 75,
+          spread: 80,
+          origin: { y: 0.5 },
+        });
       } catch {
         // ignore
       }
@@ -235,7 +240,12 @@ export function ProspectingHub() {
       SoundFX.play('success');
       try {
         const confetti = (await import('canvas-confetti')).default;
-        confetti({ particleCount: 90, spread: 90, origin: { y: 0.5 } });
+        confetti({
+          disableForReducedMotion: true,
+          particleCount: 90,
+          spread: 90,
+          origin: { y: 0.5 },
+        });
       } catch {
         // ignore
       }
@@ -647,7 +657,12 @@ export function ProspectingHub() {
       SoundFX.play('success');
       try {
         const confetti = (await import('canvas-confetti')).default;
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+        confetti({
+          disableForReducedMotion: true,
+          particleCount: 50,
+          spread: 60,
+          origin: { y: 0.6 },
+        });
       } catch {
         // ignore
       }
@@ -685,7 +700,12 @@ export function ProspectingHub() {
       SoundFX.play('success');
       try {
         const confetti = (await import('canvas-confetti')).default;
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+        confetti({
+          disableForReducedMotion: true,
+          particleCount: 50,
+          spread: 60,
+          origin: { y: 0.6 },
+        });
       } catch {
         // ignore
       }
@@ -795,7 +815,8 @@ export function ProspectingHub() {
             }}
             className="flex items-center gap-2 rounded-control border border-line bg-surface-elevated/90 px-4 py-2.5 text-xs font-semibold text-ink shadow-sm transition-[transform,color,background-color,border-color,box-shadow] duration-[var(--dur-fast,160ms)] hover:border-brand/40 hover:bg-surface-interactive hover:scale-[1.02] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            <Bookmark size={16} className="text-brand animate-pulse" /> Listas Salvas & Agendamentos
+            <Bookmark size={16} className="text-brand motion-safe:animate-pulse" /> Listas Salvas &
+            Agendamentos
           </button>
         </div>
 

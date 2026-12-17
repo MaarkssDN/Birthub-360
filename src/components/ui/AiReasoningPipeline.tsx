@@ -97,7 +97,7 @@ export function AiReasoningPipeline({ currentStep, details }: AiReasoningPipelin
                 {isActive && (
                   <motion.div
                     layoutId="active-glow"
-                    className="absolute inset-0 rounded-full animate-ping opacity-20 bg-brand"
+                    className="absolute inset-0 rounded-full motion-safe:animate-ping opacity-20 bg-brand"
                   />
                 )}
               </div>

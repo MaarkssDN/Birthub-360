@@ -594,7 +594,7 @@ export function CompanyList() {
                         }`}
                       >
                         {/* Indicador estático — status é campo persistido, não presença em tempo real; o
-                                                    pulso infinito (`animate-ping`) não comunicava nenhum estado a mais que o texto
+                                                    pulso infinito (`motion-safe:animate-ping`) não comunicava nenhum estado a mais que o texto
                                                     "Ativo" ao lado já comunica. Cor do texto em light mode é mais escura que o token
                                                     --color-success puro (#10b981) porque esse tom falha contraste em fundo claro
                                                     (~2.5:1); dark mode usa o token normal, que já passa. */}

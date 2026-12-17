@@ -28,7 +28,7 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
             {/* HUD Badge de Telemetria */}
             <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-[#00D4FF]/25 backdrop-blur-md shadow-[0_0_20px_rgba(0,212,255,0.12)]">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00D4FF] opacity-75" />
+                <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00D4FF] opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-[#00D4FF]" />
               </span>
               <span className="font-mono text-xs font-semibold tracking-wider uppercase text-[#00D4FF]">
@@ -114,7 +114,7 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
 
             <Suspense
               fallback={
-                <div className="h-[360px] w-[360px] rounded-full bg-[#14141A] border border-[#00D4FF]/20 flex items-center justify-center animate-pulse">
+                <div className="h-[360px] w-[360px] rounded-full bg-[#14141A] border border-[#00D4FF]/20 flex items-center justify-center motion-safe:animate-pulse">
                   <span className="font-serif italic text-4xl text-[#FFC107]">B</span>
                 </div>
               }
@@ -130,7 +130,7 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
         <span className="font-mono text-[10px] tracking-widest text-[#9EADC8] uppercase">
           Role para desconstruir
         </span>
-        <ChevronDown className="w-4 h-4 text-[#00D4FF] animate-bounce" />
+        <ChevronDown className="w-4 h-4 text-[#00D4FF] motion-safe:animate-bounce" />
       </div>
     </section>
   );

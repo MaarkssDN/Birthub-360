@@ -104,7 +104,7 @@ export function SignalsAndRisksHub({ initialView }: SignalsAndRisksHubProps) {
           <button
             type="button"
             onClick={() => handleSelectView('radar')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
               activeView === 'radar'
                 ? 'bg-brand/15 text-brand border border-brand/30 shadow-sm'
                 : 'text-ink-2 hover:text-ink hover:bg-surface'
@@ -117,7 +117,7 @@ export function SignalsAndRisksHub({ initialView }: SignalsAndRisksHubProps) {
           <button
             type="button"
             onClick={() => handleSelectView('deal-risks')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
               activeView === 'deal-risks'
                 ? 'bg-warning/15 text-warning-active dark:text-warning border border-warning/30 shadow-sm'
                 : 'text-ink-2 hover:text-ink hover:bg-surface'

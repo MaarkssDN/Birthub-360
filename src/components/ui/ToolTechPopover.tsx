@@ -3,6 +3,7 @@
 import { Filter, Info, X } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
+import { useFocusTrap } from '../../lib/useFocusTrap.js';
 import type { TechToolInfo } from './TechToolLogo.js';
 
 interface ToolTechPopoverProps {
@@ -17,6 +18,7 @@ export const ToolTechPopover: React.FC<ToolTechPopoverProps> = ({
   onFilterByTool,
 }) => {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useFocusTrap<HTMLDivElement>(Boolean(info), onClose);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   // Escape fecha; foco vai pro botão Fechar ao abrir e volta pro controle que abriu ao fechar.
@@ -44,19 +46,20 @@ export const ToolTechPopover: React.FC<ToolTechPopoverProps> = ({
     // equivalente de teclado é o Escape (tratado no useEffect acima) — o padrão de dismiss
     // por overlay não-focável é o mesmo endossado pelas ARIA Authoring Practices para diálogos,
     // por isso o disable pontual abaixo (mesmo raciocínio já documentado em CrmBoard.tsx).
-    <button
-      type="button"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
-      onClick={(event) => {
-        // Só fecha se o clique foi no próprio backdrop, não em algo dentro do painel.
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+      {/* Backdrop não-focável: Escape é o equivalente de teclado. */}
       <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-black/60 backdrop-blur-xs"
+        onClick={onClose}
+      />
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="tool-tech-popover-title"
-        className="bg-surface border border-line text-ink rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-5 animate-in zoom-in-95 duration-300 relative overflow-hidden"
+        className="relative bg-surface border border-line text-ink rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-5 animate-in zoom-in-95 duration-300 relative overflow-hidden"
         style={{
           boxShadow: `0 20px 50px -10px ${info.color}25`,
         }}
@@ -143,6 +146,6 @@ export const ToolTechPopover: React.FC<ToolTechPopoverProps> = ({
           </button>
         </div>
       </div>
-    </button>
+    </div>
   );
 };
