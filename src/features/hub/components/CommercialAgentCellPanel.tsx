@@ -342,7 +342,6 @@ export function CommercialAgentCellPanel() {
                             {agent.name}
                           </p>
                         </div>
-                        <p className="text-[11px] text-ink-2 font-mono mt-0.5">ID: {agent.id}</p>
                       </div>
                       <Badge variant="info">V3.1</Badge>
                     </div>
@@ -444,7 +443,9 @@ export function CommercialAgentCellPanel() {
                       key={agent.agentId}
                       className="flex items-center justify-between p-2 rounded-lg bg-surface-subtle border border-line"
                     >
-                      <span className="font-semibold text-ink font-mono">{agent.agentId}</span>
+                      <span className="font-semibold text-ink">
+                        {v3Agents?.find((a) => a.id === agent.agentId)?.name || 'Agente comercial'}
+                      </span>
                       <div className="flex items-center gap-1.5">
                         <span className="text-[11px] text-ink-2">
                           {agent.passed}/{agent.total}
@@ -526,13 +527,13 @@ export function CommercialAgentCellPanel() {
                 <div>
                   <h3 className="font-display text-sm font-bold text-ink">
                     {viewingPlaybook
-                      ? `Playbook ${viewingPlaybook.playbook.id}: ${viewingPlaybook.playbook.name || 'SOP Operacional'}`
-                      : agentDetails?.agent.name || selectedAgentId}
+                      ? `Playbook: ${viewingPlaybook.playbook.name || 'SOP Operacional'}`
+                      : agentDetails?.agent.name ||
+                        v3Agents?.find((a) => a.id === selectedAgentId)?.name ||
+                        'Agente comercial'}
                   </h3>
-                  <p className="text-xs text-ink-2 font-mono">
-                    {viewingPlaybook
-                      ? `${selectedAgentId} · ${viewingPlaybook.playbook.path}`
-                      : `Agente ID: ${selectedAgentId} · Suíte Comercial V3.1`}
+                  <p className="text-xs text-ink-2">
+                    {viewingPlaybook ? 'Playbook da Suíte Comercial V3.1' : 'Suíte Comercial V3.1'}
                   </p>
                 </div>
               </div>
@@ -583,7 +584,7 @@ export function CommercialAgentCellPanel() {
                             className="flex items-center justify-between gap-2 p-1.5 rounded bg-surface-subtle text-[11px]"
                           >
                             <span className="truncate text-ink font-medium">{s.name}</span>
-                            <Badge variant="outline">{s.playbookId}</Badge>
+                            <Badge variant="outline">Playbook vinculado</Badge>
                           </div>
                         ))}
                         {agentDetails.skills.length > 10 && (
@@ -619,7 +620,7 @@ export function CommercialAgentCellPanel() {
                             className="group/pb flex items-center justify-between p-1.5 rounded bg-surface-subtle text-[11px] font-mono text-ink-2 hover:bg-primary/10 hover:text-primary cursor-pointer transition-colors"
                           >
                             <span className="truncate font-semibold">
-                              {p.id}: {p.name || p.path}
+                              {p.name || 'Playbook operacional'}
                             </span>
                             <ChevronRight className="h-3 w-3 shrink-0 group-hover/pb:translate-x-0.5 transition-transform" />
                           </div>
@@ -694,9 +695,6 @@ export function CommercialAgentCellPanel() {
                           <span className="flex items-center gap-1">
                             <CheckCircle2 className="h-3.5 w-3.5" /> Envelope V3.1 Validado (
                             {missionResult.status})
-                          </span>
-                          <span className="font-mono text-[10px] text-ink-2">
-                            ID: {missionResult.missionId}
                           </span>
                         </div>
 

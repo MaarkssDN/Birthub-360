@@ -241,7 +241,6 @@ export function DiscoveryResultsPanel({
           className="mb-4 rounded-xl border border-line bg-surface p-4 text-xs text-ink-2 space-y-2"
           aria-live="polite"
         >
-          <p>Execução: {searchResult.searchId}</p>
           <SearchExecutionPanel key={searchResult.searchId} searchId={searchResult.searchId} />
           <p>
             {candidates.length} empresas · CNPJ informado:{' '}
