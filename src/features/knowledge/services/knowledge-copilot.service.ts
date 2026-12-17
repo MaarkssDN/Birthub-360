@@ -23,6 +23,13 @@ export interface CopilotCitation {
   documentTitle: string;
   chunkIndex: number;
   score: number;
+  citationId?: string;
+  documentVersion?: number;
+  contentHash?: string;
+  startOffset?: number | null;
+  endOffset?: number | null;
+  documentTruncated?: boolean;
+  originalChunkCount?: number | null;
 }
 
 export interface CopilotAnswerOutput {
@@ -42,6 +49,78 @@ interface RawCopilotResponse {
   citedSnippetIndexes: number[];
 }
 
+/**
+ * Mesmo corte semântico padrão do retrieval. Hit só textual continua utilizável (casamento
+ * exato é evidência), mas hit só semântico abaixo do corte nunca vira contexto/citação —
+ * defesa caso um chamador monte `hits` fora do `hybridSearch`.
+ */
+const MIN_SEMANTIC_SIMILARITY = 0.65;
+
+const ABSTENTION: CopilotAnswerOutput = {
+  directAnswer:
+    'Não encontrei na Base de Conhecimento do seu tenant um trecho relevante e citável para responder com segurança.',
+  technicalSpecifications: [],
+  confidenceScore: 0,
+  sourceReferences: [],
+};
+
+function isRelevantHit(hit: SearchHit): boolean {
+  if (!hit?.documentId || !hit?.chunkId || !hit?.content?.trim()) return false;
+  if (hit.matchedBy?.includes('keyword')) return true;
+  return (
+    hit.similarity != null &&
+    Number.isFinite(hit.similarity) &&
+    hit.similarity >= MIN_SEMANTIC_SIMILARITY
+  );
+}
+
+const MAX_COPILOT_HITS = 8;
+const MAX_COPILOT_CONTEXT_CHARS = 24_000;
+const MAX_COPILOT_CHUNK_CHARS = 4_000;
+
+/**
+ * Orçamento determinístico de contexto: chamador não consegue inflar custo/latência nem
+ * empurrar instrução para fora da janela com dezenas de chunks gigantes. Preserva ordem
+ * do ranking, deduplica chunk e corta cada trecho; citação continua apontando ao chunk real.
+ */
+export function selectCopilotHits(hits: SearchHit[]): SearchHit[] {
+  const selected: SearchHit[] = [];
+  const seen = new Set<string>();
+  let used = 0;
+  for (const hit of hits) {
+    if (selected.length >= MAX_COPILOT_HITS || seen.has(hit.chunkId)) continue;
+    const content = hit.content.slice(0, MAX_COPILOT_CHUNK_CHARS);
+    if (used + content.length > MAX_COPILOT_CONTEXT_CHARS) continue;
+    seen.add(hit.chunkId);
+    used += content.length;
+    selected.push(content === hit.content ? hit : { ...hit, content });
+  }
+  return selected;
+}
+
+function sanitizeRawResponse(raw: RawCopilotResponse): RawCopilotResponse | null {
+  if (!raw || typeof raw.directAnswer !== 'string' || !raw.directAnswer.trim()) return null;
+  const technicalSpecifications = Array.isArray(raw.technicalSpecifications)
+    ? raw.technicalSpecifications.filter(
+        (item): item is string => typeof item === 'string' && item.trim().length > 0,
+      )
+    : [];
+  const confidence = Number(raw.confidenceScore);
+  return {
+    directAnswer: raw.directAnswer.trim(),
+    technicalSpecifications,
+    recommendedCompatibilityNotes:
+      typeof raw.recommendedCompatibilityNotes === 'string' &&
+      raw.recommendedCompatibilityNotes.trim()
+        ? raw.recommendedCompatibilityNotes.trim()
+        : undefined,
+    confidenceScore: Number.isFinite(confidence)
+      ? Math.min(100, Math.max(0, confidence))
+      : 0,
+    citedSnippetIndexes: Array.isArray(raw.citedSnippetIndexes) ? raw.citedSnippetIndexes : [],
+  };
+}
+
 export class KnowledgeCopilotService {
   /**
    * AI-010: a resposta nunca é gerada com PII/conteúdo do cliente — a IA só vê os trechos de
@@ -54,6 +133,11 @@ export class KnowledgeCopilotService {
    * citação — a lista de citações finais é sempre um subconjunto verificável dos hits reais.
    */
   async answerTechnicalQuestion(input: CopilotQueryInput): Promise<CopilotAnswerOutput> {
+    // Gate fail-closed: sem hit relevante/citável não chamamos o LLM. Responder a partir
+    // de conhecimento memorizado com `sourceReferences: []` violaria o contrato RAG.
+    const hits = selectCopilotHits((input.hits ?? []).filter(isRelevantHit));
+    if (hits.length === 0) return { ...ABSTENTION };
+
     const model = getAiModel('local-llama3-fast', 0.2, 'knowledge-copilot');
     const startTime = Date.now();
 
@@ -84,12 +168,9 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
     // envolvido individualmente (não o bloco inteiro) para que um trecho malicioso não consiga,
     // com um delimitador de fechamento forjado, "vazar" e disfarçar o restante dos trechos reais
     // como se estivessem fora da zona de dados.
-    const hasContext = input.hits.length > 0;
-    const contextText = hasContext
-      ? input.hits
-          .map((hit, index) => `[${index + 1}] ${wrapUntrustedContent(hit.content)}`)
-          .join('\n---\n')
-      : 'Nenhum documento da base de conhecimento foi encontrado para esta pergunta.';
+    const contextText = hits
+      .map((hit, index) => `[${index + 1}] ${wrapUntrustedContent(hit.content)}`)
+      .join('\n---\n');
 
     try {
       const response = await model.invoke([
@@ -106,14 +187,20 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
         promptId: 'knowledge-copilot-answer',
       });
 
-      const raw = cleanAndParseJson<RawCopilotResponse>(response.content);
+      const raw = sanitizeRawResponse(cleanAndParseJson<RawCopilotResponse>(response.content));
+      if (!raw) return { ...ABSTENTION };
+
+      const sourceReferences = this.resolveCitations(raw.citedSnippetIndexes, hits);
+      // Citação obrigatória: resposta substantiva sem nenhuma fonte real resolvida é
+      // descartada integralmente, não devolvida "sem aquela citação específica".
+      if (sourceReferences.length === 0) return { ...ABSTENTION };
 
       return {
         directAnswer: raw.directAnswer,
-        technicalSpecifications: raw.technicalSpecifications ?? [],
+        technicalSpecifications: raw.technicalSpecifications,
         recommendedCompatibilityNotes: raw.recommendedCompatibilityNotes,
         confidenceScore: raw.confidenceScore,
-        sourceReferences: this.resolveCitations(raw.citedSnippetIndexes, input.hits),
+        sourceReferences,
       };
     } catch (error: any) {
       logger.error({ err: error }, 'Erro no Copiloto de Conhecimento');
@@ -121,7 +208,7 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
         directAnswer:
           'Não foi possível sintetizar a resposta com os dados atuais. Por favor, consulte o suporte de engenharia.',
         technicalSpecifications: [],
-        confidenceScore: 40,
+        confidenceScore: 0,
         sourceReferences: [],
       };
     }
@@ -130,8 +217,8 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
   /**
    * Resolve os índices (1-based, como no prompt) devolvidos pelo LLM de volta para os `SearchHit`
    * reais correspondentes — descartando silenciosamente qualquer índice fora de faixa, não-inteiro
-   * ou duplicado. Nunca lança: um índice inválido é uma alucinação de citação, não um erro fatal —
-   * a resposta continua sendo devolvida, só sem aquela citação específica.
+   * ou duplicado. Nunca lança: um índice inválido é uma alucinação de citação, não um erro fatal.
+   * Se nenhum índice válido restar, o chamador descarta a resposta e se abstém.
    */
   private resolveCitations(citedSnippetIndexes: unknown, hits: SearchHit[]): CopilotCitation[] {
     if (!Array.isArray(citedSnippetIndexes)) return [];
@@ -151,6 +238,17 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
         documentTitle: hit.documentTitle,
         chunkIndex: hit.chunkIndex,
         score: hit.score,
+        ...(hit.citation
+          ? {
+              citationId: hit.citation.citationId,
+              documentVersion: hit.citation.documentVersion,
+              contentHash: hit.citation.contentHash,
+              startOffset: hit.citation.startOffset,
+              endOffset: hit.citation.endOffset,
+              documentTruncated: hit.citation.documentTruncated,
+              originalChunkCount: hit.citation.originalChunkCount,
+            }
+          : {}),
       });
     }
 

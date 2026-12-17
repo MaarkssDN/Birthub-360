@@ -394,6 +394,14 @@ const envSchema = z
     // que KnowledgeCopilotService já usa para responder a pergunta em si: pontuar relevância é uma
     // tarefa mais barata que gerar a resposta final, não precisa do modelo "grande".
     KNOWLEDGE_RERANK_MODEL: z.string().default('local-llama3-fast'),
+    // Gate de relevância da perna semântica: vizinho mais próximo abaixo deste cosseno não é
+    // evidência suficiente para entrar no contexto RAG. 0.65 casa com o corte já usado por
+    // consumidores do retrieval (ex.: battlecardTool); calibrar por golden dataset ao trocar
+    // modelo/provedor de embedding, nunca baixar para "encher" resultado.
+    KNOWLEDGE_MIN_SEMANTIC_SIMILARITY: z.coerce.number().min(-1).max(1).default(0.65),
+    // Recall do IVFFlat global: probes maiores aumentam recall e custo. Calibrar por tenant/skew
+    // com golden dataset; 10 é ponto de partida conservador acima do default do pgvector (1).
+    KNOWLEDGE_IVFFLAT_PROBES: z.coerce.number().int().min(1).max(100).default(10),
   })
   // Uma janela invertida (início 18, fim 9) nunca deixaria a campanha rodar, e o sintoma seria
   // "o SDR não liga" — muito mais difícil de diagnosticar do que uma falha na subida.

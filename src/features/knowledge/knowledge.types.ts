@@ -5,6 +5,17 @@
  * juntas formavam um ciclo de import (dependency-cruiser `no-circular`). Um módulo de tipos puro,
  * sem valor nenhum exportado, nunca pode participar de um ciclo de import em runtime.
  */
+export interface SearchCitation {
+  /** Identidade estável da citação: documento + versão + chunk + hash do trecho. */
+  citationId: string;
+  documentVersion: number;
+  contentHash: string;
+  startOffset: number | null;
+  endOffset: number | null;
+  documentTruncated: boolean;
+  originalChunkCount: number | null;
+}
+
 export interface SearchHit {
   chunkId: string;
   documentId: string;
@@ -13,7 +24,7 @@ export interface SearchHit {
   chunkIndex: number;
   /** De onde veio o resultado: só semântico, só palavra-chave, ou ambos. */
   matchedBy: Array<'semantic' | 'keyword'>;
-  /** Similaridade de cosseno (0..1) quando o trecho veio da busca vetorial. */
+  /** Similaridade de cosseno (-1..1) quando o trecho veio da busca vetorial já aprovada no gate. */
   similarity: number | null;
   /** Score final de fusão (RRF) — só faz sentido comparado aos outros hits da mesma consulta. */
   score: number;
@@ -25,6 +36,7 @@ export interface SearchHit {
    * casos `score` (RRF) continua sendo o único critério de ordenação real.
    */
   rerankScore?: number;
+  citation?: SearchCitation;
 }
 
 export interface SearchResponse {
