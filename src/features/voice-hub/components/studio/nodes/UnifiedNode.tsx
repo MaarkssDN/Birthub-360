@@ -117,7 +117,12 @@ export function UnifiedNode({
               key={key}
               className="flex items-center justify-between bg-white/5 p-1.5 rounded border border-white/5"
             >
-              <span className="capitalize text-xs font-medium">{key}</span>
+              <span className="capitalize text-xs font-medium">
+                {key
+                  .replace(/([A-Z])/g, ' $1')
+                  .replace(/[-_]+/g, ' ')
+                  .trim()}
+              </span>
               <span className="font-mono text-[10px] font-bold text-gray-300 truncate max-w-[120px]">
                 {String(value)}
               </span>

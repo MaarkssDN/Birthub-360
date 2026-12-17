@@ -36,6 +36,8 @@ export interface OptOutRecordDTO {
   organizationId: string;
   scope: OptOutScope;
   leadId: string | null;
+  /** Nome do lead — a UI exibe o nome, nunca o id (RES-004). */
+  leadName?: string | null;
   email: string | null;
   phoneE164: string | null;
   originChannel: OptOutOriginChannel;
@@ -64,6 +66,8 @@ export interface CadenceRunDTO {
   id: string;
   organizationId: string;
   leadId: string;
+  /** Nome do lead — a UI exibe o nome, nunca o id (RES-004). */
+  leadName?: string | null;
   sequenceId: string;
   status: CadenceRunStatus;
   currentTouchOrder: number;
