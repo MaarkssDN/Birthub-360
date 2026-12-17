@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   analyzeRlsState,
+  globalTableViolations,
   tenantTableViolations,
 } from '../../../scripts/security/rls-policy-analysis.js';
 
@@ -92,6 +93,32 @@ END $$;`;
   });
 });
 
+describe('globalTableViolations (FIX-RLS-TENANT-20261215)', () => {
+  it('falha: catálogo global com FOR ALL USING/WITH CHECK (true) permite escrita de qualquer tenant', () => {
+    const sql = `
+ALTER TABLE "Plan" ENABLE ROW LEVEL SECURITY; ALTER TABLE "Plan" FORCE ROW LEVEL SECURITY;
+CREATE POLICY "Global Write Plan" ON "Plan" FOR ALL USING (true) WITH CHECK (true);`;
+    expect(globalTableViolations(analyzeRlsState(sql).get('Plan')).join(' ')).toContain('Global Write Plan');
+  });
+
+  it('sucesso: leitura aberta + escrita só sob bypass explícito', () => {
+    const sql = `
+ALTER TABLE "Plan" ENABLE ROW LEVEL SECURITY; ALTER TABLE "Plan" FORCE ROW LEVEL SECURITY;
+CREATE POLICY global_catalog_read ON "Plan" FOR SELECT USING (true);
+CREATE POLICY global_catalog_write ON "Plan" FOR ALL
+  USING (current_setting('app.bypass_rls', TRUE) = 'on')
+  WITH CHECK (current_setting('app.bypass_rls', TRUE) = 'on');`;
+    expect(globalTableViolations(analyzeRlsState(sql).get('Plan'))).toEqual([]);
+  });
+
+  it('falha: INSERT WITH CHECK (true) em tabela global', () => {
+    const sql = `
+ALTER TABLE "Integration" ENABLE ROW LEVEL SECURITY; ALTER TABLE "Integration" FORCE ROW LEVEL SECURITY;
+CREATE POLICY open_insert ON "Integration" FOR INSERT WITH CHECK (true);`;
+    expect(globalTableViolations(analyzeRlsState(sql).get('Integration')).join(' ')).toContain('open_insert');
+  });
+});
+
 describe('estado final real das migrations do repositório', () => {
   it('nenhuma tabela com organizationId/tenantId tem policy (true) ou falta FORCE', () => {
     const dir = join(process.cwd(), 'prisma', 'migrations');
@@ -105,11 +132,52 @@ describe('estado final real das migrations do repositório', () => {
     const schema = readFileSync(join(process.cwd(), 'prisma', 'schema.prisma'), 'utf8');
     const failures: string[] = [];
     for (const m of schema.matchAll(/^model\s+(\w+)\s*\{([\s\S]*?)^\}/gm)) {
-      if (!/^\s*(organizationId|tenantId)\s+\w+/m.test(m[2])) continue;
       const table = m[2].match(/@@map\("([^"]+)"\)/)?.[1] ?? m[1];
       if (['user', 'session', 'account', 'verification'].includes(table)) continue;
+      if (!/^\s*(organizationId|tenantId)\s+\w+/m.test(m[2])) {
+        for (const v of globalTableViolations(state.get(table))) failures.push(`${table}: ${v}`);
+        continue;
+      }
       for (const v of tenantTableViolations(state.get(table))) failures.push(`${table}: ${v}`);
     }
     expect(failures).toEqual([]);
+  });
+
+  // FIX-RLS-TENANT-2-20261215 (Nilo 13): todo model da allowlist de bypass em produção
+  // precisa ter cláusula app.bypass_rls na policy vigente — senão o bypass setado pela
+  // extensão Prisma é inócuo e o fluxo de bootstrap quebra só em produção.
+  // O inverso (policy com bypass fora da allowlist) é resíduo conhecido: em produção o
+  // bypass nunca é setado para esses models (resolveBypassRls), e fora de produção os
+  // fixtures de integração dependem dele — remover exige decisão arquitetural própria.
+  it('allowlist de bypass (produção) é subconjunto das policies com cláusula bypass', () => {
+    const dir = join(process.cwd(), 'prisma', 'migrations');
+    const sql = readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort()
+      .map((n) => readFileSync(join(dir, n, 'migration.sql'), 'utf8'))
+      .join('\n');
+    const state = analyzeRlsState(sql);
+    const schema = readFileSync(join(process.cwd(), 'prisma', 'schema.prisma'), 'utf8');
+    const tableToModel = new Map<string, string>();
+    for (const m of schema.matchAll(/^model\s+(\w+)\s*\{([\s\S]*?)^\}/gm)) {
+      tableToModel.set(m[2].match(/@@map\("([^"]+)"\)/)?.[1] ?? m[1], m[1]);
+    }
+    const bypassModels = new Set<string>();
+    for (const [table, tableState] of state) {
+      for (const policy of tableState.policies.values()) {
+        if ((policy.using ?? '').includes('bypass_rls') || (policy.withCheck ?? '').includes('bypass_rls')) {
+          bypassModels.add(tableToModel.get(table) ?? table);
+        }
+      }
+    }
+    const interceptors = readFileSync(
+      join(process.cwd(), 'src', 'lib', 'prisma-interceptors.ts'),
+      'utf8',
+    );
+    const allowlistBlock = interceptors.match(/BYPASS_RLS_ALLOWED_MODELS = \[([\s\S]*?)\]/)?.[1] ?? '';
+    const allowlist = [...allowlistBlock.matchAll(/'(\w+)'/g)].map((m) => m[1]);
+    expect(allowlist.length).toBeGreaterThan(10); // guarda contra parse vazio
+    expect(allowlist.filter((model) => !bypassModels.has(model))).toEqual([]);
   });
 });
