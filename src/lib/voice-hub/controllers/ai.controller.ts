@@ -164,7 +164,19 @@ export async function videoDownloadHandler(req: Request, res: Response) {
     const uri = updated.response?.generatedVideos?.[0]?.video?.uri;
     if (!uri) return res.status(404).send('Vídeo não encontrado ou não finalizado.');
 
-    const videoRes = await fetch(uri, { headers: { 'x-goog-api-key': apiKey } });
+    // Timeout só até os headers: AbortSignal.timeout abortaria também o corpo
+    // em downloads longos; limpa o timer assim que o fetch resolve.
+    const videoAbort = new AbortController();
+    const videoTimer = setTimeout(() => videoAbort.abort(), 30_000);
+    let videoRes: Response;
+    try {
+      videoRes = await fetch(uri, {
+        headers: { 'x-goog-api-key': apiKey },
+        signal: videoAbort.signal,
+      });
+    } finally {
+      clearTimeout(videoTimer);
+    }
 
     res.setHeader('Content-Type', 'video/mp4');
     videoRes.body?.pipeTo(

@@ -46,6 +46,8 @@ import {
 } from './src/bootstrap/observability.js';
 import { mountApiDocs } from './src/bootstrap/apiDocs.js';
 import { mountHealthChecks } from './src/bootstrap/healthchecks.js';
+import { applyHttpTimeouts } from './src/bootstrap/httpTimeouts.js';
+import { preloadRntrcTerritorialSnapshot } from './src/shared/services/rntrcTerritorialRisk.service.js';
 import { mountAuthHandler } from './src/bootstrap/auth.js';
 import { mountBullBoard } from './src/bootstrap/bullBoard.js';
 import { mountFeatureRoutes } from './src/bootstrap/routes.js';
@@ -114,8 +116,11 @@ async function startServer() {
 
   // ── Serviços de aplicação (DI, sincronização de feature flags) ──────────
   bootstrapApplicationServices();
+  // Snapshot RNTRC (~1 MB) fora do caminho da primeira requisição.
+  void preloadRntrcTerritorialSnapshot();
 
   const server = app.listen(PORT, '0.0.0.0', () => {
+    applyHttpTimeouts(server);
     logger.info({ port: PORT, env: env.NODE_ENV }, `Server running on http://localhost:${PORT}`);
   });
 

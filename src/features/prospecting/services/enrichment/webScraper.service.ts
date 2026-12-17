@@ -7,6 +7,7 @@
  * 3. Proteção estrita contra SSRF, rate limiting e sanitização anti-prompt injection.
  */
 
+import { readResponseBodyWithLimit } from '../../../../lib/http.js';
 import { logger } from '../../../../lib/logger.js';
 import { assertSafeExternalUrl, safeFetch } from '../../../../shared/security/urlGuard.js';
 
@@ -280,17 +281,9 @@ export class WebScraperService {
         });
 
         if (response.ok) {
-          // Cap de corpo ANTES de materializar: content-length mentiroso ainda é pego pelo
-          // byteLength abaixo; o buffer interno do safeFetch já foi alocado — limitação
-          // registrada no handoff (cap streaming pertence ao urlGuard/Agente 01).
-          const declaredLength = Number(response.headers.get('content-length') ?? '0');
-          if (declaredLength > MAX_SCRAPE_BODY_BYTES) {
-            throw new Error(`Resposta excede o limite de ${MAX_SCRAPE_BODY_BYTES} bytes`);
-          }
-          const bodyBuffer = await response.arrayBuffer();
-          if (bodyBuffer.byteLength > MAX_SCRAPE_BODY_BYTES) {
-            throw new Error(`Resposta excede o limite de ${MAX_SCRAPE_BODY_BYTES} bytes`);
-          }
+          // Cap streaming: aborta a leitura ao passar do teto, sem
+          // materializar o corpo inteiro (content-length mentiroso incluso).
+          const bodyBuffer = await readResponseBodyWithLimit(response, MAX_SCRAPE_BODY_BYTES);
           const html = new TextDecoder().decode(bodyBuffer);
           let title = '';
           const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
