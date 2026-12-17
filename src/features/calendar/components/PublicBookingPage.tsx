@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { SkipLink } from '../../../components/a11y/index.js';
 import { api } from '../../../lib/api.js';
 
 interface BookingLinkData {
@@ -97,44 +98,47 @@ export function PublicBookingPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)] flex items-center justify-center p-4">
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)] flex items-center justify-center p-4">
+        <SkipLink />
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="w-8 h-8 text-[var(--color-heading-gold)] animate-spin" />
           <p className="text-sm font-medium text-[var(--color-text-secondary)]">
             Carregando calendário do consultor...
           </p>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)] flex items-center justify-center p-4">
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)] flex items-center justify-center p-4">
+        <SkipLink />
         <div className="max-w-md w-full bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] rounded-[var(--radius-card)] p-8 text-center space-y-4 shadow-[var(--shadow-card)]">
           <AlertCircle className="w-12 h-12 text-[var(--color-heading-danger)] mx-auto" />
-          <h2 className="text-xl font-bold text-[var(--color-heading-cyan)]">
+          <h1 className="text-xl font-bold text-[var(--color-heading-cyan)]">
             Agendamento Indisponível
-          </h2>
+          </h1>
           <p className="text-sm text-[var(--color-text-secondary)]">
             {error || 'Este link de agendamento expirou ou não existe mais.'}
           </p>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (successData) {
     return (
-      <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)] flex items-center justify-center p-4">
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)] flex items-center justify-center p-4">
+        <SkipLink />
         <div className="max-w-lg w-full bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] rounded-[var(--radius-card)] p-8 text-center space-y-5 shadow-[var(--shadow-card)] motion-safe:animate-in motion-safe:zoom-in-95 duration-300">
           <div className="w-16 h-16 rounded-full bg-[color-mix(in_srgb,var(--color-heading-success)_10%,var(--color-surface))] text-[var(--color-heading-success)] border border-[var(--color-heading-success)] flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h2 className="text-2xl font-black text-[var(--color-heading-cyan)]">
+            <h1 className="text-2xl font-black text-[var(--color-heading-cyan)]">
               Reunião Confirmada!
-            </h2>
+            </h1>
             <p className="text-sm text-[var(--color-text-secondary)]">{successData.title}</p>
           </div>
 
@@ -169,12 +173,13 @@ export function PublicBookingPage() {
             Um convite com o link da videoconferência foi enviado para o seu e-mail cadastrado.
           </p>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)] flex items-center justify-center p-4 sm:p-8">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)] flex items-center justify-center p-4 sm:p-8">
+      <SkipLink />
       <div className="max-w-4xl w-full bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] grid grid-cols-1 md:grid-cols-5 overflow-hidden">
         {/* Lateral Esquerda com Info do Host */}
         <div className="md:col-span-2 p-8 border-b md:border-b-0 md:border-r border-[var(--color-border-subtle)] bg-[var(--color-background)] space-y-6">
@@ -273,6 +278,7 @@ export function PublicBookingPage() {
                 <User className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="booking-name"
+                  autoComplete="name"
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -295,6 +301,7 @@ export function PublicBookingPage() {
                   <Mail className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="booking-email"
+                    autoComplete="email"
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -315,6 +322,7 @@ export function PublicBookingPage() {
                   <Phone className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="booking-phone"
+                    autoComplete="tel"
                     type="tel"
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
@@ -337,6 +345,7 @@ export function PublicBookingPage() {
                 <Building2 className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="booking-company"
+                autoComplete="organization"
                   type="text"
                   value={form.company}
                   onChange={(e) => setForm({ ...form, company: e.target.value })}
@@ -378,6 +387,6 @@ export function PublicBookingPage() {
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

@@ -1,9 +1,15 @@
+import { SkipLink } from '../components/a11y/index.js';
 import { DsrRequestForm } from '../features/lgpd/pages/DsrRequestForm.js';
 
 export default function PrivacyPolicy() {
   return (
     <div className="min-h-screen bg-bg py-12 px-4 sm:px-6 lg:px-8 font-sans text-ink">
-      <div className="max-w-3xl mx-auto vancouver-card p-8 md:p-10 shadow-vancouver">
+      <SkipLink />
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="max-w-3xl mx-auto vancouver-card p-8 md:p-10 shadow-vancouver"
+      >
         <h1 className="text-3xl font-bold mb-6 font-display">
           <span className="vancouver-gradient-text">Política de Privacidade</span>
         </h1>
@@ -85,7 +91,7 @@ export default function PrivacyPolicy() {
             nosso Encarregado de Dados (DPO): marcelo.nascimento@birthub360.com.
           </p>
         </section>
-      </div>
+      </main>
     </div>
   );
 }

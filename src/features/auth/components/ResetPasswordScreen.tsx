@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { SkipLink } from '../../../components/a11y/index.js';
 import { BirthHubSignature } from '../../../components/brand/BirthHubLogo.js';
 import { useBrand } from '../../../contexts/BrandContext.js';
 import { useTheme } from '../../../contexts/ThemeContext.js';
@@ -117,7 +118,13 @@ export function ResetPasswordScreen() {
   };
 
   return (
-    <main className="min-h-screen bg-bg text-ink flex items-center justify-center relative overflow-hidden font-sans p-4 transition-colors">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="min-h-screen bg-bg text-ink flex items-center justify-center relative overflow-hidden font-sans p-4 transition-colors"
+    >
+      <SkipLink />
+      <h1 className="sr-only">Redefinir senha</h1>
       {/* Tratamento visual da tela de auth — metade laranja/metade azul com tokens estáticos
           em vez do indigo-500 genérico anterior. */}
       <motion.div
@@ -210,6 +217,7 @@ export function ResetPasswordScreen() {
                 <div className="relative">
                   <input
                     id="reset-new-password"
+                    autoComplete="new-password"
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
@@ -259,6 +267,7 @@ export function ResetPasswordScreen() {
                 <div className="relative">
                   <input
                     id="reset-confirm-password"
+                    autoComplete="new-password"
                     type={showConfirmPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
