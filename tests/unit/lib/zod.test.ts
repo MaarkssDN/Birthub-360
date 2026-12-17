@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { companySchema, contactSchema } from '@/lib/zod';
+import {
+  companySchema,
+  companyUpdateSchema,
+  contactSchema,
+  contactUpdateSchema,
+  leadUpdateSchema,
+} from '@/lib/zod';
 
 describe('Zod Schemas', () => {
   describe('companySchema', () => {
@@ -43,6 +49,20 @@ describe('Zod Schemas', () => {
       if (!result.success) {
         expect(result.error.issues[0].message).toBe('E-mail inválido');
       }
+    });
+  });
+
+  describe('schemas de update sem defaults (FIX-LEADS-UPDATE-SCHEMA)', () => {
+    it('PUT de lead sem status não injeta Lead Recebido', () => {
+      expect(leadUpdateSchema.parse({ title: 'Novo título' })).toEqual({ title: 'Novo título' });
+    });
+
+    it('PUT de contato sem status não injeta Ativo', () => {
+      expect(contactUpdateSchema.parse({ name: 'Ana' })).toEqual({ name: 'Ana' });
+    });
+
+    it('PUT de empresa sem campos não injeta status/phones/emails/tags', () => {
+      expect(companyUpdateSchema.parse({ city: 'São Paulo' })).toEqual({ city: 'São Paulo' });
     });
   });
 });
