@@ -141,6 +141,18 @@ export const BYPASS_RLS_ALLOWED_MODELS = [
   'PublicBookingLink',
   'VoiceHubConnection',
   'APIKey',
+  // FIX-RLS-TENANT-20261215 (Nilo 13): catálogos globais (sem tenant) — leitura pública via
+  // policy SELECT (true), escrita SOMENTE sob bypass explícito (seed/admin), nunca sob
+  // contexto de tenant. Ver migration 20261215193500_fix_rls_global_catalog_write.
+  'JobRole',
+  'AgentDefinition',
+  'AgentVersion',
+  'RoleAgentGrant',
+  'CapabilityDefinition',
+  'AgentCapabilityGrant',
+  'RoleCapabilityGrant',
+  'Integration',
+  'Plan',
 ];
 
 /**
