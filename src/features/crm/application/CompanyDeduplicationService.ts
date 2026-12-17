@@ -94,11 +94,12 @@ export class CompanyDeduplicationService {
     // Note e EnrichmentLog não têm coluna organizationId própria (escopadas pelo pai) — mesmo
     // padrão que LeadDeduplicationService já usa pra Note/TimelineEvent.
     await prisma.note.updateMany({
-      where: { companyId: { in: duplicateIds } },
+      // FIX-LEADS-TENANT-5: escopo pelo pai (Note/EnrichmentLog sem organizationId próprio).
+      where: { companyId: { in: duplicateIds }, company: { organizationId } },
       data: { companyId: survivor.id },
     });
     await prisma.enrichmentLog.updateMany({
-      where: { companyId: { in: duplicateIds } },
+      where: { companyId: { in: duplicateIds }, company: { organizationId } },
       data: { companyId: survivor.id },
     });
     await prisma.attachment.updateMany({

@@ -109,7 +109,7 @@ export class PrismaCompanyRepository implements CompanyRepository {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       }),
       prisma.company.count({ where }),
     ]);
@@ -136,6 +136,11 @@ export class PrismaCompanyRepository implements CompanyRepository {
       const created = await prisma.company.create({
         data: {
           ...finalData,
+          // FIX-LEADS-TENANT-2: id/soft-delete nunca vêm do payload.
+          id: undefined,
+          deletedAt: undefined,
+          deletedBy: undefined,
+          deleteReason: undefined,
           organizationId,
           ...(finalData.status
             ? { status: toPrismaCompanyStatus(finalData.status as CompanyStatus) }
@@ -171,6 +176,13 @@ export class PrismaCompanyRepository implements CompanyRepository {
       where: { id, organizationId },
       data: {
         ...finalData,
+        // FIX-LEADS-TENANT-2: payload não transfere a empresa de tenant nem força
+        // id/soft-delete (mass assignment no nível do repositório).
+        id: undefined,
+        organizationId: undefined,
+        deletedAt: undefined,
+        deletedBy: undefined,
+        deleteReason: undefined,
         ...(finalData.status
           ? { status: toPrismaCompanyStatus(finalData.status as CompanyStatus) }
           : {}),

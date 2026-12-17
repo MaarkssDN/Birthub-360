@@ -707,9 +707,16 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     if (!leadIds || !Array.isArray(leadIds) || leadIds.length === 0) {
       throw new AppError('Nenhum lead informado para atualização.', 400);
     }
+    // FIX-LEADS-BATCH: lote sem teto processava sequencialmente qualquer
+    // quantidade de ids (timeout com gravação parcial silenciosa) e ids
+    // duplicados contavam/gravavam histórico em dobro.
+    const uniqueLeadIds = [...new Set(leadIds)];
+    if (uniqueLeadIds.length > 500) {
+      throw new AppError('Lote excede o máximo de 500 leads por atualização.', 400);
+    }
     const { prisma } = await import('../../../lib/prisma.js');
     const leads = await prisma.lead.findMany({
-      where: { id: { in: leadIds }, organizationId, deletedAt: null },
+      where: { id: { in: uniqueLeadIds }, organizationId, deletedAt: null },
       select: { id: true, status: true, tags: true, owner: true },
     });
 
