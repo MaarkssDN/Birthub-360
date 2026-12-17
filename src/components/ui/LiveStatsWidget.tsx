@@ -144,7 +144,7 @@ export function LiveStatsWidget() {
                 onClick={load}
                 title="Tentar reconectar"
                 aria-label="Tentar reconectar ao banco de dados"
-                className="p-1.5 rounded-lg bg-surface-2 border border-line hover:border-brand text-ink-2 hover:text-brand transition-colors cursor-pointer"
+                className="grid h-11 w-11 shrink-0 place-items-center p-1.5 rounded-lg bg-surface-2 border border-line hover:border-brand text-ink-2 hover:text-brand transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 <RotateCw className="w-3.5 h-3.5" />
               </button>

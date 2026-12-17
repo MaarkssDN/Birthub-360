@@ -4,6 +4,7 @@ import {
   DragOverlay,
   type DragStartEvent,
   PointerSensor,
+  TouchSensor,
   useDraggable,
   useDroppable,
   useSensor,
@@ -214,7 +215,12 @@ export function Calendar() {
 
   // Distância mínima antes de virar arrasto: sem isso, um clique simples no card já
   // iniciaria drag e o usuário nunca conseguiria abrir o detalhe.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    // Toque: segurar ~250ms vira drag; toque rápido segue clique e a rolagem não é
+    // sequestrada pelo PointerSensor (mesmo padrão do CrmBoard).
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+  );
 
   const load = useCallback(async (ref: Date) => {
     setLoading(true);

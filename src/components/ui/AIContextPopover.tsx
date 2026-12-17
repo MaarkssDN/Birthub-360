@@ -141,7 +141,7 @@ export function AIContextPopover({
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Fechar insight"
-                className="grid h-8 w-8 place-items-center rounded-full text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="grid h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 place-items-center rounded-full text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 <X className="h-4 w-4" />
               </button>

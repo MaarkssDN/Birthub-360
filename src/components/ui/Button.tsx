@@ -9,7 +9,7 @@ import { cn } from '../../lib/utils.js';
 import { Magnetic } from './Magnetic.js';
 
 const buttonVariants = cva(
-  'bh-official-control inline-flex items-center justify-center gap-2 whitespace-nowrap text-[13px] font-semibold tracking-[-0.015em] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-operational)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:bg-surface-subtle disabled:text-ink-2 disabled:border-transparent active:scale-[0.97]',
+  'bh-official-control inline-flex items-center justify-center gap-2 whitespace-nowrap pointer-coarse:min-h-11 text-[13px] font-semibold tracking-[-0.015em] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-operational)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:bg-surface-subtle disabled:text-ink-2 disabled:border-transparent active:scale-[0.97]',
   {
     variants: {
       variant: {
@@ -62,9 +62,9 @@ const buttonVariants = cva(
         lg: 'h-11 px-6 text-sm rounded-2xl',
         pill: 'h-10 px-6 rounded-full font-display font-bold',
         'pill-sm': 'h-8 px-4 text-xs rounded-full font-medium',
-        icon: 'h-9 w-9 p-0 rounded-full',
-        'icon-sm': 'h-8 w-8 p-0 rounded-full',
-        'icon-lg': 'h-11 w-11 p-0 rounded-full',
+        icon: 'h-9 w-9 p-0 rounded-full pointer-coarse:min-w-11',
+        'icon-sm': 'h-8 w-8 p-0 rounded-full pointer-coarse:min-w-11',
+        'icon-lg': 'h-11 w-11 p-0 rounded-full pointer-coarse:min-w-11',
       },
     },
     defaultVariants: {

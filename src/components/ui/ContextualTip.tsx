@@ -56,7 +56,7 @@ export const ContextualTip: React.FC<ContextualTipProps> = ({
           <button
             type="button"
             onClick={() => setExpanded(!expanded)}
-            className="text-xs text-ink-2 hover:text-amber-400 p-1 rounded-lg hover:bg-surface-2 transition-colors"
+            className="grid h-11 w-11 place-items-center text-xs text-ink-2 hover:text-amber-400 p-1 rounded-lg hover:bg-surface-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             title={expanded ? 'Recolher dica' : 'Expandir dica'}
             aria-label={expanded ? 'Recolher dica' : 'Expandir dica'}
             aria-expanded={expanded}
@@ -68,7 +68,7 @@ export const ContextualTip: React.FC<ContextualTipProps> = ({
           <button
             type="button"
             onClick={() => setDismissed(true)}
-            className="text-xs text-ink-2 hover:text-red-400 p-1 rounded-lg hover:bg-surface-2 transition-colors"
+            className="grid h-11 w-11 place-items-center text-xs text-ink-2 hover:text-red-400 p-1 rounded-lg hover:bg-surface-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             title="Fechar dica"
             aria-label="Fechar dica"
           >
@@ -82,7 +82,7 @@ export const ContextualTip: React.FC<ContextualTipProps> = ({
           <button
             type="button"
             onClick={onAction}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition-colors bg-amber-500/10 hover:bg-amber-500/20 px-3 py-1.5 rounded-xl border border-amber-500/30 cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition-colors bg-amber-500/10 hover:bg-amber-500/20 px-3 py-1.5 rounded-xl border border-amber-500/30 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             <Sparkles className="w-3.5 h-3.5" />
             {actionLabel}

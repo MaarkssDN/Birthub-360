@@ -424,7 +424,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
                   setIsExpanded(false);
                 }}
                 aria-label="Fechar painel do copiloto"
-                className="p-1.5 rounded-md hover:bg-[#F8F9FF]/10 text-[#F8F9FF]/40 hover:text-[#F8F9FF] transition-colors focus:outline-none focus:ring-1 focus:ring-brand"
+                className="grid h-11 w-11 shrink-0 place-items-center p-1.5 rounded-md hover:bg-[#F8F9FF]/10 text-[#F8F9FF]/40 hover:text-[#F8F9FF] transition-colors focus:outline-none focus:ring-1 focus:ring-brand"
               >
                 <X className="w-4 h-4" />
               </button>

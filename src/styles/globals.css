@@ -1144,6 +1144,22 @@
 }
 
 @layer base {
+  /* Toque sem atraso de double-tap-zoom nem flash cinza de tap-highlight
+     (iOS/Android); gesto de pinça/scroll continua livre. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  [role='button'],
+  [role='tab'],
+  [role='switch'],
+  [role='menuitem'] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     overflow-x: hidden;
     font-family: var(--font-sans);

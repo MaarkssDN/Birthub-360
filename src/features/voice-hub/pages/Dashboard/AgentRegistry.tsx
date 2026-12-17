@@ -210,13 +210,13 @@ export default function AgentRegistry() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex gap-1 transition-opacity focus-within:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100">
                     <button
                       type="button"
                       onClick={(e) => handleDelete(e, agent.id)}
                       disabled={deletingId !== null}
                       aria-label={`Excluir agente ${agent.name}`}
-                      className="p-2 text-red-900 hover:text-red-500 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-xl transition-colors"
+                      className="grid min-h-11 min-w-11 place-items-center text-red-900 hover:text-red-500 hover:bg-red-100 dark:hover:bg-red-900/20 rounded-xl transition-colors"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

@@ -124,6 +124,51 @@ export function Sidebar() {
   const navItemStyle = (path: string) =>
     isActive(path) ? { backgroundColor: 'var(--brand-color)', color: accessibleBrandText } : {};
 
+
+  // Item de navegação sem interativo aninhado: o botão de favorito é IRMÃO do
+  // Link (antes era <button> dentro de <a>, inválido e confuso para leitor de
+  // tela/teclado). O contêiner carrega o estilo ativo/hover e o group/item.
+  const renderNavItem = (
+    item: { path: string; label: string; icon: React.ReactNode },
+    mode: 'favorite' | 'regular',
+  ) => {
+    const isFav = favorites.includes(item.path);
+    return (
+      <div key={item.path} className={navItemClass(item.path)} style={navItemStyle(item.path)}>
+        <Link
+          to={item.path}
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          aria-current={isActive(item.path) ? 'page' : undefined}
+        >
+          {item.icon}
+          <span className="truncate">{item.label}</span>
+        </Link>
+        <button
+          type="button"
+          onClick={(e) => toggleFavorite(e, item.path)}
+          aria-pressed={mode === 'regular' ? isFav : undefined}
+          className={`grid h-11 w-11 -my-2.5 shrink-0 place-items-center rounded-full transition-opacity focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover/item:opacity-100 ${
+            mode === 'favorite'
+              ? 'text-slate-400 hover:text-red-500'
+              : `text-slate-400 hover:text-amber-500 ${isFav ? 'opacity-100 text-amber-500 pointer-fine:opacity-100' : ''}`
+          }`}
+          title={mode === 'favorite' ? 'Remover dos favoritos' : 'Favoritar item'}
+          aria-label={
+            mode === 'favorite'
+              ? `Remover ${item.label} dos favoritos`
+              : `Favoritar ${item.label}`
+          }
+        >
+          {mode === 'favorite' ? (
+            <StarOff className="h-3 w-3" />
+          ) : (
+            <Star className={`h-3 w-3 ${isFav ? 'fill-amber-500' : ''}`} />
+          )}
+        </button>
+      </div>
+    );
+  };
+
   const triggerSearch = () => {
     window.dispatchEvent(new CustomEvent('open-command-palette'));
   };
@@ -291,27 +336,7 @@ export function Sidebar() {
             {favorites.map((favPath) => {
               const matched = allNavItems.find((item) => item.path === favPath);
               if (!matched) return null;
-              return (
-                <Link
-                  key={favPath}
-                  to={favPath}
-                  className={navItemClass(favPath)}
-                  style={navItemStyle(favPath)}
-                >
-                  <div className="flex items-center gap-2.5">
-                    {matched.icon}
-                    <span>{matched.label}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={(e) => toggleFavorite(e, favPath)}
-                    className="opacity-0 group-hover/item:opacity-100 text-slate-400 hover:text-red-500 transition-opacity p-0.5"
-                    title="Remover dos favoritos"
-                  >
-                    <StarOff className="h-3 w-3" />
-                  </button>
-                </Link>
-              );
+              return renderNavItem(matched, 'favorite');
             })}
           </div>
         )}
@@ -323,29 +348,7 @@ export function Sidebar() {
           </p>
           {allNavItems
             .filter((item) => item.section === 'workspace')
-            .map((item) => (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={navItemClass(item.path)}
-                style={navItemStyle(item.path)}
-              >
-                <div className="flex items-center gap-2.5">
-                  {item.icon}
-                  <span>{item.label}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => toggleFavorite(e, item.path)}
-                  className={`opacity-0 group-hover/item:opacity-100 text-slate-400 hover:text-amber-500 transition-opacity p-0.5 ${favorites.includes(item.path) ? 'opacity-100 text-amber-500' : ''}`}
-                  title="Favoritar item"
-                >
-                  <Star
-                    className={`h-3 w-3 ${favorites.includes(item.path) ? 'fill-amber-500' : ''}`}
-                  />
-                </button>
-              </Link>
-            ))}
+            .map((item) => renderNavItem(item, 'regular'))}
         </div>
 
         {/* SECTION 3: ADMINISTRATIVO */}
@@ -355,29 +358,7 @@ export function Sidebar() {
           </p>
           {allNavItems
             .filter((item) => item.section === 'admin')
-            .map((item) => (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={navItemClass(item.path)}
-                style={navItemStyle(item.path)}
-              >
-                <div className="flex items-center gap-2.5">
-                  {item.icon}
-                  <span>{item.label}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => toggleFavorite(e, item.path)}
-                  className={`opacity-0 group-hover/item:opacity-100 text-slate-400 hover:text-amber-500 transition-opacity p-0.5 ${favorites.includes(item.path) ? 'opacity-100 text-amber-500' : ''}`}
-                  title="Favoritar item"
-                >
-                  <Star
-                    className={`h-3 w-3 ${favorites.includes(item.path) ? 'fill-amber-500' : ''}`}
-                  />
-                </button>
-              </Link>
-            ))}
+            .map((item) => renderNavItem(item, 'regular'))}
         </div>
 
         {/* SECTION 4: HISTÓRICO / RECENTES */}

@@ -217,9 +217,9 @@ export function LiveCopilotHUD({
   };
 
   const widthClass = {
-    compact: 'w-[340px] sm:w-[360px]',
-    standard: 'w-[430px] sm:w-[470px]',
-    expanded: 'w-[540px] sm:w-[590px]',
+    compact: 'w-[min(340px,calc(100vw-24px))] sm:w-[360px]',
+    standard: 'w-[min(430px,calc(100vw-24px))] sm:w-[470px]',
+    expanded: 'w-[min(540px,calc(100vw-24px))] sm:w-[590px]',
   }[size];
 
   return (
@@ -227,7 +227,7 @@ export function LiveCopilotHUD({
       id={hudId}
       role="region"
       aria-label="Copiloto IA durante chamada ativa"
-      className="fixed bottom-5 right-5 z-[80] select-none pointer-events-auto max-w-[calc(100vw-24px)] font-sans antialiased"
+      className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] right-[calc(1.25rem+env(safe-area-inset-right,0px))] z-[80] select-none pointer-events-auto max-w-[calc(100vw-24px)] font-sans antialiased"
     >
       <AnimatePresence initial={false}>
         {/* ESTADO MINIMIZADO (Pill Flutuante Discreto) */}

@@ -548,7 +548,7 @@ export function CommandPalette() {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeydown}
             placeholder="Buscar empresa, decisor ou comando…"
-            className="flex-1 bg-transparent text-sm font-medium tracking-[-0.011em] text-ink outline-none placeholder:text-ink-2 focus-visible:ring-0"
+            className="flex-1 bg-transparent text-sm pointer-coarse:text-base font-medium tracking-[-0.011em] text-ink outline-none placeholder:text-ink-2 focus-visible:ring-0"
           />
           {entityLoading && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand" />}
           <kbd className="hidden shrink-0 rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-ink-2 sm:block">
@@ -583,7 +583,7 @@ export function CommandPalette() {
                     }
                   }}
                   onClick={item.onSelect}
-                  className={`group flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-[13px] tracking-[-0.011em] motion-safe:transition-colors motion-safe:duration-200 ${
+                  className={`group flex min-h-11 w-full items-center gap-3 rounded-full px-3 py-2 text-left text-[13px] tracking-[-0.011em] motion-safe:transition-colors motion-safe:duration-200 ${
                     isActive
                       ? 'bg-[color:color-mix(in_srgb,var(--brand)_12%,var(--surface))] font-semibold text-ink'
                       : 'font-medium text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink'
