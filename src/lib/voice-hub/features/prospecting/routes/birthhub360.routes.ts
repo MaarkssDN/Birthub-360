@@ -247,6 +247,9 @@ router.post('/webhooks/bland/:token', validateBlandCallbackToken, async (req, re
           'x-idempotency-key': `bland-call-result:${callId}`,
         },
         body: JSON.stringify(forwardPayload),
+        // Sem timeout, um CRM pendurado segurava a requisição do webhook e o
+        // lock de processamento do callback indefinidamente.
+        signal: AbortSignal.timeout(10_000),
       },
     );
 
