@@ -5,6 +5,7 @@ import {
   type ProviderContext,
 } from './BaseProvider.js';
 import { logger } from '../../logger.js';
+import { readResponseBodyWithLimit } from '../../http.js';
 
 export class VoiceboxProvider extends BaseProvider {
   public id = 'Voicebox';
@@ -44,8 +45,8 @@ export class VoiceboxProvider extends BaseProvider {
         throw new Error(`Voicebox API error: ${response.statusText}`);
       }
 
-      const arrayBuffer = await response.arrayBuffer();
-      const buffer = new Uint8Array(arrayBuffer);
+      // Teto de 25 MB: resposta TTS não pode estourar a memória do processo.
+      const buffer = new Uint8Array(await readResponseBodyWithLimit(response, 25 * 1024 * 1024));
 
       return {
         audio: {

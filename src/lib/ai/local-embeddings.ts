@@ -72,6 +72,17 @@ function obterExtrator(): Promise<FeatureExtractor> {
 const EMBEDDING_CACHE_MAX_SIZE = 500;
 const embeddingCache = new Map<string, number[]>();
 
+/** Teto da chamada TEI: provedor pendurado não pode segurar o worker (fallback local assume). */
+const TEI_TIMEOUT_MS = 10_000;
+
+function setEmbeddingCache(key: string, vetor: number[]): void {
+  if (!embeddingCache.has(key) && embeddingCache.size >= EMBEDDING_CACHE_MAX_SIZE) {
+    const oldestKey = embeddingCache.keys().next().value;
+    if (oldestKey) embeddingCache.delete(oldestKey);
+  }
+  embeddingCache.set(key, vetor);
+}
+
 /** Gera o vetor de um texto. `kind` define o prefixo exigido pelo e5. */
 export async function embedLocal(text: string, kind: EmbeddingKind = 'passage'): Promise<number[]> {
   const normalizado = text.trim();
@@ -91,11 +102,12 @@ export async function embedLocal(text: string, kind: EmbeddingKind = 'passage'):
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ inputs: `${kind}: ${normalizado}` }),
+        signal: AbortSignal.timeout(TEI_TIMEOUT_MS),
       });
       if (res.ok) {
         const data = (await res.json()) as number[][];
         if (data?.[0] && data[0].length === EMBEDDING_DIMENSIONS) {
-          embeddingCache.set(cacheKey, data[0]);
+          setEmbeddingCache(cacheKey, data[0]);
           return data[0];
         }
       }
@@ -117,11 +129,7 @@ export async function embedLocal(text: string, kind: EmbeddingKind = 'passage'):
     throw new Error('O modelo devolveu um embedding com valores inválidos.');
   }
 
-  if (embeddingCache.size >= EMBEDDING_CACHE_MAX_SIZE) {
-    const oldestKey = embeddingCache.keys().next().value;
-    if (oldestKey) embeddingCache.delete(oldestKey);
-  }
-  embeddingCache.set(cacheKey, vetor);
+  setEmbeddingCache(cacheKey, vetor);
 
   return vetor;
 }
