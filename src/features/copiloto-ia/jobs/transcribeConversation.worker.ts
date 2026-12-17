@@ -26,6 +26,7 @@
 import { type ConnectionOptions, type Job, Queue, Worker } from 'bullmq';
 import { assertAiBudgetNotExceeded } from '../../../lib/ai/budget.js';
 import { requestContext } from '../../../lib/async-context.js';
+import { readResponseBodyWithLimit } from '../../../lib/http.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
@@ -149,11 +150,13 @@ export async function runTranscribeConversationJob(
       await assertAiBudgetNotExceeded();
 
       const { signedUrl } = await getDownloadUrl(state.audioObjectKey);
-      const audioRes = await fetch(signedUrl);
+      // Timeout no download: storage pendurado não pode travar o worker.
+      const audioRes = await fetch(signedUrl, { signal: AbortSignal.timeout(60_000) });
       if (!audioRes.ok) {
         throw new Error(`Download do áudio da conversa falhou (HTTP ${audioRes.status}).`);
       }
-      const audioBuffer = Buffer.from(await audioRes.arrayBuffer());
+      // Teto de 50 MB em memória (Whisper aceita até 25 MB por arquivo).
+      const audioBuffer = await readResponseBodyWithLimit(audioRes, 50 * 1024 * 1024);
 
       const whisperResult = await transcribeAudioWithWhisper(
         audioBuffer,

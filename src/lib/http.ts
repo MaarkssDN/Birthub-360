@@ -91,3 +91,45 @@ export function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<
     );
   });
 }
+
+export class ResponseBodyTooLargeError extends Error {
+  constructor(public readonly maxBytes: number) {
+    super(`Corpo da resposta excedeu o limite de ${maxBytes} bytes`);
+    this.name = 'ResponseBodyTooLargeError';
+  }
+}
+
+/**
+ * Lê o corpo de uma Response com teto de memória: rejeita pelo
+ * Content-Length quando declarado e, durante o streaming, aborta assim que
+ * o acumulado passa de `maxBytes` — `arrayBuffer()` puro materializava o
+ * corpo inteiro sem limite (arquivo gigante/corrompido = OOM do processo).
+ */
+export async function readResponseBodyWithLimit(
+  response: Response,
+  maxBytes: number,
+): Promise<Buffer> {
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new ResponseBodyTooLargeError(maxBytes);
+  }
+  if (!response.body) {
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > maxBytes) throw new ResponseBodyTooLargeError(maxBytes);
+    return buffer;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new ResponseBodyTooLargeError(maxBytes);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks, total);
+}

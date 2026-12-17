@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import crypto from 'node:crypto';
+import { promisify } from 'node:util';
 import { getDatabase } from '../db.js';
 import {
   requireAuth,
@@ -12,18 +13,23 @@ import {
 
 export const SCRYPT_PREFIX = 'scrypt$';
 
-export function hashPassword(password: string): string {
+// scrypt assíncrono (threadpool do libuv): o scryptSync bloqueava o event
+// loop a cada login/migração de senha. Formato e parâmetros idênticos —
+// hashes gravados pela versão síncrona continuam verificando.
+const scryptAsync = promisify(crypto.scrypt);
+
+export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  const hash = (await scryptAsync(password, salt, 64)).toString('hex');
   return `${SCRYPT_PREFIX}${salt}$${hash}`;
 }
 
-export function verifyHashedPassword(password: string, stored: string): boolean {
+export async function verifyHashedPassword(password: string, stored: string): Promise<boolean> {
   const parts = stored.slice(SCRYPT_PREFIX.length).split('$');
   const [salt, hashHex] = parts;
   if (!salt || !hashHex) return false;
   const hashBuffer = Buffer.from(hashHex, 'hex');
-  const candidate = crypto.scryptSync(password, salt, 64);
+  const candidate = await scryptAsync(password, salt, 64);
   return candidate.length === hashBuffer.length && crypto.timingSafeEqual(candidate, hashBuffer);
 }
 
@@ -59,7 +65,7 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
     const storedPassword = String(row[5] || '').trim();
     const isHashed = storedPassword.startsWith(SCRYPT_PREFIX);
     const passwordMatches = isHashed
-      ? verifyHashedPassword(password, storedPassword)
+      ? await verifyHashedPassword(password, storedPassword)
       : storedPassword === password;
 
     if (!passwordMatches) {
@@ -77,7 +83,7 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
     if (!isHashed) {
       try {
         await db.run(`UPDATE users SET password = ? WHERE id = ?`, [
-          hashPassword(password),
+          await hashPassword(password),
           user.id,
         ]);
       } catch (err: any) {

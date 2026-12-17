@@ -1,4 +1,5 @@
 import { type Job, Queue, Worker } from 'bullmq';
+import { workerConcurrencyWithinPoolBudget } from '../../../lib/db/poolConfig.js';
 import { logger } from '../../../lib/logger.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { recordQueueJobCompleted, registerQueueForMetrics } from '../../../lib/queue/metrics.js';
@@ -54,7 +55,7 @@ export function createBitrixWebhookWorker(
   const worker = new Worker<BitrixWebhookJobData>(
     BITRIX_WEBHOOK_QUEUE_NAME,
     async (job: Job<BitrixWebhookJobData>) => processor(job.data),
-    { connection, concurrency: 5 },
+    { connection, concurrency: workerConcurrencyWithinPoolBudget(5) },
   );
 
   worker.on('failed', (job, err) => {
