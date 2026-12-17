@@ -43,8 +43,10 @@ async function recordCallResult(
   return requestContext.run({ tenantId: organizationId }, async () => {
     // Como a RLS já limita à organização do contexto, achar o lead aqui é o que prova que o
     // organizationId que veio no payload é mesmo o dono deste lead.
+    // FIX-LEADS-TENANT-8: tenant explícito no where (não só RLS do contexto) +
+    // lead soft-deletado não recebe atividade/timeline/opt-out do webhook.
     const lead = await prisma.lead.findFirst({
-      where: { id: leadId },
+      where: { id: leadId, organizationId, deletedAt: null },
       include: { contact: true, company: true },
     });
     if (!lead) return 'lead-not-found';
@@ -74,7 +76,7 @@ async function recordCallResult(
 
     const marker = callMarker(data.callSid || 'sem-id');
     const existing = await prisma.activity.findFirst({
-      where: { leadId, observations: { contains: marker } },
+      where: { leadId, organizationId, observations: { contains: marker } },
     });
     if (existing) return 'duplicate';
 
@@ -120,7 +122,10 @@ async function recordCallResult(
       },
     });
 
-    await prisma.lead.update({ where: { id: leadId }, data: { lastInteraction: new Date() } });
+    await prisma.lead.update({
+      where: { id: leadId, organizationId },
+      data: { lastInteraction: new Date() },
+    });
 
     // Projeção estruturada do mesmo resultado, pra tela de atividade de voz (VoiceCallActivity
     // .tsx) conseguir listar/filtrar chamadas recentes sem precisar reabrir cada lead — mesmo
