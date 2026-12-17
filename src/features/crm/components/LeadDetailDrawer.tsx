@@ -204,7 +204,12 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
         SoundFX.play('success');
         try {
           const confetti = (await import('canvas-confetti')).default;
-          confetti({ particleCount: 65, spread: 70, origin: { y: 0.6 } });
+          confetti({
+            disableForReducedMotion: true,
+            particleCount: 65,
+            spread: 70,
+            origin: { y: 0.6 },
+          });
         } catch {
           // ignore
         }

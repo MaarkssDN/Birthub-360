@@ -117,7 +117,12 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
       SoundFX.play('success');
       try {
         const confetti = (await import('canvas-confetti')).default;
-        confetti({ particleCount: 70, spread: 80, origin: { y: 0.5 } });
+        confetti({
+          disableForReducedMotion: true,
+          particleCount: 70,
+          spread: 80,
+          origin: { y: 0.5 },
+        });
       } catch {
         // ignore
       }
@@ -141,7 +146,12 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
       SoundFX.play('success');
       try {
         const confetti = (await import('canvas-confetti')).default;
-        confetti({ particleCount: 70, spread: 80, origin: { y: 0.5 } });
+        confetti({
+          disableForReducedMotion: true,
+          particleCount: 70,
+          spread: 80,
+          origin: { y: 0.5 },
+        });
       } catch {
         // ignore
       }

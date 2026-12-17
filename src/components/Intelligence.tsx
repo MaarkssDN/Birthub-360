@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, type Variants } from 'framer-motion';
+import { scrollBehavior } from '../lib/motion.js';
 import {
   Activity,
   AlertCircle,
@@ -204,7 +205,7 @@ export function Intelligence() {
 
   useEffect(() => {
     if (result && resultRef.current) {
-      resultRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      resultRef.current.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     }
   }, [result]);
 
