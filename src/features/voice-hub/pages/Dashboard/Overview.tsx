@@ -326,7 +326,7 @@ export default function RebuiltExecutiveOverview() {
         <button
           type="button"
           onClick={() => setActiveTab('kpis')}
-          className={`px-5 py-3 font-bold text-sm border-b-2 transition-all ${
+          className={`px-5 py-3 font-bold text-sm border-b-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
             activeTab === 'kpis'
               ? 'border-brand text-brand'
               : 'border-transparent text-slate-550 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -337,7 +337,7 @@ export default function RebuiltExecutiveOverview() {
         <button
           type="button"
           onClick={() => setActiveTab('audit')}
-          className={`px-5 py-3 font-bold text-sm border-b-2 transition-all flex items-center gap-2 ${
+          className={`px-5 py-3 font-bold text-sm border-b-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center gap-2 ${
             activeTab === 'audit'
               ? 'border-brand text-brand'
               : 'border-transparent text-slate-550 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -348,7 +348,7 @@ export default function RebuiltExecutiveOverview() {
         <button
           type="button"
           onClick={() => setActiveTab('analytics')}
-          className={`px-5 py-3 font-bold text-sm border-b-2 transition-all flex items-center gap-2 ${
+          className={`px-5 py-3 font-bold text-sm border-b-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center gap-2 ${
             activeTab === 'analytics'
               ? 'border-brand text-brand'
               : 'border-transparent text-slate-550 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'

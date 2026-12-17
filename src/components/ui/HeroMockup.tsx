@@ -17,7 +17,7 @@ export function HeroMockup({
   return (
     <div
       className={cn(
-        'relative mx-auto w-full max-w-6xl transition-all duration-500 group',
+        'relative mx-auto w-full max-w-6xl transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-500 group',
         className,
       )}
       {...props}
@@ -29,7 +29,7 @@ export function HeroMockup({
       />
 
       {/* Moldura da Janela Spatial */}
-      <div className="relative rounded-2xl sm:rounded-3xl border border-black/10 dark:border-white/15 bg-white/95 dark:bg-[#141519]/95 backdrop-blur-2xl shadow-[0_20px_50px_rgba(0,0,0,0.12)] dark:shadow-[0_24px_70px_rgba(0,0,0,0.6)] overflow-hidden">
+      <div className="relative rounded-2xl sm:rounded-3xl border border-black/10 dark:border-white/15 bg-white/95 dark:bg-[#141519]/95 backdrop-blur-lg shadow-[0_20px_50px_rgba(0,0,0,0.12)] dark:shadow-[0_24px_70px_rgba(0,0,0,0.6)] overflow-hidden">
         {/* Barra superior de comando da janela */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-black/5 dark:border-white/10 bg-slate-50/70 dark:bg-[#18191E]/80 backdrop-blur-md">
           {/* Controles de janela */}

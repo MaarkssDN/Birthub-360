@@ -556,7 +556,7 @@ export function AISuiteHub() {
                 onPointerMove={handleMouseMove}
                 onMouseEnter={() => SoundFX.play('hover')}
                 aria-pressed={isSelected}
-                className={`relative overflow-hidden w-full text-left group p-3.5 rounded-xl border cursor-pointer transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.98] ${
+                className={`relative overflow-hidden w-full text-left group p-3.5 rounded-xl border cursor-pointer transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.98] ${
                   isSelected
                     ? `bg-surface shadow-md ${accent.border} ring-2 ring-brand/20`
                     : `bg-surface/50 hover:bg-surface border-border/50 ${accent.hoverBorder}`
@@ -611,7 +611,7 @@ export function AISuiteHub() {
         {/* Coluna Direita: Console Interativo de Execução */}
         <div className="lg:col-span-7 space-y-4">
           <Card
-            className="border border-border/60 shadow-sm bg-surface relative overflow-hidden group/console transition-all duration-500 hover:shadow-lg"
+            className="border border-border/60 shadow-sm bg-surface relative overflow-hidden group/console transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-500 hover:shadow-lg"
             onPointerMove={handleMouseMove}
           >
             {/* Bento Spotlight */}
@@ -658,7 +658,7 @@ export function AISuiteHub() {
                 onClick={handleRunCapability}
                 onMouseEnter={() => SoundFX.play('hover')}
                 disabled={isRunning}
-                className="gap-2 shrink-0 font-semibold active:scale-95 transition-all duration-300 relative overflow-hidden group/btn"
+                className="gap-2 shrink-0 font-semibold active:scale-95 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 relative overflow-hidden group/btn"
               >
                 {/* Botão com cosmic shine interno */}
                 <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent group-hover/btn:animate-[shimmer_1.5s_infinite] pointer-events-none" />

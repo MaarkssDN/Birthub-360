@@ -131,7 +131,7 @@ export function PredictiveScoringNbaCard({
 
   return (
     <div
-      className={`rounded-2xl border border-white/5 bg-[#1C1D24] p-5 space-y-5 transition-all shadow-lg ${className}`}
+      className={`rounded-2xl border border-white/5 bg-[#1C1D24] p-5 space-y-5 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-lg ${className}`}
     >
       {/* Header com identidade RevOps IA */}
       <div className="flex items-center justify-between">

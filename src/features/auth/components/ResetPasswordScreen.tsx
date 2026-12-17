@@ -241,8 +241,10 @@ export function ResetPasswordScreen() {
                   <div className="pt-2 space-y-1">
                     <div className="w-full h-1 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div
-                        className={`h-full transition-all duration-300 ${pwdStrength.color}`}
-                        style={{ width: pwdStrength.width }}
+                        className={`h-full w-full origin-left transition-transform duration-300 ${pwdStrength.color}`}
+                        style={{
+                          transform: `scaleX(${Number.parseFloat(pwdStrength.width) / 100})`,
+                        }}
                       />
                     </div>
                   </div>

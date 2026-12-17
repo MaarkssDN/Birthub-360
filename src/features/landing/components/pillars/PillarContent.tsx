@@ -201,7 +201,7 @@ export function PillarContent({
         {/* Botões Cápsula com Glow Multicolorido Sleep Cycle */}
         <div className="pt-2 flex flex-wrap items-center gap-3">
           {/* Botão Primário Cápsula com Halo Multicolorido */}
-          <div className="relative inline-flex group p-[2px] rounded-full overflow-hidden transition-all duration-300 hover:scale-[1.02] shadow-[0_0_20px_rgba(0,212,255,0.2),0_0_25px_rgba(255,45,155,0.15)]">
+          <div className="relative inline-flex group p-[2px] rounded-full overflow-hidden transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 hover:scale-[1.02] shadow-[0_0_20px_rgba(0,212,255,0.2),0_0_25px_rgba(255,45,155,0.15)]">
             {/* Halo Multicolorido Vivo (Sleep Cycle Inspired) */}
             <span
               className={`absolute inset-0 bg-gradient-to-r ${accent.haloGradient} rounded-full opacity-90 group-hover:opacity-100 blur-[2px] transition-opacity duration-300 animate-pulse`}
@@ -210,7 +210,7 @@ export function PillarContent({
               type="button"
               data-primary-action="true"
               onClick={onAction}
-              className={`relative z-10 px-6 py-3 rounded-full text-xs uppercase tracking-wider font-mono font-bold transition-all flex items-center justify-center gap-2 ${
+              className={`relative z-10 px-6 py-3 rounded-full text-xs uppercase tracking-wider font-mono font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center justify-center gap-2 ${
                 theme === 'dark'
                   ? 'bg-[#0B132B] text-white hover:bg-slate-900'
                   : 'bg-slate-900 text-white hover:bg-slate-800'
@@ -280,7 +280,9 @@ export function PillarContent({
           </div>
 
           {/* Renderização do Mockup Realístico Contextualizado */}
-          <div className="transition-all duration-300">{pillar.renderVisualizer(theme)}</div>
+          <div className="transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300">
+            {pillar.renderVisualizer(theme)}
+          </div>
         </div>
 
         {/* Métricas e Benefícios Específicos com Metadados Claros */}
@@ -302,7 +304,7 @@ export function PillarContent({
             {pillar.metrics.map((m) => (
               <div
                 key={m.label}
-                className={`p-3 rounded-2xl border text-center transition-all ${
+                className={`p-3 rounded-2xl border text-center transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                   theme === 'dark'
                     ? 'bg-slate-950/70 border-slate-800/90'
                     : 'bg-slate-50 border-slate-200/90 shadow-sm'

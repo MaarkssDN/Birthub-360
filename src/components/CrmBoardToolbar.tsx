@@ -95,7 +95,7 @@ export function CrmBoardHeader({
               type="button"
               onClick={() => handleFunnelChange('Lead')}
               aria-pressed={funnel === 'Lead'}
-              className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`px-3 py-1.5 rounded-md text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 funnel === 'Lead'
                   ? 'bg-brand text-on-brand shadow-sm'
                   : 'text-ink-2 hover:bg-surface hover:text-ink'
@@ -107,7 +107,7 @@ export function CrmBoardHeader({
               type="button"
               onClick={() => handleFunnelChange('Negocio')}
               aria-pressed={funnel === 'Negocio'}
-              className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`px-3 py-1.5 rounded-md text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 funnel === 'Negocio'
                   ? 'bg-brand text-on-brand shadow-sm'
                   : 'text-ink-2 hover:bg-surface hover:text-ink'
@@ -301,7 +301,7 @@ export function CrmBoardFiltersBar({
           value={searchQuery}
           onChange={(e) => handleSearchQueryChange(e.target.value)}
           placeholder="Buscar por empresa ou contato..."
-          className="w-full rounded-full border border-line/80 bg-surface py-2 pl-9 pr-3 text-xs text-ink placeholder:text-ink-2 focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-brand/30 transition-all shadow-inner"
+          className="w-full rounded-full border border-line/80 bg-surface py-2 pl-9 pr-3 text-xs text-ink placeholder:text-ink-2 focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-brand/30 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-inner"
         />
       </div>
       <div className="flex items-center gap-1.5">
@@ -312,7 +312,7 @@ export function CrmBoardFiltersBar({
           id="crm-board-owner-filter"
           value={ownerFilter}
           onChange={(e) => handleOwnerFilterChange(e.target.value)}
-          className="rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-all"
+          className="rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
         >
           <option value="">Todos os donos</option>
           {users.map((u) => (
@@ -330,7 +330,7 @@ export function CrmBoardFiltersBar({
           id="crm-board-enrichment-filter"
           value={enrichmentFilter}
           onChange={(e) => handleEnrichmentFilterChange(e.target.value)}
-          className="rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-all"
+          className="rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
         >
           <option value="">Todos</option>
           <option value="Enriquecido">Enriquecidos</option>
@@ -346,7 +346,7 @@ export function CrmBoardFiltersBar({
           id="crm-board-temp-filter"
           value={temperatureFilter}
           onChange={(e) => handleTemperatureFilterChange(e.target.value)}
-          className="rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-all"
+          className="rounded-control border border-line bg-surface-elevated px-2.5 py-2 text-xs font-medium text-ink focus:outline-none focus:border-brand focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
         >
           <option value="">Todas</option>
           <option value="Quente">🔥 Quente</option>

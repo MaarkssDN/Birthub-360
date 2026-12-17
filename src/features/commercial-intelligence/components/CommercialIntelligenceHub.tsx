@@ -159,7 +159,7 @@ export function CommercialIntelligenceHub() {
   return (
     <main className="p06-surface mx-auto w-full max-w-[92rem] flex-1 space-y-5 overflow-y-auto p-4 md:p-8">
       <header
-        className="relative overflow-hidden rounded-[1.7rem] border border-brand/25 bg-surface/94 p-5 shadow-[0_30px_72px_-48px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.07)] md:p-6 group/header transition-all duration-500 hover:shadow-brand/10"
+        className="relative overflow-hidden rounded-[1.7rem] border border-brand/25 bg-surface/94 p-5 shadow-[0_30px_72px_-48px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.07)] md:p-6 group/header transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-500 hover:shadow-brand/10"
         onPointerMove={handleMouseMove}
       >
         {/* Bento Spotlight */}

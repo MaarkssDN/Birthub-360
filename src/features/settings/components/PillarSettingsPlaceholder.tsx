@@ -296,7 +296,7 @@ export function PillarSettingsPlaceholder({ pillarName }: PillarSettingsProps) {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all ${
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                   isActive
                     ? 'bg-[var(--nav-c-blue)]/10 text-[var(--nav-c-blue)] font-semibold shadow-sm'
                     : 'text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]'

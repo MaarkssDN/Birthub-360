@@ -278,7 +278,7 @@ export function ProductivityHeatmapWidget() {
                     type="button"
                     onMouseEnter={() => slot && setActiveSlot(slot)}
                     onFocus={() => slot && setActiveSlot(slot)}
-                    className={`flex-1 h-9 rounded-lg flex items-center justify-center text-xs transition-all cursor-pointer font-mono ${getColorClasses(
+                    className={`flex-1 h-9 rounded-lg flex items-center justify-center text-xs transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer font-mono ${getColorClasses(
                       count,
                     )} ${isSelected ? 'ring-2 ring-brand scale-105 z-10' : ''}`}
                     title={`${d.full} às ${String(h).padStart(2, '0')}:00 — ${count} ${
