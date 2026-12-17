@@ -100,7 +100,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-brand hover:opacity-90 font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full bg-brand hover:opacity-90 font-bold py-3 rounded-lg transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center justify-center gap-2 disabled:opacity-50"
               style={{ color: accessibleBrandText }}
             >
               {loading ? (

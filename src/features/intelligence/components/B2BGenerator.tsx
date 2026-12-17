@@ -160,7 +160,7 @@ export function B2BGenerator() {
               />
             )}
             {generating ? (
-              <Activity size={18} className="animate-pulse text-white" />
+              <Activity size={18} className="motion-safe:animate-pulse text-white" />
             ) : (
               <Sparkles
                 size={18}

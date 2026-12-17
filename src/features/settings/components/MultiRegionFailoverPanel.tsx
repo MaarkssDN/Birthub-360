@@ -118,7 +118,7 @@ export function MultiRegionFailoverPanel() {
             <Card
               key={regionId}
               className={cn(
-                'p-5 border-2 transition-all relative overflow-hidden',
+                'p-5 border-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] relative overflow-hidden',
                 isPrimary
                   ? 'border-brand bg-brand/5 shadow-lg shadow-brand/5'
                   : 'border-line/70 bg-surface-elevated/70',

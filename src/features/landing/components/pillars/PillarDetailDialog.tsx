@@ -133,7 +133,7 @@ export function PillarDetailDialog({
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className={`relative w-full max-w-5xl max-h-[92vh] flex flex-col my-auto rounded-3xl border transition-all duration-300 overflow-hidden ${getContainerGlowBorder()} ${
+        className={`relative w-full max-w-5xl max-h-[92vh] flex flex-col my-auto rounded-3xl border transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 overflow-hidden ${getContainerGlowBorder()} ${
           theme === 'dark' ? 'bg-[#0B132B]/98 text-slate-100' : 'bg-white/98 text-slate-900'
         }`}
       >

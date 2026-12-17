@@ -200,7 +200,7 @@ export function Act2Dissonance() {
             {INTEGRATION_ECOSYSTEM.map((item) => (
               <div
                 key={item.name}
-                className="flex flex-col items-center justify-center p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] hover:border-white/[0.15] hover:bg-white/[0.04] transition-all group"
+                className="flex flex-col items-center justify-center p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] hover:border-white/[0.15] hover:bg-white/[0.04] transition-[transform,opacity,background-color,border-color,box-shadow,color] group"
               >
                 <img
                   src={item.src}
