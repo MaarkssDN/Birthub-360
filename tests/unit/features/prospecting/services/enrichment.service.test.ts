@@ -11,6 +11,7 @@ import {
 } from '@/features/prospecting/services/apollo.service';
 import { isValidCnpj } from '@/features/prospecting/services/cnpj.util';
 import { fetchCnpjData } from '@/features/prospecting/services/enrichment/cnpjLookup.js';
+import { discoverCnpjByName } from '@/features/prospecting/services/enrichment/cnpjDiscovery.js';
 
 // PC-010: mesma classe de bug do PC-005, numa camada mais funda — enrichCompany lançava `Error`
 // genérico para "empresa não encontrada", o que o errorHandler global tratava como 500 e mascarava
@@ -418,5 +419,79 @@ describe('enrichCompany — cache de reenriquecimento (TTL, evita gastar crédit
       }),
     );
     expect('cached' in result).toBe(false);
+  });
+});
+
+describe('enrichCompany — CNPJ descoberto provavel nao alimenta cadastro (DEC-02/PEND-117)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(prisma.company.update).mockImplementation(
+      async ({ data }: never) => ({ ...baseCompany, ...data }) as never,
+    );
+    vi.mocked(prisma.contact.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.contact.createMany).mockResolvedValue({ count: 0 } as never);
+    vi.mocked(prisma.enrichmentLog.create).mockResolvedValue({} as never);
+    vi.mocked(enrichOrganizationByDomain).mockResolvedValue({ organization: null } as never);
+    vi.mocked(enrichOrganizationWithContacts).mockResolvedValue({
+      contacts: [],
+      source: 'apollo',
+    } as never);
+  });
+
+  it("'provavel' vira log de auditoria sem gravar cnpj/dados cadastrais na Company", async () => {
+    vi.mocked(prisma.company.findFirst).mockResolvedValue({ ...baseCompany } as never);
+    vi.mocked(discoverCnpjByName).mockResolvedValue({
+      state: 'provavel',
+      cnpj: '12.345.678/0001-90',
+      candidates: ['12.345.678/0001-90'],
+      bestScore: 0.5,
+      reason: 'correspondencia parcial',
+      lookup: {
+        found: true,
+        cnpj: '12.345.678/0001-90',
+        source: 'BrasilAPI-CNPJ',
+        data: { legalName: 'Outra Empresa LTDA', tradeName: 'Outra' },
+      },
+    } as never);
+
+    await enrichCompany('org-1', 'comp-1', {});
+
+    const updates = vi.mocked(prisma.company.update).mock.calls.map(
+      (c) => (c[0] as { data: Record<string, unknown> }).data,
+    );
+    for (const data of updates) {
+      expect(data.cnpj).toBeUndefined();
+      expect(data.legalName).not.toBe('Outra Empresa LTDA');
+    }
+    expect(fetchCnpjData).not.toHaveBeenCalled();
+    const logs = vi.mocked(prisma.enrichmentLog.create).mock.calls.map(
+      (c) => (c[0] as { data: Record<string, unknown> }).data,
+    );
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        source: 'CNPJ-Discovery',
+        dataOrigin: 'inferido',
+        appliedToCompany: false,
+      }),
+    );
+  });
+  it('empresa só com razão social também tenta descoberta por nome', async () => {
+    vi.mocked(prisma.company.findFirst).mockResolvedValue({
+      ...baseCompany,
+      tradeName: null,
+      legalName: 'Transportes Silva LTDA',
+      cnpj: null,
+    } as never);
+    vi.mocked(discoverCnpjByName).mockResolvedValue({
+      state: 'nao-encontrado',
+      candidates: [],
+    } as never);
+
+    await enrichCompany('org-1', 'comp-1', {});
+
+    expect(discoverCnpjByName).toHaveBeenCalledWith(
+      'Transportes Silva LTDA',
+      'Transportes Silva LTDA',
+    );
   });
 });
