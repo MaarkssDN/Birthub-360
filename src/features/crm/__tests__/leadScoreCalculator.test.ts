@@ -125,4 +125,20 @@ describe('Lead Score Calculator (BANT / SPIN)', () => {
     expect(result.score).toBe(0);
     expect(result.temperature).toBe('Frio');
   });
+
+  it('normaliza caixa, espaços e acentos (determinismo de entrada)', () => {
+    const result = calculateLeadScore({
+      budget: '  APROVADO ',
+      authority: ' DECISOR',
+      need: 'MÉDIO',
+      timing: ' Imediato_30D ',
+    });
+    expect(result.breakdown).toEqual({
+      budgetScore: 25,
+      authorityScore: 25,
+      needScore: 15,
+      timingScore: 25,
+    });
+    expect(calculateLeadScore({ authority: 'Usuário' }).breakdown.authorityScore).toBe(10);
+  });
 });
