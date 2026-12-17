@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
 import type { NotificationKind } from '../../shared/contracts/notification.contract.js';
@@ -14,14 +15,32 @@ export interface CreateNotificationInput {
   /** `null`/ausente entrega para toda a organização. */
   userId?: string | null;
   automationId?: string | null;
+  /**
+   * Chave de idempotência do produtor (ex.: id do job/evento que originou o aviso).
+   * Retries com a mesma chave, na mesma organização, devolvem a notificação já criada
+   * em vez de duplicar o aviso no sino. Escopo: processo + janela curta — a garantia
+   * cross-instância exige coluna única (handoff schema), registrada no MOD-07.
+   */
+  idempotencyKey?: string | null;
 }
 
 /** Teto de itens devolvidos numa listagem — o sino não pagina. */
 const LIST_LIMIT = 50;
 const BROADCAST_READS_SETTING_KEY = 'notifications.broadcastReads';
+const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
+/** Janela curta do dedup automático quando o produtor não passa idempotencyKey. */
+const AUTO_DEDUP_TTL_MS = 60 * 1000;
+/** Teto de leituras broadcast guardadas por usuário — sem teto o Setting cresce sem limite. */
+const MAX_BROADCAST_READS = 500;
+/** Tetos de memória do processo: cache por usuário e lote do markAllRead. */
+const MAX_CACHED_USERS = 1000;
+const MARK_ALL_CHUNK = 1000;
 
 export class NotificationService {
   private readonly broadcastReadsCache = new Map<string, Map<string, Date>>();
+  private readonly idempotentCreates = new Map<string, { id: string; expiresAt: number }>();
+  private readonly inFlightCreates = new Map<string, Promise<{ id: string } | null>>();
+  private readonly broadcastWriteChains = new Map<string, Promise<unknown>>();
 
   private cacheKey(organizationId: string, userId: string): string {
     return `${organizationId}:${userId}`;
@@ -56,11 +75,41 @@ export class NotificationService {
       }
     }
 
+    // LRU simples: sem teto o cache crescia por usuário para sempre.
+    this.broadcastReadsCache.delete(key);
     this.broadcastReadsCache.set(key, cached);
+    while (this.broadcastReadsCache.size > MAX_CACHED_USERS) {
+      const oldest = this.broadcastReadsCache.keys().next().value;
+      if (oldest === undefined) break;
+      this.broadcastReadsCache.delete(oldest);
+    }
     return cached;
   }
 
   private async saveBroadcastReads(
+    organizationId: string,
+    userId: string,
+    notificationIds: string[],
+    readAt: Date,
+  ): Promise<number> {
+    // Serializa por (organização, usuário): dois markRead concorrentes faziam
+    // load-modify-write no mesmo Setting e o segundo apagava a leitura do primeiro.
+    const chainKey = this.cacheKey(organizationId, userId);
+    const previous = this.broadcastWriteChains.get(chainKey) ?? Promise.resolve();
+    const run = previous.then(() =>
+      this.saveBroadcastReadsUnlocked(organizationId, userId, notificationIds, readAt),
+    );
+    const tracked = run.catch(() => undefined);
+    this.broadcastWriteChains.set(chainKey, tracked);
+    void tracked.finally(() => {
+      if (this.broadcastWriteChains.get(chainKey) === tracked) {
+        this.broadcastWriteChains.delete(chainKey);
+      }
+    });
+    return run;
+  }
+
+  private async saveBroadcastReadsUnlocked(
     organizationId: string,
     userId: string,
     notificationIds: string[],
@@ -73,6 +122,22 @@ export class NotificationService {
       if (!map.has(id)) {
         map.set(id, readAt);
         newlyMarked++;
+      }
+    }
+    if (map.size > MAX_BROADCAST_READS) {
+      // Só poda leitura de notificação que não existe mais: podar leitura válida
+      // ressuscitaria o broadcast como não-lido na listagem/contagem.
+      try {
+        const existing = await prisma.notification.findMany({
+          where: { organizationId, id: { in: [...map.keys()] } },
+          select: { id: true },
+        });
+        const alive = new Set(existing.map((row: { id: string }) => row.id));
+        for (const id of [...map.keys()]) {
+          if (!alive.has(id)) map.delete(id);
+        }
+      } catch {
+        // Sem a consulta, mantém tudo — correção acima de tamanho.
       }
     }
     this.broadcastReadsCache.set(this.cacheKey(organizationId, userId), map);
@@ -124,6 +189,65 @@ export class NotificationService {
    * pode receber um erro por causa disso.
    */
   async create(input: CreateNotificationInput): Promise<{ id: string } | null> {
+    if (!input.organizationId?.trim() || !input.title?.trim()) {
+      logger.warn(
+        { organizationId: input.organizationId ?? null },
+        'Notificação sem organização/título descartada.',
+      );
+      return null;
+    }
+    // Nenhum produtor atual passa idempotencyKey: sem fallback, retry de job/
+    // disparo duplo duplicava o aviso. Fingerprint idêntico (org, destinatário,
+    // título, corpo, entidade, automação) coalesce por 60s; conteúdo diferente
+    // ou janela expirada cria normalmente.
+    const explicitKey = input.idempotencyKey?.trim();
+    const fingerprint = createHash('sha256')
+      .update(
+        JSON.stringify([
+          input.organizationId,
+          input.userId ?? null,
+          input.title.trim(),
+          input.body ?? null,
+          input.kind ?? 'Info',
+          input.entity ?? null,
+          input.entityId ?? null,
+          input.automationId ?? null,
+        ]),
+      )
+      .digest('hex');
+    const key = explicitKey
+      ? `${input.organizationId}:${explicitKey}`
+      : `${input.organizationId}:auto:${fingerprint}`;
+    if (key) {
+      const now = Date.now();
+      for (const [k, v] of this.idempotentCreates) {
+        if (v.expiresAt <= now) this.idempotentCreates.delete(k);
+      }
+      const existing = this.idempotentCreates.get(key);
+      if (existing) return { id: existing.id };
+      const inFlight = this.inFlightCreates.get(key);
+      if (inFlight) return inFlight;
+    }
+    const promise = this.createOnce(input);
+    if (key) {
+      this.inFlightCreates.set(key, promise);
+      try {
+        const created = await promise;
+        if (created) {
+          this.idempotentCreates.set(key, {
+            id: created.id,
+            expiresAt: Date.now() + (explicitKey ? IDEMPOTENCY_TTL_MS : AUTO_DEDUP_TTL_MS),
+          });
+        }
+        return created;
+      } finally {
+        this.inFlightCreates.delete(key);
+      }
+    }
+    return promise;
+  }
+
+  private async createOnce(input: CreateNotificationInput): Promise<{ id: string } | null> {
     try {
       return await prisma.notification.create({
         data: {
@@ -149,33 +273,58 @@ export class NotificationService {
    * inteira (`userId` nulo). Para broadcasts (`userId: null`), o estado `readAt` é resolvido
    * individualmente por usuário (DEBT-NOT-001).
    */
-  async list(organizationId: string, userId: string, onlyUnread = false) {
-    const [rows, broadcastReads] = await Promise.all([
-      prisma.notification.findMany({
-        where: {
-          organizationId,
-          OR: [{ userId }, { userId: null }],
-          ...(onlyUnread ? { readAt: null } : {}),
-        },
-        orderBy: { createdAt: 'desc' },
-        take: LIST_LIMIT,
-        select: {
-          id: true,
-          title: true,
-          body: true,
-          kind: true,
-          entity: true,
-          entityId: true,
-          // `userId: null` = broadcast pra organização inteira — a UI precisa saber disso pra só
-          // oferecer excluir a quem tem permissão (achado do Piloto 021, ver `remove` abaixo).
-          userId: true,
-          readAt: true,
-          createdAt: true,
-          automation: { select: { id: true, name: true } },
-        },
-      }),
-      this.loadBroadcastReads(organizationId, userId),
-    ]);
+  async list(organizationId: string, userId: string, onlyUnread = false, cursorId?: string | null) {
+    const broadcastReads = await this.loadBroadcastReads(organizationId, userId);
+    const readBroadcastIds = [...broadcastReads.keys()];
+    // Cursor por id: sem paginação, não-lidas além das 50 recentes eram
+    // inalcançáveis na UI embora contassem no unreadCount.
+    let cursorCond: Record<string, unknown> | null = null;
+    if (cursorId) {
+      const cursorRow = await prisma.notification.findFirst({
+        where: { id: cursorId, organizationId, OR: [{ userId }, { userId: null }] },
+        select: { id: true, createdAt: true },
+      });
+      if (cursorRow) {
+        cursorCond = {
+          OR: [
+            { createdAt: { lt: cursorRow.createdAt } },
+            { createdAt: cursorRow.createdAt, id: { lt: cursorRow.id } },
+          ],
+        };
+      }
+    }
+    const rows = await prisma.notification.findMany({
+      where: {
+        organizationId,
+        OR: [{ userId }, { userId: null }],
+        ...(cursorCond ? { AND: [cursorCond] } : {}),
+        // Excluir broadcasts já lidos NO BANCO: filtrar depois do `take` fazia a
+        // listagem de não-lidas devolver menos itens que o unreadCount (entrega
+        // não comprovável) quando os 50 mais recentes eram broadcasts lidos.
+        ...(onlyUnread
+          ? {
+              readAt: null,
+              ...(readBroadcastIds.length ? { id: { notIn: readBroadcastIds } } : {}),
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: LIST_LIMIT,
+      select: {
+        id: true,
+        title: true,
+        body: true,
+        kind: true,
+        entity: true,
+        entityId: true,
+        // `userId: null` = broadcast pra organização inteira — a UI precisa saber disso pra só
+        // oferecer excluir a quem tem permissão (achado do Piloto 021, ver `remove` abaixo).
+        userId: true,
+        readAt: true,
+        createdAt: true,
+        automation: { select: { id: true, name: true } },
+      },
+    });
 
     if (!Array.isArray(rows)) return [];
 
@@ -241,11 +390,20 @@ export class NotificationService {
     }
 
     if (!isBroadcast) {
+      // Retry idempotente: já lida pelo próprio usuário (nesta organização) é sucesso,
+      // não 404 — cliente que repete o POST após timeout não pode ver erro.
+      if (typeof notifDelegate.findFirst === 'function') {
+        const own = await notifDelegate.findFirst({
+          where: { id, organizationId, userId },
+          select: { id: true },
+        });
+        return Boolean(own);
+      }
       return false;
     }
 
-    const newlyMarked = await this.saveBroadcastReads(organizationId, userId, [id], now);
-    return newlyMarked > 0;
+    await this.saveBroadcastReads(organizationId, userId, [id], now);
+    return true; // idempotente: segunda leitura do mesmo broadcast também é sucesso
   }
 
   async markAllRead(organizationId: string, userId: string): Promise<number> {
@@ -258,13 +416,26 @@ export class NotificationService {
     let broadcastCount = 0;
     const notifDelegate = prisma.notification as unknown as Record<string, any>;
     if (typeof notifDelegate.findMany === 'function') {
-      const unreadBroadcasts = await notifDelegate.findMany({
-        where: { organizationId, userId: null, readAt: null },
-        select: { id: true },
-      });
-      if (Array.isArray(unreadBroadcasts) && unreadBroadcasts.length > 0) {
-        const ids = unreadBroadcasts.map((b: { id: string }) => b.id);
-        broadcastCount = await this.saveBroadcastReads(organizationId, userId, ids, now);
+      // Em lotes: carregar todos os broadcasts não-lidos de uma vez estoura
+      // memória/Setting em organização com histórico grande.
+      const seen: string[] = [];
+      for (;;) {
+        const batch = await notifDelegate.findMany({
+          where: {
+            organizationId,
+            userId: null,
+            readAt: null,
+            ...(seen.length ? { id: { notIn: seen } } : {}),
+          },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+          take: MARK_ALL_CHUNK,
+        });
+        if (!Array.isArray(batch) || batch.length === 0) break;
+        const ids = batch.map((b: { id: string }) => b.id);
+        seen.push(...ids);
+        broadcastCount += await this.saveBroadcastReads(organizationId, userId, ids, now);
+        if (batch.length < MARK_ALL_CHUNK) break;
       }
     }
 

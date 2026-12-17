@@ -11,11 +11,26 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { organizationId, id: userId } = (req as AuthRequest).user;
     const onlyUnread = req.query.unread === '1' || req.query.unread === 'true';
+    const cursor =
+      typeof req.query.cursor === 'string' && req.query.cursor.length <= 200
+        ? req.query.cursor
+        : null;
     const [items, unread] = await Promise.all([
-      notificationService.list(organizationId, userId, onlyUnread),
+      notificationService.list(organizationId, userId, onlyUnread, cursor),
       notificationService.unreadCount(organizationId, userId),
     ]);
     res.json({ success: true, data: { items, unread } });
+  } catch (error: any) {
+    next(error);
+  }
+});
+
+/** GET /api/notifications/unread-count — sino sem baixar a lista inteira. */
+router.get('/unread-count', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { organizationId, id: userId } = (req as AuthRequest).user;
+    const unread = await notificationService.unreadCount(organizationId, userId);
+    res.json({ success: true, data: { unread } });
   } catch (error: any) {
     next(error);
   }
