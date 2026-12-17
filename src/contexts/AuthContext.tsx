@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useEffect } from 'react';
 import {
   canAccessCommercialIntelligence,
   canAccessCopilotoIa,
@@ -18,6 +18,7 @@ export interface UserSession {
   permissions: string[];
   avatarBg: string;
   mustChangePassword: boolean;
+  organizationId?: string | null;
   /** Avatar do usuário (User.image no schema) — já gravado no backend, opcional. Consumidores
    *  devem sempre ter um fallback (iniciais) para quando for null/undefined. */
   image?: string | null;
@@ -87,6 +88,7 @@ interface SessionUser {
   name?: string | null;
   email: string;
   role?: string;
+  organizationId?: string | null;
   mustChangePassword?: boolean;
   image?: string | null;
 }
@@ -110,10 +112,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           permissions,
           avatarBg: 'bg-gradient-to-r from-blue-500 to-indigo-500',
           mustChangePassword: !!sessionUser.mustChangePassword,
+          organizationId: sessionUser.organizationId ?? null,
           image: sessionUser.image ?? null,
         };
       })()
     : null;
+
+  // Fila offline namespacada por tenant:usuário da sessão: sem isso o
+  // singleton usaria a fila global e poderia reenviar mutações de outra
+  // conta sob esta sessão. Sem organização na sessão, escopo fica null
+  // (itens com dono em quarentena, nunca enviados).
+  const offlineScope =
+    currentUser?.organizationId && currentUser.id
+      ? `${currentUser.organizationId}:${currentUser.id}`
+      : null;
+  useEffect(() => {
+    if (isPending) return;
+    let cancelled = false;
+    void import('../features/mobile/offlineSync.service.js')
+      .then(async ({ offlineSyncService }) => {
+        if (!cancelled) await offlineSyncService.setTenantScope(offlineScope);
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [offlineScope, isPending]);
 
   const logout = async () => {
     try {
