@@ -272,7 +272,7 @@ export function CandidateCard({
               }`}
             >
               {finalScore >= 75 && (
-                <span className="w-1.5 h-1.5 rounded-full bg-success animate-ping" />
+                <span className="w-1.5 h-1.5 rounded-full bg-success motion-safe:animate-ping" />
               )}
               <TrendingUp size={11} /> Fit {finalScore}% {isEstimate && '(estimado)'}
             </div>

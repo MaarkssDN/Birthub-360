@@ -290,7 +290,7 @@ export default function ResultsPage() {
                     link.click();
                     document.body.removeChild(link);
                   }}
-                  className="flex items-center gap-2 px-4 py-2 border border-slate-200 hover:border-brand hover:text-brand bg-slate-50 hover:bg-brand-50 text-slate-600 rounded-lg text-sm font-semibold transition-all"
+                  className="flex items-center gap-2 px-4 py-2 border border-slate-200 hover:border-brand hover:text-brand bg-slate-50 hover:bg-brand-50 text-slate-600 rounded-lg text-sm font-semibold transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                 >
                   <Download className="h-4 w-4" /> Baixar Áudio
                 </button>

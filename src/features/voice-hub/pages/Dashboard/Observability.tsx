@@ -148,7 +148,7 @@ export default function ObservabilityPage() {
           <button
             type="button"
             onClick={() => setAutoRefresh(!autoRefresh)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
               autoRefresh
                 ? 'bg-brand/10 border-brand/25 text-brand dark:bg-brand/20'
                 : 'bg-white border-slate-200 text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300'
@@ -375,7 +375,7 @@ export default function ObservabilityPage() {
                         <TableRow
                           key={span.id}
                           onClick={() => setSelectedSpan(span)}
-                          className={`cursor-pointer transition-all ${
+                          className={`cursor-pointer transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                             isSelected ? 'bg-brand/5 dark:bg-brand/10 border border-line' : ''
                           }`}
                         >

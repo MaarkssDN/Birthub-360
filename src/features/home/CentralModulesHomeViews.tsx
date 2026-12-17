@@ -97,7 +97,7 @@ export function BentoEditorialView({
             transition={{ duration: 0.25 }}
             className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border ${
               themeStyles.border
-            } ${themeStyles.borderHover} ${themeStyles.surface} p-6 transition-all duration-300 ${
+            } ${themeStyles.borderHover} ${themeStyles.surface} p-6 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${
               theme.hoverGlow
             } ${getBentoSpan(m.id)} ${
               isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
@@ -270,7 +270,7 @@ export function GridModularView({ modules, onNavigate, isDark }: ProposalProps) 
               themeStyles.border
             } ${themeStyles.borderHover} ${
               themeStyles.surface
-            } p-5 transition-all duration-300 ${theme.hoverGlow} ${
+            } p-5 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${theme.hoverGlow} ${
               isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
             }`}
             onClick={() => onNavigate(m)}
@@ -381,7 +381,7 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
             <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand/15 border border-brand/40 shadow-[0_0_25px_rgba(0,212,255,0.25)]">
               <BirthHubLogo variant="mark" animated className="h-9 w-9" />
               <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand opacity-75" />
+                <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-brand opacity-75" />
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-brand" />
               </span>
             </div>
@@ -462,7 +462,7 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
                         themeStyles.border
                       } ${themeStyles.borderHover} ${
                         themeStyles.surface
-                      } p-4 transition-all duration-200 ${theme.hoverGlow} ${
+                      } p-4 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 ${theme.hoverGlow} ${
                         isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
                       }`}
                     >
@@ -596,7 +596,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
           return (
             <div
               key={stage.id}
-              className="rounded-2xl border border-line/70 bg-surface/60 p-5 md:p-6 backdrop-blur-sm transition-all"
+              className="rounded-2xl border border-line/70 bg-surface/60 p-5 md:p-6 backdrop-blur-sm transition-[transform,opacity,background-color,border-color,box-shadow,color]"
             >
               <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line/40 pb-3">
                 <div className="flex items-center gap-3">
@@ -649,7 +649,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                         themeStyles.border
                       } ${themeStyles.borderHover} ${
                         themeStyles.surface
-                      } p-4 transition-all duration-200 ${theme.hoverGlow} ${
+                      } p-4 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 ${theme.hoverGlow} ${
                         isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
                       }`}
                     >

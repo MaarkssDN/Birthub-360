@@ -34,7 +34,7 @@ export function UnifiedNode({
       'border-red-500 ring-1 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]';
   } else if (lifecycle === 'Executing') {
     lifecycleBorderGlow =
-      'ring-2 ring-purple-500 border-purple-500 shadow-[0_0_20px_rgba(168,85,247,0.4)] animate-pulse';
+      'ring-2 ring-purple-500 border-purple-500 shadow-[0_0_20px_rgba(168,85,247,0.4)] motion-safe:animate-pulse';
   } else if (lifecycle === 'Completed') {
     lifecycleBorderGlow =
       'border-emerald-500 ring-1 ring-emerald-500/50 shadow-[0_0_10px_rgba(16,185,129,0.2)]';
@@ -51,17 +51,17 @@ export function UnifiedNode({
     Validated: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
     Ready: 'bg-gray-500/10 text-gray-500 border-gray-500/20',
     Executing:
-      'bg-purple-500/20 text-purple-400 border-purple-500/30 animate-pulse shadow-[0_0_10px_rgba(168,85,247,0.3)]',
+      'bg-purple-500/20 text-purple-400 border-purple-500/30 motion-safe:animate-pulse shadow-[0_0_10px_rgba(168,85,247,0.3)]',
     Completed: 'bg-green-500/10 text-green-400 border-green-500/20',
     Failed: 'bg-red-500/10 text-red-400 border-red-500/20 shadow-[0_0_10px_rgba(239,68,68,0.2)]',
-    Retry: 'bg-amber-500/10 text-amber-400 border-amber-500/20 animate-pulse',
+    Retry: 'bg-amber-500/10 text-amber-400 border-amber-500/20 motion-safe:animate-pulse',
     Archived: 'bg-slate-500/10 text-slate-500 border-slate-500/20',
   };
 
   return (
     <div
       className={`
-      relative min-w-[280px] bg-[#131520]/90 backdrop-blur-md rounded-xl shadow-lg transition-all duration-200
+      relative min-w-[280px] bg-[#131520]/90 backdrop-blur-md rounded-xl shadow-lg transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200
       ${lifecycleBorderGlow}
     `}
     >
@@ -102,7 +102,7 @@ export function UnifiedNode({
         </div>
         {data.validation?.errors && data.validation.errors.length > 0 && (
           <div
-            className="w-2 h-2 rounded-full bg-red-500 shrink-0 shadow-[0_0_8px_rgba(239,68,68,0.5)] animate-pulse"
+            className="w-2 h-2 rounded-full bg-red-500 shrink-0 shadow-[0_0_8px_rgba(239,68,68,0.5)] motion-safe:animate-pulse"
             title={data.validation.errors[0]}
           />
         )}

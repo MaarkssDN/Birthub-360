@@ -642,7 +642,7 @@ if __name__ == "__main__":
               />
             )}
             {generating ? (
-              <GitCommit size={18} className="animate-pulse" />
+              <GitCommit size={18} className="motion-safe:animate-pulse" />
             ) : (
               <Workflow size={18} className="group-hover:scale-110 transition-transform" />
             )}

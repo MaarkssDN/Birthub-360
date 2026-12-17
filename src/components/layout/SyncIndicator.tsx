@@ -165,7 +165,7 @@ export function OfflineBadge({ className = '' }: { className?: string }) {
     <div
       role="status"
       aria-live="polite"
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide transition-all ${
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
         status === 'offline'
           ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
           : 'bg-brand/15 text-brand border border-brand/30'
@@ -214,18 +214,18 @@ export function SyncIndicator({ className = '' }: { className?: string }) {
               ? 'Sincronizando alterações locais pendentes'
               : `Modo offline ativo. ${pendingCount} alteraç${pendingCount === 1 ? 'ão' : 'ões'} salva${pendingCount === 1 ? 's' : 's'} localmente.`
         }
-        className={`group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-200 border cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+        className={`group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 border cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
           status === 'online'
             ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/15'
             : status === 'syncing'
               ? 'border-brand/30 bg-brand/10 text-brand-ink dark:text-brand hover:bg-brand/15'
-              : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15 animate-pulse'
+              : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15 motion-safe:animate-pulse'
         }`}
       >
         {status === 'online' && (
           <>
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
+              <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
             </span>
             <span className="font-mono text-[11px]">Online</span>

@@ -138,7 +138,7 @@ export function DealRisksTab({
         {/* Pilar 1: Silêncio */}
         <Card
           padding="default"
-          className="border-warning/20 hover:border-warning/40 transition-all space-y-3"
+          className="border-warning/20 hover:border-warning/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] space-y-3"
         >
           <div className="flex items-center justify-between">
             <span className="p-2 rounded-lg bg-warning/10 text-warning-active dark:text-warning">
@@ -166,7 +166,7 @@ export function DealRisksTab({
         {/* Pilar 2: Mudança de Tom */}
         <Card
           padding="default"
-          className="border-critical/20 hover:border-critical/40 transition-all space-y-3"
+          className="border-critical/20 hover:border-critical/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] space-y-3"
         >
           <div className="flex items-center justify-between">
             <span className="p-2 rounded-lg bg-critical/10 text-critical">
@@ -192,7 +192,7 @@ export function DealRisksTab({
         {/* Pilar 3: Concorrentes */}
         <Card
           padding="default"
-          className="border-iris/20 hover:border-iris/40 transition-all space-y-3"
+          className="border-iris/20 hover:border-iris/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] space-y-3"
         >
           <div className="flex items-center justify-between">
             <span className="p-2 rounded-lg bg-iris/10 text-accent-violet">

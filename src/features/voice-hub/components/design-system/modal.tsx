@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion } from 'framer-motion';
 import React, { useEffect, useId, useRef } from 'react';
 import { usePrefersReducedMotion } from './useReducedMotion.js';
 

@@ -310,7 +310,7 @@ export function Landing360PublicPage({
               HubSpot, Salesforce e Pipedrive seguem em homologação.
             </p>
             <div className="b360-platform-badge">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#00D4FF] animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#00D4FF] motion-safe:animate-pulse" />
               <span>Persistência RLS Multi-Tenant</span>
             </div>
             <div className="b360-card-action">
@@ -329,7 +329,7 @@ export function Landing360PublicPage({
               preditivas fundamentadas no histórico real de negociações para destravar o fechamento.
             </p>
             <div className="b360-platform-badge">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#FF2D9B] animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#FF2D9B] motion-safe:animate-pulse" />
               <span>Copiloto Contextual & NBA</span>
             </div>
             <div className="b360-card-action">
@@ -348,7 +348,7 @@ export function Landing360PublicPage({
               rígidas de SLA e supervisão autônoma para garantir passagens de bastão sem fricção.
             </p>
             <div className="b360-platform-badge">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#FFC107] animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#FFC107] motion-safe:animate-pulse" />
               <span>Passagem de Bastão com SLA</span>
             </div>
             <div className="b360-card-action">
@@ -516,7 +516,7 @@ export function Landing360PublicPage({
           <div className="b360-copilot-card">
             <div className="b360-copilot-top">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#00D4FF] animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-[#00D4FF] motion-safe:animate-pulse" />
                 <span>COPILOTO ON-LINE</span>
               </div>
               <small>Simulação Contextual</small>

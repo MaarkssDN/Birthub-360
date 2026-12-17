@@ -103,7 +103,7 @@ export function JornadasComerciaisHub() {
           </CardHeader>
           <CardContent className="border-t border-[var(--line)] pt-6">
             {loading ? (
-              <div className="h-64 bg-[var(--surface-2)] rounded-xl animate-pulse" />
+              <div className="h-64 bg-[var(--surface-2)] rounded-xl motion-safe:animate-pulse" />
             ) : error ? (
               <OrchestrationEmptyState
                 title="Jornada indisponível"

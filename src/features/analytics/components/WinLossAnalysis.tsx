@@ -224,7 +224,7 @@ export function WinLossAnalysis() {
               {['Lendo leads fechados', 'Cruzando padrões', 'Gerando insights'].map((step, i) => (
                 <span
                   key={i}
-                  className="text-[10px] bg-surface-2 border border-line px-2 py-1 rounded-full text-ink-2 animate-pulse"
+                  className="text-[10px] bg-surface-2 border border-line px-2 py-1 rounded-full text-ink-2 motion-safe:animate-pulse"
                   style={{ animationDelay: `${i * 0.3}s` }}
                 >
                   {step}

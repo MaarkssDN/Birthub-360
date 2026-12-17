@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Command, Mic, Sparkles, Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { usePrefersReducedMotion } from '../../lib/motion.js';
 import { playbookInfo } from '../../config/playbooks.js';
 import { useActivePlaybook } from '../../hooks/useActivePlaybook.js';
 import { clientLogger } from '../../lib/clientLogger.js';
@@ -14,6 +15,7 @@ import { voiceCommandBus } from '../../lib/voiceCommandBus.js';
 // src/types/speech-recognition.d.ts (Web Speech API não faz parte da lib "DOM" do TypeScript).
 
 export function VoiceCommandWidget() {
+  const prefersReduced = usePrefersReducedMotion();
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [lastAction, setLastAction] = useState<string | null>(null);
@@ -157,9 +159,9 @@ export function VoiceCommandWidget() {
           type="button"
           onClick={toggleListening}
           aria-label="Comando de Voz por Microfone"
-          className={`relative flex items-center justify-center w-11 h-11 rounded-2xl text-[#F8F9FF] shadow-xl transition-all duration-300 border cursor-pointer ${
+          className={`relative flex items-center justify-center w-11 h-11 rounded-2xl text-[#F8F9FF] shadow-xl transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 border cursor-pointer ${
             isListening
-              ? 'border-critical/60 bg-critical animate-pulse ring-4 ring-critical/40 shadow-[0_0_25px_rgba(239,68,68,0.5)]'
+              ? 'border-critical/60 bg-critical motion-safe:animate-pulse ring-4 ring-critical/40 shadow-[0_0_25px_rgba(239,68,68,0.5)]'
               : 'border-brand/40 bg-gradient-to-br from-brand via-brand-2 to-brand text-on-brand hover:scale-105 active:scale-95 shadow-[0_6px_25px_rgba(212,175,55,0.4)] hover:shadow-[0_8px_30px_rgba(212,175,55,0.55)]'
           }`}
         >
@@ -167,7 +169,7 @@ export function VoiceCommandWidget() {
           <div className="absolute inset-x-0 top-0 h-1/2 rounded-t-2xl bg-gradient-to-b from-white/30 to-transparent pointer-events-none" />
 
           {isListening ? (
-            <Volume2 className="w-5 h-5 animate-pulse text-[#F8F9FF] relative z-10" />
+            <Volume2 className="w-5 h-5 motion-safe:animate-pulse text-[#F8F9FF] relative z-10" />
           ) : (
             <Mic className="w-5 h-5 group-hover:scale-110 transition-transform relative z-10" />
           )}
@@ -187,14 +189,15 @@ export function VoiceCommandWidget() {
             initial={{ opacity: 0, y: 10, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
-            className="absolute bottom-16 right-0 w-80 p-4 rounded-2xl bg-surface-elevated/95 border border-brand/35 shadow-[0_20px_50px_rgba(0,0,0,0.45)] backdrop-blur-2xl text-xs space-y-3 z-50 relative overflow-hidden"
+            className="absolute bottom-16 right-0 w-80 p-4 rounded-2xl bg-surface-elevated/95 border border-brand/35 shadow-[0_20px_50px_rgba(0,0,0,0.45)] backdrop-blur-lg text-xs space-y-3 z-50 relative overflow-hidden"
           >
             {/* Top specular highlight */}
             <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-brand to-transparent pointer-events-none" />
 
             <div className="flex items-center justify-between border-b border-line/80 pb-2.5">
               <span className="font-extrabold text-brand flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-brand animate-pulse" /> Assistente de Voz 2026
+                <Sparkles className="w-3.5 h-3.5 text-brand motion-safe:animate-pulse" /> Assistente
+                de Voz 2026
               </span>
               <button
                 type="button"
@@ -215,10 +218,9 @@ export function VoiceCommandWidget() {
                   {[0.4, 0.8, 1, 0.6, 0.9, 0.5, 0.7].map((height, i) => (
                     <motion.span
                       key={`sound-wave-${i}`}
-                      className="w-1 rounded-full bg-brand"
-                      animate={{
-                        height: ['4px', `${height * 20}px`, '4px'],
-                      }}
+                      className="w-1 rounded-full bg-brand origin-center"
+                      style={{ height: `${height * 20}px` }}
+                      animate={prefersReduced ? { scaleY: 1 } : { scaleY: [0.2, 1, 0.2] }}
                       transition={{
                         duration: 0.6 + i * 0.1,
                         repeat: Infinity,

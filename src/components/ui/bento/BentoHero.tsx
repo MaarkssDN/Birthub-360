@@ -31,7 +31,7 @@ export function BentoHero({
       <div className="space-y-3 z-10 max-w-xl">
         {badge && (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand/10 text-brand border border-brand/20">
-            <span className="h-1.5 w-1.5 rounded-full bg-brand animate-pulse" />
+            <span className="h-1.5 w-1.5 rounded-full bg-brand motion-safe:animate-pulse" />
             {badge}
           </span>
         )}
