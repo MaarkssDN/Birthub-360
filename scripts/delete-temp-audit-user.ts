@@ -1,6 +1,8 @@
 import { prisma } from '../src/lib/prisma.js';
+import { assertProductionGuard } from './lib/prodGuard.js';
 
 async function main() {
+  assertProductionGuard('delete-temp-audit-user');
   try {
     const email = 'audit-temp-1791213079215@birthhub360.internal';
     
