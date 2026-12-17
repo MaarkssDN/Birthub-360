@@ -7,6 +7,52 @@ import {
 } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 
+/**
+ * Fonte única de verdade para "menos movimento": preferência do SO
+ * (`prefers-reduced-motion`) OU toggle in-app de Preferências
+ * (`html[data-reduced-motion="true"]`, gravado por Preferences.tsx).
+ * Antes, o toggle não tinha regra CSS nem era lido pelo MotionConfig —
+ * ligá-lo não mudava praticamente nada (AUDIT-MOTION-A11Y-20261215, P1).
+ */
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  const os =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false;
+  return os || document.documentElement.dataset.reducedMotion === 'true';
+}
+
+/** Scroll suave só quando o usuário não pediu menos movimento. */
+export function scrollBehavior(): ScrollBehavior {
+  return prefersReducedMotion() ? 'auto' : 'smooth';
+}
+
+/** Versão reativa de prefersReducedMotion() (SO + toggle in-app). */
+export function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState<boolean>(() => prefersReducedMotion());
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const update = () => setReduced(prefersReducedMotion());
+    update();
+    const mq =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    mq?.addEventListener('change', update);
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-reduced-motion'],
+    });
+    return () => {
+      mq?.removeEventListener('change', update);
+      observer.disconnect();
+    };
+  }, []);
+  return reduced;
+}
+
 export const EASE_PREMIUM = [0.22, 1, 0.36, 1] as const;
 export const EASE_SPRING_SOFT = [0.34, 1.56, 0.64, 1] as const;
 export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
@@ -68,7 +114,7 @@ export const fadeIn: Variants = {
 };
 
 export const fadeInUp: Variants = {
-  hidden: { opacity: 0, y: 8, filter: 'blur(3px)' },
+  hidden: { opacity: 0, y: 8, filter: 'blur(2px)' },
   show: {
     opacity: 1,
     y: 0,
@@ -78,7 +124,7 @@ export const fadeInUp: Variants = {
 };
 
 export const fadeInDown: Variants = {
-  hidden: { opacity: 0, y: -8, filter: 'blur(3px)' },
+  hidden: { opacity: 0, y: -8, filter: 'blur(2px)' },
   show: {
     opacity: 1,
     y: 0,
@@ -135,7 +181,7 @@ export const staggerContainer = (stagger = 0.04, delayChildren = 0): Variants =>
 });
 
 export const staggerItem: Variants = {
-  hidden: { opacity: 0, y: 14, filter: 'blur(4px)' },
+  hidden: { opacity: 0, y: 14, filter: 'blur(2px)' },
   show: {
     opacity: 1,
     y: 0,
@@ -145,7 +191,7 @@ export const staggerItem: Variants = {
 };
 
 export const pageTransition: Variants = {
-  initial: { opacity: 0, y: 18, scale: 0.99, filter: 'blur(8px)' },
+  initial: { opacity: 0, y: 18, scale: 0.99, filter: 'blur(2px)' },
   animate: {
     opacity: 1,
     y: 0,
@@ -157,7 +203,7 @@ export const pageTransition: Variants = {
     opacity: 0,
     y: -12,
     scale: 0.99,
-    filter: 'blur(6px)',
+    filter: 'blur(2px)',
     transition: { duration: 0.25, ease: EASE_PREMIUM },
   },
 };
@@ -319,12 +365,17 @@ export function useCursorSpotlight() {
   const reduceMotion = useReducedMotion();
   const isTouch = useIsTouchDevice();
 
+  const rafRef = useRef<number | null>(null);
   const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
     if (reduceMotion || isTouch || !ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    setCoords({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
+    // Throttle por rAF: no máximo um setState por frame, não por evento.
+    if (rafRef.current !== null) return;
+    const { clientX, clientY } = e;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      if (!ref.current) return;
+      const rect = ref.current.getBoundingClientRect();
+      setCoords({ x: clientX - rect.left, y: clientY - rect.top });
     });
   };
 
@@ -359,10 +410,16 @@ export function useGlobalCursorDepth() {
 
   useEffect(() => {
     if (reduceMotion || typeof window === 'undefined') return;
+    let raf: number | null = null;
     const handler = (e: MouseEvent) => {
-      setPos({
-        x: e.clientX / window.innerWidth - 0.5,
-        y: e.clientY / window.innerHeight - 0.5,
+      if (raf !== null) return;
+      const { clientX, clientY } = e;
+      raf = requestAnimationFrame(() => {
+        raf = null;
+        setPos({
+          x: clientX / window.innerWidth - 0.5,
+          y: clientY / window.innerHeight - 0.5,
+        });
       });
     };
     window.addEventListener('mousemove', handler, { passive: true });
@@ -377,7 +434,7 @@ export function useGlobalCursorDepth() {
  * Combina fadeInUp com leve rotação 3D de perspectiva na entrada.
  */
 export const metricReveal: Variants = {
-  hidden: { opacity: 0, y: 24, rotateX: 8, filter: 'blur(8px)' },
+  hidden: { opacity: 0, y: 24, rotateX: 8, filter: 'blur(2px)' },
   show: {
     opacity: 1,
     y: 0,

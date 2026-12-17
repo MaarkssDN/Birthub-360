@@ -54,7 +54,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
           role="alert"
           className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col items-center justify-center p-6 text-center transition-colors"
         >
-          <div className="bg-white dark:bg-slate-800 p-8 rounded-2xl shadow-xl max-w-md w-full border border-slate-200 dark:border-slate-700 animate-scale-in">
+          <div className="bg-white dark:bg-slate-800 p-8 rounded-2xl shadow-xl max-w-md w-full border border-slate-200 dark:border-slate-700 motion-safe:animate-scale-in">
             <div className="h-16 w-16 bg-red-50 dark:bg-red-950/40 rounded-full flex items-center justify-center mx-auto mb-6">
               <AlertCircle aria-hidden="true" className="h-8 w-8 text-red-600 dark:text-red-400" />
             </div>
@@ -78,7 +78,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
               <button
                 type="button"
                 onClick={this.handleGoHome}
-                className="flex-1 py-3 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-xl text-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-all flex items-center justify-center gap-2"
+                className="flex-1 py-3 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-xl text-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center justify-center gap-2"
               >
                 <Home aria-hidden="true" className="h-4 w-4" />
                 Painel

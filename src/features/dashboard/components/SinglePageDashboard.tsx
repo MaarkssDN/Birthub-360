@@ -133,7 +133,7 @@ export function SinglePageDashboard() {
   if (loading) {
     return (
       <div className="flex-1 overflow-y-auto bg-bg p-6 lg:p-8">
-        <div className="max-w-[96rem] mx-auto space-y-6 animate-pulse">
+        <div className="max-w-[96rem] mx-auto space-y-6 motion-safe:animate-pulse">
           <Skeleton className="h-6 w-36 rounded-full bg-surface-subtle" />
           <Skeleton className="h-10 w-80 rounded-xl bg-surface-subtle" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -629,7 +629,7 @@ export function SinglePageDashboard() {
                 className="bh-platform-card group p-5 transition-colors cursor-pointer flex flex-col justify-between"
               >
                 <div className="space-y-3">
-                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center motion-safe:group-hover:scale-105 transition-transform">
                     <Search className="w-5 h-5" />
                   </div>
                   <h3 className="bh-label font-bold text-base text-[var(--card-accent)] transition-colors font-display">
@@ -641,7 +641,7 @@ export function SinglePageDashboard() {
                 </div>
                 <div className="mt-4 pt-3 border-t border-line/40 flex items-center justify-between text-xs font-semibold text-[var(--card-accent)]">
                   <span>Acessar busca</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="w-3.5 h-3.5 motion-safe:group-hover:translate-x-1 transition-transform" />
                 </div>
               </motion.div>
 
@@ -654,7 +654,7 @@ export function SinglePageDashboard() {
                 className="bh-platform-card group p-5 transition-colors cursor-pointer flex flex-col justify-between"
               >
                 <div className="space-y-3">
-                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center motion-safe:group-hover:scale-105 transition-transform">
                     <Activity className="w-5 h-5" />
                   </div>
                   <h3 className="bh-label font-bold text-base text-[var(--card-accent)] transition-colors font-display">
@@ -667,7 +667,7 @@ export function SinglePageDashboard() {
                 </div>
                 <div className="mt-4 pt-3 border-t border-line/40 flex items-center justify-between text-xs font-semibold text-[var(--card-accent)]">
                   <span>Abrir pipeline</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="w-3.5 h-3.5 motion-safe:group-hover:translate-x-1 transition-transform" />
                 </div>
               </motion.div>
 
@@ -680,7 +680,7 @@ export function SinglePageDashboard() {
                 className="bh-platform-card group p-5 transition-colors cursor-pointer flex flex-col justify-between"
               >
                 <div className="space-y-3">
-                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center motion-safe:group-hover:scale-105 transition-transform">
                     <PhoneCall className="w-5 h-5" />
                   </div>
                   <h3 className="bh-label font-bold text-base text-[var(--card-accent)] transition-colors font-display">
@@ -693,7 +693,7 @@ export function SinglePageDashboard() {
                 </div>
                 <div className="mt-4 pt-3 border-t border-line/40 flex items-center justify-between text-xs font-semibold text-[var(--card-accent)]">
                   <span>Ver réguas</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="w-3.5 h-3.5 motion-safe:group-hover:translate-x-1 transition-transform" />
                 </div>
               </motion.div>
 
@@ -706,7 +706,7 @@ export function SinglePageDashboard() {
                 className="bh-platform-card group p-5 transition-colors cursor-pointer flex flex-col justify-between"
               >
                 <div className="space-y-3">
-                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center motion-safe:group-hover:scale-105 transition-transform">
                     <BrainCircuit className="w-5 h-5" />
                   </div>
                   <h3 className="bh-label font-bold text-base text-[var(--card-accent)] transition-colors font-display">
@@ -719,7 +719,7 @@ export function SinglePageDashboard() {
                 </div>
                 <div className="mt-4 pt-3 border-t border-line/40 flex items-center justify-between text-xs font-semibold text-[var(--card-accent)]">
                   <span>Iniciar Copiloto</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="w-3.5 h-3.5 motion-safe:group-hover:translate-x-1 transition-transform" />
                 </div>
               </motion.div>
             </div>
@@ -784,7 +784,7 @@ export function SinglePageDashboard() {
                 className="inline-flex items-center gap-2 text-xs font-bold text-iris hover:text-ink transition-colors cursor-pointer group font-interface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
               >
                 <span>Acessar Central de Inteligência</span>
-                <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
+                <ArrowRight className="w-3.5 h-3.5 transition-transform motion-safe:group-hover:translate-x-1" />
               </button>
             </div>
           </Card>
@@ -857,7 +857,7 @@ export function SinglePageDashboard() {
           <motion.div className="space-y-2" variants={staggerItem}>
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-brand/10 text-brand border border-brand/20">
-                <Radar className="w-3.5 h-3.5 animate-spin-slow" />
+                <Radar className="w-3.5 h-3.5 motion-safe:animate-spin-slow" />
                 Command Center 360°
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border border-emerald-500/20">
@@ -916,7 +916,7 @@ export function SinglePageDashboard() {
                     key={r}
                     type="button"
                     onClick={() => setRole(r)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
                       isSelected
                         ? 'bg-brand text-white shadow-xs'
                         : 'text-ink-2 hover:text-ink hover:bg-surface'

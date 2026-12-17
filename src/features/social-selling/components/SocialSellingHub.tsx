@@ -186,7 +186,7 @@ export function SocialSellingHub() {
         <div
           key={activeSubTab}
           role="tabpanel"
-          className="flex min-h-0 flex-1 flex-col animate-fade-in motion-reduce:animate-none"
+          className="flex min-h-0 flex-1 flex-col motion-safe:animate-fade-in motion-reduce:animate-none"
         >
           {activeSubTab === 'approach' && <ApproachGeneratorCard />}
 

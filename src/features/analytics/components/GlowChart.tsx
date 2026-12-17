@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { usePrefersReducedMotion } from '../../../lib/motion.js';
 import { formatMonthLabel, type MonthlyPoint } from '../analytics.api.js';
 
 interface GlowChartProps {
@@ -33,6 +34,7 @@ const SERIES: Array<{
 ];
 
 export function GlowChart({ data, error }: GlowChartProps) {
+  const prefersReduced = usePrefersReducedMotion();
   const [visible, setVisible] = useState<Record<SeriesKey, boolean>>({
     created: true,
     won: true,
@@ -74,12 +76,14 @@ export function GlowChart({ data, error }: GlowChartProps) {
         aria-hidden="true"
         className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-[#8B7DFF]/10 blur-[90px]"
         animate={
-          isCardInView
+          isCardInView && !prefersReduced
             ? { scale: [1, 1.08, 1], opacity: [0.34, 0.5, 0.34] }
             : { scale: 1, opacity: 0.34 }
         }
         transition={
-          isCardInView ? { duration: 7, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.3 }
+          isCardInView && !prefersReduced
+            ? { duration: 7, repeat: Infinity, ease: 'easeInOut' }
+            : { duration: 0.3 }
         }
       />
       <div
@@ -117,7 +121,7 @@ export function GlowChart({ data, error }: GlowChartProps) {
                   type="button"
                   onClick={() => toggleSeries(series.key)}
                   aria-pressed={active}
-                  className={`group/series flex min-w-[7.25rem] items-center gap-2 rounded-xl border px-3 py-2 text-left transition-[transform,border-color,background-color,box-shadow] duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7DFF] ${
+                  className={`group/series flex min-w-[7.25rem] items-center gap-2 rounded-xl border px-3 py-2 text-left transition-[transform,border-color,background-color,box-shadow] duration-200 motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7DFF] ${
                     active
                       ? 'border-line bg-surface-2 shadow-sm'
                       : 'border-transparent bg-transparent opacity-55'

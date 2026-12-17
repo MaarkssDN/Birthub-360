@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { usePrefersReducedMotion } from '../../lib/motion.js';
 import { SoundFX } from '../../lib/soundEffects.js';
 import { type ToastMessage, toast } from '../../lib/toast.js';
 
@@ -24,6 +25,20 @@ const AUTO_DISMISS_MS = 4500;
 
 export function Toaster() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const prefersReduced = usePrefersReducedMotion();
+  const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  const scheduleDismiss = (id: string) => {
+    clearTimeout(timersRef.current.get(id));
+    timersRef.current.set(
+      id,
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, AUTO_DISMISS_MS),
+    );
+  };
+  // WCAG 2.2.1: pausar o auto-dismiss enquanto hover/foco estiver no toast.
+  const pauseDismiss = (id: string) => clearTimeout(timersRef.current.get(id));
 
   useEffect(() => {
     return toast.subscribe((message) => {
@@ -36,9 +51,7 @@ export function Toaster() {
       }
 
       setToasts((prev) => [...prev, message]);
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== message.id));
-      }, AUTO_DISMISS_MS);
+      scheduleDismiss(message.id);
     });
   }, []);
 
@@ -53,7 +66,7 @@ export function Toaster() {
             <motion.div
               key={t.id}
               layout
-              initial={{ opacity: 0, y: 8 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, transition: { duration: 0.15 } }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
@@ -65,6 +78,10 @@ export function Toaster() {
                   setToasts((prev) => prev.filter((x) => x.id !== t.id));
                 }
               }}
+              onMouseEnter={() => pauseDismiss(t.id)}
+              onMouseLeave={() => scheduleDismiss(t.id)}
+              onFocus={() => pauseDismiss(t.id)}
+              onBlur={() => scheduleDismiss(t.id)}
               role={t.kind === 'error' ? 'alert' : 'status'}
               aria-live={t.kind === 'error' ? 'assertive' : 'polite'}
               className={`${bg} pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-card px-4 py-3 text-[13px] font-medium`}

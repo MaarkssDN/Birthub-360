@@ -255,7 +255,7 @@ function AssistantButton({
       aria-expanded={open}
       title={`${open ? 'Fechar' : 'Abrir'} ${label} — ${description}`}
       data-testid={testId}
-      className={`group relative grid h-12 w-12 place-items-center rounded-2xl border bg-surface/95 backdrop-blur-xl transition-all duration-300 hover:scale-[1.04] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+      className={`group relative grid h-12 w-12 place-items-center rounded-2xl border bg-surface/95 backdrop-blur-xl transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 motion-safe:hover:scale-[1.04] motion-safe:active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
         open ? activeRing : 'border-line shadow-card hover:border-line-strong'
       }`}
     >

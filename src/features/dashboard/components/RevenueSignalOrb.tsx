@@ -144,6 +144,7 @@ export function RevenueSignalOrb({
     SoundFX.play('success');
     setIsBoosting(true);
     confetti({
+      disableForReducedMotion: true,
       particleCount: 25,
       spread: 45,
       origin: { y: 0.6 },
@@ -157,7 +158,7 @@ export function RevenueSignalOrb({
   return (
     <section
       ref={sectionRef}
-      className="relative min-h-[20rem] overflow-hidden rounded-[1.6rem] border border-line/80 bg-surface-elevated/95 shadow-[0_28px_70px_-42px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-2xl"
+      className="relative min-h-[20rem] overflow-hidden rounded-[1.6rem] border border-line/80 bg-surface-elevated/95 shadow-[0_28px_70px_-42px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.07)] backdrop-blur-lg"
     >
       {/* Luz especular de topo 2026 */}
       <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-brand to-transparent pointer-events-none z-20" />
@@ -230,7 +231,7 @@ export function RevenueSignalOrb({
           className="group px-3 py-3.5 text-center transition-colors hover:bg-surface-elevated/70 cursor-default"
         >
           <Handshake
-            className="mx-auto mb-1 h-4 w-4 text-brand transition-transform duration-200 group-hover:scale-110"
+            className="mx-auto mb-1 h-4 w-4 text-brand transition-transform duration-200 motion-safe:group-hover:scale-110"
             aria-hidden="true"
           />
           <p className="text-sm font-black text-ink [font-variant-numeric:tabular-nums]">
@@ -244,7 +245,7 @@ export function RevenueSignalOrb({
           className="group border-x border-line/80 px-3 py-3.5 text-center transition-colors hover:bg-surface-elevated/70 cursor-default"
         >
           <Activity
-            className="mx-auto mb-1 h-4 w-4 text-warning transition-transform duration-200 group-hover:scale-110"
+            className="mx-auto mb-1 h-4 w-4 text-warning transition-transform duration-200 motion-safe:group-hover:scale-110"
             aria-hidden="true"
           />
           <p className="text-sm font-black text-ink [font-variant-numeric:tabular-nums]">
@@ -258,7 +259,7 @@ export function RevenueSignalOrb({
           className="group px-3 py-3.5 text-center transition-colors hover:bg-surface-elevated/70 cursor-default"
         >
           <Target
-            className="mx-auto mb-1 h-4 w-4 text-success transition-transform duration-200 group-hover:scale-110"
+            className="mx-auto mb-1 h-4 w-4 text-success transition-transform duration-200 motion-safe:group-hover:scale-110"
             aria-hidden="true"
           />
           <p className="text-sm font-black text-ink [font-variant-numeric:tabular-nums]">

@@ -144,10 +144,10 @@ export function GlobalHelpCenter() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 p-3 rounded-full shadow-2xl hover:scale-105 active:scale-95 transition-all border border-slate-850 dark:border-slate-100 cursor-pointer"
+        className="flex items-center gap-2 p-3 rounded-full shadow-2xl motion-safe:hover:scale-105 motion-safe:active:scale-95 transition-[transform,opacity,background-color,border-color,box-shadow,color] border border-slate-850 dark:border-slate-100 cursor-pointer"
         style={{ backgroundColor: 'var(--brand-color)', color: accessibleBrandText }}
       >
-        <Sparkles className="h-5 w-5 animate-pulse" />
+        <Sparkles className="h-5 w-5 motion-safe:animate-pulse" />
         {isOpen ? (
           <span className="text-xs font-bold pr-2">Fechar Catarina</span>
         ) : (
@@ -157,7 +157,7 @@ export function GlobalHelpCenter() {
 
       {/* Slide up widget container */}
       {isOpen && (
-        <Card className="absolute bottom-16 right-0 w-[380px] h-[520px] shadow-3xl border border-slate-200 dark:border-slate-800 flex flex-col p-4 animate-slide-up bg-white dark:bg-slate-850 text-left">
+        <Card className="absolute bottom-16 right-0 w-[380px] h-[520px] shadow-3xl border border-slate-200 dark:border-slate-800 flex flex-col p-4 motion-safe:animate-slide-up bg-white dark:bg-slate-850 text-left">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-750 pb-3">
             <div className="flex items-center gap-2">
@@ -169,7 +169,7 @@ export function GlobalHelpCenter() {
                   Catarina AI Co-Pilot
                 </h3>
                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
                   Conectada via Gemini 2.5
                 </span>
               </div>
@@ -188,21 +188,21 @@ export function GlobalHelpCenter() {
             <button
               type="button"
               onClick={() => setActiveTab('chat')}
-              className={`flex-1 py-2 text-xs font-bold border-b-2 transition-all ${activeTab === 'chat' ? 'border-brand text-brand' : 'border-transparent text-slate-400'}`}
+              className={`flex-1 py-2 text-xs font-bold border-b-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] ${activeTab === 'chat' ? 'border-brand text-brand' : 'border-transparent text-slate-400'}`}
             >
               Conversar
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('docs')}
-              className={`flex-1 py-2 text-xs font-bold border-b-2 transition-all ${activeTab === 'docs' ? 'border-brand text-brand' : 'border-transparent text-slate-400'}`}
+              className={`flex-1 py-2 text-xs font-bold border-b-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] ${activeTab === 'docs' ? 'border-brand text-brand' : 'border-transparent text-slate-400'}`}
             >
               Tutoriais & FAQs
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('shortcuts')}
-              className={`flex-1 py-2 text-xs font-bold border-b-2 transition-all ${activeTab === 'shortcuts' ? 'border-brand text-brand' : 'border-transparent text-slate-400'}`}
+              className={`flex-1 py-2 text-xs font-bold border-b-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] ${activeTab === 'shortcuts' ? 'border-brand text-brand' : 'border-transparent text-slate-400'}`}
             >
               Atalhos
             </button>
@@ -274,7 +274,7 @@ export function GlobalHelpCenter() {
                 <button
                   type="submit"
                   aria-label="Enviar mensagem"
-                  className="p-2 rounded-full hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                  className="p-2 rounded-full motion-safe:hover:scale-105 motion-safe:active:scale-95 transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer"
                   style={{ backgroundColor: 'var(--brand-color)', color: accessibleBrandText }}
                 >
                   <Send aria-hidden="true" className="h-4 w-4" />

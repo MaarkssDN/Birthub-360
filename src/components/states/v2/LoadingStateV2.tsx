@@ -17,7 +17,7 @@ function DefaultSkeletonV2() {
   return (
     <div className="w-full space-y-3" aria-hidden="true">
       {['w-1/3', 'w-full', 'w-5/6', 'w-2/3'].map((w) => (
-        <div key={w} className={cn('h-4 animate-pulse rounded bg-offwhite-200', w)} />
+        <div key={w} className={cn('h-4 motion-safe:animate-pulse rounded bg-offwhite-200', w)} />
       ))}
     </div>
   );

@@ -451,9 +451,12 @@ export function RobustScriptGenerator() {
               />
             )}
             {generating ? (
-              <Terminal size={18} className="animate-pulse" />
+              <Terminal size={18} className="motion-safe:animate-pulse" />
             ) : (
-              <Sparkles size={18} className="group-hover:scale-110 transition-transform" />
+              <Sparkles
+                size={18}
+                className="motion-safe:group-hover:scale-110 transition-transform"
+              />
             )}
             {generating ? 'Compilando Artefato...' : 'Gerar Prompt / Script Robusto'}
           </button>
