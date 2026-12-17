@@ -141,6 +141,18 @@ export const BYPASS_RLS_ALLOWED_MODELS = [
   'PublicBookingLink',
   'VoiceHubConnection',
   'APIKey',
+  // FIX-RLS-TENANT-20261215 (Nilo 13): catálogos globais (sem tenant) — leitura pública via
+  // policy SELECT (true), escrita SOMENTE sob bypass explícito (seed/admin), nunca sob
+  // contexto de tenant. Ver migration 20261215193500_fix_rls_global_catalog_write.
+  'JobRole',
+  'AgentDefinition',
+  'AgentVersion',
+  'RoleAgentGrant',
+  'CapabilityDefinition',
+  'AgentCapabilityGrant',
+  'RoleCapabilityGrant',
+  'Integration',
+  'Plan',
 ];
 
 /**
@@ -265,7 +277,11 @@ export function injectTenantIntoWriteArgs(
 ): void {
   if (!tenantId || !TENANT_INJECTED_MODELS.includes(model)) return;
   const a = args as Record<string, unknown>;
-  if (operation === 'create' || operation === 'createMany') {
+  // FIX-RLS-TENANT-4-20261215 (Nilo 13): createManyAndReturn/updateManyAndReturn são
+  // operações Prisma reais que escapavam do injetor (tenant-prisma.ts já cobria
+  // createManyAndReturn; a extensão global não) — RLS barrava cross-tenant, mas a
+  // rede de segurança de injeção/criptografia não se aplicava.
+  if (operation === 'create' || operation === 'createMany' || operation === 'createManyAndReturn') {
     if (a.data) {
       if (Array.isArray(a.data)) {
         a.data = (a.data as Record<string, unknown>[]).map((d) => ({
@@ -290,7 +306,7 @@ export function injectTenantIntoWriteArgs(
       delete (a.update as Record<string, unknown>).organizationId;
     }
   }
-  if (operation === 'update' || operation === 'updateMany') {
+  if (operation === 'update' || operation === 'updateMany' || operation === 'updateManyAndReturn') {
     if (a.data && typeof a.data === 'object' && 'organizationId' in a.data) {
       // `delete` de propósito, não `= undefined`: guarda de segurança multi-tenant —
       // preferimos remover a chave de verdade a confiar em como o Prisma trata um valor
@@ -359,12 +375,18 @@ export function applyPiiEncryptionToWriteArgs(
       model,
       withContactIndex(a.data as Record<string, unknown>, false),
     );
-  } else if ((operation === 'update' || operation === 'updateMany') && a.data) {
+  } else if (
+    (operation === 'update' || operation === 'updateMany' || operation === 'updateManyAndReturn') &&
+    a.data
+  ) {
     a.data = encryptSensitiveFields(
       model,
       withContactIndex(a.data as Record<string, unknown>, true),
     );
-  } else if (operation === 'createMany' && Array.isArray(a.data)) {
+  } else if (
+    (operation === 'createMany' || operation === 'createManyAndReturn') &&
+    Array.isArray(a.data)
+  ) {
     a.data = (a.data as Record<string, unknown>[]).map((d) =>
       encryptSensitiveFields(model, withContactIndex(d, false)),
     );
