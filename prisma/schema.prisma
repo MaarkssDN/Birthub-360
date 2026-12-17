@@ -875,6 +875,7 @@ model Attachment {
   @@index([leadId])
   @@index([companyId])
   @@index([contactId])
+  @@index([organizationId, createdAt])
 }
 
 model AuditLog {
@@ -914,7 +915,7 @@ model User {
   failedLoginAttempts      Int                       @default(0)
   lockedUntil              DateTime?
   organizationId           String
-  organization             Organization              @relation(fields: [organizationId], references: [id])
+  organization             Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   createdAt                DateTime                  @default(now())
   updatedAt                DateTime                  @updatedAt
   emailVerified            Boolean                   @default(false)
@@ -940,6 +941,7 @@ model User {
   createdApiKeys APIKey[]
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
   @@map("user")
 }
 
@@ -1538,6 +1540,7 @@ model ProspectRejection {
   createdAt      DateTime     @default(now())
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 model CrmPipeline {
@@ -2249,6 +2252,7 @@ model AutomationVersion {
 
   @@index([automationId, createdAt])
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Lista interna de bloqueio de discagem: números para os quais o SDR de voz não pode ligar.
@@ -2495,6 +2499,7 @@ model CopilotoTranscriptSegment {
 
   @@index([organizationId])
   @@index([conversationId, startMs])
+  @@index([organizationId, createdAt])
 }
 
 model CopilotoInsight {
@@ -2525,6 +2530,7 @@ model CopilotoInsight {
 
   @@index([organizationId])
   @@index([conversationId, type])
+  @@index([organizationId, createdAt])
 }
 
 model CopilotoCrmFieldSuggestion {
@@ -2695,6 +2701,7 @@ model CopilotoConsentRecord {
 
   @@index([organizationId])
   @@index([conversationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Conexão real de Google Workspace (Gmail + Calendar) de uma organização — antes disso,
@@ -2716,6 +2723,7 @@ model GoogleWorkspaceConnection {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  @@index([organizationId, createdAt])
 }
 
 /// Conexão do Bitrix24 de uma organização — webhook de entrada gerado pelo próprio usuário no
@@ -2770,6 +2778,7 @@ model BitrixConnection {
   updatedAt DateTime @updatedAt
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Regra de sincronização automática Bitrix → plataforma (ver bitrixSync.worker.ts). Diferente da
@@ -2815,6 +2824,7 @@ model BitrixSyncRule {
   @@index([organizationId])
   @@index([connectionId])
   @@index([active])
+  @@index([organizationId, active, lastRunAt])
 }
 
 /// Trilha de auditoria por operação de sincronização Bitrix (import, export, push automático,
@@ -3058,6 +3068,7 @@ model VoiceHubConnection {
   updatedAt DateTime @updatedAt
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Conexão do Slack de uma organização — usada para enviar notificações/alertas (ex.: negócio
@@ -3097,6 +3108,7 @@ model SlackConnection {
   updatedAt DateTime @updatedAt
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Conexão com a API do Stripe de uma organização — cobrança/consulta de pagamento
@@ -3135,6 +3147,7 @@ model StripeConnection {
   updatedAt DateTime @updatedAt
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Conexão com a API do Omie (ERP/financeiro brasileiro) de uma organização — sincronização de
@@ -3159,6 +3172,7 @@ model OmieConnection {
   updatedAt DateTime @updatedAt
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Log estruturado de cada chamada de voz IA (Birth Voices Hub / Bland AI) — antes desta tabela, o
@@ -3458,6 +3472,7 @@ model ModuleAccessGrant {
   @@unique([userId, moduleKey])
   @@index([organizationId])
   @@index([userId])
+  @@index([organizationId, userId])
 }
 
 // ─── Mesa de Tratamento SDR — dashboard de atividade e Pomodoro ────────────────────────────
@@ -3717,6 +3732,7 @@ model CadenceTouchAttempt {
 
   @@index([organizationId])
   @@index([cadenceRunId])
+  @@index([organizationId, attemptedAt])
 }
 
 /// Persistência de mensagens de e-mail (entrega 3 do Agente 17 — reply tracking) — simétrico a
@@ -3883,6 +3899,7 @@ model CrmCommercialDocumentVersion {
 
   @@unique([documentId, versionNumber])
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 enum SignatureRequestStatus {
@@ -3923,6 +3940,7 @@ model CrmDocumentSignatureRequest {
 
   @@index([documentId])
   @@index([organizationId])
+  @@index([organizationId, requestedAt])
 }
 
 enum DealClosureEventType {
@@ -3960,6 +3978,7 @@ model DealClosureEvent {
 
   @@index([leadId])
   @@index([organizationId])
+  @@index([organizationId, occurredAt])
 }
 
 model ThreeCXCallEvent {
@@ -4019,6 +4038,7 @@ model SavedSearch {
   searchExecutions ProspectingSearchExecution[]
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// DEC-13 (dossiê CPI, Onda 42, opção A): Search-ID formal rastreável — amarra critério de busca →
@@ -4235,6 +4255,7 @@ model UserJobRole {
   /// consulta comum por `userId`. NÃO rode `prisma db push` contra um banco novo sem antes aplicar
   /// as migrations — sem elas, essa constraint de unicidade não vai existir.
   @@index([userId]) // plain "UserJobRole_userId_idx"; o único parcial vive só na migration (drift-fix 2026-10-20)
+  @@index([organizationId, userId])
 }
 
 /// Catálogo de agentes — IDENTIDADE e estado administrativo, nunca a implementação em si (código
@@ -4638,6 +4659,7 @@ model ApprovalDecision {
 
   @@index([accessRequestId])
   @@index([organizationId])
+  @@index([organizationId, decidedAt])
 }
 
 /// Autoridade real resultante de um `AccessRequest` aprovado — a única coisa que
@@ -5254,6 +5276,7 @@ model ExternalCrmStageMapping {
   @@unique([connectionId, externalPipelineId, externalStageId])
   @@index([organizationId])
   @@index([connectionId, internalStatus])
+  @@index([organizationId, connectionId])
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -5305,6 +5328,7 @@ model WorkspaceSection {
 
   @@index([organizationId])
   @@index([layoutId])
+  @@index([organizationId, layoutId])
 }
 
 /// O widget em si a ser injetado (ex: Pipeline, Prospects, Metas)
@@ -5320,6 +5344,7 @@ model WorkspaceWidget {
 
   @@index([organizationId])
   @@index([sectionId])
+  @@index([organizationId, sectionId])
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -5410,6 +5435,7 @@ model CallLog {
 
   @@index([organizationId])
   @@index([userId])
+  @@index([organizationId, timestamp])
 }
 
 model Metric {
@@ -5424,6 +5450,7 @@ model Metric {
 
   @@index([organizationId])
   @@index([userId])
+  @@index([organizationId, timestamp])
 }
 
 model Setting {
@@ -5473,6 +5500,7 @@ model Birthub360CallResult {
 
   @@index([organizationId])
   @@index([leadId])
+  @@index([organizationId, receivedAt])
 }
 
 model APIKey {
@@ -5563,7 +5591,7 @@ model Wallet {
   balanceCents     Int           @default(0)
   currency         String        @default("BRL")
   planId           String?
-  plan             Plan?         @relation(fields: [planId], references: [id])
+  plan             Plan?         @relation(fields: [planId], references: [id], onDelete: SetNull)
   planStatus       String        @default("inactive") // 'inactive'|'active'|'past_due'|'canceled'|'trialing'
   currentPeriodEnd DateTime?
   transactions     Transaction[]
@@ -5646,6 +5674,8 @@ model CallAttempt {
 
   @@index([campaignId])
   @@index([leadId])
+  @@index([campaignId, createdAt])
+  @@index([leadId, createdAt])
 }
 
 model DncList {
@@ -6145,6 +6175,8 @@ model DomainEventOutbox {
   dispatchedAt   DateTime?               @db.Timestamptz(3)
 
   @@index([organizationId, createdAt])
+  @@index([organizationId, status, nextAttemptAt])
+  @@index([correlationId])
 }
 
 /// REMED-05: idempotência durável por consumidor (INSERT ... ON CONFLICT DO NOTHING).
@@ -6182,4 +6214,6 @@ model SwarmAuditLog {
   createdAt     DateTime     @default(now())
 
   @@index([organizationId, createdAt])
+  @@index([organizationId, correlationId])
+  @@index([organizationId, userId, createdAt])
 }
