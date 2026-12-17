@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { logger } from '../../lib/logger.js';
 
@@ -187,9 +188,76 @@ export function rntrcRiskByUf(ufRaw: string | null | undefined): RntrcUfRisk {
   };
 }
 
+function buildSnapshot(rows: RntrcTerritorialRow[], metadata: RntrcMetadata): RntrcTerritorialSnapshot {
+  return {
+    rows,
+    byIbge: new Map(rows.map((row) => [row.ibgeCode, row])),
+    metadata: {
+      dataset: metadata.dataset,
+      competencia: metadata.resource?.competence ?? null,
+      sourceUrl: metadata.sourcePage ?? metadata.resource?.url ?? null,
+      hash: metadata.outputSha256 ?? null,
+      granularity: 'MUNICIPAL',
+      dataOrigin: 'OBSERVED',
+    },
+  };
+}
+
+function unavailableSnapshot(error: unknown): RntrcTerritorialSnapshot {
+  logger.warn(
+    { event: 'rntrc_territorial_unavailable', error },
+    'RNTRC territorial snapshot unavailable',
+  );
+  return {
+    rows: [],
+    byIbge: new Map(),
+    metadata: {
+      dataset: 'ANTT RNTRC',
+      competencia: null,
+      sourceUrl: null,
+      hash: null,
+      granularity: 'MUNICIPAL',
+      dataOrigin: 'OBSERVED',
+    },
+  };
+}
+
+function rntrcBaseDir(): string {
+  return resolve(process.cwd(), 'public', 'data', 'rntrc');
+}
+
+let preloadPromise: Promise<RntrcTerritorialSnapshot> | null = null;
+
+/**
+ * Pré-carrega o snapshot (~1 MB de JSON) de forma assíncrona no boot, para a
+ * primeira requisição de prospecção não pagar readFileSync+JSON.parse no
+ * event loop. Chamadas concorrentes compartilham a mesma promise; o caminho
+ * síncrono abaixo segue como fallback se o preload não tiver rodado.
+ */
+export function preloadRntrcTerritorialSnapshot(): Promise<RntrcTerritorialSnapshot> {
+  if (cached) return Promise.resolve(cached);
+  preloadPromise ??= (async () => {
+    try {
+      const base = rntrcBaseDir();
+      const [rowsRaw, metadataRaw] = await Promise.all([
+        readFile(resolve(base, 'rntrc_municipios.json'), 'utf8'),
+        readFile(resolve(base, 'rntrc_municipios.metadata.json'), 'utf8'),
+      ]);
+      cached = buildSnapshot(
+        JSON.parse(rowsRaw) as RntrcTerritorialRow[],
+        JSON.parse(metadataRaw) as RntrcMetadata,
+      );
+    } catch (error) {
+      cached = unavailableSnapshot(error);
+    }
+    return cached;
+  })();
+  return preloadPromise;
+}
+
 export function rntrcTerritorialSnapshot(): RntrcTerritorialSnapshot {
   if (cached) return cached;
-  const base = resolve(process.cwd(), 'public', 'data', 'rntrc');
+  const base = rntrcBaseDir();
   try {
     const rows = JSON.parse(
       readFileSync(resolve(base, 'rntrc_municipios.json'), 'utf8'),
@@ -197,36 +265,10 @@ export function rntrcTerritorialSnapshot(): RntrcTerritorialSnapshot {
     const metadata = JSON.parse(
       readFileSync(resolve(base, 'rntrc_municipios.metadata.json'), 'utf8'),
     ) as RntrcMetadata;
-    cached = {
-      rows,
-      byIbge: new Map(rows.map((row) => [row.ibgeCode, row])),
-      metadata: {
-        dataset: metadata.dataset,
-        competencia: metadata.resource?.competence ?? null,
-        sourceUrl: metadata.sourcePage ?? metadata.resource?.url ?? null,
-        hash: metadata.outputSha256 ?? null,
-        granularity: 'MUNICIPAL',
-        dataOrigin: 'OBSERVED',
-      },
-    };
+    cached = buildSnapshot(rows, metadata);
     return cached;
-  } catch (error: any) {
-    logger.warn(
-      { event: 'rntrc_territorial_unavailable', error },
-      'RNTRC territorial snapshot unavailable',
-    );
-    cached = {
-      rows: [],
-      byIbge: new Map(),
-      metadata: {
-        dataset: 'ANTT RNTRC',
-        competencia: null,
-        sourceUrl: null,
-        hash: null,
-        granularity: 'MUNICIPAL',
-        dataOrigin: 'OBSERVED',
-      },
-    };
+  } catch (error) {
+    cached = unavailableSnapshot(error);
     return cached;
   }
 }
