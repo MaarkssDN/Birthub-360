@@ -126,15 +126,13 @@ export function FeatureFlagsPanel() {
                   )}
                 </div>
                 <p className="text-xs text-ink-2 mt-0.5">{flag.description}</p>
-                {/* Auditoria leve do override: `updatedByUserId`/`updatedAt` já eram gravados no
-                    backend (OrganizationFeatureFlag) mas nunca chegavam à UI. Mostra só o id
-                    truncado, mesma convenção já usada em AuditLogs.tsx para um ator sem FK (o
-                    usuário pode ter sido removido depois de alterar o flag). */}
+                {/* Auditoria leve do override: sem nome do ator na resposta, a UI não expõe
+                    `updatedByUserId` (RES-004); mostra apenas a data da alteração. */}
                 {flag.isOverridden && flag.updatedAt && (
                   <p className="text-[10px] text-ink-2/70 mt-1">
                     Alterado por{' '}
-                    {flag.updatedByUserId ? flag.updatedByUserId.slice(0, 8) : 'usuário removido'}{' '}
-                    em {new Date(flag.updatedAt).toLocaleDateString('pt-BR')}
+                    {flag.updatedByUserId ? 'usuário da organização' : 'usuário removido'} em{' '}
+                    {new Date(flag.updatedAt).toLocaleDateString('pt-BR')}
                   </p>
                 )}
               </div>

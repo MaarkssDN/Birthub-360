@@ -154,9 +154,6 @@ export default function AdminPage() {
               >
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-1">
-                    <span className="font-mono text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded">
-                      {s.id}
-                    </span>
                     <span className="text-sm font-bold text-slate-700">{s.agent}</span>
                     <StatusBadge status={s.status} />
                   </div>
