@@ -145,6 +145,7 @@ async function attachLegacyRecords(
       organizationId,
       funnel,
       pipelineId: null,
+      deletedAt: null,
       status: { in: stageStatuses },
     },
   });
@@ -153,7 +154,13 @@ async function attachLegacyRecords(
   for (const stage of pipeline.stages) {
     if (!stage.leadStatus) continue;
     await prisma.lead.updateMany({
-      where: { organizationId, funnel, status: stage.leadStatus, pipelineId: null },
+      where: {
+        organizationId,
+        funnel,
+        status: stage.leadStatus,
+        pipelineId: null,
+        deletedAt: null,
+      },
       data: { pipelineId: pipeline.id, pipelineStageId: stage.id, probability: stage.probability },
     });
   }
@@ -216,24 +223,36 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       stageCounts,
       // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
     ] = await prisma.$transaction([
-      prisma.lead.count({ where: { organizationId, funnel: LeadFunnel.Lead } }),
+      prisma.lead.count({ where: { organizationId, funnel: LeadFunnel.Lead, deletedAt: null } }),
       prisma.lead.count({
         where: {
           organizationId,
           funnel: LeadFunnel.Negocio,
+          deletedAt: null,
           status: { notIn: CLOSED_DEAL_STATUSES },
         },
       }),
       prisma.lead.count({
-        where: { organizationId, funnel: LeadFunnel.Negocio, status: LeadStatus.Negocios_Ganhos },
+        where: {
+          organizationId,
+          funnel: LeadFunnel.Negocio,
+          deletedAt: null,
+          status: LeadStatus.Negocios_Ganhos,
+        },
       }),
       prisma.lead.count({
-        where: { organizationId, funnel: LeadFunnel.Negocio, status: LeadStatus.Negocios_Perdidos },
+        where: {
+          organizationId,
+          funnel: LeadFunnel.Negocio,
+          deletedAt: null,
+          status: LeadStatus.Negocios_Perdidos,
+        },
       }),
       prisma.lead.findMany({
         where: {
           organizationId,
           funnel: LeadFunnel.Negocio,
+          deletedAt: null,
           status: { notIn: CLOSED_DEAL_STATUSES },
         },
         select: { amount: true, probability: true },
@@ -271,13 +290,13 @@ export class PrismaCrm360Repository implements ICrm360Repository {
         include: { lead: { include: { company: true, contact: true } } },
       }),
       prisma.lead.findMany({
-        where: { organizationId, funnel: LeadFunnel.Negocio },
+        where: { organizationId, funnel: LeadFunnel.Negocio, deletedAt: null },
         orderBy: { updatedAt: 'desc' },
         take: 8,
         include: { company: true, contact: true, pipelineStage: true },
       }),
       prisma.lead.groupBy({
-        where: { organizationId },
+        where: { organizationId, deletedAt: null },
         by: ['funnel', 'status'],
         _count: { _all: true },
         _sum: { amount: true },
@@ -367,7 +386,14 @@ export class PrismaCrm360Repository implements ICrm360Repository {
   }
 
   async getBoardLeads(organizationId: string, funnelStr = 'Negocio', pipelineId?: string) {
+    // FIX-PIPELINES-DEALS-20261215: funil inválido não pode virar "Negocio" em silêncio —
+    // o board responderia 200 com o funil errado (falso sucesso).
+    if (funnelStr !== 'Lead' && funnelStr !== 'Negocio') {
+      throw new AppError(`Funil inválido: "${funnelStr}". Informe "Lead" ou "Negocio".`, 400);
+    }
     const funnel = funnelStr === 'Lead' ? LeadFunnel.Lead : LeadFunnel.Negocio;
+    const expectedEntity =
+      funnel === LeadFunnel.Lead ? CrmPipelineEntity.Lead : CrmPipelineEntity.Negocio;
     await ensureDefaultPipelines(organizationId);
 
     let pipeline = pipelineId
@@ -377,11 +403,24 @@ export class PrismaCrm360Repository implements ICrm360Repository {
         })
       : null;
 
+    if (pipelineId && !pipeline) {
+      // pipelineId explícito inexistente ou de outra organização: antes caía no pipeline
+      // default e o kanban mostrava outro pipeline como se fosse o pedido (tenant/falso
+      // sucesso). Sem pipelineId, o default continua sendo o comportamento esperado.
+      throw new AppError('Pipeline não encontrado para esta organização.', 404);
+    }
+    if (pipeline && pipeline.entity !== expectedEntity) {
+      throw new AppError(
+        `Pipeline incompatível com o funil "${funnelStr}": o pipeline é do tipo "${pipeline.entity}".`,
+        400,
+      );
+    }
+
     if (!pipeline) {
       pipeline = await prisma.crmPipeline.findFirst({
         where: {
           organizationId,
-          entity: funnel === LeadFunnel.Lead ? CrmPipelineEntity.Lead : CrmPipelineEntity.Negocio,
+          entity: expectedEntity,
           isDefault: true,
         },
         include: { stages: { orderBy: { sortOrder: 'asc' } } },
@@ -389,7 +428,12 @@ export class PrismaCrm360Repository implements ICrm360Repository {
     }
 
     const leads = await prisma.lead.findMany({
-      where: { organizationId, funnel, ...(pipeline ? { pipelineId: pipeline.id } : {}) },
+      where: {
+        organizationId,
+        funnel,
+        deletedAt: null,
+        ...(pipeline ? { pipelineId: pipeline.id } : {}),
+      },
       // MEL-16 follow-up (DEM-20261114-003): sem `dealItems` — ver comentário em getDeals.
       include: { company: true, contact: true, pipelineStage: true },
       orderBy: [{ probability: 'desc' }, { updatedAt: 'desc' }],

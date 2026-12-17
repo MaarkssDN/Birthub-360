@@ -8,78 +8,44 @@ import type { Crm360UseCases } from '../application/Crm360UseCases.js';
 export class Crm360Controller {
   constructor(private crm360UseCases: Crm360UseCases) {}
 
-  getOverview = async (req: Request, res: Response, _next: NextFunction) => {
+  getOverview = async (req: Request, res: Response, next: NextFunction) => {
+    // FIX-PIPELINES-DEALS-20261215: sem organização ou com falha real, responder
+    // success:true com KPIs zerados é falso sucesso — o cockpit exibia "pipeline vazio"
+    // para o que era erro de autenticação/banco. O frontend já trata erro (CrmOverview).
+    const orgId = (req as AuthRequest).user?.organizationId;
+    if (!orgId) {
+      return res
+        .status(401)
+        .json({ success: false, error: 'Organização não identificada na sessão.' });
+    }
     try {
-      const orgId = (req as AuthRequest).user?.organizationId;
-      if (!orgId) {
-        return res.json({
-          success: true,
-          data: {
-            kpis: {
-              leads: 0,
-              openDeals: 0,
-              wonDeals: 0,
-              lostDeals: 0,
-              conversionRate: 0,
-              pipelineValue: 0,
-              weightedPipeline: 0,
-              overdueActivities: 0,
-              todayActivities: 0,
-              pendingDocuments: 0,
-            },
-            focusActivities: [],
-            recentDeals: [],
-            stageCounts: [],
-          },
-        });
-      }
       const data = await this.crm360UseCases.getOverview(orgId);
       res.json({ success: true, data });
     } catch (error) {
-      // TAREFA-SANEAMENTO-018 (BT360-DT-0024): fallback de zeros é mantido para não quebrar
-      // o carregamento do painel, mas a falha real precisa ser observável no log.
-      logger.error({ err: error }, 'crm360.getOverview falhou — respondendo KPIs zerados');
-      res.json({
-        success: true,
-        data: {
-          kpis: {
-            leads: 0,
-            openDeals: 0,
-            wonDeals: 0,
-            lostDeals: 0,
-            conversionRate: 0,
-            pipelineValue: 0,
-            weightedPipeline: 0,
-            overdueActivities: 0,
-            todayActivities: 0,
-            pendingDocuments: 0,
-          },
-          focusActivities: [],
-          recentDeals: [],
-          stageCounts: [],
-        },
-      });
+      logger.error({ err: error, organizationId: orgId }, 'crm360.getOverview falhou');
+      next(error);
     }
   };
 
   /**
    * GET /api/crm/deals
-   * Handler defensivo para consulta de negócios:
-   * Retorna array vazio em vez de estourar exceção não tratada no carregamento de /app/crm360.
-   * TAREFA-SANEAMENTO-018 (BT360-DT-0024): o catch silencioso anterior escondia falhas reais
-   * de banco/RLS — agora o erro é registrado no log antes do fallback de resposta.
+   * FIX-PIPELINES-DEALS-20261215: lista vazia só quando realmente não há negócios.
+   * Sem organização → 401; falha de banco/RLS → erro propagado (antes: 200 + [],
+   * indistinguível de "sem negócios").
    */
-  getDeals = async (req: Request, res: Response, _next: NextFunction) => {
+  getDeals = async (req: Request, res: Response, next: NextFunction) => {
     const orgId = (req as AuthRequest).user?.organizationId;
     if (!orgId) {
-      return res.status(200).json([]);
+      return res
+        .status(401)
+        .json({ success: false, error: 'Organização não identificada na sessão.' });
     }
     try {
       const data = await this.crm360UseCases.getDeals(orgId);
       return res.status(200).json(Array.isArray(data) ? data : []);
     } catch (error) {
       logger.error({ err: error, organizationId: orgId }, 'crm360.getDeals falhou');
-      return res.status(200).json([]);
+      next(error);
     }
   };
 
