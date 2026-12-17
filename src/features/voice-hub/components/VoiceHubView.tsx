@@ -502,12 +502,12 @@ export function VoiceHubView() {
                     >
                       <div>
                         <div className="font-semibold text-white flex items-center gap-2">
-                          <span>Lead: {run.leadId}</span>
+                          <span>Lead vinculado</span>
                           <Badge
                             variant="outline"
                             className="text-[10px] border-slate-700 text-slate-300"
                           >
-                            Sequência: {run.sequenceId.slice(0, 8)}...
+                            Sequência ativa
                           </Badge>
                         </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">
