@@ -1,47 +1,58 @@
+import { EMBEDDING_DIMENSIONS } from '../../lib/ai/embedding-identity.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
 
 /**
- * Detecta se o Postgres conectado tem a extensão pgvector ativa.
- *
- * Por que isso existe: o docker-compose do projeto sobe `pgvector/pgvector:pg16`, mas o banco que a
- * aplicação encontra em desenvolvimento pode ser um Postgres comum — e aí a coluna
- * `DocumentChunk.vector` é criada como TEXT e todo cast `::vector` estoura. Sem esta checagem, a
- * ingestão inteira falha num banco sem pgvector, em vez de simplesmente ficar sem busca semântica.
- *
- * O resultado é memorizado: é uma propriedade do servidor, não muda entre requisições.
+ * Suporte vetorial real exige extensão pgvector E coluna DocumentChunk.vector do tipo
+ * vector(768). Só o resultado positivo é memorizado: falha transitória ou schema ainda não
+ * migrado não pode desligar a busca semântica até o próximo restart.
  */
-let cached: Promise<boolean> | null = null;
+let cachedReady: Promise<boolean> | null = null;
 
 async function detect(): Promise<boolean> {
   try {
-    // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
-    const rows = await prisma.$queryRaw<Array<{ present: boolean }>>`
-            SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') AS present
+    // biome-ignore lint/plugin/no-prisma-tx-escape: leitura de catálogo sem tenant, sem dado de domínio
+    const rows = await prisma.$queryRaw<Array<{ present: boolean; column_type: string | null }>>`
+            SELECT
+              EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') AS present,
+              (
+                SELECT format_type(a.atttypid, a.atttypmod)
+                FROM pg_attribute a
+                JOIN pg_class c ON c.oid = a.attrelid
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = current_schema()
+                  AND c.relname = 'DocumentChunk'
+                  AND a.attname = 'vector'
+                  AND NOT a.attisdropped
+              ) AS column_type
         `;
     const present = rows[0]?.present === true;
-    if (!present) {
+    const expectedType = `vector(${EMBEDDING_DIMENSIONS})`;
+    const ready = present && rows[0]?.column_type === expectedType;
+    if (!ready) {
       logger.warn(
-        'pgvector não está ativo neste banco: a Base de Conhecimento vai indexar e buscar ' +
-          'apenas por palavra-chave. Suba o Postgres com a imagem pgvector para habilitar a ' +
-          'busca semântica.',
+        { pgvector: present, columnType: rows[0]?.column_type ?? null, expectedType },
+        'Busca semântica indisponível: pgvector/coluna vetorial não conferem; usando palavra-chave.',
       );
     }
-    return present;
+    return ready;
   } catch (err: any) {
-    // Banco fora do ar ou sem permissão de leitura no catálogo: assume que não há suporte, que
-    // é o caminho degradado e seguro.
     logger.error({ err }, 'Falha ao verificar suporte a pgvector');
     return false;
   }
 }
 
 export function hasVectorSupport(): Promise<boolean> {
-  if (!cached) cached = detect();
-  return cached;
+  if (!cachedReady) {
+    cachedReady = detect().then((ready) => {
+      if (!ready) cachedReady = null;
+      return ready;
+    });
+  }
+  return cachedReady;
 }
 
 /** Usado nos testes para reavaliar a capacidade. */
 export function resetVectorSupportCache(): void {
-  cached = null;
+  cachedReady = null;
 }

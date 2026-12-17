@@ -116,8 +116,8 @@ Retorne SEMPRE E APENAS um JSON válido no formato:
       const index = typeof rawIndex === 'number' ? rawIndex : Number(rawIndex);
       const score = typeof rawScore === 'number' ? rawScore : Number(rawScore);
       if (!Number.isInteger(index) || index < 1 || index > candidates.length) continue;
-      if (!Number.isFinite(score)) continue;
-      scoreByIndex.set(index, score);
+      if (!Number.isFinite(score) || scoreByIndex.has(index)) continue;
+      scoreByIndex.set(index, Math.min(100, Math.max(0, score)));
     }
     if (scoreByIndex.size === 0) return candidates;
 
