@@ -403,10 +403,10 @@ export function Team() {
                     <div className="flex items-center gap-3">
                       {member.bitrixUserId != null && (
                         <span
-                          title={`ID Bitrix: ${member.bitrixUserId}`}
-                          className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-full bg-surface-2 text-ink-2 border border-line font-mono"
+                          title="Usuário vinculado ao Bitrix24"
+                          className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-full bg-surface-2 text-ink-2 border border-line"
                         >
-                          <Link2 size={11} /> #{member.bitrixUserId}
+                          <Link2 size={11} /> Bitrix vinculado
                         </span>
                       )}
                       <span className="text-[10px] px-2.5 py-1 rounded-full bg-info/15 text-info-active dark:text-info font-bold">

@@ -253,10 +253,10 @@ export const KanbanCard = React.memo(function KanbanCard({
 
           {isBitrixSynced && (
             <span
-              title={`Sincronizado no Bitrix24 (ID #${lead.bitrixLeadId || lead.bitrixDealId})`}
+              title="Sincronizado no Bitrix24"
               className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10.5px] font-bold text-sky-700 dark:text-sky-400"
             >
-              Bitrix #{lead.bitrixLeadId || lead.bitrixDealId}
+              Bitrix sincronizado
             </span>
           )}
 
