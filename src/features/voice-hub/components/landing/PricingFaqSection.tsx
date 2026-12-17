@@ -66,7 +66,7 @@ export function PricingFaqSection(): React.ReactElement {
             return (
               <div
                 key={item.question}
-                className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] overflow-hidden shadow-sm transition-all"
+                className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] overflow-hidden shadow-sm transition-[transform,opacity,background-color,border-color,box-shadow,color]"
               >
                 <button
                   type="button"

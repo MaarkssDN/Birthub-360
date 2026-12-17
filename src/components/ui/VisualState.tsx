@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { usePrefersReducedMotion } from '../../lib/motion.js';
 import { cn } from '../../lib/utils.js';
 
 export type VisualStateType =
@@ -132,7 +133,7 @@ export function VisualState({ state, label, size = 'md', className }: VisualStat
 function LiveDot({ className }: { className?: string }) {
   return (
     <span className={cn('relative inline-flex', className)}>
-      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[color:var(--color-heading-success)] opacity-60" />
+      <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-[color:var(--color-heading-success)] opacity-60" />
       <span className="relative inline-flex h-full w-full rounded-full bg-[color:var(--color-heading-success)]" />
     </span>
   );
@@ -143,9 +144,10 @@ function SpinIcon({ className }: { className?: string }) {
 }
 
 function PulseLoader({ className }: { className?: string }) {
+  const prefersReduced = usePrefersReducedMotion();
   return (
     <motion.span
-      animate={{ opacity: [0.4, 1, 0.4] }}
+      animate={prefersReduced ? { opacity: 1 } : { opacity: [0.4, 1, 0.4] }}
       transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
       className={cn('inline-flex', className)}
     >

@@ -163,6 +163,7 @@ export function Gamified3DOrb({
 
     // Celebração com confetes em leque
     confetti({
+      disableForReducedMotion: true,
       particleCount: 35,
       spread: 55,
       origin: { y: 0.7 },

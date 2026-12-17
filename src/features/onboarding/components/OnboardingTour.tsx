@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronRight, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BrandOrb } from '../../../components/ui/BrandOrb.js';
 import { Button } from '../../../components/ui/Button.js';
 import { useTheme } from '../../../contexts/ThemeContext.js';
@@ -48,6 +48,7 @@ export function OnboardingTour() {
   // monta direto no estado `animate`; `exit` estático evita fade na saída.
   const reduceMotion = useReducedMotion();
   const [currentStep, setCurrentStep] = useState(0);
+  const cardRef = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(false);
   const { theme } = useTheme();
 
@@ -78,6 +79,19 @@ export function OnboardingTour() {
       handleClose();
     }
   };
+
+  // Foco vai para o cartão do tour ao abrir; Escape fecha (teclado).
+  useEffect(() => {
+    if (!isVisible) return;
+    cardRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // handleClose é estável o suficiente para este listener de abertura.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isVisible]);
 
   const handleClose = () => {
     setIsVisible(false);
@@ -129,10 +143,14 @@ export function OnboardingTour() {
         <div className="relative mb-6">
           <BrandOrb size={180} />
           {/* Pulsing indicator behind the orb */}
-          <div className={`absolute inset-0 rounded-full animate-ping opacity-20 bg-brand`} />
+          <div className="absolute inset-0 rounded-full motion-safe:animate-ping opacity-20 bg-brand" />
         </div>
 
         <motion.div
+          ref={cardRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-label={`Tour de boas-vindas, passo ${currentStep + 1} de ${steps.length}`}
           key={currentStep}
           initial={reduceMotion ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}

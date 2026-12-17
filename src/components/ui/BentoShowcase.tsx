@@ -12,7 +12,7 @@ export function BentoShowcase({ className, ...props }: React.HTMLAttributes<HTML
       {...props}
     >
       {/* ── CARD 1: ENXAME AUTÔNOMO DE IA (SPAN 2) - CIANO NEON ── */}
-      <div className="md:col-span-2 relative group rounded-3xl border border-[#00D4FF]/30 dark:border-[#00D4FF]/25 bg-gradient-to-br from-white via-sky-50/40 to-cyan-50/30 dark:from-[#111927] dark:via-[#0F172A] dark:to-[#0B1120] backdrop-blur-xl p-7 sm:p-9 shadow-[0_8px_30px_rgba(0,212,255,0.06)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6)] hover:border-[#00D4FF]/60 transition-all duration-300 flex flex-col justify-between overflow-hidden">
+      <div className="md:col-span-2 relative group rounded-3xl border border-[#00D4FF]/30 dark:border-[#00D4FF]/25 bg-gradient-to-br from-white via-sky-50/40 to-cyan-50/30 dark:from-[#111927] dark:via-[#0F172A] dark:to-[#0B1120] backdrop-blur-xl p-7 sm:p-9 shadow-[0_8px_30px_rgba(0,212,255,0.06)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6)] hover:border-[#00D4FF]/60 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 flex flex-col justify-between overflow-hidden">
         <div className="pointer-events-none absolute -top-12 -right-12 w-80 h-80 rounded-full blur-3xl opacity-20 bg-[#00D4FF] group-hover:opacity-35 transition-opacity" />
 
         <div className="relative z-10 mb-6">
@@ -60,7 +60,7 @@ export function BentoShowcase({ className, ...props }: React.HTMLAttributes<HTML
       </div>
 
       {/* ── CARD 2: ECOSSISTEMA MULTI-CRM (SPAN 1) - ROSA NEON ── */}
-      <div className="relative group rounded-3xl border border-[#FF2D9B]/30 dark:border-[#FF2D9B]/25 bg-gradient-to-br from-white via-pink-50/40 to-rose-50/30 dark:from-[#21111E] dark:via-[#190D18] dark:to-[#120811] backdrop-blur-xl p-7 sm:p-8 shadow-[0_8px_30px_rgba(255,45,155,0.06)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6)] hover:border-[#FF2D9B]/60 transition-all duration-300 flex flex-col justify-between overflow-hidden">
+      <div className="relative group rounded-3xl border border-[#FF2D9B]/30 dark:border-[#FF2D9B]/25 bg-gradient-to-br from-white via-pink-50/40 to-rose-50/30 dark:from-[#21111E] dark:via-[#190D18] dark:to-[#120811] backdrop-blur-xl p-7 sm:p-8 shadow-[0_8px_30px_rgba(255,45,155,0.06)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6)] hover:border-[#FF2D9B]/60 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 flex flex-col justify-between overflow-hidden">
         <div className="pointer-events-none absolute -bottom-10 -right-10 w-48 h-48 rounded-full blur-2xl opacity-20 bg-[#FF2D9B] group-hover:opacity-35 transition-opacity" />
 
         <div>
@@ -96,7 +96,7 @@ export function BentoShowcase({ className, ...props }: React.HTMLAttributes<HTML
       </div>
 
       {/* ── CARD 3: ENRIQUECIMENTO B2B (SPAN 1) - LIME CHARTREUSE ── */}
-      <div className="relative group rounded-3xl border border-[#D4F434]/40 dark:border-[#D4F434]/30 bg-gradient-to-br from-white via-lime-50/40 to-emerald-50/30 dark:from-[#171D12] dark:via-[#13190E] dark:to-[#0C1108] backdrop-blur-xl p-7 sm:p-8 shadow-[0_8px_30px_rgba(212,244,52,0.06)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6)] hover:border-[#D4F434]/70 transition-all duration-300 flex flex-col justify-between overflow-hidden">
+      <div className="relative group rounded-3xl border border-[#D4F434]/40 dark:border-[#D4F434]/30 bg-gradient-to-br from-white via-lime-50/40 to-emerald-50/30 dark:from-[#171D12] dark:via-[#13190E] dark:to-[#0C1108] backdrop-blur-xl p-7 sm:p-8 shadow-[0_8px_30px_rgba(212,244,52,0.06)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6)] hover:border-[#D4F434]/70 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 flex flex-col justify-between overflow-hidden">
         <div className="pointer-events-none absolute -top-8 -left-8 w-48 h-48 rounded-full blur-2xl opacity-20 bg-[#D4F434] group-hover:opacity-35 transition-opacity" />
 
         <div>
@@ -132,7 +132,7 @@ export function BentoShowcase({ className, ...props }: React.HTMLAttributes<HTML
       </div>
 
       {/* ── CARD 4: CADÊNCIA MULTICANAL & TELEFONIA 3CX (SPAN 2) - DOURADO RADIANTE OFICIAL ── */}
-      <div className="md:col-span-2 relative group rounded-3xl border border-[#FFC107]/30 dark:border-[#FFC107]/25 bg-gradient-to-br from-white via-amber-50/40 to-yellow-50/30 dark:from-[#211A11] dark:via-[#1B140B] dark:to-[#110D07] backdrop-blur-xl p-7 sm:p-9 shadow-[0_8px_30px_rgba(255,193,7,0.06)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6)] hover:border-[#FFC107]/60 transition-all duration-300 flex flex-col justify-between overflow-hidden">
+      <div className="md:col-span-2 relative group rounded-3xl border border-[#FFC107]/30 dark:border-[#FFC107]/25 bg-gradient-to-br from-white via-amber-50/40 to-yellow-50/30 dark:from-[#211A11] dark:via-[#1B140B] dark:to-[#110D07] backdrop-blur-xl p-7 sm:p-9 shadow-[0_8px_30px_rgba(255,193,7,0.06)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6)] hover:border-[#FFC107]/60 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 flex flex-col justify-between overflow-hidden">
         <div className="pointer-events-none absolute -bottom-10 -right-10 w-80 h-80 rounded-full blur-3xl opacity-20 bg-[#FFC107] group-hover:opacity-35 transition-opacity" />
 
         <div className="relative z-10 mb-6">

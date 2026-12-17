@@ -1,4 +1,5 @@
 import canvasConfetti from 'canvas-confetti';
+import { scrollBehavior } from '../../../lib/motion.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -119,7 +120,10 @@ export function SwarmDashboard() {
   }, [view, sloSnapshot, sloLoading, fetchSlo]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+      behavior: scrollBehavior(),
+    });
   }, []);
 
   useEffect(() => {
@@ -668,7 +672,7 @@ export function SwarmDashboard() {
                     )}
                   </div>
                   <div
-                    className={`p-5 rounded-2xl border backdrop-blur-xl shadow-card flex-1 relative overflow-hidden group/message transition-all duration-300 ${getAgentBg(msg.agent, msg.status)}`}
+                    className={`p-5 rounded-2xl border backdrop-blur-xl shadow-card flex-1 relative overflow-hidden group/message transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${getAgentBg(msg.agent, msg.status)}`}
                     onPointerMove={handleMouseMove}
                   >
                     {/* Bento Spotlight */}
@@ -737,7 +741,7 @@ export function SwarmDashboard() {
                 type="button"
                 onClick={stopMission}
                 aria-label="Cancelar missão"
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-12 h-12 bg-danger-active hover:brightness-110 active:scale-95 rounded-xl flex items-center justify-center text-white transition-all shadow-lg z-50 pointer-events-auto cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-12 h-12 bg-danger-active hover:brightness-110 active:scale-95 rounded-xl flex items-center justify-center text-white transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-lg z-50 pointer-events-auto cursor-pointer"
                 title="Cancelar missão"
               >
                 <Square size={16} fill="currentColor" />
@@ -748,7 +752,7 @@ export function SwarmDashboard() {
                 onClick={() => runSimulation()}
                 disabled={!mission.trim()}
                 aria-label="Executar missão"
-                className={`absolute right-3 top-1/2 -translate-y-1/2 w-12 h-12 bg-gradient-to-r ${accent.gradient} active:scale-95 hover:-translate-y-1 hover:shadow-lg hover:shadow-brand/20 disabled:opacity-50 disabled:hover:scale-100 disabled:hover:-translate-y-1/2 disabled:cursor-not-allowed rounded-xl flex items-center justify-center text-on-brand transition-all shadow-md z-50 pointer-events-auto cursor-pointer relative overflow-hidden group/btn`}
+                className={`absolute right-3 top-1/2 -translate-y-1/2 w-12 h-12 bg-gradient-to-r ${accent.gradient} active:scale-95 hover:-translate-y-1 hover:shadow-lg hover:shadow-brand/20 disabled:opacity-50 disabled:hover:scale-100 disabled:hover:-translate-y-1/2 disabled:cursor-not-allowed rounded-xl flex items-center justify-center text-on-brand transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-md z-50 pointer-events-auto cursor-pointer relative overflow-hidden group/btn`}
               >
                 <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent group-hover/btn:animate-[shimmer_1.5s_infinite] pointer-events-none" />
                 <Send
