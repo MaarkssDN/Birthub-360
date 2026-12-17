@@ -384,7 +384,7 @@ export function BitrixImportPanel({ connectionId }: BitrixImportPanelProps) {
   };
 
   const userName = (id: string | null) =>
-    (id && users.find((u) => u.id === id)?.name) || (id ? `Usuário #${id}` : null);
+    (id && users.find((u) => u.id === id)?.name) || (id ? 'Usuário vinculado' : null);
 
   const currentItemsCount = mode === 'deals' ? deals.length : leads.length;
 

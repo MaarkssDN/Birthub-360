@@ -122,9 +122,9 @@ export function BitrixSyncRulesPanel({ connectionId }: BitrixSyncRulesPanelProps
   }, [connectionId, newSource, newCategoryId]);
 
   const pipelineName = (id: string | null) =>
-    (id && pipelines.find((p) => p.id === id)?.name) || (id ? `Pipeline #${id}` : null);
+    (id && pipelines.find((p) => p.id === id)?.name) || (id ? 'Pipeline vinculada' : null);
   const userName = (id: string | null) =>
-    (id && users.find((u) => u.id === id)?.name) || (id ? `Usuário #${id}` : null);
+    (id && users.find((u) => u.id === id)?.name) || (id ? 'Usuário vinculado' : null);
   const stageName = (rule: BitrixSyncRule) => {
     if (!rule.stageId) return null;
     const options = rule.source === 'lead' ? leadStatuses : dealStages;
