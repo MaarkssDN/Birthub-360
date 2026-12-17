@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Command, Mic, Sparkles, Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { usePrefersReducedMotion } from '../../lib/motion.js';
 import { playbookInfo } from '../../config/playbooks.js';
 import { useActivePlaybook } from '../../hooks/useActivePlaybook.js';
 import { clientLogger } from '../../lib/clientLogger.js';
@@ -14,6 +15,7 @@ import { voiceCommandBus } from '../../lib/voiceCommandBus.js';
 // src/types/speech-recognition.d.ts (Web Speech API não faz parte da lib "DOM" do TypeScript).
 
 export function VoiceCommandWidget() {
+  const prefersReduced = usePrefersReducedMotion();
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [lastAction, setLastAction] = useState<string | null>(null);
@@ -157,7 +159,7 @@ export function VoiceCommandWidget() {
           type="button"
           onClick={toggleListening}
           aria-label="Comando de Voz por Microfone"
-          className={`relative flex items-center justify-center w-11 h-11 rounded-2xl text-[#F8F9FF] shadow-xl transition-all duration-300 border cursor-pointer ${
+          className={`relative flex items-center justify-center w-11 h-11 rounded-2xl text-[#F8F9FF] shadow-xl transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 border cursor-pointer ${
             isListening
               ? 'border-critical/60 bg-critical animate-pulse ring-4 ring-critical/40 shadow-[0_0_25px_rgba(239,68,68,0.5)]'
               : 'border-brand/40 bg-gradient-to-br from-brand via-brand-2 to-brand text-on-brand hover:scale-105 active:scale-95 shadow-[0_6px_25px_rgba(212,175,55,0.4)] hover:shadow-[0_8px_30px_rgba(212,175,55,0.55)]'
@@ -215,10 +217,9 @@ export function VoiceCommandWidget() {
                   {[0.4, 0.8, 1, 0.6, 0.9, 0.5, 0.7].map((height, i) => (
                     <motion.span
                       key={`sound-wave-${i}`}
-                      className="w-1 rounded-full bg-brand"
-                      animate={{
-                        height: ['4px', `${height * 20}px`, '4px'],
-                      }}
+                      className="w-1 rounded-full bg-brand origin-center"
+                      style={{ height: `${height * 20}px` }}
+                      animate={prefersReduced ? { scaleY: 1 } : { scaleY: [0.2, 1, 0.2] }}
                       transition={{
                         duration: 0.6 + i * 0.1,
                         repeat: Infinity,

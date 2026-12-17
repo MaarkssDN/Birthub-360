@@ -32,7 +32,7 @@ export function LuxuryHeaderHUD({ onOpenPrivateAccess }: LuxuryHeaderHUDProps) {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+      className={`fixed top-0 left-0 right-0 z-50 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${
         scrolled
           ? 'py-3 bg-[#0D0D0D]/85 backdrop-blur-xl border-b border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.6)]'
           : 'py-6 bg-transparent'

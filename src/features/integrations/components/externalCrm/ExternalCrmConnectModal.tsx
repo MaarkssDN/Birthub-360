@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type React from 'react';
+import { useFocusTrap } from '../../../../lib/useFocusTrap.js';
 
 export interface ProviderMeta {
   emoji: string;
@@ -81,15 +82,15 @@ export function ExternalCrmConnectModal({
   onClose,
   onPing,
 }: ExternalCrmConnectModalProps) {
+  const dialogRef = useFocusTrap<HTMLDivElement>(true, onClose);
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="crm-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-      }}
     >
       <div className="w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
         {/* Modal Header */}
@@ -279,7 +280,7 @@ export function ExternalCrmConnectModal({
           {/* Banner de Resultado do Teste em Tempo Real */}
           {pingResult && (
             <div
-              className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 transition-all ${
+              className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                 pingResult.success
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20'
                   : 'bg-red-50 text-red-800 border-red-200 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/20'
@@ -300,7 +301,7 @@ export function ExternalCrmConnectModal({
               type="button"
               disabled={testingBeforeSave || saving}
               onClick={onPing}
-              className="px-4 py-2 bg-surface-2 hover:bg-surface-3 text-ink font-semibold text-sm rounded-xl border border-line flex items-center gap-2 transition-all active:scale-[0.98] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="px-4 py-2 bg-surface-2 hover:bg-surface-3 text-ink font-semibold text-sm rounded-xl border border-line flex items-center gap-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] active:scale-[0.98] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               {testingBeforeSave ? (
                 <Loader2 className="w-4 h-4 animate-spin text-brand" />
@@ -322,7 +323,7 @@ export function ExternalCrmConnectModal({
               <button
                 type="submit"
                 disabled={saving || testingBeforeSave}
-                className="px-5 py-2 bg-brand text-on-brand font-bold text-sm rounded-xl shadow-sm hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-60 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="px-5 py-2 bg-brand text-on-brand font-bold text-sm rounded-xl shadow-sm hover:brightness-110 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-60 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                 {saving ? 'Validando e Salvando...' : 'Salvar Conexão'}

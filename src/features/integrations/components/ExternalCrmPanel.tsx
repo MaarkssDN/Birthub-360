@@ -530,7 +530,7 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
             onClick={handleOpenModal}
             disabled={!canManage}
             title={canManage ? undefined : 'Requer permissão de Gestor ou Administrador'}
-            className="flex items-center gap-2 px-4 py-2.5 bg-brand text-on-brand font-bold text-sm rounded-xl shadow-sm hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="flex items-center gap-2 px-4 py-2.5 bg-brand text-on-brand font-bold text-sm rounded-xl shadow-sm hover:brightness-110 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             <PlusCircle className="w-4 h-4" />
             {isConnected ? 'Nova Conexão' : 'Conectar CRM'}
@@ -627,7 +627,7 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
                 return (
                   <div
                     key={conn.id}
-                    className="p-4 rounded-xl border border-line bg-surface-1 hover:border-brand/30 transition-all shadow-xs space-y-3"
+                    className="p-4 rounded-xl border border-line bg-surface-1 hover:border-brand/30 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-xs space-y-3"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
@@ -774,7 +774,7 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
               onClick={handleOpenModal}
               disabled={!canManage}
               title={canManage ? undefined : 'Requer permissão de Gestor ou Administrador'}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand text-on-brand font-bold text-sm rounded-xl shadow-sm hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand text-on-brand font-bold text-sm rounded-xl shadow-sm hover:brightness-110 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <Link2 className="w-4 h-4" />
               Conectar {displayName}

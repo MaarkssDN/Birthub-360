@@ -78,6 +78,7 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const titleId = useId();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const [lead, setLead] = useState<Lead | null>(null);
   const [loading, setLoading] = useState(true);
@@ -168,6 +169,22 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
   useLayoutEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
+      // Focus trap: aria-modal exige que Tab não escape para o fundo.
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -204,7 +221,12 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
         SoundFX.play('success');
         try {
           const confetti = (await import('canvas-confetti')).default;
-          confetti({ particleCount: 65, spread: 70, origin: { y: 0.6 } });
+          confetti({
+            disableForReducedMotion: true,
+            particleCount: 65,
+            spread: 70,
+            origin: { y: 0.6 },
+          });
         } catch {
           // ignore
         }
@@ -395,17 +417,11 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
         animate={reduceMotion ? undefined : 'show'}
         exit={reduceMotion ? undefined : 'exit'}
         className="fixed inset-0 bg-ink/40 backdrop-blur-xs transition-opacity"
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            e.currentTarget.click();
-          }
-        }}
+        aria-hidden="true"
         onClick={onClose}
       />
       <motion.div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

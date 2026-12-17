@@ -519,7 +519,7 @@ export function AIPendingActionsInbox({
           type="button"
           onClick={() => setRiskFilter('all')}
           aria-pressed={riskFilter === 'all'}
-          className={`flex flex-col rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+          className={`flex flex-col rounded-xl border p-3 text-left transition-[transform,opacity,background-color,border-color,box-shadow,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
             riskFilter === 'all'
               ? 'border-brand bg-brand/5 shadow-sm'
               : 'border-line bg-surface-2 hover:border-line-strong'
@@ -533,7 +533,7 @@ export function AIPendingActionsInbox({
           type="button"
           onClick={() => setRiskFilter('low')}
           aria-pressed={riskFilter === 'low'}
-          className={`flex flex-col rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+          className={`flex flex-col rounded-xl border p-3 text-left transition-[transform,opacity,background-color,border-color,box-shadow,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
             riskFilter === 'low'
               ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 shadow-sm'
               : 'border-line bg-surface-2 hover:border-line-strong'
@@ -550,7 +550,7 @@ export function AIPendingActionsInbox({
           type="button"
           onClick={() => setRiskFilter('medium')}
           aria-pressed={riskFilter === 'medium'}
-          className={`flex flex-col rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+          className={`flex flex-col rounded-xl border p-3 text-left transition-[transform,opacity,background-color,border-color,box-shadow,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
             riskFilter === 'medium'
               ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 shadow-sm'
               : 'border-line bg-surface-2 hover:border-line-strong'
@@ -569,7 +569,7 @@ export function AIPendingActionsInbox({
           type="button"
           onClick={() => setRiskFilter('high')}
           aria-pressed={riskFilter === 'high'}
-          className={`flex flex-col rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+          className={`flex flex-col rounded-xl border p-3 text-left transition-[transform,opacity,background-color,border-color,box-shadow,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
             riskFilter === 'high'
               ? 'border-rose-500 bg-rose-50/50 dark:bg-rose-950/20 shadow-sm'
               : 'border-line bg-surface-2 hover:border-line-strong'
@@ -786,7 +786,7 @@ export function AIPendingActionsInbox({
                 <article
                   key={action.id}
                   aria-labelledby={`action-title-${action.id}`}
-                  className={`relative rounded-xl border transition-all ${
+                  className={`relative rounded-xl border transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                     isSelected
                       ? 'border-brand/50 bg-brand/[0.02] shadow-sm'
                       : 'border-line bg-surface hover:border-line-strong shadow-xs'

@@ -535,7 +535,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                       }}
                       onClick={item.action}
                       onMouseEnter={() => setSelectedIndex(currentFlatIndex)}
-                      className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-all ${
+                      className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                         isSelected
                           ? 'bg-slate-100 dark:bg-slate-700/60 text-slate-900 dark:text-white'
                           : 'text-slate-700 dark:text-slate-350 hover:bg-slate-50 dark:hover:bg-slate-700/30'

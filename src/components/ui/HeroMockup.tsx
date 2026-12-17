@@ -17,7 +17,7 @@ export function HeroMockup({
   return (
     <div
       className={cn(
-        'relative mx-auto w-full max-w-6xl transition-all duration-500 group',
+        'relative mx-auto w-full max-w-6xl transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-500 group',
         className,
       )}
       {...props}

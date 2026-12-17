@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { scrollBehavior } from '../../../lib/motion.js';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -101,7 +102,7 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
   }, []);
 
   return (
@@ -156,7 +157,7 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
                   onClose();
                 }}
                 aria-label="Fechar assistente"
-                className="p-2 text-ink-2 hover:text-ink hover:bg-surface-2 rounded-xl transition-all hover:scale-110 active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="p-2 text-ink-2 hover:text-ink hover:bg-surface-2 rounded-xl transition-[transform,opacity,background-color,border-color,box-shadow,color] hover:scale-110 active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -171,7 +172,7 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
                   setActiveTab('assistant');
                 }}
                 aria-pressed={activeTab === 'assistant'}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center justify-center gap-2 cursor-pointer ${
                   activeTab === 'assistant'
                     ? 'bg-brand text-on-brand shadow-[var(--shadow-card)] font-extrabold scale-[1.02]'
                     : 'text-ink-2 hover:text-ink hover:bg-surface-2'
@@ -186,7 +187,7 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
                   setActiveTab('roleplay');
                 }}
                 aria-pressed={activeTab === 'roleplay'}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center justify-center gap-2 cursor-pointer ${
                   activeTab === 'roleplay'
                     ? 'bg-brand text-on-brand shadow-[var(--shadow-card)] font-extrabold scale-[1.02]'
                     : 'text-ink-2 hover:text-ink hover:bg-surface-2'
@@ -201,7 +202,7 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
                   setActiveTab('playbook');
                 }}
                 aria-pressed={activeTab === 'playbook'}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center justify-center gap-2 cursor-pointer ${
                   activeTab === 'playbook'
                     ? 'bg-brand text-on-brand shadow-[var(--shadow-card)] font-extrabold scale-[1.02]'
                     : 'text-ink-2 hover:text-ink hover:bg-surface-2'
