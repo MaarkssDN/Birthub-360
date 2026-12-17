@@ -50,6 +50,54 @@ const CLOSED_DEAL_STATUSES: LeadStatus[] = [...LEAD_CLOSING_STATUSES].map(
 );
 
 /**
+ * FIX-PIPELINES-DEALS-2-20261215 (concorrência): as transições leem o estado anterior,
+ * validam e só depois escrevem. Sem guarda otimista no `where`, duas movimentações
+ * simultâneas do mesmo registro passavam as duas (last-write-wins) e gravavam histórico
+ * das duas — inclusive fechando/reabrindo por cima uma da outra. A guarda
+ * (`pipelineStageId`/`funnel` anteriores no `where`) faz a 2ª escrita não encontrar a
+ * linha no estado esperado (P2025), convertido aqui em 409 explícito, sem histórico.
+ */
+/**
+ * FIX-PIPELINES-12: dado inconsistente (importação/legado) pode apontar
+ * `pipelineStageId` para etapa de OUTRO pipeline (inclusive de outra organização) e
+ * company/contact de outra organização/soft-deleted. O include expunha a relação
+ * estrangeira e o card caía em coluna errada/nenhuma. A leitura sanitiza: relação
+ * inconsistente vira null (lead continua visível, cai em "Sem estágio"), sem esconder
+ * o registro nem vazar dado de outro tenant.
+ */
+export function sanitizeLeadRelations<
+  T extends {
+    organizationId: string;
+    pipelineId: string | null;
+    pipelineStageId: string | null;
+    pipelineStage?: { pipelineId: string } | null;
+    company?: { organizationId?: string; deletedAt?: Date | null } | null;
+    contact?: { organizationId?: string; deletedAt?: Date | null } | null;
+  },
+>(lead: T): T {
+  const stageConsistent = !lead.pipelineStage || lead.pipelineStage.pipelineId === lead.pipelineId;
+  const companyConsistent =
+    !lead.company ||
+    (lead.company.organizationId === lead.organizationId && !lead.company.deletedAt);
+  const contactConsistent =
+    !lead.contact ||
+    (lead.contact.organizationId === lead.organizationId && !lead.contact.deletedAt);
+  if (stageConsistent && companyConsistent && contactConsistent) return lead;
+  return {
+    ...lead,
+    ...(stageConsistent ? {} : { pipelineStage: null, pipelineStageId: null }),
+    ...(companyConsistent ? {} : { company: null }),
+    ...(contactConsistent ? {} : { contact: null }),
+  };
+}
+
+function isPrismaRecordNotFound(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2025'
+  );
+}
+
+/**
  * Onda 43 (achado da auditoria de N+1 da Onda 42, seção "observação relacionada"): esta função é
  * chamada em TODA leitura do CRM360 (getOverviewData/getPipelines/getBoardLeads — as 3 rotas de
  * listagem mais usadas do módulo), não só na primeira vez. Antes desta correção, isso significava
@@ -75,22 +123,37 @@ async function upsertDefaultPipeline(
 ) {
   const existing = await prisma.crmPipeline.findUnique({
     where: { organizationId_name: { organizationId, name } },
-    include: { stages: { orderBy: { sortOrder: 'asc' } } },
+    include: { stages: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
   });
 
+  // FIX-PIPELINES-DEALS-4: contagem de estágios não prova provisionamento — pipeline com
+  // estágios customizados em igual/maior número, mas sem um código padrão, passava no fast
+  // path e a etapa padrão faltante nunca era criada (board sem a coluna, status sem mapa).
+  // Pipeline default soft-deleted também não é fast path: é restaurado pelo upsert abaixo.
+  const existingCodes = new Set(existing?.stages.map((stage) => stage.code) ?? []);
+  const hasAllDefaultStages = stages.every((stage) => existingCodes.has(stage.code));
   if (
     existing?.active &&
+    !existing.deletedAt &&
     existing.isDefault &&
     existing.entity === entity &&
     existing.sortOrder === sortOrder &&
-    existing.stages.length >= stages.length
+    hasAllDefaultStages
   ) {
     return existing;
   }
 
   const pipeline = await prisma.crmPipeline.upsert({
     where: { organizationId_name: { organizationId, name } },
-    update: { active: true, isDefault: true, entity, sortOrder },
+    update: {
+      active: true,
+      isDefault: true,
+      entity,
+      sortOrder,
+      deletedAt: null,
+      deletedBy: null,
+      deleteReason: null,
+    },
     create: {
       name,
       entity,
@@ -101,21 +164,29 @@ async function upsertDefaultPipeline(
         create: stages.map((stage, index) => ({ ...stage, sortOrder: index })),
       },
     },
-    include: { stages: { orderBy: { sortOrder: 'asc' } } },
+    include: { stages: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
   });
 
-  if (pipeline.stages.length >= stages.length) {
+  const pipelineCodes = new Set(pipeline.stages.map((stage) => stage.code));
+  const missingStages = stages
+    .map((stage, index) => ({ stage, index }))
+    .filter(({ stage }) => !pipelineCodes.has(stage.code));
+  if (missingStages.length === 0) {
     return pipeline;
   }
 
   await prisma.crmPipelineStage.createMany({
-    data: stages.map((stage, index) => ({ ...stage, sortOrder: index, pipelineId: pipeline.id })),
+    data: missingStages.map(({ stage, index }) => ({
+      ...stage,
+      sortOrder: index,
+      pipelineId: pipeline.id,
+    })),
     skipDuplicates: true,
   });
 
   return prisma.crmPipeline.findFirstOrThrow({
     where: { id: pipeline.id, organizationId },
-    include: { stages: { orderBy: { sortOrder: 'asc' } } },
+    include: { stages: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
   });
 }
 
@@ -145,6 +216,7 @@ async function attachLegacyRecords(
       organizationId,
       funnel,
       pipelineId: null,
+      deletedAt: null,
       status: { in: stageStatuses },
     },
   });
@@ -152,9 +224,28 @@ async function attachLegacyRecords(
 
   for (const stage of pipeline.stages) {
     if (!stage.leadStatus) continue;
+    // FIX-PIPELINES-9: probabilidade customizada do registro legado não pode ser
+    // sobrescrita pela da etapa ao anexar — só quem está sem probabilidade recebe a da etapa.
     await prisma.lead.updateMany({
-      where: { organizationId, funnel, status: stage.leadStatus, pipelineId: null },
+      where: {
+        organizationId,
+        funnel,
+        status: stage.leadStatus,
+        pipelineId: null,
+        deletedAt: null,
+        probability: null,
+      },
       data: { pipelineId: pipeline.id, pipelineStageId: stage.id, probability: stage.probability },
+    });
+    await prisma.lead.updateMany({
+      where: {
+        organizationId,
+        funnel,
+        status: stage.leadStatus,
+        pipelineId: null,
+        deletedAt: null,
+      },
+      data: { pipelineId: pipeline.id, pipelineStageId: stage.id },
     });
   }
 }
@@ -216,31 +307,48 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       stageCounts,
       // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
     ] = await prisma.$transaction([
-      prisma.lead.count({ where: { organizationId, funnel: LeadFunnel.Lead } }),
+      prisma.lead.count({ where: { organizationId, funnel: LeadFunnel.Lead, deletedAt: null } }),
       prisma.lead.count({
         where: {
           organizationId,
           funnel: LeadFunnel.Negocio,
+          deletedAt: null,
           status: { notIn: CLOSED_DEAL_STATUSES },
         },
       }),
       prisma.lead.count({
-        where: { organizationId, funnel: LeadFunnel.Negocio, status: LeadStatus.Negocios_Ganhos },
+        where: {
+          organizationId,
+          funnel: LeadFunnel.Negocio,
+          deletedAt: null,
+          status: LeadStatus.Negocios_Ganhos,
+        },
       }),
       prisma.lead.count({
-        where: { organizationId, funnel: LeadFunnel.Negocio, status: LeadStatus.Negocios_Perdidos },
+        where: {
+          organizationId,
+          funnel: LeadFunnel.Negocio,
+          deletedAt: null,
+          status: LeadStatus.Negocios_Perdidos,
+        },
       }),
       prisma.lead.findMany({
         where: {
           organizationId,
           funnel: LeadFunnel.Negocio,
+          deletedAt: null,
           status: { notIn: CLOSED_DEAL_STATUSES },
         },
         select: { amount: true, probability: true },
       }),
+      // FIX-PIPELINES-9: atividade soft-deleted ou de lead soft-deleted/de outra
+      // organização não entra em KPI nem no foco — inflava overdue/today e expunha
+      // lead excluído no cockpit.
       prisma.activity.count({
         where: {
           organizationId,
+          deletedAt: null,
+          lead: { organizationId, deletedAt: null },
           status: { in: ['Pendente', 'Em_andamento'] },
           date: { lt: startToday },
         },
@@ -248,6 +356,8 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       prisma.activity.count({
         where: {
           organizationId,
+          deletedAt: null,
+          lead: { organizationId, deletedAt: null },
           status: { in: ['Pendente', 'Em_andamento'] },
           date: { gte: startToday, lt: endToday },
         },
@@ -255,6 +365,7 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       prisma.crmCommercialDocument.count({
         where: {
           organizationId,
+          deletedAt: null,
           status: {
             in: [
               CrmDocumentStatus.Rascunho,
@@ -265,31 +376,37 @@ export class PrismaCrm360Repository implements ICrm360Repository {
         },
       }),
       prisma.activity.findMany({
-        where: { organizationId, status: { in: ['Pendente', 'Em_andamento'] } },
-        orderBy: [{ date: 'asc' }, { time: 'asc' }],
+        where: {
+          organizationId,
+          deletedAt: null,
+          lead: { organizationId, deletedAt: null },
+          status: { in: ['Pendente', 'Em_andamento'] },
+        },
+        orderBy: [{ date: 'asc' }, { time: 'asc' }, { id: 'asc' }],
         take: 12,
         include: { lead: { include: { company: true, contact: true } } },
       }),
       prisma.lead.findMany({
-        where: { organizationId, funnel: LeadFunnel.Negocio },
-        orderBy: { updatedAt: 'desc' },
+        where: { organizationId, funnel: LeadFunnel.Negocio, deletedAt: null },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
         take: 8,
         include: { company: true, contact: true, pipelineStage: true },
       }),
       prisma.lead.groupBy({
-        where: { organizationId },
+        where: { organizationId, deletedAt: null },
         by: ['funnel', 'status'],
         _count: { _all: true },
         _sum: { amount: true },
-        orderBy: { funnel: 'asc' },
+        orderBy: [{ funnel: 'asc' }, { status: 'asc' }],
       }),
     ]);
 
     const totalPipeline = pipelineValue.reduce((sum, deal) => sum + (deal.amount ?? 0), 0);
-    const weightedPipeline = pipelineValue.reduce(
-      (sum, deal) => sum + (deal.amount ?? 0) * ((deal.probability ?? 0) / 100),
-      0,
-    );
+    // Probabilidade fora de 0..100 (dado legado/importado) distorcia o forecast ponderado.
+    const weightedPipeline = pipelineValue.reduce((sum, deal) => {
+      const probability = Math.min(100, Math.max(0, deal.probability ?? 0));
+      return sum + (deal.amount ?? 0) * (probability / 100);
+    }, 0);
 
     return {
       kpis: {
@@ -314,7 +431,7 @@ export class PrismaCrm360Repository implements ICrm360Repository {
           : null,
       })) as unknown as CrmOverviewData['focusActivities'],
       recentDeals: recentDeals.map((deal) => ({
-        ...deal,
+        ...sanitizeLeadRelations(deal),
         status: fromPrismaLeadStatus(deal.status),
       })) as unknown as CrmOverviewData['recentDeals'],
       stageCounts: stageCounts.map((row) => ({
@@ -329,10 +446,14 @@ export class PrismaCrm360Repository implements ICrm360Repository {
   async getPipelines(organizationId: string): Promise<CrmPipeline[]> {
     await ensureDefaultPipelines(organizationId);
     const pipelines = await prisma.crmPipeline.findMany({
-      where: { organizationId },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      // Pipeline soft-deleted não é listável/utilizável; contagem por etapa sem soft-deleted.
+      where: { organizationId, deletedAt: null },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }],
       include: {
-        stages: { orderBy: { sortOrder: 'asc' }, include: { _count: { select: { leads: true } } } },
+        stages: {
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+          include: { _count: { select: { leads: { where: { deletedAt: null } } } } },
+        },
       },
     });
     return pipelines as unknown as CrmPipeline[];
@@ -358,41 +479,80 @@ export class PrismaCrm360Repository implements ICrm360Repository {
         contact: true,
         pipelineStage: true,
       },
-      orderBy: [{ probability: 'desc' }, { updatedAt: 'desc' }],
+      // FIX-PIPELINES-10: DESC no Postgres é NULLS FIRST — deal sem probabilidade ia
+      // para o topo do board/lista. Nulls por último + desempate determinístico por id.
+      orderBy: [
+        { probability: { sort: 'desc', nulls: 'last' } },
+        { updatedAt: 'desc' },
+        { id: 'asc' },
+      ],
     });
     return deals.map((deal) => ({
-      ...deal,
+      ...sanitizeLeadRelations(deal),
       status: fromPrismaLeadStatus(deal.status),
     }));
   }
 
   async getBoardLeads(organizationId: string, funnelStr = 'Negocio', pipelineId?: string) {
+    // FIX-PIPELINES-DEALS-20261215: funil inválido não pode virar "Negocio" em silêncio —
+    // o board responderia 200 com o funil errado (falso sucesso).
+    if (funnelStr !== 'Lead' && funnelStr !== 'Negocio') {
+      throw new AppError(`Funil inválido: "${funnelStr}". Informe "Lead" ou "Negocio".`, 400);
+    }
     const funnel = funnelStr === 'Lead' ? LeadFunnel.Lead : LeadFunnel.Negocio;
+    const expectedEntity =
+      funnel === LeadFunnel.Lead ? CrmPipelineEntity.Lead : CrmPipelineEntity.Negocio;
     await ensureDefaultPipelines(organizationId);
 
     let pipeline = pipelineId
       ? await prisma.crmPipeline.findFirst({
-          where: { id: pipelineId, organizationId },
-          include: { stages: { orderBy: { sortOrder: 'asc' } } },
+          where: { id: pipelineId, organizationId, active: true, deletedAt: null },
+          include: { stages: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
         })
       : null;
+
+    if (pipelineId && !pipeline) {
+      // pipelineId explícito inexistente ou de outra organização: antes caía no pipeline
+      // default e o kanban mostrava outro pipeline como se fosse o pedido (tenant/falso
+      // sucesso). Sem pipelineId, o default continua sendo o comportamento esperado.
+      throw new AppError('Pipeline não encontrado para esta organização.', 404);
+    }
+    if (pipeline && pipeline.entity !== expectedEntity) {
+      throw new AppError(
+        `Pipeline incompatível com o funil "${funnelStr}": o pipeline é do tipo "${pipeline.entity}".`,
+        400,
+      );
+    }
 
     if (!pipeline) {
       pipeline = await prisma.crmPipeline.findFirst({
         where: {
           organizationId,
-          entity: funnel === LeadFunnel.Lead ? CrmPipelineEntity.Lead : CrmPipelineEntity.Negocio,
+          entity: expectedEntity,
           isDefault: true,
+          active: true,
+          deletedAt: null,
         },
-        include: { stages: { orderBy: { sortOrder: 'asc' } } },
+        include: { stages: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
       });
     }
 
     const leads = await prisma.lead.findMany({
-      where: { organizationId, funnel, ...(pipeline ? { pipelineId: pipeline.id } : {}) },
+      where: {
+        organizationId,
+        funnel,
+        deletedAt: null,
+        ...(pipeline ? { pipelineId: pipeline.id } : {}),
+      },
       // MEL-16 follow-up (DEM-20261114-003): sem `dealItems` — ver comentário em getDeals.
       include: { company: true, contact: true, pipelineStage: true },
-      orderBy: [{ probability: 'desc' }, { updatedAt: 'desc' }],
+      // FIX-PIPELINES-10: DESC no Postgres é NULLS FIRST — deal sem probabilidade ia
+      // para o topo do board/lista. Nulls por último + desempate determinístico por id.
+      orderBy: [
+        { probability: { sort: 'desc', nulls: 'last' } },
+        { updatedAt: 'desc' },
+        { id: 'asc' },
+      ],
     });
 
     return {
@@ -400,7 +560,10 @@ export class PrismaCrm360Repository implements ICrm360Repository {
         ...stage,
         leadStatus: stage.leadStatus ? fromPrismaLeadStatus(stage.leadStatus) : null,
       })),
-      leads: leads.map((lead) => ({ ...lead, status: fromPrismaLeadStatus(lead.status) })),
+      leads: leads.map((lead) => ({
+        ...sanitizeLeadRelations(lead),
+        status: fromPrismaLeadStatus(lead.status),
+      })),
     };
   }
 
@@ -412,7 +575,8 @@ export class PrismaCrm360Repository implements ICrm360Repository {
     actorUserId?: string,
   ) {
     const stage = await prisma.crmPipelineStage.findFirstOrThrow({
-      where: { id: stageId, pipeline: { organizationId } },
+      // Etapa de pipeline inativo/soft-deleted não é destino válido de movimentação.
+      where: { id: stageId, pipeline: { organizationId, active: true, deletedAt: null } },
       include: { pipeline: true },
     });
 
@@ -461,6 +625,41 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       }
     }
 
+    // FIX-PIPELINES-11: mover para a etapa em que o registro JÁ está (retry/double-click/
+    // refetch) não é transição — antes sobrescrevia probabilidade customizada com a da
+    // etapa, re-disparava o gate de fechamento em negócio já ganho e bumpava updatedAt.
+    // Sem mudança de expectedCloseAt é no-op idempotente; com mudança, grava só a data.
+    const expectedCloseChanged =
+      expectedCloseAt !== undefined &&
+      expectedCloseAt.getTime() !== (previousLead.expectedCloseAt?.getTime() ?? Number.NaN);
+    if (previousLead.pipelineStageId === stage.id) {
+      if (!expectedCloseChanged) {
+        const current = await prisma.lead.findFirstOrThrow({
+          where: { id: leadId, organizationId, deletedAt: null },
+          include: { company: true, contact: true, pipelineStage: true, dealItems: true },
+        });
+        return { ...current, status: fromPrismaLeadStatus(current.status) };
+      }
+      const updated = await prisma.lead.update({
+        where: {
+          id: leadId,
+          organizationId,
+          deletedAt: null,
+          pipelineStageId: previousLead.pipelineStageId,
+        },
+        data: { expectedCloseAt },
+        include: { company: true, contact: true, pipelineStage: true, dealItems: true },
+      });
+      await recordLeadFieldChanges(
+        organizationId,
+        leadId,
+        { expectedCloseAt: previousLead.expectedCloseAt },
+        { expectedCloseAt },
+        { source: 'crm360', changedBy: actorUserId ?? null },
+      );
+      return { ...updated, status: fromPrismaLeadStatus(updated.status) };
+    }
+
     // CYC-007 (onda 24): mover para uma etapa mapeada em "Negócios Ganhos" é o 3º caminho de
     // escrita real (junto com LeadUseCases.updateLeadStatus/updateLead) que precisa do gate de
     // fechamento determinístico — sem isto, o módulo CRM360 continuaria fechando negócios sem
@@ -494,20 +693,36 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       }
     }
 
-    const updated = await prisma.lead.update({
-      // organizationId também no `where` (mesmo padrão de defesa-em-profundidade do Piloto 002 e
-      // já usado por convertLead logo abaixo) — não corrige uma falha explorável hoje (o
-      // findFirstOrThrow acima + RLS real já bloqueiam um tenant errado), mas deixa a query de
-      // escrita autocontida em vez de depender só do pré-check + RLS como únicas camadas.
-      where: { id: leadId, organizationId, deletedAt: null },
-      data: updateData,
-      include: { company: true, contact: true, pipelineStage: true, dealItems: true },
-    });
+    let updated: Prisma.LeadGetPayload<{
+      include: { company: true; contact: true; pipelineStage: true; dealItems: true };
+    }>;
+    try {
+      updated = await prisma.lead.update({
+        // organizationId também no `where` (defesa-em-profundidade) + guarda otimista de
+        // concorrência: a etapa anterior lida precisa continuar sendo a atual na escrita.
+        where: {
+          id: leadId,
+          organizationId,
+          deletedAt: null,
+          pipelineStageId: previousLead.pipelineStageId,
+        },
+        data: updateData,
+        include: { company: true, contact: true, pipelineStage: true, dealItems: true },
+      });
+    } catch (error) {
+      if (isPrismaRecordNotFound(error)) {
+        throw new AppError(
+          'Conflito de concorrência: o registro mudou de etapa durante a movimentação. Recarregue o quadro e tente novamente.',
+          409,
+        );
+      }
+      throw error;
+    }
 
     if (previousLead.pipelineStageId !== stage.id) {
       await recordStageTransition(organizationId, leadId, stage, stage.pipelineId);
     }
-    if (expectedCloseAt) {
+    if (expectedCloseChanged) {
       await recordLeadFieldChanges(
         organizationId,
         leadId,
@@ -538,20 +753,54 @@ export class PrismaCrm360Repository implements ICrm360Repository {
         409,
       );
     }
+    // FIX-PIPELINES-13: lead já fechado (status de fechamento ou closedAt) convertido
+    // em silêncio reabria o registro (closedAt=null, status inicial) apagando o
+    // desfecho. Reabrir é decisão explícita anterior à conversão, não efeito colateral.
+    if (previousLead.closedAt || CLOSED_DEAL_STATUSES.includes(previousLead.status)) {
+      throw new AppError(
+        'Lead já fechado não pode ser convertido; reabra o registro antes de converter.',
+        409,
+      );
+    }
+    // Etapa inicial sem leadStatus deixaria status divergente da etapa (mesma regra
+    // de updateLeadStage) — o fallback silencioso mascarava pipeline mal configurado.
+    if (!stage.leadStatus) {
+      throw new AppError(
+        `A etapa inicial "${stage.name}" não possui status mapeado; configure o pipeline de negócios antes de converter.`,
+        400,
+      );
+    }
 
-    const updated = await prisma.lead.update({
-      where: { id: leadId, organizationId, deletedAt: null },
-      data: {
-        funnel: LeadFunnel.Negocio,
-        status: stage.leadStatus ?? LeadStatus.Nova_Oportunidade,
-        pipelineId: dealPipeline.id,
-        pipelineStageId: stage.id,
-        probability: stage.probability,
-        closedAt: null,
-        timeline: { create: { type: 'conversion', description: 'Lead convertido em negócio' } },
-      },
-      include: { company: true, contact: true, pipeline: true, pipelineStage: true },
-    });
+    let updated: Prisma.LeadGetPayload<{
+      include: { company: true; contact: true; pipeline: true; pipelineStage: true };
+    }>;
+    try {
+      updated = await prisma.lead.update({
+        // Guarda otimista: conversão concorrente (ou mudança de funil) entre a leitura e a
+        // escrita não pode converter duas vezes nem resetar um negócio já convertido.
+        where: { id: leadId, organizationId, deletedAt: null, funnel: LeadFunnel.Lead },
+        data: {
+          funnel: LeadFunnel.Negocio,
+          status: stage.leadStatus,
+          pipelineId: dealPipeline.id,
+          pipelineStageId: stage.id,
+          // Probabilidade customizada do lead é preservada; só quem não tem recebe
+          // a da etapa inicial (mesma regra do attach legado, FIX-PIPELINES-9).
+          probability: previousLead.probability ?? stage.probability,
+          closedAt: null,
+          timeline: { create: { type: 'conversion', description: 'Lead convertido em negócio' } },
+        },
+        include: { company: true, contact: true, pipeline: true, pipelineStage: true },
+      });
+    } catch (error) {
+      if (isPrismaRecordNotFound(error)) {
+        throw new AppError(
+          'Conflito de concorrência: o registro já foi convertido ou mudou durante a conversão. Recarregue e tente novamente.',
+          409,
+        );
+      }
+      throw error;
+    }
 
     await recordStageTransition(organizationId, leadId, stage, dealPipeline.id);
 
