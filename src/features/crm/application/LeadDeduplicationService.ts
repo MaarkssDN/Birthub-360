@@ -3,6 +3,24 @@ import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 
 /**
+ * RES-002/MIS-016 — ordenação decidida por Marcelo (13/12/2026): maior `amount` sobrevive,
+ * lead com `amount` vence lead sem `amount` (NULLS LAST — o default do Postgres em DESC é
+ * NULLS FIRST) e empate desempata deterministicamente pelo menor `id`. Constante única para
+ * prévia e merge escolherem o mesmo sobrevivente por construção.
+ * SQL equivalente: ORDER BY amount DESC NULLS LAST, id ASC.
+ */
+const LEAD_DEDUP_ORDER_BY = [{ amount: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }] as const;
+
+/**
+ * FIX-QUERY-TUNING-20261215 (Cora 16) — teto de contatos por consulta na descoberta em lote.
+ * Antes: 1 `findMany` POR grupo duplicado (N+1: 1 groupBy + N findMany). Agora os leads de
+ * todos os grupos vêm em consultas `contactId IN (...)` chunked — 1 consulta a cada 500
+ * grupos — agrupados em memória. A ordem global (amount DESC NULLS LAST, id ASC) preserva,
+ * dentro de cada grupo, exatamente a sequência que a consulta por grupo devolvia.
+ */
+const DEDUP_DISCOVERY_CHUNK_GROUPS = 500;
+
+/**
  * CRM-002 (auditoria de débito técnico, `docs/audits/repository-debt-audit/agents/CRM.md`) —
  * bug crítico corrigido aqui. Antes desta correção, `deduplicateByEmail` tinha dois problemas
  * graves, ambos resolvidos abaixo:
@@ -67,35 +85,21 @@ export class LeadDeduplicationService {
   async deduplicateByEmail(organizationId: string): Promise<{ merged: number }> {
     return requestContext.run({ tenantId: organizationId }, async () => {
       try {
-        // Conta agrupamentos de contactId com mais de 1 lead
-        const duplicates = await prisma.lead.groupBy({
-          by: ['contactId'],
-          where: {
-            organizationId,
-            contactId: { not: null },
-          },
-          having: {
-            contactId: {
-              _count: {
-                gt: 1,
-              },
-            },
-          },
+        // Descoberta em lote (sem N+1): groupBy + findMany chunked por contactId IN (...).
+        // Só id/contactId são buscados — o merge não usa nenhum outro campo do lead.
+        const groups = await this.findDuplicateLeadGroups(organizationId, {
+          id: true,
+          contactId: true,
         });
 
-        if (duplicates.length === 0) {
+        if (groups.length === 0) {
           return { merged: 0 };
         }
 
         let mergedCount = 0;
 
-        for (const dup of duplicates) {
-          if (!dup.contactId) continue;
-
-          const leads = await prisma.lead.findMany({
-            where: { organizationId, contactId: dup.contactId },
-            orderBy: { amount: 'desc' }, // Mantém o lead com maior valor comercial
-          });
+        for (const dup of groups) {
+          const leads = dup.leads;
 
           if (leads.length > 1) {
             const [survivor, ...duplicateLeads] = leads;
@@ -240,37 +244,80 @@ export class LeadDeduplicationService {
     }>;
   }> {
     return requestContext.run({ tenantId: organizationId }, async () => {
-      const duplicates = await prisma.lead.groupBy({
-        by: ['contactId'],
-        where: { organizationId, contactId: { not: null } },
-        having: { contactId: { _count: { gt: 1 } } },
+      const discovered = await this.findDuplicateLeadGroups(organizationId, {
+        id: true,
+        contactId: true,
+        title: true,
+        amount: true,
+        currency: true,
+        status: true,
+        createdAt: true,
       });
 
-      const groups = [];
-      for (const dup of duplicates) {
-        if (!dup.contactId) continue;
-        const leads = await prisma.lead.findMany({
-          where: { organizationId, contactId: dup.contactId },
-          orderBy: { amount: 'desc' },
-          select: {
-            id: true,
-            title: true,
-            amount: true,
-            currency: true,
-            status: true,
-            createdAt: true,
-          },
-        });
-        if (leads.length <= 1) continue;
+      const groups = discovered.map((dup) => {
+        // contactId é chave de agrupamento interna; o contrato da prévia não o expõe por lead.
+        const leads = dup.leads.map(({ contactId: _contactId, ...lead }) => lead);
         const [survivor, ...duplicateLeads] = leads;
-        groups.push({
+        return {
           contactId: dup.contactId,
           survivorId: survivor.id,
           duplicateIds: duplicateLeads.map((l) => l.id),
           leads,
-        });
-      }
+        };
+      });
       return { groups };
     });
+  }
+
+  /**
+   * Descoberta dos grupos duplicados em lote (FIX-QUERY-TUNING-20261215): 1 `groupBy` para os
+   * contactIds com >1 lead + `findMany` chunked (`contactId IN (...)`, teto de
+   * DEDUP_DISCOVERY_CHUNK_GROUPS grupos por consulta), em vez de 1 `findMany` por grupo (N+1).
+   * Agrupa em memória preservando a ordem de LEAD_DEDUP_ORDER_BY dentro de cada grupo — a
+   * subsequência de um grupo na ordem global é a mesma ordem da consulta isolada por grupo.
+   * Grupos que encolherem para ≤1 lead entre o groupBy e o findMany (corrida) são descartados,
+   * como antes. Deve ser chamado dentro de `requestContext.run({ tenantId })` (RLS).
+   */
+  private async findDuplicateLeadGroups<TSelect extends { id: true; contactId: true }>(
+    organizationId: string,
+    select: TSelect,
+  ): Promise<
+    Array<{
+      contactId: string;
+      leads: Array<{ id: string; contactId: string | null } & Record<string, unknown>>;
+    }>
+  > {
+    const duplicates = await prisma.lead.groupBy({
+      by: ['contactId'],
+      where: { organizationId, contactId: { not: null } },
+      having: { contactId: { _count: { gt: 1 } } },
+    });
+    const contactIds = duplicates
+      .map((dup) => dup.contactId)
+      .filter((contactId): contactId is string => contactId !== null);
+    if (contactIds.length === 0) return [];
+
+    const leadsByContact = new Map<
+      string,
+      Array<{ id: string; contactId: string | null } & Record<string, unknown>>
+    >();
+    for (let i = 0; i < contactIds.length; i += DEDUP_DISCOVERY_CHUNK_GROUPS) {
+      const chunk = contactIds.slice(i, i + DEDUP_DISCOVERY_CHUNK_GROUPS);
+      const leads = await prisma.lead.findMany({
+        where: { organizationId, contactId: { in: chunk } },
+        orderBy: [...LEAD_DEDUP_ORDER_BY],
+        select,
+      });
+      for (const lead of leads) {
+        if (!lead.contactId) continue;
+        const group = leadsByContact.get(lead.contactId);
+        if (group) group.push(lead);
+        else leadsByContact.set(lead.contactId, [lead]);
+      }
+    }
+
+    return contactIds
+      .map((contactId) => ({ contactId, leads: leadsByContact.get(contactId) ?? [] }))
+      .filter((group) => group.leads.length > 1);
   }
 }
