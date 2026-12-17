@@ -22,24 +22,36 @@ export function assertSeedEnvironmentSafe(
   envVars: Record<string, string | undefined> = process.env,
 ): void {
   const nodeEnv = (envVars.NODE_ENV ?? '').trim().toLowerCase();
-  if (nodeEnv === 'production') {
+  if (nodeEnv === 'production' || nodeEnv === 'prod') {
     throw new Error(
       '[SeedSafety/B-06] Execução abortada: prisma/seed.ts não pode ser executado com NODE_ENV=production.',
     );
   }
 
-  for (const key of ['DATABASE_URL', 'DIRECT_URL'] as const) {
+  for (const key of ['DATABASE_URL', 'DIRECT_URL', 'TEST_DATABASE_URL'] as const) {
     const rawUrl = envVars[key];
     if (!rawUrl) continue;
     let hostname = '';
     try {
       hostname = new URL(rawUrl).hostname.toLowerCase();
     } catch {
-      continue;
+      // Fail-closed (B-06): URL presente mas ilegível aborta, nunca é tratada como segura.
+      throw new Error(
+        `[SeedSafety/B-06] Execução abortada: ${key} presente mas inválida/ilegível (host não verificável).`,
+      );
+    }
+    const allowedHosts = (envVars.SEED_ALLOWED_HOSTS ?? '')
+      .split(',')
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
+    if (allowedHosts.length > 0 && !allowedHosts.includes(hostname)) {
+      throw new Error(
+        `[SeedSafety/B-06] Execução abortada: ${key} host fora da allowlist SEED_ALLOWED_HOSTS.`,
+      );
     }
     if (FORBIDDEN_PRODUCTION_HOST_PATTERNS.some((pattern) => pattern.test(hostname))) {
       throw new Error(
-        `[SeedSafety/B-06] Execução abortada: ${key} aponta para host produtivo/gerenciado proibido ("${hostname}").`,
+        `[SeedSafety/B-06] Execução abortada: ${key} aponta para host produtivo/gerenciado proibido.`,
       );
     }
   }
@@ -59,7 +71,7 @@ export async function runIsolatedSeed(db: PrismaClient) {
 
   const seedRunId = randomUUID().slice(0, 8);
   const organizationId = randomUUID();
-  const orgName = `Demo Organization ${seedRunId}`;
+  const orgName = `[DEMO-SYNTHETIC] Demo Organization ${seedRunId}`;
 
   const org = await requestContext.run({ bypassRls: true }, () =>
     db.organization.create({
@@ -72,16 +84,17 @@ export async function runIsolatedSeed(db: PrismaClient) {
 
   return requestContext.run({ tenantId: org.id }, async () => {
     const adminUserId = randomUUID();
-    const adminEmail = `admin-${seedRunId}@demo.birthhub360.internal`;
+    const adminEmail = `admin-${seedRunId}@demo.invalid`;
 
     const adminUser = await db.user.create({
       data: {
         id: adminUserId,
-        name: `Admin Demo ${seedRunId}`,
+        name: `[DEMO-SYNTHETIC] Admin Demo ${seedRunId}`,
         email: adminEmail,
         role: 'ADMIN',
         organizationId: org.id,
-        passwordHash: '$2b$10$wE1.DummyHashForSeedOnlyIsolatedEnvironment0000000',
+        // Sem credencial utilizável: marcador aleatório por execução, nunca hash dummy fixo.
+        passwordHash: `seed-disabled:${randomUUID()}`,
       },
     });
 
@@ -91,7 +104,7 @@ export async function runIsolatedSeed(db: PrismaClient) {
         id: companyId,
         organizationId: org.id,
         legalName: `[DEMO-SYNTHETIC] Clínica Santa Helena ${seedRunId} Ltda`,
-        tradeName: `Clínica Santa Helena ${seedRunId}`,
+        tradeName: `[DEMO-SYNTHETIC] Clínica Santa Helena ${seedRunId}`,
         status: 'Ativo',
       },
     });
@@ -102,10 +115,10 @@ export async function runIsolatedSeed(db: PrismaClient) {
         id: contactId,
         organizationId: org.id,
         companyId: company.id,
-        name: `Dr. Roberto Demo ${seedRunId}`,
+        name: `[DEMO-SYNTHETIC] Dr. Roberto Demo ${seedRunId}`,
         role: 'Diretor Clínico',
-        email: `roberto-${seedRunId}@clinicasantahelena.internal`,
-        phone: '+5511999990000',
+        email: `roberto-${seedRunId}@demo.invalid`,
+        phone: '+5500000000000' // sintético, padrão não discável (B-06),
       },
     });
 
