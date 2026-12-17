@@ -167,7 +167,7 @@ export function GroqTelemetryPanel() {
           <button
             type="button"
             onClick={() => setAutoRefresh((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
               autoRefresh
                 ? 'bg-brand/10 text-brand border-brand/30 shadow-xs'
                 : 'bg-surface-2 text-ink-2 border-line hover:text-ink'

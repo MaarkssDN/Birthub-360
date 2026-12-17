@@ -18,6 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
+import { usePrefersReducedMotion } from '../../../lib/motion.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import { toast } from '../../../lib/toast.js';
 import {
@@ -95,6 +96,7 @@ export function LiveCopilotHUD({
   initialMinimized = false,
   initialSize = 'standard',
 }: LiveCopilotHUDProps) {
+  const prefersReduced = usePrefersReducedMotion();
   const sessionState = useLiveCopilotSession();
   const hudId = useId();
 
@@ -289,7 +291,7 @@ export function LiveCopilotHUD({
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.95, opacity: 0, y: 20 }}
             transition={{ type: 'spring', stiffness: 400, damping: 26 }}
-            className={`flex flex-col rounded-2xl bg-surface-elevated/95 border border-brand/35 shadow-2xl backdrop-blur-2xl overflow-hidden transition-all duration-200 ${widthClass} ${categoryStyle.glow}`}
+            className={`flex flex-col rounded-2xl bg-surface-elevated/95 border border-brand/35 shadow-2xl backdrop-blur-lg overflow-hidden transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 ${widthClass} ${categoryStyle.glow}`}
           >
             {/* ── BARRA SUPERIOR DO HUD ────────────────────────────── */}
             <div className="flex items-center justify-between px-4 py-2.5 border-b border-line/70 bg-gradient-to-r from-surface-elevated to-surface">
@@ -449,8 +451,9 @@ export function LiveCopilotHUD({
                               : 'bg-brand'
                       }`}
                       animate={{
-                        scaleY:
-                          voiceState === 'LISTENING' || voiceState === 'SPEAKING'
+                        scaleY: prefersReduced
+                          ? heightPct / 100
+                          : voiceState === 'LISTENING' || voiceState === 'SPEAKING'
                             ? [0.3, heightPct / 100, 0.3]
                             : 0.2,
                       }}
@@ -576,7 +579,7 @@ export function LiveCopilotHUD({
                     type="button"
                     onClick={() => handleCopyArgument(currentRebuttal.script, activeRebuttalIndex)}
                     aria-label="Copiar argumento para a área de transferência"
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand text-on-brand hover:brightness-110 active:scale-[0.98] font-semibold text-xs transition-all shadow-md cursor-pointer"
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand text-on-brand hover:brightness-110 active:scale-[0.98] font-semibold text-xs transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-md cursor-pointer"
                   >
                     {copiedIndex === activeRebuttalIndex ? (
                       <>
@@ -595,7 +598,7 @@ export function LiveCopilotHUD({
                     type="button"
                     onClick={() => handleInsertProposal(currentRebuttal.script)}
                     aria-label="Inserir argumento na proposta comercial"
-                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-surface hover:bg-surface-interactive text-ink text-xs font-medium transition-all cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-surface hover:bg-surface-interactive text-ink text-xs font-medium transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5 text-brand" />
                     <span>Inserir na proposta</span>

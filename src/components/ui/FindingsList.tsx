@@ -61,7 +61,7 @@ function FindingRow({
         if (soundHover) SoundFX.play('hover');
       }}
       className={cn(
-        'group flex gap-3.5 rounded-xl border border-l-[3.5px] border-line/75 bg-surface/75 p-3.5 transition-all duration-200 hover:translate-x-1 hover:border-brand/35 hover:bg-surface-elevated hover:shadow-card backdrop-blur-xs',
+        'group flex gap-3.5 rounded-xl border border-l-[3.5px] border-line/75 bg-surface/75 p-3.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 hover:translate-x-1 hover:border-brand/35 hover:bg-surface-elevated hover:shadow-card backdrop-blur-xs',
         t.border,
       )}
     >

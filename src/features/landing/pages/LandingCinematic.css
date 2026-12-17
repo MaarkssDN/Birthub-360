@@ -169,7 +169,7 @@
   transform: translate3d(0, 0.7em, 0) rotate(2.5deg);
   filter: blur(10px);
   animation: b360fx-word-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  will-change: transform, opacity, filter;
+  will-change: transform, opacity;
 }
 
 @keyframes b360fx-word-in {
@@ -1227,13 +1227,13 @@
   .b360-ambient .b360-orb-a {
     transform: translate3d(0, var(--scroll-shift-y, 0px), 0);
     animation: b360-lavalamp-morph 18s ease-in-out infinite alternate !important;
-    will-change: transform, border-radius;
+    will-change: transform;
   }
 
   .b360-ambient .b360-orb-b {
     transform: translate3d(0, var(--scroll-shift-y, 0px), 0);
     animation: b360-lavalamp-morph 22s ease-in-out infinite alternate-reverse !important;
-    will-change: transform, border-radius;
+    will-change: transform;
   }
 }
 

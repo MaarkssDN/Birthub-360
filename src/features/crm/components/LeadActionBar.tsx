@@ -87,7 +87,7 @@ export function LeadActionBar({
             SoundFX.play('navigate');
             onAgentTypeChange(e.target.value);
           }}
-          className="h-8 px-2 bg-surface/90 border border-line rounded-lg text-xs font-medium text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-all"
+          className="h-8 px-2 bg-surface/90 border border-line rounded-lg text-xs font-medium text-ink focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
         >
           <option value="sdr">SDR Frio</option>
           <option value="reactivation">Reativação</option>
