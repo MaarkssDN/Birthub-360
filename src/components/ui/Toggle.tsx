@@ -66,7 +66,7 @@ export function Toggle({
         onClick={handleToggle}
         onKeyDown={handleKeyDown}
         className={cn(
-          'relative inline-flex shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+          'relative inline-flex shrink-0 cursor-pointer items-center rounded-full after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[\'\'] pointer-coarse:after:-inset-y-2.5 border-2 border-transparent transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
           classicStyles.container,
           checked ? classicStyles.checked : classicStyles.unchecked,
           disabled && 'cursor-not-allowed opacity-50 hover:brightness-100',

@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils.js';
 const selectVariants = cva(
   // focus-visible:ring fica na base (não por variante) para que filled/ghost/cosmic
   // também mostrem foco visível — WCAG 2.4.7 (antes só a variante default tinha anel).
-  'bh-official-control flex w-full rounded-control border bg-surface text-sm text-ink motion-safe:transition-colors motion-safe:duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60',
+  'bh-official-control flex w-full rounded-control border bg-surface text-sm pointer-coarse:min-h-11 pointer-coarse:text-base text-ink motion-safe:transition-colors motion-safe:duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:opacity-60',
   {
     variants: {
       variant: {

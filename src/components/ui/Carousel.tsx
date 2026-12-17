@@ -99,7 +99,7 @@ export function Carousel({
             onClick={scrollPrev}
             disabled={!canPrev && !loop}
             aria-label="Slide anterior"
-            className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm transition-colors
+            className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm transition-colors
               disabled:opacity-0 disabled:pointer-events-none hover:border-brand/40 hover:text-brand"
           >
             <ChevronLeft className="h-5 w-5" />
@@ -109,7 +109,7 @@ export function Carousel({
             onClick={scrollNext}
             disabled={!canNext && !loop}
             aria-label="Próximo slide"
-            className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm transition-colors
+            className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm transition-colors
               disabled:opacity-0 disabled:pointer-events-none hover:border-brand/40 hover:text-brand"
           >
             <ChevronRight className="h-5 w-5" />
@@ -132,9 +132,15 @@ export function Carousel({
               aria-selected={idx === selectedIndex}
               aria-label={`Ir para slide ${idx + 1}`}
               onClick={() => scrollTo(idx)}
-              className={`h-2 rounded-full transition-colors duration-300
-                ${idx === selectedIndex ? 'w-6 bg-brand' : 'w-2 bg-line hover:bg-ink-2'}`}
-            />
+              className="grid min-h-11 min-w-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 rounded-full transition-colors duration-300 ${
+                  idx === selectedIndex ? 'w-6 bg-brand' : 'w-2 bg-line hover:bg-ink-2'
+                }`}
+              />
+            </button>
           ))}
         </div>
       )}

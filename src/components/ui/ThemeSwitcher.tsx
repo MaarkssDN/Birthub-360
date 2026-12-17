@@ -52,8 +52,10 @@ export function ThemeSwitcher({ currentStyle, onStyleChange, className }: ThemeS
           key={style.value}
           type="button"
           onClick={() => handleStyleChange(style.value)}
+          aria-pressed={currentStyle === style.value}
+          aria-label={style.label}
           className={cn(
-            'relative flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-300',
+            'relative flex min-h-11 min-w-11 items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
             currentStyle === style.value
               ? 'bg-brand text-on-brand shadow-md'
               : 'text-ink-2 hover:text-ink hover:bg-surface-interactive',
@@ -121,11 +123,12 @@ export function QuickThemeToggle({
       type="button"
       onClick={handleClick}
       className={cn(
-        'relative flex items-center justify-center w-10 h-10 rounded-xl bg-surface-elevated/80 backdrop-blur-md border border-line text-ink-2 hover:text-ink hover:bg-surface-interactive transition-all duration-300',
+        'relative flex items-center justify-center w-11 h-11 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand bg-surface-elevated/80 backdrop-blur-md border border-line text-ink-2 hover:text-ink hover:bg-surface-interactive transition-all duration-300',
         className,
       )}
       whileHover={!shouldReduceMotion ? { scale: 1.1, rotate: 15 } : undefined}
       whileTap={!shouldReduceMotion ? { scale: 0.9 } : undefined}
+      aria-label={`Mudar estilo (atual: ${currentStyle})`}
       title={`Mudar estilo (atual: ${currentStyle})`}
     >
       {getIcon()}

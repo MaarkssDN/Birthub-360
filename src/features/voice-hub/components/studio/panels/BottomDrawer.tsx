@@ -316,7 +316,8 @@ export function BottomDrawer() {
                         <button
                           type="button"
                           onClick={() => deleteSimulationVariable(k)}
-                          className="text-gray-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                          aria-label={`Excluir variável ${k}`}
+                          className="grid min-h-11 min-w-11 -my-3 place-items-center rounded-full text-gray-500 transition-opacity hover:text-red-400 focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>

@@ -87,7 +87,7 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
       <button
         type="button"
         onClick={onOpenMobileNav}
-        className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] lg:hidden"
+        className="flex h-11 w-11 sm:h-9 sm:w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] lg:hidden"
         aria-label="Abrir menu de navegação"
         data-testid="topbar-open-mobile-nav"
       >
@@ -98,7 +98,7 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
         <button
           type="button"
           onClick={handleBack}
-          className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] hover:border-[color:var(--color-brand-accent)] hover:-translate-x-0.5"
+          className="flex h-11 w-11 sm:h-9 sm:w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] hover:border-[color:var(--color-brand-accent)] hover:-translate-x-0.5"
           aria-label="Voltar"
           title="Voltar"
           data-testid="topbar-back"
@@ -176,7 +176,7 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
             SoundFX.play('navigate');
             toggleTheme();
           }}
-          className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:border-[color:var(--color-brand-accent)] hover:text-[color:var(--color-brand-accent)]"
+          className="flex h-11 w-11 sm:h-9 sm:w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:border-[color:var(--color-brand-accent)] hover:text-[color:var(--color-brand-accent)]"
           aria-label="Alternar tema"
           title={`Mudar para modo ${theme === 'dark' ? 'claro' : 'escuro'}`}
           data-testid="topbar-toggle-theme"
@@ -219,7 +219,7 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
             SoundFX.play('navigate');
             navigate('/app/notifications');
           }}
-          className="relative flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)]"
+          className="relative flex h-11 w-11 sm:h-9 sm:w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)]"
           aria-label={unreadCount > 0 ? `Notificações — ${unreadCount} não lidas` : 'Notificações'}
           data-testid="topbar-notifications"
         >

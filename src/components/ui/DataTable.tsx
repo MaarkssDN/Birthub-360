@@ -149,7 +149,7 @@ export function DataTable<T>({
                                 ? ', atualmente decrescente'
                                 : ''
                           }`}
-                          className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-1 uppercase tracking-widest transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                          className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-1 uppercase tracking-widest transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
                             meta?.align === 'right' ? 'flex-row-reverse' : ''
                           }`}
                         >

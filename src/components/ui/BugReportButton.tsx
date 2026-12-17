@@ -74,7 +74,7 @@ export function BugReportButton() {
                 interação real (foi exatamente o que quebrou tests/e2e/crm-kanban.spec.ts quando
                 este botão estava em bottom-6 left-6). A faixa vertical à direita (chatbot + voz)
                 já convive com o board sem esse problema. */}
-      <div className="fixed bottom-16 right-4 z-[900]">
+      <div className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] right-[calc(1rem+env(safe-area-inset-right,0px))] z-[900]">
         <button
           type="button"
           onClick={() => setIsOpen(true)}

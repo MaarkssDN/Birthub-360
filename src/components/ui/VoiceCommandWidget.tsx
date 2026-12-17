@@ -151,7 +151,7 @@ export function VoiceCommandWidget() {
   };
 
   return (
-    <div className="fixed bottom-4 right-16 z-[900]">
+    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-[calc(4rem+env(safe-area-inset-right,0px))] z-[900]">
       <div className="relative group">
         <button
           type="button"

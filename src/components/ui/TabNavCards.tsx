@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type React from 'react';
 import { SoundFX } from '../../lib/soundEffects.js';
 import { cn } from '../../lib/utils.js';
 
@@ -16,13 +17,39 @@ export function TabNavCards({
   items,
   activeId,
   onSelect,
+  ariaLabel = 'Navegação',
 }: {
   items: TabCardItem[];
   activeId: string;
   onSelect: (id: string) => void;
+  ariaLabel?: string;
 }) {
+  // Padrão ARIA tabs: roving tabindex + setas/Home/End movem foco e seleção.
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
+    e.preventDefault();
+    const idx = Math.max(
+      0,
+      items.findIndex((i) => i.id === activeId),
+    );
+    const next =
+      e.key === 'Home'
+        ? 0
+        : e.key === 'End'
+          ? items.length - 1
+          : (idx + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + items.length) %
+            items.length;
+    onSelect(items[next].id);
+    e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+  };
   return (
-    <div role="tablist" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      onKeyDown={onKeyDown}
+      className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
+    >
       {items.map((item) => {
         const active = item.id === activeId;
         return (
@@ -31,6 +58,7 @@ export function TabNavCards({
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
             onMouseEnter={() => {
               SoundFX.play('hover');
             }}
