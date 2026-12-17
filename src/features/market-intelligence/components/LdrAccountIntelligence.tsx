@@ -373,7 +373,17 @@ export function LdrAccountIntelligence() {
                   {scoreLabel(account.accountScore.total)}
                 </span>
                 <span className="pb-1 text-xs font-bold text-[var(--color-heading-gold)]">
-                  /100 · {account.accountScore.status}
+                  /100 ·{' '}
+                  {(
+                    {
+                      PARTIAL: 'parcial',
+                      NOT_AVAILABLE: 'indisponível',
+                      AVAILABLE: 'disponível',
+                      READY: 'pronto',
+                      BLOCKED: 'bloqueado',
+                    } as Record<string, string>
+                  )[account.accountScore.status] ??
+                    account.accountScore.status.replace(/[-_]+/g, ' ').toLowerCase()}
                 </span>
               </div>
               <p className="mt-3 text-sm leading-5 text-[var(--color-heading-gold)]">
@@ -386,7 +396,14 @@ export function LdrAccountIntelligence() {
                     className="rounded-[var(--radius-control)] bg-[var(--color-surface-elevated)] p-3"
                   >
                     <div className="font-black uppercase text-[var(--color-heading-gold)]">
-                      {key}
+                      {(
+                        {
+                          fit: 'Aderência (ICP)',
+                          intent: 'Intenção',
+                          timing: 'Momento',
+                          relationship: 'Relacionamento',
+                        } as Record<string, string>
+                      )[key] ?? key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ')}
                     </div>
                     <div className="mt-1 text-lg font-black text-[var(--color-heading-gold)]">
                       {scoreLabel(value)}
@@ -445,7 +462,16 @@ export function LdrAccountIntelligence() {
                 <h3 className="text-lg font-black text-title-teal">Next Best Action</h3>
               </div>
               <div className="mt-2 text-xs font-black uppercase tracking-[0.16em]">
-                {account.nextBestAction.status}
+                {(
+                  {
+                    READY: 'Pronto',
+                    PARTIAL: 'Parcial',
+                    NOT_AVAILABLE: 'Indisponível',
+                    AVAILABLE: 'Disponível',
+                    BLOCKED: 'Bloqueado',
+                  } as Record<string, string>
+                )[account.nextBestAction.status] ??
+                  account.nextBestAction.status.replace(/[-_]+/g, ' ')}
               </div>
               <p className="mt-3 text-sm leading-6">{account.nextBestAction.message}</p>
               {account.nextBestAction.reasons.length > 0 && (

@@ -587,8 +587,8 @@ export function MemoryGovernancePanel() {
                     )}
 
                     <p className="text-[11px] text-ink-2">
-                      {candidate.evidence.length} evidência(s) rastreável(is) · origem: execução{' '}
-                      {candidate.sourceExecutionId.slice(0, 8)}...
+                      {candidate.evidence.length} evidência(s) rastreável(is) · origem: execução
+                      registrada
                     </p>
 
                     {!eligible && (
