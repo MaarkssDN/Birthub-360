@@ -35,9 +35,7 @@ export function CadenceRunRow({
             onClick={() => setExpanded((v) => !v)}
             disabled={run.attempts.length === 0}
             aria-expanded={expanded}
-            aria-label={
-              expanded ? 'Ocultar histórico de tentativas' : 'Ver histórico de tentativas'
-            }
+            aria-label={`${expanded ? 'Ocultar' : 'Ver'} histórico de tentativas da cadência iniciada em ${formatDateTime(run.startedAt)}, etapa ${run.currentTouchOrder}`}
             className="flex items-center gap-1 text-ink hover:text-brand disabled:text-ink-2 disabled:cursor-default transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
           >
             {run.attempts.length > 0 &&
@@ -46,9 +44,7 @@ export function CadenceRunRow({
               ) : (
                 <ChevronRight className="w-3.5 h-3.5 shrink-0" />
               ))}
-            <span className="font-mono" title={run.leadId}>
-              {run.leadId.slice(0, 8)}…
-            </span>
+            <span>Lead vinculado</span>
           </button>
         </td>
         <td className="py-1.5 pr-3">
@@ -100,18 +96,12 @@ export function CadenceRunRow({
                   <th className="text-left font-semibold py-1 pr-3">Canal</th>
                   <th className="text-left font-semibold py-1 pr-3">Resultado</th>
                   <th className="text-left font-semibold py-1 pr-3">Erro</th>
-                  {/* `CadenceTouchAttempt.providerMessageId` — id da mensagem no provedor
-                      (WhatsApp/e-mail), coletado e salvo de verdade mas nunca exibido antes
-                      (achado do Piloto 016). Só existe quando `result === 'sent'`, por isso a
-                      célula fica em branco (não "—") nas linhas sem esse dado, em vez de sujar a
-                      tabela com um traço em toda tentativa falha/pulada. */}
-                  <th className="text-left font-semibold py-1 pr-3">ID da mensagem</th>
                   <th className="text-right font-semibold py-1">Quando</th>
                 </tr>
               </thead>
               <tbody>
-                {run.attempts.map((attempt, idx) => (
-                  <tr key={idx}>
+                {run.attempts.map((attempt) => (
+                  <tr key={`${attempt.touchOrder}-${attempt.attemptNumber}-${attempt.attemptedAt}`}>
                     <td className="py-1 pr-3 text-ink-2">{attempt.touchOrder}</td>
                     <td className="py-1 pr-3 text-ink-2 [font-variant-numeric:tabular-nums]">
                       {attempt.attemptNumber}
@@ -127,12 +117,6 @@ export function CadenceRunRow({
                       title={attempt.error ?? undefined}
                     >
                       {attempt.error ?? '—'}
-                    </td>
-                    <td
-                      className="py-1 pr-3 text-ink-2 font-mono max-w-[10rem] truncate"
-                      title={attempt.providerMessageId ?? undefined}
-                    >
-                      {attempt.providerMessageId ?? ''}
                     </td>
                     <td className="py-1 text-right text-ink-2 [font-variant-numeric:tabular-nums]">
                       {formatDateTime(attempt.attemptedAt)}

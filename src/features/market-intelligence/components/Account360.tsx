@@ -238,7 +238,9 @@ export function Account360() {
           <div>
             <h1 className="text-3xl font-bold text-success-active dark:text-success flex items-center tracking-tight">
               <Building2 className="w-8 h-8 mr-3 text-emerald-500" />
-              {intelligence?.account.tradeName || intelligence?.account.legalName || `Conta: ${id}`}
+              {intelligence?.account.tradeName ||
+                intelligence?.account.legalName ||
+                'Conta selecionada'}
             </h1>
             <p className="text-sm text-ink-2 mt-1 flex items-center">
               <Zap className="w-4 h-4 mr-1" /> Última atualização:{' '}

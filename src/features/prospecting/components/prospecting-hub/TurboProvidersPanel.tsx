@@ -12,6 +12,35 @@ interface ProviderState {
   latencyMs?: number;
 }
 
+// RES-004: a UI mostra nome/estado amigáveis, nunca a chave técnica do provedor.
+const PROVIDER_STATUS_LABEL: Record<string, string> = {
+  active: 'ativo',
+  available: 'disponível',
+  configured: 'configurado',
+  connected: 'conectado',
+  disabled: 'desativado',
+  error: 'erro',
+  healthy: 'saudável',
+  not_configured: 'não configurado',
+  not_validated: 'não validado',
+  ok: 'ok',
+  partial: 'parcial',
+  unavailable: 'indisponível',
+  unknown: 'desconhecido',
+};
+
+function providerLabel(id: string): string {
+  const spaced = id
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[-_]+/g, ' ')
+    .trim();
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : 'Provedor';
+}
+
+function providerStatusLabel(status: string): string {
+  return PROVIDER_STATUS_LABEL[status] ?? status.replace(/[-_]+/g, ' ');
+}
+
 export function TurboProvidersPanel() {
   const [providers, setProviders] = useState<ProviderState[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -70,7 +99,7 @@ export function TurboProvidersPanel() {
       {providers?.map((provider) => (
         <div key={provider.id} className="border-t border-line py-2 space-y-1">
           <p className="font-semibold text-ink">
-            {provider.id}: {provider.status}
+            {providerLabel(provider.id)}: {providerStatusLabel(provider.status)}
           </p>
           {provider.configured !== undefined && (
             <p>Configuração: {provider.configured ? 'presente' : 'ausente'}</p>

@@ -17,9 +17,40 @@ interface AuditLogItem {
   entity: string;
   entityId?: string | null;
   actorId?: string | null;
+  actorName?: string | null;
   ipAddress?: string | null;
   details?: string | null;
   timestamp: string;
+}
+
+// RES-004: ação/entidade em pt-BR, nunca o enum técnico cru.
+const ACTION_LABEL: Record<string, string> = {
+  DELETE: 'Exclusão',
+  EXPORT: 'Exportação',
+  UPDATE: 'Atualização',
+  CREATE: 'Criação',
+  LOGIN: 'Acesso',
+  ANONYMIZE: 'Anonimização',
+  ERASE: 'Expurgo',
+  CONNECTED: 'Conexão',
+  CHANGE: 'Alteração',
+};
+const ENTITY_LABEL: Record<string, string> = {
+  LGPD_TITULAR: 'Titular (LGPD)',
+  LGPD_OPTOUT: 'Opt-out (LGPD)',
+  DataSubjectRequest: 'Solicitação do titular',
+  User: 'Usuário',
+  Contact: 'Contato',
+  Lead: 'Lead',
+  Organization: 'Organização',
+};
+function humanize(value: string): string {
+  const words = value
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[-_]+/g, ' ')
+    .trim()
+    .toLowerCase();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : value;
 }
 
 export function AuditLogs() {
@@ -145,23 +176,23 @@ export function AuditLogs() {
                         </div>
                       </td>
                       <td className="py-2.5 px-3">
-                        <Badge variant={getActionBadgeVariant(item.action)}>{item.action}</Badge>
+                        <Badge variant={getActionBadgeVariant(item.action)}>
+                          {ACTION_LABEL[item.action] ?? humanize(item.action)}
+                        </Badge>
                       </td>
                       <td className="py-2.5 px-3 font-medium text-ink">
                         <div className="flex items-center gap-1.5">
                           <HardDrive className="w-3.5 h-3.5 text-brand/70" />
-                          <span>{item.entity}</span>
-                          {item.entityId && (
-                            <span className="text-[10px] text-ink-2 font-mono bg-surface-2 px-1.5 py-0.5 rounded">
-                              {item.entityId.slice(0, 8)}...
-                            </span>
-                          )}
+                          <span>{ENTITY_LABEL[item.entity] ?? humanize(item.entity)}</span>
                         </div>
                       </td>
                       <td className="py-2.5 px-3 text-ink-2">
                         <div className="flex items-center gap-1">
                           <User className="w-3.5 h-3.5 text-ink-2/60" />
-                          <span>{item.actorId ? item.actorId.slice(0, 8) : 'Sistema / Job'}</span>
+                          <span>
+                            {item.actorName ??
+                              (item.actorId ? 'Usuário registrado' : 'Sistema / Job')}
+                          </span>
                         </div>
                       </td>
                       <td className="py-2.5 px-3 text-ink-2 font-mono text-[11px] max-w-xs truncate">

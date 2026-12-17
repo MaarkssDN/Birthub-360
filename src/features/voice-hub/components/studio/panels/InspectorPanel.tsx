@@ -104,9 +104,6 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
             >
               ★
             </button>
-            <span className="text-[9px] text-gray-400 font-mono bg-white/5 px-1.5 py-0.5 rounded border border-white/10">
-              {id}
-            </span>
           </div>
         </div>
         <h2 className="text-base font-bold text-gray-200 truncate">{data.label}</h2>

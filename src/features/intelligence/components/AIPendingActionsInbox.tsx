@@ -855,10 +855,7 @@ export function AIPendingActionsInbox({
                       {action.payload?.leadId && (
                         <span className="inline-flex items-center gap-1">
                           <UserCheck className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />
-                          <strong className="font-semibold text-ink">Lead ID:</strong>{' '}
-                          <code className="font-mono text-[11px] bg-surface-2 px-1.5 py-0.5 rounded border border-line">
-                            {action.payload.leadId}
-                          </code>
+                          <strong className="font-semibold text-ink">Lead vinculado</strong>
                         </span>
                       )}
                       {(action.payload?.to || action.payload?.recipient) && (
