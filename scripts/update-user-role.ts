@@ -1,6 +1,8 @@
 import { prisma } from '../src/lib/prisma.js';
+import { assertProductionGuard } from './lib/prodGuard.js';
 
 async function main() {
+  assertProductionGuard('update-user-role');
   // Atualiza o usuário mais recente para ADMIN
   const user = await prisma.user.findFirst({
     orderBy: { createdAt: 'desc' },

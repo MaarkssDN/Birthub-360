@@ -64,7 +64,7 @@ async function main() {
       role: DEFAULT_ADMIN_ROLE,
       organizationId: org.id,
       emailVerified: true,
-      mustChangePassword: false,
+      mustChangePassword: true,
     },
   });
 
@@ -73,12 +73,21 @@ async function main() {
     orderBy: { createdAt: 'asc' },
   });
 
+  // Reset de senha do admin existente: DESLIGADO por padrão (B-06). Reexecutar o seed
+  // não pode trocar a credencial vigente em silêncio; só com opt-in explícito.
+  const resetAdminPassword = process.env.SEED_TEAM_RESET_ADMIN_PASSWORD === 'true';
   if (existingAccounts.length > 0) {
     const [primary, ...duplicates] = existingAccounts;
-    await prisma.account.update({
-      where: { id: primary.id },
-      data: { password: passwordHash },
-    });
+    if (resetAdminPassword) {
+      await prisma.account.update({
+        where: { id: primary.id },
+        data: { password: passwordHash },
+      });
+    } else {
+      console.log(
+        'Senha do admin preservada (defina SEED_TEAM_RESET_ADMIN_PASSWORD=true para redefinir).',
+      );
+    }
     if (duplicates.length > 0) {
       await prisma.account.deleteMany({
         where: { id: { in: duplicates.map((account) => account.id) } },
@@ -100,11 +109,13 @@ async function main() {
     `OK  ${user.role.padEnd(10)} ${user.email} (usuário principal configurado com sucesso)`,
   );
 
-  // 2. Deleta todos os demais usuários.
-  const otherUsers = await prisma.user.findMany({
+  // 2. Deleção dos demais usuários: DESLIGADA por padrão (B-06). Só executa com opt-in
+  // explícito SEED_TEAM_DELETE_OTHER_USERS=true — rodar o seed nunca apaga usuários por acidente.
+  const deleteOtherUsers = process.env.SEED_TEAM_DELETE_OTHER_USERS === 'true';
+  const otherUsers = deleteOtherUsers ? await prisma.user.findMany({
     where: { email: { not: DEFAULT_ADMIN_EMAIL } },
     select: { id: true, email: true },
-  });
+  }) : [];
 
   if (otherUsers.length > 0) {
     const otherUserIds = otherUsers.map((candidate) => candidate.id);
@@ -123,6 +134,10 @@ async function main() {
 
     console.log(
       `Removidos ${deleted.count} outros usuários: ${otherUsers.map((candidate) => candidate.email).join(', ')}`,
+    );
+  } else if (!deleteOtherUsers) {
+    console.log(
+      'Demais usuários preservados (defina SEED_TEAM_DELETE_OTHER_USERS=true para remover).',
     );
   } else {
     console.log('Nenhum outro usuário encontrado para deleção.');
