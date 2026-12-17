@@ -33,6 +33,9 @@ export const CACHE_TTL = {
 
 export const SEMANTIC_CACHE_KEY_PREFIX = 'semcache';
 
+/** Teto do fallback local em memória: sem bound, processo longevo acumula respostas sem limite. */
+export const SEMANTIC_CACHE_LOCAL_MAX_ENTRIES = 500;
+
 export interface SemanticCacheFinOpsMetrics {
   totalHits: number;
   totalMisses: number;
@@ -320,6 +323,17 @@ export class SemanticCacheService implements ISemanticCachePort {
 
     // 2. Sempre manter também no fallback local (para resiliência e rápida recuperação em falha transitória)
     const expiresAt = Date.now() + ttlSeconds * 1000;
+    if (
+      !this.localFallbackStore.has(key) &&
+      this.localFallbackStore.size >= SEMANTIC_CACHE_LOCAL_MAX_ENTRIES
+    ) {
+      const oldestKey = this.localFallbackStore.keys().next().value;
+      if (oldestKey) {
+        this.localFallbackStore.delete(oldestKey);
+        const oldestTenant = oldestKey.split(':')[1];
+        if (oldestTenant) this.localTenantKeys.get(oldestTenant)?.delete(oldestKey);
+      }
+    }
     this.localFallbackStore.set(key, { entry, expiresAt });
 
     if (!this.localTenantKeys.has(params.organizationId)) {
