@@ -41,7 +41,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
   };
 
   return (
-    <div className="w-full relative overflow-hidden rounded-[2.25rem] border border-line/80 bg-[#F4F7FB] dark:bg-[#0D0D0D] text-ink p-4 sm:p-6 lg:p-7 shadow-[0_16px_48px_-12px_rgba(0,0,0,0.08)] dark:shadow-[0_16px_48px_-12px_rgba(0,0,0,0.6)] transition-all duration-300">
+    <div className="w-full relative overflow-hidden rounded-[2.25rem] border border-line/80 bg-[#F4F7FB] dark:bg-[#0D0D0D] text-ink p-4 sm:p-6 lg:p-7 shadow-[0_16px_48px_-12px_rgba(0,0,0,0.08)] dark:shadow-[0_16px_48px_-12px_rgba(0,0,0,0.6)] transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300">
       {/* ── TOP SCULPTED HEADER ZONE (Referência: Ronas IT / Spatial UI) ── */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 mb-6">
         {/* Left Carved Title & Back/Close */}
@@ -50,7 +50,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
             <button
               type="button"
               onClick={onClose}
-              className="w-9 h-9 rounded-full bg-white dark:bg-[#1E2026] border border-line flex items-center justify-center text-ink-2 hover:text-ink hover:scale-105 transition-all shadow-xs"
+              className="w-9 h-9 rounded-full bg-white dark:bg-[#1E2026] border border-line flex items-center justify-center text-ink-2 hover:text-ink hover:scale-105 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-xs"
               title="Fechar visão detalhada"
               aria-label="Fechar visão detalhada"
             >
@@ -88,7 +88,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
                   SoundFX.play('click');
                   setActiveTab(item.id as any);
                 }}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 cursor-pointer ${
                   isSelected
                     ? 'bg-white dark:bg-[#252830] text-ink font-bold shadow-[0_2px_10px_rgba(0,0,0,0.06)] border border-line'
                     : 'text-ink-2 hover:text-ink hover:bg-white/50 dark:hover:bg-white/[0.05]'
@@ -457,7 +457,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
 
       {/* ── FLOATING BOTTOM HORIZON DOCK (Referência direta: bottom pill dock) ── */}
       <div className="mt-4 flex justify-center">
-        <div className="inline-flex items-center gap-1 sm:gap-2 p-1.5 px-3 rounded-full bg-white/90 dark:bg-[#181A20]/90 backdrop-blur-2xl border border-line/80 shadow-[0_8px_30px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
+        <div className="inline-flex items-center gap-1 sm:gap-2 p-1.5 px-3 rounded-full bg-white/90 dark:bg-[#181A20]/90 backdrop-blur-lg border border-line/80 shadow-[0_8px_30px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
           {/* Calendar Chip */}
           <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-2 text-ink text-xs font-mono font-bold border border-line">
             <Calendar className="w-3.5 h-3.5 text-brand" />
@@ -483,7 +483,7 @@ export function CommercialJourneyStream({ onClose }: CommercialJourneyStreamProp
                     SoundFX.play('click');
                     setActiveTimelineMonth(node.id);
                   }}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono transition-all cursor-pointer ${
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
                     isSelected
                       ? 'bg-[#121316] dark:bg-white text-white dark:text-[#121316] font-bold shadow-xs'
                       : 'text-ink-2 hover:bg-surface-2 hover:text-ink'

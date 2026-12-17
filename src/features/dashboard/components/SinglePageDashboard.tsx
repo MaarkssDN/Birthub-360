@@ -916,7 +916,7 @@ export function SinglePageDashboard() {
                     key={r}
                     type="button"
                     onClick={() => setRole(r)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
                       isSelected
                         ? 'bg-brand text-white shadow-xs'
                         : 'text-ink-2 hover:text-ink hover:bg-surface'

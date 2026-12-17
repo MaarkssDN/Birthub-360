@@ -101,7 +101,7 @@ export default function AgentRegistry() {
             <button
               type="button"
               onClick={() => navigate('/dashboard/agents/new')}
-              className="px-5 py-2.5 rounded-xl bg-white text-brand-900 font-bold hover:bg-brand-50 transition-all flex items-center shadow-[0_0_20px_rgba(255,255,255,0.3)] hover:shadow-[0_0_30px_rgba(255,255,255,0.5)] transform hover:-translate-y-0.5"
+              className="px-5 py-2.5 rounded-xl bg-white text-brand-900 font-bold hover:bg-brand-50 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center shadow-[0_0_20px_rgba(255,255,255,0.3)] hover:shadow-[0_0_30px_rgba(255,255,255,0.5)] transform hover:-translate-y-0.5"
             >
               <Plus className="h-5 w-5 mr-2" /> Novo Agente
             </button>
@@ -186,7 +186,7 @@ export default function AgentRegistry() {
                   }
                 }}
                 onClick={() => navigate(`/dashboard/agents/${agent.id}`)}
-                className="group relative bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-brand-300 dark:hover:border-brand-700 transition-all duration-300 cursor-pointer overflow-hidden transform hover:-translate-y-1"
+                className="group relative bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-brand-300 dark:hover:border-brand-700 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 cursor-pointer overflow-hidden transform hover:-translate-y-1"
                 style={{ animationDelay: `${i * 100}ms` }}
               >
                 {/* Efeito de brilho de fundo no hover */}

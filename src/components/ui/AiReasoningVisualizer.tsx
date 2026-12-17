@@ -36,7 +36,7 @@ export function AiReasoningVisualizer() {
           return (
             <div key={step.id} className="flex items-center gap-3 relative z-10">
               <div
-                className={`flex items-center justify-center w-6 h-6 rounded-full border text-[10px] shrink-0 transition-all duration-300 ${
+                className={`flex items-center justify-center w-6 h-6 rounded-full border text-[10px] shrink-0 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${
                   isActive
                     ? 'bg-[#7C3AED] border-[#7C3AED] text-[#F8F9FF] shadow-[0_0_10px_rgba(124,58,237,0.4)] scale-110'
                     : isPast

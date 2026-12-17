@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { scrollBehavior } from '../../../lib/motion.js';
 // Títulos violet P03 (escopo .p03-surface) — ver p03-titles.css (cascata [data-page-accent])
 import '../../../styles/page-accents/p03-titles.css';
 import { Bot, Database, Globe, Link2, RefreshCw, Send, Sparkles } from 'lucide-react';
@@ -33,7 +34,7 @@ export function ChatbookHub() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
   }, []);
 
   return (
@@ -46,7 +47,7 @@ export function ChatbookHub() {
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24, ease: 'easeOut' }}
-          className="bg-surface/75 backdrop-blur-2xl rounded-[2.5rem] p-8 border border-brand/25 shadow-[0_20px_40px_rgba(0,0,0,0.03)] flex items-center gap-4 relative overflow-hidden"
+          className="bg-surface/75 backdrop-blur-lg rounded-[2.5rem] p-8 border border-brand/25 shadow-[0_20px_40px_rgba(0,0,0,0.03)] flex items-center gap-4 relative overflow-hidden"
         >
           {/* Luz Especular de Fundo 2026 */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-brand to-transparent opacity-80" />

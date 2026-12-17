@@ -87,7 +87,7 @@ export function BitrixGuideHub() {
   ];
 
   return (
-    <div className="p07-surface bg-surface/95 backdrop-blur-3xl p-8 rounded-[3rem] border border-line/90 shadow-2xl space-y-6 text-ink">
+    <div className="p07-surface bg-surface/95 backdrop-blur-xl p-8 rounded-[3rem] border border-line/90 shadow-2xl space-y-6 text-ink">
       <div className="flex items-center justify-between border-b border-line pb-4">
         <div className="flex items-center gap-3">
           <div

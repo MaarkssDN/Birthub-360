@@ -56,7 +56,7 @@ export function IntelligenceSignal({
 
   return (
     <div
-      className={`vancouver-card rounded-2xl ${severityStyles[severity]} border p-5 backdrop-blur-xl transition-all duration-300`}
+      className={`vancouver-card rounded-2xl ${severityStyles[severity]} border p-5 backdrop-blur-xl transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300`}
     >
       <div className="flex items-start gap-4">
         {/* AI Icon */}
