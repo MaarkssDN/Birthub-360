@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * (d) que o merge nunca mexe em `Prospect` (documentado como model sem write path real).
  */
 const companyFindMany = vi.fn();
+const companyGroupBy = vi.fn();
 const companyDeleteMany = vi.fn();
 const contactUpdateMany = vi.fn();
 const leadUpdateMany = vi.fn();
@@ -30,6 +31,7 @@ const prospectUpdateMany = vi.fn();
 vi.mock('../../../../lib/prisma.js', () => ({
   prisma: {
     company: {
+      groupBy: (...args: unknown[]) => companyGroupBy(...args),
       findMany: (...args: unknown[]) => companyFindMany(...args),
       deleteMany: (...args: unknown[]) => companyDeleteMany(...args),
     },
@@ -83,8 +85,11 @@ for (const mock of allDeleteManyMocks) {
 const { requestContext } = await import('../../../../lib/async-context.js');
 const { CompanyDeduplicationService } = await import('../CompanyDeduplicationService.js');
 
+companyGroupBy.mockResolvedValue([]);
+
 afterEach(() => {
   vi.clearAllMocks();
+  companyGroupBy.mockResolvedValue([]);
   for (const mock of allDeleteManyMocks) {
     mock.mockResolvedValue({ count: 0 });
   }
@@ -317,5 +322,72 @@ describe('CompanyDeduplicationService.previewDuplicates', () => {
     expect(companyDeleteMany).not.toHaveBeenCalled();
     expect(contactUpdateMany).not.toHaveBeenCalled();
     expect(decisionMakerDeleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('CompanyDeduplicationService — descoberta pré-filtrada (FIX-QUERY-INDICES-2-20261215)', () => {
+  it('pré-filtra por groupBy de CNPJ duplicado e só busca empresas candidatas, com ordem determinística', async () => {
+    companyGroupBy.mockResolvedValue([{ cnpj: '11222333000181' }]);
+    companyFindMany.mockResolvedValue([]);
+
+    const service = new CompanyDeduplicationService();
+    await service.previewDuplicates('org-1');
+
+    expect(companyGroupBy).toHaveBeenCalledWith({
+      by: ['cnpj'],
+      where: { organizationId: 'org-1', cnpj: { not: null } },
+      having: { cnpj: { _count: { gt: 1 } } },
+    });
+    expect(companyFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          organizationId: 'org-1',
+          OR: [{ cnpj: { in: ['11222333000181'] } }, { cnpj: null }],
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
+    );
+  });
+
+  it('sem CNPJ duplicado, busca só empresas sem CNPJ (candidatas a tradeName)', async () => {
+    companyGroupBy.mockResolvedValue([]);
+    companyFindMany.mockResolvedValue([]);
+
+    const service = new CompanyDeduplicationService();
+    await service.previewDuplicates('org-1');
+
+    expect(companyFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-1', OR: [{ cnpj: null }] },
+      }),
+    );
+  });
+
+  it('empate de enriquecimento e createdAt desempata pelo menor id (prévia determinística)', async () => {
+    companyFindMany.mockResolvedValue([
+      {
+        id: 'c-bbb',
+        legalName: 'Acme',
+        tradeName: 'Acme',
+        cnpj: null,
+        enrichmentStatus: 'Pendente',
+        createdAt: new Date('2026-01-01'),
+      },
+      {
+        id: 'c-aaa',
+        legalName: 'Acme',
+        tradeName: 'acme ',
+        cnpj: null,
+        enrichmentStatus: 'Pendente',
+        createdAt: new Date('2026-01-01'),
+      },
+    ]);
+
+    const service = new CompanyDeduplicationService();
+    const result = await service.previewDuplicates('org-1');
+
+    expect(result.groups).toHaveLength(1);
+    expect(result.groups[0].survivorId).toBe('c-aaa');
+    expect(result.groups[0].duplicateIds).toEqual(['c-bbb']);
   });
 });
