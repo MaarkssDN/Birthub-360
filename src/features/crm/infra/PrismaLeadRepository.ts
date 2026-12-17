@@ -1,4 +1,9 @@
-import type { LeadFunnel, Prisma, LeadStatus as PrismaLeadStatus } from '@prisma/client';
+import {
+  CrmPipelineEntity,
+  type LeadFunnel,
+  type Prisma,
+  type LeadStatus as PrismaLeadStatus,
+} from '@prisma/client';
 import {
   fromPrismaActivityStatus,
   fromPrismaActivityType,
@@ -33,19 +38,47 @@ async function findMatchingPipelineStage(
   organizationId: string,
   status: PrismaLeadStatus | undefined,
   preferredPipelineId?: string | null,
+  funnel?: LeadFunnel | null,
 ) {
   if (!status) return null;
 
+  // FIX-PIPELINES-DEALS-3 (estágios/tenant): a etapa sincronizada precisa ser de pipeline
+  // ATIVO e da MESMA entidade do funil do registro. Sem isso, o caminho legado de `status`
+  // podia gravar pipelineStageId de pipeline inativo (invisível no board) ou de outro funil
+  // (Lead com etapa de Negócio e vice-versa), divergindo de updateLeadStage, que rejeita
+  // transição cross-funnel. Sem etapa compatível, retorna null e só `status` é gravado —
+  // comportamento já existente para status sem mapeamento.
+  const entity =
+    funnel === 'Lead'
+      ? CrmPipelineEntity.Lead
+      : funnel === 'Negocio'
+        ? CrmPipelineEntity.Negocio
+        : undefined;
+
   if (preferredPipelineId) {
     const inCurrentPipeline = await prisma.crmPipelineStage.findFirst({
-      where: { leadStatus: status, pipelineId: preferredPipelineId, pipeline: { organizationId } },
+      where: {
+        leadStatus: status,
+        pipelineId: preferredPipelineId,
+        pipeline: { organizationId, active: true, ...(entity ? { entity } : {}) },
+      },
     });
     if (inCurrentPipeline) return inCurrentPipeline;
   }
 
   return prisma.crmPipelineStage.findFirst({
-    where: { leadStatus: status, pipeline: { organizationId, active: true, isDefault: true } },
+    where: {
+      leadStatus: status,
+      pipeline: { organizationId, active: true, isDefault: true, ...(entity ? { entity } : {}) },
+    },
   });
+}
+
+/** P2025 numa escrita com guarda otimista = estado mudou entre leitura e escrita. */
+function isPrismaRecordNotFound(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2025'
+  );
 }
 
 /**
@@ -310,14 +343,17 @@ export class PrismaLeadRepository implements LeadRepository {
     // (PUT /api/leads/:id, único caminho da UI para os dois campos) deixaria histórico.
     const tracksField = data.expectedCloseAt !== undefined || data.owner !== undefined;
     const previousLead =
-      tracksField || syncsPipelineToStatus
+      tracksField || syncsPipelineToStatus || data.status !== undefined
         ? await prisma.lead.findFirst({
-            where: { id, organizationId },
+            where: { id, organizationId, deletedAt: null },
             select: {
               expectedCloseAt: true,
               owner: true,
               pipelineId: true,
               pipelineStageId: true,
+              status: true,
+              closedAt: true,
+              funnel: true,
             },
           })
         : null;
@@ -327,41 +363,66 @@ export class PrismaLeadRepository implements LeadRepository {
           organizationId,
           prismaStatus as unknown as PrismaLeadStatus | undefined,
           previousLead?.pipelineId,
+          previousLead?.funnel,
         )
       : null;
-    const lead = await prisma.lead.update({
-      where: { id, organizationId },
-      data: {
-        ...data,
-        expectedCloseAt,
-        ...(data.status ? { status: prismaStatus } : {}),
-        // Mesma lógica de closedAt de updateStatus (ver comentário lá) — este método também
-        // aceita `status` no payload, então precisa manter a mesma garantia.
-        ...(data.status ? { closedAt: isClosingNow ? new Date() : null } : {}),
-        // CRM-011 (docs/audits/repository-debt-audit/agents/CRM.md): mantém pipelineId/
-        // pipelineStageId/probability (a etapa de CrmPipeline) em sincronia com `status` (o
-        // LeadStatus fixo) quando a mudança de etapa chega por esta rota em vez de
-        // `/api/crm/records/:id/stage` — ver findMatchingPipelineStage no topo do arquivo.
-        ...(matchedStage
-          ? {
-              pipelineId: matchedStage.pipelineId,
-              pipelineStageId: matchedStage.id,
-              probability: matchedStage.probability,
-            }
-          : {}),
-        organizationId: undefined,
-        company: undefined,
-        contact: undefined,
-        activities: undefined,
-        internalNotes: undefined,
-        timeline: {
-          create: {
-            type: 'edition',
-            description: 'Dados do lead atualizados',
-          },
+    let lead: Prisma.LeadGetPayload<Record<string, never>>;
+    try {
+      lead = await prisma.lead.update({
+        // deletedAt: null — registro soft-deleted não é editável/movível por esta rota.
+        // Com sincronia de etapa, guarda otimista na etapa anterior (concorrência).
+        where: {
+          id,
+          organizationId,
+          deletedAt: null,
+          ...(syncsPipelineToStatus && previousLead
+            ? { pipelineStageId: previousLead.pipelineStageId }
+            : {}),
         },
-      } as Prisma.LeadUpdateInput,
-    });
+        data: {
+          ...data,
+          expectedCloseAt,
+          ...(data.status ? { status: prismaStatus } : {}),
+          // Mesma lógica de closedAt de updateStatus (ver comentário lá) — este método também
+          // aceita `status` no payload, então precisa manter a mesma garantia.
+          // closedAt preservado se já estava fechado: re-gravar status fechado não pode
+          // deslocar o mês do ganho/perdido nos relatórios (ver updateStatus).
+          ...(data.status
+            ? { closedAt: isClosingNow ? (previousLead?.closedAt ?? new Date()) : null }
+            : {}),
+          // CRM-011 (docs/audits/repository-debt-audit/agents/CRM.md): mantém pipelineId/
+          // pipelineStageId/probability (a etapa de CrmPipeline) em sincronia com `status` (o
+          // LeadStatus fixo) quando a mudança de etapa chega por esta rota em vez de
+          // `/api/crm/records/:id/stage` — ver findMatchingPipelineStage no topo do arquivo.
+          ...(matchedStage
+            ? {
+                pipelineId: matchedStage.pipelineId,
+                pipelineStageId: matchedStage.id,
+                probability: matchedStage.probability,
+              }
+            : {}),
+          organizationId: undefined,
+          company: undefined,
+          contact: undefined,
+          activities: undefined,
+          internalNotes: undefined,
+          timeline: {
+            create: {
+              type: 'edition',
+              description: 'Dados do lead atualizados',
+            },
+          },
+        } as Prisma.LeadUpdateInput,
+      });
+    } catch (error) {
+      if (syncsPipelineToStatus && previousLead && isPrismaRecordNotFound(error)) {
+        throw new AppError(
+          'Conflito de concorrência: o registro mudou de etapa durante a atualização. Recarregue e tente novamente.',
+          409,
+        );
+      }
+      throw error;
+    }
     if (previousTracked) {
       await recordLeadFieldChanges(
         organizationId,
@@ -399,7 +460,9 @@ export class PrismaLeadRepository implements LeadRepository {
   ): Promise<Lead> {
     // Busca o status atual para compor a mensagem de timeline, e valida a existência + tenant
     // numa única query. Se não encontrar, lança Error que o errorHandler converte em 404.
-    const currentLead = await prisma.lead.findFirst({ where: { id, organizationId } });
+    const currentLead = await prisma.lead.findFirst({
+      where: { id, organizationId, deletedAt: null },
+    });
     if (!currentLead) throw new AppError('Lead not found', 404);
 
     const previousStatusLabel = fromPrismaLeadStatus(currentLead.status);
@@ -431,35 +494,55 @@ export class PrismaLeadRepository implements LeadRepository {
       organizationId,
       prismaStatus as unknown as PrismaLeadStatus | undefined,
       currentLead.pipelineId,
+      currentLead.funnel,
     );
-    // O `where` inclui organizationId para garantir isolamento de tenant no update.
-    const lead = await prisma.lead.update({
-      where: { id, organizationId },
-      data: {
-        status: prismaStatus,
-        closedAt: isClosingNow ? new Date() : null,
-        ...(matchedStage
-          ? {
-              pipelineId: matchedStage.pipelineId,
-              pipelineStageId: matchedStage.id,
-              probability: matchedStage.probability,
-            }
-          : {}),
-        ...(extraFields?.owner !== undefined ? { owner: extraFields.owner } : {}),
-        ...(extraFields?.tags !== undefined ? { tags: extraFields.tags } : {}),
-        timeline: {
-          create: {
-            type: 'movement',
-            description: `Lead movido de '${previousStatusLabel}' para '${newStatus}'`,
+    let lead: Prisma.LeadGetPayload<{
+      include: {
+        company: true;
+        contact: true;
+        timeline: { orderBy: { createdAt: 'desc' }; take: 1 };
+      };
+    }>;
+    try {
+      lead = await prisma.lead.update({
+        // Tenant + soft-delete + guarda otimista no status anterior: movimentação
+        // concorrente do mesmo registro vira 409, não last-write-wins com histórico duplo.
+        where: { id, organizationId, deletedAt: null, status: currentLead.status },
+        data: {
+          status: prismaStatus,
+          // Já fechado e continua fechado: preserva o closedAt original (mês do ganho/perdido).
+          closedAt: isClosingNow ? (currentLead.closedAt ?? new Date()) : null,
+          ...(matchedStage
+            ? {
+                pipelineId: matchedStage.pipelineId,
+                pipelineStageId: matchedStage.id,
+                probability: matchedStage.probability,
+              }
+            : {}),
+          ...(extraFields?.owner !== undefined ? { owner: extraFields.owner } : {}),
+          ...(extraFields?.tags !== undefined ? { tags: extraFields.tags } : {}),
+          timeline: {
+            create: {
+              type: 'movement',
+              description: `Lead movido de '${previousStatusLabel}' para '${newStatus}'`,
+            },
           },
         },
-      },
-      include: {
-        company: true,
-        contact: true,
-        timeline: { orderBy: { createdAt: 'desc' }, take: 1 },
-      },
-    });
+        include: {
+          company: true,
+          contact: true,
+          timeline: { orderBy: { createdAt: 'desc' }, take: 1 },
+        },
+      });
+    } catch (error) {
+      if (isPrismaRecordNotFound(error)) {
+        throw new AppError(
+          'Conflito de concorrência: o registro mudou de etapa durante a movimentação. Recarregue e tente novamente.',
+          409,
+        );
+      }
+      throw error;
+    }
     if (matchedStage && currentLead.pipelineStageId !== matchedStage.id) {
       await recordStageTransition(
         organizationId,
