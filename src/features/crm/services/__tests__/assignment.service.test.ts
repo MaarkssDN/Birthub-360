@@ -8,12 +8,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  */
 const prismaMock = {
   user: { findMany: vi.fn() },
-  lead: { update: vi.fn() },
+  lead: { findFirst: vi.fn(), count: vi.fn(), updateMany: vi.fn() },
 };
 vi.mock('../../../../lib/prisma.js', () => ({ prisma: prismaMock }));
 
 const connectionMock = { incr: vi.fn() };
 vi.mock('../../../../lib/queue/redis.js', () => ({ connection: connectionMock }));
+
+vi.mock('../../../../lib/logger.js', () => ({ logger: { warn: vi.fn() } }));
 
 const recordLeadFieldChanges = vi.fn().mockResolvedValue(undefined);
 vi.mock('../../../../shared/services/leadFieldChangeHistory.service.js', () => ({
@@ -32,6 +34,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+prismaMock.lead.findFirst.mockResolvedValue({ owner: null });
+prismaMock.lead.updateMany.mockResolvedValue({ count: 1 });
+
 describe('assignLeadRoundRobin', () => {
   it('retorna null e não atualiza nada quando não há CLOSER na organização', async () => {
     prismaMock.user.findMany.mockResolvedValue([]);
@@ -40,7 +45,7 @@ describe('assignLeadRoundRobin', () => {
 
     expect(result).toBeNull();
     expect(connectionMock.incr).not.toHaveBeenCalled();
-    expect(prismaMock.lead.update).not.toHaveBeenCalled();
+    expect(prismaMock.lead.updateMany).not.toHaveBeenCalled();
   });
 
   it('INCR=1 atribui ao primeiro CLOSER (índice 0)', async () => {
@@ -50,8 +55,8 @@ describe('assignLeadRoundRobin', () => {
     const result = await assignLeadRoundRobin('org-1', 'lead-1');
 
     expect(result).toBe('closer-a');
-    expect(prismaMock.lead.update).toHaveBeenCalledWith({
-      where: { id: 'lead-1' },
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledWith({
+      where: { id: 'lead-1', organizationId: 'org-1', owner: null, deletedAt: null },
       data: { owner: 'closer-a' },
     });
   });

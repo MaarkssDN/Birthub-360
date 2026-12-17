@@ -200,4 +200,23 @@ describe('selectTenantRoundRobinDeterministic', () => {
     expect(d.reason).toContain('cursor=3');
     expect(JSON.stringify(d)).not.toContain('Rep '); // sem nomes (PII fora da trilha)
   });
+
+  it('cursor negativo é inválido (contagem de atribuições não retrocede)', () => {
+    expect(() =>
+      selectTenantRoundRobinDeterministic({
+        tenantId: 'tenant-1',
+        candidates: threeReps,
+        cursor: -1,
+      }),
+    ).toThrow('Cursor de roteamento inválido');
+  });
+
+  it('candidato duplicado por id entra uma vez só nos elegíveis', () => {
+    const d = selectTenantRoundRobinDeterministic({
+      tenantId: 'tenant-1',
+      candidates: [rep('rep-a'), rep('rep-a'), rep('rep-b')],
+      cursor: 0,
+    });
+    expect(d.eligibleRepIds).toEqual(['rep-a', 'rep-b']);
+  });
 });
