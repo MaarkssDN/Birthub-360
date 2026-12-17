@@ -1,6 +1,7 @@
 import { AlertTriangle, Loader2, MessageCircle, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../../lib/api.js';
+import { useFocusTrap } from '../../../../lib/useFocusTrap.js';
 import { useWhatsAppMessages } from '../hooks/useWhatsAppMessages.js';
 
 type ConnectionStatus = 'checking' | 'connected' | 'disconnected' | 'connecting';
@@ -18,6 +19,7 @@ export function WhatsAppChatPanel({
   const [text, setText] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useFocusTrap<HTMLDivElement>(true, onClose);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   // Escape fecha; foco vai pro botão "Fechar conversa" ao abrir e volta pro controle que abriu
@@ -86,6 +88,8 @@ export function WhatsAppChatPanel({
         tabIndex={-1}
       />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="whatsapp-chat-panel-title"
@@ -183,7 +187,7 @@ export function WhatsAppChatPanel({
                   onClick={handleSend}
                   disabled={sending || !text.trim()}
                   aria-label="Enviar mensagem"
-                  className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white p-2.5 rounded-full transition-all active:scale-95 shrink-0 shadow-md shadow-emerald-500/20"
+                  className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white p-2.5 rounded-full transition-[transform,opacity,background-color,border-color,box-shadow,color] active:scale-95 shrink-0 shadow-md shadow-emerald-500/20"
                 >
                   {sending ? <Loader2 className="animate-spin" size={18} /> : <Send size={18} />}
                 </button>

@@ -379,7 +379,7 @@ export function ContactList() {
         />
 
         {/* Tabela de contatos (DataTable headless, ordenação server-side) */}
-        <div className="bg-surface/95 backdrop-blur-2xl rounded-2xl border border-line shadow-card overflow-hidden flex flex-col">
+        <div className="bg-surface/95 backdrop-blur-lg rounded-2xl border border-line shadow-card overflow-hidden flex flex-col">
           <div className="h-[600px] flex flex-col">
             <DataTable
               data={contacts}

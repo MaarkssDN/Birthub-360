@@ -23,7 +23,7 @@ export function AiReasoningVisualizer() {
   return (
     <div className="bg-[#7C3AED]/5 border border-[#7C3AED]/20 rounded-2xl p-4 w-full max-w-sm flex flex-col gap-2">
       <div className="text-[10px] font-black tracking-widest text-[#7C3AED] mb-1 flex items-center gap-1.5">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#7C3AED] animate-pulse" />
+        <span className="w-1.5 h-1.5 rounded-full bg-[#7C3AED] motion-safe:animate-pulse" />
         AI ORCHESTRATION LAYER
       </div>
 
@@ -36,7 +36,7 @@ export function AiReasoningVisualizer() {
           return (
             <div key={step.id} className="flex items-center gap-3 relative z-10">
               <div
-                className={`flex items-center justify-center w-6 h-6 rounded-full border text-[10px] shrink-0 transition-all duration-300 ${
+                className={`flex items-center justify-center w-6 h-6 rounded-full border text-[10px] shrink-0 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${
                   isActive
                     ? 'bg-[#7C3AED] border-[#7C3AED] text-[#F8F9FF] shadow-[0_0_10px_rgba(124,58,237,0.4)] scale-110'
                     : isPast

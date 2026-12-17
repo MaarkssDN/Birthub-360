@@ -441,7 +441,7 @@ export function RoleplayHub() {
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24, ease: 'easeOut' }}
-          className="bg-surface/70 backdrop-blur-2xl rounded-[3rem] p-8 md:p-12 border border-brand/25 shadow-[0_20px_40px_rgba(0,0,0,0.03)] flex flex-col items-center justify-center text-center gap-5 relative overflow-hidden"
+          className="bg-surface/70 backdrop-blur-lg rounded-[3rem] p-8 md:p-12 border border-brand/25 shadow-[0_20px_40px_rgba(0,0,0,0.03)] flex flex-col items-center justify-center text-center gap-5 relative overflow-hidden"
         >
           <div className="absolute inset-0 bg-gradient-to-b from-surface/50 to-transparent pointer-events-none" />
           <div className="relative z-10 flex flex-col items-center gap-5">
@@ -493,12 +493,15 @@ export function RoleplayHub() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, ease: 'easeOut' }}
-            className="bg-surface/90 backdrop-blur-2xl rounded-[3rem] p-10 border border-line shadow-[0_30px_60px_rgba(0,0,0,0.08)] space-y-6"
+            className="bg-surface/90 backdrop-blur-lg rounded-[3rem] p-10 border border-line shadow-[0_30px_60px_rgba(0,0,0,0.08)] space-y-6"
             role="status"
             aria-live="polite"
           >
             <div className="flex items-center gap-3 text-ink">
-              <Sparkles className="w-6 h-6 text-brand animate-pulse" aria-hidden="true" />
+              <Sparkles
+                className="w-6 h-6 text-brand motion-safe:animate-pulse"
+                aria-hidden="true"
+              />
               <h2 className="text-xl font-black tracking-tight text-title-violet">
                 Gerando parecer técnico…
               </h2>

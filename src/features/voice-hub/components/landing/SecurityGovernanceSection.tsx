@@ -74,7 +74,7 @@ export function SecurityGovernanceSection(): React.ReactElement {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.35, delay: idx * 0.05 }}
-                className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] p-6 lg:p-7 shadow-sm hover:border-brand/40 transition-all flex flex-col justify-between"
+                className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] p-6 lg:p-7 shadow-sm hover:border-brand/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex flex-col justify-between"
               >
                 <div>
                   <div className="w-10 h-10 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-brand mb-4">

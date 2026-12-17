@@ -273,7 +273,7 @@ export function RoiSimulatorModal({
             <button
               type="button"
               onClick={handleAction}
-              className="btn-cta-light w-full py-4 rounded-xl font-mono text-sm sm:text-base font-bold uppercase tracking-wider flex items-center justify-center gap-3 cursor-pointer shadow-lg hover:shadow-[0_0_25px_rgba(0,212,255,0.4)] transition-all"
+              className="btn-cta-light w-full py-4 rounded-xl font-mono text-sm sm:text-base font-bold uppercase tracking-wider flex items-center justify-center gap-3 cursor-pointer shadow-lg hover:shadow-[0_0_25px_rgba(0,212,255,0.4)] transition-[transform,opacity,background-color,border-color,box-shadow,color]"
             >
               <span>Recuperar Minha Receita no BirthHub 360°</span>
               <ArrowRight className="w-5 h-5 text-slate-950" />

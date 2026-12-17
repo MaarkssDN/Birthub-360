@@ -76,7 +76,7 @@ export function IntegrationsGrid(): React.ReactElement {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.35, delay: idx * 0.05 }}
-              className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] p-6 hover:border-brand/40 transition-all flex flex-col justify-between shadow-sm"
+              className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] p-6 hover:border-brand/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex flex-col justify-between shadow-sm"
             >
               <div>
                 <div className="flex items-center justify-between mb-4">

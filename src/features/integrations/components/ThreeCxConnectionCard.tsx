@@ -79,7 +79,7 @@ export function ThreeCxConnectionCard() {
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-line bg-surface shadow-sm"
               >
                 <div className="flex items-center gap-3">
-                  <span className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)] shrink-0" />
+                  <span className="w-3 h-3 rounded-full bg-emerald-500 motion-safe:animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)] shrink-0" />
                   <div>
                     <p className="text-sm font-bold text-ink">{conn.label}</p>
                     <p className="text-xs text-ink-2">
