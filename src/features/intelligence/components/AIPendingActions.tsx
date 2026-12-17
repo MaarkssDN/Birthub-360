@@ -428,10 +428,7 @@ export function AIPendingActions() {
 
                 <div className="p-4 space-y-3">
                   <div className="flex items-center justify-between gap-3 text-xs text-ink-2">
-                    <span>
-                      {action.entity}
-                      {action.payload.leadId ? ` · ${action.payload.leadId.slice(0, 10)}…` : ''}
-                    </span>
+                    <span>{action.entity}</span>
                     {action.confidence != null && (
                       <span>Confiança {Math.round(action.confidence * 100)}%</span>
                     )}

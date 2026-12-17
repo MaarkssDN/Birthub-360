@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import { Button } from '../../../components/ui/Button.js';
-import { Card, CardDescription, CardTitle } from '../../../components/ui/Card.js';
+import { Card, CardTitle } from '../../../components/ui/Card.js';
 import { useBrandAccent } from '../../../hooks/useBrandAccent.js';
 import { api } from '../../../lib/api.js';
 
@@ -591,7 +591,6 @@ export function AISuiteHub() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold text-title-iris truncate group-hover:text-brand transition-colors">
-                        <span className="text-xs font-mono text-ink-3 mr-1.5">#{cap.id}</span>
                         {cap.title}
                       </h3>
                       <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-surface-2 border border-border/50 text-ink-3 shadow-[var(--shadow-card)]">
@@ -638,19 +637,10 @@ export function AISuiteHub() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-ink-3">
-                      Motor #{selectedCap.id}
-                    </span>
                     <CardTitle className="text-base font-bold text-title-iris group-hover/console:text-brand transition-colors">
                       {selectedCap.title}
                     </CardTitle>
                   </div>
-                  <CardDescription className="text-xs text-ink-2 mt-0.5 max-w-sm leading-relaxed">
-                    Endpoint:{' '}
-                    <code className="font-mono text-brand bg-brand/10 px-1 py-0.5 rounded text-[11px]">
-                      {selectedCap.endpoint}
-                    </code>
-                  </CardDescription>
                 </div>
               </div>
 

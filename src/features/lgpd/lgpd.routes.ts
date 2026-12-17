@@ -112,9 +112,26 @@ lgpdRouter.get(
       // HTTP genérico (`src/lib/api.ts`) sempre desembrulha `data.data`, então
       // `api.get('/api/lgpd/audit-logs')` sempre devolvia `undefined` pra qualquer chamador. A
       // aba "Auditoria & LGPD" nunca mostrou nenhum log, pra nenhum usuário, desde sempre.
+      // RES-004: nome do ator resolvido (escopado à organização) para a UI
+      // nunca precisar exibir `actorId`.
+      const actorIds = [
+        ...new Set(logs.map((log) => log.actorId).filter((id): id is string => Boolean(id))),
+      ];
+      const actors = actorIds.length
+        ? await prisma.user.findMany({
+            where: { id: { in: actorIds }, organizationId },
+            select: { id: true, name: true },
+          })
+        : [];
+      const nameById = new Map(actors.map((actor) => [actor.id, actor.name]));
+      const logsWithActor = logs.map((log) => ({
+        ...log,
+        actorName: log.actorId ? (nameById.get(log.actorId) ?? null) : null,
+      }));
+
       res.json({
         success: true,
-        data: { logs },
+        data: { logs: logsWithActor },
       });
     })().catch(next);
   },
