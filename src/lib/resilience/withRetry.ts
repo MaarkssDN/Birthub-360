@@ -61,7 +61,11 @@ export async function withRetry<T>(
     signal,
   } = options;
 
-  const attempts = Math.max(1, Math.floor(maxAttempts));
+  // maxAttempts inválido (NaN/Infinity) nunca pode virar loop sem fim nem
+  // zero tentativas: cai no default e respeita um teto duro de segurança.
+  const attempts = Number.isFinite(maxAttempts)
+    ? Math.min(10, Math.max(1, Math.floor(maxAttempts)))
+    : 3;
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -73,15 +77,40 @@ export async function withRetry<T>(
       lastError = error;
 
       const isLastAttempt = attempt >= attempts;
-      if (isLastAttempt || !shouldRetry(error, attempt)) {
+      let retryable = false;
+      if (!isLastAttempt) {
+        try {
+          retryable = shouldRetry(error, attempt);
+        } catch {
+          // Classificador quebrado não mascara o erro original nem força retry.
+          retryable = false;
+        }
+      }
+      if (isLastAttempt || !retryable) {
         if (isLastAttempt && onExhausted) {
-          await onExhausted(error, attempts);
+          try {
+            await onExhausted(error, attempts);
+          } catch {
+            // Hook de DLQ/alerta que falha não substitui o erro da operação:
+            // quem chama precisa ver a causa raiz, não o erro do hook.
+          }
         }
         throw error;
       }
 
       const delayMs = computeBackoffMs(attempt, backoff, random);
-      await sleep(delayMs);
+      if (signal) {
+        // Não espera o backoff inteiro (até minutos) após o abort.
+        await Promise.race([
+          sleep(delayMs),
+          new Promise<never>((_, reject) => {
+            if (signal.aborted) reject(abortError());
+            else signal.addEventListener('abort', () => reject(abortError()), { once: true });
+          }),
+        ]);
+      } else {
+        await sleep(delayMs);
+      }
     }
   }
 
