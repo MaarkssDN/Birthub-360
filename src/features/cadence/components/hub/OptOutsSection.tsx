@@ -126,11 +126,8 @@ export function OptOutsSection() {
                   >
                     {record.evidence ?? '—'}
                   </td>
-                  <td
-                    className="py-1.5 pr-3 text-ink-2 font-mono"
-                    title={record.leadId ?? undefined}
-                  >
-                    {record.leadId ? `${record.leadId.slice(0, 8)}…` : '—'}
+                  <td className="py-1.5 pr-3 text-ink-2">
+                    {record.leadName ?? (record.leadId ? 'Lead vinculado' : '—')}
                   </td>
                   <td className="py-1.5 text-right text-ink-2 [font-variant-numeric:tabular-nums]">
                     {formatDateTime(record.createdAt)}

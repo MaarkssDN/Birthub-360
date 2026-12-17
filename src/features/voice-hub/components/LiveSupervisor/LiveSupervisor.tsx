@@ -263,7 +263,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
           </div>
           <div>
             <h2 className="text-sm font-bold tracking-wide">LIVE SUPERVISOR</h2>
-            <p className="text-xs text-slate-400 font-mono">Session: {sessionId.split('-')[0]}</p>
+            <p className="text-xs text-slate-400">Supervisão ao vivo</p>
           </div>
         </div>
         <div className="flex items-center gap-4">
