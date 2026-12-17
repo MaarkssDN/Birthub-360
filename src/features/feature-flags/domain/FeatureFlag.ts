@@ -99,6 +99,8 @@ export interface ResolvedFeatureFlag {
    *  true (o default global do catálogo não tem "quem alterou"). Sem FK (ver
    *  OrganizationFeatureFlag no schema): pode apontar para um usuário já removido. */
   updatedByUserId?: string | null;
+  /** Nome do ADMIN que alterou (RES-004: UI mostra nome, nunca o id). Null se removido. */
+  updatedByName?: string | null;
   /** Quando o override foi alterado pela última vez — mesma condição de `updatedByUserId`. */
   updatedAt?: Date | null;
 }
@@ -113,6 +115,7 @@ export interface FeatureFlagRecord {
 export interface OrganizationOverride {
   enabled: boolean;
   updatedByUserId?: string | null;
+  updatedByName?: string | null;
   updatedAt?: Date;
 }
 

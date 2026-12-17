@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { useBrandAccent } from '../../../hooks/useBrandAccent.js';
+import { PROMPT_REGISTRY } from '../../../lib/ai/gateway/prompt-registry.js';
 import { api } from '../../../lib/api.js';
 import { INK, SINGLE, tooltipStyle } from '../../../shared/constants/chartPalette.js';
 // Títulos âmbar M09 (escopo .m09-surface) — ver settings/components/m09-titles.css.
@@ -45,6 +46,15 @@ interface UsageSummary {
 const PERIODS = [7, 30, 90];
 
 const usd = (v: number) => `US$ ${v.toFixed(v < 1 ? 4 : 2)}`;
+
+// RES-004: a tabela mostra a funcionalidade, nunca o `promptId` técnico.
+function promptLabel(promptId: string): string {
+  const entry = (PROMPT_REGISTRY as Record<string, { description: string }>)[promptId];
+  if (entry) return entry.description;
+  if (promptId === 'Não identificado') return promptId;
+  const words = promptId.replace(/[-_]+/g, ' ').trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Funcionalidade de IA';
+}
 const compact = (v: number) =>
   v.toLocaleString('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
 
@@ -275,7 +285,9 @@ export function Billing() {
                     <tbody className="text-ink-2 [font-variant-numeric:tabular-nums]">
                       {data.byPrompt.map((p) => (
                         <tr key={p.promptId} className="border-b border-line">
-                          <td className="py-2 pr-4 text-ink font-medium">{p.promptId}</td>
+                          <td className="py-2 pr-4 text-ink font-medium">
+                            {promptLabel(p.promptId)}
+                          </td>
                           <td className="py-2 pr-4 text-right">
                             {p.calls.toLocaleString('pt-BR')}
                           </td>

@@ -66,6 +66,7 @@ export class FeatureFlagsUseCases {
       enabled: flag.organizationOverride ? flag.organizationOverride.enabled : flag.enabled,
       isOverridden: Boolean(flag.organizationOverride),
       updatedByUserId: flag.organizationOverride?.updatedByUserId ?? undefined,
+      updatedByName: flag.organizationOverride?.updatedByName ?? undefined,
       updatedAt: flag.organizationOverride?.updatedAt ?? undefined,
     }));
   }

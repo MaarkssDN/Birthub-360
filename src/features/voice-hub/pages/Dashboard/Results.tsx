@@ -192,7 +192,7 @@ export default function ResultsPage() {
                   }`}
                 >
                   <div className="flex justify-between items-start gap-2">
-                    <span className="font-mono text-xs font-bold text-slate-700">{s.id}</span>
+                    <span className="text-xs font-bold text-slate-700">{s.dateTime}</span>
                     <span
                       className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
                         s.sentiment === 'Positivo'
@@ -229,9 +229,6 @@ export default function ResultsPage() {
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs text-brand font-bold bg-brand-50 px-2 py-1 rounded">
-                      {selectedSession.id}
-                    </span>
                     <span className="text-xs text-slate-400">{selectedSession.dateTime}</span>
                   </div>
                   <h2 className="text-lg font-bold text-slate-900 mt-1.5">
