@@ -166,3 +166,24 @@ describe('OfflineSyncService com storage criptografado', () => {
     expect(storage).toBeInstanceOf(EncryptedStorageAdapter);
   });
 });
+
+describe('quarentena de valor indecifrável', () => {
+  it('chave errada: ciphertext vai para quarentena, não é sobrescrito em silêncio', async () => {
+    const base = new MemoryStorageAdapter();
+    const writer = new EncryptedStorageAdapter({ baseStorage: base });
+    await writer.setItem('fila', '[{"id":1}]');
+    const ciphertext = base.rawGet('fila');
+    expect(ciphertext).toBeTruthy();
+
+    const wrongKey = await crypto.subtle.generateKey(
+      { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'],
+    );
+    const reader = new EncryptedStorageAdapter({ baseStorage: base, cryptoKey: wrongKey });
+    await expect(reader.getItem('fila')).resolves.toBeNull();
+    expect(base.rawGet('fila')).toBeNull();
+    const quarantineKeys = [...(base as unknown as { map: Map<string, string> }).map.keys()]
+      .filter((k) => k.includes(':undecryptable:'));
+    expect(quarantineKeys).toHaveLength(1);
+    expect(base.rawGet(quarantineKeys[0])).toBe(ciphertext);
+  });
+});

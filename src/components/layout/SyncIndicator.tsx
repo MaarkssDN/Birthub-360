@@ -9,6 +9,8 @@ export type NetworkSyncStatus = 'online' | 'offline' | 'syncing';
 export interface SyncStateDetail {
   status: NetworkSyncStatus;
   pendingCount: number;
+  conflictCount: number;
+  failedCount: number;
   lastSyncedAt: Date | null;
 }
 
@@ -39,6 +41,15 @@ export function useNetworkSync(): SyncStateDetail & {
   const isOnline = useOnlineStatus();
   const [status, setStatus] = useState<NetworkSyncStatus>(() => (isOnline ? 'online' : 'offline'));
   const [pendingCount, setPendingCount] = useState<number>(0);
+  const [conflictCount, setConflictCount] = useState<number>(0);
+  const [failedCount, setFailedCount] = useState<number>(0);
+  const applyStats = useCallback(() => {
+    const stats = offlineSyncService.getStats();
+    setPendingCount(stats.pending);
+    setConflictCount(stats.conflict);
+    setFailedCount(stats.failed);
+    return stats;
+  }, []);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(() =>
     isOnline ? new Date() : null,
   );
@@ -53,17 +64,17 @@ export function useNetworkSync(): SyncStateDetail & {
 
     if (!isOnline) {
       setStatus('offline');
-      // Incrementa ou registra alterações pendentes ao operar offline
-      setPendingCount((prev) => (prev === 0 ? 1 : prev));
+      // Verdade de sync: contagem real da fila, nunca fabricada.
+      applyStats();
     } else {
       // Ao reconectar vindo de offline, entra no estado transitório de sincronização das alterações
       setStatus('syncing');
       try {
-        void offlineSyncService.sync().finally(() => {
-          const stats = offlineSyncService.getStats();
+        void offlineSyncService.sync().then((result) => {
+          const stats = applyStats();
           setStatus(stats.pending > 0 && !stats.isOnline ? 'offline' : 'online');
-          setPendingCount(stats.pending);
-          setLastSyncedAt(new Date());
+          // Só marca sincronizado se algo de fato subiu e nada restou.
+          if (result.succeeded > 0 && result.remaining === 0) setLastSyncedAt(new Date());
         });
       } catch {
         const timer = window.setTimeout(() => {
@@ -75,7 +86,7 @@ export function useNetworkSync(): SyncStateDetail & {
         return () => window.clearTimeout(timer);
       }
     }
-  }, [isOnline]);
+  }, [isOnline, applyStats]);
 
   // Integração com o offlineSyncService (fila de alterações locais)
   useEffect(() => {
@@ -134,11 +145,10 @@ export function useNetworkSync(): SyncStateDetail & {
     if (!isOnline) return;
     setStatus('syncing');
     try {
-      void offlineSyncService.sync().finally(() => {
-        const stats = offlineSyncService.getStats();
+      void offlineSyncService.sync().then((result) => {
+        const stats = applyStats();
         setStatus(stats.pending > 0 && !stats.isOnline ? 'offline' : 'online');
-        setPendingCount(stats.pending);
-        setLastSyncedAt(new Date());
+        if (result.succeeded > 0 && result.remaining === 0) setLastSyncedAt(new Date());
       });
     } catch {
       window.setTimeout(() => {
@@ -147,9 +157,9 @@ export function useNetworkSync(): SyncStateDetail & {
         setLastSyncedAt(new Date());
       }, 1200);
     }
-  }, [isOnline]);
+  }, [isOnline, applyStats]);
 
-  return { status, pendingCount, lastSyncedAt, triggerManualSync };
+  return { status, pendingCount, conflictCount, failedCount, lastSyncedAt, triggerManualSync };
 }
 
 /**
@@ -157,9 +167,18 @@ export function useNetworkSync(): SyncStateDetail & {
  * Badge visual conciso para sinalização do modo offline no header ou shell.
  */
 export function OfflineBadge({ className = '' }: { className?: string }) {
-  const { status, pendingCount } = useNetworkSync();
+  const { status, pendingCount, conflictCount, failedCount } = useNetworkSync();
 
-  if (status === 'online') return null;
+  if (status === 'online' && conflictCount === 0 && failedCount === 0) return null;
+  if (status === 'online') {
+    return (
+      <div role="status" aria-live="polite" className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 ${className}`}>
+        <span>
+          {conflictCount > 0 ? `${conflictCount} conflito${conflictCount > 1 ? 's' : ''} de sincronização` : `${failedCount} falha${failedCount > 1 ? 's' : ''} de sincronização`}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div
