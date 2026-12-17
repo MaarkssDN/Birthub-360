@@ -140,7 +140,7 @@ export function RoteirosHub() {
 
         {/* Lista de Roteiros — ledger de coluna única com trilho de canal */}
         {loading ? (
-          <div className="flex flex-col gap-4 animate-pulse">
+          <div className="flex flex-col gap-4 motion-safe:animate-pulse">
             <div className="h-28 bg-[var(--surface-2)] rounded-xl" />
             <div className="h-28 bg-[var(--surface-2)] rounded-xl" />
           </div>

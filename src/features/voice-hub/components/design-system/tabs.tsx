@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion } from 'framer-motion';
 import React, { useId } from 'react';
 import { useSessionStore } from '../../store/useSessionStore.js';
 import { colors, getAccessibleBrandForeground } from '../tokens.js';
@@ -70,7 +70,7 @@ export function Tabs({
                   } as React.CSSProperties)
                 : undefined
             }
-            className={`flex items-center gap-2 px-5 py-3.5 text-sm font-bold transition-all relative whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 rounded-t-md ${
+            className={`flex items-center gap-2 px-5 py-3.5 text-sm font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] relative whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 rounded-t-md ${
               isSelected
                 ? 'text-[var(--brand-fg-light)] dark:text-[var(--brand-fg-dark)]'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-250'

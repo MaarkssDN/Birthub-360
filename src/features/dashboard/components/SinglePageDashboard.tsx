@@ -133,7 +133,7 @@ export function SinglePageDashboard() {
   if (loading) {
     return (
       <div className="flex-1 overflow-y-auto bg-bg p-6 lg:p-8">
-        <div className="max-w-[96rem] mx-auto space-y-6 animate-pulse">
+        <div className="max-w-[96rem] mx-auto space-y-6 motion-safe:animate-pulse">
           <Skeleton className="h-6 w-36 rounded-full bg-surface-subtle" />
           <Skeleton className="h-10 w-80 rounded-xl bg-surface-subtle" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -916,7 +916,7 @@ export function SinglePageDashboard() {
                     key={r}
                     type="button"
                     onClick={() => setRole(r)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
                       isSelected
                         ? 'bg-brand text-white shadow-xs'
                         : 'text-ink-2 hover:text-ink hover:bg-surface'

@@ -126,7 +126,7 @@ export function VoiceHubConnectionPanel() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
                       <span
-                        className={`w-3 h-3 rounded-full shrink-0 ${conn.enabled ? 'bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'bg-gray-300 dark:bg-gray-600'}`}
+                        className={`w-3 h-3 rounded-full shrink-0 ${conn.enabled ? 'bg-emerald-500 motion-safe:animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'bg-gray-300 dark:bg-gray-600'}`}
                       />
                       <div>
                         <p className="text-sm font-bold text-ink">{conn.label}</p>

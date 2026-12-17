@@ -18,7 +18,7 @@ describe('RealStatCard', () => {
 
   it('shows a skeleton while loading — never a placeholder number', () => {
     const { container } = render(<RealStatCard {...base} status="loading" />);
-    expect(container.querySelector('.animate-pulse')).toBeTruthy();
+    expect(container.querySelector('.motion-safe:animate-pulse')).toBeTruthy();
     expect(screen.queryByText('7')).not.toBeInTheDocument();
   });
 

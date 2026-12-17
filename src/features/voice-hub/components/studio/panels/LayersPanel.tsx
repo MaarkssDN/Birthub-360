@@ -107,7 +107,7 @@ export function LayersPanel({ nodes }: LayersPanelProps) {
             aria-label="Pesquisar nós ou tags"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full text-xs pl-8 pr-2.5 py-2 bg-white/5 border border-white/10 rounded-lg outline-none focus:bg-white/10 focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 transition-all placeholder-gray-500 text-gray-200"
+            className="w-full text-xs pl-8 pr-2.5 py-2 bg-white/5 border border-white/10 rounded-lg outline-none focus:bg-white/10 focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 transition-[transform,opacity,background-color,border-color,box-shadow,color] placeholder-gray-500 text-gray-200"
           />
         </div>
       </div>
@@ -169,7 +169,7 @@ export function LayersPanel({ nodes }: LayersPanelProps) {
               <button
                 type="button"
                 onClick={() => setCategoryFilter('all')}
-                className={`px-2 py-0.5 rounded text-[9px] font-semibold transition-all shrink-0 uppercase tracking-wide border ${
+                className={`px-2 py-0.5 rounded text-[9px] font-semibold transition-[transform,opacity,background-color,border-color,box-shadow,color] shrink-0 uppercase tracking-wide border ${
                   categoryFilter === 'all'
                     ? 'bg-iris/20 text-iris border-indigo-500/50 shadow-[0_0_10px_rgba(99,102,241,0.2)]'
                     : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10'
@@ -182,7 +182,7 @@ export function LayersPanel({ nodes }: LayersPanelProps) {
                   type="button"
                   key={cat}
                   onClick={() => setCategoryFilter(cat)}
-                  className={`px-2 py-0.5 rounded text-[9px] font-semibold transition-all shrink-0 uppercase tracking-wide border ${
+                  className={`px-2 py-0.5 rounded text-[9px] font-semibold transition-[transform,opacity,background-color,border-color,box-shadow,color] shrink-0 uppercase tracking-wide border ${
                     categoryFilter === cat
                       ? 'bg-iris/20 text-iris border-indigo-500/50 shadow-[0_0_10px_rgba(99,102,241,0.2)]'
                       : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10'
@@ -211,7 +211,7 @@ export function LayersPanel({ nodes }: LayersPanelProps) {
                         addNodeFromRegistry(item.type);
                       }
                     }}
-                    className="p-2.5 bg-white/5 border border-white/10 hover:border-indigo-500/50 rounded-xl cursor-pointer flex items-start gap-2.5 transition-all group hover:bg-white/10 hover:shadow-[0_0_15px_rgba(99,102,241,0.1)] focus:outline-none focus-visible:ring-1 focus-visible:ring-indigo-500/50 focus-visible:border-indigo-500/50"
+                    className="p-2.5 bg-white/5 border border-white/10 hover:border-indigo-500/50 rounded-xl cursor-pointer flex items-start gap-2.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] group hover:bg-white/10 hover:shadow-[0_0_15px_rgba(99,102,241,0.1)] focus:outline-none focus-visible:ring-1 focus-visible:ring-indigo-500/50 focus-visible:border-indigo-500/50"
                   >
                     <div className="p-1.5 rounded-lg bg-black/20 group-hover:bg-iris/20 text-gray-400 group-hover:text-iris transition-colors border border-white/5 group-hover:border-indigo-500/30">
                       {getIconForType(item.type)}
@@ -274,7 +274,7 @@ export function LayersPanel({ nodes }: LayersPanelProps) {
                         addNodeFromRegistry(favType);
                       }
                     }}
-                    className="p-2 bg-amber-500/10 border border-amber-500/20 hover:border-amber-400/50 rounded-lg flex items-center justify-between cursor-pointer group transition-all focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/60"
+                    className="p-2 bg-amber-500/10 border border-amber-500/20 hover:border-amber-400/50 rounded-lg flex items-center justify-between cursor-pointer group transition-[transform,opacity,background-color,border-color,box-shadow,color] focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/60"
                   >
                     <div className="flex items-center gap-2">
                       {getIconForType(favType)}
@@ -316,7 +316,7 @@ export function LayersPanel({ nodes }: LayersPanelProps) {
                   type="button"
                   onClick={() => handleLoadTemplate(tpl)}
                   aria-label={`Carregar workflow de exemplo ${tpl.name}`}
-                  className="w-full text-left p-2.5 bg-white/5 border border-white/10 hover:border-indigo-500/50 rounded-lg cursor-pointer transition-all hover:bg-white/10 hover:shadow-[0_0_15px_rgba(99,102,241,0.1)] group focus:outline-none focus-visible:ring-1 focus-visible:ring-indigo-500/50"
+                  className="w-full text-left p-2.5 bg-white/5 border border-white/10 hover:border-indigo-500/50 rounded-lg cursor-pointer transition-[transform,opacity,background-color,border-color,box-shadow,color] hover:bg-white/10 hover:shadow-[0_0_15px_rgba(99,102,241,0.1)] group focus:outline-none focus-visible:ring-1 focus-visible:ring-indigo-500/50"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-gray-200 group-hover:text-iris truncate transition-colors">
