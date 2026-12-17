@@ -391,9 +391,6 @@ export function CallsLogCard({
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 font-bold text-slate-400 uppercase tracking-wider text-[10px]">
                 <th scope="col" className="py-2">
-                  ID
-                </th>
-                <th scope="col" className="py-2">
                   Contato
                 </th>
                 <th scope="col" className="py-2">
@@ -413,7 +410,6 @@ export function CallsLogCard({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-semibold">
               {calls.slice(0, 5).map((call) => (
                 <tr key={call.id} className="hover:bg-slate-50 dark:hover:bg-slate-900/50">
-                  <td className="py-2.5 font-mono text-[10px] text-slate-400">#{call.id}</td>
                   <td className="py-2.5 font-bold text-slate-800 dark:text-slate-200">
                     {call.contactName}
                   </td>

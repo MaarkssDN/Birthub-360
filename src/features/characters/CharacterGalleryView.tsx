@@ -113,11 +113,6 @@ function CharacterCard({
           >
             {badge.label}
           </span>
-          {entry.linkedAgentId && (
-            <span className="text-[9px] font-mono text-white/40 truncate max-w-[140px]">
-              {entry.linkedAgentId}
-            </span>
-          )}
         </div>
       </div>
     </button>
@@ -391,9 +386,6 @@ export function CharacterGalleryView() {
                 </span>
                 <span className="text-white/80">{log.action}</span>
                 <span className="text-white/40">{log.agentType}</span>
-                {log.sessionId && (
-                  <span className="text-white/30 truncate max-w-[180px]">{log.sessionId}</span>
-                )}
                 <span className="ml-auto text-white/30">
                   {new Date(log.createdAt).toLocaleString('pt-BR')}
                 </span>

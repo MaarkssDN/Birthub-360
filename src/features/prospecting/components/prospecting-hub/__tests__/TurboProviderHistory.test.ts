@@ -27,7 +27,7 @@ describe('Turbo providers and execution history — identified mocked API respon
     expect(postMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Central de provedores'));
     fireEvent.click(screen.getByRole('button', { name: 'Testar conexões autorizadas' }));
-    expect(await screen.findByText('googlePlaces: not_validated')).toBeInTheDocument();
+    expect(await screen.findByText('Google Places: não validado')).toBeInTheDocument();
     expect(screen.getByText('Consulta paga não executada.')).toBeInTheDocument();
     expect(postMock).toHaveBeenCalledWith('/api/prospecting/providers/test', {});
   });
