@@ -41,7 +41,7 @@ export function ChannelDonut({
       <div
         role="img"
         aria-label={`${total} ${totalLabel}`}
-        className="relative h-32 w-32 shrink-0 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.15)] transition-transform duration-300 hover:scale-105"
+        className="relative h-32 w-32 shrink-0 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.15)] transition-transform duration-300 motion-safe:hover:scale-105"
         style={{ background: ringBackground }}
       >
         <div className="absolute inset-[16%] flex flex-col items-center justify-center rounded-full bg-surface-elevated/95 shadow-[inset_0_2px_8px_rgba(0,0,0,0.2),0_0_0_1px_var(--line)] backdrop-blur-md">
@@ -69,7 +69,7 @@ export function ChannelDonut({
               >
                 <span
                   aria-hidden="true"
-                  className="h-2.5 w-2.5 rounded-full shadow-xs transition-transform duration-200 group-hover:scale-125"
+                  className="h-2.5 w-2.5 rounded-full shadow-xs transition-transform duration-200 motion-safe:group-hover:scale-125"
                   style={{ background: colorMap[label] ?? 'var(--ink-2)' }}
                 />
                 <span className="truncate text-xs font-bold text-ink group-hover:text-brand transition-colors">

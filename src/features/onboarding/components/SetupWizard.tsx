@@ -151,7 +151,7 @@ export function SetupWizard() {
                     spotlight
                     soundHover
                     soundClick
-                    className={`cursor-pointer transition-all border relative active:scale-95 group/mod ${mod.alwaysActive || mod.status === 'coming_soon' ? 'opacity-70 pointer-events-none' : ''} ${selectedModules.has(mod.key) || mod.alwaysActive ? 'border-brand shadow-[0_8px_32px_-12px_rgba(212,175,55,0.4)]' : 'border-line hover:border-brand/40'}`}
+                    className={`cursor-pointer transition-[transform,opacity,background-color,border-color,box-shadow,color] border relative motion-safe:active:scale-95 group/mod ${mod.alwaysActive || mod.status === 'coming_soon' ? 'opacity-70 pointer-events-none' : ''} ${selectedModules.has(mod.key) || mod.alwaysActive ? 'border-brand shadow-[0_8px_32px_-12px_rgba(212,175,55,0.4)]' : 'border-line hover:border-brand/40'}`}
                     onClick={() =>
                       !mod.alwaysActive && mod.status !== 'coming_soon' && toggleModule(mod.key)
                     }
@@ -192,7 +192,7 @@ export function SetupWizard() {
                   onClick={() => setStep(2)}
                   size="lg"
                   soundClick
-                  className="bg-brand text-on-brand hover:bg-brand-active active:scale-95 transition-all shadow-md"
+                  className="bg-brand text-on-brand hover:bg-brand-active motion-safe:active:scale-95 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-md"
                 >
                   {t('common.continue')} <ChevronRight className="ml-2 w-5 h-5" />
                 </Button>
@@ -233,7 +233,7 @@ export function SetupWizard() {
                 variant="outline"
                 size="lg"
                 soundClick
-                className="active:scale-95 transition-all"
+                className="motion-safe:active:scale-95 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
               >
                 {t('common.back')}
               </Button>
@@ -242,7 +242,7 @@ export function SetupWizard() {
                 disabled={isLoading}
                 size="lg"
                 soundClick
-                className="bg-brand text-on-brand hover:bg-brand-active shadow-xl shadow-brand/20 active:scale-95 transition-all"
+                className="bg-brand text-on-brand hover:bg-brand-active shadow-xl shadow-brand/20 motion-safe:active:scale-95 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
               >
                 {isLoading
                   ? t('common.saving')

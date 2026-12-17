@@ -117,7 +117,7 @@ export function GlowChart({ data, error }: GlowChartProps) {
                   type="button"
                   onClick={() => toggleSeries(series.key)}
                   aria-pressed={active}
-                  className={`group/series flex min-w-[7.25rem] items-center gap-2 rounded-xl border px-3 py-2 text-left transition-[transform,border-color,background-color,box-shadow] duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7DFF] ${
+                  className={`group/series flex min-w-[7.25rem] items-center gap-2 rounded-xl border px-3 py-2 text-left transition-[transform,border-color,background-color,box-shadow] duration-200 motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7DFF] ${
                     active
                       ? 'border-line bg-surface-2 shadow-sm'
                       : 'border-transparent bg-transparent opacity-55'

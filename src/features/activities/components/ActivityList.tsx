@@ -105,7 +105,7 @@ interface FollowUpTemplate {
 
 function SkeletonCard() {
   return (
-    <div className="bg-surface rounded-[1.75rem] border border-line p-6 animate-pulse space-y-3">
+    <div className="bg-surface rounded-[1.75rem] border border-line p-6 motion-safe:animate-pulse space-y-3">
       <div className="flex items-center justify-between">
         <div className="h-4 bg-surface-2 rounded-full w-24" />
         <div className="h-5 bg-surface-2 rounded-full w-20" />
@@ -519,7 +519,7 @@ export function ActivityList() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.03 }}
-                  className={`bg-surface backdrop-blur-2xl rounded-[1.75rem] border border-line shadow-sm hover:shadow-md transition-colors duration-[var(--dur-base,240ms)] p-5 flex flex-col justify-between space-y-3 ${isDone ? 'opacity-60' : ''}`}
+                  className={`bg-surface backdrop-blur-lg rounded-[1.75rem] border border-line shadow-sm hover:shadow-md transition-colors duration-[var(--dur-base,240ms)] p-5 flex flex-col justify-between space-y-3 ${isDone ? 'opacity-60' : ''}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <span

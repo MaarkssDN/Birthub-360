@@ -160,11 +160,11 @@ export function B2BGenerator() {
               />
             )}
             {generating ? (
-              <Activity size={18} className="animate-pulse text-white" />
+              <Activity size={18} className="motion-safe:animate-pulse text-white" />
             ) : (
               <Sparkles
                 size={18}
-                className="text-white group-hover:rotate-12 transition-transform"
+                className="text-white motion-safe:group-hover:rotate-12 transition-transform"
               />
             )}
             {generating ? 'Sintetizando Dados...' : 'Gerar Matriz Cognitiva'}
@@ -194,7 +194,7 @@ export function B2BGenerator() {
                 variants={itemVariants}
                 className="bg-surface border border-line rounded-[2.5rem] p-8 shadow-card relative overflow-hidden group"
               >
-                <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 rounded-bl-full -mr-10 -mt-10 transition-transform duration-700 group-hover:scale-150 ease-out"></div>
+                <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 rounded-bl-full -mr-10 -mt-10 transition-transform duration-700 motion-safe:group-hover:scale-150 ease-out"></div>
                 <h4 className="font-black text-2xl text-title-iris mb-8 flex items-center gap-3 relative z-10">
                   <div className="w-12 h-12 rounded-2xl bg-red-500/15 text-red-500 flex items-center justify-center shadow-inner">
                     <AlertCircle size={24} />
@@ -223,7 +223,7 @@ export function B2BGenerator() {
                 variants={itemVariants}
                 className="bg-surface border border-line rounded-[2.5rem] p-8 shadow-card relative overflow-hidden group"
               >
-                <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-bl-full -mr-10 -mt-10 transition-transform duration-700 group-hover:scale-150 ease-out"></div>
+                <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-bl-full -mr-10 -mt-10 transition-transform duration-700 motion-safe:group-hover:scale-150 ease-out"></div>
                 <h4 className="font-black text-2xl text-title-iris mb-8 flex items-center gap-3 relative z-10">
                   <div className="w-12 h-12 rounded-2xl bg-blue-500/15 text-blue-500 flex items-center justify-center shadow-inner">
                     <MessageSquare size={24} />
@@ -253,7 +253,7 @@ export function B2BGenerator() {
               variants={itemVariants}
               className="bg-surface border border-line rounded-[2.5rem] p-8 shadow-card relative overflow-hidden group h-fit"
             >
-              <div className="absolute top-0 right-0 w-48 h-48 bg-amber-500/10 rounded-bl-full -mr-10 -mt-10 transition-transform duration-700 group-hover:scale-150 ease-out"></div>
+              <div className="absolute top-0 right-0 w-48 h-48 bg-amber-500/10 rounded-bl-full -mr-10 -mt-10 transition-transform duration-700 motion-safe:group-hover:scale-150 ease-out"></div>
               <h4 className="font-black text-2xl text-title-iris mb-8 flex items-center gap-3 relative z-10">
                 <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center shadow-inner">
                   <ShieldAlert size={24} />

@@ -151,7 +151,7 @@ export function VisualizerAdminOps({ theme = 'dark' }: { theme?: 'dark' | 'light
               </span>
               <span
                 className={`w-2 h-2 rounded-full ${
-                  r.ok ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
+                  r.ok ? 'bg-emerald-400' : 'bg-amber-400 motion-safe:animate-pulse'
                 }`}
               />
             </span>

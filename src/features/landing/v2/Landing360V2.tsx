@@ -133,7 +133,7 @@ export function Landing360V2() {
             >
               Explorar a plataforma
               <ArrowRight
-                className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                className="ml-2 h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </Button>

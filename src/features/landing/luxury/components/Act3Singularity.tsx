@@ -153,7 +153,7 @@ export function Act3Singularity() {
                 type="button"
                 key={item.title}
                 onClick={() => setActiveQuadrant(index)}
-                className={`text-left cursor-pointer rounded-2xl p-6 sm:p-8 transition-all duration-300 relative overflow-hidden flex flex-col justify-between ${
+                className={`text-left cursor-pointer rounded-2xl p-6 sm:p-8 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 relative overflow-hidden flex flex-col justify-between ${
                   isSelected
                     ? `bg-[#14141A] ${item.borderColor} shadow-[0_0_35px_rgba(0,212,255,0.18)] scale-[1.03] ring-1 ring-[#00D4FF]/30`
                     : 'bg-[#14141A]/50 border border-white/[0.08] hover:border-white/[0.2] hover:bg-[#14141A]/80'
@@ -161,7 +161,7 @@ export function Act3Singularity() {
               >
                 {/* Linha de acento de cor no topo */}
                 <div
-                  className="absolute top-0 left-0 right-0 h-1.5 transition-all duration-300"
+                  className="absolute top-0 left-0 right-0 h-1.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300"
                   style={{
                     backgroundColor: item.color,
                     opacity: isSelected ? 1 : 0.25,

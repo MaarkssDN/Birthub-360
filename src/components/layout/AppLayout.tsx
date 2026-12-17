@@ -366,7 +366,7 @@ export function PageFallback() {
     // uma conexão de longa duração impede a rede de ficar ociosa por definição.
     <div
       data-testid="page-fallback"
-      className="p-8 space-y-6 w-full max-w-7xl mx-auto animate-pulse"
+      className="p-8 space-y-6 w-full max-w-7xl mx-auto motion-safe:animate-pulse"
     >
       <div className="flex justify-between items-center">
         <Skeleton className="h-10 w-48 bg-white/10" />

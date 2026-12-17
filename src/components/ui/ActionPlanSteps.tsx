@@ -30,11 +30,11 @@ export function ActionPlanSteps({
           onMouseEnter={() => {
             if (soundHover) SoundFX.play('hover');
           }}
-          className="group flex gap-3.5 rounded-xl border border-line/75 bg-surface/75 p-3.5 transition-all duration-200 hover:translate-x-1 hover:border-brand/35 hover:bg-surface-elevated hover:shadow-card backdrop-blur-xs"
+          className="group flex gap-3.5 rounded-xl border border-line/75 bg-surface/75 p-3.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 motion-safe:hover:translate-x-1 hover:border-brand/35 hover:bg-surface-elevated hover:shadow-card backdrop-blur-xs"
         >
           <span
             aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand via-brand-2 to-brand font-mono text-xs font-black text-on-brand shadow-[0_2px_10px_rgba(212,175,55,0.3)] transition-transform duration-200 group-hover:scale-110"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand via-brand-2 to-brand font-mono text-xs font-black text-on-brand shadow-[0_2px_10px_rgba(212,175,55,0.3)] transition-transform duration-200 motion-safe:group-hover:scale-110"
           >
             {index + 1}
           </span>

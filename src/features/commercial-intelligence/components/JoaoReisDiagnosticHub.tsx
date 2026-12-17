@@ -249,7 +249,7 @@ Pilar: Commercial Intelligence & Prospecção Ativa
               className={`relative overflow-hidden flex items-center gap-3 rounded-card border p-3.5 text-left transition-colors duration-200 cursor-pointer ${
                 active
                   ? 'border-brand/40 bg-surface shadow-card-hover -translate-y-0.5'
-                  : 'border-line bg-surface shadow-card hover:-translate-y-0.5 hover:shadow-card-hover hover:border-brand/20'
+                  : 'border-line bg-surface shadow-card motion-safe:hover:-translate-y-0.5 hover:shadow-card-hover hover:border-brand/20'
               }`}
             >
               <span

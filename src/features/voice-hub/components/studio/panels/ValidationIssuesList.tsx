@@ -37,7 +37,7 @@ export function ValidationIssuesList({
       {issues.map((iss) => (
         <div
           key={iss.id}
-          className={`p-3 rounded-lg border flex items-start gap-3 transition-all ${
+          className={`p-3 rounded-lg border flex items-start gap-3 transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
             iss.type === 'error'
               ? 'bg-red-500/10 border-red-500/20 text-red-300 shadow-[0_0_10px_rgba(239,68,68,0.1)]'
               : 'bg-amber-500/10 border-amber-500/20 text-amber-300 shadow-[0_0_10px_rgba(245,158,11,0.1)]'

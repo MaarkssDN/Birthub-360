@@ -280,7 +280,7 @@ export function WarRoomArenaView() {
           </div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-title-default tracking-tight mt-1 flex items-center gap-2">
             Arena Interativa de War Room
-            <Flame className="h-6 w-6 text-orange-500 animate-pulse" />
+            <Flame className="h-6 w-6 text-orange-500 motion-safe:animate-pulse" />
           </h1>
           <p className="text-sm text-ink-2 mt-0.5">
             Coloque suas defesas de objeções à prova em tempo real. Avaliação heurística local por
@@ -318,7 +318,7 @@ export function WarRoomArenaView() {
             {/* Modo 1: Duelo de Objeções 1v1 */}
             <Card
               className={cn(
-                'p-5 cursor-pointer transition-all duration-200 border-2 relative overflow-hidden',
+                'p-5 cursor-pointer transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 border-2 relative overflow-hidden',
                 activeMode === 'objection_duel'
                   ? 'border-brand bg-brand/5 shadow-lg shadow-brand/10'
                   : 'border-line/70 hover:border-brand/40 bg-surface-elevated/70',
@@ -440,9 +440,9 @@ export function WarRoomArenaView() {
                 {/* Cronômetro */}
                 <div
                   className={cn(
-                    'flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-xs font-bold transition-all',
+                    'flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color]',
                     timeLeft <= 10
-                      ? 'bg-rose-500/20 text-rose-500 border border-rose-500/40 animate-pulse'
+                      ? 'bg-rose-500/20 text-rose-500 border border-rose-500/40 motion-safe:animate-pulse'
                       : 'bg-surface-2 text-ink border border-line',
                   )}
                 >
@@ -490,7 +490,7 @@ export function WarRoomArenaView() {
                   onChange={(e) => setDefenderInput(e.target.value)}
                   disabled={arenaState !== 'active_round'}
                   placeholder="Estruture sua resposta: valide o sentimento do lead, isole a objeção, ancore o valor comercial e proponha o próximo passo..."
-                  className="w-full rounded-xl border border-line/80 bg-surface/90 p-3 text-sm text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-brand/50 transition-all resize-none"
+                  className="w-full rounded-xl border border-line/80 bg-surface/90 p-3 text-sm text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-brand/50 transition-[transform,opacity,background-color,border-color,box-shadow,color] resize-none"
                 />
 
                 {arenaState === 'active_round' && (
@@ -511,7 +511,7 @@ export function WarRoomArenaView() {
                 )}
 
                 {arenaState === 'evaluating' && (
-                  <div className="py-6 text-center text-sm font-semibold text-brand flex items-center justify-center gap-2 animate-pulse">
+                  <div className="py-6 text-center text-sm font-semibold text-brand flex items-center justify-center gap-2 motion-safe:animate-pulse">
                     <Sparkles className="h-4 w-4 animate-spin" />
                     Heurística de treino avaliando SPIN, aderência ao playbook e tom...
                   </div>
