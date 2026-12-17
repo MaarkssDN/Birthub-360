@@ -65,7 +65,7 @@ export function VersionHistoryPanel() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm motion-safe:animate-fade-in">
       <div className="w-[560px] max-h-[80vh] bg-slate-900 rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-slate-700/50">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-slate-800 shrink-0">
@@ -193,7 +193,7 @@ export function VersionHistoryPanel() {
                     onClick={() => setConfirmingVersion(v.version)}
                     disabled={isRollingBack}
                     aria-label={`Restaurar versão ${v.version}`}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-iris/90 hover:bg-iris text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                    className="shrink-0 px-3 py-1.5 rounded-lg bg-iris/90 hover:bg-iris text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                   >
                     {isRollingBack && rollbackTargetVersion === v.version ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />

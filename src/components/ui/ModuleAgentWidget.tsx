@@ -300,7 +300,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
         aria-label={`Abrir copiloto ${agent.name}`}
         className="relative flex items-center bg-surface-elevated/95 backdrop-blur-xl border border-white/10 p-1.5 pr-4 rounded-full shadow-2xl overflow-hidden group cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand"
       >
-        <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/5 to-white/0 translate-x-[-100%] group-hover:animate-[shimmer_1.5s_infinite]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/5 to-white/0 translate-x-[-100%] motion-safe:group-hover:animate-[shimmer_1.5s_infinite]" />
 
         <div
           className={`relative flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-br ${agent.badgeGradient} shadow-inner bh-character-avatar`}
@@ -433,7 +433,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
             {/* Contexto & Pipeline */}
             <div className="px-5 py-4 border-b border-[#F8F9FF]/10 overflow-y-auto">
               <p className="text-[#F8F9FF]/70 text-xs mb-4 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-green-500 motion-safe:animate-pulse" />
                 {agent.contextMsg}
               </p>
 

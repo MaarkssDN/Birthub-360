@@ -80,7 +80,7 @@ export function AgentForm() {
       )}
 
       {/* Main Glassmorphism Form */}
-      <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-2xl rounded-3xl border border-white/20 dark:border-slate-800/50 shadow-2xl overflow-hidden relative">
+      <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-lg rounded-3xl border border-white/20 dark:border-slate-800/50 shadow-2xl overflow-hidden relative">
         <div className="absolute top-0 right-0 h-64 w-64 bg-brand-500/10 rounded-full blur-3xl -z-10"></div>
         <div className="absolute bottom-0 left-0 h-64 w-64 bg-iris/10 rounded-full blur-3xl -z-10"></div>
 
@@ -165,7 +165,7 @@ export function AgentForm() {
                   type="text"
                   value={config.name}
                   onChange={(e) => setConfig({ ...config, name: e.target.value })}
-                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-sm"
                   placeholder="Ex: Catarina (Vendas)"
                 />
               </div>
@@ -181,7 +181,7 @@ export function AgentForm() {
                   id={`${fieldId}-idioma`}
                   value={config.language}
                   onChange={(e) => setConfig({ ...config, language: e.target.value })}
-                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all shadow-sm"
+                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-sm"
                 >
                   <option value="Português Brasileiro">Português Brasileiro</option>
                   <option value="English (US)">English (US)</option>
@@ -202,7 +202,7 @@ export function AgentForm() {
                 rows={3}
                 value={config.description}
                 onChange={(e) => setConfig({ ...config, description: e.target.value })}
-                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all shadow-sm resize-none"
+                className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-sm resize-none"
                 placeholder="Qual o objetivo principal deste agente?"
               />
             </div>
@@ -223,7 +223,7 @@ export function AgentForm() {
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="px-8 py-3 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-brand-500/30 transform hover:-translate-y-0.5 transition-all flex items-center gap-2 text-sm disabled:opacity-50"
+            className="px-8 py-3 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-brand-500/30 transform motion-safe:hover:-translate-y-0.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center gap-2 text-sm disabled:opacity-50"
           >
             {isSaving ? (
               <div className="flex items-center gap-2">
@@ -263,10 +263,10 @@ function TemplateCard({ active, onClick, icon, title, color }: TemplateCardProps
         }
       }}
       onClick={onClick}
-      className={`group relative overflow-hidden p-6 rounded-2xl border-2 transition-all cursor-pointer ${
+      className={`group relative overflow-hidden p-6 rounded-2xl border-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
         active
           ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-900/10 shadow-md'
-          : 'border-slate-100 dark:border-slate-800 hover:border-brand-300 dark:hover:border-brand-700 bg-white/50 dark:bg-slate-900/50 hover:shadow-lg hover:-translate-y-1'
+          : 'border-slate-100 dark:border-slate-800 hover:border-brand-300 dark:hover:border-brand-700 bg-white/50 dark:bg-slate-900/50 hover:shadow-lg motion-safe:hover:-translate-y-1'
       }`}
     >
       <div

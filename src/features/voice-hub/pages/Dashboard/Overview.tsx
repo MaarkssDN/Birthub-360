@@ -232,7 +232,7 @@ export default function RebuiltExecutiveOverview() {
   const today = new Date();
 
   return (
-    <div className="space-y-8 animate-slide-up text-left">
+    <div className="space-y-8 motion-safe:animate-slide-up text-left">
       {/* HEADER SECTION */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-slate-200 dark:border-slate-800 pb-6">
         <div>
@@ -326,7 +326,7 @@ export default function RebuiltExecutiveOverview() {
         <button
           type="button"
           onClick={() => setActiveTab('kpis')}
-          className={`px-5 py-3 font-bold text-sm border-b-2 transition-all ${
+          className={`px-5 py-3 font-bold text-sm border-b-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
             activeTab === 'kpis'
               ? 'border-brand text-brand'
               : 'border-transparent text-slate-550 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -337,7 +337,7 @@ export default function RebuiltExecutiveOverview() {
         <button
           type="button"
           onClick={() => setActiveTab('audit')}
-          className={`px-5 py-3 font-bold text-sm border-b-2 transition-all flex items-center gap-2 ${
+          className={`px-5 py-3 font-bold text-sm border-b-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center gap-2 ${
             activeTab === 'audit'
               ? 'border-brand text-brand'
               : 'border-transparent text-slate-550 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -348,7 +348,7 @@ export default function RebuiltExecutiveOverview() {
         <button
           type="button"
           onClick={() => setActiveTab('analytics')}
-          className={`px-5 py-3 font-bold text-sm border-b-2 transition-all flex items-center gap-2 ${
+          className={`px-5 py-3 font-bold text-sm border-b-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center gap-2 ${
             activeTab === 'analytics'
               ? 'border-brand text-brand'
               : 'border-transparent text-slate-550 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -360,7 +360,7 @@ export default function RebuiltExecutiveOverview() {
 
       {/* TAB 1: EXECUTIVE METRICS & WIDGETS */}
       {activeTab === 'kpis' && (
-        <div className="space-y-8 animate-fade-in">
+        <div className="space-y-8 motion-safe:animate-fade-in">
           {/* REAL, COUNTABLE KPIS — derived from GET /api/agents and GET /api/call-logs.
               Disponibilidade (SLA) is real too (GET /api/metrics, platform_ready_check — Agente 10,
               see handoff onda-4/10-para-02-sla-telemetria-overview.md): a periodic sample, not a
@@ -507,7 +507,7 @@ export default function RebuiltExecutiveOverview() {
 
       {/* TAB 2: UX AUDIT REPORT (documentation of past UX work on this page — not a live metric) */}
       {activeTab === 'audit' && (
-        <Card className="p-8 space-y-8 animate-fade-in text-left">
+        <Card className="p-8 space-y-8 motion-safe:animate-fade-in text-left">
           <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-750 pb-4">
             <div className="p-2 bg-indigo-50 dark:bg-indigo-950/40 text-iris dark:text-iris rounded-lg">
               <ShieldCheck className="h-6 w-6" />
@@ -605,7 +605,7 @@ export default function RebuiltExecutiveOverview() {
       {/* TAB 3: PRODUCT ANALYTICS — honest placeholder; no funnel/usability-telemetry backend
           exists yet, so this used to show fabricated conversion percentages. */}
       {activeTab === 'analytics' && (
-        <div className="space-y-6 animate-fade-in text-left">
+        <div className="space-y-6 motion-safe:animate-fade-in text-left">
           <EmptyState
             icon={<Code className="h-10 w-10" />}
             title="Analytics de produto ainda não instrumentado"

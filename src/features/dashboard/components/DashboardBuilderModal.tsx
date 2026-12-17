@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button.js';
+import { useFocusTrap } from '../../../lib/useFocusTrap.js';
 import { Card } from '../../../components/ui/Card.js';
 import {
   type DashboardRole,
@@ -71,6 +72,7 @@ export function DashboardBuilderModal({
   onSave,
   onReset,
 }: DashboardBuilderModalProps) {
+  const dialogRef = useFocusTrap<HTMLDivElement>(isOpen, onClose);
   // Estado de trabalho local para poder cancelar sem aplicar
   const [selectedRole, setSelectedRole] = useState<DashboardRole>(currentRole);
   const [orderedWidgets, setOrderedWidgets] = useState<WidgetId[]>(() => {
@@ -148,6 +150,8 @@ export function DashboardBuilderModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="dashboard-builder-title"
@@ -211,7 +215,7 @@ export function DashboardBuilderModal({
                     key={r}
                     type="button"
                     onClick={() => handleRoleChange(r)}
-                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    className={`p-3.5 rounded-xl border text-left transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer flex flex-col justify-between ${
                       isSelected
                         ? 'border-brand bg-brand/5 ring-2 ring-brand/30 shadow-sm'
                         : 'border-line bg-surface hover:bg-surface-2'

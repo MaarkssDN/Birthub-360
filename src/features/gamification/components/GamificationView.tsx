@@ -112,7 +112,7 @@ export function GamificationView() {
               type="button"
               onClick={() => setActiveSubTab('leaderboard')}
               className={cn(
-                'rounded-lg px-3 py-1.5 transition-all flex items-center gap-1.5',
+                'rounded-lg px-3 py-1.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center gap-1.5',
                 activeSubTab === 'leaderboard'
                   ? 'bg-brand text-on-brand shadow-sm font-bold'
                   : 'text-ink-2 hover:text-ink',
@@ -124,7 +124,7 @@ export function GamificationView() {
               type="button"
               onClick={() => setActiveSubTab('warRoom')}
               className={cn(
-                'rounded-lg px-3 py-1.5 transition-all flex items-center gap-1.5',
+                'rounded-lg px-3 py-1.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center gap-1.5',
                 activeSubTab === 'warRoom'
                   ? 'bg-brand text-on-brand shadow-sm font-bold'
                   : 'text-ink-2 hover:text-ink',
@@ -180,7 +180,7 @@ export function GamificationView() {
                       type="button"
                       onClick={() => handlePeriodChange('week')}
                       className={cn(
-                        'rounded-md px-3 py-1 transition-all',
+                        'rounded-md px-3 py-1 transition-[transform,opacity,background-color,border-color,box-shadow,color]',
                         period === 'week'
                           ? 'bg-brand text-on-brand shadow-sm font-bold'
                           : 'text-ink-2 hover:text-ink',
@@ -192,7 +192,7 @@ export function GamificationView() {
                       type="button"
                       onClick={() => handlePeriodChange('month')}
                       className={cn(
-                        'rounded-md px-3 py-1 transition-all',
+                        'rounded-md px-3 py-1 transition-[transform,opacity,background-color,border-color,box-shadow,color]',
                         period === 'month'
                           ? 'bg-brand text-on-brand shadow-sm font-bold'
                           : 'text-ink-2 hover:text-ink',
@@ -204,7 +204,7 @@ export function GamificationView() {
                       type="button"
                       onClick={() => handlePeriodChange('all')}
                       className={cn(
-                        'rounded-md px-3 py-1 transition-all',
+                        'rounded-md px-3 py-1 transition-[transform,opacity,background-color,border-color,box-shadow,color]',
                         period === 'all'
                           ? 'bg-brand text-on-brand shadow-sm font-bold'
                           : 'text-ink-2 hover:text-ink',
@@ -252,7 +252,7 @@ export function GamificationView() {
                           <div
                             key={seller.sellerName}
                             className={cn(
-                              'flex items-center justify-between p-3.5 rounded-xl border transition-all duration-200',
+                              'flex items-center justify-between p-3.5 rounded-xl border transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200',
                               isCurrent
                                 ? 'border-brand/60 bg-brand/5 shadow-sm'
                                 : 'border-line/60 bg-surface/60 hover:bg-surface-interactive',
@@ -401,7 +401,7 @@ export function GamificationView() {
                         <div
                           key={badge.id}
                           className={cn(
-                            'flex items-center gap-3 p-2.5 rounded-lg border text-xs transition-all',
+                            'flex items-center gap-3 p-2.5 rounded-lg border text-xs transition-[transform,opacity,background-color,border-color,box-shadow,color]',
                             badge.unlocked
                               ? 'border-brand/40 bg-brand/5 text-ink'
                               : 'border-line/40 bg-surface/30 text-ink-2/60 opacity-60',

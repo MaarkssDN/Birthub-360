@@ -317,7 +317,10 @@ export function Settings() {
           {/* Conteúdo da Aba — entrada animada a cada troca (300 ms, só
               opacity; sem animação com prefers-reduced-motion). O `key`
               remonta o conteúdo para a animação replayar na troca de aba. */}
-          <div key={activeTab} className="space-y-6 animate-fade-in motion-reduce:animate-none">
+          <div
+            key={activeTab}
+            className="space-y-6 motion-safe:animate-fade-in motion-reduce:animate-none"
+          >
             {activeTab === 'profile' && (
               <div className="space-y-6">
                 <Card variant="bento" spotlight>

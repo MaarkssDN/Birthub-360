@@ -214,7 +214,7 @@ export function VoiceHubView() {
             "Em Produção" (divergência D-07, não resolvida aqui). */}
         <div
           role="alert"
-          className="flex items-start gap-3 p-4 rounded-lg border border-amber-400/50 bg-amber-950/50 text-amber-200 text-sm animate-fade-in motion-reduce:animate-none"
+          className="flex items-start gap-3 p-4 rounded-lg border border-amber-400/50 bg-amber-950/50 text-amber-200 text-sm motion-safe:animate-fade-in motion-reduce:animate-none"
         >
           <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
           <p>

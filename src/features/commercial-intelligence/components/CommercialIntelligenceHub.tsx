@@ -59,7 +59,7 @@ function FilterSelect({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-40 rounded-xl border border-line bg-surface-2/75 px-3 py-2 text-sm font-medium text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-[transform,border-color,box-shadow,background-color] duration-200 hover:-translate-y-0.5 hover:border-brand/35 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="w-40 rounded-xl border border-line bg-surface-2/75 px-3 py-2 text-sm font-medium text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-[transform,border-color,box-shadow,background-color] duration-200 motion-safe:hover:-translate-y-0.5 hover:border-brand/35 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <option value="">{allLabel}</option>
         {withCurrent.map((opt) => (
@@ -159,7 +159,7 @@ export function CommercialIntelligenceHub() {
   return (
     <main className="p06-surface mx-auto w-full max-w-[92rem] flex-1 space-y-5 overflow-y-auto p-4 md:p-8">
       <header
-        className="relative overflow-hidden rounded-[1.7rem] border border-brand/25 bg-surface/94 p-5 shadow-[0_30px_72px_-48px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.07)] md:p-6 group/header transition-all duration-500 hover:shadow-brand/10"
+        className="relative overflow-hidden rounded-[1.7rem] border border-brand/25 bg-surface/94 p-5 shadow-[0_30px_72px_-48px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.07)] md:p-6 group/header transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-500 hover:shadow-brand/10"
         onPointerMove={handleMouseMove}
       >
         {/* Bento Spotlight */}
@@ -211,7 +211,7 @@ export function CommercialIntelligenceHub() {
               type="month"
               value={month}
               onChange={(e) => setMonth(e.target.value || currentMonth())}
-              className="rounded-xl border border-line bg-surface-2/75 px-3 py-2 text-sm font-medium text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-[transform,border-color,box-shadow,background-color] duration-200 hover:-translate-y-0.5 hover:border-brand/35 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="rounded-xl border border-line bg-surface-2/75 px-3 py-2 text-sm font-medium text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-[transform,border-color,box-shadow,background-color] duration-200 motion-safe:hover:-translate-y-0.5 hover:border-brand/35 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             />
             <FilterSelect
               id="ci-company"
@@ -272,7 +272,7 @@ export function CommercialIntelligenceHub() {
               className={`shrink-0 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-[transform,background-color,color,box-shadow,border-color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                 active
                   ? 'border border-brand/20 bg-brand-active text-on-brand shadow-[0_12px_28px_-18px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.16)]'
-                  : 'border border-transparent text-ink-2 hover:-translate-y-0.5 hover:border-line hover:bg-surface-2 hover:text-ink'
+                  : 'border border-transparent text-ink-2 motion-safe:hover:-translate-y-0.5 hover:border-line hover:bg-surface-2 hover:text-ink'
               }`}
             >
               {t.label}

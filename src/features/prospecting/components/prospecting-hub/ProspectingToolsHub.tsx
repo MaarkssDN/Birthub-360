@@ -176,7 +176,7 @@ export function ProspectingToolsHub() {
                     {/* Header: Icon + Category + Badge */}
                     <div className="flex items-start justify-between gap-2 mb-3">
                       <div
-                        className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-[var(--dur-base,240ms)] group-hover:scale-110 shadow-sm ${tool.iconBg} ${tool.iconColor}`}
+                        className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-[var(--dur-base,240ms)] motion-safe:group-hover:scale-110 shadow-sm ${tool.iconBg} ${tool.iconColor}`}
                       >
                         <Icon size={18} strokeWidth={2} />
                       </div>
@@ -187,7 +187,7 @@ export function ProspectingToolsHub() {
                         </span>
                       ) : (
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wide bg-ok/15 text-ok-active dark:text-ok border border-ok/30 flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-ok animate-pulse" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-ok motion-safe:animate-pulse" />
                           Pronto
                         </span>
                       )}
@@ -216,7 +216,7 @@ export function ProspectingToolsHub() {
                     className={`mt-4 pt-3.5 border-t border-line flex items-center justify-between text-xs font-semibold text-ink-2 ${tool.textHover} transition-colors`}
                   >
                     <span>Acessar ferramenta</span>
-                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-[var(--dur-base,240ms)] group-hover:translate-x-1" />
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-[var(--dur-base,240ms)] motion-safe:group-hover:translate-x-1" />
                   </div>
                 </div>
               </motion.button>

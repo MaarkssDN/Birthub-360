@@ -77,7 +77,7 @@ export function RealtimeCockpitWidget() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-4">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-brand/10 text-brand">
-            <Radio className="w-4 h-4 animate-pulse" />
+            <Radio className="w-4 h-4 motion-safe:animate-pulse" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -93,7 +93,7 @@ export function RealtimeCockpitWidget() {
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    isLiveConnected ? 'bg-emerald-500 animate-ping' : 'bg-amber-500'
+                    isLiveConnected ? 'bg-emerald-500 motion-safe:animate-ping' : 'bg-amber-500'
                   }`}
                 />
                 {isLiveConnected ? 'SSE Live' : 'Polling Ativo'}
