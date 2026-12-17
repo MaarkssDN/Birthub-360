@@ -54,6 +54,7 @@ export function getTenantPrisma(organizationId: string) {
             operation === 'groupBy' ||
             operation === 'update' ||
             operation === 'updateMany' ||
+            operation === 'updateManyAndReturn' ||
             operation === 'delete' ||
             operation === 'deleteMany'
           ) {
@@ -106,7 +107,11 @@ export function getTenantPrisma(organizationId: string) {
           }
 
           // Em update e updateMany, garantir que organizationId nunca possa ser alterado no payload
-          if (operation === 'update' || operation === 'updateMany') {
+          if (
+            operation === 'update' ||
+            operation === 'updateMany' ||
+            operation === 'updateManyAndReturn'
+          ) {
             const a = args as Record<string, unknown>;
             if (a.data && typeof a.data === 'object' && 'organizationId' in a.data) {
               // biome-ignore lint/performance/noDelete: remoção obrigatória para segurança multi-tenant

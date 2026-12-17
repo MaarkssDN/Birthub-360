@@ -553,12 +553,16 @@ export async function withRlsContext<T>(
   }
   const store = requestContext.getStore();
   const tenantId = store?.tenantId ?? '';
-  const bypassRls = Boolean((store as Record<string, unknown>)?.bypassRls);
+  // FIX-RLS-TENANT-20261215 (Nilo 13): SQL cru NUNCA herda bypassRls do contexto.
+  // Diferente das operações de model (allowlist por model em resolveBypassRls), aqui não há
+  // model para restringir o raio: um contexto de bootstrap/auth com bypassRls vazado para
+  // qualquer $queryRaw leria/escreveria todas as tabelas com cláusula app.bypass_rls.
+  // Nenhum chamador atual de withRlsContext seta bypassRls (verificado em src/); leitura
+  // cross-tenant legítima deve usar operação de model allowlisted ou API explícita futura.
   return basePrisma.$transaction(
     async (tx) => {
       await tx.$executeRawUnsafe(
-        `SELECT set_config('app.bypass_rls', $1, TRUE), set_config('app.current_tenant_id', $2, TRUE);`,
-        bypassRls ? 'on' : 'off',
+        `SELECT set_config('app.bypass_rls', 'off', TRUE), set_config('app.current_tenant_id', $1, TRUE);`,
         tenantId,
       );
       return fn(tx);

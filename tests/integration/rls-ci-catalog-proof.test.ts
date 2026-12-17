@@ -76,4 +76,34 @@ describe('prova de RLS no banco migrado, como papel sem BYPASSRLS', () => {
     expect(rows.length).toBeGreaterThan(100);
     expect(rows.filter((r) => r.open).map(({ table, policy, cmd }) => ({ table, policy, cmd }))).toEqual([]);
   });
+
+  // FIX-RLS-TENANT-2-20261215 (Nilo 13): espelho no banco migrado do gate estático
+  // globalTableViolations — tabela SEM organizationId/tenantId não pode ter policy de
+  // ESCRITA aberta (cmd <> SELECT com qual = true, ou INSERT com with_check = true).
+  // Leitura de catálogo (SELECT true) e padrão app-context (USING exige tenant setado,
+  // AiEngineSetting/FeatureFlag) continuam permitidos.
+  it('nenhuma tabela global tem policy de escrita aberta (true)', async () => {
+    const { rows } = await pool.query<{ table: string; policy: string; cmd: string }>(
+      `SELECT p.tablename AS "table", p.policyname AS policy, p.cmd
+         FROM pg_policies p
+        WHERE p.schemaname = $1
+          AND p.cmd <> 'SELECT'
+          AND (
+            regexp_replace(coalesce(p.qual, ''), '[()\\s]', '', 'g') = 'true'
+            OR (p.cmd = 'INSERT'
+                AND regexp_replace(coalesce(p.with_check, ''), '[()\\s]', '', 'g') = 'true')
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM pg_attribute a
+              JOIN pg_class c ON c.oid = a.attrelid
+              JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = p.schemaname AND c.relname = p.tablename
+               AND a.attnum > 0 AND NOT a.attisdropped
+               AND a.attname IN ('organizationId', 'tenantId')
+          )
+        ORDER BY 1, 2`,
+      [TARGET_SCHEMA],
+    );
+    expect(rows).toEqual([]);
+  });
 });
