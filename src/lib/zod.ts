@@ -1,19 +1,19 @@
 import { z } from 'zod';
 import { sanitizeCnpj } from './cnpj.js';
 import {
-  sanitizedString,
+  escapeHtmlChars,
   sanitizedOptionalString,
+  sanitizedString,
   sanitizePlainText,
   stripHtmlTags,
-  escapeHtmlChars,
 } from './zodSanitizer.js';
 
 export {
-  sanitizedString,
+  escapeHtmlChars,
   sanitizedOptionalString,
+  sanitizedString,
   sanitizePlainText,
   stripHtmlTags,
-  escapeHtmlChars,
 };
 
 /**
@@ -165,6 +165,27 @@ export const leadSchema = z.object({
   // Checklist de qualificação do SDR (Playbook Comercial Birth Hub 360, seção 4.2) — objeto livre, ver LeadQualification no frontend.
   qualification: z.record(z.string(), z.any()).optional().nullable(),
 });
+
+// FIX-LEADS-UPDATE-SCHEMA: `.partial()` NÃO remove `.default()` — PUT sem
+// status resetava lead para 'Lead Recebido', contato/empresa para 'Ativo' e
+// phones/emails/tags da empresa para []. Schemas de update sem defaults:
+// campo ausente continua ausente.
+export const companyUpdateSchema = companySchema
+  .extend({
+    phones: z.array(z.string()).optional(),
+    emails: z.array(z.string()).optional(),
+    status: z.enum(COMPANY_STATUS).optional(),
+    tags: z.array(z.string()).optional(),
+  })
+  .partial();
+
+export const contactUpdateSchema = contactSchema
+  .extend({ status: z.enum(CONTACT_STATUS).optional() })
+  .partial();
+
+export const leadUpdateSchema = leadSchema
+  .extend({ status: z.enum(LEAD_STATUS).optional() })
+  .partial();
 
 export const activitySchema = z.object({
   type: z.enum(ACTIVITY_TYPE),

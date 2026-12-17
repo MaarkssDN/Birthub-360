@@ -85,25 +85,39 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     // Bloqueia lead duplicado para a mesma empresa no mesmo funil (Lead x Negócio já são
     // objetos distintos por natureza, ver LeadFunnel — não impedimos os dois coexistirem).
     // Cobre o caso de um vendedor tentar capturar uma empresa que outro já capturou.
-    if (validated.companyId) {
+    // FIX-LEADS-DUPLICATE: lead só com contato (sem empresa) escapava do
+    // bloqueio de duplicidade; e o nome do dono era buscado sem escopo de
+    // tenant (owner é texto livre — podia vazar nome de usuário de outra org).
+    if (validated.companyId || validated.contactId) {
       const { prisma } = await import('../../../lib/prisma.js');
       const funnel = validated.funnel ?? 'Lead';
       const existing = await prisma.lead.findFirst({
-        where: { organizationId, companyId: validated.companyId, funnel, deletedAt: null },
+        where: {
+          organizationId,
+          funnel,
+          deletedAt: null,
+          ...(validated.companyId
+            ? { companyId: validated.companyId }
+            : { contactId: validated.contactId }),
+        },
         select: { id: true, owner: true },
       });
       if (existing) {
-        let ownerLabel = existing.owner ?? 'outro usuário';
+        let ownerLabel = 'outro usuário';
         if (existing.owner) {
-          const ownerUser = await prisma.user.findUnique({
-            where: { id: existing.owner },
+          const ownerUser = await prisma.user.findFirst({
+            where: { id: existing.owner, organizationId },
             select: { name: true },
           });
           if (ownerUser?.name) ownerLabel = ownerUser.name;
         }
-        throw new AppError(`Esta empresa já tem um lead capturado por ${ownerLabel}.`, 409, {
-          existingLeadId: existing.id,
-        });
+        throw new AppError(
+          validated.companyId
+            ? `Esta empresa já tem um lead capturado por ${ownerLabel}.`
+            : `Este contato já tem um lead capturado por ${ownerLabel}.`,
+          409,
+          { existingLeadId: existing.id },
+        );
       }
     }
 
@@ -707,9 +721,16 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     if (!leadIds || !Array.isArray(leadIds) || leadIds.length === 0) {
       throw new AppError('Nenhum lead informado para atualização.', 400);
     }
+    // FIX-LEADS-BATCH: lote sem teto processava sequencialmente qualquer
+    // quantidade de ids (timeout com gravação parcial silenciosa) e ids
+    // duplicados contavam/gravavam histórico em dobro.
+    const uniqueLeadIds = [...new Set(leadIds)];
+    if (uniqueLeadIds.length > 500) {
+      throw new AppError('Lote excede o máximo de 500 leads por atualização.', 400);
+    }
     const { prisma } = await import('../../../lib/prisma.js');
     const leads = await prisma.lead.findMany({
-      where: { id: { in: leadIds }, organizationId, deletedAt: null },
+      where: { id: { in: uniqueLeadIds }, organizationId, deletedAt: null },
       select: { id: true, status: true, tags: true, owner: true },
     });
 
