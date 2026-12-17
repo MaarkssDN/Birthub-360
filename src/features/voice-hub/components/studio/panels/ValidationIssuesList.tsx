@@ -51,11 +51,6 @@ export function ValidationIssuesList({
           <div>
             <div className="text-xs font-bold flex items-center gap-1.5">
               {iss.type === 'error' ? 'Erro Crítico' : 'Alerta de Otimização'}
-              {iss.nodeId && (
-                <span className="font-mono text-[9px] bg-white/10 border border-white/10 px-1.5 py-0.5 rounded text-gray-400">
-                  Node ID: {iss.nodeId}
-                </span>
-              )}
             </div>
             <p className="text-xs mt-1 font-medium">{iss.message}</p>
           </div>

@@ -15,7 +15,7 @@ export function LeadDetailDrawerBitrixSection({ lead }: { lead: Lead }) {
           {lead.bitrixLeadId || lead.bitrixDealId ? (
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-500/15 border border-sky-500/30 text-sky-700 dark:text-sky-300">
-                🌐 Sincronizado (#{lead.bitrixLeadId || lead.bitrixDealId})
+                🌐 Sincronizado no Bitrix24
               </span>
               {lead.bitrixSyncedAt && (
                 <span className="text-[10px] text-ink-2">
