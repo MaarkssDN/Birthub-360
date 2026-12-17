@@ -132,7 +132,7 @@ export function VoiceHubConnectionPanel() {
                         <p className="text-sm font-bold text-ink">{conn.label}</p>
                         <p className="text-xs text-ink-2">
                           {conn.baseUrl}
-                          {conn.agentId ? ` — agente ${conn.agentId}` : ''}
+                          {conn.agentId ? ' — agente vinculado' : ''}
                           {conn.hasApiKey ? '' : ' — sem API key cadastrada'}
                           {conn.hasWebhookSecret ? '' : ' — sem segredo de webhook próprio'}
                         </p>
