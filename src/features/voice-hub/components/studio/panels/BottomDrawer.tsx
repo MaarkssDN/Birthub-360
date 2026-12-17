@@ -1,4 +1,5 @@
 import type React from 'react';
+import { usePrefersReducedMotion } from '../../../../../lib/motion.js';
 import { useState } from 'react';
 import {
   Play,
@@ -20,6 +21,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ValidationIssuesList } from './ValidationIssuesList.js';
 
 export function BottomDrawer() {
+  const prefersReduced = usePrefersReducedMotion();
   const [activeTab, setActiveTab] = useState<
     'runtime' | 'errors' | 'events' | 'analytics' | 'catarina'
   >('runtime');
@@ -173,7 +175,7 @@ export function BottomDrawer() {
           {activeTab === 'runtime' && (
             <motion.div
               key="runtime"
-              initial={{ opacity: 0 }}
+              initial={prefersReduced ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="flex-1 flex min-h-0"
@@ -373,7 +375,7 @@ export function BottomDrawer() {
           {activeTab === 'errors' && (
             <motion.div
               key="errors"
-              initial={{ opacity: 0 }}
+              initial={prefersReduced ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="flex-1 p-4 overflow-y-auto space-y-2 bg-transparent"
@@ -406,7 +408,7 @@ export function BottomDrawer() {
           {activeTab === 'catarina' && (
             <motion.div
               key="catarina"
-              initial={{ opacity: 0 }}
+              initial={prefersReduced ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="flex-1 p-4 flex min-h-0 bg-iris/5"

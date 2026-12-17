@@ -45,7 +45,7 @@ export function HolographicCard({
   return (
     <motion.div
       className={cn(
-        'relative overflow-hidden rounded-2xl bg-surface-elevated/80 backdrop-blur-xl border transition-all duration-300',
+        'relative overflow-hidden rounded-2xl bg-surface-elevated/80 backdrop-blur-xl border transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300',
         variantColors[variant],
         intensityMap[intensity],
         onClick && 'cursor-pointer hover:scale-[1.02] active:scale-[0.98]',

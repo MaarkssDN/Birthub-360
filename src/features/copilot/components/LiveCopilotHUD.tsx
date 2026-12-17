@@ -18,6 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
+import { usePrefersReducedMotion } from '../../../lib/motion.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import { toast } from '../../../lib/toast.js';
 import {
@@ -95,6 +96,7 @@ export function LiveCopilotHUD({
   initialMinimized = false,
   initialSize = 'standard',
 }: LiveCopilotHUDProps) {
+  const prefersReduced = usePrefersReducedMotion();
   const sessionState = useLiveCopilotSession();
   const hudId = useId();
 
@@ -449,8 +451,9 @@ export function LiveCopilotHUD({
                               : 'bg-brand'
                       }`}
                       animate={{
-                        scaleY:
-                          voiceState === 'LISTENING' || voiceState === 'SPEAKING'
+                        scaleY: prefersReduced
+                          ? heightPct / 100
+                          : voiceState === 'LISTENING' || voiceState === 'SPEAKING'
                             ? [0.3, heightPct / 100, 0.3]
                             : 0.2,
                       }}

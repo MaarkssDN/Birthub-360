@@ -1,4 +1,5 @@
 import type React from 'react';
+import { usePrefersReducedMotion } from '../../../../../lib/motion.js';
 import { useId, useState } from 'react';
 import {
   Settings2,
@@ -20,6 +21,7 @@ interface InspectorPanelProps {
 }
 
 export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
+  const prefersReduced = usePrefersReducedMotion();
   const [activeTab, setActiveTab] = useState<
     'general' | 'config' | 'variables' | 'connections' | 'analytics' | 'documentation'
   >('general');
@@ -144,7 +146,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
           {activeTab === 'general' && (
             <motion.div
               key="general"
-              initial={{ opacity: 0, y: 5 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className="space-y-5"
@@ -234,7 +236,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
           {activeTab === 'config' && (
             <motion.div
               key="config"
-              initial={{ opacity: 0, y: 5 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className="space-y-5"
@@ -286,7 +288,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
           {activeTab === 'variables' && (
             <motion.div
               key="variables"
-              initial={{ opacity: 0, y: 5 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className="space-y-5"
@@ -386,7 +388,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
           {activeTab === 'connections' && (
             <motion.div
               key="connections"
-              initial={{ opacity: 0, y: 5 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className="space-y-5"
@@ -468,7 +470,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
           {activeTab === 'analytics' && (
             <motion.div
               key="analytics"
-              initial={{ opacity: 0, y: 5 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className="space-y-5"
@@ -532,7 +534,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
           {activeTab === 'documentation' && (
             <motion.div
               key="documentation"
-              initial={{ opacity: 0, y: 5 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className="space-y-4"
