@@ -13,6 +13,7 @@
 // Uso: npx tsx scripts/import-agent-catalog.ts
 import type { AgentDefinitionStatus } from '@prisma/client';
 import { prisma } from '../src/lib/prisma.js';
+import { assertProductionGuard } from './lib/prodGuard.js';
 import { seedCanonicalJobRoles } from '../src/features/job-roles/services/jobRole.service.js';
 import {
   upsertAgentDefinition,
@@ -108,6 +109,8 @@ export interface AgentCatalogImportSummary {
  *  integração, sem precisar spawnar este arquivo como processo separado — mesmo padrão de
  *  `runMultiCargoSeed` em scripts/seed-multi-cargo.ts (Prompt 1). */
 export async function runAgentCatalogImport(): Promise<AgentCatalogImportSummary> {
+  // B-06: guarda dentro da função exportada — vale para CLI e para importação por testes/outros módulos.
+  assertProductionGuard('import-agent-catalog');
   const agents = normalizedCatalog.agents as NormalizedAgent[];
   console.log(`Importando ${agents.length} agentes canônicos de agents.normalized.json...`);
 
