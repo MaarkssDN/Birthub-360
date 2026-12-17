@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runIsolatedSeed } from '../../../prisma/seed.js';
+import { assertSeedEnvironmentSafe, runIsolatedSeed } from '../../../prisma/seed.js';
 
 describe('Agente 14 (Bia) - Isolamento Estrito em prisma/seed.ts', () => {
   it('deve gerar IDs randômicos UUID v4 e manter isolamento por tenantId sem colisões', async () => {
@@ -60,7 +60,26 @@ describe('Agente 14 (Bia) - Isolamento Estrito em prisma/seed.ts', () => {
     expect(res1.lead.organizationId).toBe(res1.organization.id);
 
     // Dados sintéticos devem conter o prefixo rastreável [DEMO-SYNTHETIC]
+    expect(res1.organization.name).toContain('[DEMO-SYNTHETIC]');
+    expect(res1.adminUser.name).toContain('[DEMO-SYNTHETIC]');
+    expect(res1.adminUser.email).toMatch(/@demo\.invalid$/);
     expect(res1.company.legalName).toContain('[DEMO-SYNTHETIC]');
+    expect(res1.company.tradeName).toContain('[DEMO-SYNTHETIC]');
+    expect(res1.contact.name).toContain('[DEMO-SYNTHETIC]');
     expect(res1.lead.title).toContain('[DEMO-SYNTHETIC]');
+    // Filhos da 2ª execução apontam para a org da 2ª execução (sem vazamento entre runs)
+    expect(res2.adminUser.organizationId).toBe(res2.organization.id);
+    expect(res2.lead.organizationId).toBe(res2.organization.id);
+  });
+
+  it('guarda do seed é fail-closed para URL inválida e NODE_ENV=prod', () => {
+    expect(() => assertSeedEnvironmentSafe({ DATABASE_URL: 'não-é-url' })).toThrow(/inválida/);
+    expect(() => assertSeedEnvironmentSafe({ NODE_ENV: 'prod' })).toThrow(/NODE_ENV=production/);
+    expect(() =>
+      assertSeedEnvironmentSafe({ TEST_DATABASE_URL: 'postgres://u:p@db.x.neon.tech/db' }),
+    ).toThrow(/host produtivo/);
+    expect(() =>
+      assertSeedEnvironmentSafe({ DATABASE_URL: 'postgres://u:p@localhost:5432/dev_test' }),
+    ).not.toThrow();
   });
 });
