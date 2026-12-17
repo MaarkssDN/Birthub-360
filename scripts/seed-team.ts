@@ -100,11 +100,13 @@ async function main() {
     `OK  ${user.role.padEnd(10)} ${user.email} (usuário principal configurado com sucesso)`,
   );
 
-  // 2. Deleta todos os demais usuários.
-  const otherUsers = await prisma.user.findMany({
+  // 2. Deleção dos demais usuários: DESLIGADA por padrão (B-06). Só executa com opt-in
+  // explícito SEED_TEAM_DELETE_OTHER_USERS=true — rodar o seed nunca apaga usuários por acidente.
+  const deleteOtherUsers = process.env.SEED_TEAM_DELETE_OTHER_USERS === 'true';
+  const otherUsers = deleteOtherUsers ? await prisma.user.findMany({
     where: { email: { not: DEFAULT_ADMIN_EMAIL } },
     select: { id: true, email: true },
-  });
+  }) : [];
 
   if (otherUsers.length > 0) {
     const otherUserIds = otherUsers.map((candidate) => candidate.id);
@@ -123,6 +125,10 @@ async function main() {
 
     console.log(
       `Removidos ${deleted.count} outros usuários: ${otherUsers.map((candidate) => candidate.email).join(', ')}`,
+    );
+  } else if (!deleteOtherUsers) {
+    console.log(
+      'Demais usuários preservados (defina SEED_TEAM_DELETE_OTHER_USERS=true para remover).',
     );
   } else {
     console.log('Nenhum outro usuário encontrado para deleção.');
