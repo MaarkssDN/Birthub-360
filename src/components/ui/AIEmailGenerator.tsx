@@ -227,7 +227,7 @@ export function AIEmailGenerator({
                 SoundFX.play('click');
                 setTone(value);
               }}
-              className={`px-2.5 py-1 rounded-lg transition-all active:scale-95 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:active:scale-95 cursor-pointer ${
                 tone === value
                   ? 'bg-brand-active text-on-brand font-bold shadow-sm ring-1 ring-brand/30'
                   : 'text-ink-2 hover:text-ink'
@@ -254,7 +254,7 @@ export function AIEmailGenerator({
                 setError('');
                 setCopied(false);
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:active:scale-95 cursor-pointer ${
                 channel === c
                   ? 'bg-brand-active text-on-brand shadow-sm ring-1 ring-brand/30'
                   : 'text-ink-2 hover:text-ink'
@@ -278,7 +278,7 @@ export function AIEmailGenerator({
 
       {!hasResult ? (
         <div className="text-center p-6 border border-dashed border-line rounded-xl bg-surface-2 space-y-3">
-          <Sparkles className="w-8 h-8 text-indigo-400 mx-auto animate-pulse" />
+          <Sparkles className="w-8 h-8 text-indigo-400 mx-auto motion-safe:animate-pulse" />
           <div>
             <p className="text-xs font-bold text-ink mb-1">
               Pronto para gerar{' '}
@@ -336,7 +336,7 @@ export function AIEmailGenerator({
               soundClick
               onClick={generate}
               disabled={generating}
-              className="text-xs text-indigo-400 active:scale-95"
+              className="text-xs text-indigo-400 motion-safe:active:scale-95"
             >
               <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${generating ? 'animate-spin' : ''}`} />
               Regerar com Novo Tom
@@ -347,7 +347,7 @@ export function AIEmailGenerator({
                 variant="outline"
                 size="sm"
                 onClick={copyToClipboard}
-                className="text-xs active:scale-95"
+                className="text-xs motion-safe:active:scale-95"
               >
                 {copied ? (
                   <Check className="w-3.5 h-3.5 text-green-400 mr-1.5" />
@@ -360,7 +360,7 @@ export function AIEmailGenerator({
                 <a
                   href={`mailto:?subject=${encodeURIComponent(emailResult.subject)}&body=${encodeURIComponent(emailResult.body)}`}
                   onClick={() => SoundFX.play('click')}
-                  className="inline-flex items-center justify-center text-xs font-bold px-3.5 py-1.5 rounded-md bg-brand-active text-on-brand hover:brightness-95 transition-all active:scale-95 shadow-md shadow-brand/20"
+                  className="inline-flex items-center justify-center text-xs font-bold px-3.5 py-1.5 rounded-md bg-brand-active text-on-brand hover:brightness-95 transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:active:scale-95 shadow-md shadow-brand/20"
                 >
                   <Send className="w-3.5 h-3.5 mr-1.5" /> Enviar
                 </a>
@@ -369,7 +369,7 @@ export function AIEmailGenerator({
                 <a
                   href={`tel:${phone}`}
                   onClick={() => SoundFX.play('click')}
-                  className="inline-flex items-center justify-center text-xs font-bold px-3.5 py-1.5 rounded-md bg-brand-active text-on-brand hover:brightness-95 transition-all active:scale-95 shadow-md shadow-brand/20"
+                  className="inline-flex items-center justify-center text-xs font-bold px-3.5 py-1.5 rounded-md bg-brand-active text-on-brand hover:brightness-95 transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:active:scale-95 shadow-md shadow-brand/20"
                 >
                   <Phone className="w-3.5 h-3.5 mr-1.5" /> Ligar para {phone}
                 </a>
@@ -380,7 +380,7 @@ export function AIEmailGenerator({
                   onClick={() => SoundFX.play('click')}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center justify-center text-xs font-bold px-3.5 py-1.5 rounded-md bg-brand-active text-on-brand hover:brightness-95 transition-all active:scale-95 shadow-md shadow-brand/20"
+                  className="inline-flex items-center justify-center text-xs font-bold px-3.5 py-1.5 rounded-md bg-brand-active text-on-brand hover:brightness-95 transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:active:scale-95 shadow-md shadow-brand/20"
                 >
                   <WhatsAppIcon className="w-3.5 h-3.5 mr-1.5" /> Enviar WhatsApp
                 </a>

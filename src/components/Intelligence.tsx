@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, type Variants } from 'framer-motion';
+import { scrollBehavior, usePrefersReducedMotion } from '../lib/motion.js';
 import {
   Activity,
   AlertCircle,
@@ -158,6 +159,7 @@ const PERSONAS = [
 ];
 
 export function Intelligence() {
+  const prefersReduced = usePrefersReducedMotion();
   const accent = useBrandAccent();
   const { playbook, info: playbookMeta } = useActivePlaybook();
   const suggestedCompetitors = SUGGESTED_COMPETITORS;
@@ -204,7 +206,7 @@ export function Intelligence() {
 
   useEffect(() => {
     if (result && resultRef.current) {
-      resultRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      resultRef.current.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     }
   }, [result]);
 
@@ -633,7 +635,7 @@ export function Intelligence() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="absolute z-50 inset-x-0 mt-4 p-5 border border-brand/30 rounded-2xl bg-surface/90 backdrop-blur-2xl shadow-2xl shadow-brand/10"
+                className="absolute z-50 inset-x-0 mt-4 p-5 border border-brand/30 rounded-2xl bg-surface/90 backdrop-blur-lg shadow-2xl shadow-brand/10"
               >
                 <div className="flex items-center justify-between mb-4">
                   <span className="text-[10px] tracking-widest font-black uppercase text-brand-ink dark:text-brand flex items-center gap-1.5">
@@ -734,7 +736,7 @@ export function Intelligence() {
                       <tool.icon size={18} />
                     </div>
                     {activeTool === tool.id && (
-                      <span className="w-2 h-2 rounded-full bg-brand animate-ping absolute right-1 top-1"></span>
+                      <span className="w-2 h-2 rounded-full bg-brand motion-safe:animate-ping absolute right-1 top-1"></span>
                     )}
                   </div>
 
@@ -771,7 +773,7 @@ export function Intelligence() {
               </div>
               <div className="flex items-center gap-3">
                 {isGenerating && (
-                  <span className="text-[9px] font-bold uppercase tracking-widest text-brand-ink dark:text-brand animate-pulse">
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-brand-ink dark:text-brand motion-safe:animate-pulse">
                     Sintetizando...
                   </span>
                 )}
@@ -814,17 +816,17 @@ export function Intelligence() {
                   <div className="relative flex items-center justify-center w-32 h-32 mb-8">
                     {/* Orbital Rings */}
                     <motion.div
-                      animate={{ rotate: 360 }}
+                      animate={prefersReduced ? { rotate: 0 } : { rotate: 360 }}
                       transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
                       className="absolute inset-0 border-t border-line border-r border-line border-brand/50 rounded-full"
                     ></motion.div>
                     <motion.div
-                      animate={{ rotate: -360 }}
+                      animate={prefersReduced ? { rotate: 0 } : { rotate: -360 }}
                       transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
                       className="absolute inset-2 border-b border-line border-l border-line border-line rounded-full"
                     ></motion.div>
-                    <div className="absolute inset-4 bg-brand/10 rounded-full blur-md animate-pulse"></div>
-                    <Zap size={32} className="text-brand relative z-10 animate-pulse" />
+                    <div className="absolute inset-4 bg-brand/10 rounded-full blur-md motion-safe:animate-pulse"></div>
+                    <Zap size={32} className="text-brand relative z-10 motion-safe:animate-pulse" />
                   </div>
                   <h3 className="font-black text-2xl text-ink mb-2 tracking-tight">
                     Gerando Inteligência

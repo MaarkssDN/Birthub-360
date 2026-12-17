@@ -123,7 +123,7 @@ export function AnimatedIcon({
           'inline-flex items-center justify-center transition-colors',
           badgeSizes[size],
           badgeStyles[color],
-          interactive && 'cursor-pointer hover:bg-opacity-80 active:scale-95',
+          interactive && 'cursor-pointer hover:bg-opacity-80 motion-safe:active:scale-95',
         )}
       >
         {iconContent}

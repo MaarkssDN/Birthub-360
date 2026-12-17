@@ -76,7 +76,7 @@ export function IntegrationsGrid(): React.ReactElement {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.35, delay: idx * 0.05 }}
-              className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] p-6 hover:border-brand/40 transition-all flex flex-col justify-between shadow-sm"
+              className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] p-6 hover:border-brand/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex flex-col justify-between shadow-sm"
             >
               <div>
                 <div className="flex items-center justify-between mb-4">
@@ -96,7 +96,7 @@ export function IntegrationsGrid(): React.ReactElement {
 
               <div className="mt-4 pt-4 border-t border-slate-200/60 dark:border-white/5 flex items-center justify-between text-xs font-medium text-brand cursor-pointer group">
                 <span>Ver documentação da API</span>
-                <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                <ArrowUpRight className="w-3.5 h-3.5 transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" />
               </div>
             </motion.div>
           ))}

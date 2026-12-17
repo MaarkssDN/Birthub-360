@@ -145,7 +145,7 @@ export function PlaybooksHub() {
 
         {/* Lista de Playbooks — ledger de linhas (uma por playbook) */}
         {loading ? (
-          <div className="flex flex-col gap-4 animate-pulse">
+          <div className="flex flex-col gap-4 motion-safe:animate-pulse">
             <div className="h-24 bg-[var(--surface-2)] rounded-xl" />
             <div className="h-24 bg-[var(--surface-2)] rounded-xl" />
           </div>

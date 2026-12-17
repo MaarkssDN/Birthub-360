@@ -17,7 +17,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import {
   Alert,
@@ -30,6 +30,7 @@ import {
 } from '../../components/design-system/index.js';
 import type { AgentRecord, CallLogEntry, FetchStatus, ReadyChecks } from './overviewMetrics.js';
 import { ChecklistItem, PendingAlert } from './overviewWidgets.js';
+import { usePrefersReducedMotion } from '../../../../lib/motion.js';
 
 // Compact onboarding wizard + permanent checklist. `checklist === null` means the server state
 // has not loaded yet — the panel renders skeletons instead of flashing default "done" state.
@@ -52,6 +53,7 @@ export function OnboardingPanel({
   progress: number;
   onUpdateChecklist: (key: string, value: boolean) => void;
 }) {
+  const prefersReduced = usePrefersReducedMotion();
   const navigate = useNavigate();
 
   if (checklist === null) {
@@ -71,9 +73,9 @@ export function OnboardingPanel({
     <AnimatePresence>
       {!wizardCollapsed && (
         <motion.div
-          initial={{ opacity: 0, y: -10 }}
+          initial={prefersReduced ? false : { opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, height: 0 }}
+          exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
           className="grid grid-cols-1 lg:grid-cols-3 gap-6 bg-brand-50/50 dark:bg-brand-950/20 p-6 rounded-2xl border border-brand-100 dark:border-brand-900/40"
         >
           {/* Onboarding Wizard (Left 2 cols) */}
@@ -135,7 +137,7 @@ export function OnboardingPanel({
                   type="button"
                   key={item.step}
                   onClick={() => onWizardStep(item.step)}
-                  className={`p-2.5 rounded-lg border text-center transition-all ${
+                  className={`p-2.5 rounded-lg border text-center transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                     wizardStep === item.step
                       ? 'bg-white dark:bg-slate-800 border-brand shadow-sm font-bold text-slate-900 dark:text-white'
                       : 'bg-transparent border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:bg-white/40'

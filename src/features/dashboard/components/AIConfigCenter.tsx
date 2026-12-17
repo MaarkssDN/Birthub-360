@@ -207,7 +207,7 @@ export const AIConfigCenter: React.FC = () => {
               return (
                 <div
                   key={tool.key}
-                  className="rounded-card border border-line bg-surface-2/60 backdrop-blur-sm p-4 flex flex-col gap-3 hover:border-brand/40 hover:bg-surface-2 transition-all duration-200 shadow-xs"
+                  className="rounded-card border border-line bg-surface-2/60 backdrop-blur-sm p-4 flex flex-col gap-3 hover:border-brand/40 hover:bg-surface-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 shadow-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-sm text-ink">{tool.label}</span>
@@ -220,7 +220,7 @@ export const AIConfigCenter: React.FC = () => {
                       <select
                         value={setting.model}
                         onChange={(e) => handleModelChange(tool.key, e.target.value)}
-                        className="bg-surface/90 border border-line rounded-lg px-2 py-1.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 hover:border-brand/40 transition-all cursor-pointer"
+                        className="bg-surface/90 border border-line rounded-lg px-2 py-1.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 hover:border-brand/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer"
                       >
                         {MODEL_OPTIONS.map((m) => (
                           <option key={m.value} value={m.value}>

@@ -10,7 +10,7 @@ export function DiagnosticBottlenecksTab() {
         </h3>
 
         <div className="space-y-3">
-          <div className="flex gap-3 rounded-2xl border border-critical/30 bg-critical/5 p-4 transition-transform hover:translate-x-1">
+          <div className="flex gap-3 rounded-2xl border border-critical/30 bg-critical/5 p-4 transition-transform motion-safe:hover:translate-x-1">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-critical/15 text-critical">
               <AlertTriangle className="h-4 w-4" />
             </span>
@@ -26,7 +26,7 @@ export function DiagnosticBottlenecksTab() {
             </div>
           </div>
 
-          <div className="flex gap-3 rounded-2xl border border-critical/30 bg-critical/5 p-4 transition-transform hover:translate-x-1">
+          <div className="flex gap-3 rounded-2xl border border-critical/30 bg-critical/5 p-4 transition-transform motion-safe:hover:translate-x-1">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-critical/15 text-critical">
               <AlertTriangle className="h-4 w-4" />
             </span>

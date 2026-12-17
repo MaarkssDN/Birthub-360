@@ -120,7 +120,7 @@ export function VoiceCallActivity() {
         {loading && calls.length === 0 && (
           <div className="space-y-2">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-16 animate-pulse rounded-xl bg-surface-2" />
+              <div key={i} className="h-16 motion-safe:animate-pulse rounded-xl bg-surface-2" />
             ))}
           </div>
         )}
