@@ -27,7 +27,7 @@ export function Landing360LoginDossier() {
 
         {/* 3 Pilares com Micro-Métricas e Ícones */}
         <div className="space-y-3.5">
-          <div className="p-3.5 rounded-2xl bg-white/70 dark:bg-[#0C1526]/70 border border-slate-200/80 dark:border-slate-800/80 backdrop-blur-sm transition-all hover:border-[#00D4FF]/40">
+          <div className="p-3.5 rounded-2xl bg-white/70 dark:bg-[#0C1526]/70 border border-slate-200/80 dark:border-slate-800/80 backdrop-blur-sm transition-[transform,opacity,background-color,border-color,box-shadow,color] hover:border-[#00D4FF]/40">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-xl bg-[#00D4FF]/10 text-[#00D4FF] flex items-center justify-center shrink-0 mt-0.5 border border-[#00D4FF]/20">
                 <ShieldCheck className="w-4 h-4" />
@@ -44,7 +44,7 @@ export function Landing360LoginDossier() {
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-white/70 dark:bg-[#0C1526]/70 border border-slate-200/80 dark:border-slate-800/80 backdrop-blur-sm transition-all hover:border-[#00D4FF]/40">
+          <div className="p-3.5 rounded-2xl bg-white/70 dark:bg-[#0C1526]/70 border border-slate-200/80 dark:border-slate-800/80 backdrop-blur-sm transition-[transform,opacity,background-color,border-color,box-shadow,color] hover:border-[#00D4FF]/40">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0 mt-0.5 border border-purple-500/20">
                 <Cpu className="w-4 h-4" />
@@ -61,7 +61,7 @@ export function Landing360LoginDossier() {
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-white/70 dark:bg-[#0C1526]/70 border border-slate-200/80 dark:border-slate-800/80 backdrop-blur-sm transition-all hover:border-[#00D4FF]/40">
+          <div className="p-3.5 rounded-2xl bg-white/70 dark:bg-[#0C1526]/70 border border-slate-200/80 dark:border-slate-800/80 backdrop-blur-sm transition-[transform,opacity,background-color,border-color,box-shadow,color] hover:border-[#00D4FF]/40">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5 border border-amber-500/20">
                 <Lock className="w-4 h-4" />

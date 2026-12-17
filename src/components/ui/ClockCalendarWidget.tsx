@@ -132,7 +132,7 @@ export function ClockCalendarWidget() {
                 }}
                 aria-label={`Ver compromissos do dia ${day}`}
                 aria-pressed={isSelected}
-                className={`py-2 rounded-xl transition-all duration-200 relative flex flex-col items-center justify-center cursor-pointer ${
+                className={`py-2 rounded-xl transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 relative flex flex-col items-center justify-center cursor-pointer ${
                   isToday
                     ? 'bg-gradient-to-br from-brand via-brand-2 to-brand text-on-brand font-black shadow-[0_0_12px_rgba(212,175,55,0.4)] scale-105'
                     : isSelected

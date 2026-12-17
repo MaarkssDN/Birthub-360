@@ -1,4 +1,5 @@
 import type React from 'react';
+import { usePrefersReducedMotion } from '../../../../../lib/motion.js';
 import { useId, useState } from 'react';
 import {
   Settings2,
@@ -20,6 +21,7 @@ interface InspectorPanelProps {
 }
 
 export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
+  const prefersReduced = usePrefersReducedMotion();
   const [activeTab, setActiveTab] = useState<
     'general' | 'config' | 'variables' | 'connections' | 'analytics' | 'documentation'
   >('general');
@@ -144,7 +146,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
           {activeTab === 'general' && (
             <motion.div
               key="general"
-              initial={{ opacity: 0, y: 5 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className="space-y-5"
@@ -168,7 +170,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                       type="text"
                       value={data.label}
                       onChange={handleLabelChange}
-                      className="w-full text-sm px-3 py-2 bg-white/5 border border-white/10 rounded-lg focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 outline-none transition-all text-gray-200 placeholder-gray-600"
+                      className="w-full text-sm px-3 py-2 bg-white/5 border border-white/10 rounded-lg focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 outline-none transition-[transform,opacity,background-color,border-color,box-shadow,color] text-gray-200 placeholder-gray-600"
                     />
                   </div>
                   <div>
@@ -182,7 +184,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                       id={descriptionId}
                       value={typeof data.description === 'string' ? data.description : ''}
                       onChange={handleDescChange}
-                      className="w-full text-sm px-3 py-2 bg-white/5 border border-white/10 rounded-lg focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 outline-none resize-none h-24 transition-all text-gray-200 placeholder-gray-600"
+                      className="w-full text-sm px-3 py-2 bg-white/5 border border-white/10 rounded-lg focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 outline-none resize-none h-24 transition-[transform,opacity,background-color,border-color,box-shadow,color] text-gray-200 placeholder-gray-600"
                       placeholder="Ex: Este prompt acolhe o cliente e valida o telefone inicial..."
                     />
                   </div>
@@ -234,7 +236,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
           {activeTab === 'config' && (
             <motion.div
               key="config"
-              initial={{ opacity: 0, y: 5 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className="space-y-5"
@@ -264,7 +266,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                             id={configFieldId}
                             value={String(value)}
                             onChange={(e) => handleConfigChange(key, e.target.value)}
-                            className="w-full text-xs p-2 bg-black/20 border border-white/10 rounded focus:bg-white/10 focus:border-indigo-500/50 outline-none transition-all h-28 font-sans text-gray-200 placeholder-gray-600"
+                            className="w-full text-xs p-2 bg-black/20 border border-white/10 rounded focus:bg-white/10 focus:border-indigo-500/50 outline-none transition-[transform,opacity,background-color,border-color,box-shadow,color] h-28 font-sans text-gray-200 placeholder-gray-600"
                           />
                         ) : (
                           <input
@@ -272,7 +274,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                             type="text"
                             value={String(value)}
                             onChange={(e) => handleConfigChange(key, e.target.value)}
-                            className="w-full text-xs px-2.5 py-1.5 bg-black/20 border border-white/10 rounded focus:bg-white/10 focus:border-indigo-500/50 outline-none transition-all font-sans text-gray-200 placeholder-gray-600"
+                            className="w-full text-xs px-2.5 py-1.5 bg-black/20 border border-white/10 rounded focus:bg-white/10 focus:border-indigo-500/50 outline-none transition-[transform,opacity,background-color,border-color,box-shadow,color] font-sans text-gray-200 placeholder-gray-600"
                           />
                         )}
                       </div>
@@ -286,7 +288,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
           {activeTab === 'variables' && (
             <motion.div
               key="variables"
-              initial={{ opacity: 0, y: 5 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className="space-y-5"
@@ -386,7 +388,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
           {activeTab === 'connections' && (
             <motion.div
               key="connections"
-              initial={{ opacity: 0, y: 5 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className="space-y-5"
@@ -468,7 +470,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
           {activeTab === 'analytics' && (
             <motion.div
               key="analytics"
-              initial={{ opacity: 0, y: 5 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className="space-y-5"
@@ -532,7 +534,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
           {activeTab === 'documentation' && (
             <motion.div
               key="documentation"
-              initial={{ opacity: 0, y: 5 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className="space-y-4"

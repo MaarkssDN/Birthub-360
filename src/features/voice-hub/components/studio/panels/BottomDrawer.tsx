@@ -1,4 +1,5 @@
 import type React from 'react';
+import { usePrefersReducedMotion } from '../../../../../lib/motion.js';
 import { useState } from 'react';
 import {
   Play,
@@ -20,6 +21,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ValidationIssuesList } from './ValidationIssuesList.js';
 
 export function BottomDrawer() {
+  const prefersReduced = usePrefersReducedMotion();
   const [activeTab, setActiveTab] = useState<
     'runtime' | 'errors' | 'events' | 'analytics' | 'catarina'
   >('runtime');
@@ -173,7 +175,7 @@ export function BottomDrawer() {
           {activeTab === 'runtime' && (
             <motion.div
               key="runtime"
-              initial={{ opacity: 0 }}
+              initial={prefersReduced ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="flex-1 flex min-h-0"
@@ -195,7 +197,7 @@ export function BottomDrawer() {
                     <button
                       type="button"
                       onClick={startSimulation}
-                      className="flex-1 py-2 px-3 bg-iris/90 hover:bg-iris text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(99,102,241,0.3)] border border-indigo-500/50 transition-all"
+                      className="flex-1 py-2 px-3 bg-iris/90 hover:bg-iris text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(99,102,241,0.3)] border border-indigo-500/50 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" /> Play Flow
                     </button>
@@ -205,7 +207,7 @@ export function BottomDrawer() {
                         <button
                           type="button"
                           onClick={resumeSimulation}
-                          className="flex-1 py-2 px-3 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.3)] border border-emerald-500/50 transition-all"
+                          className="flex-1 py-2 px-3 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.3)] border border-emerald-500/50 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                         >
                           <Play className="w-3.5 h-3.5 fill-current" /> Resume
                         </button>
@@ -213,7 +215,7 @@ export function BottomDrawer() {
                         <button
                           type="button"
                           onClick={pauseSimulation}
-                          className="flex-1 py-2 px-3 bg-amber-600/90 hover:bg-amber-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(245,158,11,0.3)] border border-amber-500/50 transition-all"
+                          className="flex-1 py-2 px-3 bg-amber-600/90 hover:bg-amber-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(245,158,11,0.3)] border border-amber-500/50 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                         >
                           <Pause className="w-3.5 h-3.5" /> Pause
                         </button>
@@ -223,7 +225,7 @@ export function BottomDrawer() {
                         type="button"
                         onClick={stepSimulationForward}
                         title="Step Forward (Next Node)"
-                        className="p-2 bg-white/10 hover:bg-white/20 text-gray-300 rounded-lg text-xs font-semibold transition-all border border-white/5"
+                        className="p-2 bg-white/10 hover:bg-white/20 text-gray-300 rounded-lg text-xs font-semibold transition-[transform,opacity,background-color,border-color,box-shadow,color] border border-white/5"
                       >
                         <FastForward className="w-3.5 h-3.5" />
                       </button>
@@ -231,7 +233,7 @@ export function BottomDrawer() {
                       <button
                         type="button"
                         onClick={stopSimulation}
-                        className="py-2 px-3 bg-red-600/90 hover:bg-red-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(239,68,68,0.3)] border border-red-500/50 transition-all"
+                        className="py-2 px-3 bg-red-600/90 hover:bg-red-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(239,68,68,0.3)] border border-red-500/50 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                       >
                         <Square className="w-3.5 h-3.5 fill-current" /> Stop
                       </button>
@@ -373,7 +375,7 @@ export function BottomDrawer() {
           {activeTab === 'errors' && (
             <motion.div
               key="errors"
-              initial={{ opacity: 0 }}
+              initial={prefersReduced ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="flex-1 p-4 overflow-y-auto space-y-2 bg-transparent"
@@ -406,7 +408,7 @@ export function BottomDrawer() {
           {activeTab === 'catarina' && (
             <motion.div
               key="catarina"
-              initial={{ opacity: 0 }}
+              initial={prefersReduced ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="flex-1 p-4 flex min-h-0 bg-iris/5"
@@ -425,7 +427,7 @@ export function BottomDrawer() {
                     type="button"
                     disabled={isAiLoading}
                     onClick={() => handleAiRefactor('simplify')}
-                    className="py-1.5 px-2.5 bg-white/5 border border-white/10 hover:border-indigo-500/50 hover:bg-white/10 text-left rounded-md text-xs font-medium text-gray-300 flex items-center justify-between transition-all"
+                    className="py-1.5 px-2.5 bg-white/5 border border-white/10 hover:border-indigo-500/50 hover:bg-white/10 text-left rounded-md text-xs font-medium text-gray-300 flex items-center justify-between transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                   >
                     <span>Simplificar Estrutura</span>
                     <Sparkles className="w-3.5 h-3.5 text-iris shrink-0" />
@@ -434,7 +436,7 @@ export function BottomDrawer() {
                     type="button"
                     disabled={isAiLoading}
                     onClick={() => handleAiRefactor('reduceCost')}
-                    className="py-1.5 px-2.5 bg-white/5 border border-white/10 hover:border-indigo-500/50 hover:bg-white/10 text-left rounded-md text-xs font-medium text-gray-300 flex items-center justify-between transition-all"
+                    className="py-1.5 px-2.5 bg-white/5 border border-white/10 hover:border-indigo-500/50 hover:bg-white/10 text-left rounded-md text-xs font-medium text-gray-300 flex items-center justify-between transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                   >
                     <span>Reduzir Custos (Flash Engines)</span>
                     <Sparkles className="w-3.5 h-3.5 text-purple-400 shrink-0" />
@@ -443,7 +445,7 @@ export function BottomDrawer() {
                     type="button"
                     disabled={isAiLoading}
                     onClick={() => handleAiRefactor('reduceLatency')}
-                    className="py-1.5 px-2.5 bg-white/5 border border-white/10 hover:border-indigo-500/50 hover:bg-white/10 text-left rounded-md text-xs font-medium text-gray-300 flex items-center justify-between transition-all"
+                    className="py-1.5 px-2.5 bg-white/5 border border-white/10 hover:border-indigo-500/50 hover:bg-white/10 text-left rounded-md text-xs font-medium text-gray-300 flex items-center justify-between transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                   >
                     <span>Diminuir Latência Geral</span>
                     <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -452,7 +454,7 @@ export function BottomDrawer() {
                     type="button"
                     disabled={isAiLoading}
                     onClick={() => handleAiRefactor('moreHuman')}
-                    className="py-1.5 px-2.5 bg-white/5 border border-white/10 hover:border-indigo-500/50 hover:bg-white/10 text-left rounded-md text-xs font-medium text-gray-300 flex items-center justify-between transition-all"
+                    className="py-1.5 px-2.5 bg-white/5 border border-white/10 hover:border-indigo-500/50 hover:bg-white/10 text-left rounded-md text-xs font-medium text-gray-300 flex items-center justify-between transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                   >
                     <span>Tornar mais Humano e Empático</span>
                     <Sparkles className="w-3.5 h-3.5 text-pink-400 shrink-0" />
@@ -526,7 +528,7 @@ export function BottomDrawer() {
                     <button
                       type="submit"
                       disabled={isAiLoading || !aiPrompt.trim()}
-                      className="py-1.5 px-4 bg-iris/90 hover:bg-iris disabled:bg-white/10 disabled:text-gray-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-[0_0_15px_rgba(99,102,241,0.3)] transition-all shrink-0 border border-indigo-500/50"
+                      className="py-1.5 px-4 bg-iris/90 hover:bg-iris disabled:bg-white/10 disabled:text-gray-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-[0_0_15px_rgba(99,102,241,0.3)] transition-[transform,opacity,background-color,border-color,box-shadow,color] shrink-0 border border-indigo-500/50"
                     >
                       {isAiLoading ? (
                         <>

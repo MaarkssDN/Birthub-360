@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { scrollBehavior } from '../../../lib/motion.js';
 import { Act1Hero } from './components/Act1Hero.js';
 import { Act2Dissonance } from './components/Act2Dissonance.js';
 import { Act3Singularity } from './components/Act3Singularity.js';
@@ -16,7 +17,7 @@ export function LuxuryLandingPage() {
   const scrollToPrivateAccess = () => {
     const el = document.getElementById('acesso');
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+      el.scrollIntoView({ behavior: scrollBehavior() });
     }
   };
 
