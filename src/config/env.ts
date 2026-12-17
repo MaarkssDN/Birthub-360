@@ -362,6 +362,22 @@ const envSchema = z
     // agentMemoryCleanup.worker.ts.
     AGENT_MEMORY_RETENTION_DAYS: z.coerce.number().int().positive().default(90),
 
+    // ── Expurgo de logs técnicos (AILog/BitrixSyncLog/ExternalCrmSyncLog) ──
+    // Prazos já vigentes no código (90d/60d, retentionPurge.service.ts), mas o
+    // serviço não tinha caller de produção (FIX-RETENCAO-LGPD-20261215). O
+    // worker retentionPurge.worker.ts só é criado/agendado com opt-in
+    // explícito: default false = nenhum expurgo real por efeito de deploy.
+    RETENTION_PURGE_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    // Segundo opt-in, fail-closed: mesmo com o worker ligado, o ciclo só
+    // CONTA elegíveis até esta flag ser desligada explicitamente.
+    RETENTION_PURGE_DRY_RUN: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+
     // ── Base legal LGPD para dado pessoal enviado a provedor de IA externo ──────
     // Ponto único de verificação em guardrails.service.ts (hasPiiExternalConsent/
     // assertPiiExternalConsent), consumido pelos caminhos reais que buscam dado pessoal de um
