@@ -34,7 +34,7 @@ export interface FieldMeetingAudioPayload {
   meetingNotes?: string;
 }
 
-export type OfflineOperationStatus = 'pending' | 'syncing' | 'synced' | 'failed';
+export type OfflineOperationStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict';
 
 export interface OfflineQueueItem<TPayload = unknown> {
   id: string;
@@ -57,6 +57,12 @@ export interface OfflineQueueItem<TPayload = unknown> {
   lastError?: string;
   temporaryId?: string;
   dependsOnTempId?: string;
+  /** Escopo (tenant:usuário) que enfileirou; item de outro escopo nunca é enviado. */
+  tenantScope?: string;
+  /** Versão base do registro no servidor (optimistic lock via If-Match). */
+  baseVersion?: string;
+  /** Epoch ms antes do qual o item não deve ser reenviado (backoff). */
+  nextRetryAt?: number;
   meta?: Record<string, unknown>;
 }
 
@@ -73,6 +79,7 @@ export interface OfflineSyncStats {
   pending: number;
   syncing: number;
   failed: number;
+  conflict: number;
   isOnline: boolean;
 }
 
@@ -170,6 +177,12 @@ export function generateTemporaryId(prefix = 'temp'): string {
  */
 export const IDEMPOTENCY_HEADER_NAME = 'X-Idempotency-Key';
 
+/** Backoff exponencial com jitter, teto de 5 min: 1s,2s,4s,... + até 1s. */
+export function computeBackoffMs(retryCount: number): number {
+  const base = Math.min(1000 * 2 ** Math.max(0, retryCount - 1), 300_000);
+  return base + Math.floor(Math.random() * 1000);
+}
+
 /**
  * Gera chave de idempotência opaca e estável para uma operação do outbox.
  * UUID v4 quando disponível; fallback com timestamp+random para runtimes antigos.
@@ -250,8 +263,24 @@ export function extractEntityId(response: unknown): string | undefined {
 /**
  * Verifica se um erro retornado é transitório de rede ou permanente de validação/cliente.
  */
+export function extractHttpStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const e = error as Record<string, unknown>;
+  for (const v of [e.status, e.statusCode, (e.response as Record<string, unknown> | undefined)?.status]) {
+    if (typeof v === 'number') return v;
+  }
+  const m = String(e.message ?? '').match(/status\s+(\d{3})/i);
+  return m ? Number(m[1]) : undefined;
+}
+
+export function isConflictError(error: unknown): boolean {
+  return extractHttpStatus(error) === 409;
+}
+
 export function isTransientNetworkError(error: unknown): boolean {
   if (!error) return false;
+  const status = extractHttpStatus(error);
+  if (status !== undefined) return status === 408 || status === 429 || status >= 500;
   const message = error instanceof Error ? error.message : String(error);
   const transientPatterns = [
     /não foi possível conectar ao servidor/i,
@@ -347,6 +376,9 @@ export class OfflineSyncService {
   private maxRetries: number;
   private storageKey: string;
   private idMapKey: string;
+  private tenantScope: string | undefined;
+  private readonly explicitKeys: boolean;
+  private persistChain: Promise<void> = Promise.resolve();
 
   private queue: OfflineQueueItem[] = [];
   private idMap = new Map<string, string>();
@@ -359,7 +391,7 @@ export class OfflineSyncService {
    * do storage (possivelmente de forma assíncrona/criptografada). Todos os
    * métodos públicos que leem ou mutam a fila devem aguardar `ready`.
    */
-  public readonly ready: Promise<void>;
+  public ready: Promise<void>;
 
   constructor(options: OfflineSyncServiceOptions = {}) {
     this.storage = options.storage || createDefaultOfflineStorage();
@@ -369,6 +401,8 @@ export class OfflineSyncService {
     // Isolamento multi-tenant: com tenantId e sem chaves explícitas, o storage da
     // fila é namespacado por tenant — mutações pendentes de uma conta nunca são
     // reenviadas sob a sessão de outra conta no mesmo dispositivo.
+    this.tenantScope = options.tenantId;
+    this.explicitKeys = Boolean(options.storageKey || options.idMapKey);
     const tenantSuffix = options.tenantId ? `:${options.tenantId}` : '';
     this.storageKey = options.storageKey || `${DEFAULT_STORAGE_KEY}${tenantSuffix}`;
     this.idMapKey = options.idMapKey || `${DEFAULT_ID_MAP_KEY}${tenantSuffix}`;
@@ -384,7 +418,7 @@ export class OfflineSyncService {
         status: online ? 'online' : 'offline',
       });
       if (online && this.autoSync) {
-        void this.sync();
+        void this.sync({ respectBackoff: true });
       }
     });
   }
@@ -434,25 +468,53 @@ export class OfflineSyncService {
   /**
    * Persiste fila de operações no armazenamento local.
    */
-  private async persistQueue(): Promise<void> {
-    try {
-      const serialized = JSON.stringify(this.queue);
-      await this.storage.setItem(this.storageKey, serialized);
-    } catch (err) {
-      console.error('[OfflineSync] Falha ao persistir fila localmente:', err);
+  private persistQueue(): Promise<void> {
+    // Serializa escritas (sem sobrescrita fora de ordem) e PROPAGA falha:
+    // quem enfileira só recebe sucesso se o item estiver persistido de verdade.
+    const run = this.persistChain.then(async () => {
+      await this.storage.setItem(this.storageKey, JSON.stringify(this.queue));
+    });
+    this.persistChain = run.catch(() => undefined);
+    return run;
+  }
+
+  /**
+   * Liga a fila ao escopo da sessão atual (tenant:usuário). Trocar de escopo
+   * recarrega a fila namespacada daquele escopo; a fila legada global e as de
+   * outros escopos ficam em quarentena no aparelho, nunca reenviadas sob
+   * outra conta. Sem escopo (null), o sync fica bloqueado para itens com dono.
+   */
+  public async setTenantScope(scope: string | null): Promise<void> {
+    const next = scope ?? undefined;
+    if (next === this.tenantScope) { await this.ready; return; }
+    await this.ready;
+    await this.persistChain;
+    this.tenantScope = next;
+    if (!this.explicitKeys) {
+      const suffix = next ? `:${next}` : '';
+      this.storageKey = `${DEFAULT_STORAGE_KEY}${suffix}`;
+      this.idMapKey = `${DEFAULT_ID_MAP_KEY}${suffix}`;
     }
+    this.queue = [];
+    this.idMap = new Map();
+    this.ready = this.loadFromStorage();
+    await this.ready;
+    this.emit({ type: 'queue_loaded', pendingCount: this.getPendingCount() });
+  }
+
+  public getTenantScope(): string | undefined {
+    return this.tenantScope;
   }
 
   /**
    * Persiste mapeamento de IDs temporários no armazenamento local.
    */
-  private async persistIdMap(): Promise<void> {
-    try {
-      const obj = Object.fromEntries(this.idMap.entries());
-      await this.storage.setItem(this.idMapKey, JSON.stringify(obj));
-    } catch (err) {
-      console.error('[OfflineSync] Falha ao persistir mapeamentos de IDs:', err);
-    }
+  private persistIdMap(): Promise<void> {
+    const run = this.persistChain.then(async () => {
+      await this.storage.setItem(this.idMapKey, JSON.stringify(Object.fromEntries(this.idMap.entries())));
+    });
+    this.persistChain = run.catch(() => undefined);
+    return run;
   }
 
   /**
@@ -492,6 +554,7 @@ export class OfflineSyncService {
     payload: T;
     temporaryId?: string;
     dependsOnTempId?: string;
+    baseVersion?: string;
     meta?: Record<string, unknown>;
   }): Promise<OfflineQueueItem<T>> {
     await this.ready;
@@ -510,16 +573,24 @@ export class OfflineSyncService {
       maxRetries: this.maxRetries,
       temporaryId: params.temporaryId,
       dependsOnTempId: params.dependsOnTempId,
+      tenantScope: this.tenantScope,
+      baseVersion: params.baseVersion,
       meta: params.meta,
     };
 
     this.queue.push(item as OfflineQueueItem);
-    void this.persistQueue();
+    try {
+      await this.persistQueue();
+    } catch (err) {
+      // Verdade de sync: sem persistência confirmada, nada foi enfileirado.
+      this.queue = this.queue.filter((q) => q.id !== item.id);
+      throw err;
+    }
     this.emit({ type: 'enqueued', item: item as OfflineQueueItem });
 
     // Se estiver online e autoSync ativo, dispara sincronização imediatamente
     if (this.isOnline() && this.autoSync) {
-      void this.syncQueue();
+      void this.syncQueue({ respectBackoff: true });
     }
 
     return item;
@@ -549,6 +620,7 @@ export class OfflineSyncService {
   public async enqueueUpdateLead(
     leadId: string,
     leadData: Record<string, unknown>,
+    baseVersion?: string,
   ): Promise<OfflineQueueItem> {
     await this.ready;
     const isTemp = leadId.startsWith('temp_') || this.queue.some((q) => q.temporaryId === leadId);
@@ -559,6 +631,7 @@ export class OfflineSyncService {
       method: 'PUT',
       payload: leadData,
       dependsOnTempId: isTemp ? leadId : undefined,
+      baseVersion,
       meta: { entity: 'lead', leadId },
     });
   }
@@ -680,7 +753,7 @@ export class OfflineSyncService {
   /**
    * Executa a sincronização completa da fila pendente contra o backend.
    */
-  public async syncQueue(): Promise<SyncResult> {
+  public async syncQueue(options: { respectBackoff?: boolean } = {}): Promise<SyncResult> {
     await this.ready;
     if (!this.isOnline()) {
       const pendingCount = this.getPendingCount();
@@ -722,6 +795,16 @@ export class OfflineSyncService {
           break;
         }
 
+        if (options.respectBackoff && item.nextRetryAt && item.nextRetryAt > Date.now()) {
+          continue; // backoff vigente: não consome retry nem reenvia cedo
+        }
+        if (item.tenantScope !== this.tenantScope) {
+          // Item de outro tenant/usuário (ou legado sem dono sob sessão com
+          // escopo): quarentena — nunca enviar sob a sessão atual.
+          errors.push({ id: item.id, error: 'Item em quarentena: escopo de tenant divergente.' });
+          continue;
+        }
+
         const { resolvedEndpoint, resolvedPayload, blocked, blockReason } =
           this.resolveTemporaryIds(item);
 
@@ -749,7 +832,10 @@ export class OfflineSyncService {
             endpoint: resolvedEndpoint,
             method: item.method,
             body: resolvedPayload,
-            headers: { [IDEMPOTENCY_HEADER_NAME]: item.idempotencyKey },
+            headers: {
+              [IDEMPOTENCY_HEADER_NAME]: item.idempotencyKey,
+              ...(item.baseVersion ? { 'If-Match': item.baseVersion } : {}),
+            },
           });
 
           item.status = 'synced';
@@ -759,7 +845,7 @@ export class OfflineSyncService {
           const realId = extractEntityId(response);
           if (item.temporaryId && realId) {
             this.idMap.set(item.temporaryId, realId);
-            void this.persistIdMap();
+            void this.persistIdMap().catch(() => undefined);
           }
 
           this.emit({ type: 'item_synced', item, response });
@@ -767,7 +853,14 @@ export class OfflineSyncService {
           const error = err instanceof Error ? err : new Error(String(err));
           item.lastError = error.message;
 
-          if (isTransientNetworkError(error)) {
+          if (isConflictError(error)) {
+            // 409: edição concorrente no servidor. Preserva o item como
+            // conflito visível/resolvível — não descarta nem sobrescreve.
+            item.status = 'conflict';
+            failed++;
+            errors.push({ id: item.id, error: error.message });
+            this.emit({ type: 'item_failed', item, error });
+          } else if (isTransientNetworkError(error)) {
             item.retryCount++;
             if (item.retryCount >= item.maxRetries) {
               item.status = 'failed';
@@ -775,6 +868,7 @@ export class OfflineSyncService {
               errors.push({ id: item.id, error: error.message });
             } else {
               item.status = 'pending';
+              item.nextRetryAt = Date.now() + computeBackoffMs(item.retryCount);
             }
             this.emit({ type: 'item_failed', item, error });
             // Erro de rede: interrompe lote para evitar consumir retries enquanto a conexão estiver instável
@@ -791,7 +885,7 @@ export class OfflineSyncService {
     } finally {
       // Remove operações sincronizadas com sucesso da fila ativa
       this.queue = this.queue.filter((item) => item.status !== 'synced');
-      void this.persistQueue();
+      void this.persistQueue().catch(() => undefined);
       this.syncLock = false;
     }
 
@@ -811,8 +905,8 @@ export class OfflineSyncService {
   /**
    * Alias de conveniência para syncQueue()
    */
-  public async sync(): Promise<SyncResult> {
-    return this.syncQueue();
+  public async sync(options: { respectBackoff?: boolean } = {}): Promise<SyncResult> {
+    return this.syncQueue(options);
   }
 
   /**
@@ -825,9 +919,10 @@ export class OfflineSyncService {
         item.status = 'pending';
         item.retryCount = 0;
         item.lastError = undefined;
+        item.nextRetryAt = undefined;
       }
     }
-    void this.persistQueue();
+    await this.persistQueue();
     return this.syncQueue();
   }
 
@@ -838,8 +933,9 @@ export class OfflineSyncService {
     await this.ready;
     this.queue = [];
     this.idMap.clear();
-    void this.storage.removeItem(this.storageKey);
-    void this.storage.removeItem(this.idMapKey);
+    await this.persistChain;
+    await this.storage.removeItem(this.storageKey);
+    await this.storage.removeItem(this.idMapKey);
     this.emit({ type: 'queue_cleared' });
   }
 
@@ -864,6 +960,23 @@ export class OfflineSyncService {
     return this.queue.filter((item) => item.status === 'failed');
   }
 
+  public getConflictItems(): OfflineQueueItem[] {
+    return this.queue.filter((item) => item.status === 'conflict');
+  }
+
+  /** Reenfileira um item em conflito após resolução explícita do usuário. */
+  public async resolveConflict(id: string): Promise<SyncResult> {
+    await this.ready;
+    const item = this.queue.find((q) => q.id === id && q.status === 'conflict');
+    if (item) {
+      item.status = 'pending';
+      item.retryCount = 0;
+      item.lastError = undefined;
+      await this.persistQueue();
+    }
+    return this.syncQueue();
+  }
+
   /**
    * Retorna quantidade de itens pendentes de envio.
    */
@@ -881,6 +994,7 @@ export class OfflineSyncService {
       pending: this.queue.filter((i) => i.status === 'pending').length,
       syncing: this.queue.filter((i) => i.status === 'syncing').length,
       failed: this.queue.filter((i) => i.status === 'failed').length,
+      conflict: this.queue.filter((i) => i.status === 'conflict').length,
       isOnline: this.isOnline(),
     };
   }
