@@ -109,15 +109,10 @@ describe('[42 · Lívia] KanbanBoard — sincronização, rollback e consistênc
     });
   });
 
-  it('não reverte um movimento mais recente quando uma persistência anterior falha', async () => {
-    // 1ª persistência (qualificacao -> proposta) falha DEPOIS que o usuário já moveu
-    // o card para um 3º estágio... aqui só temos 2 estágios, então simulamos:
-    // falha da 1ª e sucesso imediato não é possível sem 3ª coluna. Usamos duas
-    // persistências: move p/ proposta (pendente), depois persiste resolve e um
-    // segundo move não existe — então testamos o cenário real possível:
-    // falha com card ainda no alvo => reverte (já coberto no teste de squad).
-    // Aqui validamos o caso inverso: se entre o erro e o catch o card mudou,
-    // não reverte. Simulamos com persist que falha e move concorrente.
+  it('serializa movimentos do mesmo card: 2ª persistência só após a 1ª assentar', async () => {
+    // FIX-PIPELINES-DEALS-5: sem fila, os dois movimentos persistiam em voo e fora de
+    // ordem; se ambos falhassem, o rollback devolvia o card a um estágio intermediário
+    // nunca persistido. Serializado, cada movimento lê o estado assentado do anterior.
     const deferred: Array<{ resolve: () => void; reject: (e: Error) => void }> = [];
     const onPersist = vi.fn(
       () =>
@@ -131,45 +126,91 @@ describe('[42 · Lívia] KanbanBoard — sincronização, rollback e consistênc
       <KanbanBoard initialCards={CARDS} stages={threeStages} onPersistStageMove={onPersist} />,
     );
 
-    // Move 1: qualificacao -> proposta (persist pendente)
-    const card = screen.getByTestId('kanban-card-c-1');
-    const btnProposta = Array.from(card.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Proposta'),
-    ) as HTMLButtonElement;
-    fireEvent.click(btnProposta);
+    const clickMove = (label: string) => {
+      const card = screen.getByTestId('kanban-card-c-1');
+      const btn = Array.from(card.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes(label),
+      ) as HTMLButtonElement;
+      fireEvent.click(btn);
+    };
 
-    // Move 2 (card já está em proposta): proposta -> negociacao (persist pendente)
+    clickMove('Proposta');
     await waitFor(() => {
       expect(screen.getByTestId('kanban-card-c-1').getAttribute('data-stage-id')).toBe('proposta');
     });
-    const card2 = screen.getByTestId('kanban-card-c-1');
-    const btnNeg = Array.from(card2.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Negociação'),
-    ) as HTMLButtonElement;
-    fireEvent.click(btnNeg);
+    clickMove('Negociação');
 
+    // 2º movimento está na fila: nenhuma 2ª persistência ainda, card segue em proposta.
+    expect(onPersist).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('kanban-card-c-1').getAttribute('data-stage-id')).toBe('proposta');
+
+    deferred[0].resolve();
     await waitFor(() => {
-      expect(screen.getByTestId('kanban-card-c-1').getAttribute('data-stage-id')).toBe(
-        'negociacao',
-      );
+      expect(onPersist).toHaveBeenCalledTimes(2);
     });
-    expect(onPersist).toHaveBeenCalledTimes(2);
     expect(onPersist).toHaveBeenLastCalledWith('c-1', 'proposta', 'negociacao');
-
-    // Persistência do move 1 falha AGORA — card já está em negociacao, não pode reverter p/ qualificacao
-    deferred[0].reject(new Error('falha move 1'));
-    await waitFor(() => {
-      expect(screen.getByTestId('kanban-rollback-alert')).toBeTruthy();
-    });
-    expect(screen.getByTestId('kanban-card-c-1').getAttribute('data-stage-id')).toBe('negociacao');
-
-    // Persistência do move 2 sucede
-    deferred[1].resolve();
     await waitFor(() => {
       expect(screen.getByTestId('kanban-card-c-1').getAttribute('data-stage-id')).toBe(
         'negociacao',
       );
     });
+    deferred[1].resolve();
+  });
+
+  it('ambos os movimentos falhando: card volta ao estágio original persistido', async () => {
+    const deferred: Array<{ resolve: () => void; reject: (e: Error) => void }> = [];
+    const onPersist = vi.fn(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          deferred.push({ resolve, reject });
+        }),
+    );
+    const threeStages: KanbanStageColumn[] = [...STAGES, { id: 'negociacao', name: 'Negociação' }];
+    render(
+      <KanbanBoard initialCards={CARDS} stages={threeStages} onPersistStageMove={onPersist} />,
+    );
+    const clickMove = (label: string) => {
+      const card = screen.getByTestId('kanban-card-c-1');
+      const btn = Array.from(card.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes(label),
+      ) as HTMLButtonElement;
+      fireEvent.click(btn);
+    };
+
+    clickMove('Proposta');
+    await waitFor(() => {
+      expect(screen.getByTestId('kanban-card-c-1').getAttribute('data-stage-id')).toBe('proposta');
+    });
+    clickMove('Negociação');
+
+    deferred[0].reject(new Error('falha move 1'));
+    // Move 2 sai da fila a partir do estágio real (qualificacao, após rollback do 1).
+    await waitFor(() => {
+      expect(onPersist).toHaveBeenCalledTimes(2);
+    });
+    expect(onPersist).toHaveBeenLastCalledWith('c-1', 'qualificacao', 'negociacao');
+    deferred[1].reject(new Error('falha move 2'));
+    await waitFor(() => {
+      expect(screen.getByTestId('kanban-card-c-1').getAttribute('data-stage-id')).toBe(
+        'qualificacao',
+      );
+    });
+    expect(screen.getByTestId('kanban-rollback-alert')).toBeTruthy();
+  });
+
+  it('snapshot com card/estágio duplicado renderiza uma única vez', () => {
+    render(
+      <KanbanBoard
+        initialCards={[...CARDS, { ...CARDS[0], stageId: 'proposta' }]}
+        stages={[...STAGES, STAGES[0]]}
+        onPersistStageMove={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+    expect(screen.getAllByTestId('kanban-card-c-1')).toHaveLength(1);
+    expect(screen.getAllByTestId('kanban-stage-qualificacao')).toHaveLength(1);
+    expect(screen.getByTestId('kanban-card-c-1').getAttribute('data-stage-id')).toBe(
+      'qualificacao',
+    );
   });
 
   it('exibe card com stageId inexistente na coluna "Sem estágio" em vez de escondê-lo', () => {
