@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { scrollBehavior } from '../../../lib/motion.js';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -101,7 +102,7 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
   }, []);
 
   return (

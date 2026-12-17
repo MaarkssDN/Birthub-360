@@ -144,6 +144,7 @@ export function RevenueSignalOrb({
     SoundFX.play('success');
     setIsBoosting(true);
     confetti({
+      disableForReducedMotion: true,
       particleCount: 25,
       spread: 45,
       origin: { y: 0.6 },

@@ -30,6 +30,7 @@ import {
 } from '../../components/design-system/index.js';
 import type { AgentRecord, CallLogEntry, FetchStatus, ReadyChecks } from './overviewMetrics.js';
 import { ChecklistItem, PendingAlert } from './overviewWidgets.js';
+import { usePrefersReducedMotion } from '../../../../lib/motion.js';
 
 // Compact onboarding wizard + permanent checklist. `checklist === null` means the server state
 // has not loaded yet — the panel renders skeletons instead of flashing default "done" state.
@@ -52,6 +53,7 @@ export function OnboardingPanel({
   progress: number;
   onUpdateChecklist: (key: string, value: boolean) => void;
 }) {
+  const prefersReduced = usePrefersReducedMotion();
   const navigate = useNavigate();
 
   if (checklist === null) {
@@ -71,9 +73,9 @@ export function OnboardingPanel({
     <AnimatePresence>
       {!wizardCollapsed && (
         <motion.div
-          initial={{ opacity: 0, y: -10 }}
+          initial={prefersReduced ? false : { opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, height: 0 }}
+          exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
           className="grid grid-cols-1 lg:grid-cols-3 gap-6 bg-brand-50/50 dark:bg-brand-950/20 p-6 rounded-2xl border border-brand-100 dark:border-brand-900/40"
         >
           {/* Onboarding Wizard (Left 2 cols) */}
