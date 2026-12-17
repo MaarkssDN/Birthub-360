@@ -50,6 +50,20 @@ const CLOSED_DEAL_STATUSES: LeadStatus[] = [...LEAD_CLOSING_STATUSES].map(
 );
 
 /**
+ * FIX-PIPELINES-DEALS-2-20261215 (concorrência): as transições leem o estado anterior,
+ * validam e só depois escrevem. Sem guarda otimista no `where`, duas movimentações
+ * simultâneas do mesmo registro passavam as duas (last-write-wins) e gravavam histórico
+ * das duas — inclusive fechando/reabrindo por cima uma da outra. A guarda
+ * (`pipelineStageId`/`funnel` anteriores no `where`) faz a 2ª escrita não encontrar a
+ * linha no estado esperado (P2025), convertido aqui em 409 explícito, sem histórico.
+ */
+function isPrismaRecordNotFound(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2025'
+  );
+}
+
+/**
  * Onda 43 (achado da auditoria de N+1 da Onda 42, seção "observação relacionada"): esta função é
  * chamada em TODA leitura do CRM360 (getOverviewData/getPipelines/getBoardLeads — as 3 rotas de
  * listagem mais usadas do módulo), não só na primeira vez. Antes desta correção, isso significava
@@ -145,6 +159,7 @@ async function attachLegacyRecords(
       organizationId,
       funnel,
       pipelineId: null,
+      deletedAt: null,
       status: { in: stageStatuses },
     },
   });
@@ -153,7 +168,13 @@ async function attachLegacyRecords(
   for (const stage of pipeline.stages) {
     if (!stage.leadStatus) continue;
     await prisma.lead.updateMany({
-      where: { organizationId, funnel, status: stage.leadStatus, pipelineId: null },
+      where: {
+        organizationId,
+        funnel,
+        status: stage.leadStatus,
+        pipelineId: null,
+        deletedAt: null,
+      },
       data: { pipelineId: pipeline.id, pipelineStageId: stage.id, probability: stage.probability },
     });
   }
@@ -216,24 +237,36 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       stageCounts,
       // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
     ] = await prisma.$transaction([
-      prisma.lead.count({ where: { organizationId, funnel: LeadFunnel.Lead } }),
+      prisma.lead.count({ where: { organizationId, funnel: LeadFunnel.Lead, deletedAt: null } }),
       prisma.lead.count({
         where: {
           organizationId,
           funnel: LeadFunnel.Negocio,
+          deletedAt: null,
           status: { notIn: CLOSED_DEAL_STATUSES },
         },
       }),
       prisma.lead.count({
-        where: { organizationId, funnel: LeadFunnel.Negocio, status: LeadStatus.Negocios_Ganhos },
+        where: {
+          organizationId,
+          funnel: LeadFunnel.Negocio,
+          deletedAt: null,
+          status: LeadStatus.Negocios_Ganhos,
+        },
       }),
       prisma.lead.count({
-        where: { organizationId, funnel: LeadFunnel.Negocio, status: LeadStatus.Negocios_Perdidos },
+        where: {
+          organizationId,
+          funnel: LeadFunnel.Negocio,
+          deletedAt: null,
+          status: LeadStatus.Negocios_Perdidos,
+        },
       }),
       prisma.lead.findMany({
         where: {
           organizationId,
           funnel: LeadFunnel.Negocio,
+          deletedAt: null,
           status: { notIn: CLOSED_DEAL_STATUSES },
         },
         select: { amount: true, probability: true },
@@ -271,13 +304,13 @@ export class PrismaCrm360Repository implements ICrm360Repository {
         include: { lead: { include: { company: true, contact: true } } },
       }),
       prisma.lead.findMany({
-        where: { organizationId, funnel: LeadFunnel.Negocio },
+        where: { organizationId, funnel: LeadFunnel.Negocio, deletedAt: null },
         orderBy: { updatedAt: 'desc' },
         take: 8,
         include: { company: true, contact: true, pipelineStage: true },
       }),
       prisma.lead.groupBy({
-        where: { organizationId },
+        where: { organizationId, deletedAt: null },
         by: ['funnel', 'status'],
         _count: { _all: true },
         _sum: { amount: true },
@@ -367,7 +400,14 @@ export class PrismaCrm360Repository implements ICrm360Repository {
   }
 
   async getBoardLeads(organizationId: string, funnelStr = 'Negocio', pipelineId?: string) {
+    // FIX-PIPELINES-DEALS-20261215: funil inválido não pode virar "Negocio" em silêncio —
+    // o board responderia 200 com o funil errado (falso sucesso).
+    if (funnelStr !== 'Lead' && funnelStr !== 'Negocio') {
+      throw new AppError(`Funil inválido: "${funnelStr}". Informe "Lead" ou "Negocio".`, 400);
+    }
     const funnel = funnelStr === 'Lead' ? LeadFunnel.Lead : LeadFunnel.Negocio;
+    const expectedEntity =
+      funnel === LeadFunnel.Lead ? CrmPipelineEntity.Lead : CrmPipelineEntity.Negocio;
     await ensureDefaultPipelines(organizationId);
 
     let pipeline = pipelineId
@@ -377,11 +417,24 @@ export class PrismaCrm360Repository implements ICrm360Repository {
         })
       : null;
 
+    if (pipelineId && !pipeline) {
+      // pipelineId explícito inexistente ou de outra organização: antes caía no pipeline
+      // default e o kanban mostrava outro pipeline como se fosse o pedido (tenant/falso
+      // sucesso). Sem pipelineId, o default continua sendo o comportamento esperado.
+      throw new AppError('Pipeline não encontrado para esta organização.', 404);
+    }
+    if (pipeline && pipeline.entity !== expectedEntity) {
+      throw new AppError(
+        `Pipeline incompatível com o funil "${funnelStr}": o pipeline é do tipo "${pipeline.entity}".`,
+        400,
+      );
+    }
+
     if (!pipeline) {
       pipeline = await prisma.crmPipeline.findFirst({
         where: {
           organizationId,
-          entity: funnel === LeadFunnel.Lead ? CrmPipelineEntity.Lead : CrmPipelineEntity.Negocio,
+          entity: expectedEntity,
           isDefault: true,
         },
         include: { stages: { orderBy: { sortOrder: 'asc' } } },
@@ -389,7 +442,12 @@ export class PrismaCrm360Repository implements ICrm360Repository {
     }
 
     const leads = await prisma.lead.findMany({
-      where: { organizationId, funnel, ...(pipeline ? { pipelineId: pipeline.id } : {}) },
+      where: {
+        organizationId,
+        funnel,
+        deletedAt: null,
+        ...(pipeline ? { pipelineId: pipeline.id } : {}),
+      },
       // MEL-16 follow-up (DEM-20261114-003): sem `dealItems` — ver comentário em getDeals.
       include: { company: true, contact: true, pipelineStage: true },
       orderBy: [{ probability: 'desc' }, { updatedAt: 'desc' }],
@@ -494,15 +552,31 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       }
     }
 
-    const updated = await prisma.lead.update({
-      // organizationId também no `where` (mesmo padrão de defesa-em-profundidade do Piloto 002 e
-      // já usado por convertLead logo abaixo) — não corrige uma falha explorável hoje (o
-      // findFirstOrThrow acima + RLS real já bloqueiam um tenant errado), mas deixa a query de
-      // escrita autocontida em vez de depender só do pré-check + RLS como únicas camadas.
-      where: { id: leadId, organizationId, deletedAt: null },
-      data: updateData,
-      include: { company: true, contact: true, pipelineStage: true, dealItems: true },
-    });
+    let updated: Prisma.LeadGetPayload<{
+      include: { company: true; contact: true; pipelineStage: true; dealItems: true };
+    }>;
+    try {
+      updated = await prisma.lead.update({
+        // organizationId também no `where` (defesa-em-profundidade) + guarda otimista de
+        // concorrência: a etapa anterior lida precisa continuar sendo a atual na escrita.
+        where: {
+          id: leadId,
+          organizationId,
+          deletedAt: null,
+          pipelineStageId: previousLead.pipelineStageId,
+        },
+        data: updateData,
+        include: { company: true, contact: true, pipelineStage: true, dealItems: true },
+      });
+    } catch (error) {
+      if (isPrismaRecordNotFound(error)) {
+        throw new AppError(
+          'Conflito de concorrência: o registro mudou de etapa durante a movimentação. Recarregue o quadro e tente novamente.',
+          409,
+        );
+      }
+      throw error;
+    }
 
     if (previousLead.pipelineStageId !== stage.id) {
       await recordStageTransition(organizationId, leadId, stage, stage.pipelineId);
@@ -539,19 +613,34 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       );
     }
 
-    const updated = await prisma.lead.update({
-      where: { id: leadId, organizationId, deletedAt: null },
-      data: {
-        funnel: LeadFunnel.Negocio,
-        status: stage.leadStatus ?? LeadStatus.Nova_Oportunidade,
-        pipelineId: dealPipeline.id,
-        pipelineStageId: stage.id,
-        probability: stage.probability,
-        closedAt: null,
-        timeline: { create: { type: 'conversion', description: 'Lead convertido em negócio' } },
-      },
-      include: { company: true, contact: true, pipeline: true, pipelineStage: true },
-    });
+    let updated: Prisma.LeadGetPayload<{
+      include: { company: true; contact: true; pipeline: true; pipelineStage: true };
+    }>;
+    try {
+      updated = await prisma.lead.update({
+        // Guarda otimista: conversão concorrente (ou mudança de funil) entre a leitura e a
+        // escrita não pode converter duas vezes nem resetar um negócio já convertido.
+        where: { id: leadId, organizationId, deletedAt: null, funnel: LeadFunnel.Lead },
+        data: {
+          funnel: LeadFunnel.Negocio,
+          status: stage.leadStatus ?? LeadStatus.Nova_Oportunidade,
+          pipelineId: dealPipeline.id,
+          pipelineStageId: stage.id,
+          probability: stage.probability,
+          closedAt: null,
+          timeline: { create: { type: 'conversion', description: 'Lead convertido em negócio' } },
+        },
+        include: { company: true, contact: true, pipeline: true, pipelineStage: true },
+      });
+    } catch (error) {
+      if (isPrismaRecordNotFound(error)) {
+        throw new AppError(
+          'Conflito de concorrência: o registro já foi convertido ou mudou durante a conversão. Recarregue e tente novamente.',
+          409,
+        );
+      }
+      throw error;
+    }
 
     await recordStageTransition(organizationId, leadId, stage, dealPipeline.id);
 
