@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CACHE_TTL,
+  SEMANTIC_CACHE_LOCAL_MAX_ENTRIES,
   SemanticCacheService,
 } from '../../../../src/lib/ai/gateway/semanticCache.js';
 import {
@@ -494,5 +495,18 @@ describe('SemanticCacheService — Redis & Multi-Tenant Isolation', () => {
       await cache.clear();
       expect(mockRedisData.size).toBe(0);
     });
+  });
+
+  it('fallback local é bounded: evicta o mais antigo além do teto', async () => {
+    for (let i = 0; i < SEMANTIC_CACHE_LOCAL_MAX_ENTRIES + 5; i++) {
+      await cache.set(
+        { organizationId: 'org-bound', promptText: `prompt-${i}`, model: 'm' },
+        `resposta-${i}`,
+        { tokens: 1, costUsd: 0, classification: 'PUBLIC' },
+      );
+    }
+    const store = (cache as unknown as { localFallbackStore: Map<string, unknown> })
+      .localFallbackStore;
+    expect(store.size).toBe(SEMANTIC_CACHE_LOCAL_MAX_ENTRIES);
   });
 });
