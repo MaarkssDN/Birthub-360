@@ -61,7 +61,7 @@ export function UnifiedNode({
   return (
     <div
       className={`
-      relative min-w-[280px] bg-[#131520]/90 backdrop-blur-md rounded-xl shadow-lg transition-all duration-200
+      relative min-w-[280px] bg-[#131520]/90 backdrop-blur-md rounded-xl shadow-lg transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200
       ${lifecycleBorderGlow}
     `}
     >

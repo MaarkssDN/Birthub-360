@@ -62,7 +62,7 @@ export function ClockCalendarWidget() {
   return (
     <div
       data-testid="clock-calendar-widget"
-      className="p-6 rounded-card-lg border border-line/80 bg-surface-elevated/90 backdrop-blur-2xl shadow-card relative overflow-hidden text-ink font-sans"
+      className="p-6 rounded-card-lg border border-line/80 bg-surface-elevated/90 backdrop-blur-lg shadow-card relative overflow-hidden text-ink font-sans"
     >
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-brand to-transparent" />
       <div className="absolute top-0 right-0 w-48 h-48 bg-brand/10 rounded-full blur-3xl pointer-events-none" />
@@ -132,7 +132,7 @@ export function ClockCalendarWidget() {
                 }}
                 aria-label={`Ver compromissos do dia ${day}`}
                 aria-pressed={isSelected}
-                className={`py-2 rounded-xl transition-all duration-200 relative flex flex-col items-center justify-center cursor-pointer ${
+                className={`py-2 rounded-xl transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 relative flex flex-col items-center justify-center cursor-pointer ${
                   isToday
                     ? 'bg-gradient-to-br from-brand via-brand-2 to-brand text-on-brand font-black shadow-[0_0_12px_rgba(212,175,55,0.4)] scale-105'
                     : isSelected

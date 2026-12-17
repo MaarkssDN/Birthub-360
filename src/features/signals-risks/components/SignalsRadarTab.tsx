@@ -203,7 +203,7 @@ export function SignalsRadarTab({ coverage, loading }: SignalsRadarTabProps) {
                 key={type.id}
                 type="button"
                 onClick={() => setSelectedFilter(type.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center gap-1.5 ${
                   selectedFilter === type.id
                     ? 'bg-brand text-on-brand shadow-sm'
                     : 'bg-surface-2 text-ink-2 hover:text-ink hover:bg-surface-hover'
@@ -246,7 +246,7 @@ export function SignalsRadarTab({ coverage, loading }: SignalsRadarTabProps) {
             <Card
               key={signal.id}
               padding="default"
-              className="space-y-4 hover:border-brand/40 transition-all"
+              className="space-y-4 hover:border-brand/40 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-2">

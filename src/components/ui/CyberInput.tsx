@@ -43,7 +43,7 @@ export function CyberInput({
       unfocused: 'border-opacity-30',
     },
     glass: {
-      base: 'bg-surface/80 backdrop-blur-2xl border border-line/50',
+      base: 'bg-surface/80 backdrop-blur-lg border border-line/50',
       focused: 'border-brand/50 shadow-lg',
       unfocused: 'border-line/30',
     },
@@ -53,7 +53,7 @@ export function CyberInput({
       unfocused: 'border-line/40',
     },
     cosmic: {
-      base: 'bg-surface-elevated/85 backdrop-blur-2xl border border-brand/30 shadow-[0_4px_20px_rgba(0,0,0,0.15)]',
+      base: 'bg-surface-elevated/85 backdrop-blur-lg border border-brand/30 shadow-[0_4px_20px_rgba(0,0,0,0.15)]',
       focused: 'border-brand shadow-[0_0_25px_rgba(212,175,55,0.35)] ring-1 ring-brand/40',
       unfocused: 'border-brand/25',
     },
@@ -99,7 +99,7 @@ export function CyberInput({
       <input
         className={cn(
           // A03-P1-10: outline removido só junto de um anel de foco visível por token (>= 3:1).
-          'w-full rounded-xl text-ink placeholder:text-ink-2 transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+          'w-full rounded-xl text-ink placeholder:text-ink-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
           variantStyles[variant].base,
           isFocused ? variantStyles[variant].focused : variantStyles[variant].unfocused,
           isFocused && variant === 'neon' && glowColors[glowColor],

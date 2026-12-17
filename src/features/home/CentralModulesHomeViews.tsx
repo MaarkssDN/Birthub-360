@@ -97,7 +97,7 @@ export function BentoEditorialView({
             transition={{ duration: 0.25 }}
             className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border ${
               themeStyles.border
-            } ${themeStyles.borderHover} ${themeStyles.surface} p-6 transition-all duration-300 ${
+            } ${themeStyles.borderHover} ${themeStyles.surface} p-6 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${
               theme.hoverGlow
             } ${getBentoSpan(m.id)} ${
               isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
@@ -270,7 +270,7 @@ export function GridModularView({ modules, onNavigate, isDark }: ProposalProps) 
               themeStyles.border
             } ${themeStyles.borderHover} ${
               themeStyles.surface
-            } p-5 transition-all duration-300 ${theme.hoverGlow} ${
+            } p-5 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${theme.hoverGlow} ${
               isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
             }`}
             onClick={() => onNavigate(m)}
@@ -462,7 +462,7 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
                         themeStyles.border
                       } ${themeStyles.borderHover} ${
                         themeStyles.surface
-                      } p-4 transition-all duration-200 ${theme.hoverGlow} ${
+                      } p-4 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 ${theme.hoverGlow} ${
                         isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
                       }`}
                     >
@@ -596,7 +596,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
           return (
             <div
               key={stage.id}
-              className="rounded-2xl border border-line/70 bg-surface/60 p-5 md:p-6 backdrop-blur-sm transition-all"
+              className="rounded-2xl border border-line/70 bg-surface/60 p-5 md:p-6 backdrop-blur-sm transition-[transform,opacity,background-color,border-color,box-shadow,color]"
             >
               <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line/40 pb-3">
                 <div className="flex items-center gap-3">
@@ -649,7 +649,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                         themeStyles.border
                       } ${themeStyles.borderHover} ${
                         themeStyles.surface
-                      } p-4 transition-all duration-200 ${theme.hoverGlow} ${
+                      } p-4 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 ${theme.hoverGlow} ${
                         isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
                       }`}
                     >

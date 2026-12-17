@@ -182,7 +182,12 @@ export function ProspectingHub() {
       SoundFX.play('success');
       try {
         const confetti = (await import('canvas-confetti')).default;
-        confetti({ particleCount: 75, spread: 80, origin: { y: 0.5 } });
+        confetti({
+          disableForReducedMotion: true,
+          particleCount: 75,
+          spread: 80,
+          origin: { y: 0.5 },
+        });
       } catch {
         // ignore
       }
@@ -235,7 +240,12 @@ export function ProspectingHub() {
       SoundFX.play('success');
       try {
         const confetti = (await import('canvas-confetti')).default;
-        confetti({ particleCount: 90, spread: 90, origin: { y: 0.5 } });
+        confetti({
+          disableForReducedMotion: true,
+          particleCount: 90,
+          spread: 90,
+          origin: { y: 0.5 },
+        });
       } catch {
         // ignore
       }
@@ -647,7 +657,12 @@ export function ProspectingHub() {
       SoundFX.play('success');
       try {
         const confetti = (await import('canvas-confetti')).default;
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+        confetti({
+          disableForReducedMotion: true,
+          particleCount: 50,
+          spread: 60,
+          origin: { y: 0.6 },
+        });
       } catch {
         // ignore
       }
@@ -685,7 +700,12 @@ export function ProspectingHub() {
       SoundFX.play('success');
       try {
         const confetti = (await import('canvas-confetti')).default;
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+        confetti({
+          disableForReducedMotion: true,
+          particleCount: 50,
+          spread: 60,
+          origin: { y: 0.6 },
+        });
       } catch {
         // ignore
       }

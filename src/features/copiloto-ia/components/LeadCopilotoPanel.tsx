@@ -116,7 +116,7 @@ export function LeadCopilotoPanel({ leadId }: { leadId: string }) {
       <h3 className="text-xs font-bold uppercase tracking-wider text-ink-2 flex items-center gap-2">
         <Mic className="w-4 h-4 text-brand animate-pulse" /> Copiloto IA
       </h3>
-      <div className="bh-platform-card relative bg-surface-2/60 backdrop-blur-md p-4 rounded-card border border-line hover:border-brand/40 transition-all duration-300 shadow-sm overflow-hidden space-y-3">
+      <div className="bh-platform-card relative bg-surface-2/60 backdrop-blur-md p-4 rounded-card border border-line hover:border-brand/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 shadow-sm overflow-hidden space-y-3">
         {loading ? (
           <Skeleton className="h-6 w-full" />
         ) : (
@@ -195,7 +195,7 @@ export function LeadCopilotoPanel({ leadId }: { leadId: string }) {
             SoundFX.play('navigate');
             navigate(`/app/copiloto_ia?tab=conversas&leadId=${leadId}`);
           }}
-          className="hover:border-brand/50 hover:bg-surface-interactive transition-all"
+          className="hover:border-brand/50 hover:bg-surface-interactive transition-[transform,opacity,background-color,border-color,box-shadow,color]"
         >
           Ver histórico no Copiloto IA <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
         </Button>

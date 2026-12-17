@@ -53,7 +53,7 @@ export function ThemeSwitcher({ currentStyle, onStyleChange, className }: ThemeS
           type="button"
           onClick={() => handleStyleChange(style.value)}
           className={cn(
-            'relative flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-300',
+            'relative flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300',
             currentStyle === style.value
               ? 'bg-brand text-on-brand shadow-md'
               : 'text-ink-2 hover:text-ink hover:bg-surface-interactive',
@@ -121,7 +121,7 @@ export function QuickThemeToggle({
       type="button"
       onClick={handleClick}
       className={cn(
-        'relative flex items-center justify-center w-10 h-10 rounded-xl bg-surface-elevated/80 backdrop-blur-md border border-line text-ink-2 hover:text-ink hover:bg-surface-interactive transition-all duration-300',
+        'relative flex items-center justify-center w-10 h-10 rounded-xl bg-surface-elevated/80 backdrop-blur-md border border-line text-ink-2 hover:text-ink hover:bg-surface-interactive transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300',
         className,
       )}
       whileHover={!shouldReduceMotion ? { scale: 1.1, rotate: 15 } : undefined}
