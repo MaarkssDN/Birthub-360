@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Card, Button, Badge } from '../../components/design-system/index.js';
 import {
   Settings,
@@ -45,7 +45,6 @@ function DemoDataEmptyState({ message }: { message: string }) {
 
 export default function AgentOS() {
   const fieldId = useId();
-  const { id } = useParams();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('builder');
   const [builderTab, setBuilderTab] = useState('geral');
@@ -76,7 +75,6 @@ export default function AgentOS() {
                 {agentName}
               </h1>
               <div className="flex items-center gap-2 mt-1">
-                <span className="text-xs text-slate-500 font-mono">{id}</span>
                 <Badge variant="success">Em Produção</Badge>
               </div>
             </div>

@@ -30,7 +30,7 @@ export function CadenceRunActions({
     <button
       type="button"
       onClick={onScheduleMeeting}
-      aria-label={`Agendar reunião confirmada com o lead ${run.leadId}`}
+      aria-label="Agendar reunião confirmada com o lead vinculado"
       title="Agendar reunião confirmada"
       className="p-1.5 text-ink-2 hover:text-brand hover:bg-surface-2 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
     >
@@ -63,7 +63,7 @@ export function CadenceRunActions({
           type="button"
           onClick={() => runAction('pause', () => cadenceApi.pauseRun(run.id), 'Cadência pausada.')}
           disabled={pending !== null}
-          aria-label={`Pausar cadência do lead ${run.leadId}`}
+          aria-label="Pausar cadência do lead vinculado"
           title="Pausar"
           className="p-1.5 text-ink-2 hover:text-brand hover:bg-surface-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
@@ -76,7 +76,7 @@ export function CadenceRunActions({
             void runAction('stop', () => cadenceApi.stopRun(run.id), 'Cadência parada.');
           }}
           disabled={pending !== null}
-          aria-label={`Parar cadência do lead ${run.leadId}`}
+          aria-label="Parar cadência do lead vinculado"
           title="Parar"
           className="p-1.5 text-ink-2 hover:text-danger-active dark:hover:text-danger hover:bg-surface-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
@@ -97,7 +97,7 @@ export function CadenceRunActions({
             runAction('resume', () => cadenceApi.resumeRun(run.id), 'Cadência retomada.')
           }
           disabled={pending !== null}
-          aria-label={`Retomar cadência do lead ${run.leadId}`}
+          aria-label="Retomar cadência do lead vinculado"
           title="Retomar"
           className="p-1.5 text-ink-2 hover:text-brand hover:bg-surface-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
@@ -110,7 +110,7 @@ export function CadenceRunActions({
             void runAction('stop', () => cadenceApi.stopRun(run.id), 'Cadência parada.');
           }}
           disabled={pending !== null}
-          aria-label={`Parar cadência do lead ${run.leadId}`}
+          aria-label="Parar cadência do lead vinculado"
           title="Parar"
           className="p-1.5 text-ink-2 hover:text-danger-active dark:hover:text-danger hover:bg-surface-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
