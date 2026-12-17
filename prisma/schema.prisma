@@ -463,6 +463,10 @@ model EnrichmentLog {
   createdAt DateTime @default(now())
 
   @@index([companyId, createdAt])
+  // FIX-SCHEMA-7: tenant denormalizado do pai (nullable na transição; backfill+trigger na migration).
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@index([organizationId, createdAt])
 }
 
 model Contact {
@@ -793,6 +797,11 @@ model TimelineEvent {
   leadId String
   lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Restrict)
 
+  // FIX-SCHEMA-PRISMA-5: tenant denormalizado do Lead (nullable na transição;
+  // backfill + trigger na migration 20261216045500; NOT NULL é passo futuro guardado).
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
   createdAt    DateTime  @default(now())
   deletedAt    DateTime?
   deletedBy    String?
@@ -801,6 +810,7 @@ model TimelineEvent {
   @@index([leadId])
   @@index([leadId, createdAt])
   @@index([leadId, deletedAt, createdAt])
+  @@index([organizationId, createdAt])
 }
 
 model Note {
@@ -832,6 +842,10 @@ model Note {
   // Onda 3 / MEL-17 (DEM-20261113-004): notas internas do lead
   // (PrismaLeadRepository.findById → include internalNotes orderBy createdAt desc).
   @@index([leadId, createdAt])
+  // FIX-SCHEMA-7: tenant denormalizado do pai (nullable na transição; backfill+trigger na migration).
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@index([organizationId, createdAt])
 }
 
 // CRM-005 (auditoria de débito técnico, `docs/audits/repository-debt-audit/agents/CRM.md`):
@@ -875,6 +889,7 @@ model Attachment {
   @@index([leadId])
   @@index([companyId])
   @@index([contactId])
+  @@index([organizationId, createdAt])
 }
 
 model AuditLog {
@@ -892,6 +907,7 @@ model AuditLog {
 
   @@index([tenantId, entity, action])
   @@index([actorId, timestamp])
+  @@index([entity, entityId])
 }
 
 model User {
@@ -914,7 +930,7 @@ model User {
   failedLoginAttempts      Int                       @default(0)
   lockedUntil              DateTime?
   organizationId           String
-  organization             Organization              @relation(fields: [organizationId], references: [id])
+  organization             Organization              @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   createdAt                DateTime                  @default(now())
   updatedAt                DateTime                  @updatedAt
   emailVerified            Boolean                   @default(false)
@@ -940,6 +956,7 @@ model User {
   createdApiKeys APIKey[]
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
   @@map("user")
 }
 
@@ -949,6 +966,13 @@ model Organization {
   users                    User[]
   companies                Company[]
   contacts                 Contact[]
+  timelineEvents           TimelineEvent[]
+  documentChunks           DocumentChunk[]
+  notes                    Note[]
+  enrichmentLogs           EnrichmentLog[]
+  crmPipelineStages        CrmPipelineStage[]
+  workflowVersions         WorkflowVersion[]
+  callAttempts             CallAttempt[]
   leads                    Lead[]
   prospects                Prospect[]
   activities               Activity[]
@@ -1172,6 +1196,7 @@ model LeadStageHistory {
   @@index([organizationId, leadId, enteredAt])
   @@index([organizationId, stageId])
   @@index([leadId, exitedAt])
+  @@index([pipelineId])
 }
 
 // Onda 39 (Agente 04, handoff .agents/handoffs/onda-39/04-para-01-schema-forecast-snapshot.md):
@@ -1538,6 +1563,7 @@ model ProspectRejection {
   createdAt      DateTime     @default(now())
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 model CrmPipeline {
@@ -1582,6 +1608,10 @@ model CrmPipelineStage {
 
   @@unique([pipelineId, code])
   @@index([pipelineId, sortOrder])
+  // FIX-SCHEMA-7: tenant denormalizado do pai (nullable na transição; backfill+trigger na migration).
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@index([organizationId, pipelineId, sortOrder])
 }
 
 model CrmProduct {
@@ -1814,12 +1844,16 @@ model DocumentChunk {
   id         String                      @id @default(cuid())
   documentId String
   document   Document                    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  // FIX-SCHEMA-PRISMA-5: tenant denormalizado do Document (nullable na transição).
+  organizationId String?
+  organization   Organization?               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   content    String
   // Posição do trecho dentro do documento, para citar a origem no resultado da busca.
   chunkIndex Int                         @default(0)
   vector     Unsupported("vector(768)")?
 
   @@index([documentId])
+  @@index([organizationId, documentId])
 }
 
 // AI-003 (onda 31): uma linha por (sessionId, agentType, organizationId) representando o estado
@@ -1894,6 +1928,7 @@ model AILog {
 
   @@index([organizationId, createdAt])
   @@index([organizationId, agentRole, createdAt])
+  @@index([promptId])
 }
 
 /// AI-006 (onda 35): sinal real de vazamento de PII detectado/mascarado pelo guardrail de saída
@@ -2168,6 +2203,7 @@ model Notification {
   @@index([organizationId, readAt, createdAt])
   @@index([automationId])
   @@index([userId])
+  @@index([organizationId, entityId])
 }
 
 /// Evento que dispara uma automação.
@@ -2249,6 +2285,8 @@ model AutomationVersion {
 
   @@index([automationId, createdAt])
   @@index([organizationId])
+  @@index([organizationId, createdAt])
+  @@index([editedByUserId])
 }
 
 /// Lista interna de bloqueio de discagem: números para os quais o SDR de voz não pode ligar.
@@ -2280,6 +2318,7 @@ model CallSuppression {
   /// registro do opt-out ser idempotente — o webhook pode reentregar o mesmo evento.
   @@unique([organizationId, phoneE164])
   @@index([organizationId])
+  @@index([leadId])
 }
 
 /// Mensagem trocada pelo WhatsApp (Baileys), enviada ou recebida. Sem esta tabela, mensagens
@@ -2495,6 +2534,7 @@ model CopilotoTranscriptSegment {
 
   @@index([organizationId])
   @@index([conversationId, startMs])
+  @@index([organizationId, createdAt])
 }
 
 model CopilotoInsight {
@@ -2525,6 +2565,7 @@ model CopilotoInsight {
 
   @@index([organizationId])
   @@index([conversationId, type])
+  @@index([organizationId, createdAt])
 }
 
 model CopilotoCrmFieldSuggestion {
@@ -2695,6 +2736,7 @@ model CopilotoConsentRecord {
 
   @@index([organizationId])
   @@index([conversationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Conexão real de Google Workspace (Gmail + Calendar) de uma organização — antes disso,
@@ -2716,6 +2758,7 @@ model GoogleWorkspaceConnection {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  @@index([organizationId, createdAt])
 }
 
 /// Conexão do Bitrix24 de uma organização — webhook de entrada gerado pelo próprio usuário no
@@ -2770,6 +2813,7 @@ model BitrixConnection {
   updatedAt DateTime @updatedAt
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Regra de sincronização automática Bitrix → plataforma (ver bitrixSync.worker.ts). Diferente da
@@ -2815,6 +2859,7 @@ model BitrixSyncRule {
   @@index([organizationId])
   @@index([connectionId])
   @@index([active])
+  @@index([organizationId, active, lastRunAt])
 }
 
 /// Trilha de auditoria por operação de sincronização Bitrix (import, export, push automático,
@@ -3058,6 +3103,7 @@ model VoiceHubConnection {
   updatedAt DateTime @updatedAt
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Conexão do Slack de uma organização — usada para enviar notificações/alertas (ex.: negócio
@@ -3097,6 +3143,7 @@ model SlackConnection {
   updatedAt DateTime @updatedAt
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Conexão com a API do Stripe de uma organização — cobrança/consulta de pagamento
@@ -3135,6 +3182,7 @@ model StripeConnection {
   updatedAt DateTime @updatedAt
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Conexão com a API do Omie (ERP/financeiro brasileiro) de uma organização — sincronização de
@@ -3159,6 +3207,7 @@ model OmieConnection {
   updatedAt DateTime @updatedAt
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// Log estruturado de cada chamada de voz IA (Birth Voices Hub / Bland AI) — antes desta tabela, o
@@ -3458,6 +3507,7 @@ model ModuleAccessGrant {
   @@unique([userId, moduleKey])
   @@index([organizationId])
   @@index([userId])
+  @@index([organizationId, userId])
 }
 
 // ─── Mesa de Tratamento SDR — dashboard de atividade e Pomodoro ────────────────────────────
@@ -3551,6 +3601,7 @@ model BugReport {
 
   @@index([organizationId, status])
   @@index([organizationId, createdAt])
+  @@index([organizationId, userId])
 }
 
 // ─── Cadência multicanal, reply tracking, agendamento e proposta/assinatura/fechamento ──────
@@ -3717,6 +3768,7 @@ model CadenceTouchAttempt {
 
   @@index([organizationId])
   @@index([cadenceRunId])
+  @@index([organizationId, attemptedAt])
 }
 
 /// Persistência de mensagens de e-mail (entrega 3 do Agente 17 — reply tracking) — simétrico a
@@ -3807,6 +3859,7 @@ model CadenceCalendarEvent {
   @@index([organizationId])
   @@index([leadId])
   @@index([cadenceRunId])
+  @@index([ownerUserId])
 }
 
 /// Status de matrícula no subsistema de Cadência Multicanal Adaptativa — espelha o union type
@@ -3883,6 +3936,7 @@ model CrmCommercialDocumentVersion {
 
   @@unique([documentId, versionNumber])
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 enum SignatureRequestStatus {
@@ -3923,6 +3977,7 @@ model CrmDocumentSignatureRequest {
 
   @@index([documentId])
   @@index([organizationId])
+  @@index([organizationId, requestedAt])
 }
 
 enum DealClosureEventType {
@@ -3960,6 +4015,7 @@ model DealClosureEvent {
 
   @@index([leadId])
   @@index([organizationId])
+  @@index([organizationId, occurredAt])
 }
 
 model ThreeCXCallEvent {
@@ -3975,6 +4031,7 @@ model ThreeCXCallEvent {
 
   @@unique([organizationId, callId, eventType])
   @@index([organizationId, createdAt])
+  @@index([connectionId])
 }
 
 model PublicBookingLink {
@@ -4019,6 +4076,7 @@ model SavedSearch {
   searchExecutions ProspectingSearchExecution[]
 
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 /// DEC-13 (dossiê CPI, Onda 42, opção A): Search-ID formal rastreável — amarra critério de busca →
@@ -4235,6 +4293,7 @@ model UserJobRole {
   /// consulta comum por `userId`. NÃO rode `prisma db push` contra um banco novo sem antes aplicar
   /// as migrations — sem elas, essa constraint de unicidade não vai existir.
   @@index([userId]) // plain "UserJobRole_userId_idx"; o único parcial vive só na migration (drift-fix 2026-10-20)
+  @@index([organizationId, userId])
 }
 
 /// Catálogo de agentes — IDENTIDADE e estado administrativo, nunca a implementação em si (código
@@ -4522,6 +4581,7 @@ model AgentExecution {
   @@index([agentDefinitionId])
   @@index([agentVersionId])
   @@index([organizationId, status])
+  @@index([organizationId, correlationId])
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -4638,6 +4698,8 @@ model ApprovalDecision {
 
   @@index([accessRequestId])
   @@index([organizationId])
+  @@index([organizationId, decidedAt])
+  @@index([organizationId, approverId])
 }
 
 /// Autoridade real resultante de um `AccessRequest` aprovado — a única coisa que
@@ -4787,6 +4849,7 @@ model AgentHandoffMessage {
   @@index([organizationId, missionId])
   @@index([organizationId, status])
   @@index([parentHandoffId])
+  @@index([executionId])
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -5254,6 +5317,7 @@ model ExternalCrmStageMapping {
   @@unique([connectionId, externalPipelineId, externalStageId])
   @@index([organizationId])
   @@index([connectionId, internalStatus])
+  @@index([organizationId, connectionId])
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -5305,6 +5369,7 @@ model WorkspaceSection {
 
   @@index([organizationId])
   @@index([layoutId])
+  @@index([organizationId, layoutId])
 }
 
 /// O widget em si a ser injetado (ex: Pipeline, Prospects, Metas)
@@ -5320,6 +5385,7 @@ model WorkspaceWidget {
 
   @@index([organizationId])
   @@index([sectionId])
+  @@index([organizationId, sectionId])
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -5368,6 +5434,10 @@ model WorkflowVersion {
 
   @@unique([workflowId, version])
   @@index([workflowId])
+  // FIX-SCHEMA-7: tenant denormalizado do pai (nullable na transição; backfill+trigger na migration).
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@index([organizationId, publishedAt])
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -5410,6 +5480,7 @@ model CallLog {
 
   @@index([organizationId])
   @@index([userId])
+  @@index([organizationId, timestamp])
 }
 
 model Metric {
@@ -5424,6 +5495,7 @@ model Metric {
 
   @@index([organizationId])
   @@index([userId])
+  @@index([organizationId, timestamp])
 }
 
 model Setting {
@@ -5458,6 +5530,7 @@ model OrganizationAiConsent {
 
   @@index([organizationId])
   @@index([organizationId, createdAt])
+  @@index([grantedByUserId])
 }
 
 model Birthub360CallResult {
@@ -5473,6 +5546,7 @@ model Birthub360CallResult {
 
   @@index([organizationId])
   @@index([leadId])
+  @@index([organizationId, receivedAt])
 }
 
 model APIKey {
@@ -5563,7 +5637,7 @@ model Wallet {
   balanceCents     Int           @default(0)
   currency         String        @default("BRL")
   planId           String?
-  plan             Plan?         @relation(fields: [planId], references: [id])
+  plan             Plan?         @relation(fields: [planId], references: [id], onDelete: SetNull)
   planStatus       String        @default("inactive") // 'inactive'|'active'|'past_due'|'canceled'|'trialing'
   currentPeriodEnd DateTime?
   transactions     Transaction[]
@@ -5616,6 +5690,7 @@ model AgentSession {
   @@index([organizationId])
   @@index([organizationId, createdAt])
   @@index([userId])
+  @@index([agentId])
 }
 
 model Campaign {
@@ -5646,6 +5721,12 @@ model CallAttempt {
 
   @@index([campaignId])
   @@index([leadId])
+  @@index([campaignId, createdAt])
+  @@index([leadId, createdAt])
+  // FIX-SCHEMA-7: tenant denormalizado do pai (nullable na transição; backfill+trigger na migration).
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@index([organizationId, createdAt])
 }
 
 model DncList {
@@ -5807,6 +5888,7 @@ model DataSubjectRequest {
 
   @@index([organizationId, emailIndex])
   @@index([organizationId, status])
+  @@index([organizationId, contactId])
 }
 
 // REMED-06 (handoff 21→01, PR #33): cadeia de consentimento append-only + Flywheel durável.
@@ -5863,6 +5945,7 @@ model ConsentAuditRecord {
   @@unique([organizationId, sequence])
   @@unique([organizationId, currentHash])
   @@index([organizationId, subjectRef])
+  @@index([organizationId, operatorUserId])
 }
 
 /// Âncora de cabeça da cadeia por organização (detecta truncamento de cauda / recriação de gênese).
@@ -6020,6 +6103,7 @@ model FlywheelFewShotExample {
   @@index([organizationId, leadId])
   @@index([organizationId, channel, isActive])
   @@index([organizationId, agentSlug, createdAt])
+  @@index([organizationId, dealId])
 }
 
 /// REMED-06 (Agente 21, #33): DEK por tenant cifrada por KMS (envelope). Tombstone = destroyedAt com
@@ -6145,6 +6229,10 @@ model DomainEventOutbox {
   dispatchedAt   DateTime?               @db.Timestamptz(3)
 
   @@index([organizationId, createdAt])
+  @@index([organizationId, status, nextAttemptAt])
+  @@index([correlationId])
+  @@index([aggregateId])
+  @@index([causationId])
 }
 
 /// REMED-05: idempotência durável por consumidor (INSERT ... ON CONFLICT DO NOTHING).
@@ -6182,4 +6270,6 @@ model SwarmAuditLog {
   createdAt     DateTime     @default(now())
 
   @@index([organizationId, createdAt])
+  @@index([organizationId, correlationId])
+  @@index([organizationId, userId, createdAt])
 }
