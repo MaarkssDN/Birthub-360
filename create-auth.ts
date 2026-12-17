@@ -1,7 +1,18 @@
 import { Pool } from 'pg';
 import { auth } from '../src/lib/auth.js';
 import * as dotenv from 'dotenv';
+import { assertProductionGuard } from './scripts/lib/prodGuard.js';
 dotenv.config();
+
+// B-06: guarda antes de conectar; este script APAGA e recria a conta admin.
+assertProductionGuard('create-auth');
+if (process.env.CREATE_AUTH_CONFIRM !== 'recreate-admin') {
+  console.error(
+    'Recusado: create-auth apaga conta/sessões/usuário admin e organizações correspondentes. ' +
+      'Para executar de propósito, defina CREATE_AUTH_CONFIRM=recreate-admin.',
+  );
+  process.exit(1);
+}
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
@@ -16,6 +27,7 @@ async function main() {
   try {
     // 1. Bypass RLS para limpeza
     await client.query(`SELECT set_config('app.bypass_rls', 'on', FALSE);`);
+    await client.query('BEGIN');
     console.log('Removendo resquícios via pg...');
     
     const existing = await client.query(`SELECT id FROM "user" WHERE email = 'marcelo@birthub360.online'`);
@@ -26,6 +38,7 @@ async function main() {
       await client.query(`DELETE FROM "user" WHERE id = $1`, [userId]);
     }
     await client.query(`DELETE FROM "Organization" WHERE name LIKE '%Marcelin%'`);
+    await client.query('COMMIT');
 
     // 2. Usar a API do better-auth
     console.log('Criando via better-auth API...');
@@ -46,6 +59,7 @@ async function main() {
     }
 
   } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
     console.error('Erro ao criar usuário:', error);
   } finally {
     client.release();

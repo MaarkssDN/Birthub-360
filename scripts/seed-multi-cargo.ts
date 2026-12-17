@@ -103,6 +103,8 @@ export async function seedAgentCatalog(idByCode: Map<JobRoleCode, string>): Prom
 /** Exportado (além de acionado por `main()` abaixo) para ser chamado direto por um teste de
  *  integração, sem precisar spawnar este arquivo como processo separado. */
 export async function runMultiCargoSeed(): Promise<void> {
+  // B-06: guarda dentro da função exportada (CLI + importação), não só no caminho direto.
+  assertProductionGuard('seed-multi-cargo');
   const idByCode = await seedJobRoles();
   await seedAgentCatalog(idByCode);
   console.log('Seed da Fundação Multi-Cargo concluído.');
@@ -113,10 +115,7 @@ export async function runMultiCargoSeed(): Promise<void> {
 // rodaria (e desconectaria o Prisma client compartilhado) como efeito colateral do import.
 const isDirectExecution = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
 if (isDirectExecution) {
-  // Guarda só no caminho de execução direta (CLI): runMultiCargoSeed() exportada é usada por testes.
-  Promise.resolve()
-    .then(() => assertProductionGuard('seed-multi-cargo'))
-    .then(() => runMultiCargoSeed())
+  runMultiCargoSeed()
     .catch((error) => {
       console.error('Falha no seed da Fundação Multi-Cargo:', error);
       process.exitCode = 1;
