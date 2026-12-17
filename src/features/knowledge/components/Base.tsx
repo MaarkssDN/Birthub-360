@@ -431,12 +431,12 @@ export function Base() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Pergunte em linguagem natural: como reduzir sinistro de carga?"
-              className="w-full bg-surface-elevated/70 backdrop-blur-xl border border-line/80 shadow-[0_20px_40px_rgba(0,0,0,0.03)] rounded-2xl pl-12 pr-32 py-4 text-sm text-ink placeholder-ink-2 outline-none transition-all duration-300 focus:border-brand/50 focus:ring-1 focus:ring-brand/30 hover:bg-surface-interactive/60"
+              className="w-full bg-surface-elevated/70 backdrop-blur-xl border border-line/80 shadow-[0_20px_40px_rgba(0,0,0,0.03)] rounded-2xl pl-12 pr-32 py-4 text-sm text-ink placeholder-ink-2 outline-none transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 focus:border-brand/50 focus:ring-1 focus:ring-brand/30 hover:bg-surface-interactive/60"
             />
             <Button
               type="submit"
               soundClick
-              className="absolute right-2 top-1/2 -translate-y-1/2 active:scale-95 transition-transform"
+              className="absolute right-2 top-1/2 -translate-y-1/2 motion-safe:active:scale-95 transition-transform"
               disabled={searching}
             >
               {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Buscar'}

@@ -369,7 +369,7 @@ export function FieldMeetingRecorder({
         {/* Indicador de Status Visual */}
         <div className="flex items-center gap-2">
           {recordingState === 'recording' && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 animate-pulse">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 motion-safe:animate-pulse">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-600" />
               Gravando Áudio em Campo...
             </span>
@@ -397,7 +397,7 @@ export function FieldMeetingRecorder({
             <button
               type="button"
               onClick={handleStartRecording}
-              className="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-lg flex items-center justify-center transition active:scale-95"
+              className="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-lg flex items-center justify-center transition motion-safe:active:scale-95"
               title="Iniciar Gravação"
             >
               <Mic className="w-8 h-8" />
@@ -409,7 +409,7 @@ export function FieldMeetingRecorder({
               <button
                 type="button"
                 onClick={handlePauseResume}
-                className="w-12 h-12 rounded-full bg-surface border border-line hover:bg-surface-alt text-ink shadow-sm flex items-center justify-center transition active:scale-95"
+                className="w-12 h-12 rounded-full bg-surface border border-line hover:bg-surface-alt text-ink shadow-sm flex items-center justify-center transition motion-safe:active:scale-95"
                 title={recordingState === 'recording' ? 'Pausar' : 'Retomar'}
               >
                 {recordingState === 'recording' ? (
@@ -422,7 +422,7 @@ export function FieldMeetingRecorder({
               <button
                 type="button"
                 onClick={handleStopRecording}
-                className="w-14 h-14 rounded-full bg-ink hover:bg-ink/90 text-surface shadow-md flex items-center justify-center transition active:scale-95"
+                className="w-14 h-14 rounded-full bg-ink hover:bg-ink/90 text-surface shadow-md flex items-center justify-center transition motion-safe:active:scale-95"
                 title="Parar e Finalizar"
               >
                 <Square className="w-6 h-6 fill-current" />
@@ -473,7 +473,7 @@ export function FieldMeetingRecorder({
           type="button"
           onClick={handleSaveAndSync}
           disabled={isSubmitting}
-          className="w-full py-3.5 px-4 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] transition shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
+          className="w-full py-3.5 px-4 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-700 motion-safe:active:scale-[0.99] transition shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
         >
           {isSubmitting ? (
             <>

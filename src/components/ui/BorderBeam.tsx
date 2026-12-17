@@ -103,7 +103,7 @@ export const BorderBeam = React.forwardRef<HTMLDivElement, BorderBeamProps>(
             )}
           >
             <div
-              className="absolute aspect-square w-[var(--beam-size)] [offset-anchor:var(--beam-anchor)_50%] [offset-path:rect(0_auto_auto_0_round_var(--beam-radius))] animate-[border-beam_var(--beam-duration)_infinite_linear]"
+              className="absolute aspect-square w-[var(--beam-size)] [offset-anchor:var(--beam-anchor)_50%] [offset-path:rect(0_auto_auto_0_round_var(--beam-radius))] motion-safe:animate-[border-beam_var(--beam-duration)_infinite_linear]"
               style={{
                 background: 'var(--grad-brand)',
                 animationDelay: 'var(--beam-delay)',
@@ -128,7 +128,7 @@ export const BorderBeam = React.forwardRef<HTMLDivElement, BorderBeamProps>(
           )}
         >
           <div
-            className="absolute aspect-square w-[var(--beam-size)] [offset-anchor:var(--beam-anchor)_50%] [offset-path:rect(0_auto_auto_0_round_var(--beam-radius))] animate-[border-beam_var(--beam-duration)_infinite_linear]"
+            className="absolute aspect-square w-[var(--beam-size)] [offset-anchor:var(--beam-anchor)_50%] [offset-path:rect(0_auto_auto_0_round_var(--beam-radius))] motion-safe:animate-[border-beam_var(--beam-duration)_infinite_linear]"
             style={{
               background: 'var(--grad-brand)',
               animationDelay: 'var(--beam-delay)',

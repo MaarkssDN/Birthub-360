@@ -86,7 +86,7 @@ export function CalendarHeatmap({ days, onSelectDay, selectedDate }: CalendarHea
                 'relative flex aspect-square flex-col items-center justify-center rounded-[11px] border border-line text-center transition-transform duration-150 disabled:cursor-default',
                 LEVEL_CLASS[level],
                 clickable &&
-                  'cursor-pointer hover:z-10 hover:scale-[1.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40',
+                  'cursor-pointer hover:z-10 motion-safe:hover:scale-[1.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40',
                 selected && 'ring-2 ring-brand scale-[1.05]',
               )}
             >

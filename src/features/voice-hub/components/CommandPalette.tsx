@@ -481,7 +481,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
             aria-label="Buscar comando, página ou agente"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full text-sm bg-transparent outline-none border-none text-slate-900 dark:text-slate-100 placeholder:text-slate-400 placeholder:dark:text-slate-500"
+            className="w-full text-sm bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-brand/60 rounded-md border-none text-slate-900 dark:text-slate-100 placeholder:text-slate-400 placeholder:dark:text-slate-500"
             placeholder="Digite um comando, página ou nome de agente..."
           />
           <div className="flex items-center gap-1">
@@ -507,7 +507,10 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         >
           {filtered.length === 0 ? (
             <div className="py-12 text-center text-slate-400 dark:text-slate-500 flex flex-col items-center gap-2">
-              <Command aria-hidden="true" className="h-8 w-8 opacity-40 animate-pulse" />
+              <Command
+                aria-hidden="true"
+                className="h-8 w-8 opacity-40 motion-safe:animate-pulse"
+              />
               <span className="text-sm font-semibold">Nenhum resultado encontrado</span>
             </div>
           ) : (
@@ -535,7 +538,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                       }}
                       onClick={item.action}
                       onMouseEnter={() => setSelectedIndex(currentFlatIndex)}
-                      className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-all ${
+                      className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                         isSelected
                           ? 'bg-slate-100 dark:bg-slate-700/60 text-slate-900 dark:text-white'
                           : 'text-slate-700 dark:text-slate-350 hover:bg-slate-50 dark:hover:bg-slate-700/30'

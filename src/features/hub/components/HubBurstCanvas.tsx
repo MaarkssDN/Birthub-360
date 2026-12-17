@@ -1,6 +1,7 @@
 import type React from 'react';
 import { forwardRef, useImperativeHandle } from 'react';
 import { motion } from 'framer-motion';
+import { usePrefersReducedMotion } from '../../../lib/motion.js';
 
 export interface BurstHandle {
   triggerBurst: (x?: number, y?: number, colorRgb?: string) => void;
@@ -9,6 +10,7 @@ export interface BurstHandle {
 
 export const HubBurstCanvas = forwardRef<BurstHandle, React.HTMLAttributes<HTMLDivElement>>(
   (_props, ref) => {
+    const prefersReduced = usePrefersReducedMotion();
     useImperativeHandle(ref, () => ({
       triggerBurst: (_x?: number, _y?: number, _colorRgb?: string) => {},
       trigger: (_x?: number, _y?: number, _colorRgb?: string) => {},
@@ -18,7 +20,7 @@ export const HubBurstCanvas = forwardRef<BurstHandle, React.HTMLAttributes<HTMLD
       <div className="relative w-full h-full flex items-center justify-center">
         {/* Central Node */}
         <div className="absolute z-10 w-24 h-24 rounded-full bg-obsidian shadow-2xl flex items-center justify-center border border-line">
-          <div className="w-16 h-16 rounded-full border border-gold/30 animate-spin-slow flex items-center justify-center">
+          <div className="w-16 h-16 rounded-full border border-gold/30 motion-safe:animate-spin-slow flex items-center justify-center">
             <div className="w-8 h-8 rounded-full bg-gold/20 backdrop-blur-sm" />
           </div>
         </div>
@@ -27,13 +29,21 @@ export const HubBurstCanvas = forwardRef<BurstHandle, React.HTMLAttributes<HTMLD
         <motion.div
           className="absolute w-[300px] h-[300px] rounded-full border border-gold/10"
           initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: [0.8, 1.2, 1.5], opacity: [0, 1, 0] }}
+          animate={
+            prefersReduced
+              ? { scale: 1, opacity: 0.5 }
+              : { scale: [0.8, 1.2, 1.5], opacity: [0, 1, 0] }
+          }
           transition={{ duration: 4, repeat: Infinity, ease: 'easeOut' }}
         />
         <motion.div
           className="absolute w-[450px] h-[450px] rounded-full border border-info/10"
           initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: [0.8, 1.2, 1.5], opacity: [0, 1, 0] }}
+          animate={
+            prefersReduced
+              ? { scale: 1, opacity: 0.5 }
+              : { scale: [0.8, 1.2, 1.5], opacity: [0, 1, 0] }
+          }
           transition={{ duration: 4, repeat: Infinity, ease: 'easeOut', delay: 1.3 }}
         />
 

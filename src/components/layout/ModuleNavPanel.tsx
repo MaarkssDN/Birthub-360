@@ -28,12 +28,12 @@ interface ModuleNavPanelProps {
 }
 
 const EASE =
-  'motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-enter)]';
+  'motion-safe:transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-enter)]';
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 const ITEM = `sidebar-nav-card group relative flex w-full items-center gap-3 rounded-[14px] border border-transparent px-3 text-[13.5px] tracking-[-0.012em] ${EASE} ${FOCUS_RING}`;
 const ICON_WELL =
-  'aurora-icon-well grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] motion-safe:transition-all motion-safe:duration-[var(--dur-base)]';
+  'aurora-icon-well grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] motion-safe:transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:duration-[var(--dur-base)]';
 
 function currentAppPath(pathname: string): string {
   return pathname.replace(/^\/app\/?/, '').replace(/\/+$/, '');
@@ -253,7 +253,7 @@ export function ModuleNavPanel({
                   aria-current={isCurrentModule ? 'page' : undefined}
                   title={mobileOnly ? `${m.label} — disponível no aplicativo mobile` : m.label}
                   data-testid={`module-launch-${m.id}`}
-                  className={`${ITEM} h-[44px] transition-all duration-[var(--dur-base)] ${
+                  className={`${ITEM} h-[44px] transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-[var(--dur-base)] ${
                     mobileOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
                   } ${isCurrentModule ? 'font-semibold text-ink shadow-sm' : 'text-ink-2 hover:text-ink'}`}
                   style={
@@ -310,7 +310,7 @@ export function ModuleNavPanel({
                   </span>
                   <span className="min-w-0 flex-1 truncate text-left font-sans">{m.label}</span>
                   <span
-                    className="h-2 w-2 rounded-full shrink-0 mr-0.5 transition-transform group-hover:scale-125"
+                    className="h-2 w-2 rounded-full shrink-0 mr-0.5 transition-transform motion-safe:group-hover:scale-125"
                     style={{
                       backgroundColor: theme.primaryColor,
                       boxShadow: `0 0 6px ${theme.primaryColor}`,

@@ -163,7 +163,7 @@ export function VirtualTable<T>({
                 }}
                 className={`flex items-center border-b border-line transition-colors duration-150 motion-gpu
                   ${onRowClick && row ? 'cursor-pointer hover:bg-surface-2' : ''}
-                  ${isLoading ? 'animate-pulse' : ''}
+                  ${isLoading ? 'motion-safe:animate-pulse' : ''}
                 `}
                 onClick={onRowClick && row ? () => onRowClick(row, virtualRow.index) : undefined}
                 onKeyDown={

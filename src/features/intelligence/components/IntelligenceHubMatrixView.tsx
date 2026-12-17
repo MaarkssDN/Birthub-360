@@ -98,7 +98,7 @@ export function IntelligenceHubMatrixView({
 
                   {/* Ação */}
                   <td className="py-3 px-4 text-right">
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-brand group-hover:translate-x-1 transition-transform">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-brand motion-safe:group-hover:translate-x-1 transition-transform">
                       Executar <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </td>

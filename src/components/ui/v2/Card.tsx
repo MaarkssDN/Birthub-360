@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 // --surface/--ink/--line + --depth-*) no lugar das classes v2 que dependiam de
 // design-v2.css (não importada). API pública inalterada.
 const cardVariants = cva(
-  'bh-platform-card relative overflow-hidden rounded-2xl text-ink transition-all duration-[var(--dur-base)] ease-[var(--ease-operational)] border border-line bg-surface/95',
+  'bh-platform-card relative overflow-hidden rounded-2xl text-ink transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-[var(--dur-base)] ease-[var(--ease-operational)] border border-line bg-surface/95',
   {
     variants: {
       variant: {

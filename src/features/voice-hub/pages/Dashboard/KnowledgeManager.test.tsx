@@ -25,7 +25,7 @@ describe('KnowledgeManager Page', () => {
   it('renders loading state initially', () => {
     vi.mocked(fetch).mockImplementation(() => new Promise(() => {})); // Never resolves
     const { container } = render(<KnowledgeManager />);
-    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.motion-safe:animate-pulse').length).toBeGreaterThan(0);
   });
 
   it('renders empty state when no agents exist', async () => {
