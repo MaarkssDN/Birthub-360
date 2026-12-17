@@ -46,9 +46,7 @@ export function CadenceRunRow({
               ) : (
                 <ChevronRight className="w-3.5 h-3.5 shrink-0" />
               ))}
-            <span className="font-mono" title={run.leadId}>
-              {run.leadId.slice(0, 8)}…
-            </span>
+            <span>Lead vinculado</span>
           </button>
         </td>
         <td className="py-1.5 pr-3">

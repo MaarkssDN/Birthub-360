@@ -99,8 +99,8 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
   const handleExportToBitrix = async () => {
     setExportingBitrix(true);
     try {
-      const res = await bitrixApi.exportLead(leadId);
-      toast.success(`Lead sincronizado com sucesso no Bitrix24 (ID #${res.data.bitrixLeadId})!`);
+      await bitrixApi.exportLead(leadId);
+      toast.success('Lead sincronizado com sucesso no Bitrix24!');
       fetchLead();
       onChanged();
     } catch (err: any) {
