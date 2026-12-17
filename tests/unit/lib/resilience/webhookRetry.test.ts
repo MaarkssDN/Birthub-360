@@ -56,6 +56,35 @@ describe('Webhook Resilience & DLQ (Agente 24 Ivo)', () => {
         attemptsMade: 5,
         reason: 'max_retries_exceeded',
       }),
+      { jobId: 'dlq:payment-webhooks:job-webhook-fatal' },
     );
+  });
+  it('sem fila DLQ, não declara sentToDlq (sem falso sucesso)', async () => {
+    const result = await executeWebhookJobWithDlq(
+      { id: 'job-sem-dlq', queueName: 'payment-webhooks', data: {}, attemptsMade: 4 },
+      vi.fn().mockRejectedValue(new Error('down')),
+    );
+    expect(result.success).toBe(false);
+    expect(result.sentToDlq).toBe(false);
+  });
+
+  it('falha ao enfileirar na DLQ não declara sentToDlq nem lança', async () => {
+    const result = await executeWebhookJobWithDlq(
+      { id: 'job-dlq-falha', queueName: 'payment-webhooks', data: {}, attemptsMade: 4 },
+      vi.fn().mockRejectedValue(new Error('down')),
+      { add: vi.fn().mockRejectedValue(new Error('redis down')) },
+    );
+    expect(result.sentToDlq).toBe(false);
+  });
+
+  it('redige segredo e PII da mensagem de erro persistida', async () => {
+    const result = await executeWebhookJobWithDlq(
+      { id: 'job-segredo', queueName: 'payment-webhooks', data: {}, attemptsMade: 4 },
+      vi.fn().mockRejectedValue(new Error('token=abc123 cliente@example.com')),
+      { add: vi.fn().mockResolvedValue(undefined) },
+    );
+    expect(result.error).not.toContain('abc123');
+    expect(result.error).not.toContain('cliente@example.com');
+    expect(result.dlqEntry?.errorMessage).toBe(result.error);
   });
 });

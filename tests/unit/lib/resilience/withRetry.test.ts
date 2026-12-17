@@ -149,4 +149,48 @@ describe('withRetry (Agente 24 — Ivo)', () => {
     expect(delays).toEqual([0]);
     expect(DEFAULT_BACKOFF.baseMs).toBe(1000);
   });
+  it('maxAttempts NaN/Infinity não vira loop sem fim', async () => {
+    const { sleep } = recordingSleep();
+    const fn = vi.fn(async () => {
+      throw new Error('x');
+    });
+    await expect(withRetry(fn, { sleep, maxAttempts: Number.NaN, random: () => 0 })).rejects.toThrow('x');
+    expect(fn).toHaveBeenCalledTimes(3);
+  });
+
+  it('onExhausted que lança não mascara o erro original', async () => {
+    const { sleep } = recordingSleep();
+    await expect(
+      withRetry(
+        async () => {
+          throw new Error('causa raiz');
+        },
+        {
+          sleep,
+          maxAttempts: 2,
+          random: () => 0,
+          onExhausted: () => {
+            throw new Error('erro do hook');
+          },
+        },
+      ),
+    ).rejects.toThrow('causa raiz');
+  });
+
+  it('shouldRetry que lança não mascara o erro original nem força retry', async () => {
+    const { sleep } = recordingSleep();
+    const fn = vi.fn(async () => {
+      throw new Error('original');
+    });
+    await expect(
+      withRetry(fn, {
+        sleep,
+        maxAttempts: 5,
+        shouldRetry: () => {
+          throw new Error('classificador quebrado');
+        },
+      }),
+    ).rejects.toThrow('original');
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
 });
