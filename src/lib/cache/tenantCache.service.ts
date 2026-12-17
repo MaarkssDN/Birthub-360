@@ -2,8 +2,11 @@ import { logger } from '../logger.js';
 import { cacheConnection, redisConfigured } from '../queue/redis.js';
 
 export interface TenantCacheOptions {
+  /** TTL em segundos. Omitido = default de 1h; 0 = sem expiração (uso explícito e raro). */
   ttlSeconds?: number;
 }
+
+export const TENANT_CACHE_DEFAULT_TTL_SECONDS = 3_600;
 
 /**
  * TenantCacheService - Agente 17 (Remo)
@@ -59,8 +62,9 @@ export class TenantCacheService {
 
     try {
       const serialized = JSON.stringify(value);
-      if (options.ttlSeconds && options.ttlSeconds > 0) {
-        await cacheConnection.set(fullKey, serialized, 'EX', options.ttlSeconds);
+      const ttlSeconds = options.ttlSeconds ?? TENANT_CACHE_DEFAULT_TTL_SECONDS;
+      if (ttlSeconds > 0) {
+        await cacheConnection.set(fullKey, serialized, 'EX', ttlSeconds);
       } else {
         await cacheConnection.set(fullKey, serialized);
       }
@@ -98,9 +102,22 @@ export class TenantCacheService {
 
     const tenantPattern = `tenant:${tenantId.trim()}:${pattern}`;
     try {
-      const keys = await cacheConnection.keys(tenantPattern);
-      if (keys.length === 0) return 0;
-      return await cacheConnection.del(...keys);
+      // SCAN (não KEYS): KEYS é O(N) bloqueante no Redis inteiro; SCAN pagina
+      // e o DEL vai em lotes para não montar um comando gigante.
+      let cursor = '0';
+      let deleted = 0;
+      do {
+        const [nextCursor, keys] = await cacheConnection.scan(
+          cursor,
+          'MATCH',
+          tenantPattern,
+          'COUNT',
+          100,
+        );
+        cursor = nextCursor;
+        if (keys.length > 0) deleted += await cacheConnection.del(...keys);
+      } while (cursor !== '0');
+      return deleted;
     } catch (err) {
       logger.warn({ err, tenantId, pattern }, '[TenantCache] Falha ao invalidar padrão no Redis');
       return 0;
