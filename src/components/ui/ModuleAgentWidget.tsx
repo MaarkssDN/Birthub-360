@@ -433,7 +433,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
             {/* Contexto & Pipeline */}
             <div className="px-5 py-4 border-b border-[#F8F9FF]/10 overflow-y-auto">
               <p className="text-[#F8F9FF]/70 text-xs mb-4 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-green-500 motion-safe:animate-pulse" />
                 {agent.contextMsg}
               </p>
 

@@ -202,7 +202,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('workspace')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
               activeTab === 'workspace'
                 ? 'bg-[var(--color-surface-elevated)] text-[var(--color-heading-success)] shadow-[var(--shadow-card)]'
                 : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
@@ -213,7 +213,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('agentCenter')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
               activeTab === 'agentCenter'
                 ? 'bg-[var(--color-surface-elevated)] text-[var(--color-heading-success)] shadow-[var(--shadow-card)]'
                 : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
@@ -224,7 +224,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('taxonomy')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
               activeTab === 'taxonomy'
                 ? 'bg-[var(--color-surface-elevated)] text-[var(--color-heading-success)] shadow-[var(--shadow-card)]'
                 : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
@@ -255,8 +255,10 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
             extra: (
               <div className="w-full bg-[var(--color-surface-elevated)] h-1.5 rounded-full mt-2 overflow-hidden">
                 <div
-                  className="bg-[color-mix(in_srgb,var(--color-heading-success)_10%,var(--color-surface))] h-full rounded-full transition-all duration-500"
-                  style={{ width: `${Math.min(100, metrics.targetCompletionPercent)}%` }}
+                  className="bg-[color-mix(in_srgb,var(--color-heading-success)_10%,var(--color-surface))] h-full w-full origin-left rounded-full transition-transform duration-500"
+                  style={{
+                    transform: `scaleX(${Math.min(100, metrics.targetCompletionPercent) / 100})`,
+                  }}
                 />
               </div>
             ),
@@ -289,7 +291,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
         ].map((metric, i) => (
           <div
             key={i}
-            className="bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] rounded-[var(--radius-card)] p-4 flex flex-col justify-between relative overflow-hidden group/metric transition-all duration-300 motion-safe:hover:-translate-y-0.5 hover:shadow-[var(--shadow-card)]"
+            className="bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] rounded-[var(--radius-card)] p-4 flex flex-col justify-between relative overflow-hidden group/metric transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 motion-safe:hover:-translate-y-0.5 hover:shadow-[var(--shadow-card)]"
             onPointerMove={handleMouseMove}
           >
             {/* Bento Spotlight */}
@@ -352,7 +354,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
         <div className="space-y-6">
           {/* CARD CENTRAL "O QUE FAZER AGORA" */}
           <div
-            className="relative overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] p-6 sm:p-8 shadow-[var(--shadow-card)] group/main transition-all duration-500 hover:shadow-[var(--shadow-card)]"
+            className="relative overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] p-6 sm:p-8 shadow-[var(--shadow-card)] group/main transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-500 hover:shadow-[var(--shadow-card)]"
             onPointerMove={handleMouseMove}
           >
             {/* Bento Spotlight */}
@@ -396,7 +398,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowScoreEvidence(!showScoreEvidence)}
-                className="cursor-pointer group flex items-center gap-3 bg-[var(--color-surface-elevated)] hover:bg-[var(--color-surface-elevated)] border border-[var(--color-heading-cyan)] p-3 rounded-[var(--radius-card)] transition-all"
+                className="cursor-pointer group flex items-center gap-3 bg-[var(--color-surface-elevated)] hover:bg-[var(--color-surface-elevated)] border border-[var(--color-heading-cyan)] p-3 rounded-[var(--radius-card)] transition-[transform,opacity,background-color,border-color,box-shadow,color]"
               >
                 <div className="text-right">
                   <div className="text-xs text-[var(--color-text-secondary)] font-medium">
@@ -491,7 +493,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
                     type="button"
                     disabled={executingAction}
                     onClick={handleExecuteAction}
-                    className="w-full py-3.5 px-4 rounded-[var(--radius-control)] font-bold text-sm bg-[var(--color-interactive-primary)] hover:bg-[var(--color-interactive-hover)] text-on-brand flex items-center justify-center gap-2 shadow-[var(--shadow-card)]  transition-all"
+                    className="w-full py-3.5 px-4 rounded-[var(--radius-control)] font-bold text-sm bg-[var(--color-interactive-primary)] hover:bg-[var(--color-interactive-hover)] text-on-brand flex items-center justify-center gap-2 shadow-[var(--shadow-card)]  transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                   >
                     <Zap className="w-4 h-4 fill-current" />
                     <span>{executingAction ? 'Executando...' : '[ EXECUTAR AÇÃO ]'}</span>
@@ -500,7 +502,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleFeedbackAction('POSTPONED')}
-                    className="w-full py-2.5 px-4 rounded-[var(--radius-control)] font-medium text-xs bg-[var(--color-surface-elevated)] hover:bg-[var(--color-surface-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] flex items-center justify-center gap-2 transition-all"
+                    className="w-full py-2.5 px-4 rounded-[var(--radius-control)] font-medium text-xs bg-[var(--color-surface-elevated)] hover:bg-[var(--color-surface-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] flex items-center justify-center gap-2 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                   >
                     <Clock className="w-3.5 h-3.5" />
                     <span>[ ADIAR ]</span>
@@ -509,7 +511,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleFeedbackAction('REJECTED')}
-                    className="w-full py-2.5 px-4 rounded-[var(--radius-control)] font-medium text-xs text-[var(--color-heading-danger)] hover:text-[var(--color-heading-danger)] hover:bg-[var(--color-surface-elevated)] flex items-center justify-center gap-2 transition-all border border-transparent hover:border-[var(--color-heading-danger)]"
+                    className="w-full py-2.5 px-4 rounded-[var(--radius-control)] font-medium text-xs text-[var(--color-heading-danger)] hover:text-[var(--color-heading-danger)] hover:bg-[var(--color-surface-elevated)] flex items-center justify-center gap-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] border border-transparent hover:border-[var(--color-heading-danger)]"
                   >
                     <SkipForward className="w-3.5 h-3.5" />
                     <span>[ TROCAR ESTRATÉGIA ]</span>
@@ -574,7 +576,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
               {overview.recentMissions.map((mission) => (
                 <div
                   key={mission.missionId}
-                  className="py-3.5 flex items-center justify-between gap-4 hover:bg-[var(--color-surface-elevated)] px-2 rounded-[var(--radius-control)] transition-all cursor-pointer"
+                  className="py-3.5 flex items-center justify-between gap-4 hover:bg-[var(--color-surface-elevated)] px-2 rounded-[var(--radius-control)] transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-[var(--radius-control)] bg-[var(--color-surface-elevated)] border border-[var(--color-border-subtle)] flex items-center justify-center font-bold text-sm text-[var(--color-text-secondary)]">
@@ -654,7 +656,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
                   {trace.directors.giselle.specialists.map((node) => (
                     <div
                       key={node.id}
-                      className="p-3.5 rounded-[var(--radius-control)] bg-[var(--color-background)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-subtle)] transition-all"
+                      className="p-3.5 rounded-[var(--radius-control)] bg-[var(--color-background)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-subtle)] transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-[var(--color-text-primary)]">
@@ -686,7 +688,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
                   {trace.directors.patricia.specialists.map((node) => (
                     <div
                       key={node.id}
-                      className="p-3.5 rounded-[var(--radius-control)] bg-[var(--color-background)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-subtle)] transition-all"
+                      className="p-3.5 rounded-[var(--radius-control)] bg-[var(--color-background)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-subtle)] transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-[var(--color-text-primary)]">
@@ -722,7 +724,7 @@ export const EliteCommercialAgentWorkspace: React.FC = () => {
                   {trace.directors.guardiao.specialists.map((node) => (
                     <div
                       key={node.id}
-                      className="p-3.5 rounded-[var(--radius-control)] bg-[var(--color-background)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-subtle)] transition-all"
+                      className="p-3.5 rounded-[var(--radius-control)] bg-[var(--color-background)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-subtle)] transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-[var(--color-text-primary)]">

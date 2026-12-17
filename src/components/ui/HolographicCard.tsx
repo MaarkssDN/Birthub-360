@@ -45,11 +45,11 @@ export function HolographicCard({
   return (
     <motion.div
       className={cn(
-        'relative overflow-hidden rounded-2xl bg-surface-elevated/80 backdrop-blur-xl border transition-all duration-300',
+        'relative overflow-hidden rounded-2xl bg-surface-elevated/80 backdrop-blur-xl border transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300',
         variantColors[variant],
         intensityMap[intensity],
-        onClick && 'cursor-pointer hover:scale-[1.02] active:scale-[0.98]',
-        shouldReduceMotion && 'hover:scale-100 active:scale-100',
+        onClick && 'cursor-pointer motion-safe:hover:scale-[1.02] motion-safe:active:scale-[0.98]',
+        shouldReduceMotion && 'motion-safe:hover:scale-100 motion-safe:active:scale-100',
         className,
       )}
       whileHover={!shouldReduceMotion && onClick ? { scale: 1.02 } : undefined}
@@ -58,7 +58,7 @@ export function HolographicCard({
     >
       {/* Efeito holográfico - linhas de scan */}
       <div className="absolute inset-0 opacity-30 pointer-events-none">
-        <div className="absolute inset-0 bg-[linear-gradient(transparent_49%,rgba(255,255,255,0.1)_50%,transparent_51%)] bg-[length:100%_4px] animate-pulse-slow" />
+        <div className="absolute inset-0 bg-[linear-gradient(transparent_49%,rgba(255,255,255,0.1)_50%,transparent_51%)] bg-[length:100%_4px] motion-safe:animate-pulse-slow" />
       </div>
 
       {/* Glow no topo */}

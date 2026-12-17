@@ -175,7 +175,7 @@ export function ResetPasswordScreen() {
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="w-full bg-gradient-to-r from-brand to-brand-2 text-on-brand py-3.5 rounded-2xl font-extrabold text-xs shadow-lg shadow-brand/30 hover:scale-[1.02] active:scale-[0.98] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full bg-gradient-to-r from-brand to-brand-2 text-on-brand py-3.5 rounded-2xl font-extrabold text-xs shadow-lg shadow-brand/30 motion-safe:hover:scale-[1.02] motion-safe:active:scale-[0.98] transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 Ir para o login <ArrowRight size={16} />
               </button>
@@ -241,8 +241,10 @@ export function ResetPasswordScreen() {
                   <div className="pt-2 space-y-1">
                     <div className="w-full h-1 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div
-                        className={`h-full transition-all duration-300 ${pwdStrength.color}`}
-                        style={{ width: pwdStrength.width }}
+                        className={`h-full w-full origin-left transition-transform duration-300 ${pwdStrength.color}`}
+                        style={{
+                          transform: `scaleX(${Number.parseFloat(pwdStrength.width) / 100})`,
+                        }}
                       />
                     </div>
                   </div>
@@ -284,7 +286,7 @@ export function ResetPasswordScreen() {
               <button
                 type="submit"
                 disabled={isSubmitting || !newPassword || !confirmPassword}
-                className="w-full mt-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand py-3.5 rounded-2xl font-extrabold text-xs shadow-lg shadow-brand/30 hover:scale-[1.02] active:scale-[0.98] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full mt-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand py-3.5 rounded-2xl font-extrabold text-xs shadow-lg shadow-brand/30 motion-safe:hover:scale-[1.02] motion-safe:active:scale-[0.98] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <Loader2 className="animate-spin" size={18} />

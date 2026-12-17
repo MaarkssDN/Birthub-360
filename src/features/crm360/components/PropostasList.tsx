@@ -143,7 +143,7 @@ export function PropostasList() {
                 setEditingDocument(null);
                 setIsFormOpen(true);
               }}
-              className="flex items-center gap-2 bg-brand hover:bg-brand/90 text-on-brand px-5 py-2.5 rounded-xl font-bold transition-colors shadow-card hover:shadow-card-hover active:scale-95 cursor-pointer"
+              className="flex items-center gap-2 bg-brand hover:bg-brand/90 text-on-brand px-5 py-2.5 rounded-xl font-bold transition-colors shadow-card hover:shadow-card-hover motion-safe:active:scale-95 cursor-pointer"
             >
               <Plus className="w-5 h-5" />
               Novo Documento

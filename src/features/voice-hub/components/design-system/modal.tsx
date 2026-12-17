@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion } from 'framer-motion';
 import React, { useEffect, useId, useRef } from 'react';
 import { usePrefersReducedMotion } from './useReducedMotion.js';
 
@@ -89,7 +89,7 @@ export function Modal({ isOpen, onClose, title, children, footer }: ModalProps) 
             animate={reduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 15 }}
             transition={reduceMotion ? { duration: 0 } : { type: 'spring', duration: 0.3 }}
-            className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-lg w-full overflow-hidden flex flex-col z-10 outline-none"
+            className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 max-w-lg w-full overflow-hidden flex flex-col z-10 outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
           >
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700">
               <h3

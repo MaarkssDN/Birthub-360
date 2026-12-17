@@ -100,7 +100,7 @@ export function LiveStatsWidget() {
       transition={{ delay: 0.2 }}
       className="w-full"
     >
-      <div className="p-6 rounded-card-lg border border-line/80 bg-surface-elevated/85 backdrop-blur-2xl shadow-card relative overflow-hidden text-ink font-sans">
+      <div className="p-6 rounded-card-lg border border-line/80 bg-surface-elevated/85 backdrop-blur-lg shadow-card relative overflow-hidden text-ink font-sans">
         <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-brand to-transparent" />
         <div className="pointer-events-none absolute -right-16 -top-16 h-36 w-36 rounded-full bg-brand/10 blur-2xl" />
 
@@ -179,9 +179,9 @@ export function LiveStatsWidget() {
               initial={{ opacity: 0, scale: 0.92 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.08 * idx }}
-              className="group p-4 rounded-xl border border-line/80 bg-surface/75 backdrop-blur-xl flex items-center gap-3.5 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-card-hover"
+              className="group p-4 rounded-xl border border-line/80 bg-surface/75 backdrop-blur-xl flex items-center gap-3.5 shadow-sm transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 motion-safe:hover:scale-[1.02] motion-safe:hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-card-hover"
             >
-              <div className="p-2.5 rounded-xl bg-brand/10 border border-brand/20 shadow-[0_0_12px_rgba(212,175,55,0.15)] shrink-0 transition-transform duration-200 group-hover:scale-110 group-hover:rotate-3">
+              <div className="p-2.5 rounded-xl bg-brand/10 border border-brand/20 shadow-[0_0_12px_rgba(212,175,55,0.15)] shrink-0 transition-transform duration-200 motion-safe:group-hover:scale-110 motion-safe:group-hover:rotate-3">
                 {s.icon}
               </div>
               <div className="min-w-0">

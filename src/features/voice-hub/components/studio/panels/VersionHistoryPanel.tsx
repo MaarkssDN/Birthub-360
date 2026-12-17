@@ -193,7 +193,7 @@ export function VersionHistoryPanel() {
                     onClick={() => setConfirmingVersion(v.version)}
                     disabled={isRollingBack}
                     aria-label={`Restaurar versão ${v.version}`}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-iris/90 hover:bg-iris text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                    className="shrink-0 px-3 py-1.5 rounded-lg bg-iris/90 hover:bg-iris text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                   >
                     {isRollingBack && rollbackTargetVersion === v.version ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />

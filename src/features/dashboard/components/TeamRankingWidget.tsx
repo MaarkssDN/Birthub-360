@@ -109,7 +109,7 @@ export function TeamRankingWidget({
                   onMouseEnter={() => {
                     SoundFX.play('hover');
                   }}
-                  className={`group flex items-center gap-3.5 rounded-xl border p-3 transition-all duration-300 hover:scale-[1.01] hover:-translate-y-0.5 ${
+                  className={`group flex items-center gap-3.5 rounded-xl border p-3 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 motion-safe:hover:scale-[1.01] motion-safe:hover:-translate-y-0.5 ${
                     isFirst
                       ? 'border-brand/50 bg-gradient-to-r from-brand/15 via-surface-elevated to-surface-elevated shadow-[0_4px_20px_rgba(0,229,255,0.15)]'
                       : isCurrentUser
