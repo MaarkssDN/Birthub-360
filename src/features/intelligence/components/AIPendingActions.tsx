@@ -45,6 +45,27 @@ interface PendingAction {
   attempts?: number;
 }
 
+// RES-004: entidade em pt-BR, nunca o nome técnico cru.
+const ENTITY_LABEL: Record<string, string> = {
+  Lead: 'Lead',
+  Note: 'Anotação',
+  Prompt: 'Prompt',
+  swarm: 'Enxame de agentes',
+  AIPendingAction: 'Ação de IA',
+  Contact: 'Contato',
+  Company: 'Empresa',
+  Organization: 'Organização',
+};
+function entityLabel(entity: string): string {
+  return (
+    ENTITY_LABEL[entity] ??
+    entity
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/[-_]+/g, ' ')
+      .trim()
+  );
+}
+
 interface ActionPresentation {
   title: string;
   approveLabel: string;
@@ -269,7 +290,7 @@ export function AIPendingActions() {
               </header>
               <div className="p-3 space-y-2">
                 <p className="text-xs text-ink-2">
-                  {action.entity}
+                  {entityLabel(action.entity)}
                   {action.executedAt
                     ? ` · executada em ${new Date(action.executedAt).toLocaleDateString('pt-BR')}`
                     : ''}
@@ -428,10 +449,7 @@ export function AIPendingActions() {
 
                 <div className="p-4 space-y-3">
                   <div className="flex items-center justify-between gap-3 text-xs text-ink-2">
-                    <span>
-                      {action.entity}
-                      {action.payload.leadId ? ` · ${action.payload.leadId.slice(0, 10)}…` : ''}
-                    </span>
+                    <span>{entityLabel(action.entity)}</span>
                     {action.confidence != null && (
                       <span>Confiança {Math.round(action.confidence * 100)}%</span>
                     )}
