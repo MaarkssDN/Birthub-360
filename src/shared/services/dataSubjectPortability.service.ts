@@ -1,4 +1,5 @@
-import { createCipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
+import { createCipheriv, createHash, randomBytes, scrypt } from 'node:crypto';
+import { promisify } from 'node:util';
 import { requestContext } from '../../lib/async-context.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
@@ -90,12 +91,15 @@ export interface PortabilityExportResult {
 /**
  * Criptografa o payload do dossiê com AES-256-GCM para transporte seguro.
  */
-function encryptPayload(
+const scryptAsync = promisify(scrypt);
+
+async function encryptPayload(
   payloadText: string,
   secretPassword: string,
-): { ciphertext: string; iv: string; tag: string; salt: string; algorithm: string } {
+): Promise<{ ciphertext: string; iv: string; tag: string; salt: string; algorithm: string }> {
   const salt = randomBytes(16);
-  const key = scryptSync(secretPassword, salt, 32);
+  // scrypt assíncrono: a derivação síncrona bloqueava o event loop na exportação.
+  const key = await scryptAsync(secretPassword, salt, 32);
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
 
@@ -311,7 +315,7 @@ export async function exportDataSubjectDossier(
 
       let encryptedPackage: PortabilityExportResult['encryptedPackage'] | undefined;
       if (request.encryptionPassword && request.encryptionPassword.trim().length >= 8) {
-        encryptedPackage = encryptPayload(jsonPackage, request.encryptionPassword);
+        encryptedPackage = await encryptPayload(jsonPackage, request.encryptionPassword);
       }
 
       // 8. Registro de Auditoria Imutável de Portabilidade
