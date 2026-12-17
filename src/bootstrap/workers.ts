@@ -28,6 +28,10 @@ import {
   scheduleLandingLeadRetentionJob,
 } from '../features/lgpd/jobs/landingLeadRetention.worker.js';
 import {
+  createRetentionPurgeWorker,
+  scheduleRetentionPurgeJob,
+} from '../features/lgpd/jobs/retentionPurge.worker.js';
+import {
   createExecutiveSummaryWorker,
   scheduleExecutiveSummaryJob,
 } from '../features/crm/jobs/dailyExecutiveSummary.worker.js';
@@ -161,6 +165,8 @@ export interface EmbeddedWorkersHandle {
   autoAnonymizeWorker: CloseableWorker;
   /** Sweep de retenção LGPD dos leads `landing_360` (>90d sem avanço → eraseDataSubject). */
   landingLeadRetentionWorker: CloseableWorker;
+  /** Expurgo diário de logs técnicos (AILog/sync logs), gated por RETENTION_PURGE_ENABLED. */
+  retentionPurgeWorker: CloseableWorker;
   coldLeadsScannerWorker: CloseableWorker;
   stagnationScannerWorker: CloseableWorker;
   accountIntelligenceSchedulerWorker: CloseableWorker;
@@ -225,6 +231,7 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     pdfWorker: embeddedWorkersEnabled ? createWeeklyPdfReportWorker() : null,
     autoAnonymizeWorker: embeddedWorkersEnabled ? createAutoAnonymizeWorker() : null,
     landingLeadRetentionWorker: embeddedWorkersEnabled ? createLandingLeadRetentionWorker() : null,
+    retentionPurgeWorker: embeddedWorkersEnabled ? createRetentionPurgeWorker() : null,
     coldLeadsScannerWorker: embeddedWorkersEnabled ? createColdLeadsScannerWorker() : null,
     stagnationScannerWorker: embeddedWorkersEnabled ? createStagnationScannerWorker() : null,
     accountIntelligenceSchedulerWorker: embeddedWorkersEnabled
@@ -299,6 +306,9 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     );
     scheduleLandingLeadRetentionJob().catch((err) =>
       logger.error({ err }, 'Falha ao agendar job de retenção de leads da landing'),
+    );
+    scheduleRetentionPurgeJob().catch((err) =>
+      logger.error({ err }, 'Falha ao agendar job de expurgo de logs técnicos'),
     );
     scheduleColdLeadsScannerJob().catch((err) =>
       logger.error({ err }, 'Falha ao agendar job do cold leads scanner'),
