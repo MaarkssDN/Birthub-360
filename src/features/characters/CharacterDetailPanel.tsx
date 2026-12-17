@@ -312,10 +312,6 @@ export function CharacterDetailPanel({
             </>
           )}
         </section>
-
-        <p className="text-[10px] text-white/30 font-mono">
-          id: {entry.id} · command: {entry.command}
-        </p>
       </div>
     </motion.aside>
   );
