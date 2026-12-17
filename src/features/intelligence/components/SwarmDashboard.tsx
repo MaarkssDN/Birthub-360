@@ -1,4 +1,5 @@
 import canvasConfetti from 'canvas-confetti';
+import { scrollBehavior } from '../../../lib/motion.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -119,7 +120,10 @@ export function SwarmDashboard() {
   }, [view, sloSnapshot, sloLoading, fetchSlo]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+      behavior: scrollBehavior(),
+    });
   }, []);
 
   useEffect(() => {
