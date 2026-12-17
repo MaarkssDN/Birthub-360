@@ -5,7 +5,12 @@ import { hashPassword } from 'better-auth/crypto';
 import { v4 as uuidv4 } from 'uuid';
 import crypto from 'node:crypto';
 import * as dotenv from 'dotenv';
+import { assertProductionGuard } from './scripts/lib/prodGuard.js';
 dotenv.config();
+
+// B-06: guarda unificada (NODE_ENV + host) ANTES de conectar/ligar bypass de RLS.
+// Opt-in específico: ALLOW_PROD_SEED=seed-users (o genérico 'true' não vale mais).
+assertProductionGuard('seed-users');
 
 // Script de provisionamento manual de usuários. NUNCA hardcode senhas reais aqui —
 // elas ficariam expostas em texto puro no histórico do Git permanentemente. Em vez
@@ -47,22 +52,21 @@ interface SeedUserDefinition {
 // sem erro, mas nunca satisfaz nenhuma checagem de RBAC (cai no fallback `?? 0`, mais restrito que
 // VISUALIZADOR). Bug real encontrado aqui: este script gravava 'admin' minúsculo.
 const USERS: SeedUserDefinition[] = [
-    { name: 'Admin Demo', email: 'admin@demo.birthub360.online', role: 'ADMIN', passwordEnvVar: 'SEED_PASSWORD_DEMO_ADMIN' },
-    { name: 'Closer Demo', email: 'closer@demo.birthub360.online', role: 'CLOSER', passwordEnvVar: 'SEED_PASSWORD_DEMO_CLOSER', joinOrganizationOfEmail: 'admin@demo.birthub360.online' },
-    { name: 'SDR Demo', email: 'sdr@demo.birthub360.online', role: 'SDR', passwordEnvVar: 'SEED_PASSWORD_DEMO_SDR', joinOrganizationOfEmail: 'admin@demo.birthub360.online' },
-    { name: 'Gestor Demo', email: 'gestor@demo.birthub360.online', role: 'GESTOR', passwordEnvVar: 'SEED_PASSWORD_DEMO_GESTOR', joinOrganizationOfEmail: 'admin@demo.birthub360.online' },
+    { name: '[DEMO-SYNTHETIC] Admin Demo', email: 'admin@demo.birthub360.online', role: 'ADMIN', passwordEnvVar: 'SEED_PASSWORD_DEMO_ADMIN' },
+    { name: '[DEMO-SYNTHETIC] Closer Demo', email: 'closer@demo.birthub360.online', role: 'VENDEDOR', passwordEnvVar: 'SEED_PASSWORD_DEMO_CLOSER', joinOrganizationOfEmail: 'admin@demo.birthub360.online' },
+    { name: '[DEMO-SYNTHETIC] SDR Demo', email: 'sdr@demo.birthub360.online', role: 'VENDEDOR', passwordEnvVar: 'SEED_PASSWORD_DEMO_SDR', joinOrganizationOfEmail: 'admin@demo.birthub360.online' },
+    { name: '[DEMO-SYNTHETIC] Gestor Demo', email: 'gestor@demo.birthub360.online', role: 'GESTOR', passwordEnvVar: 'SEED_PASSWORD_DEMO_GESTOR', joinOrganizationOfEmail: 'admin@demo.birthub360.online' },
 ];
 
 async function seed() {
-    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PROD_SEED !== 'true') {
-        console.error('Recusando executar seed_users.ts contra um ambiente de produção sem ALLOW_PROD_SEED=true explícito.');
-        process.exit(1);
-    }
+    // Guarda já aplicada no topo do módulo, antes da conexão (B-06).
 
     const generatedCredentials: Array<{ email: string; password: string }> = [];
 
     for (const u of USERS) {
         try {
+            // B-06/idempotência: cada usuário em transação — falha parcial não deixa org/usuário órfãos.
+            await client.query('BEGIN');
             const password = (u.passwordEnvVar && process.env[u.passwordEnvVar]) || generateRandomPassword();
             const orgId = uuidv4();
             const userId = uuidv4();
@@ -94,6 +98,7 @@ async function seed() {
                     console.log(`User ${u.email} already exists — updating role only (current password preserved).`);
                 }
                 await client.query('UPDATE "user" SET role = $1 WHERE id = $2', [u.role, res.rows[0].id]);
+                await client.query('COMMIT');
                 continue;
             }
 
@@ -102,6 +107,7 @@ async function seed() {
                 const orgRes = await client.query('SELECT "organizationId" FROM "user" WHERE email = $1', [u.joinOrganizationOfEmail]);
                 if (orgRes.rows.length === 0 || !orgRes.rows[0].organizationId) {
                     console.error(`Não encontrei a organização de ${u.joinOrganizationOfEmail} (referenciada por ${u.email}). Rode o seed desse usuário primeiro. Pulando ${u.email}.`);
+                    await client.query('ROLLBACK');
                     continue;
                 }
                 targetOrgId = orgRes.rows[0].organizationId;
@@ -122,14 +128,21 @@ async function seed() {
             await client.query('INSERT INTO account (id, "accountId", "providerId", "userId", password, "updatedAt") VALUES ($1, $2, $3, $4, $5, NOW())',
                 [accountId, userId, 'credential', userId, hashedPassword]);
 
+            await client.query('COMMIT');
             generatedCredentials.push({ email: u.email, password });
             console.log(`Created user: ${u.email}`);
         } catch (err) {
+            await client.query('ROLLBACK').catch(() => undefined);
             console.error(`Failed to create user ${u.email}:`, err);
         }
     }
 
-    if (generatedCredentials.length > 0) {
+    // B-06: credenciais geradas só são impressas com opt-in explícito
+    // SEED_PRINT_CREDENTIALS=true (terminal manual seguro). Sem isso, defina as
+    // variáveis SEED_PASSWORD_DEMO_* no ambiente para conhecer as senhas.
+    if (generatedCredentials.length > 0 && process.env.SEED_PRINT_CREDENTIALS !== 'true') {
+        console.log(`\n${generatedCredentials.length} credencial(is) gerada(s) NÃO exibida(s). Defina SEED_PASSWORD_DEMO_* ou rode com SEED_PRINT_CREDENTIALS=true em terminal seguro.`);
+    } else if (generatedCredentials.length > 0) {
         console.log('\n=== Credenciais geradas nesta execução (repasse por canal seguro; não ficam salvas em nenhum arquivo) ===');
         for (const { email, password } of generatedCredentials) {
             // Intencional, não um vazamento: este script existe justamente para imprimir a senha
