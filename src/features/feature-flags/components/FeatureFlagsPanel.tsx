@@ -118,22 +118,20 @@ export function FeatureFlagsPanel() {
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <p className="text-sm font-bold text-ink font-mono">{flag.key}</p>
+                  <p className="text-sm font-bold text-ink">{flag.description}</p>
                   {flag.isOverridden && (
                     <span className="text-[10px] font-bold uppercase tracking-wide text-brand-ink dark:text-brand bg-brand/10 px-1.5 py-0.5 rounded">
                       Personalizado
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-ink-2 mt-0.5">{flag.description}</p>
-                {/* Auditoria leve do override: `updatedByUserId`/`updatedAt` já eram gravados no
-                    backend (OrganizationFeatureFlag) mas nunca chegavam à UI. Mostra só o id
-                    truncado, mesma convenção já usada em AuditLogs.tsx para um ator sem FK (o
-                    usuário pode ter sido removido depois de alterar o flag). */}
+                {/* Auditoria leve do override: sem nome do ator na resposta, a UI não expõe
+                    `updatedByUserId` (RES-004); mostra apenas a data da alteração. */}
                 {flag.isOverridden && flag.updatedAt && (
                   <p className="text-[10px] text-ink-2/70 mt-1">
                     Alterado por{' '}
-                    {flag.updatedByUserId ? flag.updatedByUserId.slice(0, 8) : 'usuário removido'}{' '}
+                    {flag.updatedByName ??
+                      (flag.updatedByUserId ? 'usuário da organização' : 'usuário removido')}{' '}
                     em {new Date(flag.updatedAt).toLocaleDateString('pt-BR')}
                   </p>
                 )}
@@ -144,7 +142,7 @@ export function FeatureFlagsPanel() {
                     type="button"
                     onClick={() => handleResetToDefault(flag)}
                     disabled={pendingKey === flag.key}
-                    aria-label={`Restaurar padrão global de ${flag.key}`}
+                    aria-label={`Restaurar padrão global de ${flag.description}`}
                     title="Restaurar padrão global"
                     className="p-1.5 rounded-md text-ink-2 hover:text-ink hover:bg-surface transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 cursor-pointer"
                   >
@@ -155,7 +153,7 @@ export function FeatureFlagsPanel() {
                   checked={flag.enabled}
                   disabled={pendingKey === flag.key}
                   onChange={() => handleToggle(flag)}
-                  label={`Alternar ${flag.key}`}
+                  label={`Alternar ${flag.description}`}
                 />
               </div>
             </div>

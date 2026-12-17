@@ -373,7 +373,17 @@ export function LdrAccountIntelligence() {
                   {scoreLabel(account.accountScore.total)}
                 </span>
                 <span className="pb-1 text-xs font-bold text-[var(--color-heading-gold)]">
-                  /100 · {account.accountScore.status}
+                  /100 ·{' '}
+                  {(
+                    {
+                      PARTIAL: 'parcial',
+                      NOT_AVAILABLE: 'indisponível',
+                      AVAILABLE: 'disponível',
+                      READY: 'pronto',
+                      BLOCKED: 'bloqueado',
+                    } as Record<string, string>
+                  )[account.accountScore.status] ??
+                    account.accountScore.status.replace(/[-_]+/g, ' ').toLowerCase()}
                 </span>
               </div>
               <p className="mt-3 text-sm leading-5 text-[var(--color-heading-gold)]">
@@ -386,7 +396,14 @@ export function LdrAccountIntelligence() {
                     className="rounded-[var(--radius-control)] bg-[var(--color-surface-elevated)] p-3"
                   >
                     <div className="font-black uppercase text-[var(--color-heading-gold)]">
-                      {key}
+                      {(
+                        {
+                          fit: 'Aderência (ICP)',
+                          intent: 'Intenção',
+                          timing: 'Momento',
+                          relationship: 'Relacionamento',
+                        } as Record<string, string>
+                      )[key] ?? key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ')}
                     </div>
                     <div className="mt-1 text-lg font-black text-[var(--color-heading-gold)]">
                       {scoreLabel(value)}
@@ -445,7 +462,16 @@ export function LdrAccountIntelligence() {
                 <h3 className="text-lg font-black text-title-teal">Next Best Action</h3>
               </div>
               <div className="mt-2 text-xs font-black uppercase tracking-[0.16em]">
-                {account.nextBestAction.status}
+                {(
+                  {
+                    READY: 'Pronto',
+                    PARTIAL: 'Parcial',
+                    NOT_AVAILABLE: 'Indisponível',
+                    AVAILABLE: 'Disponível',
+                    BLOCKED: 'Bloqueado',
+                  } as Record<string, string>
+                )[account.nextBestAction.status] ??
+                  account.nextBestAction.status.replace(/[-_]+/g, ' ')}
               </div>
               <p className="mt-3 text-sm leading-6">{account.nextBestAction.message}</p>
               {account.nextBestAction.reasons.length > 0 && (
@@ -466,7 +492,9 @@ export function LdrAccountIntelligence() {
             <div className="mt-4 grid gap-3 text-xs md:grid-cols-4">
               <div>
                 <div className="font-black text-ink-2">Fonte</div>
-                <div className="mt-1 text-ink">{account.provenance.source}</div>
+                <div className="mt-1 text-ink">
+                  {account.provenance.source.replace(/[-_]+/g, ' ')}
+                </div>
               </div>
               <div>
                 <div className="font-black text-ink-2">Competência</div>
@@ -474,11 +502,17 @@ export function LdrAccountIntelligence() {
               </div>
               <div>
                 <div className="font-black text-ink-2">Política de evidência</div>
-                <div className="mt-1 text-ink">{account.provenance.evidencePolicy}</div>
+                <div className="mt-1 text-ink">
+                  {{ FACTS_AND_DERIVATIONS_ONLY: 'Somente fatos e derivações' }[
+                    account.provenance.evidencePolicy
+                  ] ?? account.provenance.evidencePolicy.replace(/[-_]+/g, ' ').toLowerCase()}
+                </div>
               </div>
               <div>
                 <div className="font-black text-ink-2">Contato público</div>
-                <div className="mt-1 text-ink">{account.provenance.publicContact}</div>
+                <div className="mt-1 text-ink">
+                  {String(account.provenance.publicContact).replace(/[-_]+/g, ' ')}
+                </div>
               </div>
             </div>
             {dataset && (
