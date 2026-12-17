@@ -5,7 +5,7 @@ import type { FitScoreResult } from '../../services/enrichment.service.js';
 import type { DiscoverResult, ProspectCandidate } from '../../services/prospecting.service.js';
 import { SoundFX } from '../../../../lib/soundEffects.js';
 import { CandidateCard } from './CandidateCard.js';
-import { SearchExecutionPanel } from './SearchExecutionPanel.js';
+import { providerLabel, SearchExecutionPanel } from './SearchExecutionPanel.js';
 import { TurboProvidersPanel } from './TurboProvidersPanel.js';
 
 interface PromoteResult {
@@ -241,7 +241,6 @@ export function DiscoveryResultsPanel({
           className="mb-4 rounded-xl border border-line bg-surface p-4 text-xs text-ink-2 space-y-2"
           aria-live="polite"
         >
-          <p>Execução: {searchResult.searchId}</p>
           <SearchExecutionPanel key={searchResult.searchId} searchId={searchResult.searchId} />
           <p>
             {candidates.length} empresas · CNPJ informado:{' '}
@@ -253,13 +252,16 @@ export function DiscoveryResultsPanel({
           <p>
             WhatsApp confirmado: indisponível. Consumo de créditos não fornecido nesta resposta.
           </p>
-          {(searchResult.partialFailures ?? []).map((failure, i) => (
-            <p key={i} className="text-warning-active dark:text-warning">
-              Falha parcial {failure.provider}: {failure.message}
+          {(searchResult.partialFailures ?? []).map((failure) => (
+            <p
+              key={`${failure.provider}-${failure.message}`}
+              className="text-warning-active dark:text-warning"
+            >
+              Falha parcial {providerLabel(failure.provider)}: {failure.message}
             </p>
           ))}
-          {(searchResult.filterWarnings ?? []).map((warning, i) => (
-            <p key={i} className="text-warning-active dark:text-warning">
+          {(searchResult.filterWarnings ?? []).map((warning) => (
+            <p key={warning} className="text-warning-active dark:text-warning">
               {warning}
             </p>
           ))}
@@ -361,7 +363,7 @@ export function DiscoveryResultsPanel({
           )}
           {filteredCandidates.map(({ c, i }) => (
             <motion.div
-              key={i}
+              key={`${c.source}-${c.tradeName}-${c.cnpjGuess ?? c.phone ?? i}`}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.05 }}
