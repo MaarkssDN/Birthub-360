@@ -516,7 +516,7 @@ export function HubScreen() {
               <button
                 type="button"
                 onClick={() => setViewMode('orbit')}
-                className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
                   viewMode === 'orbit'
                     ? 'bg-brand text-on-brand shadow-xs'
                     : 'text-[color:var(--ink-2)] hover:text-[color:var(--ink)]'
@@ -529,7 +529,7 @@ export function HubScreen() {
               <button
                 type="button"
                 onClick={() => setViewMode('cockpit')}
-                className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
                   viewMode === 'cockpit'
                     ? 'bg-brand text-on-brand shadow-xs'
                     : 'text-[color:var(--ink-2)] hover:text-[color:var(--ink)]'
@@ -542,7 +542,7 @@ export function HubScreen() {
               <button
                 type="button"
                 onClick={() => setViewMode('agents')}
-                className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-full transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
                   viewMode === 'agents'
                     ? 'bg-brand text-on-brand shadow-xs'
                     : 'text-[color:var(--ink-2)] hover:text-[color:var(--ink)]'
@@ -714,7 +714,7 @@ function MobileDestinationList({ items }: { items: OrbitItem[] }) {
         <button
           type="button"
           onClick={primary.onOpen}
-          className="group relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border border-brand/40 bg-gradient-to-r from-brand/15 via-surface/40 to-transparent p-5 text-left shadow-glow-brand transition-all duration-200 active:scale-[0.99] backdrop-blur-md"
+          className="group relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border border-brand/40 bg-gradient-to-r from-brand/15 via-surface/40 to-transparent p-5 text-left shadow-glow-brand transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 motion-safe:active:scale-[0.99] backdrop-blur-md"
         >
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-brand/40 bg-brand/20 text-brand">
             <primary.icon className="h-6 w-6" aria-hidden="true" />
@@ -733,7 +733,7 @@ function MobileDestinationList({ items }: { items: OrbitItem[] }) {
             key={item.key}
             type="button"
             onClick={item.onOpen}
-            className="group flex flex-col items-start gap-2.5 rounded-xl border border-line bg-surface/80 p-4 text-left shadow-sm backdrop-blur-md transition-all duration-200 hover:border-brand/40 hover:bg-surface active:scale-[0.98]"
+            className="group flex flex-col items-start gap-2.5 rounded-xl border border-line bg-surface/80 p-4 text-left shadow-sm backdrop-blur-md transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 hover:border-brand/40 hover:bg-surface motion-safe:active:scale-[0.98]"
           >
             <span
               className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line"
@@ -771,11 +771,11 @@ function ExecutiveCockpitView({
         <button
           type="button"
           onClick={(e) => onCardClick(e, primary)}
-          className="group relative flex items-center justify-between w-full p-4 rounded-2xl bg-gradient-to-r from-brand/15 via-surface/40 to-transparent border border-brand/40 shadow-glow-brand hover:border-brand hover:shadow-glow-brand-strong transition-all cursor-pointer text-left backdrop-blur-md"
+          className="group relative flex items-center justify-between w-full p-4 rounded-2xl bg-gradient-to-r from-brand/15 via-surface/40 to-transparent border border-brand/40 shadow-glow-brand hover:border-brand hover:shadow-glow-brand-strong transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer text-left backdrop-blur-md"
           aria-label={`${primary.label} - ${primary.description}`}
         >
           <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-brand/40 to-brand flex items-center justify-center text-midnight shadow-md group-hover:scale-105 transition-transform shrink-0">
+            <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-brand/40 to-brand flex items-center justify-center text-midnight shadow-md motion-safe:group-hover:scale-105 transition-transform shrink-0">
               <primary.icon className="h-6 w-6 text-on-brand" />
             </div>
             <div>
@@ -793,7 +793,7 @@ function ExecutiveCockpitView({
               <p className="font-mono text-xs text-ink-2">{primary.description}</p>
             </div>
           </div>
-          <div className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand text-on-brand font-bold text-xs shadow-xs group-hover:scale-105 transition-transform shrink-0">
+          <div className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand text-on-brand font-bold text-xs shadow-xs motion-safe:group-hover:scale-105 transition-transform shrink-0">
             <span>Acessar</span>
             <ArrowUpRight className="h-4 w-4" />
           </div>
@@ -808,11 +808,11 @@ function ExecutiveCockpitView({
               key={item.key}
               type="button"
               onClick={(e) => onCardClick(e, item)}
-              className="group relative flex items-center gap-3 p-3 rounded-xl bg-surface/80 border border-line shadow-sm hover:border-brand/40 hover:bg-surface transition-all cursor-pointer text-left backdrop-blur-md overflow-hidden"
+              className="group relative flex items-center gap-3 p-3 rounded-xl bg-surface/80 border border-line shadow-sm hover:border-brand/40 hover:bg-surface transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer text-left backdrop-blur-md overflow-hidden"
               aria-label={`${item.label} - ${item.description}`}
             >
               <div
-                className="h-9 w-9 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-110"
+                className="h-9 w-9 rounded-lg flex items-center justify-center shrink-0 transition-transform motion-safe:group-hover:scale-110"
                 style={{
                   background: `color-mix(in srgb, var(--${item.colorVar}) 18%, transparent)`,
                   color: `var(--${item.colorVar})`,

@@ -1,4 +1,5 @@
 import type React from 'react';
+import { scrollBehavior } from '../../../../lib/motion.js';
 import type { HeroVariant } from '@/lib/analytics/conversionTelemetry';
 
 export interface HeroEditorialHeadlineProps {
@@ -26,7 +27,7 @@ export const HeroEditorialHeadline: React.FC<HeroEditorialHeadlineProps> = ({
     const target = document.getElementById(targetId);
     if (target && typeof target.scrollIntoView === 'function') {
       event.preventDefault();
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
       if (targetId === 'demonstracao') {
         const firstInput = document.getElementById('lead-nome') as HTMLInputElement | null;
         if (firstInput) {

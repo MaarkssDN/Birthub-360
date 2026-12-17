@@ -42,7 +42,7 @@ export function DeferredRevenueSignalOrb(props: DeferredRevenueSignalOrbProps) {
       {shouldLoad ? (
         <Suspense
           fallback={
-            <div className="min-h-[16rem] animate-pulse rounded-[1.6rem] border border-line bg-surface-2/60 shadow-card" />
+            <div className="min-h-[16rem] motion-safe:animate-pulse rounded-[1.6rem] border border-line bg-surface-2/60 shadow-card" />
           }
         >
           <RevenueSignalOrb {...props} />

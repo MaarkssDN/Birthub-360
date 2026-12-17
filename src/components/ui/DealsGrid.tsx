@@ -46,7 +46,7 @@ export function DealCard({
         if (soundHover) SoundFX.play('hover');
       }}
       className={cn(
-        'group relative flex flex-col justify-between gap-2.5 rounded-2xl border border-l-[3.5px] bg-surface-elevated/85 p-4 shadow-sm backdrop-blur-md transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-card-hover overflow-hidden',
+        'group relative flex flex-col justify-between gap-2.5 rounded-2xl border border-l-[3.5px] bg-surface-elevated/85 p-4 shadow-sm backdrop-blur-md transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 motion-safe:hover:scale-[1.02] motion-safe:hover:-translate-y-0.5 hover:shadow-card-hover overflow-hidden',
         borderTone,
         isWon && 'shadow-[0_4px_20px_rgba(16,185,129,0.12)]',
       )}

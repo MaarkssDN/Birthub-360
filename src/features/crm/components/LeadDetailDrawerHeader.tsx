@@ -67,7 +67,7 @@ export function LeadDetailDrawerHeader({
             }}
             aria-label="Fechar detalhes do lead"
             title="Fechar detalhes do lead"
-            className="p-2 rounded-xl text-ink-2 hover:text-ink hover:bg-surface-2 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+            className="p-2 rounded-xl text-ink-2 hover:text-ink hover:bg-surface-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:hover:scale-105 motion-safe:active:scale-95 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -84,7 +84,7 @@ export function LeadDetailDrawerHeader({
               id={statusSelectId}
               value={lead.status}
               onChange={(e) => onStatusChange(e.target.value)}
-              className="w-full pl-3 pr-8 py-2 bg-surface/90 border border-line rounded-xl text-sm font-semibold text-ink appearance-none focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 hover:border-brand/40 transition-all cursor-pointer"
+              className="w-full pl-3 pr-8 py-2 bg-surface/90 border border-line rounded-xl text-sm font-semibold text-ink appearance-none focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 hover:border-brand/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer"
             >
               {LEAD_STATUSES.map((st) => (
                 <option key={st} value={st}>
