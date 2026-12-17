@@ -146,6 +146,38 @@ describe('PrismaActivityRepository.updateWithTimeline', () => {
     ).rejects.toMatchObject({ statusCode: 400 });
     expect(prismaMock.activity.update).not.toHaveBeenCalled();
   });
+
+  // FIX-LEADS-TENANT-3: update/delete autocontidos no tenant, sem mass assignment.
+  it('update grava com where {id, organizationId} e ignora organizationId/deletedAt do payload', async () => {
+    prismaMock.activity.findFirst.mockResolvedValue(VALID_ACTIVITY);
+    prismaMock.activity.update.mockResolvedValue(VALID_ACTIVITY);
+    const repo = new PrismaActivityRepository();
+
+    await repo.updateWithTimeline('org-1', 'act-1', {
+      observations: 'nova',
+      organizationId: 'org-2',
+      deletedAt: new Date(),
+    } as never);
+
+    const call = prismaMock.activity.update.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'act-1', organizationId: 'org-1' });
+    expect(call.data.organizationId).toBeUndefined();
+    expect(call.data.deletedAt).toBeUndefined();
+    expect(call.data.id).toBeUndefined();
+  });
+
+  it('delete (soft) grava com where {id, organizationId}', async () => {
+    prismaMock.activity.findFirst.mockResolvedValue(VALID_ACTIVITY);
+    prismaMock.activity.update.mockResolvedValue(VALID_ACTIVITY);
+    const repo = new PrismaActivityRepository();
+
+    await repo.delete('org-1', 'act-1');
+
+    expect(prismaMock.activity.update.mock.calls[0][0].where).toEqual({
+      id: 'act-1',
+      organizationId: 'org-1',
+    });
+  });
 });
 
 describe('ActivityService (legado, usado por tools de IA) — mesma proteção', () => {
@@ -170,6 +202,18 @@ describe('ActivityService (legado, usado por tools de IA) — mesma proteção',
       data: { date: Date };
     };
     expect(createArg.data.date.toISOString()).toBe('2026-11-23T03:00:00.000Z');
+  });
+
+  it('delete (soft) grava com where {id, organizationId} (FIX-LEADS-TENANT-3)', async () => {
+    prismaMock.activity.findFirst.mockResolvedValue(VALID_ACTIVITY);
+    prismaMock.activity.update.mockResolvedValue(VALID_ACTIVITY);
+
+    await activityService.delete('org-1', 'act-1');
+
+    expect(prismaMock.activity.update.mock.calls[0][0].where).toEqual({
+      id: 'act-1',
+      organizationId: 'org-1',
+    });
   });
 
   it('findAll não devolve atividades soft-deletadas', async () => {
