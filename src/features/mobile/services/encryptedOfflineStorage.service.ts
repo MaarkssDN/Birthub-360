@@ -26,10 +26,11 @@
  *  - Criar `NativeSqliteStorageAdapter` implementando a mesma interface
  *    `StorageAdapter` (ou uma variante KV), com `PRAGMA key`/cifra nativa ou
  *    AES-GCM via SQLCipher, e injetar em `OfflineSyncService` via `storage`.
- *  - RxDB (`src/lib/db/rxdb.ts`) existe no package.json mas é código morto —
- *    candidato a remoção ou adoção futura, decisão do Agente 00.
+ *  - O RxDB morto (`src/lib/db/rxdb.ts`, sem chamador e sem tenant) foi
+ *    removido na FIX-OFFLINE-2; a fila vive neste adaptador IndexedDB.
  */
 
+import { IndexedDbStorageAdapter, isIndexedDbAvailable } from './indexedDbStorage.service.js';
 import { LocalStorageAdapter, type StorageAdapter } from './offlineStorageAdapter.js';
 
 const CIPHERTEXT_PREFIX = 'bh360enc:v1:';
@@ -157,6 +158,8 @@ export interface EncryptedStorageOptions {
   cryptoKey?: CryptoKey;
   /** Adaptador base onde os valores cifrados são gravados. */
   baseStorage?: StorageAdapter;
+  /** Storage legado (localStorage) lido uma vez para migração sem perda. */
+  legacyStorage?: StorageAdapter;
 }
 
 /**
@@ -167,12 +170,14 @@ export interface EncryptedStorageOptions {
  */
 export class EncryptedStorageAdapter implements StorageAdapter {
   private base: StorageAdapter;
+  private legacy?: StorageAdapter;
   private injectedKey?: CryptoKey;
   private keyPromise: Promise<CryptoKey> | null = null;
   private warnedNoKeyPersistence = false;
 
   constructor(options: EncryptedStorageOptions = {}) {
     this.base = options.baseStorage ?? new LocalStorageAdapter();
+    this.legacy = options.legacyStorage;
     this.injectedKey = options.cryptoKey;
   }
 
@@ -248,9 +253,36 @@ export class EncryptedStorageAdapter implements StorageAdapter {
   }
 
   public async getItem(key: string): Promise<string | null> {
-    const raw = await this.base.getItem(key);
+    let raw = await this.base.getItem(key);
+    if (raw === null && this.legacy) {
+      // Migração sem perda localStorage -> IndexedDB: lê o legado, grava na
+      // base nova e só então remove o legado.
+      const legacyRaw = await this.legacy.getItem(key);
+      if (legacyRaw !== null) {
+        await this.base.setItem(key, legacyRaw);
+        await this.legacy.removeItem(key);
+        raw = legacyRaw;
+      }
+    }
     if (raw === null) return null;
-    return this.decryptString(raw);
+    const decrypted = await this.decryptString(raw);
+    if (decrypted === null && isEncryptedValue(raw)) {
+      // Valor cifrado indecifrável (chave perdida/rotacionada ou corrupção):
+      // NÃO fingir "sem dados" e deixar a próxima gravação sobrescrever o
+      // ciphertext. Move o bruto para quarentena recuperável/auditável e só
+      // então libera a chave principal.
+      try {
+        await this.base.setItem(`${key}:undecryptable:${Date.now()}`, raw);
+        await this.base.removeItem(key);
+      } catch {
+        // Quarentena é best-effort: se falhar, o original permanece intacto.
+      }
+      console.error(
+        '[EncryptedStorage] valor indecifrável movido para quarentena; ' +
+          'fila reinicia vazia sem destruir o ciphertext original.',
+      );
+    }
+    return decrypted;
   }
 
   public async setItem(key: string, value: string): Promise<void> {
@@ -271,7 +303,15 @@ export class EncryptedStorageAdapter implements StorageAdapter {
  */
 export function createDefaultOfflineStorage(): StorageAdapter {
   if (typeof crypto !== 'undefined' && crypto.subtle) {
-    return new EncryptedStorageAdapter();
+    // Base em IndexedDB quando disponível (quota e transação reais para a
+    // fila com áudio); localStorage só como fallback de ambiente sem IDB.
+    const baseStorage = isIndexedDbAvailable()
+      ? new IndexedDbStorageAdapter()
+      : new LocalStorageAdapter();
+    return new EncryptedStorageAdapter({
+      baseStorage,
+      legacyStorage: isIndexedDbAvailable() ? new LocalStorageAdapter() : undefined,
+    });
   }
   console.warn(
     '[OfflineSync] WebCrypto indisponível: fila offline será persistida SEM criptografia.',
