@@ -9,16 +9,16 @@
 
 ## 1. Mapa de donos (fonte: `AGENTS.md` §3 e §15)
 
-| Área | Arquivos | Dono | Revisores / fronteira |
-|---|---|---|---|
-| Compose | `docker-compose.yml`, `docker-compose.services.yml`, `docker-compose.opensource.yml`, `docker-compose.postgres-local.yml`, `docker-compose.qdrant.yml` | **93 Max** (Containers e Builds Docker) | Serviços de observabilidade revisados pelo **95 Íon**; coordenação de infra do **90 Hélio** |
-| Proxy atual (transitório) | `nginx/nginx.conf`, `nginx/birthhub360.conf` | **90 Hélio** | Ver §3 — estado transitório até a rota Caddy |
-| Proxy decidido | `Caddyfile*` (hoje só `Caddyfile.oci`, histórico da OCI aposentada) | **90 Hélio** | Ingress Helm em `charts/**` segue com **92 Kora** |
-| LGPD — governança/documentação | `docs/lgpd/**`, `docs/lgpd-base-legal.md` | **07 Íris** (Privacidade e Governança LGPD) | Retenção/expurgo: **15 Olavo**; scripts `scripts/lgpd/**` seguem a mesma governança |
-| LGPD — direitos do titular | `src/features/lgpd/**`, `src/features/privacy/**`, `src/shared/services/dataSubject*.ts` | **08 Dora** | Governança da 07 Íris acima |
-| Observabilidade | `infrastructure/observability/**` | **95 Íon** (operação), **93 Max** (arquivo Compose), coordenação **90 Hélio** | Ver lote Uptime Kuma no §4 |
-| Segredos nos arquivos acima | variáveis referenciadas em compose/proxy | **98 Safira** (custódia/rotação) | Só nomes em documento/commit; valor nunca versionado |
-| CI/publicação | `.github/workflows/**`, `scripts/deploy/**` | **94 Tess** | Publicação/merge seguem o gate do §2 |
+| Área                           | Arquivos                                                                                                                                               | Dono                                                                          | Revisores / fronteira                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Compose                        | `docker-compose.yml`, `docker-compose.services.yml`, `docker-compose.opensource.yml`, `docker-compose.postgres-local.yml`, `docker-compose.qdrant.yml` | **93 Max** (Containers e Builds Docker)                                       | Serviços de observabilidade revisados pelo **95 Íon**; coordenação de infra do **90 Hélio** |
+| Proxy atual (transitório)      | `nginx/nginx.conf`, `nginx/birthhub360.conf`                                                                                                           | **90 Hélio**                                                                  | Ver §3 — estado transitório até a rota Caddy                                                |
+| Proxy decidido                 | `Caddyfile*` (hoje só `Caddyfile.oci`, histórico da OCI aposentada)                                                                                    | **90 Hélio**                                                                  | Ingress Helm em `charts/**` segue com **92 Kora**                                           |
+| LGPD — governança/documentação | `docs/lgpd/**`, `docs/lgpd-base-legal.md`                                                                                                              | **07 Íris** (Privacidade e Governança LGPD)                                   | Retenção/expurgo: **15 Olavo**; scripts `scripts/lgpd/**` seguem a mesma governança         |
+| LGPD — direitos do titular     | `src/features/lgpd/**`, `src/features/privacy/**`, `src/shared/services/dataSubject*.ts`                                                               | **08 Dora**                                                                   | Governança da 07 Íris acima                                                                 |
+| Observabilidade                | `infrastructure/observability/**`                                                                                                                      | **95 Íon** (operação), **93 Max** (arquivo Compose), coordenação **90 Hélio** | Ver lote Uptime Kuma no §4                                                                  |
+| Segredos nos arquivos acima    | variáveis referenciadas em compose/proxy                                                                                                               | **98 Safira** (custódia/rotação)                                              | Só nomes em documento/commit; valor nunca versionado                                        |
+| CI/publicação                  | `.github/workflows/**`, `scripts/deploy/**`                                                                                                            | **94 Tess**                                                                   | Publicação/merge seguem o gate do §2                                                        |
 
 ## 2. Fronteiras e gates
 
@@ -67,13 +67,13 @@ Fronteira enquanto durar o transitório:
 Conferido em 2026-12-14 contra o repositório; o lote **já existe** e
 está conforme — nada foi duplicado:
 
-| Requisito | Estado real | Evidência |
-|---|---|---|
-| Só loopback | ✅ `127.0.0.1:3003:3001`, perfil `tools` (opt-in), sem status público, sem `docker.sock`, `cap_drop: ALL`, `no-new-privileges` | `docker-compose.services.yml` (serviço `uptime-kuma`) |
-| Admin | ✅ criado na primeira visita, senha forte no cofre do operador, sem variável de ambiente | `infrastructure/observability/UPTIME_KUMA.md`, `docs/deploy/README.md` §6.1 |
-| Monitores sintéticos | ✅ checks internos mínimos (liveness/readiness/worker), sem credencial na URL, sem PII no nome, notificação só com serviço/estado/horário | `infrastructure/observability/UPTIME_KUMA.md` |
-| Backup/restore | ✅ volume `birthhub_uptime_kuma_data`, cópia consistente com serviço parado, restore destrutivo com confirmação, backup nunca versionado | idem |
-| Donos | 95 Íon (operação), 93 Max (Compose), coordenação 90 Hélio | idem |
+| Requisito            | Estado real                                                                                                                               | Evidência                                                                   |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Só loopback          | ✅ `127.0.0.1:3003:3001`, perfil `tools` (opt-in), sem status público, sem `docker.sock`, `cap_drop: ALL`, `no-new-privileges`            | `docker-compose.services.yml` (serviço `uptime-kuma`)                       |
+| Admin                | ✅ criado na primeira visita, senha forte no cofre do operador, sem variável de ambiente                                                  | `infrastructure/observability/UPTIME_KUMA.md`, `docs/deploy/README.md` §6.1 |
+| Monitores sintéticos | ✅ checks internos mínimos (liveness/readiness/worker), sem credencial na URL, sem PII no nome, notificação só com serviço/estado/horário | `infrastructure/observability/UPTIME_KUMA.md`                               |
+| Backup/restore       | ✅ volume `birthhub_uptime_kuma_data`, cópia consistente com serviço parado, restore destrutivo com confirmação, backup nunca versionado  | idem                                                                        |
+| Donos                | 95 Íon (operação), 93 Max (Compose), coordenação 90 Hélio                                                                                 | idem                                                                        |
 
 Complemento desta missão: o **ensaio sintético de backup/restore**
 (dados falsos, sem tocar o volume real) foi acrescentado ao runbook
@@ -107,3 +107,14 @@ lotes A+B **separados**, A antes de B.
    declarada NÃO EXECUTADA) e handoff para o G4 do 09 Silas.
 4. Publicação é da 94 Tess após G4 + CI verde no head exato;
    produção/custo/segredo real voltam ao Marcelo (G7).
+
+## Revalidação MEFESTO 18/12/2026 (main viva `6bac264e…`)
+
+Mapa conferido contra a main viva: arquivos citados existem
+(`docker-compose*.yml`, `nginx/nginx.conf`, `nginx/birthhub360.conf`,
+`Caddyfile.oci`, `infrastructure/observability/UPTIME_KUMA.md` já na
+main — este PR só adiciona a seção de ensaio sintético) e os donos
+seguem o `AGENTS.md` vigente. **Dedup:** donos/fronteiras vivem aqui
+(#898); os inventários de containers/Caddy/K8s do #918 e o ADR-016 do
+#896 são referência de estado, sem redefinir donos. D3 do #896 segue
+pendente de operador/G7.

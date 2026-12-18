@@ -28,11 +28,11 @@ docker compose -f docker-compose.yml -f docker-compose.services.yml \
 Configure checks internos, sem credenciais na URL e sem nomes de clientes ou
 dados pessoais no nome do monitor:
 
-| Monitor | Alvo interno | Critério |
-|---|---|---|
-| App liveness | `/health/live` do processo da aplicação | HTTP 200 |
-| App readiness | `/health/ready` do processo da aplicação | HTTP 200 |
-| Worker | endpoint de health do worker, quando a topologia o expuser internamente | HTTP 200 |
+| Monitor       | Alvo interno                                                            | Critério |
+| ------------- | ----------------------------------------------------------------------- | -------- |
+| App liveness  | `/health/live` do processo da aplicação                                 | HTTP 200 |
+| App readiness | `/health/ready` do processo da aplicação                                | HTTP 200 |
+| Worker        | endpoint de health do worker, quando a topologia o expuser internamente | HTTP 200 |
 
 Use o hostname interno da rede Compose/host conforme a topologia real; não
 copie um endereço de produção para um ambiente local. Notificações devem conter
@@ -97,3 +97,7 @@ Pare/remova apenas o serviço e seus monitores/status internos. A aplicação n�
 depende do Uptime Kuma. Preserve ou apague o volume conforme a retenção
 operacional decidida pelo operador; apagar o volume não é parte do rollback
 automático.
+
+<!-- Revalidação MEFESTO 18/12/2026: seção de ensaio sintético conferida
+contra a main viva 6bac264e…; nenhum ensaio executado, volume real
+intocado. -->
