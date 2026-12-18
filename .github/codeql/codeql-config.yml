@@ -38,15 +38,7 @@ paths-ignore:
   # console.log ali: um é falso positivo (só o NOME da env var é logado, nunca o segredo), o
   # outro é intencional — o script existe justamente para imprimir a senha gerada uma única vez
   # no terminal, como mecanismo de entrega segura ao operador (nunca grava em arquivo). Comentário
-  # de supressão por linha (`codeql[...]`) tentado antes e confirmado sem efeito: os únicos
-  # mecanismos que este repositório de fato usa são `paths-ignore` (aqui) e `query-filters`
-  # abaixo — ver o mesmo raciocínio já aplicado a urlGuard.ts acima.
+  # de supressão por linha (`codeql[...]`) tentado antes e confirmado sem efeito: o único
+  # mecanismo que este repositório de fato usa é `paths-ignore` (aqui) — ver o mesmo
+  # raciocínio já aplicado a urlGuard.ts acima.
   - seed_users.ts
-
-query-filters:
-  - exclude:
-      id: js/request-foraging
-  - exclude:
-      id: js/ssrf
-  - exclude:
-      id: js/server-side-unvalidated-url-redirection

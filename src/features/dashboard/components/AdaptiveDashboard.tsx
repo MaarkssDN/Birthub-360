@@ -35,7 +35,9 @@ export function AdaptiveDashboard() {
         >
           <div className="mb-3 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-ink-2">
             <Compass className="h-3.5 w-3.5 text-brand" />
-            Seu workspace — {workspace.jobRole?.name}
+            {workspace.jobRole?.name
+              ? `Seu workspace — ${workspace.jobRole.name}`
+              : 'Seu workspace'}
           </div>
           <WorkspaceReadySection workspace={workspace} />
         </motion.div>
