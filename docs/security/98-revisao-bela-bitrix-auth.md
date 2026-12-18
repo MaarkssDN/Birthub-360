@@ -14,14 +14,14 @@
 
 ## Ressalva R2 do Silas atendida — onde cada credencial vive e quem acessa
 
-| Credencial | Onde vive | Quem acessa |
-|---|---|---|
-| URL webhook de saída (é a credencial) | `BitrixConnection.webhookUrl` cifrada no banco; em claro só em memória do processo | ADMIN/GESTOR escrevem; serviços internos leem via resolver; ninguém lê pela API (só `portalDomain`) |
-| Segredo inbound por conexão | `BitrixConnection.webhookSecret` cifrado; texto puro só na resposta da regeneração | ADMIN/GESTOR geram e colam no Bitrix; verificação por `safeEqual` |
-| Fallback `BITRIX24_WEBHOOK_URL` | Env do host, restrito por allowlist de orgs | Operador do host; compartilhada entre orgs da allowlist |
-| Chave mestra `CREDENTIALS_ENCRYPTION_KEY` (+PREVIOUS) | Env do host hoje; cofre R$ 0 na consolidação | Custódia administrativa de Marcelo (decisão 12/12 21:02); procedimento Safira |
-| Webhook salvo no portal-comercial | `localStorage` do navegador do usuário, XOR reversível | Qualquer script da origem e quem usa o computador |
-| Webhooks legados no histórico git | Histórico do repositório, rotacionados e confirmados em 2026-08-18 | Quem tem acesso ao repo; URLs mortas, verificar periodicamente |
+| Credencial                                            | Onde vive                                                                          | Quem acessa                                                                                         |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| URL webhook de saída (é a credencial)                 | `BitrixConnection.webhookUrl` cifrada no banco; em claro só em memória do processo | ADMIN/GESTOR escrevem; serviços internos leem via resolver; ninguém lê pela API (só `portalDomain`) |
+| Segredo inbound por conexão                           | `BitrixConnection.webhookSecret` cifrado; texto puro só na resposta da regeneração | ADMIN/GESTOR geram e colam no Bitrix; verificação por `safeEqual`                                   |
+| Fallback `BITRIX24_WEBHOOK_URL`                       | Env do host, restrito por allowlist de orgs                                        | Operador do host; compartilhada entre orgs da allowlist                                             |
+| Chave mestra `CREDENTIALS_ENCRYPTION_KEY` (+PREVIOUS) | Env do host hoje; cofre R$ 0 na consolidação                                       | Custódia administrativa de Marcelo (decisão 12/12 21:02); procedimento Safira                       |
+| Webhook salvo no portal-comercial                     | `localStorage` do navegador do usuário, XOR reversível                             | Qualquer script da origem e quem usa o computador                                                   |
+| Webhooks legados no histórico git                     | Histórico do repositório, rotacionados e confirmados em 2026-08-18                 | Quem tem acesso ao repo; URLs mortas, verificar periodicamente                                      |
 
 ## Ressalvas da Safira (entram nas fatias antes de executar)
 
@@ -37,3 +37,10 @@
 ## Limites deste parecer
 
 Aprova o desenho no SHA exato, com as ressalvas acima incorporadas às fatias. Não autoriza gerar/rotacionar segredo real, push, PR, merge, deploy ou produção (NO-GO mantido). Qualquer mudança no documento ou implementação das fatias pede G4 do Silas no SHA novo antes de publicar, pela regra 007.
+
+## Revalidação MEFESTO 18/12/2026 (main viva `6bac264e…`)
+
+Parecer preservado como registro histórico do desenho avaliado
+(SHA `44716d31`); a dependência do desenho de auth Bitrix do #856
+segue aberta e este documento não aprova implementação. Reavaliar no
+SHA final do veículo que executar o desenho.

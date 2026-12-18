@@ -6,13 +6,13 @@
 
 ## 1. Papéis
 
-| Papel | Responsável |
-|---|---|
-| Custódia administrativa (gerar, guardar, autorizar rotação/recuperação) | **Marcelo** |
+| Papel                                                                             | Responsável     |
+| --------------------------------------------------------------------------------- | --------------- |
+| Custódia administrativa (gerar, guardar, autorizar rotação/recuperação)           | **Marcelo**     |
 | Procedimento técnico de segredos (esta spec, provisionamento, auditoria, rotação) | **Safira (98)** |
-| Schema, `tokenHash`, script de backfill/re-hash | Pietro (11) |
-| Auth, `storeIdentifier`, boot fail-closed em `config/env.ts`, getter runtime | Nera (96) |
-| Migrations M1/M2, preflights guardados | Vera (12) |
+| Schema, `tokenHash`, script de backfill/re-hash                                   | Pietro (11)     |
+| Auth, `storeIdentifier`, boot fail-closed em `config/env.ts`, getter runtime      | Nera (96)       |
+| Migrations M1/M2, preflights guardados                                            | Vera (12)       |
 
 Nenhum agente recebe, vê ou registra o valor da chave. Agente trabalha com nome, versão, contagens e evidência.
 
@@ -64,6 +64,7 @@ Registro append-only de eventos, fora do destino dos artefatos de backup:
 Canal decidido por Marcelo: **e-mail e Central de Notificações, severidade crítica**. Conteúdo só com ambiente, versão, contagens e ação esperada — nunca segredo, hash ou token.
 
 Dispara alerta crítico quando:
+
 - boot fail-closed por chave ausente/inválida em web ou worker, ou divergência de versão entre eles;
 - fallback hits > 0 após backfill/re-hash completo;
 - pendentes de backfill > 0 após 24h do início, ou janela de 7 dias do 34b a menos de 48h do fim com pendentes;
@@ -88,3 +89,9 @@ Dispara alerta crítico quando:
 Marcelo autorizou a definição: custódia administrativa dele; responsável técnico Safira (98); integração Pietro (11) com Nera (96) e Vera (12); armazenamento em cofre de segredos existente ou equivalente com custo incremental R$ 0; **canal primário de alerta: e-mail marcelinmark@gmail.com**; canal secundário: Central de Notificações do Birth Hub 360, prioridade crítica; contingência: cópia de recuperação criptografada sob custódia dele, em ambiente independente; rotação por procedimento documentado, com versionamento, backfill e validação de integridade; auditoria de acessos, alterações e rotações preservando o sigilo dos valores. Chave independente de `AUTH_SECRET` e `ENCRYPTION_KEY` (e, no app, de `BETTER_AUTH_SECRET` e `CREDENTIALS_ENCRYPTION_KEY`), com segregação por ambiente.
 
 **Implementação e testes em ambiente isolado, com chaves sintéticas: autorizados.** Geração, instalação e rotação da chave definitiva de produção dependem de autorização específica. Produção permanece NO-GO. Astra registra a decisão e libera a continuidade do item 34b.
+
+## Revalidação MEFESTO 18/12/2026 (main viva `6bac264e…`)
+
+`AUTH_TOKEN_INDEX_KEY` continua ausente do código em `src/` na main
+viva: a spec segue preparação, sem provisionamento. Custódia e canal de
+alerta seguem decisão de Marcelo; nenhum valor foi gerado ou lido.
