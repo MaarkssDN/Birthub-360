@@ -75,3 +75,9 @@ procedimento e repetir o ensaio sintético antes de pensar em uso real.
   é pré-requisito, não substituto, da custódia descrita na spec.
 - Qualquer desvio — valor real no ensaio, export commitado, instância exposta fora
   do loopback — interrompe o ensaio e é registrado como incidente de processo.
+
+## Revalidação MEFESTO 18/12/2026 (main viva `6bac264e…`)
+
+Runbook sintético conferido: nenhum ensaio foi executado nesta
+revalidação e nenhum backup/restore real é autorizado por este
+documento. Ensaio e restore reais seguem decisão G7 de Marcelo.

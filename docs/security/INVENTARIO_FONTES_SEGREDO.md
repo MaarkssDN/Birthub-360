@@ -24,14 +24,14 @@ Classificação "segredo-like": nome contendo `SECRET`, `PASSWORD`, `TOKEN`, `KE
 
 ## Contagens por fonte
 
-| Fonte | Nomes únicos | Segredo-like | Config/identificador | Flag/número |
-|---|---|---|---|---|
-| `.env.example` | 211 (216 linhas de chave) | 64 | 72 | 75 |
-| Código (`process.env` + `import.meta.env`) | 256 (736 + 19 ocorrências) | 63 | 95 | 98 |
-| Compose/charts (`${}`) | 46 | 28 | 13 | 5 |
-| GitHub Actions `secrets.` | 9 | 7 | 2 | 0 |
-| GitHub Actions `vars.` | 5 | — | — | — |
-| `.env.test.example` | 21 | — | — | — |
+| Fonte                                      | Nomes únicos               | Segredo-like | Config/identificador | Flag/número |
+| ------------------------------------------ | -------------------------- | ------------ | -------------------- | ----------- |
+| `.env.example`                             | 211 (216 linhas de chave)  | 64           | 72                   | 75          |
+| Código (`process.env` + `import.meta.env`) | 256 (736 + 19 ocorrências) | 63           | 95                   | 98          |
+| Compose/charts (`${}`)                     | 46                         | 28           | 13                   | 5           |
+| GitHub Actions `secrets.`                  | 9                          | 7            | 2                    | 0           |
+| GitHub Actions `vars.`                     | 5                          | —            | —                    | —           |
+| `.env.test.example`                        | 21                         | —            | —                    | —           |
 
 ## GitHub Actions (nomes)
 
@@ -115,3 +115,19 @@ Recomendação: manter uma definição por nome.
 - Nenhum valor foi verificado, comparado ou rotacionado.
 - Ativar o Infisical de verdade, migrar segredo real e confirmar/rotacionar os
   nomes do achado 1 são decisões **G7** do Marcelo, com custódia Safira.
+
+## Revalidação MEFESTO 18/12/2026 (main viva `6bac264e…`)
+
+Recontagem somente de nomes sobre a main viva, mesmo método heurístico:
+`.env.example` 216 linhas de chave / 211 nomes únicos (5 duplicados, os
+mesmos do §4); código 254 nomes únicos; compose/charts 40 nomes;
+GitHub Actions 9 secrets e 5 vars (os mesmos nomes listados acima,
+incluída a duplicidade `SONAR_HOST_URL` secret+var); `.env.test.example`
+21 nomes. Diferenças de 1–2 nas contagens segredo-like são de método de
+extração, sem mudança material dos achados. Nenhum valor foi lido.
+
+**Dedup #895 × #917:** este PR é o veículo único do inventário de fontes
+e da spec Infisical secret-zero. O #917 mantém só o conteúdo único dele
+(classificação por tiers de custódia e decisão de Marcelo de 12/12/2026,
+spec da `AUTH_TOKEN_INDEX_KEY` e revisão do desenho Bitrix), com
+referência cruzada para cá em vez de duplicar inventário/spec.

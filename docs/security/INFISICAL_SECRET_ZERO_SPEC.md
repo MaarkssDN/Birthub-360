@@ -103,3 +103,14 @@ Nada abaixo foi executado ou autorizado por esta spec:
 - Nenhum valor de segredo em nenhum documento desta entrega.
 - Secret-zero, custódia, ambientes, BYOK, runbook e break-glass descritos sem
   prometer capacidade que ainda não existe: isto é desenho, não ativação.
+
+## Revalidação MEFESTO 18/12/2026 (main viva `6bac264e…`)
+
+Spec conferida contra a main viva: Infisical segue presente só como
+serviço/nomes, sem ativação; `SECRETS_MANAGER_MIGRATION.md` segue com
+103 linhas e sem cobrir secret-zero/backup/custódia. Ativação, migração
+e rotação reais continuam decisão G7 de Marcelo. A classificação por
+tiers de custódia (Tier 0–3) e a decisão de Marcelo de 12/12/2026 sobre
+custódia Tier 0 e poda Tier 3 vivem no #917
+(`98-infisical-inventario-spec.md`, conteúdo único preservado lá) e
+complementam esta spec sem duplicá-la.
