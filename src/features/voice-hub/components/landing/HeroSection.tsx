@@ -32,7 +32,7 @@ export function HeroSection({ onOpenDemo }: HeroSectionProps): React.ReactElemen
             >
               Dados que Conectam. <br />
               Inteligência que Decide. <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand via-amber-200 to-amber-400">
+              <span className="text-brand">
                 Resultados que Acontecem.
               </span>
             </motion.h1>

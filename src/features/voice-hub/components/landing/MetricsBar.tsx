@@ -20,7 +20,7 @@ export function MetricsBar(): React.ReactElement {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
           {METRICS.map((metric) => (
             <div key={metric.label} className="space-y-1">
-              <div className="text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-brand to-amber-300">
+              <div className="text-3xl sm:text-4xl font-black text-brand tabular-nums">
                 {metric.value}
               </div>
               <div className="text-sm font-semibold text-white/90">{metric.label}</div>

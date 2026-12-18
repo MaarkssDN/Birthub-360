@@ -392,16 +392,12 @@ html:not(.dark) .text-\[\#ef4444\] {
   box-shadow: 0 0 20px rgba(255, 193, 7, 0.45);
 }
 
-/* Gradientes Oficiais em Texto e Fundo */
+/* Destaques Oficiais de Texto (alto contraste WCAG AA) */
 .text-gradient-brand {
-  background: var(--grad-brand);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--brand, #00d4ff);
 }
 .text-gradient-cta {
-  background: var(--grad-cta);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--brand-2, #ff2d9b);
 }
 
 /* Anel de Órbita Cônico 360° (Catálogo #30) */
