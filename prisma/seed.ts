@@ -105,7 +105,7 @@ export async function runIsolatedSeed(db: PrismaClient) {
         name: `Dr. Roberto Demo ${seedRunId}`,
         role: 'Diretor Clínico',
         email: `roberto-${seedRunId}@clinicasantahelena.internal`,
-        phone: '+5511999990000',
+        phone: '+5500000000000' // sintético, padrão não discável (B-06),
       },
     });
 

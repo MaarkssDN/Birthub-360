@@ -32,6 +32,14 @@ describe('assertProductionGuard (B-06)', () => {
     expect(() => assertProductionGuard('clean-leads', { ...env, ALLOW_PROD_SEED: 'true' })).toThrow();
   });
 
+  it('recusa URL de banco presente mas inválida (fail-closed, B-06)', () => {
+    expect(() => assertProductionGuard('seed', { DATABASE_URL: 'não-é-url' })).toThrow(/inválida/);
+    expect(() =>
+      assertProductionGuard('seed', { TEST_DATABASE_URL: 'postgres://u:p@db.x.neon.tech/db' }),
+    ).toThrow(/host produtivo/);
+    expect(() => assertProductionGuard('seed', { NODE_ENV: 'prod' })).toThrow(/NODE_ENV=prod/);
+  });
+
   it('permite execução em dev/test com banco local', () => {
     expect(() =>
       assertProductionGuard('seed', { NODE_ENV: 'development', DATABASE_URL: 'postgres://u:p@localhost:5432/dev' }),

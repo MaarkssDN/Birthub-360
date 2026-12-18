@@ -5,7 +5,12 @@ import { hashPassword } from 'better-auth/crypto';
 import { v4 as uuidv4 } from 'uuid';
 import crypto from 'node:crypto';
 import * as dotenv from 'dotenv';
+import { assertProductionGuard } from './scripts/lib/prodGuard.js';
 dotenv.config();
+
+// B-06: guarda unificada (NODE_ENV + host) ANTES de conectar/ligar bypass de RLS.
+// Opt-in específico: ALLOW_PROD_SEED=seed-users (o genérico 'true' não vale mais).
+assertProductionGuard('seed-users');
 
 // Script de provisionamento manual de usuários. NUNCA hardcode senhas reais aqui —
 // elas ficariam expostas em texto puro no histórico do Git permanentemente. Em vez
@@ -54,10 +59,7 @@ const USERS: SeedUserDefinition[] = [
 ];
 
 async function seed() {
-    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PROD_SEED !== 'true') {
-        console.error('Recusando executar seed_users.ts contra um ambiente de produção sem ALLOW_PROD_SEED=true explícito.');
-        process.exit(1);
-    }
+    // Guarda já aplicada no topo do módulo, antes da conexão (B-06).
 
     const generatedCredentials: Array<{ email: string; password: string }> = [];
 
