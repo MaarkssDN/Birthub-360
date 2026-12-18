@@ -53,7 +53,7 @@ o dataset e os testes acima continuam válidos sem subir o Superset.
 4. Healthcheck documentado do Superset: `GET /health` no mesmo host/porta.
 5. No Superset, faça upload do CSV gerado a partir do seed sintético e
    monte o dashboard de cohort (retenção = `retained_customers /
-   active_customers`, MRR e churn em centavos). Confira que a coluna
+active_customers`, MRR e churn em centavos). Confira que a coluna
    `synthetic` está `true` em todas as linhas antes de compartilhar
    qualquer captura — dashboard do Lote A nunca representa cliente real.
 
