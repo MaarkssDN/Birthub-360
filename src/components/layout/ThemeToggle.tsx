@@ -12,7 +12,11 @@ export function ThemeToggle() {
       aria-label="Alternar tema"
       aria-pressed={theme === 'dark'}
     >
-      {theme === 'dark' ? <Sun aria-hidden="true" className="w-5 h-5" /> : <Moon aria-hidden="true" className="w-5 h-5" />}
+      {theme === 'dark' ? (
+        <Sun aria-hidden="true" className="w-5 h-5" />
+      ) : (
+        <Moon aria-hidden="true" className="w-5 h-5" />
+      )}
     </button>
   );
 }

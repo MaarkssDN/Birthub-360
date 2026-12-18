@@ -256,14 +256,12 @@ export function CommandPalette() {
     [navigate, close],
   );
 
-  const { currentUser, isAdmin, canAccessCommercialIntelligence, canAccessCopilotoIa } =
-    useAuth();
+  const { currentUser, isAdmin, canAccessCommercialIntelligence, canAccessCopilotoIa } = useAuth();
   const navPermissions = useMemo(
     () => ({
       canAccessCommercialIntelligence,
       canAccessCopilotoIa,
-      canManageOperations:
-        !!currentUser && hasRequiredRole(currentUser.role, ['ADMIN', 'GESTOR']),
+      canManageOperations: !!currentUser && hasRequiredRole(currentUser.role, ['ADMIN', 'GESTOR']),
       isAdmin,
     }),
     [canAccessCommercialIntelligence, canAccessCopilotoIa, currentUser, isAdmin],
@@ -332,10 +330,10 @@ export function CommandPalette() {
 
     // MEL-35 (handoff 02→03): grupo contextual "Nesta página" derivado da rota ativa. Só oferece
     // ações reais: intents `open-create`/`prefill-search` que a tela de destino já consome
-    // (CompanyList/ContactList/ActivityList) ou navegação pura para tabs visíveis na nav. Como o
-    // grupo só aparece quando o usuário JÁ está na rota, não é preciso re-checar RequireRole — a
-    // própria rota já aplicou o gate; as ações contextuais de páginas restritas se limitam a
-    // navegação segura ("Voltar ao dashboard").
+    // (CompanyList/ContactList/ActivityList) ou navegação pura para tabs visíveis na nav. Estar
+    // na rota não basta para oferecer o destino: ação contextual para tab gated segue a mesma
+    // régua de permissão da nav (M-2, auditoria M03 do PR #832 — ex.: settings → integrações
+    // exige canManageOperations, mesmo para quem já está em /app/settings).
     const rawTab = deriveActiveTabFromPath(pathname);
     const activeTab = (NAV_TAB_ALIASES[rawTab as TabType] ?? rawTab) as TabType;
     const go = (tab: TabType, intent?: PaletteIntent) => () => navigateAndClose(tab, intent);
@@ -426,22 +424,24 @@ export function CommandPalette() {
         );
         break;
       case 'settings':
-        contextual.push(
-          {
-            id: 'ctx-settings-dashboard',
-            group: 'Nesta página',
-            label: 'Voltar ao dashboard',
-            icon: Home,
-            onSelect: go('dashboard'),
-          },
-          {
+        contextual.push({
+          id: 'ctx-settings-dashboard',
+          group: 'Nesta página',
+          label: 'Voltar ao dashboard',
+          icon: Home,
+          onSelect: go('dashboard'),
+        });
+        // Integrações é `requires: 'operations'`: sem canManageOperations a
+        // ação contextual não vaza para papel sem acesso (M-2).
+        if (isTabVisibleInNav('integrations', navPermissions)) {
+          contextual.push({
             id: 'ctx-settings-integrations',
             group: 'Nesta página',
             label: 'Abrir integrações',
             icon: Globe,
             onSelect: go('integrations'),
-          },
-        );
+          });
+        }
         break;
       case 'mesa-tratamento':
       case 'forecast':

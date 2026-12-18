@@ -17,10 +17,19 @@ interface RequireRoleProps {
  * PT-BR em vez de uma tela quebrada/em branco.
  */
 export function RequireRole({ allowedRoles, children }: RequireRoleProps) {
-  const { currentUser } = useAuth();
+  const { currentUser, isPending } = useAuth();
   const allowed = !!currentUser && hasRequiredRole(currentUser.role, allowedRoles);
 
   if (allowed) return <>{children}</>;
+
+  // Sessão ainda resolvendo: não piscar "Acesso restrito" para quem tem acesso.
+  if (isPending) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-8" role="status">
+        <p className="text-sm text-ink-2">Verificando acesso…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 flex items-center justify-center p-8">

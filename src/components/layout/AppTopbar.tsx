@@ -150,7 +150,10 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           strokeWidth={1.5}
         />
         <span className="text-xs font-sans">Buscar empresa, decisor ou comando…</span>
-        <kbd aria-hidden="true" className="ml-auto rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface-2)] px-2 py-0.5 text-[9px] font-medium text-ink-2 transition-colors group-hover:border-[color:var(--color-brand-accent)]">
+        <kbd
+          aria-hidden="true"
+          className="ml-auto rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface-2)] px-2 py-0.5 text-[9px] font-medium text-ink-2 transition-colors group-hover:border-[color:var(--color-brand-accent)]"
+        >
           ⌘K
         </kbd>
       </button>
@@ -239,12 +242,12 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           )}
         </motion.button>
 
+        {/* Avatar é apenas identificação (role="img"), sem ação: sem
+            cursor-pointer/anel de foco/hover que sugiram botão inerte. */}
         <motion.div
-          whileHover={{ scale: 1.1 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 25 }}
           role="img"
           aria-label={`Avatar de ${currentUser?.name || 'Usuário'}`}
-          className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full font-sans text-xs sm:text-sm font-semibold text-[color:var(--color-text-primary)] cursor-pointer border border-[color:var(--color-brand-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full font-sans text-xs sm:text-sm font-semibold text-[color:var(--color-text-primary)] border border-[color:var(--color-brand-accent)]"
           style={{ background: 'var(--color-surface-elevated)', boxShadow: 'var(--shadow-card)' }}
           title={`${currentUser?.name || 'Usuário'}`}
           data-testid="topbar-avatar"

@@ -20,7 +20,11 @@ export function RequireModuleAccess({ moduleKey, children }: RequireModuleAccess
 
   if (isLoading) {
     return (
-      <div role="status" aria-label="Carregando acesso ao módulo" className="flex-1 flex items-center justify-center p-8">
+      <div
+        role="status"
+        aria-label="Carregando acesso ao módulo"
+        className="flex-1 flex items-center justify-center p-8"
+      >
         <Loader2 className="w-6 h-6 animate-spin text-ink-2" aria-hidden="true" />
       </div>
     );
