@@ -279,6 +279,12 @@
     transition: none;
   }
 
+  .sidebar-card-idle:hover,
+  .dark .sidebar-card-idle:hover,
+  .sidebar-footer-card:hover {
+    transform: none;
+  }
+
   .bh-sidebar-section-badge-dot {
     animation: none;
   }

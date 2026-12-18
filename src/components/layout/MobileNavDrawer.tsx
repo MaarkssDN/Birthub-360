@@ -80,7 +80,7 @@ export function MobileNavDrawer({ isOpen, onClose, activeTab }: MobileNavDrawerP
         aria-hidden="true"
         tabIndex={-1}
         onClick={onClose}
-        className="fixed inset-0 bg-overlay/80 backdrop-blur-sm transition-opacity duration-300 animate-fade-in"
+        className="fixed inset-0 bg-overlay/80 backdrop-blur-sm motion-safe:transition-opacity motion-safe:duration-300 motion-safe:animate-fade-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring"
       />
 
       {/* Gaveta da Sidebar Mobile com suporte a Safe Area */}
@@ -90,7 +90,7 @@ export function MobileNavDrawer({ isOpen, onClose, activeTab }: MobileNavDrawerP
         aria-modal="true"
         aria-label="Navegação móvel"
         tabIndex={-1}
-        className="relative z-50 flex h-full w-64 max-w-[85vw] flex-col bg-surface-elevated border-r border-line shadow-2xl animate-slide-in-left pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
+        className="relative z-50 flex h-full w-64 max-w-[85vw] flex-col bg-surface-elevated border-r border-line shadow-2xl motion-safe:animate-slide-in-left pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
       >
         <Sidebar activeTab={activeTab as TabType} onCloseMobile={onClose} mobileOpen={isOpen} />
       </aside>
