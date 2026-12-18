@@ -12,7 +12,9 @@ global:
   smtp_from: "__ALERT_SMTP_FROM__"
   smtp_auth_username: "__ALERT_SMTP_USERNAME__"
   smtp_auth_password: "__ALERT_SMTP_PASSWORD__"
-  smtp_require_tls: false
+  # TLS por ambiente, padrão seguro (true). false só para relay local
+  # explícito, via ALERT_SMTP_REQUIRE_TLS=false na implantação.
+  smtp_require_tls: __ALERT_SMTP_REQUIRE_TLS__
 
 route:
   group_by: ["alertname", "entity", "reason"]

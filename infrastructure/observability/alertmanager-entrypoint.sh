@@ -25,6 +25,15 @@ OUTPUT="${ALERTMANAGER_RENDERED_CONFIG:-/tmp/alertmanager/alertmanager.yml}"
 : "${ALERT_SMTP_PASSWORD:=}"
 : "${ALERT_EMAIL_TO:=alertas@birthhub.local}"
 : "${CENTRAL_NOTIFICACOES_WEBHOOK_URL:=http://localhost:9/central-notificacoes}"
+# TLS por ambiente, padrão seguro: true. false só para relay local explícito.
+: "${ALERT_SMTP_REQUIRE_TLS:=true}"
+case "$ALERT_SMTP_REQUIRE_TLS" in
+  true|false) ;;
+  *)
+    echo "alertmanager-entrypoint: ALERT_SMTP_REQUIRE_TLS deve ser true ou false" >&2
+    exit 1
+    ;;
+esac
 
 # Quebra de linha num valor quebraria a string YAML entre aspas (e
 # poderia injetar config): recusar em vez de renderizar errado.
@@ -57,6 +66,7 @@ sed \
   -e "s|__ALERT_SMTP_PASSWORD__|$(escape "$ALERT_SMTP_PASSWORD")|g" \
   -e "s|__ALERT_EMAIL_TO__|$(escape "$ALERT_EMAIL_TO")|g" \
   -e "s|__CENTRAL_NOTIFICACOES_WEBHOOK_URL__|$(escape "$CENTRAL_NOTIFICACOES_WEBHOOK_URL")|g" \
+  -e "s|__ALERT_SMTP_REQUIRE_TLS__|$ALERT_SMTP_REQUIRE_TLS|g" \
   "$TEMPLATE" > "$OUTPUT.tmp"
 
 if grep -q '__ALERT_\|__CENTRAL_' "$OUTPUT.tmp"; then

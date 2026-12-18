@@ -164,6 +164,8 @@ services:
       - ALERT_SMTP_PASSWORD=${ALERT_SMTP_PASSWORD:-}
       - ALERT_EMAIL_TO=${ALERT_EMAIL_TO:-alertas@birthhub.local}
       - CENTRAL_NOTIFICACOES_WEBHOOK_URL=${CENTRAL_NOTIFICACOES_WEBHOOK_URL:-http://localhost:9/central-notificacoes}
+      # TLS por ambiente, padrão seguro (true); false só relay local explícito.
+      - ALERT_SMTP_REQUIRE_TLS=${ALERT_SMTP_REQUIRE_TLS:-true}
     security_opt:
       - no-new-privileges:true
   prometheus:

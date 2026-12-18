@@ -1,7 +1,8 @@
 # Regras de alerta do Prometheus local (infrastructure/observability/prometheus.yml, carregado
 # pelo container `prometheus` de docker-compose.opensource.yml — stack opcional, ligada via
-# `npm run infra:up`). Não há Alertmanager configurado neste repositório (nenhum
-# `alertmanager.yml`/serviço em docker-compose.opensource.yml) — rotas por severidade decididas
+# `npm run infra:up`). O Alertmanager é o serviço `alertmanager` de
+# docker-compose.opensource.yml, renderizado de `alertmanager.yml.tmpl` pelo
+# entrypoint (o antigo `alertmanager.yml` foi removido) — rotas por severidade decididas
 # por Marcelo em 2026-12-13: P0/P1 e-mail + Central de Notificações, P2 só Central, P3 relatório
 # semanal. Slack não é o canal decidido. Envio real só após testes com destinatários simulados e
 # credencial SMTP sob custódia — até lá, visível em `/alerts`, não fingido como notificante.
@@ -356,4 +357,23 @@ groups:
             Teto de páginas atingido em scans consecutivos; registros além
             do teto ficam como unknown-partial-scan. Revisar paginação/limite
             antes de confiar no relatório de drift dessa entidade.
+          contract_metric_source: 'fatia 1 Ruy 59 — gauge ainda não existe'
+
+      # Guarda absent() (decisão Marcelo, 2026-12-18): série de drift ausente
+      # alerta em vez de silenciar. Sem os gauges (instrumentação pendente),
+      # esta regra dispara de forma conhecida — gauges são pré-condição de
+      # ativação do envio real, que segue separado e inerte por padrão.
+      - alert: BitrixDriftMetricsAbsent
+        expr: >-
+          absent(bitrix_sync_drift_current)
+          or absent(bitrix_sync_drift_scan_last_success_timestamp_seconds)
+        for: 15m
+        labels:
+          severity: p0
+        annotations:
+          summary: 'Métricas de drift Bitrix ausentes (instrumentação/scan fora)'
+          description: >-
+            Nenhuma série de drift presente no Prometheus: instrumentação
+            não implantada, worker desligado ou scrape quebrado. Ausência
+            de drift não é evidência de sincronia até a série existir.
           contract_metric_source: 'fatia 1 Ruy 59 — gauge ainda não existe'
