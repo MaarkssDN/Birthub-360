@@ -85,7 +85,6 @@ paths = [
   '''(^|/)phase-12-manifest\.json$''',
   '''tests/unit/features/integrations/stripe/.*\.test\.ts$''',
   '''tests/unit/features/integrations/omie/.*\.test\.ts$''',
-  '''\.agents/runs/.*\.md$''',
   '''(^|/)agente-codigo-local/firebase-applet-config\.json$''',
   '''(^|/)design-system-guide/BIRTH-HUB-360-DESIGN-SYSTEM-GUIDE-assets/data/.*\.json$''',
 ]

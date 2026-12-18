@@ -1,0 +1,109 @@
+{
+  "fixtures": [
+    {
+      "id": "curta-comando",
+      "text": "Agendar retorno para amanhã às nove e meia da manhã.",
+      "kind": "speech",
+      "category": "comando-curto"
+    },
+    {
+      "id": "comercial",
+      "text": "O cliente pediu uma proposta com desconto de dez por cento e prazo de pagamento de trinta dias, sem multa por cancelamento.",
+      "kind": "speech",
+      "category": "limpa"
+    },
+    {
+      "id": "numeros",
+      "text": "O pedido número quatro mil duzentos e dezessete vence no dia vinte e três de dezembro, no valor de mil duzentos e cinquenta reais.",
+      "kind": "speech",
+      "category": "numeros"
+    },
+    {
+      "id": "acentos",
+      "text": "A reunião com a equipe de Ribeirão Preto foi remarcada para quinta-feira, com a participação da Luciana e do João.",
+      "kind": "speech",
+      "category": "nomes-cidades"
+    },
+    {
+      "id": "longa",
+      "text": "Bom dia, equipe. Na reunião de hoje vamos revisar o funil comercial, os contratos vencendo neste mês e as oportunidades paradas há mais de quinze dias. Cada responsável deve apresentar os próximos passos, os riscos de perda e a previsão de fechamento. Também vamos alinhar o atendimento pós-venda, porque a satisfação do cliente influencia diretamente a renovação. Ao final, definiremos três prioridades para a semana e quem responde por cada uma delas, com prazo e critério de aceite bem claros para todo mundo.",
+      "kind": "speech",
+      "category": "limpa"
+    },
+    {
+      "id": "silencio",
+      "text": "",
+      "kind": "silence",
+      "category": "sem-fala",
+      "duration_s": 10
+    },
+    {
+      "id": "comando-curto-1",
+      "text": "Confirmar o agendamento.",
+      "kind": "speech",
+      "category": "comando-curto"
+    },
+    {
+      "id": "comando-curto-2",
+      "text": "Enviar a proposta agora.",
+      "kind": "speech",
+      "category": "comando-curto"
+    },
+    {
+      "id": "comando-curto-3",
+      "text": "Remarcar para sexta-feira.",
+      "kind": "speech",
+      "category": "comando-curto"
+    },
+    {
+      "id": "nomes-cidades",
+      "text": "A visita em Ribeirão Preto, São José do Rio Preto e Uberlândia foi confirmada pela Mariana e pelo Thiago.",
+      "kind": "speech",
+      "category": "nomes-cidades"
+    },
+    {
+      "id": "numeros-extenso-digitos",
+      "text": "O valor é mil duzentos e cinquenta reais, código quatro dois um sete, vencimento no dia vinte e três de dezembro.",
+      "kind": "speech",
+      "category": "numeros"
+    },
+    {
+      "id": "pausas-longas",
+      "text": "Primeiro ponto da reunião. Segundo ponto, o prazo de entrega. Terceiro ponto, o orçamento aprovado.",
+      "kind": "speech-pauses",
+      "category": "pausas",
+      "segments": [
+        "Primeiro ponto da reunião.",
+        "Segundo ponto, o prazo de entrega.",
+        "Terceiro ponto, o orçamento aprovado."
+      ],
+      "pause_s": 2.5
+    },
+    {
+      "id": "ruido-escritorio-sem-fala",
+      "text": "",
+      "kind": "noise-office",
+      "category": "sem-fala",
+      "duration_s": 10,
+      "seed": 6301
+    },
+    {
+      "id": "banda-16khz",
+      "text": "O cliente confirmou a reunião de amanhã e pediu o resumo por escrito.",
+      "kind": "speech",
+      "category": "banda",
+      "sample_rate": 16000
+    },
+    {
+      "id": "banda-8khz",
+      "text": "O cliente confirmou a reunião de amanhã e pediu o resumo por escrito.",
+      "kind": "speech",
+      "category": "banda",
+      "sample_rate": 8000,
+      "derived_from": "banda-16khz"
+    }
+  ],
+  "language": "pt",
+  "seed": 6300,
+  "note": "Corpus sintetico pt-BR (Piper local + geradores com seed); sem dado real, sem PSTN. 8kHz e arquivo de banda estreita."
+}
