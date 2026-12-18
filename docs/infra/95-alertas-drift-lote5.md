@@ -194,3 +194,7 @@ reverter mudanças intervenientes; rota da ordem é entregar à Tess
 Duplicação parcial a reconciliar na publicação: `ef5a0945` = mesmo
 patch aplicado por Hélio 90 em `b36643fd`. Sem merge/deploy/
 produção/segredos. 🔴 PENDENTE até o PR rascunho existir.
+
+## Revalidação MEFESTO 18/12/2026 (main viva `6bac264e…`)
+
+Registro conferido contra a main viva: `infrastructure/observability/alertmanager.yml` e `alert.rules.yml` existem na main; o template `alertmanager.yml.tmpl`, a guarda `absent()` de drift e o `smtp_require_tls` por ambiente vivem no candidato local do #910 (ativação separada, sem #873). Este arquivo fica como registro do lote 5, sem duplicar a configuração do #910.

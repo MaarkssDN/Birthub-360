@@ -18,89 +18,89 @@
 
 ## docker-compose.yml
 
-| serviço | imagem | pin | porta | volume | health | no-new-priv | fallback segredo* |
-|---|---|---|---|---|---|---|---|
-| redis | `valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f` | digest | loopback | birthhub_redisdata | sim | sim | — |
-| meilisearch | `getmeili/meilisearch:v1.6@sha256:634e83ffe5bad15239fa26bd04d06bccb84a1f2f06ad8a35135b510711348792` | digest | loopback | birthhub_meilidata | sim | sim | — |
-| minio | `elestio/minio:latest@sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd` | digest | loopback | birthhub_miniodata | sim | sim | — |
-| minio-init | `alpine:3.21` | tag móvel (3.21) | sem porta | — | não | sim | — |
-| litellm | `ghcr.io/berriai/litellm:main-stable@sha256:1050d2c9ca58399de9cd51df6eb503812af697717f54d2f08c1c30589c75e1f7` | digest | loopback | ./litellm-config.yaml | sim | sim | — |
-| ollama | `ollama/ollama:0.40.18` | tag exata | loopback | birthhub_ollamadata | sim | sim | — |
+| serviço     | imagem                                                                                                        | pin              | porta     | volume                | health | no-new-priv | fallback segredo* |
+| ----------- | ------------------------------------------------------------------------------------------------------------- | ---------------- | --------- | --------------------- | ------ | ----------- | ----------------- |
+| redis       | `valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f`         | digest           | loopback  | birthhub_redisdata    | sim    | sim         | —                 |
+| meilisearch | `getmeili/meilisearch:v1.6@sha256:634e83ffe5bad15239fa26bd04d06bccb84a1f2f06ad8a35135b510711348792`           | digest           | loopback  | birthhub_meilidata    | sim    | sim         | —                 |
+| minio       | `elestio/minio:latest@sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd`                | digest           | loopback  | birthhub_miniodata    | sim    | sim         | —                 |
+| minio-init  | `alpine:3.21`                                                                                                 | tag móvel (3.21) | sem porta | —                     | não    | sim         | —                 |
+| litellm     | `ghcr.io/berriai/litellm:main-stable@sha256:1050d2c9ca58399de9cd51df6eb503812af697717f54d2f08c1c30589c75e1f7` | digest           | loopback  | ./litellm-config.yaml | sim    | sim         | —                 |
+| ollama      | `ollama/ollama:0.40.18`                                                                                       | tag exata        | loopback  | birthhub_ollamadata   | sim    | sim         | —                 |
 
 ## docker-compose.services.yml
 
-| serviço | imagem | pin | porta | volume | health | no-new-priv | fallback segredo* |
-|---|---|---|---|---|---|---|---|
-| flowise | `flowiseai/flowise:3.1.4` | tag exata | TODAS interfaces | birthhub_flowise_data | sim | sim | DATABASE_PASSWORD |
-| open-webui | `ghcr.io/open-webui/open-webui:main` | tag móvel (main) | TODAS interfaces | birthhub_openwebui_data | não | sim | — |
-| n8n | `n8nio/n8n:2.49.8` | tag exata | TODAS interfaces | birthhub_n8n_data | sim | sim | DB_POSTGRESDB_PASSWORD, WEBHOOK_URL |
-| temporal | `temporalio/auto-setup:1.24.2` | tag exata | TODAS interfaces | — | não | sim | POSTGRES_PWD |
-| temporal-ui | `temporalio/ui:2.30.0` | tag exata | TODAS interfaces | — | não | sim | — |
-| superset | `apache/superset:6.1.0` | tag exata | TODAS interfaces | birthhub_superset_data | sim | sim | DATABASE_PASSWORD |
-| superset-init | `apache/superset:6.1.0` | tag exata | sem porta | birthhub_superset_data | não | sim | DATABASE_PASSWORD |
-| casdoor | `casbin/casdoor:v4.30.0` | tag exata | TODAS interfaces | — | não | sim | dataSourceName |
-| infisical | `infisical/infisical:v0.146.0-postgres` | tag exata | TODAS interfaces | — | não | sim | DB_CONNECTION_URI |
-| qdrant | `qdrant/qdrant:v1.20.2` | tag exata | TODAS interfaces | birthhub_qdrant_data | sim | sim | — |
-| livekit | `livekit/livekit-server:v1.13.11` | tag exata | TODAS interfaces | — | não | sim | — |
-| chatwoot | `chatwoot/chatwoot:v4.20.1` | tag exata | TODAS interfaces | birthhub_chatwoot_data | não | sim | POSTGRES_PASSWORD |
-| uptime-kuma | `louislam/uptime-kuma:2.5.12` | tag exata | TODAS interfaces | birthhub_uptime_kuma_data | sim | sim | — |
-| pocketbase | `ghcr.io/muchobien/pocketbase:0.42.3` | tag exata | TODAS interfaces | birthhub_pocketbase_data | sim | sim | — |
-| plane-api | `makeplane/plane-backend:v1.5.0` | tag exata | TODAS interfaces | — | não | sim | DATABASE_URL |
-| plane-frontend | `makeplane/plane-frontend:v1.5.0` | tag exata | TODAS interfaces | — | não | sim | — |
-| faster-whisper | `fedirz/faster-whisper-server:0.6.0-rc.3-cpu` | tag móvel (0.6.0-rc.3-cpu) | TODAS interfaces | birthhub_whisper_cache | não | sim | — |
-| kokoro-tts | `ghcr.io/remsky/kokoro-fastapi-cpu:v0.2.1` | tag exata | TODAS interfaces | — | não | sim | — |
+| serviço        | imagem                                        | pin                        | porta            | volume                    | health | no-new-priv | fallback segredo*                   |
+| -------------- | --------------------------------------------- | -------------------------- | ---------------- | ------------------------- | ------ | ----------- | ----------------------------------- |
+| flowise        | `flowiseai/flowise:3.1.4`                     | tag exata                  | TODAS interfaces | birthhub_flowise_data     | sim    | sim         | DATABASE_PASSWORD                   |
+| open-webui     | `ghcr.io/open-webui/open-webui:main`          | tag móvel (main)           | TODAS interfaces | birthhub_openwebui_data   | não    | sim         | —                                   |
+| n8n            | `n8nio/n8n:2.49.8`                            | tag exata                  | TODAS interfaces | birthhub_n8n_data         | sim    | sim         | DB_POSTGRESDB_PASSWORD, WEBHOOK_URL |
+| temporal       | `temporalio/auto-setup:1.24.2`                | tag exata                  | TODAS interfaces | —                         | não    | sim         | POSTGRES_PWD                        |
+| temporal-ui    | `temporalio/ui:2.30.0`                        | tag exata                  | TODAS interfaces | —                         | não    | sim         | —                                   |
+| superset       | `apache/superset:6.1.0`                       | tag exata                  | TODAS interfaces | birthhub_superset_data    | sim    | sim         | DATABASE_PASSWORD                   |
+| superset-init  | `apache/superset:6.1.0`                       | tag exata                  | sem porta        | birthhub_superset_data    | não    | sim         | DATABASE_PASSWORD                   |
+| casdoor        | `casbin/casdoor:v4.30.0`                      | tag exata                  | TODAS interfaces | —                         | não    | sim         | dataSourceName                      |
+| infisical      | `infisical/infisical:v0.146.0-postgres`       | tag exata                  | TODAS interfaces | —                         | não    | sim         | DB_CONNECTION_URI                   |
+| qdrant         | `qdrant/qdrant:v1.20.2`                       | tag exata                  | TODAS interfaces | birthhub_qdrant_data      | sim    | sim         | —                                   |
+| livekit        | `livekit/livekit-server:v1.13.11`             | tag exata                  | TODAS interfaces | —                         | não    | sim         | —                                   |
+| chatwoot       | `chatwoot/chatwoot:v4.20.1`                   | tag exata                  | TODAS interfaces | birthhub_chatwoot_data    | não    | sim         | POSTGRES_PASSWORD                   |
+| uptime-kuma    | `louislam/uptime-kuma:2.5.12`                 | tag exata                  | TODAS interfaces | birthhub_uptime_kuma_data | sim    | sim         | —                                   |
+| pocketbase     | `ghcr.io/muchobien/pocketbase:0.42.3`         | tag exata                  | TODAS interfaces | birthhub_pocketbase_data  | sim    | sim         | —                                   |
+| plane-api      | `makeplane/plane-backend:v1.5.0`              | tag exata                  | TODAS interfaces | —                         | não    | sim         | DATABASE_URL                        |
+| plane-frontend | `makeplane/plane-frontend:v1.5.0`             | tag exata                  | TODAS interfaces | —                         | não    | sim         | —                                   |
+| faster-whisper | `fedirz/faster-whisper-server:0.6.0-rc.3-cpu` | tag móvel (0.6.0-rc.3-cpu) | TODAS interfaces | birthhub_whisper_cache    | não    | sim         | —                                   |
+| kokoro-tts     | `ghcr.io/remsky/kokoro-fastapi-cpu:v0.2.1`    | tag exata                  | TODAS interfaces | —                         | não    | sim         | —                                   |
 
 ## docker-compose.opensource.yml
 
-| serviço | imagem | pin | porta | volume | health | no-new-priv | fallback segredo* |
-|---|---|---|---|---|---|---|---|
-| litellm | `—` | — (override) | sem porta | — | não | não | LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY |
-| langfuse-web | `langfuse/langfuse:3` | tag móvel (3) | TODAS interfaces | — | sim | sim | DATABASE_URL, LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID |
-| langfuse-worker | `langfuse/langfuse-worker:3` | tag móvel (3) | sem porta | — | sim | sim | DATABASE_URL, LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID |
-| clickhouse | `clickhouse/clickhouse-server:25.8-alpine` | tag móvel (25.8-alpine) | sem porta | clickhouse_data, clickhouse_logs | sim | sim | — |
-| langfuse-minio | `elestio/minio:latest@sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd` | digest | sem porta | langfuse_minio_data | sim | sim | — |
-| langfuse-minio-init | `alpine:3.21` | tag móvel (3.21) | sem porta | — | não | sim | — |
-| otel-collector | `otel/opentelemetry-collector-contrib:0.136.0` | tag exata | TODAS interfaces | ./infrastructure/observability/otel-collector.yml | não | sim | — |
-| tempo | `grafana/tempo:2.8.2` | tag exata | sem porta | ./infrastructure/observability/tempo.yml, tempo_data | não | sim | — |
-| loki | `grafana/loki:3.5.5` | tag exata | sem porta | ./infrastructure/observability/loki.yml, loki_data | não | sim | — |
-| alertmanager | `prom/alertmanager:v0.28.0` | tag exata | TODAS interfaces | ./infrastructure/observability/alertmanager.yml | não | sim | SLACK_WEBHOOK_URL |
-| prometheus | `prom/prometheus:v3.5.0` | tag exata | TODAS interfaces | ./infrastructure/observability/prometheus.yml, prometheus_data | não | sim | — |
-| grafana | `grafana/grafana-oss:12.1.1` | tag exata | TODAS interfaces | grafana_data, ./infrastructure/observability/grafana-datasources.yml | não | sim | GF_SECURITY_ADMIN_USER |
-| temporal | `temporalio/auto-setup:1.24.2` | tag exata | TODAS interfaces | — | sim | sim | POSTGRES_PWD |
-| temporal-admin-tools | `temporalio/admin-tools:1.24.2-tctl-1.18.1-cli-1.0.0` | tag exata | sem porta | — | não | sim | — |
-| temporal-ui | `temporalio/ui:2.30.0` | tag exata | TODAS interfaces | — | não | sim | — |
-| k6 | `grafana/k6:2.4.0` | tag exata | sem porta | ./tests/load/k6-api.js | não | não | — |
-| k6-crm | `grafana/k6:2.4.0` | tag exata | sem porta | ./tests/load/k6-crm-authenticated.js | não | não | — |
-| k6-analytics | `grafana/k6:latest` | tag móvel (latest) | sem porta | ./tests/load/k6-analytics-commercial-intelligence.js | não | não | — |
-| zap | `ghcr.io/zaproxy/zaproxy:2.16.0` | tag exata | sem porta | ./reports | não | não | — |
-| trivy | `aquasec/trivy:0.76.2` | tag exata | sem porta | . | não | não | — |
+| serviço              | imagem                                                                                         | pin                     | porta            | volume                                                               | health | no-new-priv | fallback segredo*                                    |
+| -------------------- | ---------------------------------------------------------------------------------------------- | ----------------------- | ---------------- | -------------------------------------------------------------------- | ------ | ----------- | ---------------------------------------------------- |
+| litellm              | `—`                                                                                            | — (override)            | sem porta        | —                                                                    | não    | não         | LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY             |
+| langfuse-web         | `langfuse/langfuse:3`                                                                          | tag móvel (3)           | TODAS interfaces | —                                                                    | sim    | sim         | DATABASE_URL, LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID |
+| langfuse-worker      | `langfuse/langfuse-worker:3`                                                                   | tag móvel (3)           | sem porta        | —                                                                    | sim    | sim         | DATABASE_URL, LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID |
+| clickhouse           | `clickhouse/clickhouse-server:25.8-alpine`                                                     | tag móvel (25.8-alpine) | sem porta        | clickhouse_data, clickhouse_logs                                     | sim    | sim         | —                                                    |
+| langfuse-minio       | `elestio/minio:latest@sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd` | digest                  | sem porta        | langfuse_minio_data                                                  | sim    | sim         | —                                                    |
+| langfuse-minio-init  | `alpine:3.21`                                                                                  | tag móvel (3.21)        | sem porta        | —                                                                    | não    | sim         | —                                                    |
+| otel-collector       | `otel/opentelemetry-collector-contrib:0.136.0`                                                 | tag exata               | TODAS interfaces | ./infrastructure/observability/otel-collector.yml                    | não    | sim         | —                                                    |
+| tempo                | `grafana/tempo:2.8.2`                                                                          | tag exata               | sem porta        | ./infrastructure/observability/tempo.yml, tempo_data                 | não    | sim         | —                                                    |
+| loki                 | `grafana/loki:3.5.5`                                                                           | tag exata               | sem porta        | ./infrastructure/observability/loki.yml, loki_data                   | não    | sim         | —                                                    |
+| alertmanager         | `prom/alertmanager:v0.28.0`                                                                    | tag exata               | TODAS interfaces | ./infrastructure/observability/alertmanager.yml                      | não    | sim         | SLACK_WEBHOOK_URL                                    |
+| prometheus           | `prom/prometheus:v3.5.0`                                                                       | tag exata               | TODAS interfaces | ./infrastructure/observability/prometheus.yml, prometheus_data       | não    | sim         | —                                                    |
+| grafana              | `grafana/grafana-oss:12.1.1`                                                                   | tag exata               | TODAS interfaces | grafana_data, ./infrastructure/observability/grafana-datasources.yml | não    | sim         | GF_SECURITY_ADMIN_USER                               |
+| temporal             | `temporalio/auto-setup:1.24.2`                                                                 | tag exata               | TODAS interfaces | —                                                                    | sim    | sim         | POSTGRES_PWD                                         |
+| temporal-admin-tools | `temporalio/admin-tools:1.24.2-tctl-1.18.1-cli-1.0.0`                                          | tag exata               | sem porta        | —                                                                    | não    | sim         | —                                                    |
+| temporal-ui          | `temporalio/ui:2.30.0`                                                                         | tag exata               | TODAS interfaces | —                                                                    | não    | sim         | —                                                    |
+| k6                   | `grafana/k6:2.4.0`                                                                             | tag exata               | sem porta        | ./tests/load/k6-api.js                                               | não    | não         | —                                                    |
+| k6-crm               | `grafana/k6:2.4.0`                                                                             | tag exata               | sem porta        | ./tests/load/k6-crm-authenticated.js                                 | não    | não         | —                                                    |
+| k6-analytics         | `grafana/k6:latest`                                                                            | tag móvel (latest)      | sem porta        | ./tests/load/k6-analytics-commercial-intelligence.js                 | não    | não         | —                                                    |
+| zap                  | `ghcr.io/zaproxy/zaproxy:2.16.0`                                                               | tag exata               | sem porta        | ./reports                                                            | não    | não         | —                                                    |
+| trivy                | `aquasec/trivy:0.76.2`                                                                         | tag exata               | sem porta        | .                                                                    | não    | não         | —                                                    |
 
 ## docker-compose.postgres-local.yml
 
-| serviço | imagem | pin | porta | volume | health | no-new-priv | fallback segredo* |
-|---|---|---|---|---|---|---|---|
-| postgres | `pgvector/pgvector:0.8.7-pg17` | tag exata | TODAS interfaces | birthhub_pgdata, ./scripts/db/create-app-role.sql, ./scripts/db/docker-init.sh, ./scripts/db/02-enable-extensions.sql, ./scripts/db/03-create-langfuse-db.sql | sim | sim | POSTGRES_PASSWORD, APP_DB_PASSWORD, MIGRATOR_DB_PASSWORD |
+| serviço  | imagem                         | pin       | porta            | volume                                                                                                                                                        | health | no-new-priv | fallback segredo*                                        |
+| -------- | ------------------------------ | --------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------- | -------------------------------------------------------- |
+| postgres | `pgvector/pgvector:0.8.7-pg17` | tag exata | TODAS interfaces | birthhub_pgdata, ./scripts/db/create-app-role.sql, ./scripts/db/docker-init.sh, ./scripts/db/02-enable-extensions.sql, ./scripts/db/03-create-langfuse-db.sql | sim    | sim         | POSTGRES_PASSWORD, APP_DB_PASSWORD, MIGRATOR_DB_PASSWORD |
 
 ## docker-compose.qdrant.yml
 
-| serviço | imagem | pin | porta | volume | health | no-new-priv | fallback segredo* |
-|---|---|---|---|---|---|---|---|
-| qdrant | `qdrant/qdrant:v1.20.2` | tag exata | TODAS interfaces | birthhub_qdrant_data | sim | sim | — |
+| serviço | imagem                  | pin       | porta            | volume               | health | no-new-priv | fallback segredo* |
+| ------- | ----------------------- | --------- | ---------------- | -------------------- | ------ | ----------- | ----------------- |
+| qdrant  | `qdrant/qdrant:v1.20.2` | tag exata | TODAS interfaces | birthhub_qdrant_data | sim    | sim         | —                 |
 
 ## scripts/test-env/docker-compose.test.yml
 
-| serviço | imagem | pin | porta | volume | health | no-new-priv | fallback segredo* |
-|---|---|---|---|---|---|---|---|
-| postgres | `pgvector/pgvector:pg17` | tag móvel (pg17) | var envctl | pgdata, ../../scripts/db/create-app-role.sql, ../../scripts/db/docker-init.sh, ../../scripts/db/02-enable-extensions.sql, ../../scripts/db/03-create-langfuse-db.sql | sim | sim | POSTGRES_PASSWORD, APP_DB_PASSWORD, MIGRATOR_DB_PASSWORD |
-| redis | `valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f` | digest | var envctl | redisdata | sim | sim | — |
+| serviço  | imagem                                                                                                | pin              | porta      | volume                                                                                                                                                               | health | no-new-priv | fallback segredo*                                        |
+| -------- | ----------------------------------------------------------------------------------------------------- | ---------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------- | -------------------------------------------------------- |
+| postgres | `pgvector/pgvector:pg17`                                                                              | tag móvel (pg17) | var envctl | pgdata, ../../scripts/db/create-app-role.sql, ../../scripts/db/docker-init.sh, ../../scripts/db/02-enable-extensions.sql, ../../scripts/db/03-create-langfuse-db.sql | sim    | sim         | POSTGRES_PASSWORD, APP_DB_PASSWORD, MIGRATOR_DB_PASSWORD |
+| redis    | `valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f` | digest           | var envctl | redisdata                                                                                                                                                            | sim    | sim         | —                                                        |
 
 ## tests/setup/docker-compose.pos3-02-test.yml
 
-| serviço | imagem | pin | porta | volume | health | no-new-priv | fallback segredo* |
-|---|---|---|---|---|---|---|---|
-| postgres | `pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd` | digest | loopback | pos3_02_pgdata, ../../scripts/db/create-app-role.sql, ../../scripts/db/docker-init.sh | sim | sim | POSTGRES_PASSWORD, APP_DB_PASSWORD, MIGRATOR_DB_PASSWORD |
-| redis | `valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f` | digest | loopback | pos3_02_redisdata | sim | sim | — |
-| meilisearch | `getmeili/meilisearch:v1.6@sha256:634e83ffe5bad15239fa26bd04d06bccb84a1f2f06ad8a35135b510711348792` | digest | loopback | pos3_02_meilidata | sim | sim | MEILI_MASTER_KEY |
+| serviço     | imagem                                                                                                | pin    | porta    | volume                                                                                | health | no-new-priv | fallback segredo*                                        |
+| ----------- | ----------------------------------------------------------------------------------------------------- | ------ | -------- | ------------------------------------------------------------------------------------- | ------ | ----------- | -------------------------------------------------------- |
+| postgres    | `pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd`      | digest | loopback | pos3_02_pgdata, ../../scripts/db/create-app-role.sql, ../../scripts/db/docker-init.sh | sim    | sim         | POSTGRES_PASSWORD, APP_DB_PASSWORD, MIGRATOR_DB_PASSWORD |
+| redis       | `valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f` | digest | loopback | pos3_02_redisdata                                                                     | sim    | sim         | —                                                        |
+| meilisearch | `getmeili/meilisearch:v1.6@sha256:634e83ffe5bad15239fa26bd04d06bccb84a1f2f06ad8a35135b510711348792`   | digest | loopback | pos3_02_meilidata                                                                     | sim    | sim         | MEILI_MASTER_KEY                                         |
 
 ## Recomendação de lote (para o 00 priorizar)
 
@@ -108,3 +108,7 @@
 - **Lote B (segredo, atômico por arquivo):** fail-closed nos fallbacks do item 2, começando pelo Postgres local + consumidores. Gate: varredura textual zero fallback de segredo + subida local com `.env` preenchido.
 - **Lote C (pin):** digest nos serviços com volume e nas tags móveis do item 3. Precisa registry/Docker para obter digest — mesmo gargalo da Onda 0C.
 - Healthchecks (item 4) e consolidação de duplicidades (item 6) ficam para decisão de escopo do 00/Marcelo; produção segue NO-GO.
+
+## Revalidação MEFESTO 18/12/2026 (main viva `6bac264e…`)
+
+Inventário conferido contra a main viva: os `docker-compose*.yml` citados existem na raiz. **Dedup:** donos de compose são do #898; segredos/fail-closed têm spec própria no arquivo de lotes A/B deste PR e custódia no #895/#917. Este arquivo fica como inventário de dívida.

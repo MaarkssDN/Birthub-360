@@ -14,13 +14,13 @@ O compose principal já é o padrão: portas só em `127.0.0.1`, segredo fail-cl
 
 Prefixar `127.0.0.1:` em toda porta publicada hoje sem bind. Inventário exato na base:
 
-| Arquivo | Serviços/portas a corrigir |
-|---|---|
-| `docker-compose.services.yml` | flowise 3008, open-webui 3009, n8n 5678, temporal 7233, temporal-ui 8088, superset 8089, casdoor 8000, infisical 8200, qdrant 6333+6334, livekit 7880+7881+7882/udp, chatwoot 3005, uptime-kuma 3003, pocketbase 8090, plane-api 8091, plane-frontend 3004, faster-whisper 8001, kokoro-tts 8880 |
-| `docker-compose.opensource.yml` | langfuse-web 3001, otel-collector 4317+4318+9464, alertmanager 9093, prometheus 9090, grafana 3002, temporal 7233, temporal-ui 8233 |
-| `docker-compose.postgres-local.yml` | postgres **5434** (prioridade: banco de dados) |
-| `docker-compose.qdrant.yml` | qdrant 6333+6334 |
-| `scripts/test-env/docker-compose.test.yml` | postgres `${BHT_PG_PORT}` e redis `${BHT_REDIS_PORT}` → `127.0.0.1:${…}:…` (bind fixo no compose, sem depender do valor que o envctl gera) |
+| Arquivo                                    | Serviços/portas a corrigir                                                                                                                                                                                                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `docker-compose.services.yml`              | flowise 3008, open-webui 3009, n8n 5678, temporal 7233, temporal-ui 8088, superset 8089, casdoor 8000, infisical 8200, qdrant 6333+6334, livekit 7880+7881+7882/udp, chatwoot 3005, uptime-kuma 3003, pocketbase 8090, plane-api 8091, plane-frontend 3004, faster-whisper 8001, kokoro-tts 8880 |
+| `docker-compose.opensource.yml`            | langfuse-web 3001, otel-collector 4317+4318+9464, alertmanager 9093, prometheus 9090, grafana 3002, temporal 7233, temporal-ui 8233                                                                                                                                                              |
+| `docker-compose.postgres-local.yml`        | postgres **5434** (prioridade: banco de dados)                                                                                                                                                                                                                                                   |
+| `docker-compose.qdrant.yml`                | qdrant 6333+6334                                                                                                                                                                                                                                                                                 |
+| `scripts/test-env/docker-compose.test.yml` | postgres `${BHT_PG_PORT}` e redis `${BHT_REDIS_PORT}` → `127.0.0.1:${…}:…` (bind fixo no compose, sem depender do valor que o envctl gera)                                                                                                                                                       |
 
 Já corretos, não tocar: `docker-compose.yml` inteiro e `tests/setup/docker-compose.pos3-02-test.yml` inteiro.
 
@@ -94,3 +94,7 @@ Reverter o diff (sem estado novo): portas voltam a publicar em todas as interfac
 ## Critério de pronto
 
 Diff limitado a compose/`.env.example`/harnesses/teste de hardening, gates executados e verdes no SHA exato (skip = não executado), prova de fail-closed e de não-exposição LAN, instrução de migração registrada, G4 do Silas — e merge só com ordem expressa do Marcelo via 00.
+
+## Revalidação MEFESTO 18/12/2026 (main viva `6bac264e…`)
+
+Spec conferida contra a main viva como preparação: nenhum lote foi executado nesta revalidação e nenhuma porta/fallback foi alterado. **Dedup:** inventário de fontes de segredo e spec Infisical são do #895; tiers de custódia do #917. Execução dos lotes exige despacho e gates próprios.
