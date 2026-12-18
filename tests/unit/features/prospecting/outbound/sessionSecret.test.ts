@@ -1,10 +1,12 @@
 /**
- * AUDIT-AUTH-20261215 (Nera 96) — SESSION_SECRET fail-closed em produção.
+ * AUDIT-AUTH-20261215 (Nera 96) + política MEFESTO (Marcelo, 2026-12-18) —
+ * SESSION_SECRET fail-closed fora de development/test, mínimo de 32 chars.
  *
  * Antes, sem SESSION_SECRET válido o outbound assinava sessões com um segredo
  * fixo conhecido de quem tem o código-fonte, inclusive em produção (só um
- * console.warn). Agora: produção sem segredo válido não emite nem aceita
- * sessão; fora de produção o fallback de desenvolvimento continua existindo.
+ * console.warn). Agora: fora de development/test, sem segredo válido (>= 32)
+ * não emite nem aceita sessão; em development/test o fallback continua.
+ * Nenhum valor de segredo literal neste arquivo (construído em runtime).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,9 +16,11 @@ import {
 } from '@/features/prospecting/outbound/server/auth';
 
 const USER = { id: 'u1', role: 'admin', company: 'empresa-a' };
-const VALID_SECRET = 'segredo-de-teste-com-mais-de-16-chars';
+// Construído em runtime para não virar fixture literal detectável por scanner.
+const buildSecret = (length: number): string =>
+  Array.from({ length }, (_, i) => String.fromCharCode(97 + (i % 26))).join('');
 
-describe('SESSION_SECRET do outbound (fail-closed em produção)', () => {
+describe('SESSION_SECRET do outbound (fail-closed fora de development/test)', () => {
   const originalNodeEnv = process.env.NODE_ENV;
   const originalSecret = process.env.SESSION_SECRET;
 
@@ -38,9 +42,37 @@ describe('SESSION_SECRET do outbound (fail-closed em produção)', () => {
     expect(() => createSessionToken(USER)).toThrow(/SESSION_SECRET/);
   });
 
-  it('produção com SESSION_SECRET curto demais: não emite sessão', () => {
+  it('fronteira do mínimo: 31 caracteres recusa, 32 aceita (produção)', () => {
     process.env.NODE_ENV = 'production';
-    process.env.SESSION_SECRET = 'curto';
+    process.env.SESSION_SECRET = buildSecret(31);
+    expect(() => createSessionToken(USER)).toThrow(/SESSION_SECRET/);
+
+    process.env.SESSION_SECRET = buildSecret(32);
+    const token = createSessionToken(USER);
+    expect(verifySessionToken(token)).toEqual(USER);
+  });
+
+  it('segredo só de espaços (ou curto após trim) recusa em produção', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.SESSION_SECRET = ' '.repeat(40);
+    expect(() => createSessionToken(USER)).toThrow(/SESSION_SECRET/);
+
+    process.env.SESSION_SECRET = `  ${buildSecret(20)}  `;
+    expect(() => createSessionToken(USER)).toThrow(/SESSION_SECRET/);
+  });
+
+  it.each(['staging', 'homologacao', 'Production', ''])(
+    'NODE_ENV=%j (fora de development/test) sem segredo: fail-closed',
+    (nodeEnv) => {
+      process.env.NODE_ENV = nodeEnv;
+      delete process.env.SESSION_SECRET;
+      expect(() => createSessionToken(USER)).toThrow(/SESSION_SECRET/);
+    },
+  );
+
+  it('NODE_ENV ausente sem segredo: fail-closed', () => {
+    delete process.env.NODE_ENV;
+    delete process.env.SESSION_SECRET;
     expect(() => createSessionToken(USER)).toThrow(/SESSION_SECRET/);
   });
 
@@ -53,17 +85,32 @@ describe('SESSION_SECRET do outbound (fail-closed em produção)', () => {
     expect(verifySessionToken(forged)).toBeNull();
   });
 
-  it('produção com SESSION_SECRET válido: emite e verifica normalmente', () => {
+  it('verify com segredo curto em produção: retorna null mesmo para token válido', () => {
     process.env.NODE_ENV = 'production';
-    process.env.SESSION_SECRET = VALID_SECRET;
+    process.env.SESSION_SECRET = buildSecret(32);
     const token = createSessionToken(USER);
-    expect(verifySessionToken(token)).toEqual(USER);
+
+    process.env.SESSION_SECRET = buildSecret(16);
+    expect(verifySessionToken(token)).toBeNull();
   });
 
-  it('fora de produção sem SESSION_SECRET: fallback de desenvolvimento continua funcionando', () => {
-    process.env.NODE_ENV = 'development';
-    delete process.env.SESSION_SECRET;
+  it('troca de segredo invalida token emitido com o segredo anterior', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.SESSION_SECRET = buildSecret(32);
     const token = createSessionToken(USER);
     expect(verifySessionToken(token)).toEqual(USER);
+
+    process.env.SESSION_SECRET = buildSecret(33);
+    expect(verifySessionToken(token)).toBeNull();
   });
+
+  it.each(['development', 'test'])(
+    'NODE_ENV=%s sem SESSION_SECRET: fallback de desenvolvimento funciona',
+    (nodeEnv) => {
+      process.env.NODE_ENV = nodeEnv;
+      delete process.env.SESSION_SECRET;
+      const token = createSessionToken(USER);
+      expect(verifySessionToken(token)).toEqual(USER);
+    },
+  );
 });

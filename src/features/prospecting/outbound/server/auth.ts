@@ -38,22 +38,28 @@ interface SessionPayload extends AuthenticatedUser {
   exp: number; // expira em (epoch ms)
 }
 
+const MIN_SESSION_SECRET_LENGTH = 32;
+
 function resolveSessionSecret(): string | null {
   const secret = process.env.SESSION_SECRET;
-  if (secret && secret.trim().length >= 16) {
+  if (secret && secret.trim().length >= MIN_SESSION_SECRET_LENGTH) {
     return secret.trim();
   }
-  // AUDIT-AUTH-20261215 (Nera 96): fail-closed em produção. Antes, sem
+  // AUDIT-AUTH-20261215 (Nera 96) + política MEFESTO (Marcelo, 2026-12-18):
+  // fail-closed fora de development/test, mínimo de 32 caracteres. Antes, sem
   // SESSION_SECRET válido, o fallback era um segredo fixo conhecido de quem
   // tem o código-fonte — em produção isso permitia forjar um cookie de admin
-  // (só havia um console.warn). Agora produção sem segredo válido não emite
-  // nem aceita sessão alguma; o segredo fixo só existe fora de produção.
-  if (process.env.NODE_ENV === 'production') {
+  // (só havia um console.warn). Agora qualquer ambiente que não seja
+  // explicitamente development/test (production, staging, NODE_ENV ausente
+  // ou desconhecido) sem segredo válido não emite nem aceita sessão alguma;
+  // o segredo fixo só existe em development/test.
+  const nodeEnv = process.env.NODE_ENV;
+  if (nodeEnv !== 'development' && nodeEnv !== 'test') {
     return null;
   }
   console.warn(
-    '[AUTH] SESSION_SECRET não configurado (ou com menos de 16 caracteres) em process.env — ' +
-      'usando segredo de DESENVOLVIMENTO (somente fora de produção). Configure ' +
+    '[AUTH] SESSION_SECRET não configurado (ou com menos de 32 caracteres) em process.env — ' +
+      'usando segredo de DESENVOLVIMENTO (somente em development/test). Configure ' +
       'SESSION_SECRET (string aleatória longa) nas variáveis de ambiente do servidor.',
   );
   return 'dev-insecure-session-secret-do-not-use-in-production';
@@ -80,7 +86,7 @@ export function createSessionToken(
   const secret = resolveSessionSecret();
   if (!secret) {
     throw new Error(
-      'SESSION_SECRET ausente ou com menos de 16 caracteres em produção — sessão outbound recusada (fail-closed).',
+      'SESSION_SECRET ausente ou com menos de 32 caracteres fora de development/test — sessão outbound recusada (fail-closed).',
     );
   }
   const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
