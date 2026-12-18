@@ -1,38 +1,63 @@
 import type React from 'react';
+import { useEffect, useState } from 'react';
 import { BarChart3, PieChart, Activity, Users, FlaskConical } from 'lucide-react';
-import LineChart from '../../components/D3Chart.js';
+import { voiceHubApi, type DailyCallPoint } from '../../api/voiceHub.api.js';
+import { CallVolumeChart } from '../../components/CallVolumeChart.js';
 
-// This page has no real backend aggregation wired yet (no endpoint rolls up CallLog/Metric rows
-// into call volume, conversion funnel or per-agent cost/CSAT). AGENTS.md §14 is explicit that a
-// dashboard must never fabricate a metric to fill space — "se o dado real ainda não existe,
-// mostre estado vazio, nunca número inventado" — so the illustrative numbers below are gated
-// behind an explicit dev-only flag and always carry a visible "dados de exemplo" label, instead
-// of rendering unlabeled in production as if they were real. Enable with
-// VITE_SHOW_DEMO_ANALYTICS=true locally, or by running a dev build (import.meta.env.DEV).
-const SHOW_DEMO_DATA = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ANALYTICS === 'true';
+// Volume de chamadas é dado real: GET /api/integrations/birth-voice/calls/daily
+// (VoiceCallLog do tenant, ADMIN/GESTOR, America/Sao_Paulo) — Rota A, Agente 38.
+// Conversão, custo/CSAT, funil e performance por agente ainda não têm agregação
+// real nem definição de KPI aprovada, então seguem apenas como demonstração
+// rotulada, e só em desenvolvimento com ativação explícita
+// (VITE_SHOW_DEMO_ANALYTICS=true num build DEV). Em produção, sem dado real,
+// a página mostra estado vazio — nunca número inventado (AGENTS.md §14).
+const SHOW_DEMO_DATA = import.meta.env.DEV && import.meta.env.VITE_SHOW_DEMO_ANALYTICS === 'true';
 
 export default function AnalyticsPage() {
+  const [series, setSeries] = useState<DailyCallPoint[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    voiceHubApi
+      .getDailyCalls(30)
+      .then((report) => {
+        if (!cancelled) setSeries(report.series);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Erro inesperado ao buscar os dados.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-slate-900">Analytics & Performance</h1>
         {SHOW_DEMO_DATA && (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
-            <FlaskConical className="h-3 w-3" /> Dados de exemplo — sem integração real ainda
+            <FlaskConical className="h-3 w-3" /> Dados de exemplo — conversão/custo ainda sem
+            integração real
           </span>
         )}
       </div>
 
-      {!SHOW_DEMO_DATA ? (
-        <div className="bg-white p-10 rounded-xl border border-slate-200 shadow-sm text-center text-slate-400">
-          <BarChart3 className="h-10 w-10 mx-auto mb-3 opacity-40" />
-          <p className="font-semibold text-slate-600">Nenhum dado de analytics disponível ainda.</p>
-          <p className="text-sm mt-1">
-            A agregação de chamadas, conversão e custo por agente ainda não está conectada a dados
-            reais.
-          </p>
-        </div>
-      ) : (
+      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm min-h-[300px] mb-8">
+        <h3 className="font-bold text-slate-800 mb-4">
+          Volume de Chamadas Registradas (Últimos 30 dias)
+        </h3>
+        <CallVolumeChart series={series} loading={loading} error={error} />
+      </div>
+
+      {SHOW_DEMO_DATA && (
         <>
           <div className="grid grid-cols-4 gap-4 mb-8">
             <StatCard icon={BarChart3} label="Total de Chamadas" value="1,240" color="blue" />
@@ -42,15 +67,6 @@ export default function AnalyticsPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-6 mb-8">
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm min-h-[300px]">
-              <h3 className="font-bold text-slate-800 mb-4">
-                Volume de Chamadas (Últimos 30 dias)
-              </h3>
-              <div className="flex flex-col flex-1 h-full max-h-48">
-                <LineChart />
-              </div>
-            </div>
-
             <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm min-h-[300px]">
               <h3 className="font-bold text-slate-800 mb-4">Funil de Conversão</h3>
               <div className="space-y-4">
