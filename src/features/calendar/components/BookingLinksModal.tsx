@@ -9,6 +9,8 @@ import { toast } from '../../../lib/toast.js';
 interface BookingLink {
   id: string;
   slug: string;
+  /** URL pública canônica escopada por org, vinda da API. */
+  publicPath?: string;
   title: string;
   description?: string | null;
   durationMin: number;
@@ -94,8 +96,17 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
     e.preventDefault();
     setCreating(true);
     try {
-      await api.post('/api/calendar/booking-links', form);
-      toast.success('Link de agendamento criado com sucesso!');
+      const created = await api.post<BookingLink & { slugAdjusted?: boolean }>(
+        '/api/calendar/booking-links',
+        form,
+      );
+      // Slug pode ganhar sufixo automático se já existir em outra organização
+      // (isolamento) — avisar o slug final p/ não compartilhar link errado.
+      toast.success(
+        created.slugAdjusted
+          ? `Link criado como ${created.publicPath ?? `/book/${created.slug}`} (slug ajustado automaticamente).`
+          : 'Link de agendamento criado com sucesso!',
+      );
       fetchLinks();
       setForm({
         title: '',
@@ -145,10 +156,11 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
     }
   };
 
-  const handleCopy = (slug: string) => {
-    const fullUrl = `${window.location.origin}/book/${slug}`;
+  const handleCopy = (link: BookingLink) => {
+    // Geração sempre pela URL escopada; legada só como fallback sem publicPath.
+    const fullUrl = `${window.location.origin}${link.publicPath ?? `/book/${link.slug}`}`;
     navigator.clipboard.writeText(fullUrl);
-    setCopiedSlug(slug);
+    setCopiedSlug(link.slug);
     toast.success('Link público copiado! Envie para o lead no WhatsApp.');
     setTimeout(() => setCopiedSlug(null), 2500);
   };
@@ -193,6 +205,10 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
             <h4 className="text-xs font-black uppercase text-title-violet flex items-center gap-1.5">
               <Plus className="w-4 h-4 text-brand" /> Criar Novo Link de Agendamento
             </h4>
+            <p className="text-[11px] text-ink-2">
+              Horários oferecidos: seg–sex, 09:00–12:00 e 14:00–18:00 (America/Sao_Paulo), com 15
+              min de intervalo após cada reunião e lembretes por e-mail 24h e 1h antes.
+            </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -234,6 +250,8 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
                       })
                     }
                     required
+                    minLength={3}
+                    maxLength={50}
                     placeholder="reuniao-frota"
                     className="w-full px-3 py-2 bg-surface border border-line rounded-r-xl text-xs text-ink focus:ring-2 focus:ring-brand focus:outline-none font-mono"
                   />
@@ -324,7 +342,7 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
                       </div>
                       <p className="text-[11px] text-ink-2 font-mono flex items-center gap-1">
                         <Globe className="w-3 h-3 text-ink-2" />
-                        /book/{link.slug}
+                        {link.publicPath ?? `/book/${link.slug}`}
                       </p>
                       {link.description && (
                         <p className="text-xs text-ink-2 line-clamp-1">{link.description}</p>
@@ -344,7 +362,7 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
                       />
                       <button
                         type="button"
-                        onClick={() => handleCopy(link.slug)}
+                        onClick={() => handleCopy(link)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 border ${
                           copiedSlug === link.slug
                             ? 'bg-success text-white border-success-active'

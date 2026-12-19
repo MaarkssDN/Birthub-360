@@ -15,12 +15,14 @@ import express from 'express';
  */
 
 const publicBookingLinkFindFirst = vi.fn();
+const publicBookingLinkFindMany = vi.fn();
 const publicBookingLinkUpdate = vi.fn();
 
 vi.mock('../../../../src/lib/prisma.js', () => ({
   prisma: {
     publicBookingLink: {
       findFirst: (...a: unknown[]) => publicBookingLinkFindFirst(...a),
+      findMany: (...a: unknown[]) => publicBookingLinkFindMany(...a),
       update: (...a: unknown[]) => publicBookingLinkUpdate(...a),
     },
   },
@@ -50,6 +52,17 @@ app.use(errorHandler);
 beforeEach(() => {
   vi.clearAllMocks();
   currentUser = { id: 'user-1', organizationId: 'org-1', role: 'CLOSER' };
+});
+
+describe('GET /booking-links — lista com publicPath escopado', () => {
+  it('cada link traz publicPath /book/org/:organizationId/:slug p/ o modal copiar', async () => {
+    publicBookingLinkFindMany.mockResolvedValue([
+      { id: 'link-1', organizationId: 'org-1', userId: 'user-1', slug: 'joao-vendas', active: true },
+    ]);
+    const res = await request(app).get('/booking-links');
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].publicPath).toBe('/book/org/org-1/joao-vendas');
+  });
 });
 
 describe('PATCH /booking-links/:id — ativa/desativa link de agendamento', () => {

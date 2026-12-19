@@ -147,6 +147,7 @@ export default function App() {
                         <Route path="/login" element={<Landing360 initialScreen="login" />} />
                         <Route path="/reset-password" element={<ResetPasswordScreen />} />
                         <Route path="/book/:slug" element={<PublicBookingPage />} />
+                        <Route path="/book/org/:organizationId/:slug" element={<PublicBookingPage />} />
                         {/* Hub Executivo ("os círculos") — tela de destinos pós-login: Central
                         Comercial (CRM) + módulos executivos concedidos individualmente via
                         ModuleAccessAdmin (/app/module-access) + atalhos para ferramentas externas

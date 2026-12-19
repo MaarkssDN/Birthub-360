@@ -6,6 +6,7 @@ import {
   TemplateRenderError,
 } from '../../../../services/cadence/templateRenderer.service.js';
 import { checkOptOutStatus } from '../../../../shared/services/optOutCheck.service.js';
+import { publicBookingPath } from '../../../calendar/booking-slug.js';
 import { syncActivityToBitrix } from '../../../integrations/bitrix/service/outboundSync.js';
 import { sendWhatsAppMessage } from '../../../integrations/whatsapp/whatsapp.service.js';
 import { sanitizeFreeTextVariable } from '../../../notifications/templates/sanitizer.js';
@@ -106,7 +107,7 @@ const EMAIL_OPTOUT_SUFFIX =
  * Monta o contexto de placeholders dos templates de cadência (`{{contact_name}}`,
  * `{{company_name}}`, `{{meeting_url}}`, `{{meeting_time}}`, `{{booking_link}}`).
  * `booking_link` é resolvido a partir do PublicBookingLink ativo do vendedor/organização
- * (`/book/:slug`). Se ausente, toques que o usem devem contar com fallback `| default:`
+ * (URL escopada `/book/org/:organizationId/:slug`). Se ausente, toques que o usem devem contar com fallback `| default:`
  * para não falharem em strict mode.
  */
 async function resolveCadenceTemplateContext(
@@ -138,7 +139,7 @@ async function resolveCadenceTemplateContext(
   });
   if (bookingLink?.slug) {
     const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || 'https://app.birthub360.com.br';
-    bookingLinkUrl = `${baseUrl}/book/${bookingLink.slug}`;
+    bookingLinkUrl = `${baseUrl}${publicBookingPath(organizationId, bookingLink.slug)}`;
   }
 
   // ONDA-022/P1-01b (templates sanitizados): todo valor interpolado no template passa por
