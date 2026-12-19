@@ -416,6 +416,29 @@ export async function recordContactOptOut(input: {
     },
   });
 
+  // Purga de jobs já enfileirados (Eli — purga por canal): sem isto, opt-out manual/LGPD
+  // só bloqueava no gate de envio e jobs de WhatsApp já na fila sobreviviam até lá.
+  // Escopo email/voice não purga WhatsApp (ver lib/queue/optOutPurge.ts). Import dinâmico
+  // para não arrastar BullMQ/Redis para todo consumidor de optOutCheck; falha de purga
+  // não desfaz o registro, mas é logada (o helper também loga).
+  try {
+    const { purgePendingJobsForOptOutScope } = await import('../../lib/queue/optOutPurge.js');
+    await purgePendingJobsForOptOutScope({
+      organizationId: input.organizationId,
+      scope,
+      subject: {
+        leadId,
+        email: contact.email ? contact.email.trim().toLowerCase() : null,
+        phoneE164,
+      },
+    });
+  } catch (err) {
+    logger.error(
+      { err, organizationId: input.organizationId, contactId: contact.id, scope },
+      '[opt-out] Falha ao purgar jobs pendentes após registro — opt-out permanece registrado.',
+    );
+  }
+
   logger.info(
     {
       organizationId: input.organizationId,

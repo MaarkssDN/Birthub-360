@@ -1,4 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { purgeMock } = vi.hoisted(() => ({
+  purgeMock: vi.fn().mockResolvedValue({ cancelledJobsCount: 0, jobIds: [] }),
+}));
+vi.mock('../../../../lib/queue/optOutPurge.js', () => ({
+  purgePendingJobsForOptOutScope: purgeMock,
+}));
 import {
   checkOptOutStatus,
   assertOptOutStatus,
@@ -429,6 +436,17 @@ describe('Opt-out Multicanal & LGPD (B-13 e §27)', () => {
             optOut: true,
             optOutWhatsApp: true,
           }),
+        },
+      });
+
+      // Purga de jobs enfileirados disparada (manual/LGPD, escopo global)
+      expect(purgeMock).toHaveBeenCalledWith({
+        organizationId: ORG_A,
+        scope: 'global',
+        subject: {
+          leadId: 'lead-1',
+          email: 'contato@empresa.com',
+          phoneE164: '+5511999998888',
         },
       });
 

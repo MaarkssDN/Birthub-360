@@ -296,6 +296,13 @@ const envSchema = z
      * (/api/public/lead-capture). Vazio = cai para SMTP_FROM/SMTP_USER; sem nenhum
      * dos três a rota responde 503 (nunca finge captura). */
     LEAD_CAPTURE_EMAIL: z.string().optional(),
+    // 'baileys' = comportamento atual, rollback é voltar a flag. As EVOLUTION_* são
+    // opcionais aqui para a aplicação subir sem a Evolution; com WHATSAPP_TRANSPORT=evolution
+    WHATSAPP_TRANSPORT: z.enum(['baileys', 'evolution']).default('baileys'),
+    EVOLUTION_API_URL: z.string().url().optional(),
+    EVOLUTION_API_KEY: z.string().optional(),
+    EVOLUTION_WEBHOOK_SECRET: z.string().optional(),
+    EVOLUTION_WEBHOOK_URL: z.string().url().optional(),
 
     // Segredo do webhook /api/webhooks/email/inbound (CYC-003, onda 26) — transporte de e-mail de
     // ENTRADA, hoje um stub (nenhum provedor real de inbound-parse plugado, ver
