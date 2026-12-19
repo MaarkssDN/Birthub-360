@@ -47,11 +47,16 @@ describe('Sidebar — visibilidade de Automações/Integrações por papel', () 
     renderSidebar('GESTOR');
     expect(screen.getByRole('button', { name: /Automações/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Integrações/ })).toBeInTheDocument();
-    // Itens admin vivem no painel do M09 — GESTOR não os vê nem navegando para /app/settings.
+    // Itens admin vivem no painel do M09 — GESTOR não os vê nem navegando para
+    // /app/settings. Settings é ADMIN-only (PR #832): nem "Ajustes Globais" nem
+    // o rail do M09 Administração aparecem para não-admin.
     cleanup();
     renderSidebar('GESTOR', '/app/settings');
     expect(screen.queryByRole('button', { name: 'Equipe' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Ajustes Globais/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ajustes Globais/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Administração e Operações/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('ADMIN vê os itens administrativos da governança', () => {
@@ -59,14 +64,20 @@ describe('Sidebar — visibilidade de Automações/Integrações por papel', () 
     expect(screen.getByRole('button', { name: 'Equipe' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Acesso a Módulos/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Consumo de IA/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ajustes Globais/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Administração e Operações/ })).toBeInTheDocument();
   });
 
   it('CLOSER não vê nenhum dos itens administrativos', () => {
     renderSidebar('CLOSER');
     expect(screen.queryByRole('button', { name: /Automações/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Integrações/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Administração e Operações/ }),
+    ).not.toBeInTheDocument();
     cleanup();
     renderSidebar('CLOSER', '/app/settings');
     expect(screen.queryByRole('button', { name: 'Equipe' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ajustes Globais/ })).not.toBeInTheDocument();
   });
 });

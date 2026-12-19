@@ -47,4 +47,41 @@ describe('RequireRole', () => {
     );
     expect(screen.getByText('Acesso restrito')).toBeInTheDocument();
   });
+
+  // Rotas settings e settings/pillars/:pillar usam allowedRoles=['ADMIN']
+  // (AppLayout): GESTOR é bloqueado nas duas, ADMIN passa (PR #832).
+  it.each(['settings', 'settings/pillars'])(
+    'GESTOR é bloqueado e ADMIN passa na rota %s (ADMIN-only)',
+    () => {
+      useAuthMock.mockReturnValue({ currentUser: { role: 'GESTOR' } });
+      render(
+        <RequireRole allowedRoles={['ADMIN']}>
+          <p>Ajustes Globais</p>
+        </RequireRole>,
+      );
+      expect(screen.queryByText('Ajustes Globais')).not.toBeInTheDocument();
+      expect(screen.getByText('Acesso restrito')).toBeInTheDocument();
+
+      cleanup();
+      useAuthMock.mockReturnValue({ currentUser: { role: 'ADMIN' } });
+      render(
+        <RequireRole allowedRoles={['ADMIN']}>
+          <p>Ajustes Globais</p>
+        </RequireRole>,
+      );
+      expect(screen.getByText('Ajustes Globais')).toBeInTheDocument();
+    },
+  );
+
+  it('enquanto a sessão resolve (isPending), mostra carregamento em vez de bloqueio', () => {
+    useAuthMock.mockReturnValue({ currentUser: null, isPending: true });
+    render(
+      <RequireRole allowedRoles={['ADMIN']}>
+        <p>Conteúdo restrito</p>
+      </RequireRole>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(/Verificando acesso/);
+    expect(screen.queryByText('Acesso restrito')).not.toBeInTheDocument();
+    expect(screen.queryByText('Conteúdo restrito')).not.toBeInTheDocument();
+  });
 });
