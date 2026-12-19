@@ -94,8 +94,17 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
     e.preventDefault();
     setCreating(true);
     try {
-      await api.post('/api/calendar/booking-links', form);
-      toast.success('Link de agendamento criado com sucesso!');
+      const created = await api.post<BookingLink & { slugAdjusted?: boolean }>(
+        '/api/calendar/booking-links',
+        form,
+      );
+      // Slug pode ganhar sufixo automático se já existir em outra organização
+      // (isolamento) — avisar o slug final p/ não compartilhar link errado.
+      toast.success(
+        created.slugAdjusted
+          ? `Link criado como /book/${created.slug} (slug ajustado automaticamente).`
+          : 'Link de agendamento criado com sucesso!',
+      );
       fetchLinks();
       setForm({
         title: '',
@@ -193,6 +202,10 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
             <h4 className="text-xs font-black uppercase text-title-violet flex items-center gap-1.5">
               <Plus className="w-4 h-4 text-brand" /> Criar Novo Link de Agendamento
             </h4>
+            <p className="text-[11px] text-ink-2">
+              Horários oferecidos: seg–sex, 09:00–12:00 e 14:00–18:00 (America/Sao_Paulo), com 15
+              min de intervalo após cada reunião e lembretes por e-mail 24h e 1h antes.
+            </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -234,6 +247,8 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
                       })
                     }
                     required
+                    minLength={3}
+                    maxLength={50}
                     placeholder="reuniao-frota"
                     className="w-full px-3 py-2 bg-surface border border-line rounded-r-xl text-xs text-ink focus:ring-2 focus:ring-brand focus:outline-none font-mono"
                   />
