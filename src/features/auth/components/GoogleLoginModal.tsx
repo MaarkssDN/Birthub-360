@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PlaybookKey } from '../../../config/playbooks.js';
 import { authClient } from '../../../lib/auth-client.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
@@ -17,12 +17,20 @@ export function GoogleLoginModal({ isOpen, onClose, selectedBrand }: GoogleLogin
   const [, setIsLoading] = useState(false);
   const [step, setStep] = useState<'button' | 'loading' | 'success'>('button');
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (isOpen) {
       setStep('button');
       setIsLoading(false);
+      dialogRef.current?.focus();
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') onClose();
+      };
+      document.addEventListener('keydown', onKeyDown);
+      return () => document.removeEventListener('keydown', onKeyDown);
     }
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
   const handleGoogleLogin = async () => {
     setIsLoading(true);
@@ -61,6 +69,11 @@ export function GoogleLoginModal({ isOpen, onClose, selectedBrand }: GoogleLogin
 
         {/* Modal */}
         <motion.div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="google-login-title"
+          tabIndex={-1}
           initial={{ scale: 0.9, opacity: 0, y: 20 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
           exit={{ scale: 0.9, opacity: 0, y: 20 }}
@@ -100,7 +113,7 @@ export function GoogleLoginModal({ isOpen, onClose, selectedBrand }: GoogleLogin
               </svg>
             </div>
 
-            <h2 className="text-2xl font-semibold text-ink mb-2">Fazer login</h2>
+            <h2 id="google-login-title" className="text-2xl font-semibold text-ink mb-2">Fazer login</h2>
             <p className="text-ink-2 mb-8 text-xs">
               Use sua Conta do Google para acessar a plataforma
             </p>
