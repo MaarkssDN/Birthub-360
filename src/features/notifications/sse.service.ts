@@ -16,6 +16,13 @@ const MAX_SSE_BUFFERED_BYTES = 1024 * 1024; // 1 MiB
 
 type AppNotification =
   | {
+      type: 'notification';
+      organizationId: string;
+      userId: string | null;
+      notificationId: string;
+      kind: string;
+    }
+  | {
       type: 'voice-qualified';
       organizationId: string;
       leadId: string;
@@ -101,6 +108,29 @@ export const sseService = {
 
   getActiveClientCount(): number {
     return clients.size;
+  },
+
+  /** Realtime genérico do sino (lote Novu descartado): create publica, UI recarrega. */
+  notifyNotification(input: {
+    organizationId: string;
+    userId: string | null;
+    notificationId: string;
+    kind: string;
+  }) {
+    const payload: AppNotification = { type: 'notification', ...input };
+    if (!queuesEnabled) {
+      deliverLocally(payload);
+      return;
+    }
+    void connection
+      .publish('voice-notifications', JSON.stringify(payload))
+      .catch((err: unknown) => {
+        logger.warn(
+          { message: err instanceof Error ? err.message : String(err) },
+          'Could not publish notification through Redis; delivering locally',
+        );
+        deliverLocally(payload);
+      });
   },
 
   notifyVoiceQualified(organizationId: string, leadId: string, message: string) {

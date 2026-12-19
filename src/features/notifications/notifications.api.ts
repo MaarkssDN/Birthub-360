@@ -17,11 +17,60 @@ export interface NotificationItem {
   automation: { id: string; name: string } | null;
 }
 
+export type NotificationChannel = 'in_app' | 'email' | 'push';
+export type NotificationDigestFrequency = 'imediato' | 'diario' | 'semanal' | 'desligado';
+
+export interface NotificationPreference {
+  channel: NotificationChannel;
+  kind: NotificationKind | null;
+  enabled: boolean;
+  digest: NotificationDigestFrequency;
+  quietHoursStart: string | null;
+  quietHoursEnd: string | null;
+}
+
+export interface AlertOccurrence {
+  id: string;
+  dedupKey: string;
+  alertname: string;
+  entity: string;
+  reason: string;
+  severity: 'P0' | 'P1' | 'P2' | 'P3';
+  state: 'aberta' | 'reconhecida' | 'resolvida';
+  responsavel: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  repetitions: number;
+  recurrenceCount: number;
+  resolution: { at: string; by: string; note: string } | null;
+  simulatedDispatches: { channel: string; destinatario: string; at: string; status: string }[];
+}
+
 export const notificationsApi = {
-  list: (onlyUnread: boolean) =>
-    api.get<{ items: NotificationItem[]; unread: number }>(
-      `/api/notifications${onlyUnread ? '?unread=1' : ''}`,
-    ),
+  alerts: () => api.get<{ occurrences: AlertOccurrence[] }>('/api/notifications/alerts'),
+  ackAlert: (dedupKey: string) =>
+    api.post<{ occurrence: AlertOccurrence }>('/api/notifications/alerts/ack', { dedupKey }),
+  resolveAlert: (dedupKey: string, note?: string) =>
+    api.post<{ occurrence: AlertOccurrence }>('/api/notifications/alerts/resolve', {
+      dedupKey,
+      note,
+    }),
+  preferences: () =>
+    api.get<{ preferences: NotificationPreference[] }>('/api/notifications/preferences'),
+  savePreference: (preference: NotificationPreference) =>
+    api.put<{ preference: NotificationPreference }>('/api/notifications/preferences', preference),
+  list: (onlyUnread: boolean, page: { limit?: number; offset?: number; kind?: string; q?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (onlyUnread) params.set('unread', '1');
+    if (page.limit) params.set('limit', String(page.limit));
+    if (page.offset) params.set('offset', String(page.offset));
+    if (page.kind) params.set('kind', page.kind);
+    if (page.q) params.set('q', page.q);
+    const qs = params.toString();
+    return api.get<{ items: NotificationItem[]; unread: number }>(
+      `/api/notifications${qs ? `?${qs}` : ''}`,
+    );
+  },
   markRead: (id: string) => api.post<{ id: string }>(`/api/notifications/${id}/read`),
   markAllRead: () => api.post<{ count: number }>('/api/notifications/read-all'),
   remove: (id: string) => api.delete<void>(`/api/notifications/${id}`),
