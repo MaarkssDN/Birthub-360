@@ -2,13 +2,13 @@ import { Pool } from 'pg';
 import { hashPassword } from 'better-auth/crypto';
 import * as dotenv from 'dotenv';
 import { randomUUID } from 'crypto';
-import { assertProductionGuard } from './scripts/lib/prodGuard.js';
+import { assertScriptNotProduction } from './scripts/lib/production-guard.js';
 dotenv.config();
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 async function main() {
-  assertProductionGuard('recreate-account');
+  assertScriptNotProduction('recreate-account.ts');
   const password = process.env.ADMIN_INITIAL_PASSWORD;
   if (!password) {
     console.error('Defina ADMIN_INITIAL_PASSWORD antes de rodar este script.');
