@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../../lib/prisma.js';
+import { prisma, runInTransaction } from '../../lib/prisma.js';
 import { prismaOptOutRepository } from '../../shared/infra/PrismaOptOutRepository.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
 import { AppError } from '../../shared/middlewares/errorHandler.js';
@@ -195,6 +195,67 @@ router.get('/templates', (_req: Request, res: Response): void => {
   res.json({ success: true, data: CADENCE_JOURNEY_TEMPLATES });
 });
 
+/**
+ * Carrega os playbooks padrão de forma atômica e idempotente.
+ *
+ * Atomicidade: leitura dos existentes + criações rodam numa única transação
+ * (`runInTransaction`) — falha em qualquer create faz rollback do lote inteiro,
+ * nunca devolve erro com parte dos playbooks já persistidos.
+ *
+ * Idempotência sob corrida: o índice único parcial
+ * `CadenceSequence_org_default_name_active_unique` (migration
+ * 20261212210000_cadence_default_playbook_unique) garante no máximo uma
+ * sequência ativa por (organizationId, nome de template padrão). Se duas
+ * chamadas concorrentes passarem pela leitura, a perdedora recebe P2002,
+ * sua transação sofre rollback e ela repete uma vez — na repetição os
+ * playbooks do vencedor já existem e o resultado é count 0, sem duplicar
+ * e sem erro para o cliente.
+ */
+const seedDefaultPlaybooksOnce = async (organizationId: string, userId: string) =>
+  runInTransaction(
+    async (tx) => {
+      const existing = await tx.cadenceSequence.findMany({
+        where: {
+          organizationId,
+          active: true,
+          deletedAt: null,
+        },
+        select: { name: true },
+      });
+      const existingNames = new Set(existing.map((s) => s.name));
+
+      const toCreate = DEFAULT_PLAYBOOK_TEMPLATES.filter((tpl) => !existingNames.has(tpl.name));
+
+      const createdSequences = [];
+      for (const template of toCreate) {
+        const seq = await tx.cadenceSequence.create({
+          data: {
+            organizationId,
+            name: template.name,
+            description: template.description,
+            touches: template.touches.map((t) => ({
+              order: t.order,
+              channel: t.channel,
+              delayHoursFromPrevious: t.delayHoursFromPrevious,
+              templateRef: t.templateRef,
+              stepTitle: t.stepTitle,
+              maxAttempts: t.maxAttempts || 1,
+              // Omitir a chave quando o template não declara fallback: `undefined`
+              // dentro do Json `touches` é ruído de contrato, não um valor.
+              ...(t.fallbackTouchOrder !== undefined
+                ? { fallbackTouchOrder: t.fallbackTouchOrder }
+                : {}),
+            })),
+            createdBy: userId,
+          },
+        });
+        createdSequences.push(seq);
+      }
+      return createdSequences;
+    },
+    { organizationId },
+  );
+
 const handleSeedDefaultPlaybooks = async (
   req: Request,
   res: Response,
@@ -202,38 +263,17 @@ const handleSeedDefaultPlaybooks = async (
 ): Promise<void> => {
   try {
     const { organizationId, id: userId } = (req as AuthRequest).user;
-    const existing = await prisma.cadenceSequence.findMany({
-      where: {
-        organizationId,
-        active: true,
-        deletedAt: null,
-      },
-      select: { name: true },
-    });
-    const existingNames = new Set(existing.map((s) => s.name));
 
-    const toCreate = DEFAULT_PLAYBOOK_TEMPLATES.filter((tpl) => !existingNames.has(tpl.name));
-
-    const createdSequences = [];
-    for (const template of toCreate) {
-      const seq = await prisma.cadenceSequence.create({
-        data: {
-          organizationId,
-          name: template.name,
-          description: template.description,
-          touches: template.touches.map((t) => ({
-            order: t.order,
-            channel: t.channel,
-            delayHoursFromPrevious: t.delayHoursFromPrevious,
-            templateRef: t.templateRef,
-            stepTitle: t.stepTitle,
-            maxAttempts: t.maxAttempts || 1,
-            fallbackTouchOrder: t.fallbackTouchOrder,
-          })),
-          createdBy: userId,
-        },
-      });
-      createdSequences.push(seq);
+    let createdSequences: Awaited<ReturnType<typeof seedDefaultPlaybooksOnce>>;
+    try {
+      createdSequences = await seedDefaultPlaybooksOnce(organizationId, userId);
+    } catch (error: any) {
+      // P2002 = outra chamada concorrente venceu a corrida e já criou os
+      // playbooks (índice único parcial). Repetir uma vez: a leitura agora
+      // enxerga os existentes e o resultado é idempotente (count 0 ou só
+      // os que ainda faltarem). Qualquer outro erro sobe sem mascaramento.
+      if (error?.code !== 'P2002') throw error;
+      createdSequences = await seedDefaultPlaybooksOnce(organizationId, userId);
     }
 
     res.status(201).json({
@@ -250,6 +290,23 @@ const handleSeedDefaultPlaybooks = async (
 router.post('/templates/seed-defaults', writeRoles, handleSeedDefaultPlaybooks);
 router.post('/playbooks/load-defaults', writeRoles, handleSeedDefaultPlaybooks);
 
+/**
+ * P2002 do índice único parcial de playbooks padrão fora do handler de seed:
+ * recriar/reativar um playbook padrão que já está ativo (via from-template ou
+ * criação manual com o mesmo nome) é conflito de domínio (409 com mensagem
+ * clara), nunca 500. Qualquer outro erro sobe sem mascaramento.
+ */
+const rethrowAsConflictIfDefaultPlaybookDuplicate = (error: any, name: string): never => {
+  if (error?.code === 'P2002') {
+    throw new AppError(
+      `Já existe uma sequência ativa com o nome '${name}' nesta organização. ` +
+        'Desative a existente antes de recriar o playbook padrão.',
+      409,
+    );
+  }
+  throw error;
+};
+
 router.post(
   '/sequences/from-template/:templateId',
   writeRoles,
@@ -263,20 +320,22 @@ router.post(
         throw new AppError('Modelo de jornada não encontrado.', 404);
       }
 
-      const sequence = await prisma.cadenceSequence.create({
-        data: {
-          organizationId,
-          name: template.name,
-          touches: template.touches.map((t) => ({
-            order: t.order,
-            channel: t.channel,
-            delayHoursFromPrevious: t.delayHoursFromPrevious,
-            templateRef: t.templateRef,
-            maxAttempts: t.maxAttempts || 1,
-          })),
-          createdBy: userId,
-        },
-      });
+      const sequence = await prisma.cadenceSequence
+        .create({
+          data: {
+            organizationId,
+            name: template.name,
+            touches: template.touches.map((t) => ({
+              order: t.order,
+              channel: t.channel,
+              delayHoursFromPrevious: t.delayHoursFromPrevious,
+              templateRef: t.templateRef,
+              maxAttempts: t.maxAttempts || 1,
+            })),
+            createdBy: userId,
+          },
+        })
+        .catch((error: any) => rethrowAsConflictIfDefaultPlaybookDuplicate(error, template.name));
       res.status(201).json({ success: true, data: sequence });
     } catch (error: any) {
       next(error);
@@ -312,9 +371,11 @@ router.post(
         throw new AppError(`Sequência inválida: ${errors.join('; ')}`, 400);
       }
 
-      const sequence = await prisma.cadenceSequence.create({
-        data: { organizationId, name, description, touches, createdBy: userId },
-      });
+      const sequence = await prisma.cadenceSequence
+        .create({
+          data: { organizationId, name, description, touches, createdBy: userId },
+        })
+        .catch((error: any) => rethrowAsConflictIfDefaultPlaybookDuplicate(error, name));
       res.status(201).json({ success: true, data: sequence });
     } catch (error: any) {
       next(error);

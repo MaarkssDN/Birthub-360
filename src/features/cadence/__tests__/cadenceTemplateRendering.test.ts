@@ -13,6 +13,9 @@ const sendWhatsAppMessage = vi.fn();
 const sendEmail = vi.fn();
 const checkOptOutStatus = vi.fn();
 const syncActivityToBitrix = vi.fn();
+const activityCreate = vi.fn(async () => ({}));
+const timelineCreate = vi.fn(async () => ({}));
+const loggerWarn = vi.fn();
 
 let leadRow: Record<string, unknown> | null;
 let calendarEventRow: Record<string, unknown> | null;
@@ -29,13 +32,18 @@ vi.mock('../../../lib/prisma.js', () => ({
     publicBookingLink: {
       findFirst: vi.fn(async () => bookingLinkRow),
     },
-    activity: { create: vi.fn(async () => ({})) },
-    timelineEvent: { create: vi.fn(async () => ({})) },
+    activity: { create: (...args: unknown[]) => activityCreate(...args) },
+    timelineEvent: { create: (...args: unknown[]) => timelineCreate(...args) },
   },
 }));
 
 vi.mock('../../../lib/logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+  logger: {
+    info: vi.fn(),
+    warn: (...args: unknown[]) => loggerWarn(...args),
+    error: vi.fn(),
+    debug: vi.fn(),
+  },
 }));
 
 vi.mock('../../../lib/email/mailer.js', () => ({
@@ -248,5 +256,128 @@ describe('Pipeline real de cadência — renderização de placeholders via Cade
     expect(outcome.result).toBe('sent');
     const sent = sendEmail.mock.calls[0][0] as { subject: string; text: string };
     expect(sent.text).toContain('https://app.birthub360.com.br');
+  });
+});
+
+describe('F1 (67 Teca → 44 Lola) — passada final de sanitização no dispatcher', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    checkOptOutStatus.mockResolvedValue({
+      blocked: false,
+      allowed: true,
+      code: null,
+      reason: null,
+    });
+    sendWhatsAppMessage.mockResolvedValue({});
+    sendEmail.mockResolvedValue({ messageId: 'msg-1' });
+    syncActivityToBitrix.mockResolvedValue(undefined);
+    activityCreate.mockResolvedValue({});
+    timelineCreate.mockResolvedValue({});
+    leadRow = {
+      contactId: 'contact-1',
+      contact: {
+        name: 'Maria Silva',
+        whatsapp: '+5511999990000',
+        phone: null,
+        email: 'maria@acme.com',
+      },
+      company: { tradeName: 'Acme', legalName: 'Acme LTDA' },
+    };
+    calendarEventRow = null;
+    bookingLinkRow = null;
+  });
+
+  it('WhatsApp: CPF literal no template é redigido no envio e o mesmo texto vai para Activity/Timeline/Bitrix', async () => {
+    const outcome = await whatsAppCadenceDispatcher.dispatch(
+      makeTouch('Olá {{contact_name}}, confirmo o CPF 123.456.789-01 no cadastro.'),
+      makeRun(),
+    );
+
+    expect(outcome.result).toBe('sent');
+    const sentBody = sendWhatsAppMessage.mock.calls[0][2] as string;
+    expect(sentBody).toContain('[CPF_REDACTED]');
+    expect(sentBody).not.toContain('123.456.789-01');
+    expect(sentBody).toContain('responda SAIR');
+
+    const activity = activityCreate.mock.calls[0][0] as { data: { observations: string } };
+    expect(activity.data.observations).toContain(sentBody);
+    expect(activity.data.observations).not.toContain('123.456.789-01');
+
+    const timeline = timelineCreate.mock.calls[0][0] as { data: { description: string } };
+    expect(timeline.data.description).not.toContain('123.456.789-01');
+
+    const bitrix = syncActivityToBitrix.mock.calls[0][2] as { description: string };
+    expect(bitrix.description).toBe(sentBody);
+  });
+
+  it('WhatsApp: dado clínico (prontuario:) bloqueia o toque sem envio nem persistência', async () => {
+    const outcome = await whatsAppCadenceDispatcher.dispatch(
+      makeTouch('Segue prontuario: ABC-123 para conferência.'),
+      makeRun(),
+    );
+
+    expect(outcome.result).toBe('failed');
+    expect(outcome.error).toContain('[TEMPLATE_PII_BLOQUEADO]');
+    expect(sendWhatsAppMessage).not.toHaveBeenCalled();
+    expect(activityCreate).not.toHaveBeenCalled();
+    expect(timelineCreate).not.toHaveBeenCalled();
+    expect(syncActivityToBitrix).not.toHaveBeenCalled();
+  });
+
+  it('E-mail: PII no assunto é redigida e o corpo limpo fica intacto', async () => {
+    const outcome = await emailCadenceDispatcher.dispatch(
+      makeTouch(
+        'Assunto: CPF 123.456.789-01 confirmado\n\nOlá {{contact_name}}, tudo certo.',
+        'email',
+      ),
+      makeRun(),
+    );
+
+    expect(outcome.result).toBe('sent');
+    const sent = sendEmail.mock.calls[0][0] as { subject: string; text: string };
+    expect(sent.subject).toContain('[CPF_REDACTED]');
+    expect(sent.subject).not.toContain('123.456.789-01');
+    expect(sent.text).toContain('Olá Maria Silva, tudo certo.');
+    expect(sent.text).toContain('SAIR');
+  });
+
+  it('E-mail: bloqueio no corpo bloqueia o toque inteiro, sem envio', async () => {
+    const outcome = await emailCadenceDispatcher.dispatch(
+      makeTouch('Assunto: Conferência\n\nSegue prontuario: ABC-123.', 'email'),
+      makeRun(),
+    );
+
+    expect(outcome.result).toBe('failed');
+    expect(outcome.error).toContain('[TEMPLATE_PII_BLOQUEADO]');
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(activityCreate).not.toHaveBeenCalled();
+  });
+
+  it('Template limpo com {{contact_name}} mantém comportamento atual (saudação + opt-out)', async () => {
+    const outcome = await whatsAppCadenceDispatcher.dispatch(
+      makeTouch('Olá {{contact_name}}, tudo bem?'),
+      makeRun(),
+    );
+
+    expect(outcome.result).toBe('sent');
+    expect(sendWhatsAppMessage.mock.calls[0][2]).toBe(
+      'Olá Maria Silva, tudo bem?\n\nPara não receber mais mensagens como esta, responda SAIR.',
+    );
+  });
+
+  it('Log de redação contém só categorias, nunca o valor redigido', async () => {
+    await whatsAppCadenceDispatcher.dispatch(
+      makeTouch('Confirmo o CPF 123.456.789-01 no cadastro.'),
+      makeRun(),
+    );
+
+    const redactionLogs = loggerWarn.mock.calls.filter(
+      (call) => (call[0] as { redactedPiiCategories?: string[] })?.redactedPiiCategories,
+    );
+    expect(redactionLogs.length).toBeGreaterThan(0);
+    expect(
+      (redactionLogs[0][0] as { redactedPiiCategories: string[] }).redactedPiiCategories,
+    ).toContain('cpf');
+    expect(JSON.stringify(loggerWarn.mock.calls)).not.toContain('123.456.789-01');
   });
 });

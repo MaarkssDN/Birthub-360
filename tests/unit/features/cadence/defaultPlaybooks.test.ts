@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import express from 'express';
 import request from 'supertest';
@@ -12,8 +13,15 @@ const mockPrisma = {
     create: vi.fn(),
   },
 };
+// runInTransaction executa o callback com o próprio mock como client
+// transacional — o rollback real é do Postgres; aqui provamos que leitura +
+// criações acontecem dentro de uma única chamada de transação.
+const mockRunInTransaction = vi.fn(async (fn: (tx: typeof mockPrisma) => Promise<unknown>) =>
+  fn(mockPrisma),
+);
 vi.mock('../../../../src/lib/prisma.js', () => ({
   prisma: mockPrisma,
+  runInTransaction: mockRunInTransaction,
 }));
 
 vi.mock('../../../../src/shared/middlewares/requireRole.js', () => ({
@@ -30,6 +38,18 @@ function buildApp(user = { id: 'usr-sdr-1', organizationId: 'org-cadence-test', 
     next();
   });
   app.use('/api/cadence', cadenceRoutes);
+  // Espelha o handler global: AppError usa o próprio statusCode; erro não
+  // tratado vira 500.
+  app.use(
+    (
+      err: { statusCode?: number; message?: string },
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction,
+    ) => {
+      res.status(err.statusCode ?? 500).json({ success: false, message: err.message });
+    },
+  );
   return app;
 }
 
@@ -111,5 +131,146 @@ describe('Playbooks de Cadência Padrão', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.count).toBe(0);
     expect(mockPrisma.cadenceSequence.create).not.toHaveBeenCalled();
+  });
+
+  it('deve injetar os 3 playbooks via POST /api/cadence/playbooks/load-defaults (mesmo handler)', async () => {
+    mockPrisma.cadenceSequence.findMany.mockResolvedValueOnce([]);
+    mockPrisma.cadenceSequence.create.mockImplementation(({ data }) =>
+      Promise.resolve({ id: `seq-${data.name}`, ...data }),
+    );
+
+    const app = buildApp();
+    const res = await request(app).post('/api/cadence/playbooks/load-defaults').send({});
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    expect(res.body.count).toBe(3);
+    expect(mockPrisma.cadenceSequence.create).toHaveBeenCalledTimes(3);
+    // Leitura + criações numa única transação (atomicidade/rollback do lote).
+    expect(mockRunInTransaction).toHaveBeenCalledTimes(1);
+    expect(mockRunInTransaction).toHaveBeenCalledWith(expect.any(Function), {
+      organizationId: 'org-cadence-test',
+    });
+  });
+
+  it('deve ser idempotente em load-defaults caso as sequências já existam', async () => {
+    mockPrisma.cadenceSequence.findMany.mockResolvedValueOnce([
+      { name: 'Outbound Frio Logística' },
+      { name: 'Reativação de Perdidos' },
+      { name: 'Passagem de Bastão SDR/Closer' },
+    ]);
+
+    const app = buildApp();
+    const res = await request(app).post('/api/cadence/playbooks/load-defaults').send({});
+
+    expect(res.status).toBe(201);
+    expect(res.body.count).toBe(0);
+    expect(mockPrisma.cadenceSequence.create).not.toHaveBeenCalled();
+  });
+
+  it('não deve gravar fallbackTouchOrder undefined no Json touches', async () => {
+    mockPrisma.cadenceSequence.findMany.mockResolvedValueOnce([]);
+    mockPrisma.cadenceSequence.create.mockImplementation(({ data }) =>
+      Promise.resolve({ id: `seq-${data.name}`, ...data }),
+    );
+
+    const app = buildApp();
+    const res = await request(app).post('/api/cadence/templates/seed-defaults').send({});
+
+    expect(res.status).toBe(201);
+    for (const call of mockPrisma.cadenceSequence.create.mock.calls) {
+      for (const touch of call[0].data.touches) {
+        expect(touch).not.toHaveProperty('fallbackTouchOrder');
+      }
+    }
+  });
+
+  it('falha no meio do lote propaga erro sem sucesso parcial, dentro de uma única transação', async () => {
+    mockPrisma.cadenceSequence.findMany.mockResolvedValueOnce([]);
+    mockPrisma.cadenceSequence.create
+      .mockResolvedValueOnce({ id: 'seq-1' })
+      .mockRejectedValueOnce(new Error('falha de banco simulada'));
+
+    const app = buildApp();
+    const res = await request(app).post('/api/cadence/templates/seed-defaults').send({});
+
+    // Erro sobe para o handler global (500) — nunca 201 parcial. O rollback
+    // do 1º create é garantido pela transação única (Postgres), provada aqui
+    // pela fronteira: uma só chamada de runInTransaction para o lote todo.
+    expect(res.status).toBe(500);
+    expect(mockRunInTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('corrida perdida (P2002 do índice único parcial) repete uma vez e responde idempotente', async () => {
+    // 1ª tentativa: leitura não vê existentes, create colide com o vencedor.
+    mockPrisma.cadenceSequence.findMany.mockResolvedValueOnce([]);
+    mockPrisma.cadenceSequence.create.mockRejectedValueOnce(
+      Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }),
+    );
+    // Repetição: os playbooks do vencedor já existem.
+    mockPrisma.cadenceSequence.findMany.mockResolvedValueOnce([
+      { name: 'Outbound Frio Logística' },
+      { name: 'Reativação de Perdidos' },
+      { name: 'Passagem de Bastão SDR/Closer' },
+    ]);
+
+    const app = buildApp();
+    const res = await request(app).post('/api/cadence/templates/seed-defaults').send({});
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    expect(res.body.count).toBe(0);
+    expect(mockRunInTransaction).toHaveBeenCalledTimes(2);
+  });
+
+  it('recriar playbook padrão já ativo via from-template vira 409, nunca 500 (P2002)', async () => {
+    mockPrisma.cadenceSequence.create.mockRejectedValueOnce(
+      Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }),
+    );
+
+    const app = buildApp();
+    const res = await request(app)
+      .post('/api/cadence/sequences/from-template/outbound-frio-logistica')
+      .send({});
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toContain('Outbound Frio Logística');
+  });
+
+  it('criar sequência manual com nome de playbook padrão já ativo vira 409, nunca 500 (P2002)', async () => {
+    mockPrisma.cadenceSequence.create.mockRejectedValueOnce(
+      Object.assign(new Error('Unique constraint failed'), { code: 'P2002' }),
+    );
+
+    const app = buildApp();
+    const res = await request(app)
+      .post('/api/cadence/sequences')
+      .send({
+        name: 'Reativação de Perdidos',
+        touches: [
+          { order: 1, channel: 'email', delayHoursFromPrevious: 0, templateRef: 'Olá!' },
+        ],
+      });
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toContain('Reativação de Perdidos');
+  });
+
+  it('migration do índice único parcial lista exatamente os nomes de DEFAULT_PLAYBOOK_TEMPLATES', () => {
+    // Ligação estática código ↔ migration: renomear um template padrão sem
+    // migration nova quebra este teste em vez de deixar o índice defasado.
+    const sql = readFileSync(
+      'prisma/migrations/20261212210000_cadence_default_playbook_unique/migration.sql',
+      'utf8',
+    );
+    const indexBlock = sql.slice(sql.lastIndexOf('CREATE UNIQUE INDEX'));
+    const namesInIndex = [...indexBlock.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(new Set(namesInIndex)).toEqual(
+      new Set(DEFAULT_PLAYBOOK_TEMPLATES.map((t) => t.name)),
+    );
+    // A guarda de duplicata usa a mesma lista de nomes.
+    for (const template of DEFAULT_PLAYBOOK_TEMPLATES) {
+      expect(sql.split(`'${template.name}'`).length - 1).toBeGreaterThanOrEqual(2);
+    }
   });
 });

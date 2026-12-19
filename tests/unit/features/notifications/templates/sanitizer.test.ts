@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   detectPiiCategories,
+  prepareOutboundMessage,
   sanitizeFreeTextVariable,
   sanitizeOutboundMessageBody,
   sanitizeWhatsAppTemplatePayload,
@@ -209,4 +210,42 @@ describe('[67 · Teca] Sanitização de templates e mensagens outbound (LGPD)', 
       expect(detectPiiCategories('')).toEqual([]);
     });
   });
+  describe('prepareOutboundMessage — decisão final redigir-e-enviar/bloquear', () => {
+    it('PII comum: redige e envia, reportando só categorias', () => {
+      const decision = prepareOutboundMessage('Olá Maria, confirme o CPF 123.456.789-01');
+      expect(decision.action).toBe('send');
+      if (decision.action === 'send') {
+        expect(decision.body).not.toContain('123.456.789-01');
+        expect(decision.body).toContain('[CPF_REDACTED]');
+      }
+      expect(decision.redactedPiiCategories).toEqual(['cpf']);
+    });
+
+    it('dado clínico: bloqueia sem devolver o corpo', () => {
+      const decision = prepareOutboundMessage('Segue prontuario: ABC-123');
+      expect(decision.action).toBe('block');
+      if (decision.action === 'block') {
+        expect(decision.reason).toBe('sensitive_data');
+      }
+      expect(decision).not.toHaveProperty('body');
+    });
+
+    it('placeholder residual: bloqueia (fail-closed, nunca literal ao cliente)', () => {
+      const decision = prepareOutboundMessage('Olá {{contact_name}}, tudo bem?');
+      expect(decision.action).toBe('block');
+      if (decision.action === 'block') {
+        expect(decision.reason).toBe('unresolved_placeholder');
+      }
+    });
+
+    it('mensagem limpa: envia intacta, sem categorias', () => {
+      const decision = prepareOutboundMessage('Olá Maria, vale uma conversa de 10 minutos?');
+      expect(decision).toEqual({
+        action: 'send',
+        body: 'Olá Maria, vale uma conversa de 10 minutos?',
+        redactedPiiCategories: [],
+      });
+    });
+  });
+
 });

@@ -8,7 +8,10 @@ import {
 import { checkOptOutStatus } from '../../../../shared/services/optOutCheck.service.js';
 import { syncActivityToBitrix } from '../../../integrations/bitrix/service/outboundSync.js';
 import { sendWhatsAppMessage } from '../../../integrations/whatsapp/whatsapp.service.js';
-import { sanitizeFreeTextVariable } from '../../../notifications/templates/sanitizer.js';
+import {
+  prepareOutboundMessage,
+  sanitizeFreeTextVariable,
+} from '../../../notifications/templates/sanitizer.js';
 import type { CadenceDispatcher } from '../../application/cadenceService.js';
 import type { CadenceRunState, CadenceTouch } from '../../domain/cadence.js';
 
@@ -193,6 +196,51 @@ async function renderCadenceTouchContent(
   }
 }
 
+/**
+ * F1 (contrato 67 Teca → 44 Lola): passada final de sanitização sobre o texto
+ * JÁ renderizado — PII literal escrita no template (não só a interpolada) é
+ * redigida antes de envio e persistência; dado clínico/placeholder residual
+ * bloqueia o toque sem enviar nem persistir corpo. O texto aprovado aqui é o
+ * único usado em canal, Activity, TimelineEvent e Bitrix. Log só com
+ * categorias — nunca corpo, valor ou templateRef. O sufixo de opt-out entra
+ * depois desta decisão (não é varrido nem redigido).
+ */
+function applyFinalSanitizationPass(
+  renderedText: string,
+  channel: 'whatsapp' | 'email',
+  touch: CadenceTouch,
+  run: CadenceRunState,
+): { body: string } | { error: string } {
+  const decision = prepareOutboundMessage(renderedText);
+  if (decision.action === 'block') {
+    logger.warn(
+      {
+        organizationId: run.organizationId,
+        leadId: run.leadId,
+        touchOrder: touch.order,
+        channel,
+        reason: decision.reason,
+        redactedPiiCategories: decision.redactedPiiCategories,
+      },
+      'Toque de cadência bloqueado pela sanitização de template.',
+    );
+    return { error: `[TEMPLATE_PII_BLOQUEADO] ${decision.reason}` };
+  }
+  if (decision.redactedPiiCategories.length > 0) {
+    logger.warn(
+      {
+        organizationId: run.organizationId,
+        leadId: run.leadId,
+        touchOrder: touch.order,
+        channel,
+        redactedPiiCategories: decision.redactedPiiCategories,
+      },
+      'PII literal redigida no template de cadência.',
+    );
+  }
+  return { body: decision.body };
+}
+
 /** Rotas para WhatsApp real. Opt-out é verificado pelo interceptor checkOptOutStatus antes do envio para assegurar bloqueio instantâneo e ausência de vazamento multi-tenant (B-13 e §27). */
 export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
   async dispatch(touch: CadenceTouch, run: CadenceRunState) {
@@ -226,9 +274,13 @@ export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
     if ('error' in rendered) {
       return { result: 'failed' as const, error: rendered.error };
     }
+    const sanitized = applyFinalSanitizationPass(rendered.content, 'whatsapp', touch, run);
+    if ('error' in sanitized) {
+      return { result: 'failed' as const, error: sanitized.error };
+    }
     // DEBT-0010: sufixo de opt-out é anexado ao conteúdo REALMENTE enviado — e, por isso, também
     // é o que fica registrado em Activity/TimelineEvent/Bitrix abaixo (registro honesto).
-    const messageBody = `${rendered.content}${WHATSAPP_OPTOUT_SUFFIX}`;
+    const messageBody = `${sanitized.body}${WHATSAPP_OPTOUT_SUFFIX}`;
 
     const phone = await resolveLeadPhone(run.organizationId, run.leadId);
     if (!phone) {
@@ -362,10 +414,24 @@ export const emailCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
     if (!email) {
       return { result: 'failed' as const, error: 'Lead sem e-mail cadastrado no contato.' };
     }
-    const { subject, body: renderedBody } = splitSubjectAndBody(rendered.content, run.sequenceId);
+    const { subject: rawSubject, body: renderedBody } = splitSubjectAndBody(
+      rendered.content,
+      run.sequenceId,
+    );
+    // F1: assunto e corpo passam separadamente pela passada final; se qualquer
+    // um bloquear, o toque inteiro bloqueia (sem envio nem persistência).
+    const sanitizedSubject = applyFinalSanitizationPass(rawSubject, 'email', touch, run);
+    if ('error' in sanitizedSubject) {
+      return { result: 'failed' as const, error: sanitizedSubject.error };
+    }
+    const sanitizedBody = applyFinalSanitizationPass(renderedBody, 'email', touch, run);
+    if ('error' in sanitizedBody) {
+      return { result: 'failed' as const, error: sanitizedBody.error };
+    }
+    const subject = sanitizedSubject.body;
     // DEBT-0010: sufixo de opt-out no corpo — processável pelo webhook de e-mail
     // (`isOptOutKeyword` reconhece "SAIR"/"descadastrar" na réplica do lead).
-    const body = `${renderedBody}${EMAIL_OPTOUT_SUFFIX}`;
+    const body = `${sanitizedBody.body}${EMAIL_OPTOUT_SUFFIX}`;
     try {
       const { messageId } = await sendEmail({ to: email, subject, text: body });
 
