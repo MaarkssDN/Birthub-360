@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  isConflictError,
+  isTransientNetworkError,
+  LocalStorageAdapter,
+  OfflineSyncService,
+  type StorageAdapter,
+} from '../offlineSync.service.js';
+
+/** FIX-OFFLINE-TENANT-20261215 — namespace de tenant, conflito 409, verdade de persistência. */
+describe('[85 · Bóris] offline tenant/conflito/persistência', () => {
+  let storage: LocalStorageAdapter;
+  let api: { request: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    storage = new LocalStorageAdapter();
+    api = { request: vi.fn().mockResolvedValue({ id: 'real-1' }) };
+  });
+
+  function svc(tenantId?: string) {
+    return new OfflineSyncService({ storage, apiClient: api, autoSync: false, tenantId });
+  }
+
+  it('troca de escopo quarentena a fila do outro tenant (nunca envia sob outra conta)', async () => {
+    const s = svc('orgA:user1');
+    await s.ready;
+    await s.enqueueCreateLead({ name: 'Lead A' });
+    await s.setTenantScope('orgB:user2');
+    expect(s.getQueue()).toEqual([]);
+    const r = await s.syncQueue();
+    expect(api.request).not.toHaveBeenCalled();
+    expect(r.succeeded).toBe(0);
+    // volta ao escopo A: item continua lá e sincroniza
+    await s.setTenantScope('orgA:user1');
+    expect(s.getPendingCount()).toBe(1);
+    s.setOnlineState(true);
+    const r2 = await s.syncQueue();
+    expect(r2.succeeded).toBe(1);
+    s.destroy();
+  });
+
+  it('item legado sem dono não é enviado sob sessão com escopo', async () => {
+    const legacy = svc(undefined);
+    await legacy.ready;
+    await legacy.enqueueCreateLead({ name: 'Legado' });
+    await legacy.setTenantScope('orgA:user1');
+    legacy.setOnlineState(true);
+    await legacy.syncQueue();
+    expect(api.request).not.toHaveBeenCalled();
+    legacy.destroy();
+  });
+
+  it('409 vira conflito preservado (não failed, não descartado) e resolveConflict reenvia', async () => {
+    const s = svc('orgA:user1');
+    await s.ready;
+    s.setOnlineState(true);
+    const item = await s.enqueueCreateLead({ name: 'Conflito' });
+    api.request.mockRejectedValueOnce(Object.assign(new Error('status 409'), { status: 409 }));
+    const r = await s.syncQueue();
+    expect(r.failed).toBe(1);
+    expect(s.getConflictItems().map((i) => i.id)).toEqual([item.id]);
+    expect(s.getStats().conflict).toBe(1);
+    const r2 = await s.resolveConflict(item.id);
+    expect(r2.succeeded).toBe(1);
+    expect(s.getQueue()).toEqual([]);
+    s.destroy();
+  });
+
+  it('classifica transitório por status HTTP (408/429/5xx) e conflito 409', () => {
+    expect(isTransientNetworkError({ status: 429 })).toBe(true);
+    expect(isTransientNetworkError({ status: 503 })).toBe(true);
+    expect(isTransientNetworkError({ status: 400 })).toBe(false);
+    expect(isConflictError({ status: 409 })).toBe(true);
+    expect(isTransientNetworkError({ status: 409 })).toBe(false);
+  });
+
+  it('enqueue só tem sucesso com persistência confirmada; falha faz rollback e lança', async () => {
+    const failing: StorageAdapter = {
+      getItem: () => null,
+      setItem: () => { throw new Error('QuotaExceededError'); },
+      removeItem: () => undefined,
+    };
+    const s = new OfflineSyncService({ storage: failing, apiClient: api, autoSync: false, tenantId: 'orgA:u1' });
+    await s.ready;
+    await expect(s.enqueueCreateLead({ name: 'Sem espaço' })).rejects.toThrow('QuotaExceededError');
+    expect(s.getQueue()).toEqual([]);
+    s.destroy();
+  });
+
+  it('LocalStorageAdapter propaga QuotaExceededError em vez de fingir sucesso em memória', () => {
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    expect(() => storage.setItem('k', 'v')).toThrow('QuotaExceededError');
+    spy.mockRestore();
+  });
+});
