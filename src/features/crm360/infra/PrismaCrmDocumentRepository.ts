@@ -184,6 +184,21 @@ export class PrismaCrmDocumentRepository {
     input: CrmDocumentUpdateInput,
     actorUserId?: string,
   ): Promise<CrmCommercialDocument> {
+    // Fatura já paga é documento financeiro fechado: editar total/moeda/itens depois da
+    // conciliação faria o documento divergir do valor confirmado na Stripe sem novo
+    // registro. Correção pós-pagamento exige estorno/nova fatura, não edição silenciosa.
+    const existing = await prisma.crmCommercialDocument.findFirst({
+      where: { id: documentId, organizationId },
+      select: { type: true, status: true },
+    });
+    if (!existing) throw new AppError('Documento não encontrado.', 404);
+    if (existing.type === CrmDocumentType.Fatura && existing.status === CrmDocumentStatus.Pago) {
+      throw new AppError(
+        'Fatura já paga não pode ser editada — emita estorno/nova fatura para corrigir valores.',
+        409,
+      );
+    }
+
     const lineItems = input.lineItems.map(calculateItem);
     const { subtotal, discount, tax, total } = computeDocumentTotals(lineItems);
 
@@ -419,6 +434,19 @@ export class PrismaCrmDocumentRepository {
       return serializeDocument(doc);
     }
 
+    // Fatura já reconciliada com OUTRA cobrança: rejeitar em vez de sobrescrever o vínculo
+    // (o comentário acima sempre prometeu isso; o código só tratava o caso da mesma cobrança).
+    if (
+      current.status === CrmDocumentStatus.Pago &&
+      current.stripePaymentIntentId &&
+      current.stripePaymentIntentId !== paymentIntentId
+    ) {
+      throw new AppError(
+        'Esta Fatura já foi reconciliada com outra cobrança Stripe — troca de vínculo recusada.',
+        409,
+      );
+    }
+
     const charge = await this.stripeChargePort.getStripeCharge(
       organizationId,
       connectionId,
@@ -437,9 +465,12 @@ export class PrismaCrmDocumentRepository {
     const expectedAmountCents = Math.round(current.total * 100);
     // Tolerância de 1 centavo para arredondamento de ponto flutuante entre Float (schema) e
     // inteiro de centavos (Stripe) — qualquer diferença maior é um mismatch real, nunca ignorado.
-    if (Math.abs(charge.amountCents - expectedAmountCents) > 1) {
+    // Confere o valor RECEBIDO (amount_received), não só o autorizado (amount): captura
+    // parcial de um PaymentIntent succeeded não quita a fatura pelo total.
+    const receivedCents = charge.amountReceivedCents ?? charge.amountCents;
+    if (Math.abs(receivedCents - expectedAmountCents) > 1) {
       throw new AppError(
-        `Valor da cobrança Stripe (${charge.amountCents} centavos) não bate com o total da Fatura (${expectedAmountCents} centavos) — reconciliação recusada.`,
+        `Valor recebido na Stripe (${receivedCents} centavos) não bate com o total da Fatura (${expectedAmountCents} centavos) — reconciliação recusada.`,
         409,
       );
     }
