@@ -1,5 +1,9 @@
 # Infraestrutura e deploy — índice operacional (fonte de verdade)
 
+Donos e fronteiras de compose, nginx, Caddyfile e LGPD (quem pode tocar o
+quê, gates G4/G7, estado transitório do proxy e lote Uptime Kuma):
+[`DONOS_E_FRONTEIRAS_INFRA_LGPD.md`](DONOS_E_FRONTEIRAS_INFRA_LGPD.md).
+
 Este arquivo é o ponto de entrada único para "qual é o caminho de deploy certo agora". O
 repositório documenta **quatro** caminhos de infraestrutura/deploy diferentes, criados em épocas
 diferentes; só um está de fato ativo hoje. Antes desta consolidação (ITEM-12), cada caminho
