@@ -251,6 +251,20 @@ describe('CommandPalette', () => {
       expect(screen.getByText('Integrações')).toBeInTheDocument();
     });
 
+    it('acionar qa-ai dispara o evento do copiloto e fecha a palette', () => {
+      const onOpenAiChat = vi.fn();
+      window.addEventListener('birthhub:open-ai-chat', onOpenAiChat);
+      try {
+        renderPaletteAt('/', 'ADMIN');
+        openWithCtrlK();
+        fireEvent.click(screen.getByText('Chamar copiloto de IA'));
+        expect(onOpenAiChat).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      } finally {
+        window.removeEventListener('birthhub:open-ai-chat', onOpenAiChat);
+      }
+    });
+
     it('GESTOR vê operations e qa-ai, mas não comandos admin', () => {
       renderPaletteAt('/', 'GESTOR');
       openWithCtrlK();

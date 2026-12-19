@@ -55,6 +55,17 @@ describe('MobileNavDrawer — foco contido (aria-modal)', () => {
     expect(last).toHaveFocus();
   });
 
+  it('sem elemento focável, Tab mantém o foco no próprio diálogo', () => {
+    const { container } = renderDrawer();
+    const dialog = screen.getByRole('dialog', { name: 'Navegação móvel' });
+    container
+      .querySelectorAll<HTMLButtonElement>('aside button')
+      .forEach((button) => button.setAttribute('disabled', ''));
+
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(dialog).toHaveFocus();
+  });
+
   it('backdrop não é tabulável nem exposto à tecnologia assistiva', () => {
     const { container } = renderDrawer();
     const backdrop = container.querySelector('button[aria-hidden="true"]');
