@@ -28,6 +28,16 @@ function sanitizeProviderError(error: unknown): string {
     .slice(0, 500);
 }
 
+/**
+ * Resultado tipado da validação de credenciais de uma conexão existente.
+ * Distingue os desfechos que a rota precisa mapear para HTTP sem recorrer
+ * a 500 genérico: conexão ausente/cross-tenant (`not_found` → 404),
+ * credencial recusada pelo provider (`invalid` → 400), provider
+ * desconhecido ou config ilegível (`invalid_config` → 422) e sucesso
+ * (`valid` → 200). Falha de infraestrutura (banco) continua lançando.
+ */
+export type ValidateConnectionResult = 'valid' | 'invalid' | 'not_found' | 'invalid_config';
+
 export interface CreateCrmConnectionInput {
   organizationId: string;
   provider: string;
@@ -98,17 +108,34 @@ export const ExternalCrmService = {
   /**
    * Validate that an existing connection's credentials are still valid.
    */
-  async validateConnection(connectionId: string, organizationId: string): Promise<boolean> {
+  async validateConnection(
+    connectionId: string,
+    organizationId: string,
+  ): Promise<ValidateConnectionResult> {
     const conn = await prisma.externalCrmConnection.findFirst({
       where: { id: connectionId, organizationId },
     });
 
-    if (!conn) return false;
+    // Ausente ou de outro tenant: mesmo desfecho, sem vazar existência cross-tenant.
+    if (!conn) return 'not_found';
 
-    const provider = getCrmProvider(conn.provider);
-    const config: CrmConnectionConfig = JSON.parse(conn.config); // Decrypted by Prisma extension
+    let provider: ReturnType<typeof getCrmProvider>;
+    let config: CrmConnectionConfig;
+    try {
+      provider = getCrmProvider(conn.provider);
+      config = JSON.parse(conn.config); // Decrypted by Prisma extension
+    } catch (err) {
+      // Provider não registrado ou config corrompida é defeito de configuração
+      // da conexão, não falha interna genérica — a rota responde 422.
+      logger.error(
+        { err, organizationId, connectionId, provider: conn.provider },
+        '[external-crm] Configuração de conexão inválida para validação',
+      );
+      return 'invalid_config';
+    }
 
-    return provider.validateConnection(config);
+    const isValid = await provider.validateConnection(config);
+    return isValid ? 'valid' : 'invalid';
   },
 
   /**
