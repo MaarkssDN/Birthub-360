@@ -373,16 +373,16 @@ export const UNIVERSAL_CONNECTOR_DEFINITIONS = [
   // Dispositivos Móveis, Relógio & Pop-up
   {
     provider: 'push_wearables',
-    name: 'Push Celular (Android/iOS) & Relógio (Apple Watch / WearOS)',
+    name: 'Webhook de Push da Organização (broadcast)',
     group: 'notifications_wearables',
     settingKey: 'integration.push_gateway',
     description:
-      'Entrega notificações push no celular e alertas compactos de pulso (65 chars + padrão háptico) no Smartwatch.',
+      'Webhook externo da organização para alertas broadcast (ex.: tópico ntfy). Não é FCM/APNS, não entrega a usuário/dispositivo específico e não confirma entrega no aparelho.',
     fields: [
       {
         key: 'webhookUrl',
-        label: 'Push Gateway URL (FCM / OneSignal / ntfy / Capacitor Push)',
-        placeholder: 'https://ntfy.sh/birthhub-alertas ou endpoint FCM',
+        label: 'Push Gateway URL (webhook da organização, ex.: tópico ntfy)',
+        placeholder: 'https://ntfy.sh/birthhub-alertas',
         // Tópico ntfy/endpoint de gateway é capability URL: quem tem a URL publica no canal.
         secret: true,
       },

@@ -11,6 +11,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
@@ -19,6 +20,7 @@ import { useAuth } from '../../../contexts/AuthContext.js';
 import { useBrandAccent } from '../../../hooks/useBrandAccent.js';
 import { hasRequiredRole } from '../../../lib/auth/authorization.js';
 import { toast } from '../../../lib/toast.js';
+import { notificationEntityRoute } from '../../../mobile/deeplinks/handler.js';
 import {
   type NotificationItem,
   type NotificationKind,
@@ -40,6 +42,7 @@ const KIND_STYLE: Record<NotificationKind, { icon: typeof Info; color: string }>
 };
 
 export function Notifications() {
+  const navigate = useNavigate();
   const accent = useBrandAccent();
   const { currentUser } = useAuth();
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
@@ -91,6 +94,17 @@ export function Notifications() {
       }
     },
     [items],
+  );
+
+  // Clique abre a entidade de origem (mesmo contrato do deep link de push);
+  // notificação sem entidade só marca como lida, sem navegar para lugar nenhum.
+  const openNotification = useCallback(
+    (item: NotificationItem) => {
+      void markRead(item);
+      const route = notificationEntityRoute(item.entity, item.entityId);
+      if (route) navigate(route);
+    },
+    [markRead, navigate],
   );
 
   const markAllRead = useCallback(async () => {
@@ -218,7 +232,7 @@ export function Notifications() {
               <Card
                 key={item.id}
                 padding="sm"
-                onClick={() => void markRead(item)}
+                onClick={() => openNotification(item)}
                 // `Card` renderiza uma <div> — sem role/tabIndex/onKeyDown, um usuário de teclado
                 // nunca alcançava nem conseguia marcar uma notificação como lida (falha real de
                 // WCAG 2.1.1, achado do Piloto 021; mesmo padrão já usado em
@@ -228,7 +242,7 @@ export function Notifications() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    void markRead(item);
+                    openNotification(item);
                   }
                 }}
                 className={`flex items-start gap-3 cursor-pointer transition-colors hover:border-line ${
