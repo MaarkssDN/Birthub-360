@@ -4,6 +4,9 @@
  * servidor, que toda chave aqui existe como linha em `FeatureFlag` (upsert idempotente); o valor
  * default global fica ali. O que É alterável em runtime, sem deploy, é o override por
  * organização (`OrganizationFeatureFlag`, via PUT/DELETE /api/feature-flags/:key, só ADMIN).
+ * Rollout percentual (`rolloutPercentage`) também é decisão deste catálogo, sincronizada no
+ * boot; o kill-switch global de emergência vem da env `FEATURE_KILL_SWITCHES` (quem opera o
+ * deploy), sem rota — nenhum dos dois é editável por ADMIN de tenant.
  *
  * Isto é deliberadamente mais restrito que "qualquer ADMIN pode criar/editar o default global de
  * qualquer flag": um ADMIN de uma organização não deve conseguir mudar o comportamento de TODAS
@@ -13,6 +16,14 @@ export interface FeatureFlagDefinition {
   key: string;
   description: string;
   enabledByDefault: boolean;
+  /**
+   * Rollout percentual por organização (inteiro 0–100): percentual de organizações com a
+   * flag ligada, resolvido por hash determinístico (ver rolloutBucket.ts). Ausente = sem
+   * rollout (`null` no banco), valendo o default global. É decisão de plataforma versionada
+   * neste catálogo (mudar percentual é deploy revisado em PR) — nunca editável por ADMIN de
+   * tenant. Override da organização e kill-switch global vencem o percentual.
+   */
+  rolloutPercentage?: number;
 }
 
 export const FEATURE_FLAG_REGISTRY: readonly FeatureFlagDefinition[] = [
@@ -89,12 +100,21 @@ export const FEATURE_FLAG_REGISTRY: readonly FeatureFlagDefinition[] = [
   },
 ];
 
+/** Origem do valor efetivo, na ordem de resolução do servidor (kill-switch > override >
+ *  rollout percentual > default global). Só leitura: explica por que a flag está
+ *  ligada/desligada para esta organização. */
+export type FeatureFlagSource = 'kill-switch' | 'override' | 'rollout' | 'default';
+
 export interface ResolvedFeatureFlag {
   key: string;
   description: string;
   enabled: boolean;
-  /** true quando o valor efetivo vem de um override da organização, não do default global. */
+  /** true somente quando existe override da organização — mesmo que o kill-switch global
+   *  esteja vencendo o valor efetivo (`source: 'kill-switch'`). */
   isOverridden: boolean;
+  source: FeatureFlagSource;
+  /** Percentual de rollout configurado no catálogo, ou null quando a flag não usa rollout. */
+  rolloutPercentage: number | null;
   /** Id do ADMIN que fez a última alteração do override — só presente quando `isOverridden` é
    *  true (o default global do catálogo não tem "quem alterou"). Sem FK (ver
    *  OrganizationFeatureFlag no schema): pode apontar para um usuário já removido. */
@@ -108,6 +128,7 @@ export interface FeatureFlagRecord {
   key: string;
   description: string;
   enabled: boolean;
+  rolloutPercentage: number | null;
 }
 
 export interface OrganizationOverride {

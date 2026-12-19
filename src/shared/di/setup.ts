@@ -1,3 +1,4 @@
+import { env } from '../../config/env.js';
 import { ActivityUseCases } from '../../features/activities/application/ActivityUseCases.js';
 import { PrismaActivityRepository } from '../../features/activities/infra/PrismaActivityRepository.js';
 import { ActivityController } from '../../features/activities/presentation/ActivityController.js';
@@ -209,7 +210,12 @@ export function setupDI() {
   const objectionMatrixUseCases = new ObjectionMatrixUseCases(objectionMatrixRepository);
   const bugReportUseCases = new BugReportUseCases(bugReportRepository);
   const usageUseCases = new UsageUseCases(usageRepository);
-  const featureFlagsUseCases = new FeatureFlagsUseCases(featureFlagRepository);
+  // Kill-switch global (B1): lista da env FEATURE_KILL_SWITCHES, injetada para a resolução
+  // ser testável sem parse de env. Sem rota: quem aciona é quem opera o deploy.
+  const featureFlagsUseCases = new FeatureFlagsUseCases(
+    featureFlagRepository,
+    env.FEATURE_KILL_SWITCHES,
+  );
   const copilotoIaUseCases = new CopilotoIaUseCases(copilotoIaRepository);
   const copilotoBitrixWritebackUseCases = new CopilotoBitrixWritebackUseCases(
     copilotoIaRepository,
