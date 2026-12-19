@@ -14,6 +14,12 @@ const LOCK_TTL_SECONDS = 90;
 
 export const redisCadenceRunLock: CadenceRunLockPort = {
   async acquire(runId: string) {
+    // runId vazio viraria uma trava global compartilhada por todos os ciclos;
+    // com ':' colidiria com outro run. Erro de programação: fail-closed
+    // (lança) em vez de executar sem exclusão mútua real.
+    if (!runId || !/^[A-Za-z0-9._-]+$/.test(runId)) {
+      throw new Error('[CadenceRunLock] runId inválido para chave de trava.');
+    }
     const lock = await acquireDistributedLock(`cadence-run:${runId}`, LOCK_TTL_SECONDS);
     return { acquired: lock.acquired, release: lock.release };
   },

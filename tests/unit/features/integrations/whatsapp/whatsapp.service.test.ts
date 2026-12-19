@@ -25,6 +25,11 @@ vi.mock('../../../../../src/lib/queue/redis.js', () => ({
   cacheConnection: {
     get: (...args: [string]) => redisGet(...args),
     set: (...args: unknown[]) => redisSet(args[0] as string, args[1] as string),
+    scan: vi.fn(async (_cursor: string, _match: string, pattern: string) => {
+      const prefix = pattern.replace(/\*$/, '');
+      return ['0', [...redisStore.keys()].filter((k) => k.startsWith(prefix))];
+    }),
+    del: vi.fn(async (...keys: string[]) => keys.filter((k) => redisStore.delete(k)).length),
   },
 }));
 
@@ -113,7 +118,7 @@ vi.mock('@whiskeysockets/baileys', async (importOriginal) => {
   };
 });
 
-const { initWhatsApp, getWhatsAppStatus, logoutWhatsApp, sendWhatsAppMessage } =
+const { initWhatsApp, getWhatsAppStatus, logoutWhatsApp, sendWhatsAppMessage, invalidateWhatsAppAuthState } =
   await import('../../../../../src/features/integrations/whatsapp/whatsapp.service');
 
 afterEach(() => {
@@ -124,6 +129,22 @@ afterEach(() => {
 });
 
 describe('WhatsApp service — sessão por tenant', () => {
+  it('organizationId com separador/glob é rejeitado antes de lock/status/auth', async () => {
+    await expect(initWhatsApp('a:b')).rejects.toThrow(/organizationId inválido/);
+    await expect(initWhatsApp('*')).rejects.toThrow(/organizationId inválido/);
+    await expect(getWhatsAppStatus('org:*')).rejects.toThrow(/organizationId inválido/);
+    await expect(invalidateWhatsAppAuthState('*')).rejects.toThrow(/organizationId inválido/);
+  });
+
+  it('invalidateWhatsAppAuthState apaga só as chaves wa-auth do próprio tenant (SCAN)', async () => {
+    redisStore.set('wa-auth:org-a:creds', 'x');
+    redisStore.set('wa-auth:org-a:pre-key-1', 'x');
+    redisStore.set('wa-auth:org-b:creds', 'x');
+    await expect(invalidateWhatsAppAuthState('org-a')).resolves.toBe(2);
+    expect(redisStore.has('wa-auth:org-a:creds')).toBe(false);
+    expect(redisStore.has('wa-auth:org-b:creds')).toBe(true);
+  });
+
   it('status default de um tenant nunca conectado é disconnected, sem QR', async () => {
     const status = await getWhatsAppStatus('org-nunca-conectou');
     expect(status).toEqual({ status: 'disconnected', qr: null });

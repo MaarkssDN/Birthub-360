@@ -60,8 +60,41 @@ const MAX_LOCK_ACQUIRE_ATTEMPTS = 5;
 const LOCK_RETRY_BASE_DELAY_MS = 3_000;
 const LOCK_RETRY_MAX_DELAY_MS = 30_000;
 
+const SAFE_ORGANIZATION_ID = /^[A-Za-z0-9._-]+$/;
+
+/**
+ * organizationId vira segmento de chave Redis (lock, status, wa-auth) e nome
+ * de pasta. Com ':' colide com outro tenant; com metacaractere de glob
+ * ('*', '?', '[') a invalidação `wa-auth:<org>:*` apagaria o estado de
+ * autenticação de OUTROS tenants. IDs reais (cuid/uuid) são seguros —
+ * rejeitar é fail-closed, nunca normalizar em silêncio.
+ */
+export function assertValidWhatsAppOrganizationId(organizationId: string): void {
+  if (!organizationId || !SAFE_ORGANIZATION_ID.test(organizationId)) {
+    throw new Error('[WhatsApp] organizationId inválido para namespace de sessão.');
+  }
+}
+
 function sessionLockKey(organizationId: string): string {
   return `whatsapp:session-lock:${organizationId}`;
+}
+
+/**
+ * Invalida o estado de autenticação Baileys de UMA organização (logout
+ * definitivo). SCAN paginado em vez de KEYS (bloqueante) e DEL em lotes;
+ * padrão sempre ancorado no tenant validado — nunca casa outro tenant.
+ */
+export async function invalidateWhatsAppAuthState(organizationId: string): Promise<number> {
+  assertValidWhatsAppOrganizationId(organizationId);
+  const pattern = `wa-auth:${organizationId}:*`;
+  let cursor = '0';
+  let deleted = 0;
+  do {
+    const [nextCursor, keys] = await cacheConnection.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+    cursor = nextCursor;
+    if (keys.length > 0) deleted += await cacheConnection.del(...keys);
+  } while (cursor !== '0');
+  return deleted;
 }
 
 interface TenantSession {
@@ -195,6 +228,7 @@ function authFolderFor(organizationId: string): string {
 }
 
 export async function initWhatsApp(organizationId: string) {
+  assertValidWhatsAppOrganizationId(organizationId);
   const session = getSession(organizationId);
   if (session.status === 'connected') return;
 
@@ -294,8 +328,14 @@ export async function initWhatsApp(organizationId: string) {
         // outra réplica, em vez de depender só do TTL expirar.
         await releaseSessionLock(organizationId, session);
         if (!shouldReconnect) {
-          const keys = await cacheConnection.keys(`wa-auth:${organizationId}:*`);
-          if (keys.length > 0) await cacheConnection.del(...keys);
+          try {
+            await invalidateWhatsAppAuthState(organizationId);
+          } catch (err: any) {
+            logger.warn(
+              { err, organizationId },
+              'WhatsApp: falha ao invalidar estado de autenticação após logout; chaves wa-auth permanecem até limpeza manual.',
+            );
+          }
         }
       }
       whatsappEvents.emit('status', { organizationId, status: session.status });
@@ -348,6 +388,7 @@ export async function initWhatsApp(organizationId: string) {
 }
 
 export async function getWhatsAppStatus(organizationId: string) {
+  assertValidWhatsAppOrganizationId(organizationId);
   try {
     const raw = await cacheConnection.get(`${WHATSAPP_STATUS_KEY_PREFIX}:${organizationId}`);
     if (raw) {
@@ -365,6 +406,7 @@ export async function getWhatsAppStatus(organizationId: string) {
 }
 
 export async function logoutWhatsApp(organizationId: string) {
+  assertValidWhatsAppOrganizationId(organizationId);
   const session = sessions.get(organizationId);
   if (session?.sock) {
     await session.sock.logout();
