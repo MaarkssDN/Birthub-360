@@ -449,3 +449,142 @@ describe('completeGoogleCallback', () => {
     fetchMock.mockRestore();
   });
 });
+
+describe('updateCalendarEvent / deleteCalendarEvent (booking Fatia 3)', () => {
+  const connected = {
+    accessToken: 'at-valid',
+    refreshToken: 'rt-1',
+    expiresAt: new Date(Date.now() + 3600_000),
+  };
+
+  it('reagenda via PATCH sendUpdates=none mantendo id e Meet', async () => {
+    const { prisma } = await import('@/lib/prisma');
+    vi.mocked(prisma.googleWorkspaceConnection.findUnique).mockResolvedValue(connected as never);
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          id: 'evt-1',
+          hangoutLink: 'https://meet.google.com/abc-defg-hij',
+          iCalUID: 'ical-1@google.com',
+        }),
+        { status: 200 },
+      ),
+    );
+    const { updateCalendarEvent } = await import('../google.service.js');
+
+    const result = await updateCalendarEvent(ORG, 'evt-1', {
+      start: new Date('2026-09-11T14:00:00Z'),
+      end: new Date('2026-09-11T15:00:00Z'),
+    });
+
+    expect(result).toEqual({
+      googleEventId: 'evt-1',
+      meetUrl: 'https://meet.google.com/abc-defg-hij',
+      iCalUID: 'ical-1@google.com',
+    });
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain('/events/evt-1?sendUpdates=none');
+    expect((options as { method: string }).method).toBe('PATCH');
+    fetchMock.mockRestore();
+  });
+
+  it('cancela via DELETE e trata 404/410 como já removido (idempotente)', async () => {
+    const { prisma } = await import('@/lib/prisma');
+    vi.mocked(prisma.googleWorkspaceConnection.findUnique).mockResolvedValue(connected as never);
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response('gone', { status: 410 }));
+    const { deleteCalendarEvent } = await import('../google.service.js');
+
+    await expect(deleteCalendarEvent(ORG, 'evt-1')).resolves.toEqual({
+      deleted: true,
+      alreadyGone: false,
+    });
+    await expect(deleteCalendarEvent(ORG, 'evt-1')).resolves.toEqual({
+      deleted: false,
+      alreadyGone: true,
+    });
+    expect((fetchMock.mock.calls[0][1] as { method: string }).method).toBe('DELETE');
+    fetchMock.mockRestore();
+  });
+
+  it('falha do Google no cancelamento lança, sem sucesso falso', async () => {
+    const { prisma } = await import('@/lib/prisma');
+    vi.mocked(prisma.googleWorkspaceConnection.findUnique).mockResolvedValue(connected as never);
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('erro', { status: 500 }));
+    const { deleteCalendarEvent } = await import('../google.service.js');
+
+    await expect(deleteCalendarEvent(ORG, 'evt-1')).rejects.toThrow(/HTTP 500/);
+    fetchMock.mockRestore();
+  });
+});
+
+describe('getCalendarBusyIntervals (booking Fatia 6 prep)', () => {
+  const connected = {
+    accessToken: 'at-valid',
+    refreshToken: 'rt-1',
+    expiresAt: new Date(Date.now() + 3600_000),
+  };
+
+  it('lista ocupados ignorando cancelados e livres (transparent)', async () => {
+    const { prisma } = await import('@/lib/prisma');
+    vi.mocked(prisma.googleWorkspaceConnection.findUnique).mockResolvedValue(connected as never);
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              status: 'confirmed',
+              start: { dateTime: '2026-09-10T14:00:00Z' },
+              end: { dateTime: '2026-09-10T15:00:00Z' },
+            },
+            {
+              status: 'cancelled',
+              start: { dateTime: '2026-09-10T16:00:00Z' },
+              end: { dateTime: '2026-09-10T17:00:00Z' },
+            },
+            {
+              status: 'confirmed',
+              transparency: 'transparent',
+              start: { dateTime: '2026-09-10T18:00:00Z' },
+              end: { dateTime: '2026-09-10T19:00:00Z' },
+            },
+            { status: 'confirmed', start: { date: '2026-09-11' }, end: { date: '2026-09-12' } },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const { getCalendarBusyIntervals } = await import('../google.service.js');
+
+    const result = await getCalendarBusyIntervals(
+      ORG,
+      new Date('2026-09-10T00:00:00Z'),
+      new Date('2026-09-12T00:00:00Z'),
+    );
+
+    expect(result).toEqual([
+      { start: new Date('2026-09-10T14:00:00Z'), end: new Date('2026-09-10T15:00:00Z') },
+      { start: new Date('2026-09-11T00:00:00Z'), end: new Date('2026-09-12T00:00:00Z') },
+    ]);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('singleEvents=true');
+    fetchMock.mockRestore();
+  });
+
+  it('falha do Google lança 502, sem lista vazia fingida', async () => {
+    const { prisma } = await import('@/lib/prisma');
+    vi.mocked(prisma.googleWorkspaceConnection.findUnique).mockResolvedValue(connected as never);
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('erro', { status: 503 }));
+    const { getCalendarBusyIntervals } = await import('../google.service.js');
+
+    await expect(
+      getCalendarBusyIntervals(ORG, new Date(), new Date(Date.now() + 3600_000)),
+    ).rejects.toThrow(/HTTP 503/);
+    fetchMock.mockRestore();
+  });
+});
