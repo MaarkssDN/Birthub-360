@@ -63,8 +63,13 @@ export function isValidStripeSignature({
   const tsValidation = validateWebhookTimestamp(timestamp, maxSkewSeconds, nowMs);
   if (!tsValidation.valid) return false;
 
-  const signedPayload = `${timestamp}.${rawBody.toString('utf8')}`;
-  const expectedHex = createHmac('sha256', secret).update(signedPayload).digest('hex');
+  // HMAC sobre os BYTES crus: converter o corpo para string UTF-8 antes alteraria bytes
+  // não-UTF8 e poderia rejeitar uma entrega legítima (ou validar sobre bytes diferentes
+  // dos recebidos). O prefixo `timestamp.` é ASCII; o corpo entra sem re-encoding.
+  const expectedHex = createHmac('sha256', secret)
+    .update(`${timestamp}.`, 'utf8')
+    .update(rawBody)
+    .digest('hex');
   const expected = Buffer.from(expectedHex, 'utf8');
 
   // Testa contra CADA v1 do header (rotação de segredo pode mandar mais de um) — basta um bater.
