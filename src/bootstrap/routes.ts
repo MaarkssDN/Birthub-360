@@ -61,6 +61,7 @@ import { moduleAccessRoutes } from '../features/module-access/routes/moduleAcces
 import { noteRoutes } from '../features/notes/routes/note.routes.js';
 import { notificationRoutes } from '../features/notifications/notification.routes.js';
 import { sseService } from '../features/notifications/sse.service.js';
+import { onboardingProgressRoutes } from '../features/onboarding/server/onboardingProgress.routes.js';
 import { organizationModulesRoutes } from '../features/organization-modules/routes/organizationModules.routes.js';
 import { livingPlaybookRoutes } from '../features/playbook/living-playbook/routes/living-playbook.routes.js';
 import { objectionMatrixRoutes } from '../features/playbook/objection-matrix/routes/objection-matrix.routes.js';
@@ -249,6 +250,9 @@ export function mountFeatureRoutes(app: Express): void {
   // Módulos de produto da organização + conclusão do /setup (SetupWizard). Antes não existia rota
   // e o /setup caía no 404 catch-all de /api abaixo (P0 #693).
   app.use('/api/organization-modules', authenticateToken, requireTenant, organizationModulesRoutes);
+  // Progresso de onboarding por usuário no servidor (B2-17) — fatia desligada por padrão:
+  // sem a flag ONBOARDING_SERVER_PROGRESS_ENABLED na organização, GET/PUT respondem 404.
+  app.use('/api/onboarding/progress', authenticateToken, requireTenant, onboardingProgressRoutes);
   // Settings por pilar (Onda F1) — persistência real em `Setting` por org.
   // GET para o tenant; PUT restrito a ADMIN dentro do próprio router.
   app.use('/api/settings/pillars', authenticateToken, requireTenant, pillarSettingsRoutes);

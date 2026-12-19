@@ -192,6 +192,83 @@ security:
   - sessionCookie: []
 
 paths:
+  /onboarding/progress:
+    get:
+      tags: [Onboarding]
+      summary: Consulta o progresso de onboarding do usuário autenticado (B2-17, flag desligada por padrão)
+      responses:
+        '200':
+          description: Progresso atual do usuário na organização da sessão
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  data:
+                    type: object
+                    required: [version, tourSeen, completedStepIds, checklistDismissed, updatedAt]
+                    properties:
+                      version: { type: number, enum: [1] }
+                      tourSeen: { type: boolean }
+                      completedStepIds:
+                        type: array
+                        items: { type: string }
+                      checklistDismissed: { type: boolean }
+                      updatedAt: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Flag ONBOARDING_SERVER_PROGRESS_ENABLED desligada para a organização
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  error: { type: string }
+    put:
+      tags: [Onboarding]
+      summary: Grava o progresso de onboarding do usuário autenticado (estado completo)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tourSeen: { type: boolean }
+                completedStepIds:
+                  type: array
+                  maxItems: 100
+                  items: { type: string, maxLength: 80 }
+                checklistDismissed: { type: boolean }
+      responses:
+        '200':
+          description: Progresso gravado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { type: object }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Flag ONBOARDING_SERVER_PROGRESS_ENABLED desligada para a organização
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  error: { type: string }
+
   /organization-modules:
     get:
       tags: [Módulos da Organização]
