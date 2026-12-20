@@ -341,7 +341,7 @@ export const PRODUCT_MODULES: ProductModule[] = [
       { tab: 'team', label: 'Equipe', requires: 'admin' },
       { tab: 'module-access', label: 'Acesso a Módulos', requires: 'admin' },
       { tab: 'usage', label: 'Consumo de IA', requires: 'admin' },
-      item('settings', 'Ajustes Globais'),
+      { tab: 'settings', label: 'Ajustes Globais', requires: 'admin' },
     ],
   },
   {
@@ -397,7 +397,10 @@ export function getRailModules(permissions: ModuleNavPermissions): ProductModule
   return PRODUCT_MODULES.filter((m) => {
     if (m.id === 'm10') return true; // sempre visível: informa que é o app mobile
     if (m.external) return true; // M11: a rota top-level aplica RequireModuleAccess
-    return getVisibleModuleItems(m, permissions).length > 0 || m.home !== null;
+    // Sem item visível, o módulo não entra no rail: o M09 (todos os itens
+    // `requires: 'admin'`, home /app/settings) some para não-admin em vez de
+    // cair na página restrita/painel vazio (M-1, auditoria M03 do PR #832).
+    return getVisibleModuleItems(m, permissions).length > 0;
   });
 }
 
@@ -446,4 +449,22 @@ export function getActiveModuleId(pathname: string): ModuleId {
 
 export function getModuleById(id: ModuleId): ProductModule {
   return ALL_MODULES.find((m) => m.id === id) ?? HUB_MODULE;
+}
+
+/**
+ * Visibilidade de um tab pela mesma régua do rail/painel (`requires` do item).
+ * Usado pela Command Palette para não expor item gated a papel sem acesso
+ * (achado Noa 31, 2026-12-13). Fail-closed: tab sem item no registry não é
+ * exposta — os únicos tabs sem item são settings_* (gate admin abaixo) e os
+ * NAV_HIDDEN_TABS de voz, já filtrados antes pela palette.
+ */
+export function isTabVisibleInNav(tab: TabType, permissions: ModuleNavPermissions): boolean {
+  // Ajustes por pilar (settings_*) são a mesma superfície administrativa de
+  // "Ajustes Globais": sem item próprio no registry, herdam o gate admin.
+  if (tab.startsWith('settings_')) return !!permissions.isAdmin;
+  for (const module of ALL_MODULES) {
+    const found = module.items.find((i) => i.tab === tab);
+    if (found) return itemVisible(found, permissions);
+  }
+  return false;
 }
