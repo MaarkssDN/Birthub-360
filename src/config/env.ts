@@ -52,6 +52,21 @@ const envSchema = z
     // handoff (schema, migration, cifra AES-256-GCM reativada, decriptação de leitura aninhada,
     // backfill) — ver esse mesmo handoff para o resumo da consolidação.
     PII_BLIND_INDEX_KEY: z.string().optional(),
+    // Item 34b: chave do índice cego (HMAC-SHA256) dos tokens de autenticação —
+    // session.tokenHash + verification.storeIdentifier (src/lib/crypto/authTokenIndex.ts).
+    // Chave INDEPENDENTE de BETTER_AUTH_SECRET/CREDENTIALS_ENCRYPTION_KEY/PII_BLIND_INDEX_KEY
+    // (segregação por ambiente; custódia administrativa de Marcelo, responsável técnico
+    // Safira). Obrigatória em produção: boot fail-closed abaixo + getter runtime fail-closed.
+    AUTH_TOKEN_INDEX_KEY: z.string().optional(),
+    // Grace period de rotação da chave acima: leitura aceita hash da chave anterior,
+    // escrita sempre com a atual. Remover após re-hash em lote zerar os hashes antigos.
+    AUTH_TOKEN_INDEX_KEY_PREVIOUS: z.string().optional(),
+    // Kill switch do backfill de sessões legadas (scripts/backfill-session-token-hash.ts):
+    // só roda com 'true' explícito durante a janela de transição do item 34b.
+    AUTH_TOKEN_BACKFILL_ENABLED: z.enum(['true', 'false']).default('false'),
+    // Canal de alerta da janela 34b (fallback hits/resíduo): e-mail configurável por
+    // ambiente — nenhum e-mail pessoal hardcoded no código. Ausente = só log estruturado.
+    AUTH_TOKEN_ALERT_EMAIL: z.string().optional(),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
     MEILI_MASTER_KEY: z.string().optional(),
@@ -72,16 +87,11 @@ const envSchema = z
     // de orçamento (src/lib/ai/budget.ts): ao atingir este teto (soma de AILog.cost do mês corrente,
     // em todas as organizações), toda nova chamada de IA passa a lançar `AiBudgetExceededError` em vez
     // de contatar um provedor — decisão de produto (bloquear, não degradar nem só notificar) tomada
-    // explicitamente nesta rodada. Opcional e sem default: sem configurar, a métrica não é publicada
+    // explicitamente nesta rodada. Opcional e sem default: sem configurar, nem a métrica é publicada
     // em /metrics (evita um "0" fabricado que faria a divisão custo/orçamento do alerta virar +Inf a
-    // qualquer custo real), mas o circuit breaker NÃO fica "sem teto": desde DEM-20261211-002 ele
-    // aplica `AI_DEFAULT_MONTHLY_BUDGET_USD` (abaixo).
+    // qualquer custo real) nem o circuit breaker de orçamento bloqueia nada — mesmo comportamento
+    // "sem teto" de antes.
     AI_MONTHLY_BUDGET_USD: z.coerce.number().positive().optional(),
-    // Tetos PADRÃO (USD/mês) aplicados quando NÃO há teto explícito — nunca "sem limite" (DEM-20261211-002).
-    // Global: vale quando `AI_MONTHLY_BUDGET_USD` não está definida. Por organização: vale quando
-    // `Organization.monthlyAiBudgetUsd` é nulo. Um teto explícito (env ou coluna) sempre prevalece.
-    AI_DEFAULT_MONTHLY_BUDGET_USD: z.coerce.number().positive().default(1000),
-    AI_DEFAULT_ORG_MONTHLY_BUDGET_USD: z.coerce.number().positive().default(100),
     // 20/15min por IP é apertado o bastante pra conter força bruta/credential stuffing, mas também
     // apertado demais pra uma suíte E2E que cria uma conta real por teste sequencialmente a partir
     // do mesmo IP (ver server.ts authLimiter) — configurável para o ambiente de CI poder abrir a
@@ -546,6 +556,36 @@ if (_env.success && _env.data.NODE_ENV === 'production') {
     { name: 'EMAIL_INBOUND_WEBHOOK_SECRET', value: _env.data.EMAIL_INBOUND_WEBHOOK_SECRET },
     { name: 'SIGNATURE_INBOUND_WEBHOOK_SECRET', value: _env.data.SIGNATURE_INBOUND_WEBHOOK_SECRET },
   ];
+
+  // Item 34b: AUTH_TOKEN_INDEX_KEY obrigatória em produção, base64 estrito de 32 bytes —
+  // sem ela o índice cego de sessões não funciona e o login quebraria em silêncio ou o
+  // token voltaria a claro. Aborta no boot sem vazar valor (mesmo padrão SEC-001 acima).
+  const authTokenIndexKey = _env.data.AUTH_TOKEN_INDEX_KEY?.trim();
+  const authTokenKeyBytes = authTokenIndexKey ? Buffer.from(authTokenIndexKey, 'base64') : null;
+  const authTokenKeyValid =
+    authTokenKeyBytes !== null &&
+    authTokenKeyBytes.length === 32 &&
+    authTokenKeyBytes.toString('base64') === authTokenIndexKey;
+  if (!authTokenKeyValid) {
+    logger.error(
+      '❌ AUTH_TOKEN_INDEX_KEY ausente ou inválida em produção — obrigatória (base64 de 32 bytes) para o índice cego de sessões do item 34b, em web E worker. Gere/instale sob custódia autorizada. Abortando inicialização.',
+    );
+    if (process.env.NODE_ENV !== 'test') {
+      process.exit(1);
+    }
+  }
+  const authTokenPreviousKey = _env.data.AUTH_TOKEN_INDEX_KEY_PREVIOUS?.trim();
+  if (authTokenPreviousKey) {
+    const prevBytes = Buffer.from(authTokenPreviousKey, 'base64');
+    if (prevBytes.length !== 32 || prevBytes.toString('base64') !== authTokenPreviousKey) {
+      logger.error(
+        '❌ AUTH_TOKEN_INDEX_KEY_PREVIOUS inválida em produção — esperado base64 de 32 bytes. Abortando inicialização.',
+      );
+      if (process.env.NODE_ENV !== 'test') {
+        process.exit(1);
+      }
+    }
+  }
 
   for (const { name, value } of webhookSecretsToCheck) {
     if (value) {
