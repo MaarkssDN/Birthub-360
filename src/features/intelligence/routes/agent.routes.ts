@@ -102,7 +102,9 @@ router.post(
         return;
       }
       try {
-        void logSwarmAction({
+        // Auditoria de início aguardada e estrita (Lote 3): missão não executa sem trilha.
+        await logSwarmAction({
+          strict: true,
           organizationId,
           agentType: 'SUPERVISOR',
           action: 'swarm_mission_start',
@@ -112,6 +114,15 @@ router.post(
         });
         const swarm = new SwarmOrchestrator();
         const result = await swarm.executeMission(mission, sid, leadId);
+        await logSwarmAction({
+          strict: true,
+          organizationId,
+          agentType: 'SUPERVISOR',
+          action: 'swarm_mission_end',
+          parameters: { sessionId: sid, characterId },
+          result: 'success',
+          userId,
+        });
         // Retorna a última mensagem ou todo o contexto no formato esperado pelo api.ts (data envelope)
         res.json({ success: true, data: { messages: result.map((m) => m.content) } });
       } finally {
@@ -167,7 +178,9 @@ router.post(
       }
 
       try {
-        void logSwarmAction({
+        // Auditoria de início aguardada e estrita (Lote 3): missão não executa sem trilha.
+        await logSwarmAction({
+          strict: true,
           organizationId,
           agentType: 'SUPERVISOR',
           action: 'swarm_mission_start',
@@ -186,7 +199,8 @@ router.post(
           leadId,
         );
 
-        void logSwarmAction({
+        await logSwarmAction({
+          strict: true,
           organizationId,
           agentType: 'SUPERVISOR',
           action: 'swarm_mission_end',
@@ -196,7 +210,7 @@ router.post(
         });
         res.write('event: end\ndata: {}\n\n');
       } catch (streamErr: any) {
-        void logSwarmAction({
+        await logSwarmAction({
           organizationId,
           agentType: 'SUPERVISOR',
           action: 'swarm_mission_end',

@@ -307,3 +307,47 @@ groups:
             silenciosamente inoperantes. Ver runbook → "Fila travada" / verificar `REDIS_URL` e
             conectividade de rede até a instância Redis.
           contract_metric_source: 'src/lib/queue/metrics.ts + src/lib/queue/redis.ts (real desde Onda 39)'
+
+  - name: birthhub-360.enxame.ativos-hoje
+    rules:
+      # Métricas reais desde 2026-12-13 (71 Clara, runtime do enxame):
+      # swarm_mission_refused_total{reason} e gauges swarm_missions_active/waiting em
+      # src/features/intelligence/services/swarmMetrics.service.ts, incrementadas nas
+      # recusas de governança do supervisor/kill switch. Sem label de organização.
+      - alert: SwarmTenantMismatchRefused
+        expr: increase(swarm_mission_refused_total{reason="tenant_mismatch"}[10m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Missão do enxame recusada por tenant divergente do contexto'
+          description: >-
+            Chamador tentou despachar missão em organização diferente da do contexto
+            autenticado — sinal de bug de integração ou tentativa de cruzamento entre
+            tenants. Cruzar com o log estruturado event=swarm_tenant_refused.
+          contract_metric_source: 'src/features/intelligence/services/swarmMetrics.service.ts (real desde 2026-12-13)'
+
+      - alert: SwarmMissionRefusalsHigh
+        expr: sum(increase(swarm_mission_refused_total[15m])) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Recusas de governança do enxame acima de 10 em 15min'
+          description: >-
+            Volume anormal de missões recusadas (tenant ausente/divergente ou kill
+            switch). Verificar reason dominante e SWARM_RUNTIME_DISABLED_ORGANIZATIONS.
+          contract_metric_source: 'src/features/intelligence/services/swarmMetrics.service.ts (real desde 2026-12-13)'
+
+      - alert: SwarmMissionsWaitingStuck
+        expr: swarm_missions_waiting > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Missões do enxame aguardando slot de concorrência por 10min+'
+          description: >-
+            Fila do gate de concorrência não drena — missões ativas longas/travadas ou
+            SWARM_MAX_CONCURRENT_MISSIONS baixo para a carga. Cruzar com
+            swarm_missions_active no mesmo scrape.
+          contract_metric_source: 'src/features/intelligence/services/swarmMetrics.service.ts (real desde 2026-12-13)'

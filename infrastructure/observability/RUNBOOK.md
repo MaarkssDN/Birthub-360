@@ -735,3 +735,34 @@ npx prisma migrate status
 
 ### 10.3 Pendência Operacional de Produção
 Os scripts e playbooks estão homologados e versionados. O agendamento periódico (cron/systemd) na instância de produção depende do provisionamento de secrets no host (`BACKUP_DATABASE_URL`, `BACKUP_ENCRYPTION_PASSPHRASE`).
+
+## 9. Runtime do enxame (swarm) — recusas, kill switch e fila
+
+Adicionado em 2026-12-13 (71 Clara). Métricas em `/metrics` (requer
+`EXPOSE_METRICS=true`): `swarm_mission_refused_total{reason}`,
+`swarm_missions_active`, `swarm_missions_waiting` — sem label de organização.
+Alertas: grupo `birthhub-360.enxame.ativos-hoje` em `alert.rules.yml`.
+
+- **Desligar o enxame de uma organização (kill switch):** incluir o id em
+  `SWARM_RUNTIME_DISABLED_ORGANIZATIONS` (ids separados por vírgula; `*`
+  desliga todas) e reiniciar/recarregar a instância. Missão manual, stream,
+  especialista Commercial V3 e scheduler passam a recusar com
+  `SwarmRuntimeDisabledError` e log `event=swarm_runtime_disabled`. Vazio =
+  nenhuma desligada. O kill switch só desliga — nunca eleva autonomia.
+- **Recusa `missing_tenant`/`tenant_mismatch`:** log estruturado
+  `event=swarm_tenant_refused` com `reason`. `mismatch` indica chamador
+  tentando despachar em organização diferente da do contexto autenticado —
+  tratar como sinal de integração quebrada ou tentativa de cruzamento.
+- **Fila aguardando (`swarm_missions_waiting > 0` sustentado):** gate de
+  concorrência por organização (`SWARM_MAX_CONCURRENT_MISSIONS`, padrão 4,
+  teto 8; fila com timeout `SWARM_MISSION_QUEUE_TIMEOUT_MS`, padrão 60s →
+  429). Estado é em memória do processo (single-instance declarado): em
+  multi-réplica, cada instância tem seu gate até o store compartilhado
+  (Redis) ser implementado — não presumir garantia distribuída.
+- **Missão recusada por auditoria:** a trilha de início/fim é aguardada e
+  estrita; se `SwarmAuditLog` estiver indisponível, a missão não executa
+  (`SwarmAuditUnavailableError`, 503). Verificar migração/tabela antes de
+  qualquer bypass — não existe bypass.
+- **Scheduler autônomo:** opt-in duplo fail-closed
+  (`SWARM_SCHEDULER_ENABLED=true` + `SWARM_SCHEDULER_ORGANIZATIONS`), e o
+  kill switch acima também filtra as organizações da rodada.
