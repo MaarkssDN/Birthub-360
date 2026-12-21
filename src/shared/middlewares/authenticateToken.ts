@@ -3,6 +3,10 @@ import type { NextFunction, Request, Response } from 'express';
 import { isAuthorizedLoginEmail } from '../../config/access-policy.js';
 import { requestContext } from '../../lib/async-context.js';
 import { UNVERIFIED_ROLE } from '../../lib/auth/authorization.js';
+import {
+  isPasswordChangeRequired,
+  MUST_CHANGE_PASSWORD_ERROR,
+} from '../../lib/auth/password-change-gate.js';
 import { auth } from '../../lib/auth.js';
 import { logger } from '../../lib/logger.js';
 import type { getTenantPrisma } from '../../lib/tenant-prisma.js';
@@ -46,6 +50,7 @@ export const authenticateToken = async (
       role: string;
       organizationId: string;
       lockedUntil?: string | Date | null;
+      mustChangePassword?: boolean | null;
     };
 
     if (user.lockedUntil) {
@@ -56,6 +61,13 @@ export const authenticateToken = async (
           .json({ success: false, error: 'Conta temporariamente bloqueada por segurança.' });
         return;
       }
+    }
+
+    // FIX-AUTH-2-20261215 (Nera 96): senha temporária não acessa a API — só a troca em
+    // /api/auth/change-password (que não passa por este middleware) libera o acesso.
+    if (isPasswordChangeRequired(user)) {
+      res.status(403).json(MUST_CHANGE_PASSWORD_ERROR);
+      return;
     }
 
     if (!isAuthorizedLoginEmail(user.email)) {
