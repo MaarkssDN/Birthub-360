@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { AlertCircle, ArrowRight, KeyRound, Loader2 } from 'lucide-react';
 import { useState } from 'react';
+import { SkipLink } from '../../../components/a11y/index.js';
 import { authClient } from '../../../lib/auth-client.js';
 
 // Bloqueia o acesso ao app até o usuário trocar uma senha temporária/padrão definida por um
@@ -65,7 +66,12 @@ export function ChangePasswordGate() {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-ink flex items-center justify-center relative overflow-hidden font-sans p-4">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="min-h-screen bg-bg text-ink flex items-center justify-center relative overflow-hidden font-sans p-4"
+    >
+      <SkipLink />
       <div className="w-full max-w-md relative z-10">
         <div className="glass-panel p-8 sm:p-10 rounded-[2.5rem] border border-line bg-surface/95 shadow-2xl">
           <div className="flex flex-col items-center mb-6 text-center">
@@ -100,6 +106,7 @@ export function ChangePasswordGate() {
               </label>
               <input
                 id="change-password-current"
+                autoComplete="current-password"
                 type="password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
@@ -118,6 +125,7 @@ export function ChangePasswordGate() {
               </label>
               <input
                 id="change-password-new"
+                autoComplete="new-password"
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -136,6 +144,7 @@ export function ChangePasswordGate() {
               </label>
               <input
                 id="change-password-confirm"
+                autoComplete="new-password"
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -161,6 +170,6 @@ export function ChangePasswordGate() {
           </form>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
