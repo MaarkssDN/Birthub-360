@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { AuditService, type AuditAction } from '../../lib/audit/audit.service.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
@@ -64,9 +63,19 @@ export class SipWebRtcBridgeService {
       throw new AppError('Dados de chamada SIP/3CX incompletos para handshake.', 400);
     }
 
-    const roomName = webrtcInfo?.roomName || `livekit-room-${sipInfo.callId}`;
-    const participantId = webrtcInfo?.participantId || `sip-agent-${sipInfo.extension}`;
-    const token = webrtcInfo?.token || `livekit-jwt-${randomUUID().slice(0, 12)}`;
+    // Fail-closed: sala, participante, token e URL precisam vir de uma
+    // emissão real (livekit-token.service). Nada é fabricado aqui — sem
+    // credencial real, o handshake é recusado em vez de simular conexão.
+    const roomName = webrtcInfo?.roomName;
+    const participantId = webrtcInfo?.participantId;
+    const token = webrtcInfo?.token;
+    const serverUrl = webrtcInfo?.serverUrl;
+    if (!roomName || !participantId || !token || !serverUrl) {
+      throw new AppError(
+        'Handshake WebRTC recusado: roomName, participantId, token e serverUrl reais são obrigatórios.',
+        503,
+      );
+    }
     const audioCodec: AudioCodec = request.audioCodec || 'opus';
     const sampleRate = request.sampleRate || 48000;
     const channels = request.channels || 1;
@@ -104,7 +113,7 @@ export class SipWebRtcBridgeService {
         roomName,
         token,
         participantId,
-        serverUrl: webrtcInfo?.serverUrl || 'wss://livekit.internal.birthub.local',
+        serverUrl,
       },
       audioCodec,
       sampleRate,

@@ -73,6 +73,7 @@ import { salesOrchestrationRoutes } from '../features/sales-orchestration/server
 import { pillarSettingsRoutes } from '../features/settings/routes/pillarSettings.routes.js';
 import { socialSellingRoutes } from '../features/social-selling/server/socialSelling.routes.js';
 import { teamRoutes } from '../features/team/routes/team.routes.js';
+import { liveKitRoutes, liveKitWebhookRoutes } from '../features/voice/livekit.routes.js';
 import { COMMERCIAL_INTELLIGENCE_ROLES, COPILOTO_IA_ROLES } from '../lib/auth/authorization.js';
 import { type AuthRequest, authenticateToken } from '../shared/middlewares/authenticateToken.js';
 import { requireTenant } from '../shared/middlewares/authorization.js';
@@ -222,6 +223,11 @@ export function mountFeatureRoutes(app: Express): void {
   app.use('/api/gamification', authenticateToken, requireTenant, gamificationRoutes);
   app.use('/api/whatsapp', authenticateToken, requireTenant, whatsappRoutes);
   app.use('/api/integrations/birth-voice', authenticateToken, requireTenant, birthVoiceRoutes);
+  // LiveKit WebRTC navegador↔agente (sem SIP/PSTN): token de sala fail-closed,
+  // tenant sempre da sessão. Kill switch no serviço (LIVEKIT_WEBRTC_ENABLED).
+  // Webhook LiveKit: sem sessão — autentica pela assinatura do evento.
+  app.use('/api/voice/livekit/webhook', liveKitWebhookRoutes);
+  app.use('/api/voice/livekit', authenticateToken, requireTenant, liveKitRoutes);
   app.use('/api/integrations/3cx', authenticateToken, requireTenant, threecxRoutes);
 
   // Imported legacy modules do not yet share the canonical identity and tenant data model.
