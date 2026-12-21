@@ -16,12 +16,18 @@ import { AppLayout, PageFallback } from '@/components/layout/AppLayout.js';
  */
 
 // --- Estado de auth controlável por teste ---------------------------------
-const authState = vi.hoisted(() => ({ role: 'ADMIN' as string }));
+const authState = vi.hoisted(() => ({
+  role: 'ADMIN' as string,
+  userId: 'u1' as string | null,
+  isPending: false,
+}));
 
 vi.mock('@/contexts/AuthContext.js', () => ({
   useAuth: () => ({
-    currentUser: { id: 'u1', role: authState.role, name: 'Admin' },
-    isPending: false,
+    currentUser: authState.userId
+      ? { id: authState.userId, role: authState.role, name: 'Admin' }
+      : null,
+    isPending: authState.isPending,
     isAdmin: authState.role === 'ADMIN',
     signOut: vi.fn(),
   }),
@@ -217,7 +223,7 @@ vi.mock('@/features/crm360/components/PropostasList.js', () => ({
   PropostasList: () => <div>MOD_PROPOSTAS</div>,
 }));
 
-// localStorage limpo → showOnboardingTour=false; um teste dedicado cobre o ramo true.
+// Tour é por usuário (tourStorage): testes dedicados cobrem monta/não monta/migração.
 
 function renderAt(path: string) {
   return render(
@@ -316,6 +322,8 @@ const ROUTE_CASES: Array<[string, string]> = [
 describe('AppLayout — router /app/*', () => {
   beforeEach(() => {
     authState.role = 'ADMIN';
+    authState.userId = 'u1';
+    authState.isPending = false;
     window.localStorage.clear();
     crmNav.onNavigate = undefined;
   });
@@ -349,11 +357,38 @@ describe('AppLayout — router /app/*', () => {
     expect(await screen.findByText('MOD_LIVE_COPILOT')).toBeInTheDocument();
   });
 
-  it('não monta OnboardingTour quando has_seen_tour já está gravado', async () => {
+  it('não monta OnboardingTour quando has_seen_tour legado já está gravado e migra a chave', async () => {
     window.localStorage.setItem('@prospector:has_seen_tour', '1');
     renderAt('/app');
     await screen.findByText('MOD_CENTRAL_HOME');
     expect(screen.queryByText('MOD_ONBOARDING_TOUR')).not.toBeInTheDocument();
+    // Migração: legada vira chave do usuário autenticado e some do storage.
+    expect(window.localStorage.getItem('@birthhub360:tour:seen:u1')).toBe('true');
+    expect(window.localStorage.getItem('@prospector:has_seen_tour')).toBeNull();
+  });
+
+  it('não monta OnboardingTour quando este usuário já viu (chave por usuário)', async () => {
+    window.localStorage.setItem('@birthhub360:tour:seen:u1', 'true');
+    renderAt('/app');
+    await screen.findByText('MOD_CENTRAL_HOME');
+    expect(screen.queryByText('MOD_ONBOARDING_TOUR')).not.toBeInTheDocument();
+  });
+
+  it('monta OnboardingTour quando só outro usuário já viu', async () => {
+    window.localStorage.setItem('@birthhub360:tour:seen:outro-usuario', 'true');
+    renderAt('/app');
+    expect(await screen.findByText('MOD_ONBOARDING_TOUR')).toBeInTheDocument();
+  });
+
+  it('não monta OnboardingTour nem migra com sessão pendente ou sem usuário', async () => {
+    window.localStorage.setItem('@prospector:has_seen_tour', '1');
+    authState.isPending = true;
+    authState.userId = null;
+    renderAt('/app');
+    await screen.findByText('MOD_CENTRAL_HOME');
+    expect(screen.queryByText('MOD_ONBOARDING_TOUR')).not.toBeInTheDocument();
+    expect(window.localStorage.getItem('@prospector:has_seen_tour')).toBe('1');
+    expect(window.localStorage.getItem('@birthhub360:tour:seen:u1')).toBeNull();
   });
 
   it.each([
