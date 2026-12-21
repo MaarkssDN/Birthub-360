@@ -213,6 +213,28 @@ describe('studio/shared', () => {
       );
     });
 
+    it('informa os limites do schema no prompt inicial e no reparo (icpAnalysis ≤ 600)', async () => {
+      const limitedSchema = z.object({ icpAnalysis: z.string().trim().min(10).max(600) });
+      invokeMock
+        .mockResolvedValueOnce(aiResult(JSON.stringify({ icpAnalysis: 'x'.repeat(601) })))
+        .mockResolvedValueOnce(aiResult(JSON.stringify({ icpAnalysis: 'Análise curta e válida' })));
+
+      const result = await invokeStructured(
+        'prompt',
+        'studio:test',
+        limitedSchema,
+        '{"icpAnalysis":"string"}',
+        0.55,
+      );
+
+      expect(result.icpAnalysis).toBe('Análise curta e válida');
+      expect(invokeMock).toHaveBeenCalledTimes(2);
+      const firstPrompt = invokeMock.mock.calls[0][0][1].content;
+      const repairPrompt = invokeMock.mock.calls[1][0][1].content;
+      expect(firstPrompt).toContain('"maxLength":600');
+      expect(repairPrompt).toContain('"maxLength":600');
+    });
+
     it('quando o JSON reparado também falha o schema, propaga o erro em vez de devolver dado inválido silenciosamente', async () => {
       invokeMock
         .mockResolvedValueOnce(aiResult('não é JSON'))
