@@ -1761,6 +1761,17 @@ paths:
     get:
       tags: [Companies]
       summary: Lista empresas do tenant
+      parameters:
+        - name: sort
+          in: query
+          required: false
+          description: Campo de ordenação (allowlist fechada; fora dela cai no padrão createdAt desc). Sort ativo força o caminho Postgres na busca.
+          schema: { type: string, enum: [tradeName, segment, city, status, createdAt] }
+        - name: dir
+          in: query
+          required: false
+          description: Direção da ordenação (segment/city anuláveis sempre com nulos no fim).
+          schema: { type: string, enum: [asc, desc] }
       responses:
         '200':
           description: OK

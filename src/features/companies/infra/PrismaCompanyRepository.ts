@@ -6,7 +6,7 @@ import { prisma } from '../../../lib/prisma.js';
 import { searchCompaniesPage } from '../../../lib/search/index.js';
 import type { CompanyStatus } from '../../../lib/zod.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
-import type { Company, CompanyRepository } from '../domain/Company.js';
+import type { Company, CompanyRepository, CompanySort } from '../domain/Company.js';
 
 // O Prisma Client devolve a CHAVE do enum (ex.: "Em_analise"), nao o valor mapeado via @map no
 // schema (ex.: "Em análise") — e so aceita a mesma chave em escritas. Ja era tratado para Company
@@ -26,12 +26,45 @@ function serializeCompanyStatus<T extends { status: string }>(
   return { ...company, status: fromPrismaCompanyStatus(company.status) };
 }
 
+const COMPANY_SORT_FIELDS: readonly string[] = [
+  'tradeName',
+  'segment',
+  'city',
+  'status',
+  'createdAt',
+];
+
+/**
+ * orderBy da listagem com allowlist em 2ª camada (o controller já parseia, mas o
+ * repositório não confia no chamador — mesmo desenho de contactOrderBy).
+ * segment/city são anuláveis: sem nulls explícito o Postgres põe nulos no topo
+ * em desc; nulos sempre no fim, nas duas direções. status ordena pela ordem do
+ * enum no banco, não alfabeticamente pelo rótulo. A ordem de texto segue a
+ * collation do banco do ambiente (collation de produção não verificada nesta
+ * frente — não prometer ordem alfabética pt-BR). Desempate por id mantém a
+ * paginação estável; sem sort válido, default histórico createdAt desc.
+ */
+function companyOrderBy(sort?: CompanySort): Prisma.CompanyOrderByWithRelationInput[] {
+  if (
+    sort &&
+    COMPANY_SORT_FIELDS.includes(sort.field) &&
+    (sort.direction === 'asc' || sort.direction === 'desc')
+  ) {
+    if (sort.field === 'segment' || sort.field === 'city') {
+      return [{ [sort.field]: { sort: sort.direction, nulls: 'last' } }, { id: 'asc' }];
+    }
+    return [{ [sort.field]: sort.direction }, { id: 'asc' }];
+  }
+  return [{ createdAt: 'desc' }, { id: 'asc' }];
+}
+
 export class PrismaCompanyRepository implements CompanyRepository {
   async findAllWithFilters(
     organizationId: string,
     query?: string,
     page: number = 1,
     limit: number = 50,
+    sort?: CompanySort,
   ): Promise<{ data: Company[]; meta: unknown }> {
     const where: Prisma.CompanyWhereInput = { organizationId };
     const skip = (page - 1) * limit;
@@ -42,9 +75,12 @@ export class PrismaCompanyRepository implements CompanyRepository {
       // Meilisearch está indisponível/falhou — cai de volta para o filtro OR abaixo. Um array
       // vazio é uma resposta legítima do Meilisearch (busca funcionou, sem resultados) e deve
       // ser respeitado, não sobrescrito pelo fallback.
-      const meiliPage = env.ENABLE_SEARCH
-        ? await searchCompaniesPage(organizationId, query, limit, skip)
-        : null;
+      // Sort explícito força o caminho Postgres: a ordem pedida pelo usuário
+      // vence o ranqueamento por relevância do Meilisearch (decisão do Agente 00).
+      const meiliPage =
+        env.ENABLE_SEARCH && !sort
+          ? await searchCompaniesPage(organizationId, query, limit, skip)
+          : null;
       if (meiliPage !== null) {
         if (meiliPage.ids.length === 0) {
           return {
@@ -109,7 +145,7 @@ export class PrismaCompanyRepository implements CompanyRepository {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy: companyOrderBy(sort),
       }),
       prisma.company.count({ where }),
     ]);

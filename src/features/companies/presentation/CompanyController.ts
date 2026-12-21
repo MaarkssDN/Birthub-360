@@ -3,6 +3,28 @@ import { clampQueryLimit, clampQueryPage } from '../../../shared/http/queryLimit
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import type { CompanyUseCases } from '../application/CompanyUseCases.js';
+import type { CompanySort, CompanySortField } from '../domain/Company.js';
+
+const COMPANY_SORT_FIELDS: readonly CompanySortField[] = [
+  'tradeName',
+  'segment',
+  'city',
+  'status',
+  'createdAt',
+];
+
+/**
+ * Parse de `sort`/`dir` com allowlist fechada (mesmo padrão de parseContactSort):
+ * qualquer valor fora da lista — ou tipo errado (`?sort[x]=y`, `?sort=a&sort=b`) —
+ * vira `undefined` e a listagem cai na ordem padrão do servidor (createdAt desc).
+ * A entrada nunca é interpolada em orderBy.
+ */
+export function parseCompanySort(sort: unknown, dir: unknown): CompanySort | undefined {
+  if (typeof sort !== 'string' || typeof dir !== 'string') return undefined;
+  if (!COMPANY_SORT_FIELDS.includes(sort as CompanySortField)) return undefined;
+  if (dir !== 'asc' && dir !== 'desc') return undefined;
+  return { field: sort as CompanySortField, direction: dir };
+}
 
 export class CompanyController {
   constructor(private companyUseCases: CompanyUseCases) {}
@@ -17,7 +39,8 @@ export class CompanyController {
       // engana o TypeScript, não o runtime (CodeQL: "Type confusion through parameter
       // tampering").
       const query = typeof req.query.q === 'string' ? req.query.q : undefined;
-      const result = await this.companyUseCases.findCompanies(orgId, query, page, limit);
+      const sort = parseCompanySort(req.query.sort, req.query.dir);
+      const result = await this.companyUseCases.findCompanies(orgId, query, page, limit, sort);
       res.json({ success: true, data: result.data, meta: result.meta });
     } catch (error: any) {
       next(error);
