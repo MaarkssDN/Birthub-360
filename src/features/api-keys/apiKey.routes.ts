@@ -14,7 +14,8 @@ const router = Router();
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  scopes: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
+  // FIX-AUTH-3-20261215 (Nera 96): escopo obrigatório — sem default [] que virava acesso total.
+  scopes: z.array(z.string().trim().min(1).max(60)).min(1).max(30),
   expiresInDays: z.number().int().positive().max(3650).nullish(),
 });
 

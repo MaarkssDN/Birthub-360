@@ -43,6 +43,12 @@ export async function createApiKey(input: {
   scopes: string[];
   expiresInDays?: number | null;
 }): Promise<{ key: ApiKeyPublic; rawKey: string }> {
+  // FIX-AUTH-3-20261215 (Nera 96): fail-closed — chave sem escopo não nasce mais.
+  // Antes scopes=[] era aceito e apiKeyMatchesScope tratava vazio como acesso total.
+  const scopes = input.scopes.map((s) => s.trim()).filter(Boolean);
+  if (scopes.length === 0) {
+    throw new Error('API key exige ao menos um escopo (use "*" explicitamente para acesso total).');
+  }
   const rawKey = `${KEY_PREFIX}${randomBytes(KEY_BYTES).toString('base64url')}`;
   const expiresAt =
     input.expiresInDays && input.expiresInDays > 0
@@ -53,7 +59,7 @@ export async function createApiKey(input: {
       organizationId: input.organizationId,
       keyHash: hashKey(rawKey),
       name: input.name,
-      scopes: input.scopes,
+      scopes,
       createdByUserId: input.createdByUserId,
       expiresAt,
     },
@@ -132,6 +138,9 @@ export async function verifyApiKey(rawKey: string): Promise<VerifiedApiKey | nul
 }
 
 export function apiKeyMatchesScope(key: VerifiedApiKey, scope: string): boolean {
-  // Escopo '*' ou lista vazia = acesso total (compatível com chaves legadas).
-  return key.scopes.length === 0 || key.scopes.includes('*') || key.scopes.includes(scope);
+  // FIX-AUTH-3-20261215 (Nera 96): fail-closed — lista vazia NÃO satisfaz escopo algum
+  // (antes era acesso total "legado", inclusive para scopes corrompidos que parseScopes
+  // reduz a []). Acesso total só com '*' explícito. Chaves legadas sem escopo precisam
+  // ser reemitidas com escopo — apiKeyAuth ainda não está montado em rota de produção.
+  return key.scopes.includes('*') || key.scopes.includes(scope);
 }

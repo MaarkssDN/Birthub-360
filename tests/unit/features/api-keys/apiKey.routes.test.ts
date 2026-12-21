@@ -86,9 +86,11 @@ describe('POST /api/api-keys — validação de payload', () => {
     ['name acima de 80 chars', { name: 'x'.repeat(81) }],
     ['scopes acima de 30 itens', { name: 'k', scopes: Array.from({ length: 31 }, (_, i) => `s${i}`) }],
     ['scope vazio dentro do array', { name: 'k', scopes: ['ok', '  '] }],
-    ['expiresInDays acima de 3650', { name: 'k', expiresInDays: 3651 }],
-    ['expiresInDays não inteiro', { name: 'k', expiresInDays: 1.5 }],
-    ['expiresInDays zero/negativo', { name: 'k', expiresInDays: 0 }],
+    ['scopes ausente (obrigatório, FIX-AUTH-3-20261215)', { name: 'k' }],
+    ['scopes vazio (fail-closed)', { name: 'k', scopes: [] }],
+    ['expiresInDays acima de 3650', { name: 'k', scopes: ['crm:read'], expiresInDays: 3651 }],
+    ['expiresInDays não inteiro', { name: 'k', scopes: ['crm:read'], expiresInDays: 1.5 }],
+    ['expiresInDays zero/negativo', { name: 'k', scopes: ['crm:read'], expiresInDays: 0 }],
   ])('rejeita com 400 sem chamar o service: %s', async (_label, body) => {
     const res = await request(buildApp()).post('/api/api-keys').send(body);
     expect(res.status).toBe(400);
@@ -145,16 +147,16 @@ describe('POST /api/api-keys — emissão', () => {
 
   it('expiresInDays ausente vira null (chave sem expiração)', async () => {
     vi.mocked(createApiKey).mockResolvedValue({ key: apiKeyRow, rawKey: 'bhk_x' } as never);
-    const res = await request(buildApp()).post('/api/api-keys').send({ name: 'k' });
+    const res = await request(buildApp()).post('/api/api-keys').send({ name: 'k', scopes: ['crm:read'] });
     expect(res.status).toBe(201);
     expect(createApiKey).toHaveBeenCalledWith(
-      expect.objectContaining({ scopes: [], expiresInDays: null }),
+      expect.objectContaining({ scopes: ['crm:read'], expiresInDays: null }),
     );
   });
 
   it('erro do service propaga para next(error) — 500, sem vazar rawKey', async () => {
     vi.mocked(createApiKey).mockRejectedValue(new Error('pg down'));
-    const res = await request(buildApp()).post('/api/api-keys').send({ name: 'k' });
+    const res = await request(buildApp()).post('/api/api-keys').send({ name: 'k', scopes: ['crm:read'] });
     expect(res.status).toBe(500);
     expect(res.body.rawKey).toBeUndefined();
   });
