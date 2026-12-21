@@ -1,0 +1,6 @@
+{
+  "documento": "seguro de carga sintético fictício",
+  "cobertura_maxima_reais": 500000,
+  "franquia_percentual": 2,
+  "exclui": ["carga perecível sem refrigeração", "valores em espécie"]
+}
