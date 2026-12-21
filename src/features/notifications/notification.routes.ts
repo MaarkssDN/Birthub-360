@@ -3,6 +3,12 @@ import { hasRequiredRole } from '../../lib/auth/authorization.js';
 import { routeParam } from '../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
 import { notificationService } from './notification.service.js';
+import {
+  PushDeviceConflictError,
+  PushDeviceValidationError,
+  type PushPlatform,
+  pushDeviceService,
+} from './push/pushDevice.service.js';
 
 const router = Router();
 
@@ -44,6 +50,109 @@ router.post('/read-all', async (req: Request, res: Response, next: NextFunction)
     const count = await notificationService.markAllRead(organizationId, userId);
     res.json({ success: true, data: { count } });
   } catch (error: any) {
+    next(error);
+  }
+});
+
+/**
+ * Registro de device token de push (FIX-PUSH-MOBILE-20261215).
+ * organizationId/userId vêm da autenticação — body nunca define o dono.
+ * Registrar NÃO significa que push será entregue: FCM/APNS ainda não têm
+ * credencial/sender (ver docs/mobile/PUSH-DEEP-LINK-EXTERNAL-REQUIREMENTS.md).
+ */
+router.post('/push-devices', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { organizationId, id: userId } = (req as AuthRequest).user;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const device = await pushDeviceService.register({
+      organizationId,
+      userId,
+      platform: body.platform as PushPlatform,
+      token: body.token as string,
+      appVersion: typeof body.appVersion === 'string' ? body.appVersion.slice(0, 32) : null,
+      enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+      showBodyOnLockScreen:
+        typeof body.showBodyOnLockScreen === 'boolean' ? body.showBodyOnLockScreen : undefined,
+      previousToken: typeof body.previousToken === 'string' ? body.previousToken : null,
+    });
+    res.status(201).json({ success: true, data: device });
+  } catch (error: any) {
+    if (error instanceof PushDeviceValidationError) {
+      res.status(400).json({ success: false, error: error.message });
+      return;
+    }
+    if (error instanceof PushDeviceConflictError) {
+      res.status(409).json({ success: false, error: error.message });
+      return;
+    }
+    next(error);
+  }
+});
+
+/** GET /api/notifications/push-devices — dispositivos do próprio usuário, sem token. */
+router.get('/push-devices', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { organizationId, id: userId } = (req as AuthRequest).user;
+    const items = await pushDeviceService.listOwn(organizationId, userId);
+    res.json({ success: true, data: { items } });
+  } catch (error: any) {
+    next(error);
+  }
+});
+
+/** DELETE /api/notifications/push-devices — desregistro no logout, body { token }. */
+router.delete('/push-devices', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { organizationId, id: userId } = (req as AuthRequest).user;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const removed = await pushDeviceService.unregister(
+      organizationId,
+      userId,
+      body.token as string,
+    );
+    if (!removed) {
+      res
+        .status(404)
+        .json({ success: false, error: 'Dispositivo não encontrado para esta conta.' });
+      return;
+    }
+    res.status(204).send();
+  } catch (error: any) {
+    if (error instanceof PushDeviceValidationError) {
+      res.status(400).json({ success: false, error: error.message });
+      return;
+    }
+    next(error);
+  }
+});
+
+/** PATCH /api/notifications/push-devices/:deviceId — opt-out/lock screen do próprio aparelho. */
+router.patch('/push-devices/:deviceId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { organizationId, id: userId } = (req as AuthRequest).user;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const ok = await pushDeviceService.updatePreferences(
+      organizationId,
+      userId,
+      routeParam(req.params.deviceId, 'deviceId'),
+      {
+        enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+        showBodyOnLockScreen:
+          typeof body.showBodyOnLockScreen === 'boolean' ? body.showBodyOnLockScreen : undefined,
+      },
+    );
+    if (!ok) {
+      res
+        .status(404)
+        .json({ success: false, error: 'Dispositivo não encontrado para esta conta.' });
+      return;
+    }
+    res.json({ success: true, data: { id: routeParam(req.params.deviceId, 'deviceId') } });
+  } catch (error: any) {
+    if (error instanceof PushDeviceValidationError) {
+      res.status(400).json({ success: false, error: error.message });
+      return;
+    }
     next(error);
   }
 });
