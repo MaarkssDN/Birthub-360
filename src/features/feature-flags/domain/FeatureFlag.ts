@@ -17,6 +17,12 @@ export interface FeatureFlagDefinition {
 
 export const FEATURE_FLAG_REGISTRY: readonly FeatureFlagDefinition[] = [
   {
+    key: 'API_KEY_ACCESS_ENABLED',
+    description:
+      'Habilita o acesso máquina-a-máquina por API key (/api/v1) para a organização. Default desligado; exige também o kill switch global API_KEY_ACCESS_ENABLED=true no ambiente.',
+    enabledByDefault: false,
+  },
+  {
     key: 'bug_report_module',
     description: 'Exibe o botão flutuante "Reportar problema" no frontend, para todas as marcas.',
     enabledByDefault: true,
