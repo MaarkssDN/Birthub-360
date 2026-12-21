@@ -53,6 +53,7 @@ import { CopilotoIaController } from '../../features/copiloto-ia/presentation/Co
 import { CompanyDeduplicationService } from '../../features/crm/application/CompanyDeduplicationService.js';
 import { LeadDeduplicationService } from '../../features/crm/application/LeadDeduplicationService.js';
 import { LeadUseCases } from '../../features/crm/application/LeadUseCases.js';
+import { createForecastShadowEmitter } from '../../features/crm/forecast/forecastShadow.js';
 import { PrismaLeadRepository } from '../../features/crm/infra/PrismaLeadRepository.js';
 import { CompanyDedupController } from '../../features/crm/presentation/CompanyDedupController.js';
 import { LeadController } from '../../features/crm/presentation/LeadController.js';
@@ -115,6 +116,7 @@ import { ObjectionMatrixController } from '../../features/playbook/objection-mat
 import { QualificationMatrixUseCases } from '../../features/playbook/qualification-matrix/application/QualificationMatrixUseCases.js';
 import { PrismaQualificationMatrixRepository } from '../../features/playbook/qualification-matrix/infra/PrismaQualificationMatrixRepository.js';
 import { QualificationMatrixController } from '../../features/playbook/qualification-matrix/presentation/QualificationMatrixController.js';
+import { logger } from '../../lib/logger.js';
 import { configureDomainEventOutboxFromEnv } from '../../lib/queue/outbox/prismaRuntime.js';
 import { InMemoryEventBus } from '../infra/events/InMemoryEventBus.js';
 import { subscribeToCrmStageChanges } from '../services/crmEventBus.js';
@@ -194,6 +196,9 @@ export function setupDI() {
   const commercialIntelligenceUseCases = new CommercialIntelligenceUseCases(
     commercialIntelligenceRepository,
     new PrismaForecastSnapshotStore(),
+    // Shadow do envelope auditável (Sofia 46): emite log estruturado sem
+    // PII/dealIds só com FORECAST_AUDIT_SHADOW_ENABLED=true (default off).
+    createForecastShadowEmitter((record) => logger.info(record, 'forecast_audit_shadow')),
   );
   const commercialIntelligenceAiService = new CommercialIntelligenceAiService(
     commercialIntelligenceUseCases,
