@@ -16,9 +16,53 @@ import type {
  * (e.g., schedule meeting, qualify lead, trigger opt-out) is actually
  * validated, executed against the database/business layer, and audited.
  */
+const CONFIRMATION_REQUIRED: ReadonlySet<VoiceCommandType> = new Set([
+  'QUALIFY_LEAD',
+  'OPT_OUT',
+  'UPDATE_STATUS',
+  'HANGUP',
+]);
+
 export class VoiceCommandExecutorService {
+  private fail(
+    command: VoiceCommandRequest,
+    message: string,
+    error: string,
+  ): VoiceCommandExecutionResult {
+    return {
+      commandId: command.id,
+      type: command.type,
+      executed: false,
+      verified: false,
+      message,
+      error,
+    };
+  }
+
+  /** Lead precisa existir DENTRO do tenant antes de qualquer mutação/atividade. */
+  private async leadInTenant(organizationId: string, leadId: string): Promise<boolean> {
+    const lead = await prisma.lead.findFirst({
+      where: { id: leadId, organizationId },
+      select: { id: true },
+    });
+    return lead !== null;
+  }
+
+  /** Idempotência por marcador de comando já persistido (retry não duplica atividade). */
+  private async priorActivity(command: VoiceCommandRequest) {
+    return prisma.activity.findFirst({
+      where: {
+        organizationId: command.organizationId,
+        observations: { contains: `[voice-command-id: ${command.id}]` },
+      },
+      select: { id: true },
+    });
+  }
+
   /**
    * Executes a voice command against real backend business logic.
+   * Ações destrutivas/irreversíveis exigem `parameters.confirmed === true`,
+   * que o chamador só deve definir após confirmação ativa do usuário.
    */
   async executeCommand(command: VoiceCommandRequest): Promise<VoiceCommandExecutionResult> {
     logger.info(
@@ -33,6 +77,13 @@ export class VoiceCommandExecutorService {
     );
 
     try {
+      if (CONFIRMATION_REQUIRED.has(command.type) && command.parameters.confirmed !== true) {
+        return this.fail(
+          command,
+          `Ação '${command.type}' requer confirmação ativa do usuário antes de executar.`,
+          'CONFIRMATION_REQUIRED',
+        );
+      }
       switch (command.type) {
         case 'SCHEDULE_MEETING':
           return await this.handleScheduleMeeting(command);
@@ -57,8 +108,10 @@ export class VoiceCommandExecutorService {
             commandId: command.id,
             type: 'HANGUP',
             executed: true,
-            verified: true,
-            message: 'Comando de encerramento de chamada registrado com sucesso.',
+            // O encerramento real é feito pelo bridge após este retorno.
+            verified: false,
+            message:
+              'Comando de encerramento de chamada registrado; encerramento a cargo do bridge.',
           };
 
         default: {
@@ -108,9 +161,31 @@ export class VoiceCommandExecutorService {
       (parameters.scheduledAt as string) ||
       (parameters.dateTime as string) ||
       (parameters.date as string);
-    const scheduledDate = scheduledDateStr
-      ? new Date(scheduledDateStr)
-      : new Date(Date.now() + 24 * 60 * 60 * 1000);
+    if (!scheduledDateStr) {
+      return this.fail(
+        command,
+        'Data/hora explícita obrigatória para agendamento.',
+        'MISSING_SCHEDULED_AT',
+      );
+    }
+    const scheduledDate = new Date(scheduledDateStr);
+    if (Number.isNaN(scheduledDate.getTime())) {
+      return this.fail(command, 'Data/hora de agendamento inválida.', 'INVALID_SCHEDULED_AT');
+    }
+    if (!(await this.leadInTenant(organizationId, leadId))) {
+      return this.fail(command, 'Lead não encontrado nesta organização.', 'LEAD_NOT_IN_TENANT');
+    }
+    const prior = await this.priorActivity(command);
+    if (prior) {
+      return {
+        commandId: command.id,
+        type: 'SCHEDULE_MEETING',
+        executed: true,
+        verified: true,
+        message: 'Comando já executado anteriormente (idempotente).',
+        data: { activityId: prior.id, duplicate: true },
+      };
+    }
     const title = (parameters.title as string) || 'Reunião Agendada via SDR de Voz';
     const notes =
       (parameters.notes as string) || 'Reunião agendada durante chamada autônoma de voz.';
@@ -167,14 +242,31 @@ export class VoiceCommandExecutorService {
 
     const reason = (parameters.reason as string) || 'Qualificado pelo agente autônomo de voz.';
     const score = typeof parameters.score === 'number' ? parameters.score : 80;
+    if (!Number.isFinite(score) || score < 0 || score > 100) {
+      return this.fail(command, 'Score de qualificação fora da faixa 0–100.', 'INVALID_SCORE');
+    }
+    const prior = await this.priorActivity(command);
+    if (prior) {
+      return {
+        commandId: command.id,
+        type: 'QUALIFY_LEAD',
+        executed: true,
+        verified: true,
+        message: 'Comando já executado anteriormente (idempotente).',
+        data: { leadId, score, activityId: prior.id, duplicate: true },
+      };
+    }
 
-    await prisma.lead.updateMany({
+    const updated = await prisma.lead.updateMany({
       where: { id: leadId, organizationId },
       data: {
         score,
         updatedAt: new Date(),
       },
     });
+    if (updated.count === 0) {
+      return this.fail(command, 'Lead não encontrado nesta organização.', 'LEAD_NOT_IN_TENANT');
+    }
 
     const activity = await prisma.activity.create({
       data: {
@@ -213,14 +305,20 @@ export class VoiceCommandExecutorService {
       };
     }
 
-    const newStatus = (parameters.status as string) || 'Em_Contato';
-    await prisma.lead.updateMany({
+    const newStatus =
+      typeof parameters.status === 'string' && parameters.status.trim()
+        ? parameters.status.trim().slice(0, 80)
+        : 'Em_Contato';
+    const updated = await prisma.lead.updateMany({
       where: { id: leadId, organizationId },
       data: {
         status: newStatus as never,
         updatedAt: new Date(),
       },
     });
+    if (updated.count === 0) {
+      return this.fail(command, 'Lead não encontrado nesta organização.', 'LEAD_NOT_IN_TENANT');
+    }
 
     return {
       commandId: command.id,
@@ -269,13 +367,23 @@ export class VoiceCommandExecutorService {
       };
     }
 
-    await recordOptOut({
+    if (leadId && !(await this.leadInTenant(organizationId, leadId))) {
+      return this.fail(command, 'Lead não encontrado nesta organização.', 'LEAD_NOT_IN_TENANT');
+    }
+    const recorded = await recordOptOut({
       organizationId,
       phone: targetPhone,
       source: 'call-opt-out',
       reason,
       leadId: leadId || undefined,
     });
+    if (recorded === false) {
+      return this.fail(
+        command,
+        'Opt-out não registrado: telefone não normalizável para bloqueio.',
+        'OPT_OUT_NOT_RECORDED',
+      );
+    }
 
     await AuditService.log({
       action: 'AGENT_EXECUTED' as AuditAction,
@@ -313,6 +421,21 @@ export class VoiceCommandExecutorService {
       };
     }
 
+    if (!(await this.leadInTenant(organizationId, leadId))) {
+      return this.fail(command, 'Lead não encontrado nesta organização.', 'LEAD_NOT_IN_TENANT');
+    }
+    const prior = await this.priorActivity(command);
+    if (prior) {
+      return {
+        commandId: command.id,
+        type: 'SEND_PROPOSAL',
+        executed: true,
+        verified: false,
+        message:
+          'Solicitação já registrada anteriormente (idempotente); proposta não enviada por este comando.',
+        data: { activityId: prior.id, duplicate: true },
+      };
+    }
     const proposalTitle =
       (parameters.title as string) || 'Proposta Comercial - Apresentação de Soluções';
     const activity = await prisma.activity.create({
@@ -331,8 +454,9 @@ export class VoiceCommandExecutorService {
       commandId: command.id,
       type: 'SEND_PROPOSAL',
       executed: true,
-      verified: true,
-      message: 'Solicitação de envio de proposta registrada com sucesso.',
+      // Apenas a solicitação foi registrada; nenhum envio real ocorreu aqui.
+      verified: false,
+      message: 'Solicitação de envio de proposta registrada; proposta ainda não enviada.',
       data: { activityId: activity.id, title: proposalTitle },
     };
   }

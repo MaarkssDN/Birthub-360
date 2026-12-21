@@ -19,6 +19,7 @@ export interface VoiceCommandPayload {
   type: VoiceCommandType;
   organizationId: string;
   userId: string;
+  actorRole?: 'viewer' | 'agent' | 'manager' | 'admin';
   parameters: Record<string, unknown>;
 }
 
@@ -33,8 +34,6 @@ export interface VoiceCommandExecutionResult {
   committedAt?: string;
   data?: unknown;
   error?: string;
-  /** true quando o executor é uma simulação — NUNCA confirmado como execução real */
-  simulated?: boolean;
 }
 
 export class VoiceCommandCommitError extends Error {

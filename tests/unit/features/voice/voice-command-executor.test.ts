@@ -8,6 +8,7 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
   prisma: {
     activity: {
       create: vi.fn(),
+      findFirst: vi.fn(),
     },
     lead: {
       updateMany: vi.fn(),
@@ -23,7 +24,7 @@ vi.mock('../../../../src/lib/audit/audit.service.js', () => ({
 }));
 
 vi.mock('../../../../src/features/integrations/birth-voice/callSuppression.service.js', () => ({
-  recordOptOut: vi.fn().mockResolvedValue({ id: 'optout-1' }),
+  recordOptOut: vi.fn().mockResolvedValue(true),
 }));
 
 describe('VoiceCommandExecutorService (B-07 Elimination)', () => {
@@ -33,6 +34,9 @@ describe('VoiceCommandExecutorService (B-07 Elimination)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.lead.findFirst).mockResolvedValue({ id: leadId } as any);
+    vi.mocked(prisma.activity.findFirst).mockResolvedValue(null);
+    vi.mocked(recordOptOut).mockResolvedValue(true);
   });
 
   it('should execute SCHEDULE_MEETING command with real Activity and audit log', async () => {
@@ -107,6 +111,7 @@ describe('VoiceCommandExecutorService (B-07 Elimination)', () => {
       leadId,
       type: 'QUALIFY_LEAD',
       parameters: {
+        confirmed: true,
         score: 95,
         reason: 'Decisor com orçamento aprovado',
       },
@@ -131,6 +136,7 @@ describe('VoiceCommandExecutorService (B-07 Elimination)', () => {
       leadId,
       type: 'OPT_OUT',
       parameters: {
+        confirmed: true,
         phone: '+5511999998888',
         reason: 'Contato pediu para não ligar mais',
       },
@@ -168,7 +174,8 @@ describe('VoiceCommandExecutorService (B-07 Elimination)', () => {
     const result = await voiceCommandExecutorService.executeCommand(command);
 
     expect(result.executed).toBe(true);
-    expect(result.verified).toBe(true);
+    // Só a solicitação foi registrada; proposta não foi enviada.
+    expect(result.verified).toBe(false);
     expect(prisma.activity.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -220,5 +227,57 @@ describe('VoiceCommandExecutorService (B-07 Elimination)', () => {
     expect(result.verified).toBe(false);
     expect(result.simulated).toBe(true);
     expect(result.error).toBe('TRANSFER_CALL_EXECUTOR_NOT_CONNECTED');
+  });
+
+  it('QUALIFY_LEAD com count=0 (lead fora do tenant) falha honestamente', async () => {
+    vi.mocked(prisma.lead.updateMany).mockResolvedValue({ count: 0 });
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-qual-0', sessionId, organizationId, leadId, type: 'QUALIFY_LEAD',
+      parameters: { confirmed: true, score: 90 }, timestamp: new Date(),
+    });
+    expect(result.executed).toBe(false);
+    expect(result.error).toBe('LEAD_NOT_IN_TENANT');
+    expect(prisma.activity.create).not.toHaveBeenCalled();
+  });
+
+  it('OPT_OUT sem confirmação ativa não executa', async () => {
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-opt-noconf', sessionId, organizationId, leadId, type: 'OPT_OUT',
+      parameters: { phone: '+5511999998888' }, timestamp: new Date(),
+    });
+    expect(result.executed).toBe(false);
+    expect(result.error).toBe('CONFIRMATION_REQUIRED');
+    expect(recordOptOut).not.toHaveBeenCalled();
+  });
+
+  it('OPT_OUT com recordOptOut=false não declara sucesso', async () => {
+    vi.mocked(recordOptOut).mockResolvedValue(false);
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-opt-false', sessionId, organizationId, leadId, type: 'OPT_OUT',
+      parameters: { confirmed: true, phone: '123' }, timestamp: new Date(),
+    });
+    expect(result.executed).toBe(false);
+    expect(result.error).toBe('OPT_OUT_NOT_RECORDED');
+  });
+
+  it('SCHEDULE_MEETING sem data explícita não inventa horário', async () => {
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-sched-nodate', sessionId, organizationId, leadId, type: 'SCHEDULE_MEETING',
+      parameters: {}, timestamp: new Date(),
+    });
+    expect(result.executed).toBe(false);
+    expect(result.error).toBe('MISSING_SCHEDULED_AT');
+    expect(prisma.activity.create).not.toHaveBeenCalled();
+  });
+
+  it('retry com mesmo commandId não duplica atividade (idempotente)', async () => {
+    vi.mocked(prisma.activity.findFirst).mockResolvedValue({ id: 'act-prev' } as any);
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-dup', sessionId, organizationId, leadId, type: 'SCHEDULE_MEETING',
+      parameters: { scheduledAt: '2026-10-15T14:00:00.000Z' }, timestamp: new Date(),
+    });
+    expect(result.executed).toBe(true);
+    expect(result.data).toMatchObject({ activityId: 'act-prev', duplicate: true });
+    expect(prisma.activity.create).not.toHaveBeenCalled();
   });
 });
