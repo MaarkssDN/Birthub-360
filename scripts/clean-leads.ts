@@ -3,23 +3,30 @@ import { assertProductionGuard } from './lib/prodGuard.js';
 
 async function cleanAllLeads() {
   assertProductionGuard('clean-leads');
+  // B-06: deleção global exige opt-in explícito além da guarda de produção.
+  if (process.env.CLEAN_LEADS_CONFIRM !== 'delete-all') {
+    console.error(
+      'Recusado: clean-leads apaga TODOS os leads/contatos/atividades/notas/timeline. ' +
+        'Para executar de propósito, defina CLEAN_LEADS_CONFIRM=delete-all.',
+    );
+    process.exit(1);
+  }
   console.log('🧹 Iniciando limpeza completa de leads no banco de dados...');
 
-  // Contagem inicial
   const countBefore = await prisma.lead.count();
   console.log(`📊 Leads cadastrados atualmente: ${countBefore}`);
 
-  // Exclui dependências
-  await prisma.timelineEvent.deleteMany({});
-  await prisma.note.deleteMany({});
-  await prisma.activity.deleteMany({});
-
-  // Exclui todos os leads
-  const result = await prisma.lead.deleteMany({});
-  console.log(`✅ ${result.count} leads foram permanentemente excluídos do banco de dados.`);
-
-  const contactsCleaned = await prisma.contact.deleteMany({});
-  console.log(`✅ ${contactsCleaned.count} contatos desvinculados foram limpos.`);
+  // Transação única: falha no meio não deixa o banco meio limpo.
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.timelineEvent.deleteMany({});
+    await tx.note.deleteMany({});
+    await tx.activity.deleteMany({});
+    const leads = await tx.lead.deleteMany({});
+    const contacts = await tx.contact.deleteMany({});
+    return { leads, contacts };
+  });
+  console.log(`✅ ${result.leads.count} leads foram permanentemente excluídos do banco de dados.`);
+  console.log(`✅ ${result.contacts.count} contatos desvinculados foram limpos.`);
 
   const countAfter = await prisma.lead.count();
   console.log(`🎉 Limpeza concluída! Leads no banco agora: ${countAfter}`);

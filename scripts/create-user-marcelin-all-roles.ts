@@ -2,12 +2,15 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { hashPasswordArgon2id } from '../src/lib/auth/password-hash.js';
 import 'dotenv/config';
+import { assertProductionGuard } from './lib/prodGuard.js';
 import { JOB_ROLE_CATALOG, type JobRoleCode } from '../src/config/job-role-catalog.js';
 
 const { Pool } = pg;
 const databaseUrl = process.env.DATABASE_URL;
 
 async function main() {
+  // B-06: cria/promove admin e reseta senha — guarda de produção obrigatória.
+  assertProductionGuard('create-user-marcelin-all-roles');
   if (!databaseUrl) {
     throw new Error('DATABASE_URL is not set.');
   }
