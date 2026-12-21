@@ -30,7 +30,7 @@ import {
   formatUtcTaskToClientTimezone,
   normalizeTaskDateToUtcIso,
 } from '../../src/features/crm/tasks/calendar.utils.js';
-import { assignLeadRoundRobinAvailableOnly } from '../../src/features/crm/routing/round-robin.js';
+import { selectTenantRoundRobinDeterministic } from '../../src/features/crm/routing/round-robin.js';
 import { detectDuplicateCrmContacts } from '../../src/features/crm/deduplication/dedup.service.js';
 import { DailyAggregatedCohortService } from '../../src/features/crm/analytics/cohort.service.js';
 import { mapBitrixPayloadWithTypedCustomFieldFallback } from '../../src/lib/integrations/bitrix/mapping/mapper.js';
@@ -244,14 +244,15 @@ describe('[Onda 4 & Onda 5] Validação integral dos 36 itens (P2 e P3)', () => 
     expect(utcIso).toBe('2026-11-20T18:00:00.000Z');
     expect(formatUtcTaskToClientTimezone(utcIso, 'America/Sao_Paulo')).toContain('15:00');
 
-    const routing = assignLeadRoundRobinAvailableOnly({
-      lastAssignedIndex: -1,
+    const routing = selectTenantRoundRobinDeterministic({
+      tenantId: 'tenant-1',
+      cursor: 0,
       candidates: [
-        { id: 'rep-vacation', name: 'Carlos', active: true, onVacation: true },
-        { id: 'rep-available', name: 'Fernanda', active: true, onVacation: false },
+        { id: 'rep-vacation', name: 'Carlos', routingActive: true, vacationStartsAt: new Date('2020-01-01T00:00:00Z'), vacationEndsAt: new Date('2100-01-01T00:00:00Z') },
+        { id: 'rep-available', name: 'Fernanda', routingActive: true },
       ],
     });
-    expect(routing.assignedRep.id).toBe('rep-available');
+    expect(routing.assignedRepId).toBe('rep-available');
 
     const dups = detectDuplicateCrmContacts([
       { id: 'c1', name: 'Raphael Souza', phone: '(11) 98888-7777', email: 'a@empresa.com' },
