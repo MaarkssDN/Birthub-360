@@ -5,6 +5,7 @@ import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
+import { SCHEDULER_SCAN_DEFAULTS } from '../../../lib/queue/queueDefaults.js';
 import { connection } from '../../../lib/queue/redis.js';
 
 export const AGENT_MEMORY_CLEANUP_QUEUE_NAME = 'agent-memory-cleanup-queue';
@@ -128,8 +129,10 @@ export function createAgentMemoryCleanupWorker() {
 }
 
 export async function scheduleAgentMemoryCleanupJob() {
+  // Parte B (Ivo 24): deleteMany por cutoff é idempotente — retry seguro.
   const queue = new Queue(AGENT_MEMORY_CLEANUP_QUEUE_NAME, {
     connection: connection as ConnectionOptions,
+    defaultJobOptions: SCHEDULER_SCAN_DEFAULTS,
   });
   registerQueueForMetrics(AGENT_MEMORY_CLEANUP_QUEUE_NAME, queue);
   // Roda todo dia às 4h da manhã (fora do horário de auto-anonimização de leads, 3h, e do

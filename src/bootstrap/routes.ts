@@ -74,13 +74,14 @@ import { pillarSettingsRoutes } from '../features/settings/routes/pillarSettings
 import { socialSellingRoutes } from '../features/social-selling/server/socialSelling.routes.js';
 import { teamRoutes } from '../features/team/routes/team.routes.js';
 import { COMMERCIAL_INTELLIGENCE_ROLES, COPILOTO_IA_ROLES } from '../lib/auth/authorization.js';
-import { type AuthRequest, authenticateToken } from '../shared/middlewares/authenticateToken.js';
-import { requireTenant } from '../shared/middlewares/authorization.js';
-import { idempotencyKeyMiddleware } from '../shared/middlewares/idempotencyKey.js';
+import { deadLetterAdminRouter } from '../lib/queue/deadLetterAdmin.js';
 import {
   apiNotFoundOrMethodNotAllowed,
   unsupportedMethodGuard,
 } from '../shared/http/methodNotAllowed.js';
+import { type AuthRequest, authenticateToken } from '../shared/middlewares/authenticateToken.js';
+import { requireTenant } from '../shared/middlewares/authorization.js';
+import { idempotencyKeyMiddleware } from '../shared/middlewares/idempotencyKey.js';
 import { requireRole } from '../shared/middlewares/requireRole.js';
 import { unavailableLegacyModule } from './legacyModuleGate.js';
 
@@ -273,6 +274,9 @@ export function mountFeatureRoutes(app: Express): void {
   app.use('/api/auth-extra', authenticateToken, requireTenant, authExtraRoutes);
   // Gestão de API keys do tenant — só ADMIN cria/lista/revoga (MEL-07).
   app.use('/api/api-keys', authenticateToken, requireTenant, requireRole(['ADMIN']), apiKeyRoutes);
+  // DLQ operável (item 27/R22): listar/reprocessar dead-letters do próprio tenant;
+  // papel ADMIN/GESTOR aplicado dentro do router.
+  app.use('/api/admin/dead-letter', authenticateToken, requireTenant, deadLetterAdminRouter);
   app.use('/api/agent', requireTenant, agentRoutes);
   app.use('/api/cadence', authenticateToken, requireTenant, cadenceRoutes);
   app.use('/api/calendar/booking-links', privateBookingRouter);
