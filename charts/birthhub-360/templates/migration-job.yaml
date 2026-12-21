@@ -47,6 +47,8 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      serviceAccountName: {{ include "birthhub-360.serviceAccountName" . }}
+      automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
@@ -58,9 +60,9 @@ spec:
           command: ["npx", "prisma", "migrate", "deploy"]
           envFrom:
             - configMapRef:
-                name: {{ include "birthhub-360.fullname" . }}-config
+                name: {{ include "birthhub-360.configName" . }}
             - secretRef:
-                name: {{ include "birthhub-360.fullname" . }}-secret
+                name: {{ include "birthhub-360.secretName" . }}
           resources:
             {{- toYaml .Values.migrations.resources | nindent 12 }}
 {{- end }}
