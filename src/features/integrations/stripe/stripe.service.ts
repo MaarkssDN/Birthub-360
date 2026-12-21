@@ -173,6 +173,14 @@ export async function connectStripe(
   if (!secretKey) {
     throw new AppError('Informe a chave secreta da API do Stripe.', 400);
   }
+  // Chave publicável (pk_) colada por engano nunca deve ser persistida como credencial:
+  // ela não cobra nada e o erro só apareceria depois, como falso "conectado".
+  if (!/^(sk|rk)_(test|live)_/.test(secretKey)) {
+    throw new AppError(
+      'Chave inválida — informe a chave secreta (sk_...) ou restrita (rk_...) da Stripe, não a publicável (pk_...).',
+      400,
+    );
+  }
 
   const check = await stripeRequest(secretKey, '/v1/balance');
   if (!check.ok) {
@@ -180,6 +188,13 @@ export async function connectStripe(
       (check.json.error as { message?: string } | undefined)?.message ??
       `Stripe respondeu HTTP ${check.status}`;
     throw new AppError(`Chave secreta do Stripe inválida ou sem permissão: ${message}`, 401);
+  }
+
+  // Mesma chave já conectada neste tenant: duplicar criaria duas conexões indistinguíveis
+  // e webhook/segredo ambíguos. Recusa antes de persistir.
+  const existing = await prisma.stripeConnection.findMany({ where: { organizationId } });
+  if (existing.some((c: { secretKey: string }) => c.secretKey === secretKey)) {
+    throw new AppError('Esta chave Stripe já está conectada nesta organização.', 409);
   }
 
   const connection = await prisma.stripeConnection.create({
@@ -203,7 +218,14 @@ export async function disconnectStripe(
   organizationId: string,
   connectionId: string,
 ): Promise<void> {
-  await prisma.stripeConnection.deleteMany({ where: { id: connectionId, organizationId } });
+  const removed = await prisma.stripeConnection.deleteMany({
+    where: { id: connectionId, organizationId },
+  });
+  // deleteMany de outro tenant/inexistente retorna count 0: responder sucesso seria
+  // falso sucesso de desconexão (a conexão do outro tenant continua ativa).
+  if (removed.count === 0) {
+    throw new AppError('Conexão Stripe não encontrada para esta organização.', 404);
+  }
   logger.info({ organizationId, connectionId }, '[stripe] Conexão Stripe removida');
 }
 
@@ -232,8 +254,13 @@ export async function setStripeWebhookSecret(
   });
   if (!connection) throw new AppError('Conexão Stripe não encontrada.', 404);
 
+  if (connection.webhookSecret === webhookSecret) {
+    // Mesmo segredo: no-op honesto, sem gravar nem auditar uma "alteração" que não houve.
+    return toSummary(connection);
+  }
+
   const updated = await prisma.stripeConnection.update({
-    where: { id: connectionId },
+    where: { id: connectionId, organizationId },
     data: { webhookSecret },
   });
 
@@ -316,15 +343,40 @@ export interface StripeChargeInput {
 export interface StripeChargeResult {
   paymentId: string;
   amountCents: number;
+  /** Valor efetivamente recebido/capturado (`amount_received`); pode ser menor que
+   * `amountCents` em captura parcial — conciliação deve olhar para este campo. */
+  amountReceivedCents: number;
+  /** Metadata gravada na criação (organizationId/stripeConnectionId) — prova de tenant. */
+  metadata: Record<string, string>;
+  livemode: boolean | null;
   currency: string;
   status: string;
   createdAt: string;
+}
+
+function assertChargeLivemode(secretKey: string, charge: StripeChargeResult): StripeChargeResult {
+  // Cobrança live lida com chave test (ou o inverso) não é verdade financeira desta
+  // conexão: erro explícito em vez de conciliar/testemunhar o ambiente errado.
+  const keyLivemode = /^(sk|rk)_live_/.test(secretKey);
+  if (charge.livemode !== null && charge.livemode !== keyLivemode) {
+    throw new AppError(
+      'Cobrança Stripe de ambiente divergente da conexão (test/live) — operação recusada.',
+      502,
+    );
+  }
+  return charge;
 }
 
 function parsePaymentIntent(json: Record<string, unknown>): StripeChargeResult {
   return {
     paymentId: String(json.id ?? ''),
     amountCents: Number(json.amount ?? 0),
+    amountReceivedCents: Number(json.amount_received ?? json.amount ?? 0),
+    metadata:
+      json.metadata && typeof json.metadata === 'object'
+        ? (json.metadata as Record<string, string>)
+        : {},
+    livemode: typeof json.livemode === 'boolean' ? json.livemode : null,
     currency: String(json.currency ?? '').toUpperCase(),
     status: String(json.status ?? 'unknown'),
     createdAt: json.created
@@ -345,8 +397,29 @@ export async function createStripeCharge(
   });
   if (!connection) throw new AppError('Conexão Stripe não encontrada.', 404);
 
-  if (!Number.isFinite(input.amountCents) || input.amountCents <= 0) {
-    throw new AppError('Valor da cobrança deve ser maior que zero (em centavos).', 400);
+  // Sem arredondamento silencioso: centavo fracionado é erro do chamador, não um valor
+  // que possamos "ajeitar" — cobrar valor diferente do pretendido é falso sucesso.
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+    throw new AppError('Valor da cobrança deve ser um inteiro maior que zero (em centavos).', 400);
+  }
+  if (!/^[A-Za-z]{3}$/.test(input.currency?.trim() ?? '')) {
+    throw new AppError('Moeda inválida — esperado código ISO de 3 letras (ex.: BRL).', 400);
+  }
+  // Moedas zero-decimal na Stripe (JPY, KRW etc.) cobram em unidade inteira, não em
+  // centavos: aceitar aqui cobraria 100x o valor pretendido. Recusa explícita até o
+  // modelo de valor suportar a moeda.
+  if (
+    ['BIF','CLP','DJF','GNF','JPY','KMF','KRW','MGA','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF'].includes(
+      input.currency.trim().toUpperCase(),
+    )
+  ) {
+    throw new AppError(
+      'Moeda zero-decimal ainda não suportada — cobrança recusada para não cobrar 100x o valor.',
+      400,
+    );
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.customerEmail?.trim() ?? '')) {
+    throw new AppError('E-mail do cliente inválido para o recibo da cobrança.', 400);
   }
 
   // INTEGRATION-001: nunca deixar a chave de idempotência ser opcional na prática — sem ela, um
@@ -365,11 +438,18 @@ export async function createStripeCharge(
   }
 
   const body = new URLSearchParams();
-  body.append('amount', String(Math.round(input.amountCents)));
+  body.append('amount', String(input.amountCents));
+  // Vínculo de tenant na própria Stripe: webhook/conciliação conseguem provar a qual
+  // organização/conexão a cobrança pertence, em vez de confiar só em valor/moeda.
+  body.append('metadata[organizationId]', organizationId);
+  body.append('metadata[stripeConnectionId]', connectionId);
   body.append('currency', input.currency.toLowerCase());
   body.append('receipt_email', input.customerEmail);
   if (input.description) body.append('description', input.description);
   if (input.paymentMethodId) {
+    if (!/^pm_[A-Za-z0-9]+$/.test(input.paymentMethodId)) {
+      throw new AppError('paymentMethodId inválido — esperado o formato "pm_..." da Stripe.', 400);
+    }
     body.append('payment_method', input.paymentMethodId);
     body.append('confirm', 'true');
   }
@@ -392,7 +472,7 @@ export async function createStripeCharge(
     '[stripe] PaymentIntent criado',
   );
 
-  return parsePaymentIntent(res.json);
+  return assertChargeLivemode(connection.secretKey, parsePaymentIntent(res.json));
 }
 
 // CodeQL (achado real, PR #454): "server-side request forgery" — `paymentId` (route param de
@@ -421,6 +501,14 @@ export async function getStripeCharge(
   if (!connection) throw new AppError('Conexão Stripe não encontrada.', 404);
 
   const res = await stripeRequest(connection.secretKey, `/v1/payment_intents/${paymentId}`);
-  if (!res.ok) return null;
-  return parsePaymentIntent(res.json);
+  // Só 404 é "não existe". Chave inválida/sem permissão (401/403) mascarada como null
+  // virava "cobrança não encontrada" na conciliação — falso diagnóstico operacional.
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new AppError(
+      `Stripe recusou a consulta da cobrança (HTTP ${res.status}) — verifique a conexão/chave.`,
+      502,
+    );
+  }
+  return assertChargeLivemode(connection.secretKey, parsePaymentIntent(res.json));
 }
