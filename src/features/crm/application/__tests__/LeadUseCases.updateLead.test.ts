@@ -242,4 +242,23 @@ describe('LeadUseCases.updateLeadStatus', () => {
 
     expect(queueLeadPushToBitrix).toHaveBeenCalledWith('org-1', 'lead-1');
   });
+
+  it('já ganho: retry não duplica gate, escrita nem DEAL_WON', async () => {
+    const existing = { id: 'lead-1', bitrixLeadId: null, status: 'Negócios Ganhos' };
+    const { useCases, repository } = makeUseCases({
+      findById: vi.fn().mockResolvedValue(existing),
+    });
+
+    await expect(
+      useCases.updateLeadStatus('org-1', 'lead-1', 'Negócios Ganhos', 'user-42'),
+    ).resolves.toBe(existing);
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { status: 'Negócios Ganhos' }, 'user-42'),
+    ).resolves.toBe(existing);
+
+    expect(ensureManualDealClosureAllowed).not.toHaveBeenCalled();
+    expect(repository.updateStatus).not.toHaveBeenCalled();
+    expect(repository.update).not.toHaveBeenCalled();
+    expect(broadcastEvent).not.toHaveBeenCalled();
+  });
 });

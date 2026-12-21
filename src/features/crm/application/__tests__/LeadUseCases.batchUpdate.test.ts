@@ -323,3 +323,33 @@ describe('LeadUseCases.batchUpdateLeads — status + owner/tags em escrita únic
     });
   });
 });
+
+describe('LeadUseCases.batchUpdateLeads — verdade do lote (40 · Ravi)', () => {
+  it('lead ausente/de outro tenant conta como falha, sem sumir do total', async () => {
+    prismaMock.lead.findMany.mockResolvedValue([
+      { id: 'lead-1', status: 'Lead_Recebido', tags: null, owner: null },
+    ]);
+    const { useCases } = makeUseCases();
+
+    const result = await useCases.batchUpdateLeads('org-1', ['lead-1', 'lead-estrangeiro'], {
+      status: 'Qualificação (SDR)',
+    });
+
+    expect(result.total).toBe(2);
+    expect(result.updatedCount).toBe(1);
+    expect(result.failedCount).toBe(1);
+  });
+
+  it('rejeita IDs duplicados ou vazios antes de qualquer escrita', async () => {
+    const { useCases, repository } = makeUseCases();
+
+    await expect(
+      useCases.batchUpdateLeads('org-1', ['lead-1', 'lead-1'], { owner: 'user-9' }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.batchUpdateLeads('org-1', [' '], { owner: 'user-9' }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(prismaMock.lead.findMany).not.toHaveBeenCalled();
+    expect(repository.updateStatus).not.toHaveBeenCalled();
+  });
+});

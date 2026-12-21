@@ -155,20 +155,27 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     data: Partial<z.infer<typeof leadSchema>>,
     actorUserId?: string,
   ) {
+    let alreadyWon = false;
     if (data.status === WON_STATUS_LABEL) {
       if (!actorUserId)
         throw new AppError('Fechar um negócio exige um usuário autenticado identificado.', 401);
       const existing = await this.findById(organizationId, id);
       if (!existing) throw new AppError('Lead não encontrado.', 404);
-      await ensureManualDealClosureAllowed(prismaDealClosureGate, {
-        organizationId,
-        leadId: id,
-        actorUserId,
-      });
+      // Retry/idempotência: já ganho não é um novo fechamento — sem nova
+      // nota/evento do gate e sem novo DEAL_WON (falso sucesso duplicado).
+      alreadyWon = existing.status === WON_STATUS_LABEL;
+      if (alreadyWon && Object.keys(data).length === 1) return existing;
+      if (!alreadyWon) {
+        await ensureManualDealClosureAllowed(prismaDealClosureGate, {
+          organizationId,
+          leadId: id,
+          actorUserId,
+        });
+      }
     }
     const updated = await this.update(organizationId, id, data);
 
-    if (data.status === WON_STATUS_LABEL) {
+    if (data.status === WON_STATUS_LABEL && !alreadyWon) {
       broadcastEvent({ type: 'DEAL_WON', organizationId, payload: { leadId: id } });
     } else if (
       data.status &&
@@ -177,7 +184,7 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     ) {
       broadcastEvent({ type: 'DEAL_LOST', organizationId, payload: { leadId: id } });
     }
-    if (data.status) {
+    if (data.status && !alreadyWon) {
       this.syncStatusChangeToCrms(organizationId, id, updated.bitrixLeadId || null, {
         name: 'Lead Atualizado',
         amount: updated.amount ?? undefined,
@@ -216,22 +223,27 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     // status (usado por batchUpdateLeads para evitar gravação parcial entre duas updates).
     extraFields?: { owner?: string | null; tags?: string[] },
   ) {
+    let alreadyWon = false;
     if (newStatus === WON_STATUS_LABEL) {
       if (!actorUserId)
         throw new AppError('Fechar um negócio exige um usuário autenticado identificado.', 401);
       const existing = await this.findById(organizationId, id);
       if (!existing) throw new AppError('Lead não encontrado.', 404);
-      await ensureManualDealClosureAllowed(prismaDealClosureGate, {
-        organizationId,
-        leadId: id,
-        actorUserId,
-      });
+      alreadyWon = existing.status === WON_STATUS_LABEL;
+      if (alreadyWon && !extraFields) return existing;
+      if (!alreadyWon) {
+        await ensureManualDealClosureAllowed(prismaDealClosureGate, {
+          organizationId,
+          leadId: id,
+          actorUserId,
+        });
+      }
     }
     const updated = extraFields
       ? await this.repository.updateStatus(organizationId, id, newStatus, extraFields)
       : await this.repository.updateStatus(organizationId, id, newStatus);
 
-    if (newStatus === WON_STATUS_LABEL) {
+    if (newStatus === WON_STATUS_LABEL && !alreadyWon) {
       broadcastEvent({ type: 'DEAL_WON', organizationId, payload: { leadId: id } });
     } else if (
       newStatus.toLowerCase().includes('perdido') ||
@@ -707,6 +719,15 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     if (!leadIds || !Array.isArray(leadIds) || leadIds.length === 0) {
       throw new AppError('Nenhum lead informado para atualização.', 400);
     }
+    // Verdade do lote: ID vazio/duplicado não é sucesso silencioso, e lead
+    // ausente ou de outro tenant conta como falha no total solicitado —
+    // nunca some do denominador fabricando 100% de sucesso.
+    if (leadIds.some((id) => typeof id !== 'string' || id.trim() === '')) {
+      throw new AppError('Lead inválido na atualização em lote.', 400);
+    }
+    if (new Set(leadIds).size !== leadIds.length) {
+      throw new AppError('Lead duplicado na atualização em lote.', 400);
+    }
     const { prisma } = await import('../../../lib/prisma.js');
     const leads = await prisma.lead.findMany({
       where: { id: { in: leadIds }, organizationId, deletedAt: null },
@@ -727,7 +748,8 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
       : undefined;
 
     let updatedCount = 0;
-    let failedCount = 0;
+    // Não encontrados no tenant (inexistentes, deletados ou estrangeiros):
+    let failedCount = leadIds.length - leads.length;
     const statusChangedLeads: Lead[] = [];
     for (const lead of leads) {
       // Cada lead vive no seu próprio try/catch: antes, uma falha no meio do lote (ex.: erro de
@@ -818,6 +840,6 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
         );
       }
     }
-    return { updatedCount, total: leads.length, failedCount, statusChangedLeads };
+    return { updatedCount, total: leadIds.length, failedCount, statusChangedLeads };
   }
 }
