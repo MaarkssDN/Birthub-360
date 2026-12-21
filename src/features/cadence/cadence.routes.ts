@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../../lib/prisma.js';
+import { prisma, runInTransaction } from '../../lib/prisma.js';
 import { prismaOptOutRepository } from '../../shared/infra/PrismaOptOutRepository.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
 import { AppError } from '../../shared/middlewares/errorHandler.js';
@@ -195,6 +195,20 @@ router.get('/templates', (_req: Request, res: Response): void => {
   res.json({ success: true, data: CADENCE_JOURNEY_TEMPLATES });
 });
 
+/**
+ * Chave do advisory lock do seed de playbooks padrão: bigint (64 bits) derivado de
+ * sha256('cadence-seed:' + organizationId), mesmo padrão de `consentChainLockKey`
+ * (`prismaConsentAuditChain.repository.ts`) — evita a colisão de 32 bits do `hashtext`.
+ * Uma colisão só serializaria organizações a mais, nunca quebraria a corretude.
+ */
+export function cadenceSeedLockKey(organizationId: string): string {
+  return createHash('sha256')
+    .update(`cadence-seed:${organizationId}`)
+    .digest()
+    .readBigInt64BE(0)
+    .toString();
+}
+
 const handleSeedDefaultPlaybooks = async (
   req: Request,
   res: Response,
@@ -202,39 +216,53 @@ const handleSeedDefaultPlaybooks = async (
 ): Promise<void> => {
   try {
     const { organizationId, id: userId } = (req as AuthRequest).user;
-    const existing = await prisma.cadenceSequence.findMany({
-      where: {
-        organizationId,
-        active: true,
-        deletedAt: null,
+    // Serialização por organização (veredito Pietro 11): `name` NÃO é único por org por desenho
+    // (soft delete, from-template repetível, seed recria após desativar), então índice único
+    // global quebraria comportamento. Sem lock, dois seeds concorrentes leem "não existe" ao
+    // mesmo tempo e duplicam os playbooks padrão. Transação + advisory lock por organizationId
+    // (liberado no COMMIT/ROLLBACK) serializa só o seed da mesma org; orgs diferentes usam
+    // chaves diferentes e não se bloqueiam. Leitura de existentes e creates na MESMA transação:
+    // falha no meio não deixa seed parcial.
+    const createdSequences = await runInTransaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${cadenceSeedLockKey(organizationId)}::bigint)`;
+        const existing = await tx.cadenceSequence.findMany({
+          where: {
+            organizationId,
+            active: true,
+            deletedAt: null,
+          },
+          select: { name: true },
+        });
+        const existingNames = new Set(existing.map((s) => s.name));
+
+        const toCreate = DEFAULT_PLAYBOOK_TEMPLATES.filter((tpl) => !existingNames.has(tpl.name));
+
+        const created = [];
+        for (const template of toCreate) {
+          const seq = await tx.cadenceSequence.create({
+            data: {
+              organizationId,
+              name: template.name,
+              description: template.description,
+              touches: template.touches.map((t) => ({
+                order: t.order,
+                channel: t.channel,
+                delayHoursFromPrevious: t.delayHoursFromPrevious,
+                templateRef: t.templateRef,
+                stepTitle: t.stepTitle,
+                maxAttempts: t.maxAttempts || 1,
+                fallbackTouchOrder: t.fallbackTouchOrder,
+              })),
+              createdBy: userId,
+            },
+          });
+          created.push(seq);
+        }
+        return created;
       },
-      select: { name: true },
-    });
-    const existingNames = new Set(existing.map((s) => s.name));
-
-    const toCreate = DEFAULT_PLAYBOOK_TEMPLATES.filter((tpl) => !existingNames.has(tpl.name));
-
-    const createdSequences = [];
-    for (const template of toCreate) {
-      const seq = await prisma.cadenceSequence.create({
-        data: {
-          organizationId,
-          name: template.name,
-          description: template.description,
-          touches: template.touches.map((t) => ({
-            order: t.order,
-            channel: t.channel,
-            delayHoursFromPrevious: t.delayHoursFromPrevious,
-            templateRef: t.templateRef,
-            stepTitle: t.stepTitle,
-            maxAttempts: t.maxAttempts || 1,
-            fallbackTouchOrder: t.fallbackTouchOrder,
-          })),
-          createdBy: userId,
-        },
-      });
-      createdSequences.push(seq);
-    }
+      { organizationId },
+    );
 
     res.status(201).json({
       success: true,
