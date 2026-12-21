@@ -361,12 +361,16 @@ jobs:
       - name: Verify integrations (provedores externos)
         run: npm run verify:integrations
 
-      # verify:ai gera conteúdo real via GROQ_API_KEY/OPENAI_API_KEY (env do job), com
-      # OPENROUTER_API_KEY como fallback quando o Groq devolve 429 (cota diária) e a Cloudflare
-      # Workers AI (CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID) como reserva do OpenRouter. Bloqueante:
-      # sem motor configurado o script aborta — falha aqui é sinal real de regressão no Hub de IA.
-      - name: Verify AI (Hub de IA — geração real)
-        run: npm run verify:ai
+      # Verify AI desacoplado (decisão de Marcelo, 2026-12-19): a geração REAL via provedor
+      # (Groq/OpenRouter/Cloudflare) saiu do application gate — cota 402/429 e saída variável do
+      # modelo (ex.: icpAnalysis > 600) derrubavam PRs alheios ao Hub de IA sem sinal de regressão
+      # do delta. Ela continua existindo, bloqueante e visível, no workflow agendado/manual
+      # verify-ai-live.yml (falha lá é falha de workflow, com alerta — nunca continue-on-error).
+      # No gate fica a verificação DETERMINÍSTICA do mesmo contrato: testes sintéticos do Studio
+      # (schema/prompt/reparo de JSON com limites, geradores email/b2b_matrix) sem provedor, sem
+      # cota e sem gasto — e sem continue-on-error, ao contrário da suíte unitária completa acima.
+      - name: Verify AI determinístico (contrato Studio, sem provedor)
+        run: npm run test:unit -- src/features/intelligence/services/studio/__tests__/shared.test.ts src/features/intelligence/services/studio/generators/__tests__/email.test.ts src/features/intelligence/services/studio/generators/__tests__/b2bMatrix.test.ts
 
       - name: Run Build
         if: ${{ !cancelled() }}
