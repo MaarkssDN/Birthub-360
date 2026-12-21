@@ -14,10 +14,13 @@ import { useMemo } from 'react';
  *     isEmpty: (query.data ?? []).length === 0,
  *     isStale: query.isStale,
  *   });
- *   if (state.kind === 'loading') return <LoadingStateV2 />;
- *   if (state.kind === 'error')   return <ErrorStateV2 onRetry={refetch} />;
- *   if (state.kind === 'empty')   return <EmptyStateV2 />;
- *   return <StaleDataIndicatorV2 ... /> + conteúdo;
+ *   if (state.kind === 'loading') return <LoadingState />;
+ *   if (state.kind === 'error')   return <ErrorState title="..." onRetry={refetch} />;
+ *   if (state.kind === 'empty')   return <EmptyState title="..." description="..." />;
+ *   return <StaleDataIndicator ... /> + conteúdo;
+ *
+ * Componentes canônicos: `src/components/feedback` (S30-03), decisão D1 da
+ * Onda 0 de estados de UI (Agente 32 — Ema). A ilha `states/v2` foi removida.
  */
 
 export type UIStateKind = 'loading' | 'error' | 'empty' | 'stale' | 'ready';
