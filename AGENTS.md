@@ -528,7 +528,7 @@ Resumo das principais atribuições por domínio:
 ```
 server.ts, package.json, .agents/ESTADO_ATUAL.md
 → Agente 00 (exige aprovação humana)
-→ Agente 00 (respeitar as aprovações específicas por arquivo descritas ao fim desta seção)
+
 .agents/reviews/**
 → Agente 09 (Auditor Independente Silas)
 
@@ -545,9 +545,6 @@ scripts/security/check-rls-coverage.ts
 
 src/lib/queue/**, src/workers/**
 → Agente 23 (Pina)
-
-prisma/seed.ts, tests/fixtures/**
-→ Agente 14 (Bia); outros scripts de seed/testes exigem verificação do dono na matriz.
 
 src/features/billing/**
 → Agente 26 (Dália)
@@ -603,6 +600,8 @@ src/lib/auth/**, src/lib/auth/rbac/**
 .agents/handoffs/**
 → Cada agente cria seus próprios handoffs usando .agents/templates/HANDOFF.md
 ```
+
+Bia (Agente 14) é responsável por `prisma/seed.ts` e `tests/fixtures/**` conforme a matriz; para outros scripts de seed e testes, consulte a atribuição formal.
 
 `server.ts` exige aprovação explícita do 00 e do orquestrador humano.
 `package.json` e lockfile exigem aprovação explícita do 00.
