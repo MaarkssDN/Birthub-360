@@ -25,6 +25,11 @@ export const useRedisAuthState = async (
   redisClient: Redis,
   organizationId: string,
 ): Promise<{ state: AuthenticationState; saveCreds: () => Promise<void> }> => {
+  // Defesa em profundidade: organizationId com ':'/glob escaparia do
+  // namespace do tenant (leitura/escrita de sessão de outro tenant).
+  if (!organizationId || !/^[A-Za-z0-9._-]+$/.test(organizationId)) {
+    throw new Error('[WhatsApp] organizationId inválido para namespace de autenticação.');
+  }
   const prefix = `wa-auth:${organizationId}:`;
 
   const writeData = async (key: string, data: unknown) => {
