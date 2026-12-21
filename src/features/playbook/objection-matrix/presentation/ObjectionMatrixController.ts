@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { clampQueryPage } from '../../../../shared/http/queryLimit.js';
+import { clampQueryLimit, clampQueryPage } from '../../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../../shared/middlewares/authenticateToken.js';
 import type { ObjectionMatrixUseCases } from '../application/ObjectionMatrixUseCases.js';
@@ -13,7 +13,9 @@ export class ObjectionMatrixController {
       const { organizationId: orgId } = (req as AuthRequest).user;
       const brand = typeof req.query.brand === 'string' ? req.query.brand : undefined;
       const page = clampQueryPage(req.query.page);
-      const limit = parseInt(req.query.limit as string, 10) || 200;
+      // Default/teto históricos desta rota (200); entrada inválida, negativa,
+      // fracionária ou array não chega mais ao Prisma como take inválido.
+      const limit = clampQueryLimit(req.query.limit, { defaultLimit: 200, maxLimit: 200 });
       const result = await this.useCases.findItems(orgId, brand, page, limit);
       res.json({ success: true, data: result.data, meta: result.meta });
     } catch (error: any) {
