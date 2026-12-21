@@ -30,21 +30,27 @@ describe('FunnelBars', () => {
   it('calcula a largura da barra proporcional ao maior valor da lista', () => {
     render(<FunnelBars items={items} />);
     // maior valor é 80 (Lead inbound) -> 100%; Convertido (20) -> 25%
-    const inboundBar = screen.getByLabelText('Lead inbound: 80').querySelector('div');
-    const convertedBar = screen.getByLabelText('Convertido: 20').querySelector('div');
+    const rows = screen.getAllByRole('listitem');
+    const inboundBar = rows[0].querySelector('div[style]');
+    const convertedBar = rows[1].querySelector('div[style]');
     expect(inboundBar).toHaveStyle({ width: '100%' });
     expect(convertedBar).toHaveStyle({ width: '25%' });
   });
 
   it('não divide por zero quando todos os valores são 0 (usa piso de 1 pro máximo)', () => {
     render(<FunnelBars items={[{ id: 'x', label: 'Vazio', value: 0 }]} />);
-    const bar = screen.getByLabelText('Vazio: 0').querySelector('div');
+    const bar = screen.getByRole('listitem').querySelector('div[style]');
     expect(bar).toHaveStyle({ width: '0%' });
   });
 
   it('usa o tom "brand" por padrão quando `tone` não é passado', () => {
     render(<FunnelBars items={[{ id: 'x', label: 'Sem tom', value: 10 }]} />);
-    const bar = screen.getByLabelText('Sem tom: 10').querySelector('div');
+    const bar = screen.getByRole('listitem').querySelector('div[style]');
     expect(bar?.className).toContain('bg-brand');
+  });
+  it('é lista de leitura, sem botão falso (FIX-DESIGN-9 lote 45)', () => {
+    render(<FunnelBars items={items} />);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

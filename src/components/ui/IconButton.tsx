@@ -38,6 +38,9 @@ export interface IconButtonProps
     VariantProps<typeof iconButtonVariants> {
   magnetic?: boolean;
   soundClick?: boolean;
+  // Obrigatório: botão só de ícone sem nome acessível é inutilizável por
+  // leitor de tela (FIX-DESIGN-SYSTEM-2-20261215).
+  'aria-label': string;
 }
 
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(

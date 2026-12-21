@@ -13,7 +13,7 @@ import {
   Search,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { api } from '../../lib/api.js';
@@ -136,6 +136,8 @@ export function CommandPalette() {
   const { pathname } = useLocation();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const listboxId = useId();
+  const optionId = (index: number) => `${listboxId}-option-${index}`;
   const [activeIndex, setActiveIndex] = useState(0);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -568,6 +570,12 @@ export function CommandPalette() {
           <Search className="h-4 w-4 shrink-0 text-ink-2" strokeWidth={1.5} />
           <input
             ref={inputRef}
+            role="combobox"
+            aria-label="Buscar empresa, decisor ou comando"
+            aria-expanded={items.length > 0}
+            aria-controls={listboxId}
+            aria-activedescendant={items.length > 0 ? optionId(activeIndex) : undefined}
+            aria-autocomplete="list"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeydown}
@@ -582,59 +590,68 @@ export function CommandPalette() {
 
         <div className="flex-1 sm:max-h-[60vh] overflow-y-auto p-2.5">
           {items.length === 0 && (
-            <p className="px-3 py-8 text-center text-sm text-ink-2">
+            <p role="status" className="px-3 py-8 text-center text-sm text-ink-2">
               Nenhum resultado para &quot;{query}&quot;.
             </p>
           )}
-          {items.map((item, idx) => {
-            const showHeader = item.group !== groupCursor;
-            groupCursor = item.group;
-            const Icon = item.icon;
-            const isActive = idx === activeIndex;
-            return (
-              <div key={item.id}>
-                {showHeader && (
-                  <p className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-[0.08em] text-ink-2 first:pt-1">
-                    {item.group}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  onMouseEnter={() => {
-                    if (idx !== activeIndex) {
-                      setActiveIndex(idx);
-                      SoundFX.play('hover');
-                    }
-                  }}
-                  onClick={item.onSelect}
-                  className={`group flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-[13px] tracking-[-0.011em] motion-safe:transition-colors motion-safe:duration-200 ${
-                    isActive
-                      ? 'bg-[color:color-mix(in_srgb,var(--brand)_12%,var(--surface))] font-semibold text-ink'
-                      : 'font-medium text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink'
-                  }`}
-                >
-                  <span
-                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${
+          <div role="listbox" id={listboxId} aria-label="Resultados">
+            {items.map((item, idx) => {
+              const showHeader = item.group !== groupCursor;
+              groupCursor = item.group;
+              const Icon = item.icon;
+              const isActive = idx === activeIndex;
+              return (
+                <div key={item.id} role="presentation">
+                  {showHeader && (
+                    <p className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-[0.08em] text-ink-2 first:pt-1">
+                      {item.group}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    role="option"
+                    id={optionId(idx)}
+                    aria-selected={isActive}
+                    tabIndex={-1}
+                    onMouseEnter={() => {
+                      if (idx !== activeIndex) {
+                        setActiveIndex(idx);
+                        SoundFX.play('hover');
+                      }
+                    }}
+                    onClick={item.onSelect}
+                    className={`group flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-[13px] tracking-[-0.011em] motion-safe:transition-colors motion-safe:duration-200 ${
                       isActive
-                        ? 'bg-[color:color-mix(in_srgb,var(--brand)_18%,var(--surface))] text-primary ring-1 ring-[color:var(--brand-text)]'
-                        : 'text-ink-2'
+                        ? 'bg-[color:color-mix(in_srgb,var(--brand)_12%,var(--surface))] font-semibold text-ink'
+                        : 'font-medium text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  </span>
-                  <span className="flex-1 truncate font-semibold">{item.label}</span>
-                  {item.sublabel && (
-                    <span className="shrink-0 truncate text-xs text-ink-2 font-normal">
-                      {item.sublabel}
+                    <span
+                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${
+                        isActive
+                          ? 'bg-[color:color-mix(in_srgb,var(--brand)_18%,var(--surface))] text-primary ring-1 ring-[color:var(--brand-text)]'
+                          : 'text-ink-2'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
                     </span>
-                  )}
-                  {isActive && (
-                    <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-ink-2" strokeWidth={1.5} />
-                  )}
-                </button>
-              </div>
-            );
-          })}
+                    <span className="flex-1 truncate font-semibold">{item.label}</span>
+                    {item.sublabel && (
+                      <span className="shrink-0 truncate text-xs text-ink-2 font-normal">
+                        {item.sublabel}
+                      </span>
+                    )}
+                    {isActive && (
+                      <CornerDownLeft
+                        className="h-3.5 w-3.5 shrink-0 text-ink-2"
+                        strokeWidth={1.5}
+                      />
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         <div className="flex items-center justify-between border-t border-line bg-surface px-4 py-2.5 text-[11px] font-medium text-ink-2">

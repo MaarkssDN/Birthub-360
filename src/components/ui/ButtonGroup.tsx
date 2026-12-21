@@ -1,5 +1,6 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import type * as React from 'react';
-import { motion } from 'framer-motion';
+import { useId } from 'react';
 import { cn } from '../../lib/utils.js';
 import { SoundFX } from '../../lib/soundEffects.js';
 
@@ -31,6 +32,8 @@ export function ButtonGroup<T extends string = string>({
   soundFeedback = false,
   label,
 }: ButtonGroupProps<T>) {
+  const pillLayoutId = useId();
+  const reduceMotion = useReducedMotion();
   const sizeClasses = {
     sm: 'text-xs py-1 px-3',
     default: 'text-sm py-1.5 px-4',
@@ -61,7 +64,7 @@ export function ButtonGroup<T extends string = string>({
               onChange(item.value);
             }}
             className={cn(
-              'relative rounded-full font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring flex items-center gap-1.5 z-10 select-none',
+              'relative rounded-full font-medium motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring flex items-center gap-1.5 z-10 select-none',
               sizeClasses[size],
               isSelected ? 'text-ink font-bold' : 'text-ink-2 hover:text-ink',
               item.disabled && 'opacity-40 cursor-not-allowed',
@@ -70,12 +73,18 @@ export function ButtonGroup<T extends string = string>({
           >
             {isSelected && (
               <motion.div
-                layoutId="segmented-pill-active"
+                layoutId={pillLayoutId}
                 className="absolute inset-0 rounded-full bg-surface border border-brand/30 shadow-sm z-[-1]"
-                transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                transition={
+                  reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 450, damping: 35 }
+                }
               />
             )}
-            {item.icon && <span className="shrink-0">{item.icon}</span>}
+            {item.icon && (
+              <span aria-hidden="true" className="shrink-0">
+                {item.icon}
+              </span>
+            )}
             <span>{item.label}</span>
           </button>
         );
