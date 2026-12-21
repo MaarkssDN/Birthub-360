@@ -46,8 +46,11 @@ export interface MemberInvite {
   email: string;
   role: TeamRole;
   invitedBy: string;
+  /** Token bruto: só na resposta da criação. Leituras retornam ''. */
   token: string;
   expiresAt: Date;
+  acceptedAt: Date | null;
+  revokedAt: Date | null;
   createdAt: Date;
 }
 
@@ -64,7 +67,14 @@ export interface ITeamRepository {
   ): Promise<TeamMember>;
   removeMember(id: string, organizationId: string): Promise<void>;
   countOwners(organizationId: string): Promise<number>;
-  createInvite(invite: Omit<MemberInvite, 'id' | 'createdAt'>): Promise<MemberInvite>;
+  /** Usuário pelo e-mail em qualquer organização (bloqueio de transferência). */
+  findMemberByEmailGlobal(email: string): Promise<TeamMember | null>;
+  createInvite(
+    invite: Omit<MemberInvite, 'id' | 'createdAt' | 'acceptedAt' | 'revokedAt'>,
+  ): Promise<MemberInvite>;
   findInviteByToken(token: string): Promise<MemberInvite | null>;
-  deleteInvite(token: string): Promise<void>;
+  listInvites(organizationId: string): Promise<MemberInvite[]>;
+  revokeInvite(organizationId: string, inviteId: string): Promise<boolean>;
+  /** Consome o convite e aplica o papel, atomicamente. False se já consumido. */
+  consumeInvite(invite: MemberInvite, userId: string): Promise<boolean>;
 }

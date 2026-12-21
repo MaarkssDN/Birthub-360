@@ -46,6 +46,12 @@ router.get(
   },
 );
 
+// Aceite de convite: qualquer usuário autenticado (o convite define o papel);
+// validações de e-mail/organização/uso único vivem no use case (lote A2).
+router.post('/invite/accept', (req: Request, res: Response, next: NextFunction) =>
+  resolve().acceptInvite(req, res, next),
+);
+
 router.use(requireRole(['ADMIN']));
 
 // Rotas integradas via Clean Architecture / DI Container
@@ -76,6 +82,14 @@ router.post('/', async (req: Request, res: Response, next: NextFunction): Promis
 
 router.post('/invite', (req: Request, res: Response, next: NextFunction) =>
   resolve().inviteMember(req, res, next),
+);
+
+router.get('/invites', (req: Request, res: Response, next: NextFunction) =>
+  resolve().listInvites(req, res, next),
+);
+
+router.delete('/invites/:inviteId', (req: Request, res: Response, next: NextFunction) =>
+  resolve().revokeInvite(req, res, next),
 );
 
 router.put('/:memberId/role', (req: Request, res: Response, next: NextFunction) =>
