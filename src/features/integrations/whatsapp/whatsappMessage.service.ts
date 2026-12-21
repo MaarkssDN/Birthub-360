@@ -3,6 +3,7 @@ import { logger } from '../../../lib/logger.js';
 import { toE164BR } from '../../../lib/phone.js';
 import { prisma } from '../../../lib/prisma.js';
 import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
+import { purgePendingJobsForOptOutScope } from '../../../lib/queue/optOutPurge.js';
 import { scheduleConversationAnalysis } from '../../../lib/queue/whatsappSignal.worker.js';
 import { prismaOptOutRepository } from '../../cadence/infra/PrismaOptOutRepository.js';
 import { recordOptOutAndPurgePendingJobs } from '../../notifications/opt-out/optout.service.js';
@@ -57,7 +58,12 @@ export interface PersistWhatsAppMessageInput {
  * contato já cadastrado, vincula a um Lead em aberto e registra no timeline dele.
  *
  * Idempotente: `waMessageId` é único por organização, então uma reentrega do mesmo evento (comum
- * após reconexão do Baileys) não duplica o registro nem o evento de timeline.
+ * após reconexão do Baileys) não duplica o registro nem o evento de timeline. Exceção (Eli R2):
+ * mensagem inbound de STOP é reprocessada também em replay — se a primeira entrega persistiu a
+ * mensagem mas falhou ao gravar o opt-out, o replay é a chance de reparar; sem isso o número
+ * continuava elegível a disparos. Falha ao registrar opt-out/revogar opt-in PROPAGA: o webhook
+ * da Evolution responde 500 e retenta, e o handler do Baileys captura e grava dead-letter
+ * (`whatsapp.service.ts`, messages.upsert) — nenhum dos dois perde o erro em silêncio.
  */
 export async function persistWhatsAppMessage(input: PersistWhatsAppMessageInput): Promise<void> {
   if (!isIndividualChat(input.remoteJid)) return;
@@ -74,55 +80,60 @@ export async function persistWhatsAppMessage(input: PersistWhatsAppMessageInput)
     },
     select: { id: true },
   });
-  if (existing) return;
+  const isStop = input.direction === 'inbound' && isOptOutKeyword(input.body);
+  // Replay de mensagem comum: nada a fazer. Replay de STOP segue para o bloco de opt-out
+  // abaixo (R2), sem duplicar mensagem/eventos/timeline.
+  if (existing && !isStop) return;
 
   const contact = await findContactByPhone(input.organizationId, phoneE164);
   const lead = contact ? await findOpenLeadForContact(input.organizationId, contact.id) : null;
 
-  await prisma.whatsAppMessage.create({
-    data: {
-      organizationId: input.organizationId,
-      waMessageId: input.waMessageId,
-      direction: input.direction,
-      phoneE164,
-      body: input.body,
-      contactId: contact?.id,
-      leadId: lead?.id,
-    },
-  });
-
-  // Emissão de evento canônico de WhatsApp no DomainEventMesh
-  const waEventType =
-    input.direction === 'inbound' ? 'WHATSAPP_MESSAGE_RECEIVED' : 'WHATSAPP_MESSAGE_SENT';
-  await domainEventMesh
-    .publish<WhatsAppMessageEventPayload>(
-      {
-        eventType: waEventType,
-        eventVersion: '1.0.0',
+  if (!existing) {
+    await prisma.whatsAppMessage.create({
+      data: {
         organizationId: input.organizationId,
-        correlationId: `wa-${input.waMessageId}`,
-        producer: 'integrations.whatsapp',
-        aggregateId: lead?.id || contact?.id || phoneE164,
-        payload: {
-          waMessageId: input.waMessageId,
-          phoneE164,
-          body: input.body,
-          direction: input.direction,
-          contactId: contact?.id ?? null,
-          leadId: lead?.id ?? null,
-          remoteJid: input.remoteJid,
-        },
+        waMessageId: input.waMessageId,
+        direction: input.direction,
+        phoneE164,
+        body: input.body,
+        contactId: contact?.id,
+        leadId: lead?.id,
       },
-      // waMessageId é a identidade estável da mensagem no WhatsApp — reentregas do Baileys
-      // (comuns após reconexão) colidem aqui e não duplicam o evento na outbox.
-      { idempotencyKey: `wa-message:${input.waMessageId}` },
-    )
-    .catch((err) => {
-      logger.warn(
-        { err, waMessageId: input.waMessageId },
-        'Falha ao emitir evento de WhatsApp no domainEventMesh',
-      );
     });
+
+    // Emissão de evento canônico de WhatsApp no DomainEventMesh
+    const waEventType =
+      input.direction === 'inbound' ? 'WHATSAPP_MESSAGE_RECEIVED' : 'WHATSAPP_MESSAGE_SENT';
+    await domainEventMesh
+      .publish<WhatsAppMessageEventPayload>(
+        {
+          eventType: waEventType,
+          eventVersion: '1.0.0',
+          organizationId: input.organizationId,
+          correlationId: `wa-${input.waMessageId}`,
+          producer: 'integrations.whatsapp',
+          aggregateId: lead?.id || contact?.id || phoneE164,
+          payload: {
+            waMessageId: input.waMessageId,
+            phoneE164,
+            body: input.body,
+            direction: input.direction,
+            contactId: contact?.id ?? null,
+            leadId: lead?.id ?? null,
+            remoteJid: input.remoteJid,
+          },
+        },
+        // waMessageId é a identidade estável da mensagem no WhatsApp — reentregas do Baileys
+        // (comuns após reconexão) colidem aqui e não duplicam o evento na outbox.
+        { idempotencyKey: `wa-message:${input.waMessageId}` },
+      )
+      .catch((err) => {
+        logger.warn(
+          { err, waMessageId: input.waMessageId },
+          'Falha ao emitir evento de WhatsApp no domainEventMesh',
+        );
+      });
+  }
 
   // Opt-out inbound (STOP/SAIR/...): registrado para QUALQUER sujeito identificável — com lead
   // aberto, só com contato cadastrado, ou até só pelo telefone (o `phoneE164` já é um
@@ -132,7 +143,7 @@ export async function persistWhatsAppMessage(input: PersistWhatsAppMessageInput)
   // OptOutRecord nenhum — o número continuava elegível a disparos. `recordOptOutAndPurgePendingJobs`
   // registra E remove na hora os jobs já enfileirados para o mesmo sujeito (WhatsApp/cadência),
   // fechando a janela entre "pedir para parar" e "próximo envio agendado".
-  if (input.direction === 'inbound' && isOptOutKeyword(input.body)) {
+  if (isStop) {
     if (lead) {
       const currentFields = (lead.customFields as Record<string, unknown>) || {};
       // Mantém o flag legado (`customFields.optOutWhatsApp`) — outros pontos do código já
@@ -153,23 +164,36 @@ export async function persistWhatsAppMessage(input: PersistWhatsAppMessageInput)
     // scope 'global': "sair"/"parar"/"stop" são pedidos genéricos de parar contato, não uma
     // restrição explícita a um canal ("não me liga mais, pode mandar e-mail") — mesma regra
     // de interpretação do contrato de opt-out unificado.
-    await recordOptOutAndPurgePendingJobs(prismaOptOutRepository, {
-      organizationId: input.organizationId,
-      scope: 'global',
-      subject: { leadId: lead?.id ?? null, email: contact?.email ?? null, phoneE164 },
-      originChannel: 'whatsapp',
-      reason: lead
-        ? 'Lead pediu para parar de receber mensagens via WhatsApp'
-        : 'Contato pediu para parar de receber mensagens via WhatsApp',
-      evidence: input.body,
-    }).catch((error) => {
-      // O flag legado (quando há lead) já foi salvo acima — a falha aqui não pode apagar essa
-      // evidência, mas precisa ficar visível (não é um catch silencioso).
-      logger.error(
-        { err: error, leadId: lead?.id ?? null },
-        'Falha ao registrar opt-out unificado a partir do WhatsApp.',
-      );
+    // R2/idempotência: replay não duplica OptOutRecord global já existente para o sujeito
+    // (casa por leadId/e-mail/telefone); purga e revogação abaixo podem repetir sem dano.
+    // Falha de gravação propaga (ver doc da função) — nada de catch que só loga aqui.
+    const subject = { leadId: lead?.id ?? null, email: contact?.email ?? null, phoneE164 };
+    const orConditions: Array<Record<string, unknown>> = [{ phoneE164 }];
+    if (subject.leadId) orConditions.push({ leadId: subject.leadId });
+    if (subject.email) orConditions.push({ email: subject.email.trim().toLowerCase() });
+    const existingGlobalOptOut = await prisma.optOutRecord.findMany({
+      where: { organizationId: input.organizationId, scope: 'Global', OR: orConditions },
+      select: { id: true },
+      take: 1,
     });
+    if (existingGlobalOptOut.length > 0) {
+      await purgePendingJobsForOptOutScope({
+        organizationId: input.organizationId,
+        scope: 'global',
+        subject,
+      });
+    } else {
+      await recordOptOutAndPurgePendingJobs(prismaOptOutRepository, {
+        organizationId: input.organizationId,
+        scope: 'global',
+        subject,
+        originChannel: 'whatsapp',
+        reason: lead
+          ? 'Lead pediu para parar de receber mensagens via WhatsApp'
+          : 'Contato pediu para parar de receber mensagens via WhatsApp',
+        evidence: input.body,
+      });
+    }
 
     // PEND-135: o pedido de parada (STOP/SAIR) também revoga o consentimento opt-in do
     // titular — supressão de envio e prova de consentimento ficam consistentes. Import
@@ -180,15 +204,12 @@ export async function persistWhatsAppMessage(input: PersistWhatsAppMessageInput)
       contactId: contact?.id ?? null,
       leadId: lead?.id ?? null,
       phoneE164,
-    }).catch((error) => {
-      logger.error(
-        { err: error, leadId: lead?.id ?? null },
-        'Falha ao revogar consentimento opt-in de WhatsApp a partir do opt-out.',
-      );
     });
   }
 
-  if (lead && input.direction === 'inbound') {
+  // Timeline/análise/engajamento só na primeira entrega — replay de STOP já retornou
+  // pelo bloco acima sem duplicar evento (o `existing` barra aqui).
+  if (!existing && lead && input.direction === 'inbound') {
     await prisma.timelineEvent
       .create({
         data: {

@@ -19,6 +19,7 @@ vi.mock('../../../../lib/prisma.js', () => ({
       findFirst: vi.fn(),
     },
     lead: { findFirst: vi.fn(), update: vi.fn() },
+    contact: { findFirst: vi.fn(), update: vi.fn() },
     timelineEvent: { create: vi.fn() },
     // Usado pelo caminho real de opt-out (recordOptOutAndPurgePendingJobs -> PrismaOptOutRepository).
     optOutRecord: { create: vi.fn(), findMany: vi.fn() },
@@ -97,6 +98,8 @@ beforeEach(() => {
   messageMock.findFirst.mockResolvedValue(null);
   leadMock.findFirst.mockResolvedValue(null);
   leadMock.update.mockResolvedValue({});
+  (prisma.contact.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+  (prisma.contact.update as ReturnType<typeof vi.fn>).mockResolvedValue({});
   timelineMock.create.mockResolvedValue({});
   optOutRecordMock.create.mockResolvedValue({
     id: 'optout-1',
@@ -499,5 +502,67 @@ describe('persistWhatsAppMessage — opt-out inbound sem lead aberto + purga de 
 
     expect(optOutRecordMock.create).not.toHaveBeenCalled();
     expect(whatsappCommandQueueMock.getJobs).not.toHaveBeenCalled();
+  });
+});
+
+describe('persistWhatsAppMessage — R2 replay de STOP (Eli)', () => {
+  const STOP_JID = '5511999998888@s.whatsapp.net';
+
+  it('replay de STOP com mensagem já persistida registra opt-out (repara falha da 1ª entrega)', async () => {
+    messageMock.findUnique.mockResolvedValue({ id: 'existing' });
+    queryRawMock.mockResolvedValue([]);
+
+    await persistWhatsAppMessage({
+      organizationId: ORG,
+      waMessageId: 'm-stop-replay',
+      direction: 'inbound',
+      remoteJid: STOP_JID,
+      body: 'STOP',
+    });
+
+    expect(messageMock.create).not.toHaveBeenCalled();
+    expect(optOutRecordMock.create).toHaveBeenCalledTimes(1);
+    expect(optOutRecordMock.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ scope: 'Global', phoneE164: '+5511999998888' }),
+    });
+    expect(timelineMock.create).not.toHaveBeenCalled();
+  });
+
+  it('replay de STOP com opt-out global já registrado não duplica registro, mas purga', async () => {
+    messageMock.findUnique.mockResolvedValue({ id: 'existing' });
+    queryRawMock.mockResolvedValue([]);
+    optOutRecordMock.findMany.mockResolvedValue([{ id: 'opt-existing' }]);
+    const pending = {
+      id: 'job-pending',
+      data: { organizationId: ORG, number: '5511999998888' },
+      remove: vi.fn().mockResolvedValue(undefined),
+    };
+    whatsappCommandQueueMock.getJobs.mockResolvedValue([pending]);
+
+    await persistWhatsAppMessage({
+      organizationId: ORG,
+      waMessageId: 'm-stop-replay-2',
+      direction: 'inbound',
+      remoteJid: STOP_JID,
+      body: 'sair',
+    });
+
+    expect(optOutRecordMock.create).not.toHaveBeenCalled();
+    expect(pending.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha ao gravar opt-out propaga erro (webhook retenta / Baileys dead-letter)', async () => {
+    queryRawMock.mockResolvedValue([]);
+    optOutRecordMock.create.mockRejectedValue(new Error('db indisponível'));
+
+    await expect(
+      persistWhatsAppMessage({
+        organizationId: ORG,
+        waMessageId: 'm-stop-falha',
+        direction: 'inbound',
+        remoteJid: STOP_JID,
+        body: 'STOP',
+      }),
+    ).rejects.toThrow('db indisponível');
   });
 });

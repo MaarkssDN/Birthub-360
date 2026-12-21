@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
+import { purgePendingJobsForOptOutScope } from '../../../lib/queue/optOutPurge.js';
 import type {
   CadenceChannel,
   CadenceStep,
@@ -204,6 +205,15 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
       subject: { leadId: params.leadId },
       originChannel: params.channelSource,
       reason: params.reason,
+    });
+
+    // Escopo global: cancela também envios de WhatsApp já enfileirados para o lead
+    // (Eli — purga por canal; filas scanner de cadência/voz são por organização e
+    // continuam protegidas pelo gate na execução, ver lib/queue/optOutPurge.ts).
+    await purgePendingJobsForOptOutScope({
+      organizationId: params.organizationId,
+      scope: 'global',
+      subject: { leadId: params.leadId },
     });
 
     // Marcar todas as matrículas do lead no tenant como opted_out (durável).
