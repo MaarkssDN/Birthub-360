@@ -492,3 +492,209 @@ export async function createCalendarEvent(
 
   return { googleEventId: event.id, meetUrl, iCalUID: event.iCalUID ?? null };
 }
+
+export interface UpdateCalendarEventInput {
+  start: Date;
+  end: Date;
+  summary?: string;
+  attendees?: string[];
+}
+
+/**
+ * Reagenda um evento existente (Fatia 3 do booking nativo, R3): PATCH com
+ * `sendUpdates=none` pelo mesmo motivo da criação — o convite ao visitante
+ * vai pelo e-mail/ICS da aplicação (SEQUENCE incrementado), nunca duplicado
+ * pelo e-mail nativo do Google. Mantém o mesmo googleEventId/Meet.
+ */
+export async function updateCalendarEvent(
+  organizationId: string,
+  googleEventId: string,
+  input: UpdateCalendarEventInput,
+): Promise<CreateCalendarEventResult> {
+  const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(googleEventId)}?sendUpdates=none`;
+  const body = JSON.stringify({
+    ...(input.summary ? { summary: input.summary } : {}),
+    start: { dateTime: input.start.toISOString() },
+    end: { dateTime: input.end.toISOString() },
+    ...(input.attendees
+      ? { attendees: input.attendees.map((email) => ({ email })) }
+      : {}),
+  });
+
+  let accessToken = await getValidAccessToken(organizationId);
+  const patch = () =>
+    fetchWithTimeout(
+      url,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body,
+      },
+      15_000,
+      ['www.googleapis.com'],
+    );
+
+  let response = await patch();
+  if (response.status === 401) {
+    logger.warn(
+      { organizationId },
+      'Google Calendar retornou 401 ao reagendar evento — forçando renovação de token',
+    );
+    accessToken = await getValidAccessToken(organizationId, true);
+    response = await patch();
+  }
+  if (!response.ok) {
+    const errorBody = await response.text().catch(() => '');
+    logger.error(
+      { status: response.status, body: errorBody, organizationId },
+      'Falha ao reagendar evento no Google Calendar.',
+    );
+    throw new AppError(
+      `Falha ao reagendar evento no Google Calendar (HTTP ${response.status}).`,
+      502,
+    );
+  }
+  const event = (await response.json()) as {
+    id: string;
+    hangoutLink?: string;
+    iCalUID?: string;
+  };
+  const meetUrl =
+    event.hangoutLink && /^https:\/\/meet\.google\.com\//.test(event.hangoutLink)
+      ? event.hangoutLink
+      : null;
+  return { googleEventId: event.id, meetUrl, iCalUID: event.iCalUID ?? null };
+}
+
+export interface DeleteCalendarEventResult {
+  deleted: boolean;
+  /** true quando o Google já não tinha o evento (404/410) — cancelamento idempotente. */
+  alreadyGone: boolean;
+}
+
+/**
+ * Cancela um evento (Fatia 3, R3). Idempotente: 404/410 não é erro — o
+ * objetivo (evento fora do calendário) já está cumprido. Demais falhas
+ * lançam, nunca sucesso falso.
+ */
+export async function deleteCalendarEvent(
+  organizationId: string,
+  googleEventId: string,
+): Promise<DeleteCalendarEventResult> {
+  const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(googleEventId)}?sendUpdates=none`;
+  let accessToken = await getValidAccessToken(organizationId);
+  const del = () =>
+    fetchWithTimeout(
+      url,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } },
+      15_000,
+      ['www.googleapis.com'],
+    );
+
+  let response = await del();
+  if (response.status === 401) {
+    logger.warn(
+      { organizationId },
+      'Google Calendar retornou 401 ao cancelar evento — forçando renovação de token',
+    );
+    accessToken = await getValidAccessToken(organizationId, true);
+    response = await del();
+  }
+  if (response.status === 404 || response.status === 410) {
+    return { deleted: false, alreadyGone: true };
+  }
+  if (!response.ok) {
+    const errorBody = await response.text().catch(() => '');
+    logger.error(
+      { status: response.status, body: errorBody, organizationId },
+      'Falha ao cancelar evento no Google Calendar.',
+    );
+    throw new AppError(
+      `Falha ao cancelar evento no Google Calendar (HTTP ${response.status}).`,
+      502,
+    );
+  }
+  return { deleted: true, alreadyGone: false };
+}
+
+export interface CalendarBusyInterval {
+  start: Date;
+  end: Date;
+}
+
+/**
+ * Intervalos ocupados do calendário primário da conta conectada (Fatia 6
+ * prep, R2/R3) via events.list — o escopo atual `calendar.events` cobre a
+ * leitura de eventos, sem exigir escopo freebusy nem reconsentimento.
+ * Caveat R2: a conta é da ORGANIZAÇÃO, não do host; usar como busy do host
+ * só depois da decisão OAuth usuário×org. Eventos cancelados e marcados
+ * como livres (transparency=transparent) não ocupam. Dia inteiro
+ * (start.date) ocupa o dia todo em UTC — aproximação declarada até a
+ * decisão de fuso da Fatia 6.
+ */
+export async function getCalendarBusyIntervals(
+  organizationId: string,
+  timeMin: Date,
+  timeMax: Date,
+): Promise<CalendarBusyInterval[]> {
+  const params = new URLSearchParams({
+    timeMin: timeMin.toISOString(),
+    timeMax: timeMax.toISOString(),
+    singleEvents: 'true',
+    orderBy: 'startTime',
+    maxResults: '250',
+  });
+  const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events?${params.toString()}`;
+  let accessToken = await getValidAccessToken(organizationId);
+  const list = () =>
+    fetchWithTimeout(
+      url,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      15_000,
+      ['www.googleapis.com'],
+    );
+
+  let response = await list();
+  if (response.status === 401) {
+    logger.warn(
+      { organizationId },
+      'Google Calendar retornou 401 ao listar ocupados — forçando renovação de token',
+    );
+    accessToken = await getValidAccessToken(organizationId, true);
+    response = await list();
+  }
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    logger.error(
+      { status: response.status, body, organizationId },
+      'Falha ao listar intervalos ocupados do Google Calendar.',
+    );
+    throw new AppError(
+      `Falha ao consultar ocupados do Google Calendar (HTTP ${response.status}).`,
+      502,
+    );
+  }
+  const data = (await response.json()) as {
+    items?: Array<{
+      status?: string;
+      transparency?: string;
+      start?: { dateTime?: string; date?: string };
+      end?: { dateTime?: string; date?: string };
+    }>;
+  };
+  const intervals: CalendarBusyInterval[] = [];
+  for (const item of data.items || []) {
+    if (item.status === 'cancelled' || item.transparency === 'transparent') continue;
+    const startRaw = item.start?.dateTime || item.start?.date;
+    const endRaw = item.end?.dateTime || item.end?.date;
+    if (!startRaw || !endRaw) continue;
+    const start = new Date(startRaw);
+    const end = new Date(endRaw);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) continue;
+    intervals.push({ start, end });
+  }
+  return intervals.sort((a, b) => a.start.getTime() - b.start.getTime());
+}

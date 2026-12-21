@@ -1,10 +1,10 @@
 import { BRAND } from '../../config/brand.js';
 
 /**
- * Convite de reunião (ICS + e-mail HTML) — só o caminho de CRIAÇÃO existe hoje porque nenhum dos
- * dois pontos reais que chamam isto (`schedule-meeting` da Cadência e o agendamento público em
- * `booking.routes.ts`) tem fluxo de reagendamento/cancelamento; adicionar `kind: 'reschedule' |
- * 'cancel'` aqui seria construir para um caller que ainda não existe.
+ * Convite de reunião (ICS + e-mail HTML) — criação é o caminho em uso
+ * (`schedule-meeting` da Cadência e agendamento público em
+ * `booking.routes.ts`); `kind: 'reschedule' | 'cancel'` prepara a Fatia 3
+ * do booking nativo (mesmo UID, SEQUENCE incrementado, METHOD:CANCEL).
  *
  * Achado real (porta pro app principal do protótipo standalone `ATLAS_MEETING_HUB`, que já resolveu
  * isso): sem `METHOD:REQUEST` e um `UID` estável, a maioria dos clientes de e-mail mostra o `.ics`
@@ -65,6 +65,22 @@ export interface MeetingInviteInput {
   attendeeEmails: string[];
   /** Link do Google Meet, quando a videochamada foi criada com sucesso. */
   meetUrl: string | null;
+  /**
+   * Lembretes do cliente de calendário (VALARM) em horas antes do início —
+   * ex.: [24, 1] na deliberação do booking nativo. Opt-in: sem o campo,
+   * nenhum VALARM é emitido (comportamento anterior preservado). Quem chama
+   * decide os offsets ainda futuros; reagendar gera convite novo com os
+   * lembretes recalculados a partir do novo início.
+   */
+  reminderOffsetsHours?: readonly number[];
+  /**
+   * Ciclo de vida do convite (Fatia 3): 'request' (padrão, criação),
+   * 'reschedule' (mesmo UID, SEQUENCE incrementado) ou 'cancel'
+   * (METHOD:CANCEL + STATUS:CANCELLED, sem VALARM). Quem chama persiste e
+   * incrementa a sequência — aqui ela só é emitida.
+   */
+  kind?: 'request' | 'reschedule' | 'cancel';
+  sequence?: number;
 }
 
 function buildIcs(input: MeetingInviteInput): string {
@@ -73,10 +89,10 @@ function buildIcs(input: MeetingInviteInput): string {
     'VERSION:2.0',
     'PRODID:-//Birth Hub 360//Central de Inteligencia Comercial//PT-BR',
     'CALSCALE:GREGORIAN',
-    'METHOD:REQUEST',
+    `METHOD:${input.kind === 'cancel' ? 'CANCEL' : 'REQUEST'}`,
     'BEGIN:VEVENT',
     `UID:${icsEscape(input.uid)}`,
-    'SEQUENCE:0',
+    `SEQUENCE:${Math.max(0, Math.floor(input.sequence ?? 0))}`,
     `DTSTAMP:${icsStamp(new Date())}`,
     `DTSTART:${icsStamp(input.start)}`,
     `DTEND:${icsStamp(input.end)}`,
@@ -87,7 +103,21 @@ function buildIcs(input: MeetingInviteInput): string {
     ...input.attendeeEmails
       .filter((email) => email?.trim())
       .map((email) => `ATTENDEE;RSVP=TRUE;ROLE=REQ-PARTICIPANT:mailto:${email}`),
-    'STATUS:CONFIRMED',
+    `STATUS:${input.kind === 'cancel' ? 'CANCELLED' : 'CONFIRMED'}`,
+    // VALARM (RFC 5545): lembrete no cliente do visitante (Google/Outlook/
+    // Apple) sem depender de worker próprio. TRIGGER negativo = antes do
+    // início. Offsets inválidos/duplicados são descartados; cancelamento
+    // nunca carrega lembrete.
+    ...[...new Set(input.kind === 'cancel' ? [] : (input.reminderOffsetsHours ?? []))]
+      .filter((hours) => Number.isFinite(hours) && hours > 0)
+      .sort((a, b) => b - a)
+      .flatMap((hours) => [
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${icsEscape(input.title)}`,
+        `TRIGGER:-PT${hours}H`,
+        'END:VALARM',
+      ]),
     'END:VEVENT',
     'END:VCALENDAR',
   ];
@@ -98,7 +128,7 @@ export interface MeetingInviteEmail {
   subject: string;
   text: string;
   html: string;
-  icalEvent: { filename: string; method: 'REQUEST'; content: string };
+  icalEvent: { filename: string; method: 'REQUEST' | 'CANCEL'; content: string };
 }
 
 /** Monta o convite completo (assunto, texto, HTML com logo/paleta Birth Hub 360, e o anexo .ics) para um
@@ -131,7 +161,7 @@ export function buildMeetingInviteEmail(input: MeetingInviteInput): MeetingInvit
     }<hr style="margin:28px 0 16px;border:none;border-top:1px solid #eeeeee"><p style="margin:0;font-size:12px;color:#999999">Birth Hub 360º · Central de Comando Inteligente</p></div></div></body></html>`,
     icalEvent: {
       filename: 'convite.ics',
-      method: 'REQUEST',
+      method: input.kind === 'cancel' ? 'CANCEL' : 'REQUEST',
       content: buildIcs(input),
     },
   };
