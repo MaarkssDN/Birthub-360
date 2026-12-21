@@ -54,7 +54,8 @@ public class MainActivity extends BridgeActivity {
     // `validTabs`); a paridade dos três lados é validada por
     // tests/unit/navigation/android-valid-tabs-parity.test.ts e ios-valid-tabs-parity.test.ts
     // (auditoria DEM-20261115-001).
-    private static final Set<String> VALID_TABS = new HashSet<>(Arrays.asList(
+    // Package-private para teste unitario nativo (ExampleUnitTest).
+    static final Set<String> VALID_TABS = new HashSet<>(Arrays.asList(
         "dashboard", "workspace", "companies", "contacts", "crm", "crm360", "mesa-tratamento",
         "activities", "cadence", "prospect", "signals-risks", "intelligence", "market-intelligence",
         "propostas", "chatbook", "roleplay", "qualification_matrix", "objections_matrix",
@@ -103,8 +104,9 @@ public class MainActivity extends BridgeActivity {
 
         String tab = extractTab(data);
         if (tab == null) {
-            Log.w(TAG, "Deep link com formato não reconhecido: " + data);
-            showInvalidDeepLinkDialog(data.toString());
+            // Nunca logar a URI integral: query pode conter token (logcat).
+            Log.w(TAG, "Deep link com formato não reconhecido (scheme=" + data.getScheme() + ")");
+            showInvalidDeepLinkDialog();
             return;
         }
 
@@ -113,8 +115,8 @@ public class MainActivity extends BridgeActivity {
         }
 
         if (!VALID_TABS.contains(tab)) {
-            Log.w(TAG, "Deep link para destino desconhecido: " + data);
-            showInvalidDeepLinkDialog(data.toString());
+            Log.w(TAG, "Deep link para destino desconhecido (tab=" + tab + ")");
+            showInvalidDeepLinkDialog();
             return;
         }
 
@@ -170,10 +172,10 @@ public class MainActivity extends BridgeActivity {
         webView.post(() -> webView.loadUrl(targetUrl));
     }
 
-    private void showInvalidDeepLinkDialog(String uri) {
+    private void showInvalidDeepLinkDialog() {
         runOnUiThread(() -> new AlertDialog.Builder(this)
             .setTitle(getString(R.string.deep_link_invalid_title))
-            .setMessage(getString(R.string.deep_link_invalid_message, uri))
+            .setMessage(R.string.deep_link_invalid_message)
             .setPositiveButton(android.R.string.ok, null)
             .show());
     }
