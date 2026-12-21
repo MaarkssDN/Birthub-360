@@ -15,6 +15,16 @@ import type { InMemoryCadenceRunRepository } from './InMemoryCadenceRunRepositor
  * existe via `Lead.contact.email` no schema real) — por isso o construtor recebe um resolvedor de
  * e-mail por `leadId`, equivalente ao `LeadSubjectResolver` já usado pelo resto do teste.
  */
+function countsAsDeliveredTouch(attempt: { result: string; providerMessageId?: string | null }) {
+  // 'pending' (voz aguardando webhook) e sua forma persistida skipped+providerMessageId
+  // já atingiram o contato — contam para cap/espaçamento igual a 'sent'.
+  return (
+    attempt.result === 'sent' ||
+    attempt.result === 'pending' ||
+    (attempt.result === 'skipped' && attempt.providerMessageId != null)
+  );
+}
+
 export class InMemoryCadenceRateLimitPort implements CadenceRateLimitPort {
   constructor(
     private readonly runRepo: InMemoryCadenceRunRepository,
@@ -33,7 +43,7 @@ export class InMemoryCadenceRateLimitPort implements CadenceRateLimitPort {
       if (run.leadId !== leadId) continue;
       for (const attempt of run.attempts) {
         if (
-          attempt.result === 'sent' &&
+          countsAsDeliveredTouch(attempt) &&
           attempt.attemptedAt >= since &&
           attempt.attemptedAt <= until
         )
@@ -76,7 +86,7 @@ export class InMemoryCadenceRateLimitPort implements CadenceRateLimitPort {
     for (const run of runs) {
       if (run.leadId !== leadId) continue;
       for (const attempt of run.attempts) {
-        if (attempt.result !== 'sent') continue;
+        if (!countsAsDeliveredTouch(attempt)) continue;
         if (!last || attempt.attemptedAt > last.attemptedAt) {
           last = { channel: attempt.channel, attemptedAt: attempt.attemptedAt };
         }
