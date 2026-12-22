@@ -288,7 +288,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
           {connectionStatus === 'reconnecting'
             ? 'reconectando ao stream ao vivo'
             : 'conexão perdida'}
-          .{lastUpdateAt && ` Última atualização: ${new Date(lastUpdateAt).toLocaleTimeString()}.`}
+          .{lastUpdateAt && ` Última atualização: ${new Date(lastUpdateAt).toLocaleTimeString('pt-BR')}.`}
         </div>
       )}
 
@@ -414,7 +414,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
                           {alert.level}
                         </span>
                         <span className="font-mono text-slate-500">
-                          {new Date(alert.timestamp).toLocaleTimeString()}
+                          {new Date(alert.timestamp).toLocaleTimeString('pt-BR')}
                         </span>
                       </div>
                       <p>{alert.message}</p>
@@ -452,7 +452,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
               </button>
               {intervention?.active && (
                 <p className="text-[11px] text-slate-400 font-mono">
-                  Por {intervention.actorLabel} às {new Date(intervention.at).toLocaleTimeString()}
+                  Por {intervention.actorLabel} às {new Date(intervention.at).toLocaleTimeString('pt-BR')}
                 </p>
               )}
             </div>

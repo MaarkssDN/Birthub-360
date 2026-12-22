@@ -96,6 +96,10 @@ describe('Opt-out Multicanal & LGPD (B-13 e §27)', () => {
         'remover meu numero',
         'remover meu número',
         'fim',
+        'PARE',
+        'desinscrever',
+        'não envie mais',
+        'nao envie mais mensagens',
       ];
 
       for (const text of validCases) {

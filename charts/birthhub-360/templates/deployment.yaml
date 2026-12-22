@@ -6,7 +6,18 @@ metadata:
   labels:
     {{- include "birthhub-360.labels" . | nindent 4 }}
 spec:
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  strategy:
+    type: {{ .Values.strategy.type }}
+    {{- /* Recreate não aceita bloco rollingUpdate no apply; o default de
+           values sempre o traz, então omitir aqui (FIX-KUBERNETES-86). */}}
+    {{- if eq .Values.strategy.type "RollingUpdate" }}
+    rollingUpdate:
+      {{- toYaml .Values.strategy.rollingUpdate | nindent 6 }}
+    {{- end }}
   {{- if not .Values.autoscaling.enabled }}
+  # Omitido com o HPA ligado — do contrário, todo `helm upgrade` reverte a
+  # escala ajustada pelo HPA para o replicaCount fixo (FIX-KUBERNETES-15).
   replicas: {{ .Values.replicaCount }}
   {{- end }}
   selector:
@@ -20,9 +31,17 @@ spec:
       app.kubernetes.io/component: web
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
+      {{- if or (not .Values.existingConfigMap) (not .Values.existingSecret) .Values.podAnnotations }}
       annotations:
+        {{- if not .Values.existingConfigMap }}
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- end }}
+        {{- if not .Values.existingSecret }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
       labels:
         {{- include "birthhub-360.selectorLabels" . | nindent 8 }}
@@ -32,6 +51,9 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      terminationGracePeriodSeconds: 35
+      serviceAccountName: {{ include "birthhub-360.serviceAccountName" . }}
+      automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
@@ -42,13 +64,19 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: 3000
+              containerPort: {{ include "birthhub-360.webPort" . }}
               protocol: TCP
+          lifecycle:
+            preStop:
+              exec:
+                # Espera propagação de endpoints: sem isto, rollout corta
+                # requisições em voo para o pod que está saindo.
+                command: ["sh", "-c", "sleep 5"]
           envFrom:
             - configMapRef:
-                name: {{ include "birthhub-360.fullname" . }}-config
+                name: {{ include "birthhub-360.configName" . }}
             - secretRef:
-                name: {{ include "birthhub-360.fullname" . }}-secret
+                name: {{ include "birthhub-360.secretName" . }}
           # Boot roda prisma migrate deploy antes do Node subir; liveness so comeca apos o startup passar.
           startupProbe:
             httpGet:
@@ -63,14 +91,31 @@ spec:
               port: http
             initialDelaySeconds: 15
             periodSeconds: 20
+            timeoutSeconds: 4
+            failureThreshold: 3
           readinessProbe:
             httpGet:
               path: /health/ready
               port: http
             initialDelaySeconds: 5
             periodSeconds: 10
+            # Readiness faz SELECT 1 + ping Redis: default de 1s gera flapping.
+            timeoutSeconds: 4
+            failureThreshold: 3
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

@@ -49,6 +49,7 @@ export function Sidebar() {
   // Navigation state management for favorites and recents
   const [favorites, setFavorites] = useState<string[]>(['/dashboard', '/dashboard/agents/new']);
   const [recents, setRecents] = useState<string[]>([]);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   // Load favorites & recents on mount
   useEffect(() => {
@@ -56,56 +57,88 @@ export function Sidebar() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.settings) {
-          if (data.settings.favorites) {
-            setFavorites(data.settings.favorites);
-          }
-          if (data.settings.recentRoutes) {
-            setRecents(data.settings.recentRoutes);
-          }
+          // Settings são blob editável: só rotas string entram no estado,
+          // senão includes/filter da Sidebar quebram com tipo inesperado.
+          // Duplicatas do blob duplicariam itens e chaves React na lista.
+          // Rota fora do dashboard/vazia não é navegação da Sidebar e não
+          // pode voltar ao servidor no próximo PUT; lista limitada.
+          const routes = (value: unknown, limit = 50): string[] | null =>
+            Array.isArray(value)
+              ? [
+                  ...new Set(
+                    value
+                      .filter((item): item is string => typeof item === 'string')
+                      .map((item) => item.trim())
+                      .filter(
+                        (item) =>
+                          item.length <= 200 &&
+                          (item === '/dashboard' || item.startsWith('/dashboard/')) &&
+                          !item.includes('?') &&
+                          !item.includes('#'),
+                      ),
+                  ),
+                ].slice(0, limit)
+              : null;
+          const favorites = routes(data.settings.favorites);
+          if (favorites) setFavorites(favorites);
+          const recents = routes(data.settings.recentRoutes, 4);
+          if (recents) setRecents(recents);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setSettingsLoaded(true));
   }, []);
 
   // Track recent pages when location changes
   useEffect(() => {
-    const currentPath = location.pathname;
-    if (currentPath?.startsWith('/dashboard')) {
-      setRecents((prev) => {
-        const filtered = prev.filter((p) => p !== currentPath);
-        const updated = [currentPath, ...filtered].slice(0, 4);
+    // Só rastreia depois do GET inicial: antes dele, recents ainda é []
+    // e o PUT da rota atual sobrescreveria os recentes salvos no servidor
+    // com uma lista de um item só (perda silenciosa a cada reload).
+    if (!settingsLoaded) return;
+    const currentPath = typeof location.pathname === 'string' ? location.pathname.trim() : '';
+    if (currentPath.length > 200) return;
+    if (currentPath !== '/dashboard' && !currentPath?.startsWith('/dashboard/')) return;
+    setRecents((prev) => {
+      const filtered = prev.filter((p) => p !== currentPath);
+      const updated = [currentPath, ...filtered].slice(0, 4);
+      // PUT merges into the existing settings blob server-side; POST replaces it wholesale
+      // and would silently wipe out favorites/theme/other keys saved by other calls.
+      fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings: { recentRoutes: updated } }),
+      }).catch(() => {});
+      return updated;
+    });
+  }, [location.pathname, settingsLoaded]);
 
-        // PUT merges into the existing settings blob server-side; POST replaces it wholesale
-        // and would silently wipe out favorites/theme/other keys saved by other calls.
-        fetch('/api/settings', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ settings: { recentRoutes: updated } }),
-        }).catch(() => {});
-
-        return updated;
-      });
-    }
-  }, [location.pathname]);
-
-  const toggleFavorite = (e: React.MouseEvent, path: string) => {
+  const toggleFavorite = async (e: React.MouseEvent, path: string) => {
     e.preventDefault();
     e.stopPropagation();
-    let updated: string[];
-    if (favorites.includes(path)) {
-      updated = favorites.filter((p) => p !== path);
-      showToast('Item removido dos favoritos', 'info');
-    } else {
-      updated = [...favorites, path];
-      showToast('Item adicionado aos favoritos!', 'success');
-    }
+    path = typeof path === 'string' ? path.trim() : '';
+    if (path.length > 200 || (path !== '/dashboard' && !path.startsWith('/dashboard/'))) return;
+    const previous = favorites;
+    const removing = favorites.includes(path);
+    const updated = removing ? favorites.filter((p) => p !== path) : [...favorites, path].slice(0, 50);
     setFavorites(updated);
 
-    fetch('/api/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ settings: { favorites: updated } }),
-    }).catch(() => {});
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings: { favorites: updated } }),
+      });
+      // fetch resolves on HTTP errors too — success is only declared after
+      // the server confirms persistence, never before.
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      showToast(
+        removing ? 'Item removido dos favoritos' : 'Item adicionado aos favoritos!',
+        removing ? 'info' : 'success',
+      );
+    } catch {
+      setFavorites(previous);
+      showToast('Não foi possível salvar os favoritos. Tente novamente.', 'error');
+    }
   };
 
   const isActive = (path: string) =>

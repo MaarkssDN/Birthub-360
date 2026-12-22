@@ -15,6 +15,7 @@ import com.getcapacitor.BridgeActivity;
 
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -103,8 +104,10 @@ public class MainActivity extends BridgeActivity {
 
         String tab = extractTab(data);
         if (tab == null) {
-            Log.w(TAG, "Deep link com formato não reconhecido: " + data);
-            showInvalidDeepLinkDialog(data.toString());
+            // Nunca logar a URI completa: query pode carregar token/PII.
+            Log.w(TAG, "Deep link com formato não reconhecido: scheme=" + data.getScheme()
+                + " host=" + data.getHost());
+            showInvalidDeepLinkDialog(redactedDisplayUri(data));
             return;
         }
 
@@ -113,12 +116,21 @@ public class MainActivity extends BridgeActivity {
         }
 
         if (!VALID_TABS.contains(tab)) {
-            Log.w(TAG, "Deep link para destino desconhecido: " + data);
-            showInvalidDeepLinkDialog(data.toString());
+            Log.w(TAG, "Deep link para destino desconhecido: scheme=" + data.getScheme()
+                + " host=" + data.getHost());
+            showInvalidDeepLinkDialog(redactedDisplayUri(data));
             return;
         }
 
-        navigateTo(tab);
+        String suffix = extractSuffix(data);
+        if (suffix == null) {
+            Log.w(TAG, "Deep link com caminho profundo inseguro: scheme=" + data.getScheme()
+                + " host=" + data.getHost());
+            showInvalidDeepLinkDialog(redactedDisplayUri(data));
+            return;
+        }
+
+        navigateTo(tab, suffix);
     }
 
     /**
@@ -136,24 +148,74 @@ public class MainActivity extends BridgeActivity {
             return host == null ? "" : host;
         }
 
-        if ("https".equals(scheme) || "http".equals(scheme)) {
-            String path = data.getPath();
-            if (path == null || path.isEmpty()) {
-                return "";
+        if ("https".equals(scheme)) {
+            // App Link só do host canônico (espelha DEEP_LINK_HTTPS_HOSTS do handler TS
+            // e o intent-filter do manifest); http/host estranho não é deep link válido.
+            if (!"app.birthhub360.com.br".equals(data.getHost())) {
+                return null;
             }
-            String[] segments = path.split("/");
-            for (int i = 0; i < segments.length; i++) {
-                if ("app".equals(segments[i])) {
-                    return i + 1 < segments.length ? segments[i + 1] : "";
-                }
+            List<String> segments = data.getPathSegments();
+            if (segments.isEmpty() || !"app".equals(segments.get(0))) {
+                return null;
             }
-            return null;
+            return segments.size() > 1 ? segments.get(1) : "";
         }
 
         return null;
     }
 
-    private void navigateTo(@NonNull String tab) {
+    private static final String[] QUERY_ALLOWLIST = {
+        "lead", "deal", "contact", "company", "activity", "tab", "filtro", "funnel"
+    };
+
+    /**
+     * Caminho profundo + query allowlistada após a aba (FIX-PUSH-MOBILE-20261215):
+     * `birthhub360://crm?lead=<id>` e `https://app.birthhub360.com.br/app/crm/...`
+     * preservam a entidade. Segmento fora de [A-Za-z0-9._~-] ou query fora da
+     * allowlist é descartado/rejeitado — deep link é entrada não confiável.
+     * Retorna null para caminho inseguro.
+     */
+    @Nullable
+    private String extractSuffix(@NonNull Uri data) {
+        List<String> segments = data.getPathSegments();
+        List<String> deep;
+        if ("birthhub360".equals(data.getScheme())) {
+            deep = segments;
+        } else {
+            // https: [app, tab, ...profundo]
+            deep = segments.size() > 2 ? segments.subList(2, segments.size()) : Arrays.asList();
+        }
+        if (deep.size() > 6) {
+            return null;
+        }
+        StringBuilder suffix = new StringBuilder();
+        for (String segment : deep) {
+            if (segment == null || !segment.matches("[A-Za-z0-9][A-Za-z0-9._~-]*")
+                    || ".".equals(segment) || "..".equals(segment)) {
+                return null;
+            }
+            suffix.append('/').append(Uri.encode(segment));
+        }
+        StringBuilder query = new StringBuilder();
+        for (String key : QUERY_ALLOWLIST) {
+            String value = data.getQueryParameter(key);
+            if (value != null && !value.isEmpty() && value.length() <= 200
+                    && !value.contains(" ") && !value.contains("\\")) {
+                query.append(query.length() == 0 ? '?' : '&')
+                    .append(key).append('=').append(Uri.encode(value));
+            }
+        }
+        return suffix.toString() + query.toString();
+    }
+
+    /** URI para exibição/log sem query (query pode carregar token/PII). */
+    @NonNull
+    private String redactedDisplayUri(@NonNull Uri data) {
+        String path = data.getPath() == null ? "" : data.getPath();
+        return data.getScheme() + "://" + data.getHost() + path;
+    }
+
+    private void navigateTo(@NonNull String tab, @NonNull String suffix) {
         String serverUrl = getBridge() != null ? getBridge().getServerUrl() : null;
         if (serverUrl == null) {
             Log.w(TAG, "server.url ausente (ver capacitor.config.ts) — não é possível navegar para " + tab);
@@ -161,7 +223,7 @@ public class MainActivity extends BridgeActivity {
         }
 
         String base = serverUrl.endsWith("/") ? serverUrl.substring(0, serverUrl.length() - 1) : serverUrl;
-        String targetUrl = "dashboard".equals(tab) ? base + "/app" : base + "/app/" + tab;
+        String targetUrl = "dashboard".equals(tab) ? base + "/app" : base + "/app/" + tab + suffix;
 
         WebView webView = getBridge().getWebView();
         if (webView == null) {
