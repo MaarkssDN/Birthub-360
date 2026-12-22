@@ -1,4 +1,6 @@
 import { logger } from '../../lib/logger.js';
+import { prisma } from '../../lib/prisma.js';
+import { sanitizeAuditPayload } from '../../lib/security/auditSanitizer.js';
 import type { Automation } from './domain/Automation.js';
 import {
   type AutomationDiffLine,
@@ -57,10 +59,10 @@ export interface AutomationVersionTimeline {
 
 export const automationVersioningService = {
   /**
-   * Registra o estado ANTERIOR de uma automação como uma versão histórica, no momento em que ele
-   * está prestes a deixar de ser o estado atual (edição ou remoção). Nunca lança: histórico é
-   * auxiliar de auditoria, não pode derrubar a edição/remoção real que o motivou — mesmo
-   * raciocínio de `recordHistorySafely` em `automation.engine.ts`.
+   * Registra um estado da automação como versão histórica (criação, estado anterior à edição
+   * ou estado final antes da remoção). FAIL-CLOSED: se a gravação falhar, lança e a operação
+   * chamadora aborta — editar/remover sem trilha de auditoria é pior do que falhar a operação
+   * e deixar o usuário tentar de novo (governança G3).
    */
   async recordPriorState(
     organizationId: string,
@@ -80,10 +82,65 @@ export const automationVersioningService = {
       });
     } catch (err: any) {
       logger.error(
-        { err, automationId, organizationId },
-        'Falha ao registrar versão anterior da automação.',
+        { err, automationId, organizationId, changeReason },
+        'Falha ao registrar versão da automação; operação abortada (fail-closed).',
       );
+      throw err;
     }
+  },
+
+  /**
+   * G1: `AutomationVersion.automationId` é `onDelete: Cascade` (schema.prisma) — o delete
+   * físico da regra apaga TODO o histórico de versões junto, inclusive a versão 'delete'
+   * gravada segundos antes. A correção definitiva é schema/migration (Pietro 11/Vera 12:
+   * trocar a FK para `onDelete: SetNull` com `automationId` opcional, ou soft-delete com
+   * `deletedAt` em Automation). Até lá, esta guarda de código arquiva o histórico completo
+   * + estado final no `AuditLog` (sem FK para Automation, mesmo padrão de
+   * `automation-history.service.ts`) ANTES do delete. Diferente de `recordPriorState`,
+   * LANÇA em falha: quem chama não pode deletar sem o arquivo gravado (fail-closed),
+   * senão o histórico some em silêncio — exatamente o defeito G1.
+   */
+  async archiveHistoryBeforeDelete(
+    organizationId: string,
+    automation: Automation,
+    actor: AutomationVersionActor,
+  ): Promise<void> {
+    const history = await store.listByAutomation(organizationId, automation.id);
+    const MAX_ARCHIVED_VERSIONS = 200;
+    const details = {
+      version: 1,
+      automationId: automation.id,
+      organizationId,
+      deletedByUserId: actor.userId,
+      deletedByEmail: actor.email,
+      finalState: {
+        ...snapshotFrom(automation),
+        runCount: automation.runCount,
+        lastRunAt: automation.lastRunAt?.toISOString() ?? null,
+        createdAt: automation.createdAt.toISOString(),
+        updatedAt: automation.updatedAt.toISOString(),
+      },
+      historyTotal: history.length,
+      historyTruncated: history.length > MAX_ARCHIVED_VERSIONS,
+      history: history.slice(0, MAX_ARCHIVED_VERSIONS).map((record) => ({
+        id: record.id,
+        editedAt: record.createdAt.toISOString(),
+        editedByUserId: record.editedByUserId,
+        editedByEmail: record.editedByEmail,
+        changeReason: record.changeReason,
+        ...snapshotFrom(record),
+      })),
+    };
+    await prisma.auditLog.create({
+      data: {
+        action: 'AUTOMATION_DELETED_HISTORY_ARCHIVE',
+        entity: 'Automation',
+        entityId: automation.id,
+        tenantId: organizationId,
+        actorId: actor.userId,
+        details: JSON.stringify(sanitizeAuditPayload(details)),
+      },
+    });
   },
 
   /** Monta a linha do tempo completa (estado atual + histórico com diffs) para a tela. */

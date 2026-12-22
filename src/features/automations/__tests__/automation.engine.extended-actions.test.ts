@@ -9,6 +9,11 @@ vi.mock('../../../lib/queue/redis.js', () => ({
   queuesEnabled: false,
 }));
 
+const assertSafeOutboundUrlMock = vi.fn(async (url: string) => new URL(url));
+vi.mock('../../../lib/security/ssrfGuard.js', () => ({
+  assertSafeOutboundUrl: (...args: unknown[]) => assertSafeOutboundUrlMock(...(args as [string])),
+}));
+
 // buildTriggerIdempotencyKey real (função pura, sha256 estável): a chave de idempotência
 // do outbox para "Enrich lead" deriva dela, então o teste valida determinismo de verdade.
 vi.mock('../automation-idempotency.service.js', async (importOriginal) => {
@@ -16,6 +21,7 @@ vi.mock('../automation-idempotency.service.js', async (importOriginal) => {
   return {
     ...actual,
     claimAutomationTrigger: vi.fn().mockResolvedValue('claimed'),
+    releaseAutomationTrigger: vi.fn().mockResolvedValue(undefined),
   };
 });
 
@@ -29,10 +35,16 @@ vi.mock('../../../lib/prisma.js', () => ({
   prisma: {
     automation: {
       findMany: vi.fn(),
+      findFirst: vi.fn(async ({ where }: any) => ({
+        id: where.id,
+        updatedAt: new Date('2026-08-01T00:00:00.000Z'),
+      })),
       update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     lead: {
       update: vi.fn(),
+      findFirst: vi.fn().mockResolvedValue({ id: 'lead-ok' }),
     },
     activity: {
       create: vi.fn(),
@@ -114,6 +126,141 @@ describe('AutomationEngine — Extended Actions (P3.1 & P3.4)', () => {
         PermanentAutomationError,
       );
     });
+
+    it('recusa URL insegura (SSRF) sem chamar fetch e sem retry', async () => {
+      const mockFetch = vi.fn();
+      vi.stubGlobal('fetch', mockFetch);
+      assertSafeOutboundUrlMock.mockRejectedValueOnce(
+        new Error('Endereço não permitido (host interno/reservado).'),
+      );
+
+      const automation = {
+        id: 'auto-ssrf',
+        name: 'Webhook interno',
+        action: 'Chamar webhook externo',
+        actionConfig: { url: 'https://169.254.169.254/latest/meta-data/' },
+      };
+      const event = {
+        organizationId: 'org-test-1',
+        trigger: 'Lead criado' as const,
+        entity: 'Lead' as const,
+        entityId: 'lead-1',
+        data: {},
+      };
+
+      await expect((automationEngine as any).runAction(automation, event)).rejects.toThrow(
+        PermanentAutomationError,
+      );
+      expect(mockFetch).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
+    });
+
+    it.each([302, 400, 404])(
+      'status %i é permanente (sem retry de POST não-idempotente)',
+      async (status) => {
+        const mockFetch = vi.fn().mockResolvedValue({ ok: false, status, statusText: 'X' });
+        vi.stubGlobal('fetch', mockFetch);
+        const automation = {
+          id: 'auto-wh-status',
+          name: 'Webhook status',
+          action: 'Chamar webhook externo',
+          actionConfig: { url: 'https://api.empresa.com/hook' },
+        };
+        const event = {
+          organizationId: 'org-1',
+          trigger: 'Lead criado' as const,
+          entity: 'Lead' as const,
+          entityId: 'lead-1',
+          data: {},
+        };
+        await expect((automationEngine as any).runAction(automation, event)).rejects.toThrow(
+          PermanentAutomationError,
+        );
+        vi.unstubAllGlobals();
+      },
+    );
+
+    it('status 503 segue transitório (retryável)', async () => {
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValue({ ok: false, status: 503, statusText: 'Unavailable' });
+      vi.stubGlobal('fetch', mockFetch);
+      const automation = {
+        id: 'auto-wh-503',
+        name: 'Webhook 503',
+        action: 'Chamar webhook externo',
+        actionConfig: { url: 'https://api.empresa.com/hook' },
+      };
+      const event = {
+        organizationId: 'org-1',
+        trigger: 'Lead criado' as const,
+        entity: 'Lead' as const,
+        entityId: 'lead-1',
+        data: {},
+      };
+      const err = await (automationEngine as any).runAction(automation, event).catch((e: any) => e);
+      expect(err).toBeInstanceOf(Error);
+      expect(err).not.toBeInstanceOf(PermanentAutomationError);
+      vi.unstubAllGlobals();
+    });
+  });
+
+  describe('Lead de outro tenant (cross-tenant)', () => {
+    const event = {
+      organizationId: 'org-1',
+      trigger: 'Atividade concluída' as const,
+      entity: 'Activity' as const,
+      entityId: 'act-1',
+      data: { leadId: 'lead-de-outra-org' },
+    };
+
+    it('Criar atividade recusa lead fora do tenant sem escrever', async () => {
+      (prisma.lead.findFirst as any).mockResolvedValueOnce(null);
+      const automation = {
+        id: 'auto-ct-1',
+        name: 'Atividade cross',
+        action: 'Criar atividade',
+        actionConfig: { type: 'Follow_up', dueInDays: 1 },
+      };
+      await expect((automationEngine as any).runAction(automation, event)).rejects.toThrow(
+        PermanentAutomationError,
+      );
+      expect(prisma.lead.findFirst).toHaveBeenCalledWith({
+        where: { id: 'lead-de-outra-org', organizationId: 'org-1' },
+        select: { id: true },
+      });
+      expect(prisma.activity.create).not.toHaveBeenCalled();
+    });
+
+    it('Enrich lead recusa lead fora do tenant sem publicar', async () => {
+      (prisma.lead.findFirst as any).mockResolvedValueOnce(null);
+      const automation = {
+        id: 'auto-ct-2',
+        name: 'Enrich cross',
+        action: 'Enrich lead',
+        actionConfig: {},
+      };
+      await expect((automationEngine as any).runAction(automation, event)).rejects.toThrow(
+        PermanentAutomationError,
+      );
+      expect(domainEventMesh.publish).not.toHaveBeenCalled();
+    });
+
+    it('Cadência recusa leadId de config fora do tenant sem delegar', async () => {
+      (prisma.lead.findFirst as any).mockResolvedValueOnce(null);
+      const spy = vi.spyOn(cadenceIntegrationService, 'executeCadenceAction');
+      const automation = {
+        id: 'auto-ct-3',
+        name: 'Cadência cross',
+        action: 'Mover para outra etapa de cadência',
+        actionConfig: { cadenceId: 'cad-1', action: 'move_to_step', leadId: 'lead-de-outra-org' },
+      };
+      await expect((automationEngine as any).runAction(automation, event)).rejects.toThrow(
+        PermanentAutomationError,
+      );
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    });
   });
 
   describe('Mover para outra etapa de cadência (P3.4)', () => {
@@ -165,7 +312,7 @@ describe('AutomationEngine — Extended Actions (P3.1 & P3.4)', () => {
         action: 'Atualizar campo customizado',
         actionConfig: {
           entity: 'Lead',
-          field: 'notes',
+          field: 'title',
           value: 'Qualificado por {{sdrName}}',
         },
       };
@@ -182,8 +329,50 @@ describe('AutomationEngine — Extended Actions (P3.1 & P3.4)', () => {
 
       expect(prisma.lead.update).toHaveBeenCalledWith({
         where: { id: 'lead-200', organizationId: 'org-1' },
-        data: { notes: 'Qualificado por Ana Paula' },
+        data: { title: 'Qualificado por Ana Paula' },
       });
+    });
+
+    it('recusa campo fora da allowlist (ex.: organizationId) sem escrever', async () => {
+      const automation = {
+        id: 'auto-3b',
+        name: 'Campo proibido',
+        action: 'Atualizar campo customizado',
+        actionConfig: { entity: 'Lead', field: 'organizationId', value: 'org-outra' },
+      };
+      const event = {
+        organizationId: 'org-1',
+        trigger: 'Lead criado' as const,
+        entity: 'Lead' as const,
+        entityId: 'lead-200',
+        data: {},
+      };
+
+      await expect((automationEngine as any).runAction(automation, event)).rejects.toThrow(
+        PermanentAutomationError,
+      );
+      expect(prisma.lead.update).not.toHaveBeenCalled();
+    });
+
+    it('recusa entidade não suportada em vez de no-op silencioso', async () => {
+      const automation = {
+        id: 'auto-3c',
+        name: 'Entidade errada',
+        action: 'Atualizar campo customizado',
+        actionConfig: { entity: 'Company', field: 'title', value: 'x' },
+      };
+      const event = {
+        organizationId: 'org-1',
+        trigger: 'Lead criado' as const,
+        entity: 'Lead' as const,
+        entityId: 'lead-200',
+        data: {},
+      };
+
+      await expect((automationEngine as any).runAction(automation, event)).rejects.toThrow(
+        PermanentAutomationError,
+      );
+      expect(prisma.lead.update).not.toHaveBeenCalled();
     });
   });
 

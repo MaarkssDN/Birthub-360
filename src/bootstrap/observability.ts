@@ -5,6 +5,12 @@ import { logger } from '../lib/logger.js';
 import { httpMetricsMiddleware } from '../shared/middlewares/httpMetrics.js';
 import { observabilityMiddleware } from '../shared/middlewares/observability.js';
 import { requirePlatformOperator } from '../shared/middlewares/requirePlatformOperator.js';
+// Identidade do processo para a guarda de restart do cleanup de
+// automações (`automation_cleanup_process_info`, publicada na importação
+// do módulo): quem expõe /metrics desta aplicação publica a identidade
+// desde a partida, mesmo sem importar o motor de automações — sem isso,
+// o processo ficava fora da guarda e indistinguível de outro serviço.
+import '../features/automations/automation-cleanup-metrics.js';
 
 /**
  * Métrica http_server_duration_milliseconds (prom-client), consumida pelo alerta

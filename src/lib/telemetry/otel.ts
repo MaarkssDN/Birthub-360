@@ -40,6 +40,16 @@ if (!isTestEnv && !isSdkDisabled) {
     traceExporter: new OTLPTraceExporter({
       url: `${OTEL_ENDPOINT}/v1/traces`,
     }),
+    // Métricas desligadas neste SDK (só traces): sem `metricReaders`
+    // explícito, o sdk-node sobe o reader do env
+    // (OTEL_METRICS_EXPORTER + temporality delta via
+    // OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE) e este SDK,
+    // importado antes do tracing no server, registrava o
+    // MeterProvider global — o reader pinado cumulative + views do
+    // cleanup em src/lib/tracing.ts nunca governava o processo.
+    // Com [] o provider segue noop aqui e quem publica métricas é
+    // só o tracing (gate no teste de contrato das alert-rules).
+    metricReaders: [],
     instrumentations: [
       getNodeAutoInstrumentations({
         // Desabilita instrumentações ruidosas que não agregam valor de rastreamento aqui

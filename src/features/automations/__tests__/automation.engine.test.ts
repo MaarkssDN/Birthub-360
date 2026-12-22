@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { matchesConditions, renderTemplate } from '../automation.engine.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  AutomationEngine,
+  automationsEngineDisabled,
+  matchesConditions,
+  renderTemplate,
+} from '../automation.engine.js';
 
 describe('renderTemplate', () => {
   it('substitui o placeholder pelo valor do evento', () => {
@@ -62,9 +67,24 @@ describe('matchesConditions', () => {
     expect(matchesConditions({ status: '', owner: 'Marcelo' }, data)).toBe(true);
   });
 
-  it('ignora condições que não são objeto', () => {
-    expect(matchesConditions('lixo', data)).toBe(true);
-    expect(matchesConditions([1, 2], data)).toBe(true);
+  it('fail-closed: condições malformadas nunca disparam (G5)', () => {
+    expect(matchesConditions(42, data)).toBe(false);
+    expect(matchesConditions('lixo', data)).toBe(false);
+    expect(matchesConditions([1, 2], data)).toBe(false);
+    expect(matchesConditions(true, data)).toBe(false);
+  });
+
+  it('fail-closed: valor de condição fora do contrato não casa por coerção', () => {
+    expect(matchesConditions({ status: true }, { status: 'true' })).toBe(false);
+    expect(matchesConditions({ score: 80 }, data)).toBe(false);
+    expect(matchesConditions({ status: ['Proposta'] }, data)).toBe(false);
+  });
+
+  it('fail-closed: acima do teto de 20 condições não avalia nem dispara', () => {
+    const conditions = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`campo${i}`, 'x']));
+    expect(matchesConditions(conditions, data)).toBe(false);
+    const noTeto = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`campo${i}`, '']));
+    expect(matchesConditions(noTeto, data)).toBe(true);
   });
 });
 
@@ -115,5 +135,30 @@ describe('matchesConditions — operador numérico (regras de estagnação)', ()
   it('um objeto com mais de uma chave, ou uma chave desconhecida, não é tratado como operador (permanece igualdade estrita e nunca casa)', () => {
     expect(matchesConditions({ score: { gte: 1, lte: 2 } }, { score: 1 })).toBe(false);
     expect(matchesConditions({ score: { unknown: 1 } }, { score: 1 })).toBe(false);
+  });
+});
+
+describe('kill-switch do motor de automações', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('desligado por padrão; só AUTOMATIONS_ENGINE_DISABLED=true para o motor', () => {
+    expect(automationsEngineDisabled({})).toBe(false);
+    expect(automationsEngineDisabled({ AUTOMATIONS_ENGINE_DISABLED: '1' })).toBe(false);
+    expect(automationsEngineDisabled({ AUTOMATIONS_ENGINE_DISABLED: 'true' })).toBe(true);
+  });
+
+  it('handle retorna 0 sem executar regra com kill-switch ligado', async () => {
+    vi.stubEnv('AUTOMATIONS_ENGINE_DISABLED', 'true');
+    const engine = new AutomationEngine();
+    const executed = await engine.handle({
+      trigger: 'Lead Criado',
+      organizationId: 'org-1',
+      entity: 'Lead',
+      entityId: 'lead-1',
+      data: {},
+    } as never);
+    expect(executed).toBe(0);
   });
 });

@@ -14,6 +14,12 @@ import {
   pingRedis,
 } from '../lib/queue/redis.js';
 import { registerWorkerForRuntimeMetrics, setWorkerProcessUp } from '../lib/queue/metrics.js';
+// Identidade do processo para a guarda de restart do cleanup de
+// automações (`automation_cleanup_process_info`, publicada na importação
+// do módulo): worker de outro domínio expõe /metrics sem importar o
+// motor de automações e, sem a identidade, ficava fora da guarda de
+// restart do tenant sumido — indistinguível de outro serviço.
+import '../features/automations/automation-cleanup-metrics.js';
 import { warnUnconfiguredSecondaryIntegrations } from './integrationsHealthCheck.js';
 import {
   isPlatformOperatorTokenConfigured,

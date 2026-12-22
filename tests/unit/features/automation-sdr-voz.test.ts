@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    automation: { findMany: vi.fn(), update: vi.fn() },
+    automation: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     notification: { create: vi.fn() },
     activity: { create: vi.fn() },
     auditLog: { create: vi.fn() },
@@ -48,7 +48,9 @@ import { automationEngine, type AutomationEvent } from '@/features/automations/a
 
 const automationMock = prisma.automation as unknown as {
   findMany: ReturnType<typeof vi.fn>;
+  findFirst: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
+  updateMany: ReturnType<typeof vi.fn>;
 };
 const auditLogMock = prisma.auditLog as unknown as {
   create: ReturnType<typeof vi.fn>;
@@ -72,6 +74,7 @@ function regraLigar(over: Record<string, unknown> = {}) {
     action: 'Ligar via SDR de Voz',
     actionConfig: {},
     conditions: null,
+    updatedAt: new Date('2026-08-01T00:00:00.000Z'),
     ...over,
   };
 }
@@ -83,7 +86,12 @@ beforeEach(() => {
   // falha dependendo da hora em que o CI roda; terça-feira 13h local está sempre dentro da
   // janela padrão.
   vi.setSystemTime(new Date('2026-01-06T16:00:00Z'));
+  automationMock.findFirst.mockImplementation(async ({ where }: any) => ({
+    id: where.id,
+    updatedAt: new Date('2026-08-01T00:00:00.000Z'),
+  }));
   automationMock.update.mockResolvedValue({});
+  automationMock.updateMany.mockResolvedValue({ count: 1 });
   auditLogMock.create.mockResolvedValue({});
   mockCallLead.mockResolvedValue({ sessionId: 'sess-1', callSid: 'CA1', status: 'queued' });
 });
