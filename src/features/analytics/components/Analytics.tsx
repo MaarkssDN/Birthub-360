@@ -1,10 +1,8 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import {
-  AlertTriangle,
   BarChart3,
   Download,
   Flame,
-  Loader2,
   RefreshCw,
   Table2,
   TrendingDown,
@@ -12,6 +10,13 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { BarChart, LineChart } from '../../../components/charts/index.js';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
@@ -195,12 +200,14 @@ export function Analytics() {
   const [data, setData] = useState<AnalyticsDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | undefined>(undefined);
 
   const load = useCallback(async (period: number) => {
     setLoading(true);
     setError(null);
     try {
       setData(await analyticsApi.dashboard(period));
+      setLastUpdated(new Date());
     } catch (err: any) {
       setError((err as Error).message);
     } finally {
@@ -211,6 +218,16 @@ export function Analytics() {
   useEffect(() => {
     void load(months);
   }, [load, months]);
+
+  // Erro com métricas já exibidas degrada para stale (banner + dados),
+  // nunca erro em tela cheia por cima do conteúdo válido.
+  const uiState = useUIState({
+    isLoading: loading && !data,
+    isFetching: loading,
+    isError: Boolean(error),
+    hasData: data !== null,
+    isEmpty: data?.isEmpty ?? false,
+  });
 
   const monthlyData = (data?.monthly ?? []).map((p) => ({
     ...p,
@@ -274,33 +291,33 @@ export function Analytics() {
           }
         />
 
-        {error && (
-          <Card padding="lg" className="text-center">
-            <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-amber-400" />
-            <p className="text-sm text-ink-2 mb-4">{error}</p>
-            <Button variant="outline" onClick={() => void load(months)}>
-              Tentar novamente
-            </Button>
-          </Card>
+        {uiState.kind === 'error' && (
+          <ErrorState
+            title="Erro ao carregar métricas"
+            message={error ?? undefined}
+            onRetry={() => void load(months)}
+          />
         )}
 
-        {!data && loading && !error && (
-          <Card padding="lg" className="text-center text-ink-2 text-sm">
-            <Loader2 className="w-6 h-6 mx-auto mb-2 animate-spin" /> Carregando métricas…
-          </Card>
+        {uiState.kind === 'loading' && (
+          <LoadingState variant="skeleton" label="Carregando métricas…" />
         )}
 
-        {data?.isEmpty && !loading && !error && (
-          <Card padding="lg" className="text-center border-dashed">
-            <BarChart3 className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-            <h3 className="text-lg font-semibold text-title-default mb-1">
-              Ainda não há dados para analisar
-            </h3>
-            <p className="text-sm text-ink-2 max-w-md mx-auto">
-              Assim que a operação registrar empresas, leads e atividades, os indicadores aparecem
-              aqui.
-            </p>
-          </Card>
+        {(uiState.kind === 'stale' || (uiState.kind === 'empty' && uiState.isStale)) && (
+          <StaleDataIndicator
+            message="Falha ao atualizar — exibindo as últimas métricas carregadas."
+            lastUpdated={lastUpdated}
+            onRefresh={() => void load(months)}
+            isRefreshing={uiState.isRefreshing}
+          />
+        )}
+
+        {uiState.kind === 'empty' && !loading && (
+          <EmptyState
+            title="Ainda não há dados para analisar"
+            description="Assim que a operação registrar empresas, leads e atividades, os indicadores aparecem aqui."
+            icon={<BarChart3 className="h-5 w-5" />}
+          />
         )}
 
         {data && !data.isEmpty && (

@@ -3,7 +3,6 @@ import { motion } from 'framer-motion';
 import '../../../styles/page-accents/p03-titles.css';
 import {
   Activity as ActivityIcon,
-  AlertCircle,
   Calendar,
   CheckCircle2,
   CheckSquare,
@@ -27,7 +26,14 @@ import {
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
 import { Button } from '../../../components/ui/Button.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { useActivities } from '../../../hooks/useDatabase.js';
@@ -219,6 +225,14 @@ export function ActivityList() {
   // MEL-32 (Agente 23): memoizado — o grid renderiza até 100 cards com motion e
   // `filtered` era recomputado a cada render (inclusive digitação no formulário,
   // que não depende do filtro).
+  const uiState = useUIState({
+    isLoading: loading && activities.length === 0,
+    isFetching: loading,
+    isError: Boolean(error),
+    hasData: activities.length > 0,
+    isEmpty: !loading && activities.length === 0,
+  });
+
   const filtered = useMemo(() => {
     return activities.filter((a) => {
       if (filterMineOnly && currentUser?.name) {
@@ -441,58 +455,56 @@ export function ActivityList() {
           </div>
         </div>
 
-        {/* Error State */}
-        {error && (
-          <div className="p-4 rounded-2xl bg-danger/10 border border-danger/20 flex items-center gap-3 text-danger-active dark:text-danger text-sm font-semibold">
-            <AlertCircle className="w-5 h-5 shrink-0" />
-            <span>{error}</span>
-            <button
-              type="button"
-              onClick={refetch}
-              className="ml-auto text-xs underline cursor-pointer"
-            >
-              Tentar novamente
-            </button>
-          </div>
+        {/* Estados canônicos: erro/refetch com atividades exibidas não escondem a grade */}
+        {uiState.kind === 'error' && (
+          <ErrorState
+            title="Erro ao carregar atividades"
+            message={error ?? undefined}
+            onRetry={refetch}
+          />
+        )}
+        {(uiState.kind === 'stale' || (uiState.kind === 'empty' && uiState.isStale)) && (
+          <StaleDataIndicator
+            message="Falha ao atualizar — exibindo as atividades já carregadas."
+            onRefresh={refetch}
+            isRefreshing={uiState.isRefreshing}
+          />
         )}
 
-        {/* Loading Skeleton */}
-        {loading && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {[...Array(6)].map((_, i) => (
-              <SkeletonCard key={i} />
-            ))}
-          </div>
+        {uiState.kind === 'loading' && (
+          <LoadingState
+            variant="skeleton"
+            label="Carregando compromissos…"
+            skeleton={
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {[...Array(6)].map((_, i) => (
+                  <SkeletonCard key={i} />
+                ))}
+              </div>
+            }
+          />
         )}
 
-        {/* Empty State */}
-        {!loading && !error && filtered.length === 0 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.24, ease: 'easeOut' }}
-            className="flex flex-col items-center justify-center py-24 space-y-4 text-ink-2"
-          >
-            <div className="w-20 h-20 rounded-full bg-surface-2 flex items-center justify-center">
-              <Calendar className="w-10 h-10 text-ink-2" />
-            </div>
-            <p className="font-extrabold text-ink-2 text-base">Nenhuma atividade encontrada</p>
-            <p className="text-xs text-ink-2">
-              Clique em &quot;Nova Atividade&quot; ou use &quot;Modelos Rápidos&quot; para agendar
-              tarefas pós-demo.
-            </p>
-            <button
-              type="button"
-              onClick={() => setIsFormOpen(true)}
-              className="mt-2 flex items-center gap-2 bg-brand-active text-on-brand font-bold text-xs px-5 py-2.5 rounded-xl cursor-pointer"
-            >
-              <Plus className="w-4 h-4" /> Criar Primeira Atividade
-            </button>
-          </motion.div>
+        {uiState.kind === 'empty' && !loading && (
+          <EmptyState
+            title="Nenhuma atividade encontrada"
+            description='Clique em "Nova Atividade" ou use "Modelos Rápidos" para agendar tarefas pós-demo.'
+            icon={<Calendar className="h-5 w-5" />}
+            actionLabel="Criar Primeira Atividade"
+            onAction={() => setIsFormOpen(true)}
+          />
+        )}
+
+        {activities.length > 0 && filtered.length === 0 && !loading && (
+          <EmptyState
+            title="Nenhuma atividade para este filtro"
+            description="Ajuste a busca ou limpe os filtros para ver as atividades carregadas."
+            icon={<Search className="h-5 w-5" />}
+          />
         )}
 
         {/* Activity Cards Grid */}
-        {!loading && !error && filtered.length > 0 && (
+        {filtered.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {filtered.map((a, idx) => {
               const typeKey = a.type?.toLowerCase();
