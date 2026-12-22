@@ -9,6 +9,12 @@ name: Migration Safety Gate
 #
 # Teste local equivalente:
 #   npx tsx scripts/db/check-migration-safety.ts
+#   npx vitest run -c vitest.unit.config.ts tests/unit/scripts/check-migration-safety.test.ts
+#
+# O gate também audita a higiene estrutural (nome/timestamp/SQL solto na raiz,
+# destrutivo sem `-- ROLLBACK:`); por isso dispara também quando o teste do
+# gate ou qualquer SQL solto na raiz muda — sem isso, reintroduzir um
+# `migrate.sql` avulso não acionaria o workflow que o reprova.
 #
 # O check é full-scan e barato (somente leitura de arquivos .sql); não precisa de
 # diff — qualquer migration destrutiva nova já existente na branch reprova o gate.
@@ -19,6 +25,8 @@ on:
       - 'prisma/migrations/**'
       - 'prisma/schema.prisma'
       - 'scripts/db/check-migration-safety.ts'
+      - 'tests/unit/scripts/check-migration-safety.test.ts'
+      - '*.sql'
       - '.github/workflows/migration-safety.yml'
   workflow_dispatch:
 
@@ -48,3 +56,6 @@ jobs:
 
       - name: Run migration safety gate
         run: npx tsx scripts/db/check-migration-safety.ts
+
+      - name: Run migration safety gate tests
+        run: npx vitest run -c vitest.unit.config.ts tests/unit/scripts/check-migration-safety.test.ts
