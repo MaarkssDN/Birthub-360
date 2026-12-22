@@ -131,8 +131,7 @@ export function MultiRegionFailoverPanel() {
                     {info.flag}
                   </span>
                   <div>
-                    <span className="font-mono text-xs font-bold text-ink block">{regionId}</span>
-                    <span className="text-[11px] text-ink-2">{info.name}</span>
+                    <span className="text-xs font-bold text-ink block">{info.name}</span>
                   </div>
                 </div>
 
