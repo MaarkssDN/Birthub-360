@@ -3979,7 +3979,9 @@ model ThreeCXCallEvent {
 
 model PublicBookingLink {
   id             String       @id @default(cuid())
-  slug           String       @unique
+  /// Único por organização (@@unique composto abaixo), não global: o mesmo
+  /// slug pode existir em organizações diferentes; URL pública escopada.
+  slug           String
   title          String
   description    String?
   durationMin    Int          @default(30)
@@ -3991,6 +3993,7 @@ model PublicBookingLink {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
+  @@unique([organizationId, slug])
   @@index([organizationId, userId])
   @@index([slug])
 }
