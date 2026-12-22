@@ -49,39 +49,48 @@ export async function runDailyExecutiveSummaryJob(): Promise<ExecutiveSummaryOrg
 
   for (const { id: organizationId } of organizations) {
     await requestContext.run({ tenantId: organizationId }, async () => {
-      const leadsToday = await prisma.lead.findMany({
-        where: {
-          organizationId,
-          updatedAt: { gte: startOfDay },
-        },
-        select: {
-          id: true,
-          status: true,
-          title: true,
-          score: true,
-          temperature: true,
-        },
-      });
+      // FIX-QUERY-INDICES-5-20261215 (Cora 16): antes carregava TODOS os leads atualizados
+      // hoje da organização (sem teto) só para contar por status em memória e amostrar 50.
+      // Agora: contagem agregada no banco (groupBy status) + amostra limitada e estável
+      // (50 mais recentes). Lead soft-deletado sai da contagem (antes inflava o resumo).
+      const leadsWhere = {
+        organizationId,
+        deletedAt: null,
+        updatedAt: { gte: startOfDay },
+      };
+      const [statusCounts, sample] = await Promise.all([
+        prisma.lead.groupBy({
+          by: ['status'],
+          where: leadsWhere,
+          _count: { _all: true },
+        }),
+        prisma.lead.findMany({
+          where: leadsWhere,
+          select: { status: true, score: true },
+          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+          take: 50,
+        }),
+      ]);
 
-      if (leadsToday.length === 0) {
+      const totalLeads = statusCounts.reduce((sum, row) => sum + row._count._all, 0);
+      if (totalLeads === 0) {
         results.push({ organizationId, summary: 'Sem movimentações.' });
         return;
       }
 
-      const ganhos = leadsToday.filter((l) => l.status === 'Convertido_em_Oportunidade').length;
-      const perdidos = leadsToday.filter((l) => l.status === 'Lead_Desqualificado').length;
-      const novos = leadsToday.filter((l) => l.status === 'Lead_Recebido').length;
+      const countByStatus = (status: string) =>
+        statusCounts.find((row) => row.status === status)?._count._all ?? 0;
+      const ganhos = countByStatus('Convertido_em_Oportunidade');
+      const perdidos = countByStatus('Lead_Desqualificado');
+      const novos = countByStatus('Lead_Recebido');
 
-      const reportData = `Total de leads atualizados: ${leadsToday.length}
+      const reportData = `Total de leads atualizados: ${totalLeads}
 Convertidos em Oportunidade: ${ganhos}
 Desqualificados/Perdidos: ${perdidos}
 Novos Leads Recebidos: ${novos}
 
 Lista parcial (amostra):
-${leadsToday
-  .slice(0, 50)
-  .map((l) => `- Status: ${l.status}, Score: ${l.score || 'N/A'}`)
-  .join('\n')}`;
+${sample.map((l) => `- Status: ${l.status}, Score: ${l.score || 'N/A'}`).join('\n')}`;
 
       try {
         const model = getAiModel('local-llama3-fast', 0.5, 'exec-summary');
@@ -110,7 +119,7 @@ ${leadsToday
             source: 'DAILY_AUTO',
             content: summaryText,
             metrics: {
-              totalLeadsAtualizados: leadsToday.length,
+              totalLeadsAtualizados: totalLeads,
               ganhos,
               perdidos,
               novos,
