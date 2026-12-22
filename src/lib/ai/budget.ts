@@ -3,7 +3,7 @@ import { AppError } from '../../shared/middlewares/errorHandler.js';
 import { requestContext } from '../async-context.js';
 import { logger } from '../logger.js';
 import { prisma } from '../prisma.js';
-import { cacheConnection } from '../queue/redis.js';
+import { cacheConnection, redisConfigured } from '../queue/redis.js';
 import { recordAiBudgetBlocked, recordOrgAiBudgetBlocked } from './metrics.js';
 
 /**
@@ -33,6 +33,7 @@ let localCacheFallback: LocalCacheState | null = null;
 /** Só para testes: limpa o cache do custo mensal (Redis e o fallback local) entre casos. */
 export async function __resetAiBudgetCacheForTests(): Promise<void> {
   localCacheFallback = null;
+  if (!redisConfigured) return;
   try {
     await cacheConnection.del(CACHE_KEY);
   } catch {
@@ -45,6 +46,29 @@ function currentMonthStart(): Date {
   d.setDate(1);
   d.setHours(0, 0, 0, 0);
   return d;
+}
+
+/**
+ * Lê custo cacheado validando o valor: entrada corrompida ('abc', NaN,
+ * negativa) NÃO pode virar custo — NaN em comparação é sempre false e o
+ * teto nunca bloquearia (falso sucesso). Inválida é expulsa e recalculada.
+ * Sem Redis configurado nem tenta a conexão (não paga commandTimeout).
+ */
+async function readCachedCostUsd(cacheKey: string): Promise<number | null> {
+  if (!redisConfigured) return null;
+  const cached = await cacheConnection.get(cacheKey);
+  if (cached === null) return null;
+  const parsed = Number(cached);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    await cacheConnection.del(cacheKey).catch(() => undefined);
+    return null;
+  }
+  return parsed;
+}
+
+async function writeCachedCostUsd(cacheKey: string, value: number, ttlSeconds: number): Promise<void> {
+  if (!redisConfigured) return;
+  await cacheConnection.set(cacheKey, value.toString(), 'EX', ttlSeconds);
 }
 
 /**
@@ -76,8 +100,8 @@ async function computeMonthCostUsd(): Promise<number> {
  */
 export async function getMonthCostUsd(): Promise<number> {
   try {
-    const cached = await cacheConnection.get(CACHE_KEY);
-    if (cached !== null) return Number(cached);
+    const cached = await readCachedCostUsd(CACHE_KEY);
+    if (cached !== null) return cached;
   } catch (err: any) {
     logger.warn(
       { err },
@@ -101,7 +125,7 @@ export async function getMonthCostUsd(): Promise<number> {
 
   localCacheFallback = { value: fresh, expiresAt: now + CACHE_TTL_SECONDS * 1000 };
   try {
-    await cacheConnection.set(CACHE_KEY, fresh.toString(), 'EX', CACHE_TTL_SECONDS);
+    await writeCachedCostUsd(CACHE_KEY, fresh, CACHE_TTL_SECONDS);
   } catch (err: any) {
     logger.warn(
       { err },
@@ -199,10 +223,13 @@ async function computeOrgMonthCostUsd(organizationId: string): Promise<number> {
  * total antigo com o novo: o primeiro check do mês novo simplesmente recalcula do zero.
  */
 async function getOrgMonthCostUsd(organizationId: string): Promise<number> {
+  // Tenant com ':' colidiria com o custo cacheado de outro tenant; nesse
+  // caso não cacheia (recalcula escopado no Postgres), nunca compartilha.
+  const cacheable = /^[A-Za-z0-9._-]+$/.test(organizationId);
   const cacheKey = `${ORG_CACHE_KEY_PREFIX}${organizationId}:${currentMonthKey()}`;
   try {
-    const cached = await cacheConnection.get(cacheKey);
-    if (cached !== null) return Number(cached);
+    const cached = cacheable ? await readCachedCostUsd(cacheKey) : null;
+    if (cached !== null) return cached;
   } catch (err: any) {
     logger.warn(
       { err, organizationId },
@@ -211,7 +238,7 @@ async function getOrgMonthCostUsd(organizationId: string): Promise<number> {
   }
 
   const now = Date.now();
-  const local = localOrgCostCache.get(cacheKey);
+  const local = cacheable ? localOrgCostCache.get(cacheKey) : undefined;
   if (local && local.expiresAt > now) return local.value;
 
   let fresh: number;
@@ -225,9 +252,16 @@ async function getOrgMonthCostUsd(organizationId: string): Promise<number> {
     return 0;
   }
 
-  localOrgCostCache.set(cacheKey, { value: fresh, expiresAt: now + ORG_CACHE_TTL_SECONDS * 1000 });
+  if (cacheable) {
+    // Bounded: chaves org:mês acumulariam para sempre num processo longo.
+    if (localOrgCostCache.size >= 500 && !localOrgCostCache.has(cacheKey)) {
+      const oldestKey = localOrgCostCache.keys().next().value;
+      if (oldestKey !== undefined) localOrgCostCache.delete(oldestKey);
+    }
+    localOrgCostCache.set(cacheKey, { value: fresh, expiresAt: now + ORG_CACHE_TTL_SECONDS * 1000 });
+  }
   try {
-    await cacheConnection.set(cacheKey, fresh.toString(), 'EX', ORG_CACHE_TTL_SECONDS);
+    if (cacheable) await writeCachedCostUsd(cacheKey, fresh, ORG_CACHE_TTL_SECONDS);
   } catch (err: any) {
     logger.warn(
       { err, organizationId },

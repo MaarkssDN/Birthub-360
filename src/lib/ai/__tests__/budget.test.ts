@@ -31,6 +31,7 @@ vi.mock('../../logger.js', () => ({
 // (resetado a cada teste via __resetOrgAiBudgetCacheForTests), sem depender de um Redis real nem
 // mascarar o comportamento por trás de um mock de cache "sempre acerta".
 vi.mock('../../queue/redis.js', () => ({
+  redisConfigured: true,
   cacheConnection: {
     get: vi.fn().mockRejectedValue(new Error('Redis indisponível (teste)')),
     set: vi.fn().mockRejectedValue(new Error('Redis indisponível (teste)')),
