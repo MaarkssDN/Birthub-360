@@ -4,6 +4,9 @@ import { env } from '../../config/env.js';
 /** SMTP_HOST ausente — sem isto, o transporte real não existe; quem chamou decide o fallback. */
 export class MailerNotConfiguredError extends Error {}
 
+/** SMTP recusou todos os destinatários — envio NÃO aconteceu, apesar de `sendMail` resolver. */
+export class EmailDeliveryRejectedError extends Error {}
+
 export interface SendEmailInput {
   to: string;
   subject: string;
@@ -41,6 +44,11 @@ export interface SendEmailResult {
 
 /** Envia um e-mail de verdade via SMTP. Lança `MailerNotConfiguredError` quando SMTP_HOST não está definido. */
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
+  // Header injection: CRLF em destinatário/assunto nunca é legítimo e poderia injetar
+  // cabeçalhos/destinatários extras no envelope SMTP.
+  if (/[\r\n]/.test(input.to) || /[\r\n]/.test(input.subject)) {
+    throw new EmailDeliveryRejectedError('Destinatário/assunto inválido (quebra de linha em cabeçalho).');
+  }
   const transporter = getTransporter();
   const info = await transporter.sendMail({
     from: env.SMTP_FROM || env.SMTP_USER,
@@ -50,5 +58,14 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     ...(input.html ? { html: input.html } : {}),
     ...(input.icalEvent ? { icalEvent: input.icalEvent } : {}),
   });
+  // Verdade de envio: o nodemailer resolve mesmo quando o servidor SMTP recusa o
+  // destinatário (info.rejected) — sem esta checagem, chamadores marcavam como
+  // "enviado" um e-mail que nunca saiu. Nenhuma credencial entra na mensagem de erro.
+  const accepted = Array.isArray(info.accepted) ? info.accepted : null;
+  const rejected = Array.isArray(info.rejected) ? info.rejected : null;
+  if ((rejected && rejected.length > 0 && (!accepted || accepted.length === 0)) ||
+      (accepted && accepted.length === 0)) {
+    throw new EmailDeliveryRejectedError('Servidor SMTP recusou o destinatário; e-mail não enviado.');
+  }
   return { messageId: info.messageId ?? null };
 }

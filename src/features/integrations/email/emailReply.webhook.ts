@@ -65,6 +65,17 @@ function asString(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value : null;
 }
 
+/** Provedores entregam Message-ID/In-Reply-To com ou sem `<...>`; o parser MIME e o
+ * registro outbound gravam sem colchetes. Normalizar na entrada mantém dedup e
+ * threading consistentes entre os três caminhos. */
+function normalizeMessageId(value: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  const bracketed = trimmed.match(/<([^<>\s]+)>/);
+  const cleaned = (bracketed ? bracketed[1] : trimmed.replace(/^<|>$/g, '')).trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
 /** Comparação em tempo constante da assinatura HMAC — mesmo esquema de `birthVoice.webhook.ts`. */
 function isValidSignature(
   rawBody: Buffer,
@@ -307,7 +318,7 @@ async function handleInboundEmail(req: Request, res: Response): Promise<void> {
   }
 
   const organizationId = asString(payload.organizationId);
-  const providerMessageId = asString(payload.providerMessageId);
+  const providerMessageId = normalizeMessageId(asString(payload.providerMessageId));
   const fromEmail = asString(payload.fromEmail);
   const toEmail = asString(payload.toEmail) ?? '';
   const body = asString(payload.body);
@@ -334,7 +345,7 @@ async function handleInboundEmail(req: Request, res: Response): Promise<void> {
     organizationId,
     leadId: asString(payload.leadId) ?? '',
     providerMessageId,
-    inReplyTo: asString(payload.inReplyTo),
+    inReplyTo: normalizeMessageId(asString(payload.inReplyTo)),
     fromEmail,
     subject: asString(payload.subject),
     body: sanitizedBody,
