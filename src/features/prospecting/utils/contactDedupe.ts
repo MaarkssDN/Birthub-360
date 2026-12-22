@@ -45,9 +45,15 @@ export function filterNewContacts<T extends ContactIdentity>(
 
   return candidates.filter((c) => {
     const email = normalizeEmailForDedupe(c.email);
-    if (email && existingEmails.has(email)) return false;
     const phone = normalizePhoneForDedupe(c.phone);
-    if (phone && existingPhones.has(phone)) return false;
-    return true;
+    const duplicate =
+      (!!email && existingEmails.has(email)) || (!!phone && existingPhones.has(phone));
+    // Dedupe também DENTRO do lote: provider que repete o mesmo decisor na mesma
+    // resposta não pode criar dois Contacts. Identidades são registradas mesmo
+    // quando o candidato é rejeitado por um canal — senão o mesmo decisor volta
+    // pelo outro canal (só telefone) no item seguinte do lote.
+    if (email) existingEmails.add(email);
+    if (phone) existingPhones.add(phone);
+    return !duplicate;
   });
 }

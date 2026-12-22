@@ -267,3 +267,34 @@ describe('fetchWithProviderRetry — contagem de volume de chamadas faturáveis'
     expect(mockLogger.info).toHaveBeenCalledTimes(2); // uma chamada real por tentativa, mesmo a que deu 429
   });
 });
+
+describe('fetchWithProviderRetry — tetos e erros definitivos (58 ELISA, 2ª frente)', () => {
+  it('Retry-After acima do teto devolve 429 sem dormir nem retentar cedo', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(429, {}, { 'retry-after': '3600' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await fetchWithProviderRetry(
+      'https://example.com/api',
+      {},
+      { sleep: noopSleep, providerName: 'Test', allowedHosts: ['example.com'] },
+    );
+    expect(res.status).toBe(429);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(noopSleep).not.toHaveBeenCalled();
+  });
+
+  it('host fora da allowlist é definitivo: lança sem retentar', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(
+      fetchWithProviderRetry(
+        'https://evil.example.net/api',
+        {},
+        { sleep: noopSleep, providerName: 'Test', allowedHosts: ['example.com'] },
+      ),
+    ).rejects.toThrow(/Host não permitido/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(noopSleep).not.toHaveBeenCalled();
+  });
+});

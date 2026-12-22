@@ -75,7 +75,7 @@ export async function searchGooglePlacesCandidates(
     }
 
     const data = (await res.json()) as GooglePlacesTextSearchResponse;
-    const places = data.places || [];
+    const places = Array.isArray(data?.places) ? data.places : [];
 
     return places.map((p) => {
       const components = p.addressComponents || [];
@@ -168,7 +168,7 @@ export async function searchGooglePlaceDetailed(
     }
 
     const data = await res.json();
-    const places = data.places || [];
+    const places = Array.isArray(data?.places) ? data.places : [];
 
     if (places.length === 0) {
       return { place: null };
