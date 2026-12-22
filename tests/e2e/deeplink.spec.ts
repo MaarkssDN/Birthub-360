@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { E2E_PASSWORD, signUp, uniqueTestEmail, waitForAppReady } from './helpers';
+import { waitForUiSettled } from './ui-settle';
 
 // Aceite do deep link pós-login (correção em src/features/landing/pages/Landing360.tsx,
 // `postLoginTarget` ~L530-539): o ProtectedRoute redireciona anônimos para /login com
@@ -35,7 +36,7 @@ async function injectFromState(page: Page, from: Record<string, string | null>) 
   }, from);
   // O re-render do Landing360 com o novo location.state é assíncrono; sem uma pequena
   // espera o submit do login poderia ler o postLoginTarget ainda congelado no mount.
-  await page.waitForTimeout(300);
+  await waitForUiSettled(page);
 }
 
 test.describe('Deep link pós-login (state.from do ProtectedRoute)', () => {

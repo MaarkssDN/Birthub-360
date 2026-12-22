@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { PillarDetailDialog } from '@/features/landing/components/pillars/PillarDetailDialog';
 
 vi.mock('@/lib/soundEffects', () => ({
@@ -80,11 +80,9 @@ describe('PillarDetailDialog', () => {
     trigger.focus();
 
     const { unmount } = renderDialog();
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 80));
-    });
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Ação principal' }),
+    // Espera determinística pelo efeito (foco inicial), sem sleep fixo.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ação principal' })),
     );
 
     unmount();
@@ -94,9 +92,9 @@ describe('PillarDetailDialog', () => {
 
   it('focus trap: Tab no último focável volta ao primeiro (e Shift+Tab inverso)', async () => {
     renderDialog();
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 80));
-    });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ação principal' })),
+    );
 
     const first = screen.getByRole('button', { name: 'Ação principal' });
     const last = screen.getByRole('button', { name: 'Secundária' });

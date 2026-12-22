@@ -29,7 +29,6 @@ describe('UI Components', () => {
       expect(screen.queryByText(/Carregando carteira de empresas/i)).toBeNull();
     });
     unmount();
-    expect(true).toBe(true);
   });
 
   it('should render ContactList without crashing', async () => {
@@ -47,6 +46,5 @@ describe('UI Components', () => {
       expect(screen.queryByText(/Carregando/i)).toBeNull();
     });
     unmount();
-    expect(true).toBe(true);
   });
 });

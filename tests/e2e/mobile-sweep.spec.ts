@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signUp, uniqueTestEmail, waitForAppReady } from './helpers';
+import { waitForUiSettled } from './ui-settle';
 
 const MOBILE_VIEWPORT = { width: 393, height: 851 };
 
@@ -75,8 +76,8 @@ test.describe('Onda 4 mobile sweep', () => {
           });
           await waitForAppReady(page);
 
-          // Dá um tempo adequado para componentes lazy que calculam layout/renderizam após o primeiro paint.
-          await page.waitForTimeout(800);
+          // Aguarda componentes lazy que calculam layout/renderizam após o primeiro paint assentarem.
+          await waitForUiSettled(page);
 
           const dimensions = await page
             .evaluate(() => {
@@ -88,7 +89,7 @@ test.describe('Onda 4 mobile sweep', () => {
               };
             })
             .catch(async () => {
-              await page.waitForTimeout(300);
+              await waitForUiSettled(page);
               return page.evaluate(() => ({
                 clientWidth: document.documentElement.clientWidth,
                 scrollWidth: Math.max(
