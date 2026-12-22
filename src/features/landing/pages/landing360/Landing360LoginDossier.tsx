@@ -86,7 +86,7 @@ export function Landing360LoginDossier() {
           SOC-2 TYPE II READY
         </span>
         <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60">
-          ISO 27001 READY
+          RBAC & SESSÃO HTTPONLY
         </span>
         <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60">
           LGPD POR DESIGN

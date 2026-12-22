@@ -56,7 +56,10 @@ export const publicLeadSchema = z.object({
       .transform(normalizeBrWhatsapp)
       .optional(),
   ),
-  equipe: z.enum(LANDING_LEAD_EQUIPE_VALUES, { error: 'invalid' }),
+  equipe: z.preprocess(
+    (value) => (value === '50+' ? '51+' : value),
+    z.enum(LANDING_LEAD_EQUIPE_VALUES, { error: 'invalid' }),
+  ),
   consent: z.literal(true, { error: 'required' }),
   consentTextVersion: z.literal(LANDING_DEMO_CONSENT_VERSION, { error: 'stale' }),
   purpose: z.enum(LANDING_DEMO_CONSENT_PURPOSES, { error: 'invalid' }),
