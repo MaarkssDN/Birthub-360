@@ -234,6 +234,33 @@ function sendError(
   res.status(status).json(body);
 }
 
+/**
+ * Envelope RFC 7807 para respostas de erro respondidas diretamente (sem `next(AppError)`),
+ * reutilizando o mesmo `sendError` — fonte única de `code`, `requestId`, `instance` e
+ * `application/problem+json`, nunca um segundo mecanismo. Erro do pedido (< 500) loga em
+ * `info`, não em `error` como o `errorHandler` faz para exceções.
+ */
+export function sendProblem(
+  req: Request,
+  res: Response,
+  status: 400 | 401 | 403 | 404 | 405 | 409 | 422 | 429 | 500 | 502 | 503,
+  error: string,
+): void {
+  if (status < 500) {
+    const rawInstance = req.originalUrl || req.url || '/';
+    logger.info(
+      {
+        status,
+        method: req.method,
+        instance: rawInstance.split('?')[0] || '/',
+        requestId: resolveRequestId(req, res),
+      },
+      'API_ROUTE_NOT_MATCHED',
+    );
+  }
+  sendError(req, res, status, error);
+}
+
 export const errorHandler = (
   err: Error & { statusCode?: number; details?: unknown },
   req: Request,
