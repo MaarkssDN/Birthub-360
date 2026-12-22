@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  */
 const prismaMock = {
   lead: { findFirst: vi.fn() },
-  user: { findUnique: vi.fn() },
+  user: { findFirst: vi.fn() },
 };
 vi.mock('../../../../lib/prisma.js', () => ({ prisma: prismaMock }));
 
@@ -79,7 +79,7 @@ describe('LeadUseCases.createLead — posse do lead (CLOSER/SDR sempre captura p
 describe('LeadUseCases.createLead — bloqueio de lead duplicado por empresa+funil', () => {
   it('bloqueia com 409 quando já existe lead ativo para a mesma empresa no mesmo funil', async () => {
     prismaMock.lead.findFirst.mockResolvedValue({ id: 'lead-existente', owner: 'user-99' });
-    prismaMock.user.findUnique.mockResolvedValue({ name: 'Fulano de Tal' });
+    prismaMock.user.findFirst.mockResolvedValue({ name: 'Fulano de Tal' });
     const { useCases, repository } = makeUseCases();
 
     await expect(
@@ -102,7 +102,7 @@ describe('LeadUseCases.createLead — bloqueio de lead duplicado por empresa+fun
       statusCode: 409,
       message: expect.stringContaining('outro usuário'),
     });
-    expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
   });
 
   it('não bloqueia quando não há companyId (nada para checar duplicidade)', async () => {
@@ -158,5 +158,27 @@ describe('LeadUseCases.createLead — atribuição automática via Round-Robin',
 
     expect(result).toMatchObject({ id: 'lead-new' });
     expect(logger.error).toHaveBeenCalled();
+  });
+});
+
+describe('LeadUseCases.createLead — duplicidade por contato (FIX-LEADS-DUPLICATE)', () => {
+  it('bloqueia com 409 lead só com contato já capturado no mesmo funil', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({ id: 'lead-1', owner: 'user-9' });
+    prismaMock.user.findFirst.mockResolvedValue({ name: 'Fulano de Tal' });
+    const { useCases, repository } = makeUseCases();
+
+    await expect(
+      useCases.createLead('org-1', { status: 'Lead Recebido', contactId: 'contact-1' }),
+    ).rejects.toThrow('Este contato já tem um lead capturado por Fulano de Tal.');
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(prismaMock.lead.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ contactId: 'contact-1', organizationId: 'org-1' }),
+      }),
+    );
+    // Nome do dono só dentro do tenant.
+    expect(prismaMock.user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'user-9', organizationId: 'org-1' } }),
+    );
   });
 });
