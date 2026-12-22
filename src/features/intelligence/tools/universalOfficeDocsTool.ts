@@ -6,6 +6,7 @@ import { toSafeSheetName } from '../../../lib/excelSheetName.js';
 import { integrationSettingsRepository } from '../../../lib/integrations/integrationSettings.repository.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { assertCompanyInTenant, assertLeadInTenant } from '../../../lib/tenantFkGuard.js';
 import { IngestionService } from '../../knowledge/ingestion.service.js';
 
 const ingestionService = new IngestionService();
@@ -81,6 +82,20 @@ export const universalOfficeDocsTool = new DynamicStructuredTool({
       const organizationId = getTenantId();
       if (!organizationId) {
         return JSON.stringify({ error: 'Contexto de organização (tenant) ausente.' });
+      }
+
+      // leadId/companyId vêm dos argumentos e a Note de vínculo usa FK simples
+      // (sem amarra de tenant): conferir antes de gerar/ingerir o documento,
+      // para não gravar nota em lead/empresa de outra organização.
+      try {
+        if (leadId) await assertLeadInTenant(organizationId, leadId);
+        else if (companyId) await assertCompanyInTenant(organizationId, companyId);
+      } catch {
+        return JSON.stringify({
+          error: leadId
+            ? 'Lead vinculado não encontrado nesta organização.'
+            : 'Empresa vinculada não encontrada nesta organização.',
+        });
       }
 
       let renderedContent = '';

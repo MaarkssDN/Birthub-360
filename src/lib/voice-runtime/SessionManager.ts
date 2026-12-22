@@ -51,6 +51,11 @@ export class SessionManager {
     config: AgentRuntimeConfig,
     tenantId: string,
   ): VoiceSession {
+    // Fail-closed: sessão de voz sem tenant real não existe — sem isto, o
+    // placeholder abaixo viraria espaço comum entre organizações.
+    if (!tenantId?.trim()) {
+      throw new Error('tenantId é obrigatório para criar sessão de voz.');
+    }
     const sessionId = `sess_${crypto.randomUUID()}`;
 
     const session: VoiceSession = {
@@ -58,7 +63,9 @@ export class SessionManager {
       agentId,
       tenantId,
       workspaceId: 'ws_default',
-      organizationId: 'org_default',
+      // organizationId é o tenant real da sessão, nunca um placeholder
+      // compartilhado ('org_default') entre organizações.
+      organizationId: tenantId,
       projectId: 'proj_default',
       callerId,
       channel: 'web',
