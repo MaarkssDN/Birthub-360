@@ -3,18 +3,47 @@ import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { env } from '../config/env.js';
-import { parseAllowedOrigins } from '../config/network.js';
+import { parseAllowedOrigins, trustedOriginFromUrl } from '../config/network.js';
 import { requestContext } from './async-context.js';
 import { AuditService } from './audit/audit.service.js';
 import { hashPasswordArgon2id, verifyPasswordHash } from './auth/password-hash.js';
 import { rehashLegacyPasswordOnLogin } from './auth/rehash-on-login.js';
 import { resolveSecureCookiesEnabled } from './auth/cookie-security.js';
+import { createAuthMailGate } from './auth/cooldown.js';
+import {
+  INVALID_LOGIN_ERROR_STATUS,
+  invalidLoginErrorBody,
+  isAccountLocked,
+  shouldCountFailedLoginAttempt,
+} from './auth/login-lockout.js';
+import {
+  CHANGE_EMAIL_ENABLED,
+  DELETE_USER_ENABLED,
+  EMAIL_VERIFICATION_TOKEN_TTL_SECONDS,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  RATE_LIMIT_CREDENTIAL_MAX,
+  RATE_LIMIT_CREDENTIAL_WINDOW_SECONDS,
+  RATE_LIMIT_EMAIL_MAX,
+  RATE_LIMIT_EMAIL_WINDOW_SECONDS,
+  RATE_LIMIT_MAX,
+  RATE_LIMIT_STORAGE,
+  RATE_LIMIT_WINDOW_SECONDS,
+  RESET_PASSWORD_TOKEN_TTL_SECONDS,
+  SESSION_EXPIRES_IN_SECONDS,
+  SESSION_FRESH_AGE_SECONDS,
+  SESSION_UPDATE_AGE_SECONDS,
+} from './auth/auth-policy.js';
 import { logAuthMailerMissing } from './auth/mailer-alert.js';
 import { MailerNotConfiguredError, sendEmail } from './email/mailer.js';
 import { logger } from './logger.js';
 import { prisma } from './prisma.js';
 
 const _ACCESS_DENIED_MESSAGE = 'E-mail inválido.';
+
+// FIX-AUTH-10-20261216 (Nera 96): cooldown por fluxo+e-mail nos e-mails de auth
+// (verificação/reset) — anti email-bombing além do rate limit por IP.
+const authMailGate = createAuthMailGate(60_000);
 
 // Bloqueio de conta por tentativas de login malsucedidas — complementa o rate limit por IP
 // (AUTH_RATE_LIMIT_MAX/15min, src/bootstrap/rateLimiters.ts) com um limite por CONTA: um
@@ -23,14 +52,11 @@ const _ACCESS_DENIED_MESSAGE = 'E-mail inválido.';
 // janela de 15 minutos do rate limit de IP, por consistência — não é um SLA formal.
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
-const ACCOUNT_LOCKED_MESSAGE =
-  'Conta temporariamente bloqueada por excesso de tentativas de login malsucedidas. Tente novamente em alguns minutos ou use "esqueci minha senha".';
-// Marca própria no código da APIError que o `before` abaixo lança quando a conta já está
-// bloqueada — o `after` (que INCREMENTA o contador a cada falha) precisa reconhecer e ignorar
-// essa marca, senão uma tentativa contra uma conta JÁ bloqueada re-incrementaria o contador (e
-// empurraria `lockedUntil` pra sempre mais longe) a cada nova tentativa recebida enquanto
-// bloqueada, em vez de só a primeira leva de MAX_FAILED_LOGIN_ATTEMPTS contar.
-const ACCOUNT_LOCKED_ERROR_CODE = 'ACCOUNT_LOCKED';
+// FIX-AUTH-12-20261217 (Nera 96): conta bloqueada responde igual a credencial inválida
+// (401 INVALID_EMAIL_OR_PASSWORD, ver src/lib/auth/login-lockout.ts) — mensagem/código
+// próprios de bloqueio vazavam existência da conta (enumeração). O `after` não reconhece
+// mais marca no corpo do erro: relê `lockedUntil` no banco para não recontar tentativa
+// contra conta já bloqueada nem empurrar `lockedUntil`.
 
 // Cookies `Secure`: env.SECURE_COOKIES já vem resolvido com default seguro de produção por
 // src/config/env.ts (unset + NODE_ENV=production => true; SECURE_COOKIES=false explícito é
@@ -72,9 +98,14 @@ export const auth = betterAuth({
   // produção — antes, ele era adicionado incondicionalmente, então essa origem específica
   // também era aceita em produção, ampliando a superfície de CSRF/origin-spoofing sem
   // necessidade (nenhum fluxo de produção depende de um túnel de desenvolvimento).
+  // FIX-AUTH-16: parseAllowedOrigins valida cada origem fail-closed (sem
+  // wildcard/path/query/credencial; https em produção) e falha o boot em
+  // configuração inválida — ver src/config/network.ts. BETTER_AUTH_URL entra
+  // só pela origem normalizada (path de prefixo descartado), com o mesmo
+  // rigor de formato, sem ecoar o valor bruto em erro.
   trustedOrigins: [
     ...parseAllowedOrigins(process.env.ALLOWED_ORIGINS),
-    ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL.replace(/\/$/, '')] : []),
+    ...(process.env.BETTER_AUTH_URL ? [trustedOriginFromUrl(process.env.BETTER_AUTH_URL)] : []),
     ...(process.env.NODE_ENV === 'production' ? [] : ['https://birthhub360-dev-server.loca.lt']),
     // GitHub Codespaces expõe a porta local por uma URL https dinâmica, diferente em cada
     // Codespace (<CODESPACE_NAME>-<porta>.<domínio-de-forwarding>, ambos injetados
@@ -92,6 +123,10 @@ export const auth = betterAuth({
   ],
   emailAndPassword: {
     enabled: true,
+    // FIX-AUTH-11-20261216 (Nera 96): política explícita, sem depender de default da lib.
+    minPasswordLength: PASSWORD_MIN_LENGTH,
+    maxPasswordLength: PASSWORD_MAX_LENGTH,
+    resetPasswordTokenExpiresIn: RESET_PASSWORD_TOKEN_TTL_SECONDS,
     password: {
       hash: hashPasswordArgon2id,
       verify: verifyPasswordHash,
@@ -140,6 +175,7 @@ export const auth = betterAuth({
     // (ver node_modules/better-auth/dist/api/routes/password.mjs) — o endpoint só existe de
     // verdade quando um envio de e-mail é fornecido.
     sendResetPassword: async ({ user, url }) => {
+      if (!authMailGate('password-reset', user.email)) return;
       try {
         await sendEmail({
           to: user.email,
@@ -184,6 +220,9 @@ export const auth = betterAuth({
     },
   },
   emailVerification: {
+    // FIX-AUTH-15-20261217 (Nera 96): validade do link explícita (1 hora, o
+    // default vigente da lib — ver auth-policy.ts), sem depender de default.
+    expiresIn: EMAIL_VERIFICATION_TOKEN_TTL_SECONDS,
     // Reenvia automaticamente ao tentar logar sem ter verificado ainda — evita que a pessoa
     // fique travada só porque perdeu/apagou o primeiro e-mail (sign-in.mjs do better-auth já
     // bloqueia a sessão com EMAIL_NOT_VERIFIED nesse caso; isto só cobre o reenvio).
@@ -192,6 +231,7 @@ export const auth = betterAuth({
     // pessoa precisaria digitar a senha de novo por nenhum motivo real.
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
+      if (!authMailGate('verification', user.email)) return;
       try {
         await sendEmail({
           to: user.email,
@@ -251,11 +291,12 @@ export const auth = betterAuth({
         where: { email },
         select: { lockedUntil: true },
       });
-      if (user?.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
-        throw new APIError('FORBIDDEN', {
-          message: ACCOUNT_LOCKED_MESSAGE,
-          code: ACCOUNT_LOCKED_ERROR_CODE,
-        });
+      if (isAccountLocked(user?.lockedUntil)) {
+        // Custo de hashing dummy, como o better-auth faz para conta inexistente:
+        // sem isso a resposta de conta bloqueada seria mensuravelmente mais rápida
+        // que a de senha errada/inexistente (oráculo de tempo de enumeração).
+        await hashPasswordArgon2id('login-lockout-dummy');
+        throw new APIError(INVALID_LOGIN_ERROR_STATUS, invalidLoginErrorBody());
       }
     }),
     // Roda DEPOIS do resultado (sucesso ou falha) já estar decidido — incrementa/zera o
@@ -281,17 +322,21 @@ export const auth = betterAuth({
 
       const returned = ctx.context.returned;
       const failed = isAPIError(returned);
-      // Já barrado pelo `before` acima (conta já bloqueada) — não reconta nem empurra
-      // `lockedUntil` mais pra frente a cada nova tentativa recebida enquanto bloqueada.
-      if (failed && returned.body?.code === ACCOUNT_LOCKED_ERROR_CODE) return;
 
       const user = await prisma.user.findUnique({
         where: { email },
-        select: { id: true, failedLoginAttempts: true },
+        select: { id: true, failedLoginAttempts: true, lockedUntil: true },
       });
       // Não revela se o e-mail existe (mesma resposta genérica de "Invalid email or
       // password" do better-auth já cobre isso) — sem usuário, não há o que atualizar.
       if (!user) return;
+
+      // Tentativa contra conta já bloqueada (barrada no `before`): não reconta nem
+      // empurra `lockedUntil`. A decisão relê o estado no banco, sem depender de
+      // código/mensagem expostos ao cliente (FIX-AUTH-12).
+      if (failed && !shouldCountFailedLoginAttempt({ failed, lockedUntil: user.lockedUntil })) {
+        return;
+      }
 
       if (failed) {
         const attempts = user.failedLoginAttempts + 1;
@@ -350,9 +395,59 @@ export const auth = betterAuth({
   },
   // Hardening explícito em vez de depender apenas dos defaults da biblioteca
   // (que variam de comportamento conforme NODE_ENV — ver ADR sobre bypass de dev).
+  // FIX-AUTH-15-20261217 (Nera 96): valores na política (auth-policy.ts),
+  // incluindo freshAge, que antes era default da lib (24h). Teto absoluto de
+  // sessão segue decisão Marcelo/produto.
   session: {
-    expiresIn: 60 * 60 * 24 * 7, // 7 dias
-    updateAge: 60 * 60 * 24, // renova a sessão a cada 24h de uso
+    expiresIn: SESSION_EXPIRES_IN_SECONDS,
+    updateAge: SESSION_UPDATE_AGE_SECONDS,
+    freshAge: SESSION_FRESH_AGE_SECONDS,
+  },
+  // FIX-AUTH-14-20261217 (Nera 96): rate limit da lib explícito, com os
+  // valores que já vigoravam via default do better-auth 1.7.14 (enabled só
+  // em produção, 100/10s por IP+caminho, storage em memória do processo,
+  // regras especiais 3/10s credencial e 3/60s e-mail — ver auth-policy.ts).
+  // Camada de rajada complementar: o teto sustentado por IP é o authLimiter
+  // express (AUTH_RATE_LIMIT_MAX/15min, Redis quando disponível) e o teto
+  // por conta é o lockout acima. customRules repetem as regras especiais
+  // internas da lib para elas não mudarem numa troca de versão sem revisão;
+  // '/sign-in/**' etc. replicam o startsWith interno (wildcard conferido na
+  // lib instalada).
+  rateLimit: {
+    enabled: process.env.NODE_ENV === 'production',
+    window: RATE_LIMIT_WINDOW_SECONDS,
+    max: RATE_LIMIT_MAX,
+    storage: RATE_LIMIT_STORAGE,
+    customRules: {
+      '/sign-in/**': {
+        window: RATE_LIMIT_CREDENTIAL_WINDOW_SECONDS,
+        max: RATE_LIMIT_CREDENTIAL_MAX,
+      },
+      '/sign-up/**': {
+        window: RATE_LIMIT_CREDENTIAL_WINDOW_SECONDS,
+        max: RATE_LIMIT_CREDENTIAL_MAX,
+      },
+      '/change-password': {
+        window: RATE_LIMIT_CREDENTIAL_WINDOW_SECONDS,
+        max: RATE_LIMIT_CREDENTIAL_MAX,
+      },
+      '/change-email': {
+        window: RATE_LIMIT_CREDENTIAL_WINDOW_SECONDS,
+        max: RATE_LIMIT_CREDENTIAL_MAX,
+      },
+      '/request-password-reset': {
+        window: RATE_LIMIT_EMAIL_WINDOW_SECONDS,
+        max: RATE_LIMIT_EMAIL_MAX,
+      },
+      '/send-verification-email': {
+        window: RATE_LIMIT_EMAIL_WINDOW_SECONDS,
+        max: RATE_LIMIT_EMAIL_MAX,
+      },
+      '/forget-password/**': {
+        window: RATE_LIMIT_EMAIL_WINDOW_SECONDS,
+        max: RATE_LIMIT_EMAIL_MAX,
+      },
+    },
   },
   advanced: {
     // POS3-96 (Onda 4): Secure é OBRIGATÓRIO em produção — ver src/lib/auth/cookie-security.ts.
@@ -376,6 +471,9 @@ export const auth = betterAuth({
     },
   },
   user: {
+    // FIX-AUTH-11-20261216 (Nera 96): sem fluxo no produto, superfícies fechadas.
+    changeEmail: { enabled: CHANGE_EMAIL_ENABLED },
+    deleteUser: { enabled: DELETE_USER_ENABLED },
     additionalFields: {
       // input: false — sem isso, qualquer usuário autenticado podia chamar
       // authClient.updateUser({ role: 'ADMIN' }) e se auto-promover (o hook
@@ -509,11 +607,10 @@ export const auth = betterAuth({
             select: { email: true, lockedUntil: true },
           });
 
-          if (user?.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
-            throw new APIError('FORBIDDEN', {
-              message: ACCOUNT_LOCKED_MESSAGE,
-              code: ACCOUNT_LOCKED_ERROR_CODE,
-            });
+          if (isAccountLocked(user?.lockedUntil)) {
+            // Mesmo corpo genérico do login por e-mail (FIX-AUTH-12): sessão não
+            // nasce para conta bloqueada, sem revelar o bloqueio a quem chama.
+            throw new APIError(INVALID_LOGIN_ERROR_STATUS, invalidLoginErrorBody());
           }
 
           // Temporariamente desabilitado para permitir cadastro administrativo

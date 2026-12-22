@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { env } from '../../config/env.js';
+import { parseAllowedOrigins } from '../../config/network.js';
 
 /**
  * Proteção CSRF por validação estrita de Origin/Referer (SEC-002).
@@ -22,24 +23,25 @@ function isLocalDevOrigin(origin: string): boolean {
   );
 }
 
-function buildAllowedOrigins(): Set<string> {
-  const allowed = new Set<string>();
-
+// FIX-AUTH-16: conjunto calculado UMA vez na carga do módulo com o parse
+// fail-closed compartilhado (src/config/network.ts) — antes era refeito a
+// cada requisição com split sem validação, e entrada inválida virava origem
+// aceita. Configuração inválida agora falha o boot, não a requisição.
+// PUBLIC_BASE_URL é a URL da própria aplicação: entra só pela origem, como
+// antes (scheme http de deploy próprio não é rejeitado aqui).
+const ALLOWED_ORIGINS: ReadonlySet<string> = (() => {
+  const allowed = new Set<string>(
+    parseAllowedOrigins(env.ALLOWED_ORIGINS, {
+      production: env.NODE_ENV === 'production',
+    }),
+  );
   if (env.PUBLIC_BASE_URL) {
     try {
       allowed.add(new URL(env.PUBLIC_BASE_URL).origin);
     } catch {}
   }
-
-  if (env.ALLOWED_ORIGINS) {
-    for (const raw of env.ALLOWED_ORIGINS.split(',')) {
-      const origin = raw.trim();
-      if (origin) allowed.add(origin);
-    }
-  }
-
   return allowed;
-}
+})();
 
 function originOf(value: string): string | null {
   try {
@@ -49,8 +51,8 @@ function originOf(value: string): string | null {
   }
 }
 
-function isAllowedOrigin(origin: string, allowed: Set<string>): boolean {
-  if (allowed.has(origin)) return true;
+function isAllowedOrigin(origin: string): boolean {
+  if (ALLOWED_ORIGINS.has(origin)) return true;
   return env.NODE_ENV !== 'production' && isLocalDevOrigin(origin);
 }
 
@@ -64,37 +66,56 @@ export function csrfGuard(req: Request, res: Response, next: NextFunction): void
     return;
   }
 
-  const path = req.originalUrl.split('?')[0] ?? '';
+  // FIX-AUTH-100: contexto malformado (mount sem o Express canônico)
+  // lançava TypeError em vez de negar 403 fail-closed — originalUrl ou
+  // headers ausentes/não-objeto, authorization em array (header
+  // repetido) e Origin/Referer fora da forma string (array com origem
+  // válida era coagido por new URL e passava). Só string conta como
+  // caminho/cabeçalho; cookie presente em qualquer forma conta como
+  // cookie (Bearer não dispensa). Válido segue exatamente como antes.
+  const path =
+    typeof req.originalUrl === 'string' ? (req.originalUrl.split('?')[0] ?? '') : '';
   if (WEBHOOK_PATHS.some((pattern) => pattern.test(path))) {
     next();
     return;
   }
 
-  const hasBearer = req.headers.authorization?.toLowerCase().startsWith('bearer ') ?? false;
-  const hasCookie = Boolean(req.headers.cookie);
+  const headers: Record<string, unknown> =
+    req.headers && typeof req.headers === 'object' && !Array.isArray(req.headers)
+      ? (req.headers as Record<string, unknown>)
+      : {};
+  const authorization = headers.authorization;
+  const hasBearer =
+    typeof authorization === 'string' && authorization.toLowerCase().startsWith('bearer ');
+  const hasCookie = headers.cookie !== undefined && headers.cookie !== '';
   if (hasBearer && !hasCookie) {
     next();
     return;
   }
 
-  const origin = req.headers.origin;
-  const referer = req.headers.referer;
+  const origin = typeof headers.origin === 'string' ? headers.origin : undefined;
+  const referer = typeof headers.referer === 'string' ? headers.referer : undefined;
+  if (
+    (headers.origin !== undefined && origin === undefined) ||
+    (headers.referer !== undefined && referer === undefined)
+  ) {
+    deny(res, 'CSRF: Origin/Referer malformado.');
+    return;
+  }
 
   if (!origin && !referer) {
     deny(res, 'CSRF: cabeçalho Origin/Referer ausente.');
     return;
   }
 
-  const allowed = buildAllowedOrigins();
-
-  if (origin && !isAllowedOrigin(origin, allowed)) {
+  if (origin && !isAllowedOrigin(origin)) {
     deny(res, 'CSRF: Origin não permitida.');
     return;
   }
 
   if (referer) {
     const refererOrigin = originOf(referer);
-    if (!refererOrigin || !isAllowedOrigin(refererOrigin, allowed)) {
+    if (!refererOrigin || !isAllowedOrigin(refererOrigin)) {
       deny(res, 'CSRF: Referer não permitido.');
       return;
     }

@@ -52,31 +52,51 @@ export function validateWebhookTimestamp(
   maxSkewSeconds: number = 5 * 60,
   nowMs: number = Date.now(),
 ): WebhookTimestampValidation {
-  if (timestampHeader === undefined || timestampHeader === null || timestampHeader === '') {
+  if (timestampHeader === undefined || timestampHeader === null) {
+    return { valid: true, reason: 'missing' };
+  }
+  // FIX-AUTH-104: fora de string/number não coage (array/objeto/boolean com
+  // valueOf não vira timestamp), e número não finito é malformado — NaN
+  // validava porque toda comparação com NaN é falsa.
+  if (typeof timestampHeader !== 'string' && typeof timestampHeader !== 'number') {
+    return { valid: false, reason: 'malformed' };
+  }
+  if (typeof timestampHeader === 'string' && timestampHeader.trim() === '') {
     return { valid: true, reason: 'missing' };
   }
 
   let epochSeconds: number;
   if (typeof timestampHeader === 'number') {
+    if (!Number.isFinite(timestampHeader)) {
+      return { valid: false, reason: 'malformed' };
+    }
     epochSeconds = timestampHeader > 1e11 ? timestampHeader / 1000 : timestampHeader;
   } else {
-    const asNum = Number(timestampHeader);
-    if (Number.isFinite(asNum)) {
+    const trimmed = timestampHeader.trim();
+    // Epoch só na forma decimal — '0x…'/'1e9' não são timestamp de provedor.
+    if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
+      const asNum = Number(trimmed);
       epochSeconds = asNum > 1e11 ? asNum / 1000 : asNum;
     } else {
-      const parsedDate = new Date(timestampHeader).getTime();
+      const parsedDate = new Date(trimmed).getTime();
       if (Number.isNaN(parsedDate)) {
         return { valid: false, reason: 'malformed' };
       }
       epochSeconds = parsedDate / 1000;
     }
   }
+  if (!Number.isFinite(epochSeconds)) {
+    return { valid: false, reason: 'malformed' };
+  }
 
-  const nowSeconds = nowMs / 1000;
+  // Tolerância/relógio inválidos não desligam a janela: caem no padrão.
+  const tolerance =
+    Number.isFinite(maxSkewSeconds) && maxSkewSeconds >= 0 ? maxSkewSeconds : 5 * 60;
+  const nowSeconds = (Number.isFinite(nowMs) ? nowMs : Date.now()) / 1000;
   const skew = nowSeconds - epochSeconds;
   const absSkew = Math.abs(skew);
 
-  if (absSkew > maxSkewSeconds) {
+  if (absSkew > tolerance) {
     return {
       valid: false,
       reason: skew > 0 ? 'expired' : 'future',
@@ -87,11 +107,19 @@ export function validateWebhookTimestamp(
   return { valid: true, skewSeconds: Math.round(absSkew) };
 }
 
-/** Fingerprint determinístico — ver justificativa acima sobre por que isto faz o papel do nonce. */
+/**
+ * Fingerprint determinístico — ver justificativa acima sobre por que isto faz o papel do nonce.
+ * FIX-AUTH-104: tupla JSON sem ambiguidade de separador (('a:b','c') ≠ ('a','b:c'),
+ * mesma classe da FIX-AUTH-103) e sem parte válida retorna '' — nunca um hash
+ * constante compartilhado entre entregas distintas; `claimWebhookDelivery`
+ * trata '' como indisponível (fail-open documentado) em vez de replay falso.
+ */
 export function webhookDeliveryFingerprint(...parts: Array<string | null | undefined>): string {
-  return createHash('sha256')
-    .update(parts.filter((part): part is string => Boolean(part)).join(':'))
-    .digest('hex');
+  const validParts = parts.filter(
+    (part): part is string => typeof part === 'string' && part.length > 0,
+  );
+  if (validParts.length === 0) return '';
+  return createHash('sha256').update(JSON.stringify(validParts)).digest('hex');
 }
 
 /**
@@ -106,13 +134,22 @@ export async function claimWebhookDelivery(
   fingerprint: string,
   ttlSeconds: number = WEBHOOK_REPLAY_TTL_SECONDS,
 ): Promise<WebhookReplayCheck> {
+  // FIX-AUTH-104: namespace/fingerprint fora da forma (vazio, não-string ou com
+  // ':' — que tornaria a chave ambígua entre namespaces) não reivindicam chave
+  // compartilhada; sem fingerprint confiável vale o fail-open documentado.
+  const isKeyPart = (value: unknown): value is string =>
+    typeof value === 'string' && value.length > 0 && !value.includes(':');
+  if (!isKeyPart(namespace) || !isKeyPart(fingerprint)) return 'unavailable';
   if (!redisConfigured) return 'unavailable';
+  // TTL inválido cairia em erro do Redis (EX) e viraria fail-open: usa o padrão.
+  const ttl =
+    Number.isInteger(ttlSeconds) && ttlSeconds > 0 ? ttlSeconds : WEBHOOK_REPLAY_TTL_SECONDS;
   try {
     const result = await cacheConnection.set(
       `${KEY_PREFIX}${namespace}:${fingerprint}`,
       '1',
       'EX',
-      ttlSeconds,
+      ttl,
       'NX',
     );
     return result === 'OK' ? 'fresh' : 'replay';

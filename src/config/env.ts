@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import 'dotenv/config';
 import { logger } from '../lib/logger.js';
+import { productionHttpsUrlViolation } from './network.js';
 
 const envSchema = z
   .object({
@@ -498,6 +499,31 @@ if (_env.success && _env.data.NODE_ENV === 'production') {
       if (process.env.NODE_ENV !== 'test') {
         process.exit(1);
       }
+    }
+  }
+}
+
+// FIX-AUTH-17: em produção, BETTER_AUTH_URL/PUBLIC_BASE_URL configuradas precisam ser https://
+// (resíduo da FIX-AUTH-16: a origem http da própria aplicação entrava em trustedOrigins e nos
+// callbacks/webhooks sem TLS). Sem exceção loopback/LAN: o .env.example só documenta
+// http://localhost em desenvolvimento e os docs de deploy fixam https:// em produção. Mesmo
+// padrão fail-fast das travas acima; a mensagem nomeia a variável, sem ecoar o valor bruto.
+if (_env.success && _env.data.NODE_ENV === 'production') {
+  const violations = [
+    productionHttpsUrlViolation('BETTER_AUTH_URL', _env.data.BETTER_AUTH_URL, {
+      production: true,
+    }),
+    productionHttpsUrlViolation('PUBLIC_BASE_URL', _env.data.PUBLIC_BASE_URL, {
+      production: true,
+    }),
+  ].filter((violation): violation is string => violation !== null);
+
+  if (violations.length > 0) {
+    logger.error(
+      `❌ Configuração inválida em produção: ${violations.join('; ')}. Abortando inicialização.`,
+    );
+    if (process.env.NODE_ENV !== 'test') {
+      process.exit(1);
     }
   }
 }

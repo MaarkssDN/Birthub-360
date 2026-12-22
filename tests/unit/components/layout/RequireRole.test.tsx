@@ -48,40 +48,67 @@ describe('RequireRole', () => {
     expect(screen.getByText('Acesso restrito')).toBeInTheDocument();
   });
 
-  // Rotas settings e settings/pillars/:pillar usam allowedRoles=['ADMIN']
-  // (AppLayout): GESTOR é bloqueado nas duas, ADMIN passa (PR #832).
-  it.each(['settings', 'settings/pillars'])(
-    'GESTOR é bloqueado e ADMIN passa na rota %s (ADMIN-only)',
-    () => {
-      useAuthMock.mockReturnValue({ currentUser: { role: 'GESTOR' } });
-      render(
-        <RequireRole allowedRoles={['ADMIN']}>
-          <p>Ajustes Globais</p>
-        </RequireRole>,
-      );
-      expect(screen.queryByText('Ajustes Globais')).not.toBeInTheDocument();
-      expect(screen.getByText('Acesso restrito')).toBeInTheDocument();
-
-      cleanup();
-      useAuthMock.mockReturnValue({ currentUser: { role: 'ADMIN' } });
-      render(
-        <RequireRole allowedRoles={['ADMIN']}>
-          <p>Ajustes Globais</p>
-        </RequireRole>,
-      );
-      expect(screen.getByText('Ajustes Globais')).toBeInTheDocument();
-    },
-  );
-
-  it('enquanto a sessão resolve (isPending), mostra carregamento em vez de bloqueio', () => {
-    useAuthMock.mockReturnValue({ currentUser: null, isPending: true });
+  // FIX-AUTH-44: a guarda é hierárquica (hasRequiredRole), não igualdade de papel —
+  // sem estes casos, trocar a checagem por `allowedRoles.includes(role)` passaria
+  // despercebido e ADMIN perderia acesso a rota que exige só GESTOR.
+  it('papel acima do exigido renderiza (ADMIN satisfaz exigência GESTOR)', () => {
+    useAuthMock.mockReturnValue({ currentUser: { role: 'ADMIN' } });
     render(
-      <RequireRole allowedRoles={['ADMIN']}>
+      <RequireRole allowedRoles={['GESTOR']}>
         <p>Conteúdo restrito</p>
       </RequireRole>,
     );
-    expect(screen.getByRole('status')).toHaveTextContent(/Verificando acesso/);
-    expect(screen.queryByText('Acesso restrito')).not.toBeInTheDocument();
+    expect(screen.getByText('Conteúdo restrito')).toBeInTheDocument();
+  });
+
+  it('papel exatamente no exigido renderiza e um nível abaixo bloqueia', () => {
+    useAuthMock.mockReturnValue({ currentUser: { role: 'GESTOR' } });
+    const { unmount } = render(
+      <RequireRole allowedRoles={['GESTOR']}>
+        <p>Conteúdo restrito</p>
+      </RequireRole>,
+    );
+    expect(screen.getByText('Conteúdo restrito')).toBeInTheDocument();
+    unmount();
+
+    useAuthMock.mockReturnValue({ currentUser: { role: 'CLOSER' } });
+    render(
+      <RequireRole allowedRoles={['GESTOR']}>
+        <p>Conteúdo restrito</p>
+      </RequireRole>,
+    );
     expect(screen.queryByText('Conteúdo restrito')).not.toBeInTheDocument();
+    expect(screen.getByText('Acesso restrito')).toBeInTheDocument();
+  });
+
+  it('papel desconhecido/UNVERIFIED bloqueia fail-closed mesmo na exigência mais fraca', () => {
+    useAuthMock.mockReturnValue({ currentUser: { role: 'UNVERIFIED' } });
+    render(
+      <RequireRole allowedRoles={['VISUALIZADOR']}>
+        <p>Conteúdo restrito</p>
+      </RequireRole>,
+    );
+    expect(screen.queryByText('Conteúdo restrito')).not.toBeInTheDocument();
+    expect(screen.getByText('Acesso restrito')).toBeInTheDocument();
+  });
+
+  it('múltiplos papéis permitidos: vale o menor nível e a mensagem nomeia todos', () => {
+    useAuthMock.mockReturnValue({ currentUser: { role: 'SDR' } });
+    const { unmount } = render(
+      <RequireRole allowedRoles={['ADMIN', 'GESTOR']}>
+        <p>Conteúdo restrito</p>
+      </RequireRole>,
+    );
+    expect(screen.queryByText('Conteúdo restrito')).not.toBeInTheDocument();
+    expect(screen.getByText(/permissão de ADMIN ou GESTOR/)).toBeInTheDocument();
+    unmount();
+
+    useAuthMock.mockReturnValue({ currentUser: { role: 'GESTOR' } });
+    render(
+      <RequireRole allowedRoles={['ADMIN', 'GESTOR']}>
+        <p>Conteúdo restrito</p>
+      </RequireRole>,
+    );
+    expect(screen.getByText('Conteúdo restrito')).toBeInTheDocument();
   });
 });

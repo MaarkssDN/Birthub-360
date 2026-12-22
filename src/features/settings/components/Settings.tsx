@@ -38,6 +38,7 @@ import { Integrations } from '../../integrations/components/Integrations.js';
 import { AuditLogs } from '../../lgpd/components/AuditLogs.js';
 import { DataSubjectRights } from '../../lgpd/components/DataSubjectRights.js';
 import { Team } from '../../team/components/Team.js';
+import { ActiveSessionsPanel } from './ActiveSessionsPanel.js';
 import { CompanyDedupPanel } from './CompanyDedupPanel.js';
 import { LeadDedupPanel } from './LeadDedupPanel.js';
 import { LearningProfilePanel } from './LearningProfilePanel.js';
@@ -155,10 +156,16 @@ export function Settings() {
     }
     setIsChangingPassword(true);
     try {
+      // FIX-AUTH-18: a troca voluntária é o gesto clássico de contenção de conta
+      // comprometida — revogar as outras sessões, como já fazem o
+      // ChangePasswordGate (senha temporária) e o reset de senha. Sem isso, uma
+      // sessão roubada sobrevivia à troca. O Better Auth invalida todas as
+      // sessões existentes e emite uma nova para este navegador via Set-Cookie
+      // da própria resposta, então quem troca não é deslogado aqui.
       const res = await authClient.changePassword({
         currentPassword,
         newPassword,
-        revokeOtherSessions: false,
+        revokeOtherSessions: true,
       });
       if (res?.error) {
         setPasswordFeedback({
@@ -166,7 +173,11 @@ export function Settings() {
           message: res.error.message || 'Não foi possível alterar a senha. Confira a senha atual.',
         });
       } else {
-        setPasswordFeedback({ type: 'success', message: 'Senha alterada com sucesso!' });
+        setPasswordFeedback({
+          type: 'success',
+          message:
+            'Senha alterada com sucesso! As sessões em outros dispositivos foram encerradas.',
+        });
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
@@ -456,7 +467,9 @@ export function Settings() {
                       Segurança e Senha
                     </CardTitle>
                     <CardDescription>
-                      Altere sua senha de acesso ao portal do Birth Hub 360°.
+                      Altere sua senha de acesso ao portal do Birth Hub 360°. Ao trocar, as
+                      sessões abertas em outros dispositivos serão encerradas e precisarão
+                      entrar novamente com a nova senha.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -550,6 +563,8 @@ export function Settings() {
                     </form>
                   </CardContent>
                 </Card>
+
+                <ActiveSessionsPanel />
 
                 <Card variant="bento" spotlight>
                   <CardHeader>

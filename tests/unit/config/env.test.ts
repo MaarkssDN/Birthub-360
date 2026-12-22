@@ -203,3 +203,66 @@ describe('config/env — Hardening de PLATFORM_OPERATOR_TOKEN e Webhook Secrets 
     expect(exitSpy).not.toHaveBeenCalled();
   });
 });
+
+describe('config/env — BETTER_AUTH_URL/PUBLIC_BASE_URL https em produção (FIX-AUTH-17)', () => {
+  let exitSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+  });
+
+  afterEach(() => {
+    exitSpy.mockRestore();
+    process.env = { ...ORIGINAL_ENV };
+    vi.resetModules();
+  });
+
+  it('encerra o processo em produção com BETTER_AUTH_URL http pública', async () => {
+    await loadEnvModule({
+      BETTER_AUTH_SECRET: 'a'.repeat(40),
+      BETTER_AUTH_URL: 'http://app.birthhub360.com.br',
+      PUBLIC_BASE_URL: 'https://app.birthhub360.com.br',
+    });
+    expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+
+  it('encerra o processo em produção com PUBLIC_BASE_URL http pública', async () => {
+    await loadEnvModule({
+      BETTER_AUTH_SECRET: 'a'.repeat(40),
+      BETTER_AUTH_URL: 'https://app.birthhub360.com.br',
+      PUBLIC_BASE_URL: 'http://app.birthhub360.com.br',
+    });
+    expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+
+  it('encerra o processo em produção com http loopback sem domínio público (sem exceção)', async () => {
+    await loadEnvModule({
+      BETTER_AUTH_SECRET: 'a'.repeat(40),
+      BETTER_AUTH_URL: 'http://localhost:3024',
+      PUBLIC_BASE_URL: undefined,
+    });
+    expect(exitSpy).toHaveBeenCalledWith(1);
+  });
+
+  it('NÃO encerra em produção com ambas https (configuração dos docs de deploy)', async () => {
+    await loadEnvModule({
+      BETTER_AUTH_SECRET: 'a'.repeat(40),
+      BETTER_AUTH_URL: 'https://app.birthhub360.com.br',
+      PUBLIC_BASE_URL: 'https://app.birthhub360.com.br',
+    });
+    expect(exitSpy).not.toHaveBeenCalled();
+  });
+
+  it('NÃO encerra fora de produção com http localhost (.env.example de dev)', async () => {
+    vi.resetModules();
+    setEnv({
+      NODE_ENV: 'development',
+      DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+      ALLOW_DEV_AUTH_BYPASS: undefined,
+      BETTER_AUTH_URL: 'http://localhost:3024',
+      PUBLIC_BASE_URL: 'http://localhost:3000',
+    });
+    await import('../../../src/config/env.js');
+    expect(exitSpy).not.toHaveBeenCalled();
+  });
+});

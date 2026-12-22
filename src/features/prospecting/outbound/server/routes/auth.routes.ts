@@ -1,5 +1,4 @@
 import { Router, type Request, type Response } from 'express';
-import crypto from 'node:crypto';
 import { getDatabase } from '../db.js';
 import {
   requireAuth,
@@ -9,23 +8,17 @@ import {
   buildSessionCookie,
   buildLogoutCookie,
 } from '../auth.js';
+import {
+  SCRYPT_PREFIX,
+  MAX_PASSWORD_LENGTH,
+  hashPassword,
+  verifyHashedPassword,
+  verifyLegacyPlaintextPassword,
+  verifyDummyPassword,
+} from '../password.js';
 
-export const SCRYPT_PREFIX = 'scrypt$';
-
-export function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${SCRYPT_PREFIX}${salt}$${hash}`;
-}
-
-export function verifyHashedPassword(password: string, stored: string): boolean {
-  const parts = stored.slice(SCRYPT_PREFIX.length).split('$');
-  const [salt, hashHex] = parts;
-  if (!salt || !hashHex) return false;
-  const hashBuffer = Buffer.from(hashHex, 'hex');
-  const candidate = crypto.scryptSync(password, salt, 64);
-  return candidate.length === hashBuffer.length && crypto.timingSafeEqual(candidate, hashBuffer);
-}
+// Re-export para compatibilidade com importadores existentes.
+export { SCRYPT_PREFIX, hashPassword, verifyHashedPassword };
 
 export function normalizeCompany(value: unknown): string | null {
   const v = String(value ?? '')
@@ -45,6 +38,10 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
     if (!email || !password) {
       return res.status(400).json({ error: 'E-mail e senha são obrigatórios.' });
     }
+    // FIX-AUTH-7-20261216 (Nera 96): tipo/teto de senha antes de qualquer scrypt (DoS).
+    if (typeof password !== 'string' || password.length > MAX_PASSWORD_LENGTH) {
+      return res.status(401).json({ error: 'Credenciais inválidas' });
+    }
     const normalizedEmail = String(email).trim().toLowerCase();
     const db = await getDatabase();
     const result = await db.exec(
@@ -52,6 +49,8 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
       [normalizedEmail],
     );
     if (result.length === 0 || result[0].values.length === 0) {
+      // Mesmo custo de um scrypt: não enumerar usuários pelo tempo de resposta.
+      verifyDummyPassword(password);
       return res.status(401).json({ error: 'Credenciais inválidas' });
     }
 
@@ -60,7 +59,7 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
     const isHashed = storedPassword.startsWith(SCRYPT_PREFIX);
     const passwordMatches = isHashed
       ? verifyHashedPassword(password, storedPassword)
-      : storedPassword === password;
+      : verifyLegacyPlaintextPassword(password, storedPassword);
 
     if (!passwordMatches) {
       return res.status(401).json({ error: 'Credenciais inválidas' });

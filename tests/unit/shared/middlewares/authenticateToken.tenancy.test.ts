@@ -23,6 +23,7 @@ vi.mock('@/lib/auth', () => ({
 
 vi.mock('@/config/access-policy', () => ({
   isAuthorizedLoginEmail: () => true,
+  normalizeLoginEmail: (email: string) => email.trim().toLowerCase(),
 }));
 
 vi.mock('@/lib/logger', () => ({
