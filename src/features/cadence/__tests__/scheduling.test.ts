@@ -70,6 +70,37 @@ describe('isVerifiableConfirmation', () => {
       false,
     );
   });
+
+  it('FIX-CADENCIAS-26: data inválida (NaN) não passa como verificável nem agenda', async () => {
+    const invalid = new Date('nao-e-data');
+    expect(isVerifiableConfirmation(baseConfirmation({ proposedStart: invalid }), NOW)).toBe(false);
+    expect(isVerifiableConfirmation(baseConfirmation({ proposedEnd: invalid }), NOW)).toBe(false);
+    expect(isVerifiableConfirmation(baseConfirmation(), invalid)).toBe(false);
+    expect(isVerifiableConfirmation(baseConfirmation({ organizationId: '  ' }), NOW)).toBe(false);
+    expect(isVerifiableConfirmation(baseConfirmation({ leadId: '  ' }), NOW)).toBe(false);
+
+    let calls = 0;
+    const scheduler: CalendarSchedulerPort = {
+      async createEvent() {
+        calls += 1;
+        return { googleEventId: 'nunca-deveria-existir' };
+      },
+    };
+    const result = await scheduleMeetingIfConfirmed(
+      baseConfirmation({ proposedStart: invalid, proposedEnd: invalid }),
+      {
+        leadTitle: 'Transportadora Exemplo',
+        leadEmail: 'lead@empresa.com',
+        ownerEmail: 'sdr@birthhub360.com.br',
+        ownerUserId: 'user-1',
+      },
+      scheduler,
+      NOW,
+    );
+    expect(result.scheduled).toBe(false);
+    expect(result.rejectedReason).toBe('not-verifiable');
+    expect(calls).toBe(0);
+  });
 });
 
 describe('scheduleMeetingIfConfirmed', () => {
@@ -98,6 +129,42 @@ describe('scheduleMeetingIfConfirmed', () => {
       rejectedReason: null,
     });
     expect(created).not.toBeNull();
+  });
+
+  it('FIX-CADENCIAS-27: ids/e-mails com bordas são aparados e convidado repetido não duplica', async () => {
+    let created: any = null;
+    const scheduler: CalendarSchedulerPort = {
+      async createEvent(draft) {
+        created = draft;
+        return { googleEventId: 'gcal-evt-27' };
+      },
+    };
+
+    const result = await scheduleMeetingIfConfirmed(
+      baseConfirmation({
+        organizationId: ' org-1 ',
+        leadId: ' lead-1 ',
+        evidenceRef: ' email-msg-42 ',
+      }),
+      {
+        leadTitle: '  ',
+        leadEmail: ' Lead@Empresa.com ',
+        ownerEmail: 'lead@empresa.com',
+        ownerUserId: ' user-1 ',
+      },
+      scheduler,
+      NOW,
+    );
+
+    expect(result.scheduled).toBe(true);
+    expect(created).toMatchObject({
+      organizationId: 'org-1',
+      leadId: 'lead-1',
+      confirmationEvidenceRef: 'email-msg-42',
+      ownerUserId: 'user-1',
+      title: 'Reunião comercial',
+      attendeeEmails: ['Lead@Empresa.com'],
+    });
   });
 
   it('NÃO agenda a partir de uma inferência do modelo — nunca chama o scheduler', async () => {

@@ -5,7 +5,7 @@ function slugify(name: string): string {
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/(ltda|me|eireli|s\/a|sa|epp)\b/g, '')
+    .replace(/\b(ltda|me|eireli|s\/a|sa|epp)\b/g, '')
     .replace(/[^a-z0-9\s]/g, '')
     .trim()
     .split(/\s+/)
@@ -27,8 +27,8 @@ export interface DomainGuess {
  * e-mail sem domínio de e-mail válido vira "invalid" em vez de entrar como se fosse confiável.
  */
 export async function resolveEmailStatus(email: string | null): Promise<string | null> {
-  if (!email) return null;
-  const result = await checkEmailDeliverability(email);
+  if (!email?.trim()) return null;
+  const result = await checkEmailDeliverability(email.trim());
   if (result.status === 'verified') return 'verified';
   if (result.status === 'invalid') return 'invalid';
   return 'guessed';
@@ -42,16 +42,21 @@ export async function resolveEmailStatus(email: string | null): Promise<string |
 export function guessWhatsappFromPhone(phone: string | null | undefined): string | null {
   if (!phone) return null;
   const digits = phone.replace(/\D/g, '').replace(/^55(?=\d{11}$)/, '');
-  if (digits.length === 11 && digits[2] === '9') return phone;
+  const ddd = Number(digits.slice(0, 2));
+  if (digits.length === 11 && ddd >= 11 && ddd <= 99 && digits[2] === '9') return phone;
   return null;
 }
 
 /** Extrai o hostname (sem "www.") de uma URL de site já conhecida — usado para preferir um domínio real a uma heurística. */
 export function extractDomainFromWebsite(website?: string | null): string | null {
-  if (!website) return null;
+  if (!website?.trim()) return null;
   try {
-    const url = new URL(website.startsWith('http') ? website : `https://${website}`);
-    return url.hostname.replace(/^www\./, '') || null;
+    const trimmed = website.trim();
+    const url = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    const hostname = url.hostname.replace(/^www\./, '');
+    // Localhost/IP/sem TLD não é domínio de empresa para enriquecimento.
+    if (!hostname.includes('.') || /^\d+\.\d+\.\d+\.\d+$/.test(hostname)) return null;
+    return hostname;
   } catch {
     return null;
   }
@@ -71,9 +76,15 @@ export async function guessDomainAndEmails(companyName: string): Promise<DomainG
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 3500);
-      const res = await fetch(`https://${domain}`, { method: 'HEAD', signal: controller.signal });
-      clearTimeout(timeout);
-      verified = res.ok || (res.status >= 300 && res.status < 500);
+      try {
+        const res = await fetch(`https://${domain}`, {
+          method: 'HEAD',
+          signal: controller.signal,
+        });
+        verified = res.ok || (res.status >= 300 && res.status < 500);
+      } finally {
+        clearTimeout(timeout);
+      }
     } catch {
       verified = false;
     }

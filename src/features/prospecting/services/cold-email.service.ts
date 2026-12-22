@@ -34,6 +34,56 @@ export interface ColdEmailCampaign {
   contactPhone?: string | null;
 }
 
+/**
+ * Artefato de cópia (PDF/planilha/página/importação): largura total dobra para
+ * ASCII (NFKC) e zero-width/BOM/hífen suave somem. A checagem de opt-out já
+ * limpa o sujeito na fonte central, mas a campanha crua gravava tenant/lead/
+ * e-mail fantasma, a chave de dedupe em variante duplicava o disparo e
+ * legalBasis/assunto só-invisíveis passavam como presentes (R626-2).
+ */
+function cleanCopyText(value: string | null | undefined): string {
+  if (!value) return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Texto livre: grafia preservada, só o invisível sai; só-invisível vira ausente. */
+function cleanCopyFreeText(value: string | null | undefined): string {
+  if (!value) return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+}
+
+const COLD_EMAIL_LEGAL_BASES = ['legitimate_interest', 'consent'] as const;
+
+/**
+ * Campanha normalizada na fronteira: identidade/e-mail/base legal casam a
+ * forma limpa; só-invisível vale como ausente (fail-closed nas validações
+ * existentes) e base legal fora do domínio não é inventada.
+ */
+function normalizeColdEmailCampaign(campaign: ColdEmailCampaign): ColdEmailCampaign {
+  const legalBasis = cleanCopyText(campaign.legalBasis).toLowerCase();
+  return {
+    ...campaign,
+    id: cleanCopyText(campaign.id),
+    targetEmail: cleanCopyText(campaign.targetEmail).toLowerCase(),
+    subject: cleanCopyFreeText(campaign.subject),
+    body: cleanCopyFreeText(campaign.body),
+    legalBasis: (COLD_EMAIL_LEGAL_BASES as readonly string[]).includes(legalBasis)
+      ? (legalBasis as ColdEmailCampaign['legalBasis'])
+      : ('' as ColdEmailCampaign['legalBasis']),
+    dataSource: cleanCopyFreeText(campaign.dataSource),
+    organizationId: cleanCopyText(campaign.organizationId),
+    leadId: cleanCopyText(campaign.leadId) || null,
+    contactPhone: cleanCopyText(campaign.contactPhone) || null,
+  };
+}
+
 /** Domínio do e-mail, para log — nunca o endereço completo (PII em texto puro). */
 function emailDomain(email: string | undefined): string | undefined {
   if (!email) return undefined;
@@ -75,8 +125,10 @@ async function persistColdEmailDispatch(
   campaign: ColdEmailCampaign,
   smtpMessageId: string | null,
 ): Promise<void> {
-  // Mesmo remetente efetivo do mailer (`from: env.SMTP_FROM || env.SMTP_USER`).
-  const fromEmail = env.SMTP_FROM || env.SMTP_USER || '';
+  // Mesmo remetente efetivo do mailer (`from: env.SMTP_FROM || env.SMTP_USER`),
+  // limpo: env copiada em variante não grava remetente incasável.
+  const fromEmail =
+    cleanCopyText(env.SMTP_FROM).toLowerCase() || cleanCopyText(env.SMTP_USER).toLowerCase();
   // F1 (Agente 55): mesma porta idempotente dos demais envios comerciais. A chave de
   // dedupe campaignId+target segue como providerMessageId (trava durável DEBT-0011);
   // 'duplicate' = corrida perdida — a linha já existe, não duplicar Activity/Timeline.
@@ -188,7 +240,8 @@ async function persistColdEmailDispatch(
  * src/features/prospecting/routes/prospecting.routes.ts interpreta o retorno desta função — esse
  * arquivo está fora do escopo de arquivos deste agente.
  */
-export async function sendColdEmail(campaign: ColdEmailCampaign): Promise<boolean> {
+export async function sendColdEmail(rawCampaign: ColdEmailCampaign): Promise<boolean> {
+  const campaign = normalizeColdEmailCampaign(rawCampaign);
   const toDomain = emailDomain(campaign.targetEmail);
   try {
     if (!campaign.targetEmail || !campaign.subject || !campaign.body) {
@@ -352,7 +405,10 @@ export async function sendColdEmailBatch(
   const eligible: ColdEmailCampaign[] = [];
 
   // Etapa 1 — filtro sanitizador: opt-out verificado para a lista inteira antes de qualquer envio.
-  for (const campaign of campaigns) {
+  // Campanha normalizada antes do filtro: tenant só-invisível é 'invalid'
+  // (fail-closed), nunca suprimido/elegível consultando fantasma.
+  for (const rawCampaign of campaigns) {
+    const campaign = normalizeColdEmailCampaign(rawCampaign);
     if (!campaign.organizationId) {
       results.push({ campaignId: campaign.id, outcome: 'invalid' });
       continue;

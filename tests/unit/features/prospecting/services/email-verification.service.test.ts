@@ -11,6 +11,7 @@ const { checkEmailDeliverability } =
 
 afterEach(() => {
   vi.restoreAllMocks();
+  resolveMx.mockClear();
 });
 
 describe('Email deliverability check', () => {
@@ -32,7 +33,12 @@ describe('Email deliverability check', () => {
 
     const result = await checkEmailDeliverability('Comercial@Empresa.Com.Br');
 
-    expect(result).toEqual({ email: 'comercial@empresa.com.br', status: 'verified' });
+    expect(result).toMatchObject({
+      email: 'comercial@empresa.com.br',
+      status: 'verified',
+      hasMx: true,
+      mxExchange: 'mx.example.com.br',
+    });
     expect(resolveMx).toHaveBeenCalledWith('empresa.com.br');
   });
 
@@ -46,6 +52,35 @@ describe('Email deliverability check', () => {
       status: 'invalid',
       reason: 'no_mail_server',
     });
+  });
+
+  // FIX-PROSPECCAO-48: cópia de PDF/planilha/página traz e-mail em largura total ou com
+  // zero-width — a forma limpa é o mesmo endereço e deve verificar igual.
+  it('verifies a copied fullwidth/invisible address as its clean form', async () => {
+    resolveMx.mockResolvedValueOnce([{ exchange: 'mx.empresa.com.br', priority: 10 }]);
+
+    const result = await checkEmailDeliverability('Ｃｏｍｅｒｃｉａｌ\u200b＠Ｅｍｐｒｅｓａ．ｃｏｍ．ｂｒ');
+
+    expect(result).toEqual({ email: 'comercial@empresa.com.br', status: 'verified' });
+    expect(resolveMx).toHaveBeenCalledWith('empresa.com.br');
+  });
+
+  it('rejects a disposable domain written in the copy variant without touching DNS', async () => {
+    const result = await checkEmailDeliverability('teste@ｍａｉｌｉｎａｔｏｒ\u200b．ｃｏｍ');
+
+    expect(result).toEqual({
+      email: 'teste@mailinator.com',
+      status: 'invalid',
+      reason: 'disposable_domain',
+    });
+    expect(resolveMx).not.toHaveBeenCalled();
+  });
+
+  it('treats an only-invisible address as malformed without touching DNS', async () => {
+    const result = await checkEmailDeliverability('\u200b\ufeff');
+
+    expect(result).toEqual({ email: '', status: 'invalid', reason: 'invalid_format' });
+    expect(resolveMx).not.toHaveBeenCalled();
   });
 
   it('does not penalize the email when the DNS check itself is inconclusive', async () => {

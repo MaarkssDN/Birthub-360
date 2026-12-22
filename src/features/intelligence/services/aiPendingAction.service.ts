@@ -12,6 +12,8 @@ import { prisma } from '../../../lib/prisma.js';
 import { sanitizeAuditPayload } from '../../../lib/security/auditSanitizer.js';
 import type { ActivityType, LeadStatus } from '../../../lib/zod.js';
 import { container } from '../../../shared/di/container.js';
+import { prismaOptOutRepository } from '../../../shared/infra/PrismaOptOutRepository.js';
+import { type CadenceChannel, isOptedOut } from '../../../shared/services/optOutService.js';
 import { activityService } from '../../activities/services/activity.service.js';
 import type { NoteUseCases } from '../../notes/application/NoteUseCases.js';
 import {
@@ -44,10 +46,51 @@ export interface ExecutionResult {
     /** Credencial do tenant existe mas não decifra — reconfigurar; nunca tratada como ausente. */
     | 'credentials_unreadable'
     /** Alvo (lead/empresa/contato) inexistente neste tenant no momento da execução — nada gravado. */
-    | 'target_not_found';
+    | 'target_not_found'
+    /** Opt-out ativo no momento da execução — disparo enfileirado/aprovado não sai (R626-2). */
+    | 'opt_out_blocked';
+}
+
+/**
+ * Artefato de cópia (PDF/planilha/página/IA) não é outro identificador:
+ * largura total dobra para ASCII (NFKC) e zero-width/BOM/hífen suave somem.
+ * Só-invisível vale como ausente. Texto livre preserva a grafia, só perde o
+ * invisível.
+ */
+function cleanCopyIdentifier(value: string | null | undefined): string | null {
+  const cleaned = value
+    ?.normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
+function cleanFreeText(value: string | null | undefined): string | null {
+  const cleaned = value?.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '').trim();
+  return cleaned ? cleaned : null;
+}
+
+/**
+ * Consentimento centralizado (R626-2) na EXECUÇÃO, sem bypass: a proposta
+ * pode ter sido aprovada antes do STOP, então e-mail/SMS consultam o serviço
+ * unificado com sujeito limpo (lead + e-mail/telefone) antes de enviar —
+ * WhatsApp já repete a checagem na fronteira central de envio.
+ */
+async function blockedByOptOut(
+  organizationId: string,
+  subject: { leadId: string | null; email: string | null; phoneE164: string | null },
+  channels: CadenceChannel[],
+): Promise<boolean> {
+  for (const channel of channels) {
+    if (await isOptedOut(prismaOptOutRepository, organizationId, subject, channel)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 interface SendEmailPayload {
+  leadId?: string | null;
   to?: string;
   subject?: string;
   body?: string;
@@ -123,24 +166,34 @@ export async function executeAction(action: ExecutableAction): Promise<Execution
   try {
     if (action.action === 'send_email') {
       const payload = action.payload as SendEmailPayload;
-      if (!payload.to || !payload.subject || !payload.body) {
+      const organizationId = cleanCopyIdentifier(action.organizationId);
+      const leadId = cleanCopyIdentifier(payload.leadId);
+      const to = cleanCopyIdentifier(payload.to);
+      const subject = cleanFreeText(payload.subject);
+      const body = cleanFreeText(payload.body);
+      if (!organizationId || !to || !subject || !body) {
         return { sent: false, reason: 'unsupported_action' };
       }
-      const sendResult = await sendEmail({
-        to: payload.to,
-        subject: payload.subject,
-        text: payload.body,
-      });
+      if (
+        await blockedByOptOut(
+          organizationId,
+          { leadId, email: to.toLowerCase(), phoneE164: null },
+          ['email'],
+        )
+      ) {
+        return { sent: false, reason: 'opt_out_blocked' };
+      }
+      const sendResult = await sendEmail({ to, subject, text: body });
       // F1 (Agente 55): histórico outbound em EmailMessage (best-effort; lead resolvido
       // pelo e-mail do destinatário dentro da porta). Sem organizationId, 'skipped'.
       await recordSentEmailBestEffort({
-        organizationId: action.organizationId,
+        organizationId,
         messageId: sendResult?.messageId ?? null,
         fallbackKey: `ai-action:${action.id}`,
         fromEmail: effectiveFromEmail(),
-        toEmail: payload.to,
-        subject: payload.subject,
-        body: payload.body,
+        toEmail: to,
+        subject,
+        body,
       });
       return { sent: true };
     }
@@ -205,19 +258,16 @@ export async function executeAction(action: ExecutableAction): Promise<Execution
       // swarmScheduler.service.ts::maybeProposeNegotiatorReply sobre por que não há caminho de
       // autoexecução para este canal ainda.
       const payload = action.payload as SendWhatsAppReplyPayload;
-      if (!action.organizationId || !payload.to || !payload.body) {
+      const organizationId = cleanCopyIdentifier(action.organizationId);
+      const to = cleanCopyIdentifier(payload.to);
+      const body = cleanFreeText(payload.body);
+      if (!organizationId || !to || !body) {
         return { sent: false, reason: 'unsupported_action' };
       }
       const whatsapp = container.resolve<WhatsAppSenderPort>('WhatsAppSenderPort');
-      await whatsapp.sendWhatsAppMessage(
-        action.organizationId,
-        payload.to,
-        payload.body,
-        undefined,
-        {
-          leadId: payload.leadId ?? null,
-        },
-      );
+      await whatsapp.sendWhatsAppMessage(organizationId, to, body, undefined, {
+        leadId: cleanCopyIdentifier(payload.leadId),
+      });
       return { sent: true };
     }
 
@@ -251,14 +301,15 @@ export async function executeAction(action: ExecutableAction): Promise<Execution
         message?: string;
         body?: string;
       };
-      const to = payload.recipient || payload.to;
-      const text = payload.message || payload.body;
-      if (!action.organizationId || !to || !text) {
+      const organizationId = cleanCopyIdentifier(action.organizationId);
+      const to = cleanCopyIdentifier(payload.recipient) ?? cleanCopyIdentifier(payload.to);
+      const text = cleanFreeText(payload.message) ?? cleanFreeText(payload.body);
+      if (!organizationId || !to || !text) {
         return { sent: false, reason: 'unsupported_action' };
       }
       const whatsapp = container.resolve<WhatsAppSenderPort>('WhatsAppSenderPort');
-      await whatsapp.sendWhatsAppMessage(action.organizationId, to, text, undefined, {
-        leadId: payload.leadId ?? null,
+      await whatsapp.sendWhatsAppMessage(organizationId, to, text, undefined, {
+        leadId: cleanCopyIdentifier(payload.leadId),
       });
       return { sent: true };
     }
@@ -269,13 +320,27 @@ export async function executeAction(action: ExecutableAction): Promise<Execution
         recipient?: string;
         message?: string;
       };
-      if (!action.organizationId || !payload.recipient || !payload.message) {
+      const organizationId = cleanCopyIdentifier(action.organizationId);
+      const leadId = cleanCopyIdentifier(payload.leadId);
+      const recipient = cleanCopyIdentifier(payload.recipient);
+      const message = cleanFreeText(payload.message);
+      if (!organizationId || !recipient || !message) {
         return { sent: false, reason: 'unsupported_action' };
+      }
+      // SMS é canal telefônico: opt-out de WhatsApp ou de voz do mesmo
+      // número bloqueia, como na ferramenta universal de mensageria.
+      if (
+        await blockedByOptOut(organizationId, { leadId, email: null, phoneE164: recipient }, [
+          'whatsapp',
+          'voice',
+        ])
+      ) {
+        return { sent: false, reason: 'opt_out_blocked' };
       }
       // Repositório valida que action.organizationId == tenant do requestContext (sem bypassRls)
       // e decifra o webhookUrl (secret no catálogo) só para este fetch.
       // Ilegível ≠ não configurado: falha fechada com motivo próprio (sem fetch).
-      const sms = await integrationSettingsRepository.lookup(action.organizationId, 'sms');
+      const sms = await integrationSettingsRepository.lookup(organizationId, 'sms');
       if (sms.state === 'unreadable') {
         return { sent: false, reason: 'credentials_unreadable' };
       }
@@ -293,9 +358,9 @@ export async function executeAction(action: ExecutableAction): Promise<Execution
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          to: payload.recipient,
-          text: payload.message,
-          leadId: payload.leadId ?? null,
+          to: recipient,
+          text: message,
+          leadId,
         }),
         signal: AbortSignal.timeout(10000),
       });
@@ -311,10 +376,13 @@ export async function executeAction(action: ExecutableAction): Promise<Execution
       if (!action.organizationId || !payload.leadId) {
         return { sent: false, reason: 'unsupported_action' };
       }
-      await prisma.lead.updateMany({
-        where: { id: payload.leadId, organizationId: action.organizationId },
+      // FIX-LEADS-TENANT-6: sem checar count, lead estrangeiro/soft-deletado
+      // recebia a Note mesmo com updateMany afetando 0 linhas.
+      const { count } = await prisma.lead.updateMany({
+        where: { id: payload.leadId, organizationId: action.organizationId, deletedAt: null },
         data: { status: 'Cadencia_Iniciada' },
       });
+      if (count === 0) return { sent: false, reason: 'target_not_found' };
       await prisma.note.create({
         data: {
           leadId: payload.leadId,
@@ -449,7 +517,9 @@ export async function executeAndRecord(action: ExecutableAction): Promise<Execut
                     ? 'Credenciais da integração ilegíveis (falha de decifra) — reconfigure a integração no Hub Universal.'
                     : result.reason === 'target_not_found'
                       ? 'Registro alvo (lead, empresa ou contato) não existe mais nesta organização — nada foi gravado.'
-                      : null,
+                      : result.reason === 'opt_out_blocked'
+                        ? 'Envio bloqueado por opt-out ativo no momento da execução — nada foi enviado.'
+                        : null,
         },
   });
 

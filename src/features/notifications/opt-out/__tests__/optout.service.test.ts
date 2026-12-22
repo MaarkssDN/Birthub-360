@@ -495,3 +495,65 @@ describe('cancelPendingJobsForOptOut — cobertura de estados e resiliência (Ag
     expect(outcome.purgeResult.cancelledJobsCount).toBe(0);
   });
 });
+
+describe('cancelPendingJobsForOptOut — artefato de cópia fullwidth/invisível (FIX-CADENCIAS-36)', () => {
+  it('purga job enfileirado quando org/lead/e-mail/telefone vêm em variante de cópia', async () => {
+    const byLead = createMockJob('job-lead', {
+      organizationId: 'org-1',
+      context: { leadId: 'lead-target' },
+    });
+    const byEmail = createMockJob('job-email', {
+      organizationId: 'ｏｒｇ-１',
+      email: 'Titular@Example.com',
+    });
+    const byPhone = createMockJob('job-phone', {
+      organizationId: 'org-1\u200b',
+      number: '+5511987654321',
+    });
+    const otherTenant = createMockJob('job-other', {
+      organizationId: 'org-2',
+      context: { leadId: 'lead-target' },
+    });
+    const queue = createMockQueue([byLead, byEmail, byPhone, otherTenant]);
+
+    const result = await cancelPendingJobsForOptOut(
+      {
+        organizationId: 'ｏｒｇ-１\ufeff',
+        leadId: 'ｌｅａｄ-target\u200b',
+        email: 'Ｔｉｔｕｌａｒ＠Ｅｘａｍｐｌｅ．ｃｏｍ',
+        phoneE164: '（１１） ９８７６５-４３２１',
+      },
+      queue,
+    );
+
+    expect(byLead.remove).toHaveBeenCalledOnce();
+    expect(byEmail.remove).toHaveBeenCalledOnce();
+    expect(byPhone.remove).toHaveBeenCalledOnce();
+    expect(otherTenant.remove).not.toHaveBeenCalled();
+    expect(result.cancelledJobsCount).toBe(3);
+  });
+
+  it('identificador só-invisível não casa job nem varre a fila', async () => {
+    const ghost = createMockJob('job-ghost', {
+      organizationId: '\u200b\ufeff',
+      context: { leadId: '\u200b\ufeff' },
+      email: '\u200b\ufeff',
+      number: '\u200b\ufeff',
+    });
+    const queue = createMockQueue([ghost]);
+
+    const result = await cancelPendingJobsForOptOut(
+      {
+        organizationId: '\u200b\ufeff',
+        leadId: '\u200b\ufeff',
+        email: '\u200b\ufeff',
+        phoneE164: '\u200b\ufeff',
+      },
+      queue,
+    );
+
+    expect(ghost.remove).not.toHaveBeenCalled();
+    expect(result.cancelledJobsCount).toBe(0);
+    expect(queue.getJobs).not.toHaveBeenCalled();
+  });
+});

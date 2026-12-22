@@ -3,6 +3,10 @@ import {
   anyRecordBlocksChannel,
   type CadenceChannel,
   hasAnyIdentifier,
+  normalizeOptOutChannel,
+  normalizeOptOutIdentifier,
+  normalizeOptOutOriginChannel,
+  normalizeOptOutScope,
   normalizeOptOutSubject,
   type OptOutRecord,
   type OptOutRepository,
@@ -36,31 +40,37 @@ export async function recordOptOut(
   input: RecordOptOutInput,
 ): Promise<OptOutRecord | null> {
   const normalized = normalizeOptOutSubject(input.subject);
-  if (!hasAnyIdentifier(normalized)) {
+  // Tenant/escopo/origem/ator copiados (importação/IA/manual) casam a forma
+  // limpa na fonte central — gravados crus, o registro existia mas nunca
+  // bloqueava a consulta limpa (bypass de consentimento, R626-2).
+  const organizationId = normalizeOptOutIdentifier(input.organizationId);
+  const scope = normalizeOptOutScope(input.scope);
+  const originChannel = normalizeOptOutOriginChannel(input.originChannel);
+  if (!organizationId || !hasAnyIdentifier(normalized)) {
     logger.warn(
-      { organizationId: input.organizationId, originChannel: input.originChannel },
-      'Pedido de opt-out sem identificador aproveitável (sem leadId, e-mail ou telefone válido) — nada foi bloqueado.',
+      { organizationId, originChannel },
+      'Pedido de opt-out sem tenant ou identificador aproveitável (sem leadId, e-mail ou telefone válido) — nada foi bloqueado.',
     );
     return null;
   }
 
   const record = await repo.create({
-    organizationId: input.organizationId,
-    scope: input.scope,
+    organizationId,
+    scope,
     leadId: normalized.leadId,
     email: normalized.email,
     phoneE164: normalized.phoneE164,
-    originChannel: input.originChannel,
+    originChannel,
     reason: input.reason ?? null,
     evidence: input.evidence ?? null,
-    requestedBy: input.requestedBy ?? null,
+    requestedBy: normalizeOptOutIdentifier(input.requestedBy),
   });
 
   logger.info(
     {
-      organizationId: input.organizationId,
-      scope: input.scope,
-      originChannel: input.originChannel,
+      organizationId,
+      scope,
+      originChannel,
       leadId: normalized.leadId,
       // Nunca logar e-mail/telefone completos em texto puro (mesma disciplina de PII de cold-email.service.ts).
       hasEmail: normalized.email !== null,
@@ -83,10 +93,14 @@ export async function isOptedOut(
   subject: OptOutSubject,
   channel: CadenceChannel,
 ): Promise<boolean> {
+  const normalizedOrganizationId = normalizeOptOutIdentifier(organizationId);
+  // Sem tenant real não há prova de elegibilidade: fail-closed, nunca liberar
+  // disparo consultando tenant fantasma/só-invisível.
+  if (!normalizedOrganizationId) return true;
   const normalized = normalizeOptOutSubject(subject);
   if (!hasAnyIdentifier(normalized)) return false;
 
-  const matches = await repo.findMatches(organizationId, normalized);
+  const matches = await repo.findMatches(normalizedOrganizationId, normalized);
   return anyRecordBlocksChannel(matches, channel);
 }
 
@@ -98,7 +112,7 @@ export async function assertNotOptedOut(
   channel: CadenceChannel,
 ): Promise<void> {
   if (await isOptedOut(repo, organizationId, subject, channel)) {
-    throw new OptOutBlockedError(channel);
+    throw new OptOutBlockedError(normalizeOptOutChannel(channel) ?? channel);
   }
 }
 

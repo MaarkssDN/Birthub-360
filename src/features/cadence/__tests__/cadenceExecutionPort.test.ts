@@ -1,16 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { InMemoryOptOutRepository } from '../infra/InMemoryOptOutRepository.js';
-import { InMemoryCadenceRateLimitPort } from '../infra/InMemoryCadenceRateLimitPort.js';
-import { InMemoryCadenceRunRepository } from '../infra/InMemoryCadenceRunRepository.js';
-import {
-  CadenceExecutionService,
-  type CadenceChannelDispatcherPort,
-  type TaskCreationPort,
-} from '../application/CadenceExecutionService.js';
 import type {
   EnqueueSwarmActionInput,
   SwarmTouchNotification,
 } from '../application/CadenceExecutionPort.js';
+import {
+  type CadenceChannelDispatcherPort,
+  CadenceExecutionService,
+  type TaskCreationPort,
+} from '../application/CadenceExecutionService.js';
 import type { LeadSubjectResolver } from '../application/cadenceService.js';
 import {
   type CadenceRunState,
@@ -18,6 +15,9 @@ import {
   recordTouchAttempt,
   startCadenceRun,
 } from '../domain/cadence.js';
+import { InMemoryCadenceRateLimitPort } from '../infra/InMemoryCadenceRateLimitPort.js';
+import { InMemoryCadenceRunRepository } from '../infra/InMemoryCadenceRunRepository.js';
+import { InMemoryOptOutRepository } from '../infra/InMemoryOptOutRepository.js';
 
 const SEGUNDA_10H_SP = new Date('2026-08-03T13:00:00Z'); // 10:00 horário de Brasília
 const SEGUNDA_22H_SP = new Date('2026-08-04T01:00:00Z'); // 22:00 horário de Brasília
@@ -396,6 +396,184 @@ describe('CadenceExecutionPort (Integração Swarm ↔ Cadência)', () => {
       expect(notifications).toHaveLength(1);
       expect(notifications[0].status).toBe('replied');
       expect(notifications[0].channel).toBe('whatsapp');
+    });
+  });
+
+  describe('6. Idempotência e verdade de envio (FIX-CADENCIAS-4)', () => {
+    it('retry com mesma chave+payload devolve o original sem re-despachar', async () => {
+      const { service, mockDispatcher } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      const input = { ...sampleActionInput('whatsapp'), idempotencyKey: 'touch-001' };
+      const first = await service.executeAction(input, { now: SEGUNDA_10H_SP });
+      const replay = await service.executeAction(input, { now: SEGUNDA_10H_SP });
+      expect(first.accepted).toBe(true);
+      expect(replay.actionId).toBe(first.actionId);
+      expect(mockDispatcher.dispatchWhatsApp).toHaveBeenCalledTimes(1);
+    });
+
+    it('mesma chave com payload diferente é rejeitada sem despachar', async () => {
+      const { service, mockDispatcher } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      const input = { ...sampleActionInput('whatsapp'), idempotencyKey: 'touch-002' };
+      await service.executeAction(input, { now: SEGUNDA_10H_SP });
+      const reuse = await service.executeAction(
+        { ...input, content: 'outra mensagem' },
+        { now: SEGUNDA_10H_SP },
+      );
+      expect(reuse.accepted).toBe(false);
+      expect(reuse.rejectionReason).toBe('idempotency-key-reuse');
+      expect(mockDispatcher.dispatchWhatsApp).toHaveBeenCalledTimes(1);
+    });
+
+    it('sem chave nem correlationId não executa', async () => {
+      const { service, mockDispatcher } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      const input = sampleActionInput('whatsapp');
+      delete input.metadata.correlationId;
+      const result = await service.executeAction(input, { now: SEGUNDA_10H_SP });
+      expect(result.accepted).toBe(false);
+      expect(result.rejectionReason).toBe('missing-idempotency-key');
+      expect(mockDispatcher.dispatchWhatsApp).not.toHaveBeenCalled();
+    });
+
+    it('delivered sem identificador do provedor é envio não comprovado', async () => {
+      const { service, mockDispatcher } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      (mockDispatcher.dispatchWhatsApp as any).mockResolvedValue({ result: 'delivered' });
+      const result = await service.executeAction(
+        { ...sampleActionInput('whatsapp'), idempotencyKey: 'touch-003' },
+        { now: SEGUNDA_10H_SP },
+      );
+      expect(result.accepted).toBe(false);
+      expect(result.rejectionReason).toBe('unproven-delivery');
+      expect(result.deliveryStatus).toBe('failed');
+    });
+
+    it('identificador só-espaços não prova entrega e não bloqueia sessionId válido', async () => {
+      const { service, mockDispatcher, notifications } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      (mockDispatcher.dispatchWhatsApp as any).mockResolvedValue({
+        result: 'delivered',
+        providerMessageId: '   ',
+        sessionId: ' session-123 ',
+      });
+      const proven = await service.executeAction(
+        { ...sampleActionInput('whatsapp'), idempotencyKey: 'touch-004' },
+        { now: SEGUNDA_10H_SP },
+      );
+      expect(proven.accepted).toBe(true);
+      expect(proven.providerMessageId).toBe('session-123');
+      expect(notifications.at(-1)?.details?.providerMessageId).toBe('session-123');
+
+      (mockDispatcher.dispatchWhatsApp as any).mockResolvedValue({
+        result: 'delivered',
+        providerMessageId: ' ',
+        sessionId: '  ',
+      });
+      const unproven = await service.executeAction(
+        { ...sampleActionInput('whatsapp'), idempotencyKey: 'touch-005' },
+        { now: SEGUNDA_10H_SP },
+      );
+      expect(unproven.accepted).toBe(false);
+      expect(unproven.rejectionReason).toBe('unproven-delivery');
+    });
+
+    it('FIX-CADENCIAS-29: id de tarefa só-espaços não prova criação; com bordas é aparado', async () => {
+      const { service, mockTaskPort, notifications } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      (mockTaskPort.createTask as any).mockResolvedValue({ id: '   ' });
+      const unproven = await service.executeAction(
+        { ...sampleActionInput('task'), idempotencyKey: 'task-blank-id' },
+        { now: SEGUNDA_10H_SP },
+      );
+      expect(unproven.accepted).toBe(false);
+      expect(unproven.status).toBe('rejected');
+      expect(unproven.rejectionReason).toBe('unproven-delivery');
+      expect(unproven.deliveryStatus).toBe('failed');
+      expect(notifications.at(-1)?.status).toBe('failed');
+      expect(notifications.at(-1)?.details?.reason).toBe('unproven-delivery');
+
+      (mockTaskPort.createTask as any).mockResolvedValue({ id: ' crm-task-1000 ' });
+      const proven = await service.executeAction(
+        { ...sampleActionInput('task'), idempotencyKey: 'task-trimmed-id' },
+        { now: SEGUNDA_10H_SP },
+      );
+      expect(proven.accepted).toBe(true);
+      expect(proven.providerMessageId).toBe('crm-task-1000');
+      expect(notifications.at(-1)?.details?.providerMessageId).toBe('crm-task-1000');
+    });
+
+    it('FIX-CADENCIAS-30: identificador só com invisível não prova entrega nem criação', async () => {
+      const { service, mockDispatcher, mockTaskPort, notifications } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      (mockDispatcher.dispatchWhatsApp as any).mockResolvedValue({
+        result: 'delivered',
+        providerMessageId: '\u200B\uFEFF',
+        sessionId: ' sess\u200B-123 ',
+      });
+      const proven = await service.executeAction(
+        { ...sampleActionInput('whatsapp'), idempotencyKey: 'touch-invisible-id' },
+        { now: SEGUNDA_10H_SP },
+      );
+      expect(proven.accepted).toBe(true);
+      expect(proven.providerMessageId).toBe('sess-123');
+      expect(notifications.at(-1)?.details?.providerMessageId).toBe('sess-123');
+
+      (mockTaskPort.createTask as any).mockResolvedValue({ id: '\u200B\u00AD' });
+      const unproven = await service.executeAction(
+        { ...sampleActionInput('task'), idempotencyKey: 'task-invisible-id' },
+        { now: SEGUNDA_10H_SP },
+      );
+      expect(unproven.accepted).toBe(false);
+      expect(unproven.rejectionReason).toBe('unproven-delivery');
+      expect(unproven.deliveryStatus).toBe('failed');
+      expect(notifications.at(-1)?.status).toBe('failed');
+    });
+
+    it('FIX-CADENCIAS-32: chave só-invisível não conta e não bloqueia correlationId válido', async () => {
+      const { service, mockDispatcher } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      const semChave = sampleActionInput('whatsapp');
+      semChave.idempotencyKey = '\u200B\uFEFF';
+      semChave.metadata.correlationId = ' \u00AD ';
+      const rejeitado = await service.executeAction(semChave, { now: SEGUNDA_10H_SP });
+      expect(rejeitado.accepted).toBe(false);
+      expect(rejeitado.rejectionReason).toBe('missing-idempotency-key');
+      expect(mockDispatcher.dispatchWhatsApp).not.toHaveBeenCalled();
+
+      const comFallback = sampleActionInput('whatsapp');
+      comFallback.idempotencyKey = '\u200B';
+      comFallback.metadata.correlationId = 'corr-fallback-32';
+      const first = await service.executeAction(comFallback, { now: SEGUNDA_10H_SP });
+      const replay = await service.executeAction(comFallback, { now: SEGUNDA_10H_SP });
+      expect(first.accepted).toBe(true);
+      expect(replay.actionId).toBe(first.actionId);
+      expect(mockDispatcher.dispatchWhatsApp).toHaveBeenCalledTimes(1);
+    });
+
+    it('FIX-CADENCIAS-32: variante fullwidth/invisível da chave deduplica o retry', async () => {
+      const { service, mockDispatcher } = createTestHarness({
+        isWithinBusinessWindow: () => true,
+      });
+      const first = await service.executeAction(
+        { ...sampleActionInput('whatsapp'), idempotencyKey: 'touch-032' },
+        { now: SEGUNDA_10H_SP },
+      );
+      const replay = await service.executeAction(
+        { ...sampleActionInput('whatsapp'), idempotencyKey: ' ｔｏｕｃｈ\u200B-０３２ ' },
+        { now: SEGUNDA_10H_SP },
+      );
+      expect(first.accepted).toBe(true);
+      expect(replay.actionId).toBe(first.actionId);
+      expect(mockDispatcher.dispatchWhatsApp).toHaveBeenCalledTimes(1);
     });
   });
 });

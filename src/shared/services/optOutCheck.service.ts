@@ -53,6 +53,39 @@ function requireOptOutReason(result: OptOutCheckResult): string {
 }
 
 /**
+ * Artefato de cópia (PDF/planilha/página/importação) não é outro valor
+ * máquina: largura total dobra para ASCII (NFKC, incl. NBSP→espaço) e
+ * zero-width/BOM/hífen suave somem. Sem isso, canal/escopo/e-mail/telefone
+ * na variante não casavam a forma limpa e o opt-out era contornado
+ * (bypass de consentimento R626-2). Só-invisível vale como ausente.
+ */
+function cleanCopyValue(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
+function cleanCopyLower(value: unknown): string | null {
+  return cleanCopyValue(value)?.toLowerCase() ?? null;
+}
+
+function cleanCopyEmail(value: unknown): string | null {
+  const email = cleanCopyLower(value);
+  return email?.includes('@') && email !== '@' ? email : null;
+}
+
+function cleanCopyPhoneE164(...values: unknown[]): string | null {
+  for (const value of values) {
+    const cleaned = cleanCopyValue(value);
+    if (cleaned) return toE164BR(cleaned);
+  }
+  return null;
+}
+
+/**
  * Palavras-chave padronizadas de opt-out multicanal.
  * Cobre termos em português e inglês ("SAIR", "STOP", "CANCELAR", "DESCADASTRO", etc.),
  * com tolerância a pontuação no final e frases de prefixo ("sair por favor", "stop messages").
@@ -78,7 +111,7 @@ const OPT_OUT_TERMS = [
 
 export function isOptOutKeyword(rawText: string | null | undefined): boolean {
   if (!rawText || typeof rawText !== 'string') return false;
-  const text = rawText.trim().toLowerCase();
+  const text = cleanCopyLower(rawText) ?? '';
   const punctuation = '!?.#-_*';
   let start = 0;
   let end = text.length;
@@ -113,8 +146,11 @@ export async function checkOptOutStatus(
   options?: CheckOptOutOptions,
 ): Promise<OptOutCheckResult> {
   const prismaClient = options?.prisma ?? defaultPrisma;
+  const cleanContactId = cleanCopyValue(contactId);
+  const channelNorm = cleanCopyLower(channel);
+  const cleanOrganizationId = cleanCopyValue(organizationId);
 
-  if (!contactId || !channel || !organizationId) {
+  if (!cleanContactId || !channelNorm || !cleanOrganizationId) {
     const result: OptOutCheckResult = {
       blocked: true,
       allowed: false,
@@ -125,8 +161,8 @@ export async function checkOptOutStatus(
     };
     if (options?.throwOnBlocked) {
       throw new OptOutSuppressedError(
-        contactId || 'unknown',
-        channel || 'unknown',
+        cleanContactId || 'unknown',
+        channelNorm || 'unknown',
         requireOptOutReason(result),
       );
     }
@@ -135,7 +171,7 @@ export async function checkOptOutStatus(
 
   // 1. Busca do contato com isolamento de tenant rigoroso
   const contact = await prismaClient.contact.findFirst({
-    where: { id: contactId, organizationId },
+    where: { id: cleanContactId, organizationId: cleanOrganizationId },
     select: {
       id: true,
       name: true,
@@ -158,11 +194,11 @@ export async function checkOptOutStatus(
       blocked: true,
       allowed: false,
       code: 'OPT_OUT_SUPPRESSED',
-      reason: `Contato ${contactId} não encontrado na organização ${organizationId} (violação de tenant ou registro inexistente).`,
+      reason: `Contato ${cleanContactId} não encontrado na organização ${cleanOrganizationId} (violação de tenant ou registro inexistente).`,
       matchedBy: 'tenant_mismatch',
     };
     if (options?.throwOnBlocked) {
-      throw new OptOutSuppressedError(contactId, channel, requireOptOutReason(result));
+      throw new OptOutSuppressedError(cleanContactId, channelNorm, requireOptOutReason(result));
     }
     return result;
   }
@@ -178,12 +214,10 @@ export async function checkOptOutStatus(
       matchedBy: 'anonymized',
     };
     if (options?.throwOnBlocked) {
-      throw new OptOutSuppressedError(contactId, channel, requireOptOutReason(result));
+      throw new OptOutSuppressedError(cleanContactId, channelNorm, requireOptOutReason(result));
     }
     return result;
   }
-
-  const channelNorm = channel.toLowerCase();
 
   // 3. Checagem de flags de opt-out em customFields do contato
   const contactCustom = (contact.customFields as Record<string, unknown>) || {};
@@ -199,11 +233,11 @@ export async function checkOptOutStatus(
       blocked: true,
       allowed: false,
       code: 'OPT_OUT_SUPPRESSED',
-      reason: `Contato possui registro de opt-out no cadastro (canal: ${channel}).`,
+      reason: `Contato possui registro de opt-out no cadastro (canal: ${channelNorm}).`,
       matchedBy: 'contact_flag',
     };
     if (options?.throwOnBlocked) {
-      throw new OptOutSuppressedError(contactId, channel, requireOptOutReason(result));
+      throw new OptOutSuppressedError(cleanContactId, channelNorm, requireOptOutReason(result));
     }
     return result;
   }
@@ -223,11 +257,11 @@ export async function checkOptOutStatus(
           blocked: true,
           allowed: false,
           code: 'OPT_OUT_SUPPRESSED',
-          reason: `Lead vinculado (${lead.id}) possui registro de opt-out para o canal '${channel}'.`,
+          reason: `Lead vinculado (${lead.id}) possui registro de opt-out para o canal '${channelNorm}'.`,
           matchedBy: 'lead_flag',
         };
         if (options?.throwOnBlocked) {
-          throw new OptOutSuppressedError(contactId, channel, requireOptOutReason(result));
+          throw new OptOutSuppressedError(cleanContactId, channelNorm, requireOptOutReason(result));
         }
         return result;
       }
@@ -236,7 +270,13 @@ export async function checkOptOutStatus(
 
   // 5. Consulta na tabela unificada de opt-out (OptOutRecord) por leadId, e-mail e telefone
   const leadIds = Array.isArray(contact.leads)
-    ? contact.leads.map((l: { id: string }) => l.id)
+    ? [
+        ...new Set(
+          contact.leads
+            .map((l: { id: string }) => cleanCopyValue(l.id))
+            .filter((id: string | null): id is string => id !== null),
+        ),
+      ]
     : [];
   const orConditions: Array<Record<string, unknown>> = [];
 
@@ -244,11 +284,12 @@ export async function checkOptOutStatus(
     orConditions.push({ leadId: { in: leadIds } });
   }
 
-  if (contact.email) {
-    orConditions.push({ email: contact.email.trim().toLowerCase() });
+  const email = cleanCopyEmail(contact.email);
+  if (email) {
+    orConditions.push({ email });
   }
 
-  const phoneE164 = toE164BR(contact.whatsapp ?? contact.phone ?? undefined);
+  const phoneE164 = cleanCopyPhoneE164(contact.whatsapp, contact.phone);
   if (phoneE164) {
     orConditions.push({ phoneE164 });
   }
@@ -256,14 +297,14 @@ export async function checkOptOutStatus(
   if (orConditions.length > 0) {
     const records = await prismaClient.optOutRecord.findMany({
       where: {
-        organizationId,
+        organizationId: cleanOrganizationId,
         OR: orConditions,
       },
     });
 
     if (Array.isArray(records)) {
       const match = records.find((rec: any) => {
-        const scopeNorm = String(rec.scope).toLowerCase();
+        const scopeNorm = cleanCopyLower(rec.scope);
         return scopeNorm === 'global' || scopeNorm === channelNorm;
       });
 
@@ -274,14 +315,14 @@ export async function checkOptOutStatus(
           code: 'OPT_OUT_SUPPRESSED',
           reason:
             match.reason ||
-            `Contato suprimido por registro de opt-out unificado (canal: ${channel}, escopo: ${match.scope}).`,
+            `Contato suprimido por registro de opt-out unificado (canal: ${channelNorm}, escopo: ${match.scope}).`,
           scope: match.scope,
           evidence: match.evidence,
           originChannel: match.originChannel,
           matchedBy: 'opt_out_record',
         };
         if (options?.throwOnBlocked) {
-          throw new OptOutSuppressedError(contactId, channel, requireOptOutReason(result));
+          throw new OptOutSuppressedError(cleanContactId, channelNorm, requireOptOutReason(result));
         }
         return result;
       }
@@ -328,16 +369,28 @@ export async function recordContactOptOut(input: {
   prisma?: any;
 }): Promise<void> {
   const prismaClient = input.prisma ?? defaultPrisma;
-  const scope = input.scope ?? 'global';
+  const cleanOrganizationId = cleanCopyValue(input.organizationId);
+  const cleanContactId = cleanCopyValue(input.contactId);
+  const scopeNorm = cleanCopyLower(input.scope);
+  const scope =
+    scopeNorm === 'global' ||
+    scopeNorm === 'email' ||
+    scopeNorm === 'whatsapp' ||
+    scopeNorm === 'voice'
+      ? scopeNorm
+      : (input.scope ?? 'global');
 
-  const contact = await prismaClient.contact.findFirst({
-    where: { id: input.contactId, organizationId: input.organizationId },
-    include: { leads: { select: { id: true, customFields: true } } },
-  });
+  const contact =
+    cleanContactId && cleanOrganizationId
+      ? await prismaClient.contact.findFirst({
+          where: { id: cleanContactId, organizationId: cleanOrganizationId },
+          include: { leads: { select: { id: true, customFields: true } } },
+        })
+      : null;
 
   if (!contact) {
     logger.warn(
-      { organizationId: input.organizationId, contactId: input.contactId },
+      { organizationId: cleanOrganizationId, contactId: cleanContactId },
       '[opt-out] Tentativa de registrar opt-out para contato não encontrado ou de outro tenant.',
     );
     // Antes: `return` silencioso e a rota respondia 201 "registrado" sem gravar nada (sucesso falso
@@ -346,7 +399,7 @@ export async function recordContactOptOut(input: {
   }
 
   const existingFields = (contact.customFields as Record<string, unknown>) || {};
-  const channelNorm = (input.channel || 'global').toLowerCase();
+  const channelNorm = cleanCopyLower(input.channel) ?? 'global';
 
   const updatedCustomFields: Record<string, unknown> = {
     ...existingFields,
@@ -390,7 +443,7 @@ export async function recordContactOptOut(input: {
   }
 
   // Cria OptOutRecord na tabela unificada
-  const phoneE164 = toE164BR(contact.whatsapp ?? contact.phone ?? undefined);
+  const phoneE164 = cleanCopyPhoneE164(contact.whatsapp, contact.phone);
   const scopeDb =
     scope === 'email'
       ? 'Email'
@@ -400,25 +453,25 @@ export async function recordContactOptOut(input: {
           ? 'Voice'
           : 'Global';
 
-  const leadId = contact.leads?.[0]?.id ?? null;
+  const leadId = cleanCopyValue(contact.leads?.[0]?.id);
 
   await prismaClient.optOutRecord.create({
     data: {
-      organizationId: input.organizationId,
+      organizationId: cleanOrganizationId,
       scope: scopeDb,
       leadId,
-      email: contact.email ? contact.email.trim().toLowerCase() : null,
+      email: cleanCopyEmail(contact.email),
       phoneE164,
       originChannel: input.originChannel,
       reason: input.reason ?? null,
       evidence: input.evidence ?? null,
-      requestedBy: input.actorUserId ?? null,
+      requestedBy: cleanCopyValue(input.actorUserId),
     },
   });
 
   logger.info(
     {
-      organizationId: input.organizationId,
+      organizationId: cleanOrganizationId,
       contactId: contact.id,
       scope,
       originChannel: input.originChannel,

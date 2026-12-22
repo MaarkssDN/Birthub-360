@@ -211,6 +211,32 @@ describe('decideCadenceAction — janela comercial e progressão', () => {
     if (decision.type === 'wait') expect(decision.reason).toBe('delay-not-elapsed');
   });
 
+  it('respeita delay declarado no primeiro toque, contado do início do run', () => {
+    const delayedFirst = {
+      ...SEQUENCE,
+      touches: [
+        { ...SEQUENCE.touches[0], delayHoursFromPrevious: 48 },
+        ...SEQUENCE.touches.slice(1),
+      ],
+    };
+    const run = startCadenceRun({
+      id: 'r1',
+      organizationId: 'org',
+      leadId: 'lead',
+      sequenceId: 'seq-1',
+      startedAt: NOW,
+    });
+
+    expect(decideCadenceAction(run, delayedFirst, NOW, ctx())).toEqual({
+      type: 'wait',
+      reason: 'delay-not-elapsed',
+      nextEligibleAt: new Date(NOW.getTime() + 48 * 3_600_000),
+    });
+    expect(
+      decideCadenceAction(run, delayedFirst, new Date(NOW.getTime() + 48 * 3_600_000), ctx()),
+    ).toEqual({ type: 'dispatch', touch: delayedFirst.touches[0] });
+  });
+
   it('libera o próximo toque assim que o intervalo é cumprido', () => {
     let run = startCadenceRun({
       id: 'r1',
@@ -862,5 +888,52 @@ describe('sequenceDefinitionForRun — isolamento de tenant no scan (POS4-17-CAD
     expect(
       sequenceDefinitionForRun({ organizationId: 'org-A', definition: null }, 'org-A'),
     ).toBeNull();
+  });
+});
+
+describe('validateSequence — limites e ciclo de fallback', () => {
+  const base = { id: 's', name: 'x' };
+  it('rejeita delay negativo e maxAttempts fora de 1..5', () => {
+    const errors = validateSequence({
+      ...base,
+      touches: [{ order: 1, channel: 'voice', delayHoursFromPrevious: -1, maxAttempts: 99 }],
+    });
+    expect(errors.some((e) => e.includes('delayHoursFromPrevious'))).toBe(true);
+    expect(errors.some((e) => e.includes('maxAttempts'))).toBe(true);
+  });
+
+  it('rejeita ciclo de fallback 1→2→1', () => {
+    const errors = validateSequence({
+      ...base,
+      touches: [
+        { order: 1, channel: 'voice', delayHoursFromPrevious: 0, fallbackTouchOrder: 2 },
+        { order: 2, channel: 'voice', delayHoursFromPrevious: 0, fallbackTouchOrder: 1 },
+      ],
+    });
+    expect(errors.some((e) => e.includes('ciclo de fallbackTouchOrder'))).toBe(true);
+  });
+
+  it('rejeita fallback para toque anterior (3→2), que repetiria toques em loop', () => {
+    const errors = validateSequence({
+      ...base,
+      touches: [
+        { order: 1, channel: 'voice', delayHoursFromPrevious: 0 },
+        { order: 2, channel: 'voice', delayHoursFromPrevious: 24 },
+        { order: 3, channel: 'voice', delayHoursFromPrevious: 24, fallbackTouchOrder: 2 },
+      ],
+    });
+    expect(errors.some((e) => e.includes('toque anterior'))).toBe(true);
+  });
+
+  it('aceita fallback para toque posterior (desvio para frente)', () => {
+    const errors = validateSequence({
+      ...base,
+      touches: [
+        { order: 1, channel: 'voice', delayHoursFromPrevious: 0, fallbackTouchOrder: 3 },
+        { order: 2, channel: 'voice', delayHoursFromPrevious: 24 },
+        { order: 3, channel: 'voice', delayHoursFromPrevious: 24 },
+      ],
+    });
+    expect(errors).toEqual([]);
   });
 });

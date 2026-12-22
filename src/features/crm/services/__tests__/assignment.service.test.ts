@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { selectTenantRoundRobinDeterministic } from '../../../../shared/domain/leadRouting.js';
 
 /**
  * Fatia 1 do roteamento (Agente 47): `assignLeadRoundRobin` usa o seletor
@@ -8,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  */
 const prismaMock = {
   user: { findMany: vi.fn() },
-  lead: { findFirst: vi.fn(), updateMany: vi.fn() },
+  lead: { findFirst: vi.fn(), count: vi.fn(), updateMany: vi.fn() },
 };
 vi.mock('../../../../lib/prisma.js', () => ({ prisma: prismaMock }));
 
@@ -31,6 +32,15 @@ const closers = [
   { id: 'closer-c', name: 'Closer C', createdAt: new Date('2026-01-03') },
 ];
 
+function expectedCloser(organizationId: string, cursor: number): string {
+  return selectTenantRoundRobinDeterministic({
+    tenantId: organizationId,
+    candidates: closers.map((c) => ({ ...c, active: true, onVacation: false })),
+    cursor,
+    canonicalOrder: 'createdAt-id',
+  }).assignedRepId;
+}
+
 function arrangeHappyPath() {
   prismaMock.lead.findFirst.mockResolvedValue({ owner: null });
   prismaMock.user.findMany.mockResolvedValue(closers);
@@ -51,6 +61,22 @@ describe('assignLeadRoundRobin', () => {
     expect(result).toBeNull();
     expect(connectionMock.incr).not.toHaveBeenCalled();
     expect(prismaMock.lead.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('INCR=1 e INCR=2 avançam deterministicamente no rodízio do tenant', async () => {
+    arrangeHappyPath();
+    connectionMock.incr.mockResolvedValueOnce(1).mockResolvedValueOnce(2);
+
+    const first = await assignLeadRoundRobin('org-1', 'lead-1');
+    const second = await assignLeadRoundRobin('org-1', 'lead-2');
+
+    expect(first).toBe(expectedCloser('org-1', 0));
+    expect(second).toBe(expectedCloser('org-1', 1));
+    expect(first).not.toBe(second);
+    expect(prismaMock.lead.updateMany).toHaveBeenNthCalledWith(1, {
+      where: { id: 'lead-1', organizationId: 'org-1', owner: null, deletedAt: null },
+      data: { owner: first },
+    });
   });
 
   it('distribui 99 leads entre 3 closers com desvio máximo de 1', async () => {

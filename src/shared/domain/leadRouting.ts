@@ -91,32 +91,42 @@ export function selectTenantRoundRobinDeterministic(params: {
   cursor: number;
   canonicalOrder?: 'id' | 'createdAt-id';
 }): TenantRoutingDecision {
-  if (!Number.isInteger(params.cursor) || params.cursor < 0) {
+  // Safe integer: acima de 2^53-1, cursor+1 === cursor e o rodízio trava
+  // no mesmo vendedor para sempre, sem erro.
+  if (!Number.isSafeInteger(params.cursor) || params.cursor < 0) {
     throw new Error(
       `Cursor de roteamento inválido: ${params.cursor} (esperado inteiro maior ou igual a zero).`,
     );
   }
-  if (params.tenantId.trim().length === 0) {
+  // tenantId com espaços de borda (' org-1 ') é o mesmo tenant: sem trim,
+  // o hash/offset e a trilha divergiam do id limpo e o mesmo tenant caía em
+  // dois rodízios paralelos conforme a origem do payload/import.
+  const tenantId = params.tenantId.trim();
+  if (tenantId.length === 0) {
     throw new Error('tenantId é obrigatório para roteamento round-robin determinístico.');
   }
 
   const canonicalOrder = params.canonicalOrder ?? 'id';
-  const seen = new Set<string>();
-  const eligible = params.candidates
-    .filter((c) => c.active && !c.onVacation)
-    .filter((c) => {
-      if (seen.has(c.id)) return false;
-      seen.add(c.id);
-      return true;
-    })
-    .slice()
-    .sort((a, b) => {
-      if (canonicalOrder === 'createdAt-id') {
-        const byCreatedAt = createdAtTime(a) - createdAtTime(b);
-        if (byCreatedAt !== 0) return byCreatedAt;
-      }
-      return a.id.localeCompare(b.id);
-    });
+  const eligibleById = new Map<string, SalesRepCandidate>();
+  for (const candidate of params.candidates) {
+    const id = candidate.id.trim();
+    if (id.length === 0) {
+      throw new Error('Candidato de round-robin sem id válido.');
+    }
+    if (candidate.active && !candidate.onVacation && !eligibleById.has(id)) {
+      eligibleById.set(id, id === candidate.id ? candidate : { ...candidate, id });
+    }
+  }
+  // Ordem canônica por id: comparação por codepoint, nunca localeCompare — o
+  // locale/ICU do processo muda a ordem ('Rep-B' × 'rep-a') entre ambientes e
+  // quebrava o determinismo entre processos.
+  const eligible = [...eligibleById.values()].sort((a, b) => {
+    if (canonicalOrder === 'createdAt-id') {
+      const byCreatedAt = createdAtTime(a) - createdAtTime(b);
+      if (byCreatedAt !== 0) return byCreatedAt;
+    }
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
 
   if (eligible.length === 0) {
     throw new Error(
@@ -124,7 +134,7 @@ export function selectTenantRoundRobinDeterministic(params: {
     );
   }
 
-  const tenantOffset = stableHash(params.tenantId) % eligible.length;
+  const tenantOffset = stableHash(tenantId) % eligible.length;
   const index = (params.cursor + tenantOffset) % eligible.length;
   const assigned = eligible[index];
 
@@ -134,6 +144,6 @@ export function selectTenantRoundRobinDeterministic(params: {
     tenantOffset,
     eligibleRepIds: eligible.map((c) => c.id),
     strategy: 'tenant-round-robin-v1',
-    reason: `round-robin tenant=${params.tenantId} cursor=${params.cursor} offset=${tenantOffset} eligible=${eligible.length} order=${canonicalOrder}`,
+    reason: `round-robin tenant=${tenantId} cursor=${params.cursor} offset=${tenantOffset} eligible=${eligible.length} order=${canonicalOrder}`,
   };
 }

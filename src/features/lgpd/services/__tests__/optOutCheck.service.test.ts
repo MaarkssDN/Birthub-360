@@ -68,6 +68,20 @@ describe('Opt-out Multicanal & LGPD (B-13 e §27)', () => {
       expect(performance.now() - started).toBeLessThan(1000);
     });
 
+    it('FIX-CADENCIAS-34: reconhece STOP/SAIR copiado em largura total ou com invisível', () => {
+      // Cópia de PDF/planilha/página ou teclado com largura total: sem NFKC +
+      // remoção de zero-width, o pedido nunca registrava opt-out e o envio
+      // seguia (bypass de consentimento R626-2).
+      expect(isOptOutKeyword('ＳＴＯＰ')).toBe(true);
+      expect(isOptOutKeyword('S\u200bAIR')).toBe(true);
+      expect(isOptOutKeyword('ｐａｒａｒ\ufeff')).toBe(true);
+      expect(isOptOutKeyword('não\u00a0quero\u00a0mais')).toBe(true);
+      expect(isOptOutKeyword('ＳＡＩＲ, por favor')).toBe(true);
+      // Só-invisível não é pedido; palavra maior em largura total não casa prefixo.
+      expect(isOptOutKeyword('\u200b\ufeff')).toBe(false);
+      expect(isOptOutKeyword('ｓａｉｒａ')).toBe(false);
+    });
+
     it('reconhece palavras-chave em maiúsculas, minúsculas e com pontuação', () => {
       const validCases = [
         'SAIR',
@@ -444,6 +458,101 @@ describe('Opt-out Multicanal & LGPD (B-13 e §27)', () => {
           reason: 'Solicitação de cancelamento',
           evidence: 'CANCELAR',
           requestedBy: 'user-admin',
+        }),
+      });
+    });
+  });
+
+  describe('FIX-CADENCIAS-35 - campos máquina copiados no opt-out central', () => {
+    it('canal/escopo/e-mail/telefone fullwidth ou invisível casam a forma limpa', async () => {
+      mockPrisma.contact.findFirst.mockResolvedValue({
+        id: CONTACT_ID,
+        name: 'Lucas Martins',
+        email: 'Ｌｕｃａｓ＠Ｅｍｐｒｅｓａ．ｃｏｍ',
+        phone: '（１１） ９８８８８-７７７７',
+        whatsapp: '（１１） ９８８８８-７７７７',
+        deletedAt: null,
+        customFields: {},
+        leads: [{ id: 'ｌｅａｄ-１', customFields: {} }],
+      });
+      mockPrisma.optOutRecord.findMany.mockResolvedValue([
+        {
+          id: 'rec-copy',
+          organizationId: ORG_A,
+          scope: 'ＷｈａｔｓＡｐｐ\ufeff',
+          email: 'lucas@empresa.com',
+          phoneE164: '+5511988887777',
+          reason: 'Enviou STOP no WhatsApp',
+          evidence: 'STOP',
+          originChannel: 'whatsapp',
+        },
+      ]);
+
+      const res = await checkOptOutStatus(CONTACT_ID, 'ｗｈａｔｓａｐｐ\u200b', ORG_A, {
+        prisma: mockPrisma,
+      });
+
+      expect(res.blocked).toBe(true);
+      expect(res.matchedBy).toBe('opt_out_record');
+      expect(mockPrisma.optOutRecord.findMany).toHaveBeenCalledWith({
+        where: {
+          organizationId: ORG_A,
+          OR: [
+            { leadId: { in: ['lead-1'] } },
+            { email: 'lucas@empresa.com' },
+            { phoneE164: '+5511988887777' },
+          ],
+        },
+      });
+    });
+
+    it('canal só-invisível é parâmetro ausente e bloqueia sem consultar contato', async () => {
+      const res = await checkOptOutStatus(CONTACT_ID, '\u200b\ufeff', ORG_A, {
+        prisma: mockPrisma,
+      });
+
+      expect(res.blocked).toBe(true);
+      expect(res.matchedBy).toBe('missing_params');
+      expect(mockPrisma.contact.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('registro grava canal/escopo/e-mail/telefone na forma limpa', async () => {
+      mockPrisma.contact.findFirst.mockResolvedValue({
+        id: CONTACT_ID,
+        organizationId: ORG_A,
+        email: 'Ｃｏｎｔａｔｏ＠Ｅｍｐｒｅｓａ．ｃｏｍ',
+        phone: '（１１） ９９９９９-８８８８',
+        whatsapp: '（１１） ９９９９９-８８８８',
+        customFields: {},
+        leads: [{ id: 'ｌｅａｄ-１', customFields: {} }],
+      });
+
+      await recordContactOptOut({
+        organizationId: ORG_A,
+        contactId: CONTACT_ID,
+        channel: 'ｗｈａｔｓａｐｐ\u200b',
+        scope: 'ｗｈａｔｓａｐｐ\ufeff' as any,
+        originChannel: 'whatsapp',
+        reason: 'Solicitação de cancelamento',
+        evidence: 'CANCELAR',
+        prisma: mockPrisma,
+      });
+
+      expect(mockPrisma.contact.update).toHaveBeenCalledWith({
+        where: { id: CONTACT_ID },
+        data: {
+          customFields: expect.objectContaining({
+            optOut: false,
+            optOutWhatsApp: true,
+          }),
+        },
+      });
+      expect(mockPrisma.optOutRecord.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          scope: 'WhatsApp',
+          leadId: 'lead-1',
+          email: 'contato@empresa.com',
+          phoneE164: '+5511999998888',
         }),
       });
     });

@@ -1,6 +1,7 @@
-import type { CadenceChannel } from '../domain/optOut.js';
+import { type CadenceChannel, normalizeOptOutChannel } from '../domain/optOut.js';
 import {
   type CadenceRateLimitPolicy,
+  cleanRateLimitCopyText,
   DEFAULT_RATE_LIMIT_POLICY,
   decideRateLimitBlock,
   extractEmailDomain,
@@ -77,34 +78,41 @@ export async function evaluateRateLimitForUpcomingTouch(
   input: EvaluateRateLimitInput,
 ): Promise<RateLimitBlockReason | null> {
   const policy = input.policy ?? DEFAULT_RATE_LIMIT_POLICY;
+  // FIX-CADENCIAS-47: tenant/lead/canal copiados casam a forma limpa; sem
+  // tenant/lead/canal real não há prova de elegibilidade — fail-closed sem
+  // consultar fantasma (contagem zero liberaria o toque).
+  const organizationId = cleanRateLimitCopyText(input.organizationId);
+  const leadId = cleanRateLimitCopyText(input.leadId);
+  const channel = normalizeOptOutChannel(input.channel);
+  if (!organizationId || !leadId || !channel) return 'contact-rate-limit';
 
   const contactWindowStart = new Date(input.now.getTime() - policy.contactWindowHours * 3_600_000);
   const sentTouchesInWindow = await port.countSentTouchesForContact(
-    input.organizationId,
-    input.leadId,
+    organizationId,
+    leadId,
     contactWindowStart,
     input.now,
   );
 
   let domainCheck: { distinctRecipientsToday: number; currentLeadAlreadyCounted: boolean } | null =
     null;
-  if (input.channel === 'email') {
+  if (channel === 'email') {
     const domain = extractEmailDomain(input.email);
     if (domain) {
       domainCheck = await port.countDistinctEmailRecipientsForDomain(
-        input.organizationId,
+        organizationId,
         domain,
         startOfDay(input.now),
         input.now,
-        input.leadId,
+        leadId,
       );
     }
   }
 
-  const lastTouch = await port.findLastSentTouch(input.organizationId, input.leadId);
+  const lastTouch = await port.findLastSentTouch(organizationId, leadId);
 
   return decideRateLimitBlock({
-    channel: input.channel,
+    channel,
     sentTouchesInWindow,
     domainCheck,
     lastTouch,

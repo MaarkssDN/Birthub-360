@@ -13,21 +13,23 @@ import {
 } from '../../shared/services/optOutCheck.service.js';
 import { recordOptOut } from '../../shared/services/optOutService.js';
 import { checkCadenceStartEligibility } from './application/cadenceEligibility.js';
+import { resumeCadenceRunGuarded } from './application/resumeCadenceRun.js';
 import { scheduleVerifiedMeeting } from './application/scheduleMeeting.js';
 import { deactivateCadenceSequence } from './application/sequenceService.js';
 import {
   type CadenceRunStatus,
   pauseCadenceRun,
-  resumeCadenceRun,
   startCadenceRun,
   stopCadenceManually,
   validateSequence,
 } from './domain/cadence.js';
+import { hasLeadReplied } from './infra/hasLeadReplied.js';
 import { prismaCadenceRunRepository } from './infra/PrismaCadenceRunRepository.js';
 import { prismaCadenceSequenceRepository } from './infra/PrismaCadenceSequenceRepository.js';
 import { prismaCalendarSchedulerPort } from './infra/PrismaCalendarSchedulerPort.js';
 import { prismaLeadSubjectResolver } from './infra/PrismaLeadSubjectResolver.js';
 import { prismaMeetingConfirmationNotePort } from './infra/PrismaMeetingConfirmationNotePort.js';
+import { redisCadenceRunLock } from './infra/RedisCadenceRunLock.js';
 import { parseCadenceSequenceDefinition } from './jobs/cadenceRun.worker.js';
 
 /**
@@ -57,6 +59,13 @@ const cadenceTouchSchema = z.object({
     .min(0)
     .max(24 * 30),
   maxAttempts: z.number().int().min(1).max(5).optional(),
+  // Desvio adaptativo (item 26) e título do passo: sem declarar aqui, o Zod
+  // descartava os dois em silêncio e a sequência criada pela API nascia linear
+  // (201 de sucesso sem o fallback declarado) — mesmo defeito já corrigido no
+  // from-template. A validade do alvo (existe, avança, sem ciclo) é do
+  // `validateSequence` logo abaixo, que só enxerga o campo se ele sobreviver.
+  fallbackTouchOrder: z.number().int().min(1).max(10).nullable().optional(),
+  stepTitle: z.string().trim().min(1).max(160).optional(),
   // Sem sistema de template ainda (ver docs/CADENCE-CYCLE-AUDIT.md) — este campo é o conteúdo
   // final da mensagem em si, não uma referência a template resolvido em outro lugar.
   templateRef: z.string().trim().min(1).max(4_000).optional(),
@@ -93,13 +102,33 @@ const STATUS_QUERY_TO_DOMAIN: Record<string, CadenceRunStatus> = {
 };
 
 function parseStatusFilter(raw: unknown): CadenceRunStatus[] | undefined {
-  if (typeof raw !== 'string' || raw.trim().length === 0) return undefined;
-  const values = raw
-    .split(',')
-    .map((v) => v.trim())
-    .filter(Boolean);
+  if (raw === undefined) return undefined;
+  // Parâmetro repetido (?status=Active&status=Paused) chega como array: antes
+  // caía no `typeof !== 'string'` e o filtro sumia em silêncio, devolvendo
+  // TODOS os runs como se o recorte valesse. Idem `?status=,,` (só
+  // separadores). Presente mas sem valor válido é 400 honesto, nunca listagem
+  // inteira disfarçada de filtrada.
+  const parts = Array.isArray(raw) ? raw : [raw];
+  const values = parts.flatMap((part) =>
+    typeof part === 'string'
+      ? part
+          .split(',')
+          .map((v) => v.trim())
+          .filter(Boolean)
+      : [],
+  );
+  if (values.length === 0) {
+    throw new AppError(
+      'Status de cadência inválido: informe Active, Paused, Stopped, Completed e/ou Failed.',
+      400,
+    );
+  }
   const parsed = values.map((v) => {
-    const mapped = STATUS_QUERY_TO_DOMAIN[v];
+    // A própria API devolve o status em lowercase (`active`); aceitar as duas
+    // casings evita 400 para quem devolve o valor que recebeu.
+    const mapped =
+      STATUS_QUERY_TO_DOMAIN[v] ??
+      STATUS_QUERY_TO_DOMAIN[`${v.charAt(0).toUpperCase()}${v.slice(1).toLowerCase()}`];
     if (!mapped) {
       throw new AppError(
         `Status de cadência inválido: '${v}'. Use Active, Paused, Stopped, Completed e/ou Failed.`,
@@ -108,7 +137,7 @@ function parseStatusFilter(raw: unknown): CadenceRunStatus[] | undefined {
     }
     return mapped;
   });
-  return parsed.length > 0 ? parsed : undefined;
+  return [...new Set(parsed)];
 }
 
 router.get('/opt-outs', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -121,16 +150,70 @@ router.get('/opt-outs', async (req: Request, res: Response, next: NextFunction):
   }
 });
 
-const createOptOutSchema = z.object({
-  scope: z.enum(['email', 'whatsapp', 'voice', 'global']).default('global'),
-  leadId: z.string().trim().optional(),
-  contactId: z.string().trim().optional(),
-  email: z.string().trim().email().optional(),
-  phone: z.string().trim().optional(),
-  originChannel: z.enum(['email', 'whatsapp', 'voice', 'manual', 'import']).default('manual'),
-  reason: z.string().trim().max(500).optional(),
-  evidence: z.string().trim().max(1000).optional(),
-});
+/**
+ * Registro manual/importado copiado de PDF/planilha/página não é outro valor
+ * máquina: largura total dobra para ASCII (NFKC, incl. NBSP→espaço) e
+ * zero-width/BOM/hífen suave somem antes da validação. Sem isso, escopo/
+ * origem/e-mail na variante caíam em 400 e leadId na variante em 404 — o
+ * opt-out nunca era gravado e o disparo seguinte contornava o consentimento
+ * (R626-2, sem bypass). Só-invisível vale como ausente: escopo ausente cai no
+ * padrão `global` (fail-closed) e identificador ausente não registra nada.
+ */
+function cleanCopyMachineValue(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const cleaned = value
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : undefined;
+}
+
+function cleanCopyMachineLowerValue(value: unknown): unknown {
+  const cleaned = cleanCopyMachineValue(value);
+  return typeof cleaned === 'string' ? cleaned.toLowerCase() : cleaned;
+}
+
+/** Motivo/evidência são texto livre: grafia preservada, só invisível sai. */
+function cleanCopyFreeTextValue(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const cleaned = value.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '').trim();
+  return cleaned ? cleaned : undefined;
+}
+
+function cleanCopyIdentifier(value: string | null | undefined): string | undefined {
+  const cleaned = cleanCopyMachineValue(value);
+  return typeof cleaned === 'string' ? cleaned : undefined;
+}
+
+const createOptOutSchema = z
+  .object({
+    scope: z.preprocess(
+      cleanCopyMachineLowerValue,
+      z.enum(['email', 'whatsapp', 'voice', 'global']).default('global'),
+    ),
+    leadId: z.preprocess(cleanCopyMachineValue, z.string().optional()),
+    contactId: z.preprocess(cleanCopyMachineValue, z.string().optional()),
+    email: z.preprocess(cleanCopyMachineLowerValue, z.string().email().optional()),
+    phone: z.preprocess(cleanCopyMachineValue, z.string().optional()),
+    originChannel: z.preprocess(
+      cleanCopyMachineLowerValue,
+      z.enum(['email', 'whatsapp', 'voice', 'manual', 'import']).default('manual'),
+    ),
+    reason: z.preprocess(cleanCopyFreeTextValue, z.string().max(500).optional()),
+    evidence: z.preprocess(cleanCopyFreeTextValue, z.string().max(1000).optional()),
+  })
+  // Sem nenhum identificador não há o que bloquear: antes a rota respondia 201
+  // "registrado" sem gravar nada (sucesso falso em obrigação LGPD — mesmo defeito
+  // já corrigido no caminho contactId de recordContactOptOut).
+  .refine(
+    (body) =>
+      [body.leadId, body.contactId, body.email, body.phone].some(
+        (value) => value !== undefined && value.length > 0,
+      ),
+    {
+      message: 'Informe ao menos um identificador do opt-out (leadId, contactId, email ou phone).',
+    },
+  );
 
 router.post(
   '/opt-outs',
@@ -138,7 +221,12 @@ router.post(
   validateRequest(createOptOutSchema),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { organizationId, id: userId } = (req as AuthRequest).user;
+      const authUser = (req as AuthRequest).user;
+      const organizationId = cleanCopyIdentifier(authUser.organizationId);
+      const userId = cleanCopyIdentifier(authUser.id);
+      if (!organizationId) {
+        throw new AppError('Organização inválida para registrar opt-out.', 400);
+      }
       const { scope, leadId, contactId, email, phone, originChannel, reason, evidence } = req.body;
 
       if (contactId) {
@@ -153,7 +241,17 @@ router.post(
           actorUserId: userId,
         });
       } else {
-        await recordOptOut(prismaOptOutRepository, {
+        // leadId de outra organização (ou inexistente) não pode virar registro neste
+        // tenant: a FK aceitaria o id e o opt-out poluiria o isolamento — 404, mesmo
+        // critério do caminho contactId.
+        if (leadId) {
+          const lead = await prisma.lead.findFirst({
+            where: { id: leadId, organizationId },
+            select: { id: true },
+          });
+          if (!lead) throw new AppError('Lead não encontrado nesta organização.', 404);
+        }
+        const created = await recordOptOut(prismaOptOutRepository, {
           organizationId,
           scope,
           subject: { leadId: leadId ?? null, email: email ?? null, phoneE164: phone ?? null },
@@ -162,6 +260,15 @@ router.post(
           evidence: evidence ?? null,
           requestedBy: userId,
         });
+        // recordOptOut devolve null quando nenhum identificador normaliza (ex.:
+        // telefone implausível como único dado) — nada foi bloqueado, então nada de
+        // 201: erro honesto para o operador corrigir o dado e registrar de verdade.
+        if (!created) {
+          throw new AppError(
+            'Opt-out não registrado: nenhum identificador válido (verifique leadId, email ou telefone).',
+            400,
+          );
+        }
       }
 
       res.status(201).json({ success: true, message: 'Opt-out registrado com sucesso.' });
@@ -188,8 +295,38 @@ router.get('/runs', async (req: Request, res: Response, next: NextFunction): Pro
 import { routeParam } from '../../shared/http/routeParams.js';
 import {
   CADENCE_JOURNEY_TEMPLATES,
+  type CadenceJourneyTemplate,
   DEFAULT_PLAYBOOK_TEMPLATES,
 } from './domain/cadenceTemplates.js';
+
+/**
+ * Único mapeamento template → sequência persistida, usado pelo seed de playbooks
+ * e pelo from-template. Antes cada rota montava o objeto à mão e o from-template
+ * descartava `description`, `stepTitle` e `fallbackTouchOrder` — a sequência
+ * criada a partir do modelo perdia o desvio adaptativo declarado no template
+ * (ex.: inbound speed lead pulando voice → email) e os títulos dos passos.
+ */
+function sequenceDataFromTemplate(
+  template: CadenceJourneyTemplate,
+  organizationId: string,
+  userId: string,
+) {
+  return {
+    organizationId,
+    name: template.name,
+    description: template.description,
+    touches: template.touches.map((t) => ({
+      order: t.order,
+      channel: t.channel,
+      delayHoursFromPrevious: t.delayHoursFromPrevious,
+      templateRef: t.templateRef,
+      stepTitle: t.stepTitle,
+      maxAttempts: t.maxAttempts || 1,
+      fallbackTouchOrder: t.fallbackTouchOrder,
+    })),
+    createdBy: userId,
+  };
+}
 
 router.get('/templates', (_req: Request, res: Response): void => {
   res.json({ success: true, data: CADENCE_JOURNEY_TEMPLATES });
@@ -217,21 +354,7 @@ const handleSeedDefaultPlaybooks = async (
     const createdSequences = [];
     for (const template of toCreate) {
       const seq = await prisma.cadenceSequence.create({
-        data: {
-          organizationId,
-          name: template.name,
-          description: template.description,
-          touches: template.touches.map((t) => ({
-            order: t.order,
-            channel: t.channel,
-            delayHoursFromPrevious: t.delayHoursFromPrevious,
-            templateRef: t.templateRef,
-            stepTitle: t.stepTitle,
-            maxAttempts: t.maxAttempts || 1,
-            fallbackTouchOrder: t.fallbackTouchOrder,
-          })),
-          createdBy: userId,
-        },
+        data: sequenceDataFromTemplate(template, organizationId, userId),
       });
       createdSequences.push(seq);
     }
@@ -263,19 +386,20 @@ router.post(
         throw new AppError('Modelo de jornada não encontrado.', 404);
       }
 
+      // Idempotente como o seed de playbooks (que pula nomes já existentes): sem
+      // esta checagem, cada clique em "usar modelo" criava outra sequência ativa
+      // com o mesmo nome na organização, e os runs se dividiam entre cópias
+      // idênticas. Sequência desativada/excluída não bloqueia recriar.
+      const existing = await prisma.cadenceSequence.findFirst({
+        where: { organizationId, name: template.name, active: true, deletedAt: null },
+      });
+      if (existing) {
+        res.status(200).json({ success: true, data: existing });
+        return;
+      }
+
       const sequence = await prisma.cadenceSequence.create({
-        data: {
-          organizationId,
-          name: template.name,
-          touches: template.touches.map((t) => ({
-            order: t.order,
-            channel: t.channel,
-            delayHoursFromPrevious: t.delayHoursFromPrevious,
-            templateRef: t.templateRef,
-            maxAttempts: t.maxAttempts || 1,
-          })),
-          createdBy: userId,
-        },
+        data: sequenceDataFromTemplate(template, organizationId, userId),
       });
       res.status(201).json({ success: true, data: sequence });
     } catch (error: any) {
@@ -362,7 +486,7 @@ router.post(
       const { leadId, sequenceId } = req.body as z.infer<typeof startRunSchema>;
 
       const lead = await prisma.lead.findFirst({
-        where: { id: leadId, organizationId },
+        where: { id: leadId, organizationId, deletedAt: null },
         select: { id: true, contactId: true },
       });
       if (!lead) throw new AppError('Lead não encontrado nesta organização.', 404);
@@ -452,6 +576,31 @@ router.post(
  * retomar um que não está `paused`, devolve o run inalterado em vez de lançar — a rota só decide
  * se o run existe, nunca reimplementa essa regra.
  */
+/**
+ * Pausar/retomar/parar precisa da MESMA trava do ciclo do worker: sem ela, um ciclo em
+ * andamento gravava o estado stale por cima da parada manual e o run voltava a Active —
+ * o contato continuava sendo acionado depois do stop. Com a trava ocupada, 409 honesto
+ * para tentar de novo em segundos, nunca gravação concorrente silenciosa.
+ */
+async function withCadenceRunLock<T>(
+  organizationId: string,
+  runId: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const lock = await redisCadenceRunLock.acquire(organizationId, runId);
+  if (!lock.acquired) {
+    throw new AppError(
+      'Execução de cadência em processamento neste momento — tente novamente.',
+      409,
+    );
+  }
+  try {
+    return await fn();
+  } finally {
+    await lock.release();
+  }
+}
+
 async function loadOwnRun(organizationId: string, id: string) {
   const run = await prismaCadenceRunRepository.findById(organizationId, id);
   if (!run) throw new AppError('Execução de cadência não encontrada nesta organização.', 404);
@@ -464,9 +613,13 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const run = await loadOwnRun(organizationId, routeParam(req.params.id, 'id'));
-      const updated = pauseCadenceRun(run, new Date());
-      await prismaCadenceRunRepository.save(updated);
+      const runId = routeParam(req.params.id, 'id');
+      const updated = await withCadenceRunLock(organizationId, runId, async () => {
+        const run = await loadOwnRun(organizationId, runId);
+        const paused = pauseCadenceRun(run, new Date());
+        await prismaCadenceRunRepository.save(paused);
+        return paused;
+      });
       res.json({ success: true, data: updated });
     } catch (error: any) {
       next(error);
@@ -480,9 +633,68 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const run = await loadOwnRun(organizationId, routeParam(req.params.id, 'id'));
-      const updated = resumeCadenceRun(run);
-      await prismaCadenceRunRepository.save(updated);
+      const runId = routeParam(req.params.id, 'id');
+      const updated = await withCadenceRunLock(organizationId, runId, async () => {
+        const run = await loadOwnRun(organizationId, runId);
+        // Retomada protegida: opt-out/resposta durante a pausa encerram o run em vez de
+        // reativá-lo (precedência do domínio). Sequência ilegível com run pausado é
+        // fail-closed (422) — nunca retomar às cegas sem saber os canais a checar.
+        let sequenceChannels: Array<'email' | 'whatsapp' | 'voice'> = [];
+        let contactOptOutBlocked = false;
+        if (run.status === 'paused') {
+          const sequenceRow = await prisma.cadenceSequence.findFirst({
+            where: { id: run.sequenceId, organizationId },
+            select: { id: true, name: true, touches: true },
+          });
+          const sequence = sequenceRow ? parseCadenceSequenceDefinition(sequenceRow) : null;
+          if (!sequence) {
+            throw new AppError(
+              'Sequência do run inválida/inacessível — retomada bloqueada até regularizar.',
+              422,
+            );
+          }
+          sequenceChannels = [...new Set(sequence.touches.map((t) => t.channel))];
+          const lead = await prisma.lead.findFirst({
+            where: { id: run.leadId, organizationId, deletedAt: null },
+            select: { contactId: true },
+          });
+          if (lead?.contactId) {
+            for (const channel of sequenceChannels) {
+              const check = await checkOptOutStatus(lead.contactId, channel, organizationId);
+              if (check.blocked) contactOptOutBlocked = true;
+            }
+          }
+        }
+        const resumed = await resumeCadenceRunGuarded(
+          {
+            optOutRepo: prismaOptOutRepository,
+            subjectResolver: prismaLeadSubjectResolver,
+            hasLeadReplied,
+            contactOptOutBlocked,
+          },
+          organizationId,
+          run,
+          sequenceChannels,
+          new Date(),
+        );
+        try {
+          await prismaCadenceRunRepository.save(resumed);
+        } catch (err: any) {
+          // Run pausado não ocupa o índice único parcial (`status = 'Active'`), então o
+          // lead pode ter ganhado OUTRO run ativo enquanto este estava pausado. Retomar
+          // colide com `CadenceRun_leadId_active_unique` (P2002) — mesma regra de negócio
+          // já tratada no `POST /runs`: 409 honesto para o operador encerrar o ativo
+          // antes, nunca o erro de banco cru como 500.
+          if ((err as { code?: string })?.code === 'P2002') {
+            throw new AppError(
+              'Este lead já tem outra cadência ativa em andamento — encerre-a antes de retomar esta.',
+              409,
+            );
+          }
+          throw err;
+        }
+        return resumed;
+      });
       res.json({ success: true, data: updated });
     } catch (error: any) {
       next(error);
@@ -496,9 +708,13 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const run = await loadOwnRun(organizationId, routeParam(req.params.id, 'id'));
-      const updated = stopCadenceManually(run, new Date());
-      await prismaCadenceRunRepository.save(updated);
+      const runId = routeParam(req.params.id, 'id');
+      const updated = await withCadenceRunLock(organizationId, runId, async () => {
+        const run = await loadOwnRun(organizationId, runId);
+        const stopped = stopCadenceManually(run, new Date());
+        await prismaCadenceRunRepository.save(stopped);
+        return stopped;
+      });
       res.json({ success: true, data: updated });
     } catch (error: any) {
       next(error);
@@ -522,7 +738,7 @@ router.post(
       const { proposedStart, proposedEnd } = req.body as z.infer<typeof scheduleMeetingSchema>;
 
       const lead = await prisma.lead.findFirst({
-        where: { id: leadId, organizationId },
+        where: { id: leadId, organizationId, deletedAt: null },
         select: { id: true, title: true, contact: { select: { email: true } } },
       });
       if (!lead) throw new AppError('Lead não encontrado nesta organização.', 404);

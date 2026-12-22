@@ -282,7 +282,11 @@ async function enrichOrganizationWithContactsUncached(
 
     recordProviderCallCost('apollo');
     const data = await res.json();
-    const people: ApolloPersonRaw[] = data.people || data.contacts || [];
+    const people: ApolloPersonRaw[] = (
+      Array.isArray(data?.people) ? data.people : Array.isArray(data?.contacts) ? data.contacts : []
+    )
+      .filter((p: unknown): p is ApolloPersonRaw => !!p && typeof p === 'object')
+      .slice(0, 50);
 
     const contacts: ApolloContact[] = people.map((p) => ({
       name: `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'Sem Nome',
@@ -422,7 +426,11 @@ async function searchDecisionMakersAdvancedUncached(
 
     recordProviderCallCost('apollo');
     const data = await res.json();
-    const people: ApolloPersonRaw[] = data.people || data.contacts || [];
+    const people: ApolloPersonRaw[] = (
+      Array.isArray(data?.people) ? data.people : Array.isArray(data?.contacts) ? data.contacts : []
+    )
+      .filter((p: unknown): p is ApolloPersonRaw => !!p && typeof p === 'object')
+      .slice(0, 50);
 
     const contacts: DecisionMaker[] = await Promise.all(
       people.map(async (p): Promise<DecisionMaker> => {

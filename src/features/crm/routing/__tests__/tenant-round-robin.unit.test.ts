@@ -202,7 +202,7 @@ describe('selectTenantRoundRobinDeterministic', () => {
     expect(JSON.stringify(d)).not.toContain('Rep '); // sem nomes (PII fora da trilha)
   });
 
-  it('rejeita cursor negativo', () => {
+  it('rejeita cursor negativo (contagem de atribuições não retrocede)', () => {
     expect(() =>
       selectTenantRoundRobinDeterministic({
         tenantId: 'tenant-1',
@@ -236,5 +236,33 @@ describe('selectTenantRoundRobinDeterministic', () => {
       cursor: 0,
     });
     expect(d.eligibleRepIds).toEqual(['rep-a', 'rep-b']);
+  });
+
+  it('tenantId com espaços de borda é o mesmo tenant (mesmo offset e trilha)', () => {
+    const clean = selectTenantRoundRobinDeterministic({
+      tenantId: 'tenant-1',
+      candidates: threeReps,
+      cursor: 2,
+    });
+    const padded = selectTenantRoundRobinDeterministic({
+      tenantId: '  tenant-1  ',
+      candidates: threeReps,
+      cursor: 2,
+    });
+    expect(padded.assignedRepId).toBe(clean.assignedRepId);
+    expect(padded.tenantOffset).toBe(clean.tenantOffset);
+    expect(padded.reason).toBe(clean.reason);
+  });
+
+  it('ordem canônica é por codepoint, não por locale do processo', () => {
+    // localeCompare ordenaria ['rep-a', 'Rep-B', 'rep-c'] (caixa ignorada na
+    // primeira passada); codepoint põe 'Rep-B' (R=82) antes de 'rep-a'
+    // (r=114) em qualquer ambiente/ICU.
+    const d = selectTenantRoundRobinDeterministic({
+      tenantId: 'tenant-1',
+      candidates: [rep('rep-c'), rep('rep-a'), rep('Rep-B')],
+      cursor: 0,
+    });
+    expect(d.eligibleRepIds).toEqual(['Rep-B', 'rep-a', 'rep-c']);
   });
 });

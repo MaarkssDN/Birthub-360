@@ -24,6 +24,8 @@
 // dado é 100% real. Ver docs/CPI_BACKLOG.md, seção "Wave 12", riscos residuais —
 // a lacuna fecha de verdade quando a Wave 0 for mesclada neste branch.
 
+import { isValidCnpj } from '../../../../lib/cnpj.js';
+
 export type ExportPolicy = 'strict' | 'lenient';
 
 // E-mails de decisor no pipeline hoje vêm de scraping/Apollo — nunca chegam
@@ -68,14 +70,37 @@ export interface ExportEligibilityResult {
 
 const VERIFIED_EMAIL_STATUSES = new Set<string>(['valid']);
 
+// FIX-PROSPECCAO-54: snapshot legado/importado com artefato de cópia
+// (fullwidth/zero-width) casa a forma limpa antes de qualquer comparação —
+// `ｅｘｉｓｔｉｎｇ＿ｃｌｉｅｎｔ` não pode furar o bloqueio anti-duplicidade,
+// CNPJ com dígito fullwidth não pode virar "sem CNPJ" e e-mail/status
+// só-invisível vale ausente. Fora do domínio segue fora, sem inventar.
+function cleanCopyText(value: string | null | undefined): string {
+  return (value || '')
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function isConfirmedCnpj(lead: ExportEligibilityLead): { confirmed: boolean; reason?: string } {
-  const digits = (lead.cnpj || '').replace(/\D/g, '');
+  const digits = cleanCopyText(lead.cnpj).replace(/\D/g, '');
   const hasCnpj = digits.length === 14;
 
   if (!hasCnpj) {
     return {
       confirmed: false,
       reason: 'Lead sem CNPJ — nenhuma fonte oficial identificou a empresa.',
+    };
+  }
+  // 14 dígitos não bastam: sem dígito verificador oficial válido (ou com
+  // todos os dígitos iguais) o número não identifica empresa alguma, mesmo
+  // que cnpj_consultado/is_estimated afirmem o contrário.
+  if (!isValidCnpj(digits)) {
+    return {
+      confirmed: false,
+      reason:
+        'CNPJ com dígito verificador inválido — número não corresponde a empresa identificável em fonte oficial.',
     };
   }
   if (lead.cnpj_consultado !== true) {
@@ -126,9 +151,12 @@ export function checkExportEligibility(
   }
 
   // Regra 2 — e-mail do decisor verificado (quando existe e-mail para checar).
-  const email = lead.decision_maker_email || lead.decision_maker_emails?.[0] || '';
+  const email =
+    [lead.decision_maker_email, ...(lead.decision_maker_emails || [])]
+      .map(cleanCopyText)
+      .find(Boolean) || '';
   if (email) {
-    const status = lead.email_verification_status || 'unverified';
+    const status = cleanCopyText(lead.email_verification_status) || 'unverified';
     if (!VERIFIED_EMAIL_STATUSES.has(status)) {
       const msg = `E-mail do decisor (${email}) apenas inferido/não verificado (status: ${status}) e a política exige verificação.`;
       warnings.push(msg);
@@ -137,12 +165,13 @@ export function checkExportEligibility(
   }
 
   // Regra 3 — duplicidade: já é Cliente/Contato existente no Bitrix. Sempre bloqueia.
-  if (lead.bitrix_check_status === 'existing_client') {
+  const bitrixCheckStatus = cleanCopyText(lead.bitrix_check_status);
+  if (bitrixCheckStatus === 'existing_client') {
     const msg =
       'Empresa já é Cliente/Contato existente no Bitrix24 — exportar de novo criaria duplicidade de cadastro.';
     warnings.push(msg);
     reasons.push(msg);
-  } else if (lead.bitrix_check_status === 'existing_lead') {
+  } else if (bitrixCheckStatus === 'existing_lead') {
     // Ainda não é cliente — pode ser legítimo reenviar para atualizar o Lead
     // existente, então isso fica só como aviso, não como bloqueio automático.
     warnings.push(

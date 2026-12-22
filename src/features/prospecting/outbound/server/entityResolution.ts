@@ -13,17 +13,34 @@ export interface CompanyKey {
   normalizedName: string;
 }
 
-/** Remove protocolo, www e barra final; sempre em minúsculas. */
+/**
+ * Remove protocolo, www, porta, ponto final de FQDN, caminho/query/fragmento
+ * e userinfo (incl. e-mail colado no campo domínio); sempre em minúsculas.
+ * Sem domínio plausível (rótulos válidos, ao menos um ponto, TLD alfabético),
+ * devolve `undefined` — chave inventada excluiria (ou deixaria de excluir)
+ * empresa errada na deduplicação pré-CNPJ.
+ */
 export function canonicalizeDomain(input?: string): string | undefined {
   if (!input) return undefined;
-  const cleaned = input
+  let cleaned = input
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, '')
-    .replace(/^www\./, '')
     .split('/')[0]
-    .split('?')[0];
-  return cleaned.length > 0 ? cleaned : undefined;
+    .split('?')[0]
+    .split('#')[0];
+  // userinfo de URL ou parte local de e-mail: o domínio é o que vem após o @.
+  const at = cleaned.lastIndexOf('@');
+  if (at >= 0) cleaned = cleaned.slice(at + 1);
+  cleaned = cleaned
+    .replace(/^www\./, '')
+    .replace(/:\d+$/, '')
+    .replace(/\.+$/, '');
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(cleaned)) {
+    return undefined;
+  }
+  const tld = cleaned.slice(cleaned.lastIndexOf('.') + 1);
+  return /^[a-z]{2,}$/.test(tld) ? cleaned : undefined;
 }
 
 // Sufixos societários que não distinguem uma empresa de outra para fins de

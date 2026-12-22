@@ -54,6 +54,12 @@ vi.mock('@/features/notifications/notification.service', () => ({
   notificationService: { create: (...args: unknown[]) => notificationCreateMock(...args) },
 }));
 
+// FIX-CADENCIAS-43: execução de send_email/send_sms consulta o opt-out
+// centralizado antes de enviar — sem registro, não bloqueia.
+vi.mock('@/shared/infra/PrismaOptOutRepository', () => ({
+  prismaOptOutRepository: { findMatches: vi.fn(async () => []) },
+}));
+
 import { prisma } from '@/lib/prisma';
 import { executeAction, executeAndRecord } from '../aiPendingAction.service.js';
 

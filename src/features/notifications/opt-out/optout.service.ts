@@ -41,11 +41,27 @@ export interface CancelJobsResult {
 }
 
 /**
+ * Artefato de cópia (PDF/planilha/página/importação) não é outro identificador: largura
+ * total dobra para ASCII (NFKC) e zero-width/BOM/hífen suave somem — sem isso, o STOP
+ * registrado na variante nunca casava o job enfileirado na forma limpa (e vice-versa) e
+ * o envio já agendado seguia (bypass de consentimento, R626-2: STOP impede inclusive
+ * enfileirados). Só-invisível vale como ausente, nunca como identificador.
+ */
+function cleanCopyIdentifier(value: string | null | undefined): string | null {
+  const cleaned = value
+    ?.normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
+/**
  * Normaliza número para dígitos significativos (últimos 8 ou 9 dígitos) para correspondência flexível.
  */
 function extractSignificantDigits(phone: string | null | undefined): string | null {
-  if (!phone) return null;
-  const digits = phone.replace(/\D/g, '');
+  const cleaned = cleanCopyIdentifier(phone);
+  if (!cleaned) return null;
+  const digits = cleaned.replace(/\D/g, '');
   return digits.length >= 8 ? digits.slice(-8) : null;
 }
 
@@ -61,8 +77,7 @@ const PENDING_JOB_STATES: JobType[] = ['waiting', 'delayed', 'prioritized', 'wai
 /** Extrai string de forma defensiva — payloads de fila não são contratualmente confiáveis. */
 function asNonEmptyString(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
+  return cleanCopyIdentifier(value);
 }
 
 /**
@@ -77,16 +92,18 @@ export async function cancelPendingJobsForOptOut(
   // (`whatsappCommandQueue` é `null` quando ENABLE_QUEUES=false).
   queueInstance: Queue<any> | Queue<any>[] | null | undefined = whatsappCommandQueue as Queue<any>,
 ): Promise<CancelJobsResult> {
-  const { organizationId, leadId, phoneE164, email } = params;
-  const targetPhoneSuffix = extractSignificantDigits(phoneE164);
-  const targetEmail = email ? email.trim().toLowerCase() : null;
+  const organizationId = cleanCopyIdentifier(params.organizationId);
+  const leadId = cleanCopyIdentifier(params.leadId);
+  const targetPhoneSuffix = extractSignificantDigits(params.phoneE164);
+  const targetEmail = cleanCopyIdentifier(params.email)?.toLowerCase() ?? null;
 
   // Sem NENHUM identificador aproveitável não há o que casar — evita varrer a fila inteira
   // à toa (e mantém simetria com `recordOptOut`, que também não grava registro inerte).
   // `hasAnyIdentifier` espera a forma normalizada; aqui os alvos já são derivadas
   // (sufixo de telefone/e-mail normalizado), então a checagem equivalente é direta.
   const hasMatchableIdentifier =
-    (leadId?.trim().length ?? 0) > 0 || targetPhoneSuffix !== null || targetEmail !== null;
+    organizationId !== null &&
+    (leadId !== null || targetPhoneSuffix !== null || targetEmail !== null);
   if (!hasMatchableIdentifier) {
     logger.warn(
       { organizationId },
@@ -128,7 +145,7 @@ export async function cancelPendingJobsForOptOut(
             context?: { leadId?: string | null; email?: string | null };
           };
 
-          if (data.organizationId !== organizationId) {
+          if (asNonEmptyString(data.organizationId) !== organizationId) {
             continue;
           }
 

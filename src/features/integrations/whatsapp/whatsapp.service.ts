@@ -48,6 +48,27 @@ const BAILEYS_CALL_TIMEOUT_MS = 15_000;
 
 const whatsappEvents = new EventEmitter();
 
+/**
+ * Artefato de cópia (importação/IA/manual/fila legada) não é outro
+ * tenant/lead/número: largura total dobra para ASCII (NFKC) e
+ * zero-width/BOM/hífen suave somem na fronteira central de envio — sem
+ * isso a sessão/opt-out/consentimento consultavam fantasma e o número
+ * copiado perdia o identificador na checagem (R626-2, sem bypass).
+ * Só-invisível vale como ausente.
+ */
+function cleanCopyId(value: string | null | undefined): string | null {
+  const cleaned = value
+    ?.normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
+/** Texto livre preserva a grafia (inclusive fullwidth); só o invisível sai. */
+function cleanCopyText(value: string): string {
+  return value.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '');
+}
+
 type WASocketLogger = Parameters<typeof makeWASocket>[0]['logger'];
 
 const MAX_RECONNECT_ATTEMPTS = 5;
@@ -290,7 +311,9 @@ async function initWhatsAppEvolution(organizationId: string): Promise<void> {
   }
 }
 
-export async function initWhatsApp(organizationId: string) {
+export async function initWhatsApp(rawOrganizationId: string) {
+  const organizationId = cleanCopyId(rawOrganizationId);
+  if (!organizationId) throw new AppError('organizationId é obrigatório.', 400);
   if (isEvolutionTransportEnabled()) {
     await initWhatsAppEvolution(organizationId);
     return;
@@ -463,7 +486,9 @@ export async function recordEvolutionWhatsAppStatus(
   whatsappEvents.emit('status', { organizationId, status: session.status });
 }
 
-export async function getWhatsAppStatus(organizationId: string) {
+export async function getWhatsAppStatus(rawOrganizationId: string) {
+  const organizationId = cleanCopyId(rawOrganizationId);
+  if (!organizationId) return { status: 'disconnected' as const, qr: null };
   if (isEvolutionTransportEnabled()) {
     const session = getSession(organizationId);
     try {
@@ -513,7 +538,9 @@ export async function getWhatsAppStatus(organizationId: string) {
   return { status: session.status, qr: session.currentQr };
 }
 
-export async function logoutWhatsApp(organizationId: string) {
+export async function logoutWhatsApp(rawOrganizationId: string) {
+  const organizationId = cleanCopyId(rawOrganizationId);
+  if (!organizationId) return;
   if (isEvolutionTransportEnabled()) {
     const session = getSession(organizationId);
     try {
@@ -568,12 +595,30 @@ export async function shutdownWhatsAppSessions(): Promise<void> {
 }
 
 export async function sendWhatsAppMessage(
-  organizationId: string,
-  number: string,
-  text: string,
-  buttons?: string[],
-  context?: SendWhatsAppMessageContext,
+  rawOrganizationId: string,
+  rawNumber: string,
+  rawText: string,
+  rawButtons?: string[],
+  rawContext?: SendWhatsAppMessageContext,
 ) {
+  const organizationId = cleanCopyId(rawOrganizationId);
+  // Sem tenant real não há prova de elegibilidade: erro visível, nunca
+  // enfileirar/enviar consultando tenant fantasma ou só-invisível.
+  if (!organizationId) throw new AppError('organizationId é obrigatório.', 400);
+  const number = cleanCopyId(rawNumber);
+  if (!number || !/\d/.test(number)) throw new AppError('Número de WhatsApp inválido.', 400);
+  const text = cleanCopyText(rawText);
+  if (!text.trim()) throw new AppError('Texto da mensagem é obrigatório.', 400);
+  const buttons = rawButtons
+    ?.map((button) => cleanCopyText(button))
+    .filter((button) => button.trim());
+  const context: SendWhatsAppMessageContext | undefined = rawContext
+    ? {
+        ...rawContext,
+        leadId: cleanCopyId(rawContext.leadId),
+        email: cleanCopyId(rawContext.email)?.toLowerCase() ?? null,
+      }
+    : undefined;
   const evolution = isEvolutionTransportEnabled();
   // Eli R1: fail-closed antes de enfileirar ou chamar a Evolution (ver evolutionWebhookConfigOrThrow).
   if (evolution) evolutionWebhookConfigOrThrow();
@@ -668,10 +713,19 @@ export async function sendWhatsAppMessage(
         company: { select: { state: true } },
       },
     });
-    const customTimeZone = (lead?.customFields as Record<string, unknown> | null)?.timezone;
+    const customFields =
+      lead?.customFields && typeof lead.customFields === 'object'
+        ? Object.fromEntries(
+            Object.entries(lead.customFields as Record<string, unknown>).flatMap(([key, value]) => {
+              const cleaned = cleanCopyId(key);
+              return cleaned ? [[cleaned, value]] : [];
+            }),
+          )
+        : null;
+    const customTimeZone = customFields?.timezone;
     const recipientTimeZone = resolveBusinessTimeZone({
-      explicitTimeZone: typeof customTimeZone === 'string' ? customTimeZone : null,
-      state: lead?.company?.state ?? null,
+      explicitTimeZone: typeof customTimeZone === 'string' ? cleanCopyId(customTimeZone) : null,
+      state: cleanCopyId(lead?.company?.state),
     });
     if (!isWithinCadenceBusinessWindow(new Date(), recipientTimeZone)) {
       logger.info(
