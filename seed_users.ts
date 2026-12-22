@@ -5,7 +5,14 @@ import { hashPassword } from 'better-auth/crypto';
 import { v4 as uuidv4 } from 'uuid';
 import crypto from 'node:crypto';
 import * as dotenv from 'dotenv';
+import { assertScriptNotProduction } from './scripts/lib/production-guard.js';
 dotenv.config();
+
+// Classificação B-06 (Bia 14): CAMADA 1 — bloqueio absoluto em produção, sem
+// bypass. Cria usuários demo (admin@demo.* etc.); demo nunca entra em
+// produção. O antigo ALLOW_PROD_SEED=true foi removido (R1 do G4 das seeds:
+// env permanente vira bypass esquecido). A guarda roda ANTES de abrir conexão.
+assertScriptNotProduction('seed_users.ts');
 
 // Script de provisionamento manual de usuários. NUNCA hardcode senhas reais aqui —
 // elas ficariam expostas em texto puro no histórico do Git permanentemente. Em vez
@@ -54,11 +61,6 @@ const USERS: SeedUserDefinition[] = [
 ];
 
 async function seed() {
-    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PROD_SEED !== 'true') {
-        console.error('Recusando executar seed_users.ts contra um ambiente de produção sem ALLOW_PROD_SEED=true explícito.');
-        process.exit(1);
-    }
-
     const generatedCredentials: Array<{ email: string; password: string }> = [];
 
     for (const u of USERS) {

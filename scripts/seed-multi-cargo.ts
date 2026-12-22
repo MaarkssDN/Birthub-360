@@ -7,13 +7,9 @@
 // são upsert por chave natural (code / code / par jobRoleId+agentDefinitionId).
 //
 // Uso: npx tsx scripts/seed-multi-cargo.ts
-import { assertProductionGuard } from './lib/prodGuard.js';
+
+import type { AgentDefinitionStatus } from '@prisma/client';
 import { JOB_ROLE_CATALOG, type JobRoleCode } from '../src/config/job-role-catalog.js';
-import { seedCanonicalJobRoles } from '../src/features/job-roles/services/jobRole.service.js';
-import {
-  upsertAgentDefinition,
-  grantAgentToRole,
-} from '../src/features/job-roles/services/agentCatalog.service.js';
 import {
   COMMERCIAL_AGENT_REGISTRY,
   type CommercialAgentDefinition,
@@ -22,7 +18,13 @@ import type {
   CommercialAgentId,
   CommercialAgentStatus,
 } from '../src/features/intelligence/agents/commercialAgentTypes.js';
-import type { AgentDefinitionStatus } from '@prisma/client';
+import {
+  grantAgentToRole,
+  upsertAgentDefinition,
+} from '../src/features/job-roles/services/agentCatalog.service.js';
+import { seedCanonicalJobRoles } from '../src/features/job-roles/services/jobRole.service.js';
+import { assertBreakGlassProduction } from './lib/production-guard.js';
+import { logAuditEvent, resolveScriptActor } from './lib/script-audit.js';
 
 // Mapeamento por `id` (não por `role` — o texto livre de `role` em commercialAgentRegistry.ts,
 // ex.: "Finance/Revenue", "CS/Revenue", não bate 1:1 com o `code` canônico de JobRole). Exportado
@@ -113,9 +115,22 @@ export async function runMultiCargoSeed(): Promise<void> {
 // rodaria (e desconectaria o Prisma client compartilhado) como efeito colateral do import.
 const isDirectExecution = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
 if (isDirectExecution) {
-  // Guarda só no caminho de execução direta (CLI): runMultiCargoSeed() exportada é usada por testes.
+  // Break-glass (desenho em camadas, decisão 007): catálogo global idempotente
+  // (só upserts por chave natural, nenhum delete) pode rodar em produção com flag
+  // one-shot + confirmação digitada do alvo. Guarda só no caminho de execução
+  // direta (CLI): runMultiCargoSeed() exportada é usada por testes.
+  const breakGlass = assertBreakGlassProduction('scripts/seed-multi-cargo.ts', {
+    confirmationFlag: '--confirm-catalog-seed',
+  });
+  if (breakGlass.isProduction) {
+    logAuditEvent({
+      event: 'CATALOG_SEED_BREAK_GLASS',
+      script: 'scripts/seed-multi-cargo.ts',
+      actor: resolveScriptActor('SEED_MULTI_CARGO_ACTOR'),
+      target: breakGlass.targetLabel,
+    });
+  }
   Promise.resolve()
-    .then(() => assertProductionGuard('seed-multi-cargo'))
     .then(() => runMultiCargoSeed())
     .catch((error) => {
       console.error('Falha no seed da Fundação Multi-Cargo:', error);

@@ -3,6 +3,7 @@ import { hashPasswordArgon2id } from '../src/lib/auth/password-hash.js';
 import { prisma } from '../src/lib/prisma.js';
 import { requestContext } from '../src/lib/async-context.js';
 import { resolveScriptActor, logAuditEvent } from './lib/script-audit.js';
+import { assertBreakGlassProduction } from './lib/production-guard.js';
 
 // ITEM-03 (remediação de dívida técnica) endureceu este script. Resumo do que mudou e por quê:
 //
@@ -26,6 +27,10 @@ import { resolveScriptActor, logAuditEvent } from './lib/script-audit.js';
 //   tsx scripts/reset-passwords.ts <email>
 //   tsx scripts/reset-passwords.ts --all --yes-reset-all-users   (exige também
 //     RESET_PASSWORDS_ALLOW_ALL=1 no ambiente)
+// Em produção (NODE_ENV=production ou host gerenciado), qualquer escopo exige
+// ainda o break-glass da camada 2 (B-06, ressalva R2 do G4 das seeds — todos
+// os caminhos de reset cobertos, não só o emergency-reset):
+//   ... --confirm-production-password-reset --confirm-target=<hostname>
 //
 // Variáveis de ambiente opcionais:
 //   RESET_PASSWORD_VALUE   senha específica a aplicar (mín. 12 caracteres). Sem ela, uma senha
@@ -35,6 +40,7 @@ import { resolveScriptActor, logAuditEvent } from './lib/script-audit.js';
 //                          cai para o usuário do sistema operacional.
 
 export const ALL_CONFIRMATION_FLAG = '--yes-reset-all-users';
+export const PRODUCTION_CONFIRMATION_FLAG = '--confirm-production-password-reset';
 const MIN_SUPPLIED_PASSWORD_LENGTH = 12;
 const GENERATED_PASSWORD_LENGTH = 16;
 
@@ -79,6 +85,14 @@ function resolvePassword(): { password: string; source: 'env' | 'generated' } {
 }
 
 export async function resetPasswords(argv: string[]): Promise<ResetPasswordsOutcome> {
+  // Camada 2 (break-glass) antes de qualquer leitura/escrita: em produção,
+  // reset individual ou em massa exige flag one-shot + alvo digitado, com
+  // override logado pela guarda. Fora de produção, comportamento inalterado.
+  assertBreakGlassProduction('scripts/reset-passwords.ts', {
+    confirmationFlag: PRODUCTION_CONFIRMATION_FLAG,
+    argv,
+  });
+
   const targetArg = argv[0]?.trim();
 
   // Alvo explícito obrigatório: rodar sem argumento nunca reseta ninguém — destrutivo demais

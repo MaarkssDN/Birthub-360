@@ -3,14 +3,13 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
 import { prisma } from '../src/lib/prisma.js';
+import { assertScriptNotProduction } from './lib/production-guard.js';
 
-// DATA-002 / DATA-005: Trava rígida de ambiente. Este script cria usuário/organização com credenciais estáticas de teste.
-if (process.env.NODE_ENV === 'production' && !process.argv.includes('--allow-demo-creation')) {
-  console.error(
-    'ERRO DE SEGURANÇA: scripts/create-demo.ts não pode ser executado em produção sem o flag explícito --allow-demo-creation.',
-  );
-  process.exit(1);
-}
+// Classificação B-06 (Bia 14): CAMADA 1 — bloqueio absoluto em produção, sem
+// bypass. Cria organização/usuário demo com papel administrativo; demo nunca
+// entra em produção. A antiga flag --allow-demo-creation foi removida (R1 do
+// G4 das seeds: override não pode virar caminho permanente).
+assertScriptNotProduction('scripts/create-demo.ts');
 
 async function main() {
   try {
