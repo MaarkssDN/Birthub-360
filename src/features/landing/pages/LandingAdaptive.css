@@ -2876,7 +2876,7 @@ html.light .b360-adaptive-landing .b360-modalclose:hover,
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.b360-footer-col h4 {
+.b360-footer-col h3 {
   font-family: var(--b360-font-display);
   font-size: 13.5px;
   font-weight: 700;
@@ -3347,9 +3347,9 @@ html.light .b360-adaptive-landing .b360-footer-grid,
   border-bottom-color: rgba(226, 232, 240, 0.9);
 }
 
-html:not(.dark) .b360-adaptive-landing .b360-footer-col h4,
-html.light .b360-adaptive-landing .b360-footer-col h4,
-[data-theme="light"] .b360-adaptive-landing .b360-footer-col h4 {
+html:not(.dark) .b360-adaptive-landing .b360-footer-col h3,
+html.light .b360-adaptive-landing .b360-footer-col h3,
+[data-theme="light"] .b360-adaptive-landing .b360-footer-col h3 {
   color: #38bdf8;
 }
 
