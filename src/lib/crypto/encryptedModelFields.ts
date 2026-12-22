@@ -33,6 +33,12 @@ export const ENCRYPTED_MODEL_FIELDS: Readonly<Record<string, readonly string[]>>
   // prismaAdapter em src/lib/auth.ts) — mesma classe de credencial de terceiro das linhas
   // acima. Ver .agents/handoffs/roadmap-v2-onda-1/01-para-00-account-oauth-tokens-sem-cifra.md.
   Account: ['accessToken', 'refreshToken', 'idToken'],
+  // Item 34b: Verification.value do Better Auth — no reset é o userId, mas no OAuth state é
+  // JSON com codeVerifier (PKCE, sensível). Value nunca é chave de busca (a busca é por
+  // identifier, protegido por storeIdentifier HMAC em auth.ts), então cifrar é transparente,
+  // inclusive no consumeOne. Legado em claro expira em ≤1h; sem backfill. Entrar aqui inclui
+  // Verification automaticamente na rotação/--verify de reencrypt-credentials.ts.
+  Verification: ['value'],
   // PII direta de contato — ver comentário grande acima.
   Contact: ['email', 'phone', 'whatsapp'],
   // Conteúdo de chamada de voz (transcrição/resumo/URL de gravação) — mesma classe de sensibilidade
