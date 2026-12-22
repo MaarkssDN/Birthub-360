@@ -13,17 +13,54 @@ export interface WeightedSalesRepCandidate extends SalesRepCandidate {
   performanceWeight?: number;
 }
 
+/**
+ * Candidatos elegíveis sem duplicidade: o mesmo `id` repetido (ex.: join que
+ * duplica linhas, retry que remonta a lista) não pode ocupar duas posições do
+ * rodízio nem receber o dobro de leads. Primeira ocorrência vence. Id vazio é
+ * erro observável — candidato sem identidade não é atribuível.
+ */
+function availableCandidates<T extends SalesRepCandidate>(candidates: readonly T[]): T[] {
+  const seen = new Set<string>();
+  const available: T[] = [];
+  for (const candidate of candidates) {
+    if (candidate.id.trim().length === 0) {
+      throw new Error('Candidato de round-robin sem id válido.');
+    }
+    if (seen.has(candidate.id)) continue;
+    seen.add(candidate.id);
+    if (candidate.active && !candidate.onVacation) available.push(candidate);
+  }
+  return available;
+}
+
+/**
+ * `lastAssignedIndex` vem de estado persistido pelo chamador (Redis/DB); valor
+ * corrompido (NaN, fracionário, < -1) gerava índice negativo/NaN e
+ * `assignedRep: undefined` silencioso. Falha explícita em vez de atribuição
+ * fantasma: -1 = nenhuma atribuição ainda, >= 0 = última posição usada.
+ */
+function assertValidLastAssignedIndex(lastAssignedIndex: number): void {
+  if (!Number.isSafeInteger(lastAssignedIndex) || lastAssignedIndex < -1) {
+    throw new Error(`lastAssignedIndex inválido: ${lastAssignedIndex} (esperado inteiro >= -1).`);
+  }
+}
+
+function nextIndexFrom(lastAssignedIndex: number, total: number): number {
+  assertValidLastAssignedIndex(lastAssignedIndex);
+  return (lastAssignedIndex + 1) % total;
+}
+
 export function assignLeadRoundRobinAvailableOnly(params: {
   candidates: readonly SalesRepCandidate[];
   lastAssignedIndex: number;
 }): { assignedRep: SalesRepCandidate; nextIndex: number } {
-  const available = params.candidates.filter((c) => c.active && !c.onVacation);
+  const available = availableCandidates(params.candidates);
   if (available.length === 0) {
     throw new Error(
       'Nenhum vendedor ativo e disponível (fora de férias) para atribuição round-robin.',
     );
   }
-  const nextIndex = (params.lastAssignedIndex + 1) % available.length;
+  const nextIndex = nextIndexFrom(params.lastAssignedIndex, available.length);
   return {
     assignedRep: available[nextIndex],
     nextIndex,
@@ -41,7 +78,10 @@ export function assignLeadWeightedByScore(params: {
   leadScore: number;
   lastAssignedIndex: number;
 }): { assignedRep: WeightedSalesRepCandidate; nextIndex: number } {
-  const available = params.candidates.filter((c) => c.active && !c.onVacation);
+  if (!Number.isFinite(params.leadScore)) {
+    throw new Error(`leadScore inválido: ${params.leadScore} (esperado número finito).`);
+  }
+  const available = availableCandidates(params.candidates);
   if (available.length === 0) {
     throw new Error(
       'Nenhum vendedor ativo e disponível (fora de férias) para atribuição round-robin.',
@@ -49,17 +89,27 @@ export function assignLeadWeightedByScore(params: {
   }
 
   if (params.leadScore >= 75) {
-    const topPerformers = available.filter((c) => (c.performanceWeight ?? 1) >= 2);
-    if (topPerformers.length > 0) {
-      const nextIndex = (params.lastAssignedIndex + 1) % topPerformers.length;
-      return {
-        assignedRep: topPerformers[nextIndex],
-        nextIndex,
-      };
+    assertValidLastAssignedIndex(params.lastAssignedIndex);
+    const isTop = (c: WeightedSalesRepCandidate) =>
+      Number.isFinite(c.performanceWeight) && (c.performanceWeight as number) >= 2;
+    if (available.some(isTop)) {
+      // Um único espaço de cursor: nextIndex é sempre a posição na lista
+      // COMPLETA de disponíveis. Antes, lead quente devolvia índice do
+      // subconjunto top-performer e o chamador persistia esse valor como
+      // lastAssignedIndex da próxima chamada (quente ou normal) — espaços
+      // diferentes, distribuição enviesada e repetição do mesmo vendedor
+      // ao alternar lead quente/normal. Agora: a partir da última posição,
+      // avança ciclicamente até o próximo top performer.
+      for (let step = 1; step <= available.length; step++) {
+        const index = (params.lastAssignedIndex + step) % available.length;
+        if (isTop(available[index])) {
+          return { assignedRep: available[index], nextIndex: index };
+        }
+      }
     }
   }
 
-  const nextIndex = (params.lastAssignedIndex + 1) % available.length;
+  const nextIndex = nextIndexFrom(params.lastAssignedIndex, available.length);
   return {
     assignedRep: available[nextIndex],
     nextIndex,
@@ -124,16 +174,17 @@ export function selectTenantRoundRobinDeterministic(params: {
   /** Quantidade de atribuições já realizadas pelo tenant (0 = primeira). */
   cursor: number;
 }): TenantRoutingDecision {
-  if (!Number.isInteger(params.cursor)) {
-    throw new Error(`Cursor de roteamento inválido: ${params.cursor} (esperado inteiro).`);
+  // Safe integer: acima de 2^53-1, cursor+1 === cursor e o rodízio trava
+  // no mesmo vendedor para sempre, sem erro.
+  if (!Number.isSafeInteger(params.cursor) || params.cursor < 0) {
+    throw new Error(`Cursor de roteamento inválido: ${params.cursor} (esperado inteiro >= 0).`);
   }
   if (params.tenantId.trim().length === 0) {
     throw new Error('tenantId é obrigatório para roteamento round-robin determinístico.');
   }
 
   // Ordem canônica por id: elimina dependência da ordem de chegada do array.
-  const eligible = params.candidates
-    .filter((c) => c.active && !c.onVacation)
+  const eligible = availableCandidates(params.candidates)
     .slice()
     .sort((a, b) => a.id.localeCompare(b.id));
 
