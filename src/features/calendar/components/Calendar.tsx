@@ -26,6 +26,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { Dialog } from '../../../components/ui/Dialog.js';
+import { PageHeader } from '../../../components/ui/PageHeader.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { useBrandAccent } from '../../../hooks/useBrandAccent.js';
 import { downloadFile } from '../../../lib/api.js';
@@ -41,13 +42,16 @@ import {
 import {
   addMonths,
   buildMonthGrid,
+  calendarActivityDateLabel,
+  calendarTimeLabel,
+  civilDayKey,
+  cleanCalendarLabel,
+  cleanCalendarObservations,
   dayKey,
   groupByDay,
-  isSameDay,
   monthGridRange,
   moveToDay,
 } from '../calendar.util.js';
-import { PageHeader } from '../../../components/ui/PageHeader.js';
 import { BookingLinksModal } from './BookingLinksModal.js';
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -64,20 +68,24 @@ const STATUS_STYLE: Record<ActivityStatus, string> = {
 };
 
 function timeLabel(activity: CalendarActivity): string {
-  if (activity.time) return activity.time;
-  const d = new Date(activity.date);
-  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  // Sem horário de parede, `date` é meia-noite civil — mostrar 00:00/03:00
+  // (conforme o fuso do navegador) inventava um horário que não existe.
+  // Horário legado só-invisível também vale como ausente (FIX-AGENDA-48).
+  return calendarTimeLabel(activity.time);
 }
 
 function ActivityCard({ activity, dragging }: { activity: CalendarActivity; dragging?: boolean }) {
+  // Status/tipo legados com artefato de cópia são o rótulo real: crus,
+  // perdiam a cor do status e saíam incasáveis no card (FIX-AGENDA-48).
+  const status = cleanCalendarLabel(activity.status) as ActivityStatus;
   return (
     <div
-      className={`w-full text-left px-1.5 py-1 rounded-md border text-[10px] leading-tight ${STATUS_STYLE[activity.status]} ${
-        dragging ? 'shadow-lg' : ''
-      }`}
+      className={`w-full text-left px-1.5 py-1 rounded-md border text-[10px] leading-tight ${
+        STATUS_STYLE[status] ?? STATUS_STYLE.Pendente
+      } ${dragging ? 'shadow-lg' : ''}`}
     >
       <span className="font-semibold">{timeLabel(activity)}</span>{' '}
-      <span className="opacity-90">{activity.type}</span>
+      <span className="opacity-90">{cleanCalendarLabel(activity.type) || 'Atividade'}</span>
       <span className="block truncate opacity-75">{activitySubject(activity)}</span>
     </div>
   );
@@ -112,7 +120,7 @@ function DraggableActivity({
       {...attributes}
       role="button"
       tabIndex={0}
-      aria-label={`${activity.type} — ${activitySubject(activity)} — ${activity.status}`}
+      aria-label={`${cleanCalendarLabel(activity.type) || 'Atividade'} — ${activitySubject(activity)} — ${cleanCalendarLabel(activity.status)}`}
       // `{...listeners}` do dnd-kit já traz o próprio onKeyDown (Space ativa o pickup de
       // arrastar) — sobrescrever sem chamá-lo primeiro reproduziria o mesmo bug real já
       // encontrado e corrigido em CrmBoard.tsx/KanbanCard (onKeyDown customizado apagando o do
@@ -235,7 +243,8 @@ export function Calendar() {
 
   const grid = useMemo(() => buildMonthGrid(reference), [reference]);
   const byDay = useMemo(() => groupByDay(activities), [activities]);
-  const today = new Date();
+  // Hoje pelo dia civil de São Paulo, não pelo fuso do navegador.
+  const todayKey = civilDayKey(new Date());
 
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
@@ -423,7 +432,7 @@ export function Calendar() {
                       key={dayKey(date)}
                       date={date}
                       inMonth={date.getMonth() === reference.getMonth()}
-                      isToday={isSameDay(date, today)}
+                      isToday={dayKey(date) === todayKey}
                       activities={byDay.get(dayKey(date)) ?? []}
                       onOpen={setSelected}
                       canDrag={canWrite}
@@ -463,7 +472,9 @@ export function Calendar() {
           title={
             selected ? (
               <div>
-                <span className="block text-lg font-bold text-ink">{selected.type}</span>
+                <span className="block text-lg font-bold text-ink">
+                  {cleanCalendarLabel(selected.type) || 'Atividade'}
+                </span>
                 <span className="block text-sm font-normal text-ink-2">
                   {activitySubject(selected)}
                 </span>
@@ -476,7 +487,7 @@ export function Calendar() {
           footer={
             selected && canWrite ? (
               <>
-                {selected.status !== 'Cancelada' && (
+                {cleanCalendarLabel(selected.status) !== 'Cancelada' && (
                   <Button
                     type="button"
                     variant="outline"
@@ -485,7 +496,7 @@ export function Calendar() {
                     <X className="w-4 h-4 mr-2" /> Cancelar
                   </Button>
                 )}
-                {selected.status !== 'Concluída' && (
+                {cleanCalendarLabel(selected.status) !== 'Concluída' && (
                   <Button type="button" onClick={() => void changeStatus(selected, 'Concluída')}>
                     <Check className="w-4 h-4 mr-2" /> Concluir
                   </Button>
@@ -499,9 +510,7 @@ export function Calendar() {
               <dl className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <dt className="text-ink-2">Data</dt>
-                  <dd className="text-ink">
-                    {new Date(selected.date).toLocaleDateString('pt-BR', { dateStyle: 'full' })}
-                  </dd>
+                  <dd className="text-ink">{calendarActivityDateLabel(selected.date)}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-ink-2">Horário</dt>
@@ -509,17 +518,17 @@ export function Calendar() {
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-ink-2">Responsável</dt>
-                  <dd className="text-ink">{selected.owner}</dd>
+                  <dd className="text-ink">{cleanCalendarLabel(selected.owner) || '—'}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-ink-2">Status</dt>
-                  <dd className="text-ink">{selected.status}</dd>
+                  <dd className="text-ink">{cleanCalendarLabel(selected.status) || '—'}</dd>
                 </div>
               </dl>
 
-              {selected.observations && (
+              {cleanCalendarObservations(selected.observations) && (
                 <p className="mt-3 text-sm text-ink-2 bg-surface-2 rounded-xl p-3 whitespace-pre-wrap">
-                  {selected.observations}
+                  {cleanCalendarObservations(selected.observations)}
                 </p>
               )}
             </>

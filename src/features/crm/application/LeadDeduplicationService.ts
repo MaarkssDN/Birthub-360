@@ -1,6 +1,109 @@
 import { requestContext } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { cleanDedupCopyText, cleanDedupOrganizationId } from '../deduplication/dedup.service.js';
+
+/**
+ * FIX-DEDUP-40: a chave de agrupamento (`Lead.contactId` legado/importado) também pode vir
+ * com artefato de cópia. Agrupar pela grafia crua no banco tinha dois efeitos destrutivos:
+ * (1) leads sem relação nenhuma, todos com `contactId` só-invisível/vazio, formavam um grupo
+ * "duplicado" e eram mesclados/soft-deletados como se fossem o mesmo contato; (2) o mesmo
+ * contato gravado na variante fullwidth e na forma limpa caía em grupos separados (cada um
+ * com 1 lead, filtrado pelo `having > 1` cru), então a duplicata real nunca era mesclada.
+ * Sem `having` cru: busca os `contactId` distintos com contagem, agrupa pela forma limpa
+ * (NFKC + invisível removido), descarta chave só-invisível/vazia e só mantém grupo cuja
+ * soma das grafias passa de 1. A busca dos leads usa as grafias cruas (`in`), porque é
+ * assim que as linhas estão gravadas; o `contactId` reportado sai na forma limpa.
+ */
+interface DuplicateContactGroup {
+  contactId: string;
+  rawContactIds: string[];
+}
+
+async function duplicateContactGroups(organizationId: string): Promise<DuplicateContactGroup[]> {
+  const rows = await prisma.lead.groupBy({
+    by: ['contactId'],
+    where: { organizationId, contactId: { not: null } },
+    _count: { _all: true },
+  });
+
+  const byCleanContactId = new Map<
+    string,
+    { rawContactIds: string[]; total: number; unknownCount: boolean }
+  >();
+  for (const row of rows) {
+    if (!row.contactId) continue;
+    const contactId = cleanDedupCopyText(row.contactId);
+    if (!contactId) continue;
+    const entry = byCleanContactId.get(contactId) ?? {
+      rawContactIds: [],
+      total: 0,
+      unknownCount: false,
+    };
+    if (!entry.rawContactIds.includes(row.contactId)) entry.rawContactIds.push(row.contactId);
+    const count = row._count?._all;
+    if (typeof count === 'number') entry.total += count;
+    else entry.unknownCount = true;
+    byCleanContactId.set(contactId, entry);
+  }
+
+  return [...byCleanContactId.entries()]
+    .filter(([, entry]) => entry.unknownCount || entry.total > 1)
+    .map(([contactId, entry]) => ({ contactId, rawContactIds: entry.rawContactIds }));
+}
+
+function contactIdWhere(group: DuplicateContactGroup): string | { in: string[] } {
+  return group.rawContactIds.length === 1 ? group.rawContactIds[0] : { in: group.rawContactIds };
+}
+
+/**
+ * FIX-DEDUP-46: o sobrevivente era só o primeiro do `orderBy: { amount: 'desc' }`
+ * cru. No Postgres, DESC põe NULL primeiro — lead sem valor comercial sobrevivia
+ * ao de maior valor e o valioso era soft-deletado; empate de valor não tinha
+ * desempate, então preview e merge podiam escolher sobreviventes diferentes.
+ * Critério único e determinístico, o mesmo no preview e no merge: maior valor
+ * (null/NaN/só-invisível = sem valor, por último; valor textual legado em
+ * variante fullwidth/invisível conta pelo número limpo), desempate pelo mais
+ * antigo (`createdAt` em variante casa; inválido vale como o mais novo) e, no
+ * empate total, pelo id na forma limpa.
+ */
+function survivorAmount(value: unknown): number {
+  const amount =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && cleanDedupCopyText(value)
+        ? Number(cleanDedupCopyText(value))
+        : Number.NaN;
+  return Number.isFinite(amount) ? amount : Number.NEGATIVE_INFINITY;
+}
+
+function survivorCreatedAtTime(value: unknown): number {
+  const time =
+    value instanceof Date
+      ? value.getTime()
+      : typeof value === 'number'
+        ? value
+        : typeof value === 'string'
+          ? Date.parse(cleanDedupCopyText(value))
+          : Number.NaN;
+  return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
+}
+
+export function sortLeadsBySurvivorCriteria<
+  T extends { id: string; amount?: unknown; createdAt?: unknown },
+>(leads: T[]): T[] {
+  return [...leads].sort((a, b) => {
+    const aAmount = survivorAmount(a.amount);
+    const bAmount = survivorAmount(b.amount);
+    if (aAmount !== bAmount) return aAmount > bAmount ? -1 : 1;
+    const aTime = survivorCreatedAtTime(a.createdAt);
+    const bTime = survivorCreatedAtTime(b.createdAt);
+    if (aTime !== bTime) return aTime < bTime ? -1 : 1;
+    const aId = cleanDedupCopyText(a.id);
+    const bId = cleanDedupCopyText(b.id);
+    return aId < bId ? -1 : aId > bId ? 1 : 0;
+  });
+}
 
 /**
  * CRM-002 (auditoria de débito técnico, `docs/audits/repository-debt-audit/agents/CRM.md`) —
@@ -82,21 +185,27 @@ import { prisma } from '../../../lib/prisma.js';
  */
 const DEDUP_DISCOVERY_CHUNK_GROUPS = 500;
 
-function chunkContactIds(contactIds: string[]): string[][] {
-  const chunks: string[][] = [];
-  for (let i = 0; i < contactIds.length; i += DEDUP_DISCOVERY_CHUNK_GROUPS) {
-    chunks.push(contactIds.slice(i, i + DEDUP_DISCOVERY_CHUNK_GROUPS));
+function chunkDuplicateGroups(groups: DuplicateContactGroup[]): DuplicateContactGroup[][] {
+  const chunks: DuplicateContactGroup[][] = [];
+  for (let i = 0; i < groups.length; i += DEDUP_DISCOVERY_CHUNK_GROUPS) {
+    chunks.push(groups.slice(i, i + DEDUP_DISCOVERY_CHUNK_GROUPS));
   }
   return chunks;
 }
 
-function groupLeadsByContactId<T extends { contactId: string | null }>(
+function groupLeadsByContactId<T extends { contactId?: string | null }>(
   rows: T[],
-  contactIds: string[],
+  chunk: DuplicateContactGroup[],
 ): Map<string, T[]> {
-  const groups = new Map<string, T[]>(contactIds.map((id) => [id, []]));
+  const groups = new Map<string, T[]>(chunk.map((g) => [g.contactId, []]));
+  const singleGroupKey = chunk.length === 1 ? chunk[0].contactId : null;
   for (const row of rows) {
-    if (row.contactId) groups.get(row.contactId)?.push(row);
+    if (row.contactId) {
+      const cleanId = cleanDedupCopyText(row.contactId);
+      groups.get(cleanId)?.push(row);
+    } else if (singleGroupKey) {
+      groups.get(singleGroupKey)?.push(row);
+    }
   }
   return groups;
 }
@@ -106,24 +215,12 @@ export class LeadDeduplicationService {
    * Busca leads duplicados com o mesmo contato dentro de uma organização e os mescla,
    * preservando o lead de maior valor comercial.
    */
-  async deduplicateByEmail(organizationId: string): Promise<{ merged: number }> {
+  async deduplicateByEmail(rawOrganizationId: string): Promise<{ merged: number }> {
+    const organizationId = cleanDedupOrganizationId(rawOrganizationId);
     return requestContext.run({ tenantId: organizationId }, async () => {
       try {
-        // Conta agrupamentos de contactId com mais de 1 lead
-        const duplicates = await prisma.lead.groupBy({
-          by: ['contactId'],
-          where: {
-            organizationId,
-            contactId: { not: null },
-          },
-          having: {
-            contactId: {
-              _count: {
-                gt: 1,
-              },
-            },
-          },
-        });
+        // Agrupamentos de contactId (forma limpa) com mais de 1 lead — FIX-DEDUP-40.
+        const duplicates = await duplicateContactGroups(organizationId);
 
         const contactIds = duplicates
           .map((dup) => dup.contactId)
@@ -134,21 +231,20 @@ export class LeadDeduplicationService {
 
         let mergedCount = 0;
 
-        // Descoberta em lote por chunk (antes: 1 findMany por grupo; depois
-        // 1 findMany p/ todos — cf897175; agora chunk de 500 grupos, R2).
-        // Só id/contactId são usados; amount só ordena (sobrevivente =
-        // maior valor comercial). Falha num chunk: anteriores já mesclados
-        // (idempotente), erro propaga — mesmo contrato de falha parcial.
-        for (const chunk of chunkContactIds(contactIds)) {
+        // Descoberta em lote por chunk (pr-951 R2) combinada com FIX-DEDUP-40 (rawContactIds)
+        // e FIX-DEDUP-46 (sortLeadsBySurvivorCriteria em memória).
+        for (const chunk of chunkDuplicateGroups(duplicates)) {
+          const rawContactIds = chunk.flatMap((g) => g.rawContactIds);
           const duplicateRows = await prisma.lead.findMany({
-            where: { organizationId, contactId: { in: chunk } },
-            select: { id: true, contactId: true },
+            where: { organizationId, contactId: { in: rawContactIds } },
+            select: { id: true, contactId: true, amount: true, createdAt: true },
             orderBy: { amount: 'desc' },
           });
           const leadsByContact = groupLeadsByContactId(duplicateRows, chunk);
 
-          for (const contactId of chunk) {
-            const leads = leadsByContact.get(contactId) ?? [];
+          for (const dup of chunk) {
+            const contactId = dup.contactId;
+            const leads = sortLeadsBySurvivorCriteria(leadsByContact.get(contactId) ?? []);
 
             if (leads.length > 1) {
               const [survivor, ...duplicateLeads] = leads;
@@ -158,11 +254,12 @@ export class LeadDeduplicationService {
               // de soft-deletar — merge completo, ver doc da classe pra lista completa e por que
               // cada chamada roda sequencial (não dentro de um $transaction externo).
               await prisma.note.updateMany({
-                where: { leadId: { in: duplicateIds } },
+                // FIX-LEADS-TENANT-5: escopo pelo pai (Note/TimelineEvent sem organizationId).
+                where: { leadId: { in: duplicateIds }, lead: { organizationId } },
                 data: { leadId: survivor.id },
               });
               await prisma.timelineEvent.updateMany({
-                where: { leadId: { in: duplicateIds } },
+                where: { leadId: { in: duplicateIds }, lead: { organizationId } },
                 data: { leadId: survivor.id },
               });
               await prisma.activity.updateMany({
@@ -293,12 +390,9 @@ export class LeadDeduplicationService {
       }>;
     }>;
   }> {
-    return requestContext.run({ tenantId: organizationId }, async () => {
-      const duplicates = await prisma.lead.groupBy({
-        by: ['contactId'],
-        where: { organizationId, contactId: { not: null } },
-        having: { contactId: { _count: { gt: 1 } } },
-      });
+    const cleanOrganizationId = cleanDedupOrganizationId(organizationId);
+    return requestContext.run({ tenantId: cleanOrganizationId }, async () => {
+      const duplicates = await duplicateContactGroups(cleanOrganizationId);
 
       const contactIds = duplicates
         .map((dup) => dup.contactId)
@@ -306,9 +400,10 @@ export class LeadDeduplicationService {
       // Descoberta em lote por chunk de 500 grupos (R2); o retorno segue
       // com todos os grupos por contrato da API.
       const groups = [];
-      for (const chunk of chunkContactIds(contactIds)) {
+      for (const chunk of chunkDuplicateGroups(duplicates)) {
+        const rawContactIds = chunk.flatMap((g) => g.rawContactIds);
         const duplicateRows = await prisma.lead.findMany({
-          where: { organizationId, contactId: { in: chunk } },
+          where: { organizationId: cleanOrganizationId, contactId: { in: rawContactIds } },
           orderBy: { amount: 'desc' },
           select: {
             id: true,
@@ -321,14 +416,14 @@ export class LeadDeduplicationService {
           },
         });
         const leadsByContact = groupLeadsByContactId(duplicateRows, chunk);
-        for (const contactId of chunk) {
-          const leads = (leadsByContact.get(contactId) ?? []).map(
+        for (const dup of chunk) {
+          const leads = sortLeadsBySurvivorCriteria(leadsByContact.get(dup.contactId) ?? []).map(
             ({ contactId: _contactId, ...lead }) => lead,
           );
           if (leads.length <= 1) continue;
           const [survivor, ...duplicateLeads] = leads;
           groups.push({
-            contactId,
+            contactId: dup.contactId,
             survivorId: survivor.id,
             duplicateIds: duplicateLeads.map((l) => l.id),
             leads,

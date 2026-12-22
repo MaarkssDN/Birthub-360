@@ -9,7 +9,12 @@ import {
   webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
 import { webhookPostOnly } from '../shared/webhookMethodGuard.js';
-import { isValidStripeSignature, type StripeWebhookEvent } from './stripe.helpers.js';
+import {
+  cleanStripeWebhookCopyText,
+  isValidStripeSignature,
+  normalizeStripeWebhookEvent,
+  type StripeWebhookEvent,
+} from './stripe.helpers.js';
 
 // ── Webhook de ENTRADA da Stripe (BILLING-007) ──────────────────────────────────────────────────
 //
@@ -47,7 +52,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 async function handleWebhook(req: Request, res: Response): Promise<void> {
-  const connectionId = routeParam(req.params.connectionId, 'connectionId');
+  const connectionId = cleanStripeWebhookCopyText(
+    routeParam(req.params.connectionId, 'connectionId'),
+  );
   const rawBody = readRawWebhookBody(req);
   if (!rawBody) {
     logger.error(
@@ -63,7 +70,7 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
     prisma.stripeConnection.findUnique({ where: { id: connectionId } }),
   );
 
-  if (!connection?.webhookSecret) {
+  if (!connection || !cleanStripeWebhookCopyText(connection.webhookSecret)) {
     // 404 genérico — não confirma nem nega se o connectionId existe, para não dar pista a quem
     // estiver testando URLs às cegas (mesmo raciocínio de bitrix.webhook.ts).
     res.status(404).json({ success: false, error: 'Não encontrado.' });
@@ -107,17 +114,18 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  if (!event.id || !event.type) {
+  const normalized = normalizeStripeWebhookEvent(event);
+  if (!normalized.id || !normalized.type) {
     res.status(200).json({ success: true, ignored: 'evento sem id/type' });
     return;
   }
 
-  if (!EVENTS_OF_INTEREST.has(event.type)) {
+  if (!EVENTS_OF_INTEREST.has(normalized.type)) {
     // Eventos que não tratamos ainda (ex.: customer.created) são aceitos de propósito — devolver
     // erro faria o Dashboard da Stripe mostrar o endpoint como "falhando" por eventos que nunca
     // vamos processar. Mesmo padrão de bitrix.webhook.ts/birthVoice.webhook.ts. Ignorado NÃO
     // consome o claim de dedupe: só evento que de fato processamos precisa de idempotência.
-    res.status(200).json({ success: true, ignored: event.type });
+    res.status(200).json({ success: true, ignored: normalized.type });
     return;
   }
 
@@ -126,7 +134,7 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
   // nos outros webhooks deste projeto. TTL próprio (ver STRIPE_WEBHOOK_DEDUPE_TTL_SECONDS).
   const replayCheck = await claimWebhookDelivery(
     'stripe',
-    webhookDeliveryFingerprint(connectionId, event.id),
+    webhookDeliveryFingerprint(connectionId, normalized.id),
     STRIPE_WEBHOOK_DEDUPE_TTL_SECONDS,
   );
   if (replayCheck === 'replay') {
@@ -135,22 +143,22 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
   }
 
   const object = (event.data?.object ?? {}) as Record<string, unknown>;
+  const cleanObjectId = cleanStripeWebhookCopyText(object.id) || null;
+  const cleanPaymentIntentFromObject = cleanStripeWebhookCopyText(object.payment_intent) || null;
   // Em charge.refunded, data.object é a Charge (id "ch_...") e o PaymentIntent vem em
   // object.payment_intent; logar object.id como paymentIntentId mascarava a trilha de auditoria.
   const paymentIntentId =
-    typeof object.payment_intent === 'string'
-      ? object.payment_intent
-      : event.type.startsWith('payment_intent.') && typeof object.id === 'string'
-        ? object.id
-        : null;
+    cleanPaymentIntentFromObject ??
+    (normalized.type.startsWith('payment_intent.') ? cleanObjectId : null);
+
   logger.info(
     {
       organizationId: connection.organizationId,
       connectionId,
-      eventId: event.id,
-      eventType: event.type,
+      eventId: normalized.id,
+      eventType: normalized.type,
       paymentIntentId,
-      objectId: typeof object.id === 'string' ? object.id : null,
+      objectId: cleanObjectId,
     },
     '[stripe] Webhook de pagamento recebido e autenticado (sem reconciliação com Fatura ainda — BILLING-003)',
   );

@@ -25,6 +25,8 @@ vi.mock('../../../../../src/lib/prisma.js', () => ({
   prisma: {
     crmPipeline: {
       findUnique: (...args: unknown[]) => crmPipelineFindUnique(...args),
+      // FIX-PIPELINES-47: sem match exato, procura pipeline variante na org.
+      findMany: async () => [],
       upsert: (...args: unknown[]) => crmPipelineUpsert(...args),
       findFirstOrThrow: (...args: unknown[]) => crmPipelineFindFirstOrThrow(...args),
     },

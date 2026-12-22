@@ -45,17 +45,14 @@ describe('PrismaContactRepository — validação de tenant de companyId (DEBT-0
     expect(prismaMock.contact.create).not.toHaveBeenCalled();
   });
 
-  it('create: companyId vazio ("") é consultado e rejeitado com 400 — antes violava a FK (500)', async () => {
-    prismaMock.company.findFirst.mockResolvedValue(null);
+  it('create: companyId vazio ("") é rejeitado com 400 na borda — antes violava a FK (500)', async () => {
     const repo = new PrismaContactRepository();
 
     await expect(
       repo.create('org-1', { name: 'Fulano', companyId: '' } as never),
     ).rejects.toMatchObject({ statusCode: 400 });
-    expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
-      where: { id: '', organizationId: 'org-1' },
-      select: { id: true },
-    });
+    // FIX-LEADS-49: id vazio/só-invisível não consulta empresa fantasma.
+    expect(prismaMock.company.findFirst).not.toHaveBeenCalled();
     expect(prismaMock.contact.create).not.toHaveBeenCalled();
   });
 
@@ -67,7 +64,7 @@ describe('PrismaContactRepository — validação de tenant de companyId (DEBT-0
     await repo.create('org-1', { name: 'Fulano', companyId: 'company-1' } as never);
 
     expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
-      where: { id: 'company-1', organizationId: 'org-1' },
+      where: { id: 'company-1', organizationId: 'org-1', deletedAt: null },
       select: { id: true },
     });
     expect(prismaMock.contact.create).toHaveBeenCalled();
@@ -104,6 +101,38 @@ describe('PrismaContactRepository — validação de tenant de companyId (DEBT-0
 
     expect(prismaMock.company.findFirst).not.toHaveBeenCalled();
     expect(prismaMock.contact.update).toHaveBeenCalled();
+  });
+});
+
+describe('PrismaContactRepository — escrita autocontida no tenant (FIX-LEADS-TENANT-2)', () => {
+  it('update: where inclui organizationId e payload não transfere tenant nem força soft-delete', async () => {
+    prismaMock.contact.findFirst.mockResolvedValue({ id: 'ct1', organizationId: 'org-1' });
+    prismaMock.contact.update.mockResolvedValue({ id: 'ct1' });
+    const repo = new PrismaContactRepository();
+
+    await repo.update('org-1', 'ct1', {
+      name: 'Novo',
+      organizationId: 'org-2',
+      deletedAt: new Date(),
+    } as never);
+
+    const call = prismaMock.contact.update.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'ct1', organizationId: 'org-1' });
+    expect(call.data.organizationId).toBeUndefined();
+    expect(call.data.deletedAt).toBeUndefined();
+    expect(call.data.id).toBeUndefined();
+  });
+
+  it('delete: where inclui organizationId (antes só {id})', async () => {
+    prismaMock.contact.findFirst.mockResolvedValue({ id: 'ct1', organizationId: 'org-1' });
+    prismaMock.contact.delete = vi.fn().mockResolvedValue({ id: 'ct1' });
+    const repo = new PrismaContactRepository();
+
+    await repo.delete('org-1', 'ct1');
+
+    expect(prismaMock.contact.delete).toHaveBeenCalledWith({
+      where: { id: 'ct1', organizationId: 'org-1' },
+    });
   });
 });
 
@@ -195,4 +224,57 @@ describe('PrismaContactRepository — nulos de seniority sempre no fim (R2 do G4
       );
     },
   );
+});
+
+describe('PrismaContactRepository — limpar birthDate no update (FIX-LEADS-20)', () => {
+  it("birthDate '' (sem data no schema) limpa com null, sem '' cru ao Prisma", async () => {
+    prismaMock.contact.findFirst.mockResolvedValue({ id: 'ct1', organizationId: 'org-1' });
+    prismaMock.contact.update.mockResolvedValue({ id: 'ct1', birthDate: null });
+    const repo = new PrismaContactRepository();
+
+    await repo.update('org-1', 'ct1', { birthDate: '' } as never);
+
+    expect(prismaMock.contact.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'ct1', organizationId: 'org-1' },
+        data: expect.objectContaining({ birthDate: null }),
+      }),
+    );
+  });
+
+  it('birthDate ausente não toca o valor gravado; data válida vira Date', async () => {
+    prismaMock.contact.findFirst.mockResolvedValue({ id: 'ct1', organizationId: 'org-1' });
+    prismaMock.contact.update.mockResolvedValue({ id: 'ct1' });
+    const repo = new PrismaContactRepository();
+
+    await repo.update('org-1', 'ct1', { name: 'Novo nome' } as never);
+    expect(prismaMock.contact.update.mock.calls[0][0].data).not.toHaveProperty('birthDate');
+
+    await repo.update('org-1', 'ct1', { birthDate: '1990-05-10' } as never);
+    expect(prismaMock.contact.update.mock.calls[1][0].data.birthDate).toEqual(
+      new Date('1990-05-10'),
+    );
+  });
+});
+
+describe('PrismaContactRepository — busca com bordas (FIX-LEADS-21)', () => {
+  it('query com bordas casa pelo termo aparado; só-espaços lista sem filtro', async () => {
+    prismaMock.contact.findMany.mockResolvedValue([]);
+    prismaMock.contact.count.mockResolvedValue(0);
+    const repo = new PrismaContactRepository();
+
+    await repo.findAllWithFilters('org-1', '  Ana  ', 1, 20);
+    expect(prismaMock.contact.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: expect.arrayContaining([{ name: { contains: 'Ana', mode: 'insensitive' } }]),
+        }),
+      }),
+    );
+
+    await repo.findAllWithFilters('org-1', '   ', 1, 20);
+    expect(prismaMock.contact.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: { organizationId: 'org-1' } }),
+    );
+  });
 });

@@ -20,7 +20,8 @@ export type AuditAction =
   | 'WORKFLOW_EXECUTED'
   | 'AGENT_EXECUTED'
   | 'INTEGRATION_CONNECTED'
-  | 'INTEGRATION_EVENT_DISCARDED';
+  | 'INTEGRATION_EVENT_DISCARDED'
+  | 'COMPANY_MERGE';
 
 export interface AuditLogParams {
   action: AuditAction;

@@ -1,5 +1,9 @@
 import { prisma } from '../../../lib/prisma.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
+import {
+  cleanActivityListFilter,
+  cleanActivityOrganizationId,
+} from '../domain/activityListFilter.js';
 
 /**
  * Tenancy defense-in-depth para `Activity.leadId` (handoff 45-para-04-atividades-agenda-bugs.md,
@@ -12,9 +16,15 @@ import { AppError } from '../../../shared/middlewares/errorHandler.js';
  * Lead soft-deletado também é rejeitado — atividade apontando para lead invisível é órfã.
  */
 export async function assertActivityLeadInTenant(
-  organizationId: string,
-  leadId: string,
+  rawOrganizationId: string,
+  rawLeadId: string,
 ): Promise<void> {
+  // Fronteira direta (FIX-AGENDA-46): tenant/leadId de cópia fullwidth/
+  // invisível consultavam fantasma e o lead real virava "não encontrado";
+  // só-invisível é 400 sem consultar.
+  const organizationId = cleanActivityOrganizationId(rawOrganizationId);
+  const leadId = cleanActivityListFilter(rawLeadId) ?? '';
+  if (!leadId) throw new AppError('leadId de atividade inválido.', 400);
   const lead = await prisma.lead.findFirst({
     where: { id: leadId, organizationId, deletedAt: null },
     select: { id: true },

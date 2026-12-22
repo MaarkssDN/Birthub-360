@@ -132,6 +132,235 @@ describe('LeadUseCases.updateLead', () => {
     },
   );
 
+  // FIX-LEADS-28: numéricos crus fora da rota zod (tool de IA) não gravam
+  // amount negativo/NaN, probability fora de 0–100 nem score fora do Int32.
+  it('numérico inválido é 400 sem persistir; null limpa e válido grava', async () => {
+    const { useCases, repository } = makeUseCases();
+    for (const data of [
+      { amount: -1 },
+      { amount: Number.NaN },
+      { probability: 101 },
+      { probability: 50.5 },
+      { score: 2147483648 },
+      { amount: '1000' },
+    ]) {
+      await expect(useCases.updateLead('org-1', 'lead-1', data as never)).rejects.toMatchObject({
+        statusCode: 400,
+      });
+    }
+    expect(repository.update).not.toHaveBeenCalled();
+
+    await useCases.updateLead('org-1', 'lead-1', { amount: null, probability: 80 });
+    expect(repository.update).toHaveBeenCalledWith('org-1', 'lead-1', {
+      amount: null,
+      probability: 80,
+    });
+  });
+
+  // FIX-LEADS-29: owner/refs crus fora da rota zod não gravam dono
+  // fantasma nem ref vazia/com bordas (FK 500 / vínculo não encontrado).
+  it('owner/refs com bordas são aparados, vazios viram null, tipo errado é 400', async () => {
+    const { useCases, repository } = makeUseCases();
+    await useCases.updateLead('org-1', 'lead-1', {
+      owner: '  user-9  ',
+      companyId: ' company-1 ',
+      contactId: '',
+      pipelineId: '   ',
+      pipelineStageId: null,
+    } as never);
+    expect(repository.update).toHaveBeenCalledWith('org-1', 'lead-1', {
+      owner: 'user-9',
+      companyId: 'company-1',
+      contactId: null,
+      pipelineId: null,
+      pipelineStageId: null,
+    });
+
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { owner: 42 } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { companyId: 'x'.repeat(129) } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(repository.update).toHaveBeenCalledTimes(1);
+  });
+
+  // FIX-LEADS-35: owner/refs copiados com invisível/fullwidth fora da
+  // rota zod normalizam igual ao leadSchema; só-invisível limpa o vínculo.
+  it('owner/refs invisível/fullwidth são normalizados, só-invisível vira null', async () => {
+    const { useCases, repository } = makeUseCases();
+    await useCases.updateLead('org-1', 'lead-1', {
+      owner: '\u200B\uFEFF',
+      companyId: 'ｃｏｍｐａｎｙ-１',
+      contactId: 'contato\u200B-1',
+    } as never);
+    expect(repository.update).toHaveBeenCalledWith('org-1', 'lead-1', {
+      owner: null,
+      companyId: 'company-1',
+      contactId: 'contato-1',
+    });
+  });
+
+  // FIX-LEADS-37: enums/texto/moeda/datas/lossReason copiados com
+  // invisível/fullwidth fora da rota zod normalizam igual ao leadSchema;
+  // só-invisível vira null nos anuláveis, sem fantasma nem 400 falso.
+  it('campos máquina/texto invisível/fullwidth são normalizados fora do zod', async () => {
+    const { useCases, repository } = makeUseCases();
+    await useCases.updateLead('org-1', 'lead-1', {
+      temperature: 'Ｑｕｅｎｔｅ',
+      funnel: 'Ｎｅｇｏｃｉｏ',
+      pic: 'PIC2_Risco\u200B',
+      source: ' Ｓｉｔｅ\u200B ',
+      channel: '\u200B\uFEFF',
+      title: ' Proposta\u200B Ana ',
+      currency: 'ｂｒｌ',
+      lossReason: '\u200B\uFEFF',
+      expectedCloseAt: '２０２７-０１-１５',
+    } as never);
+    expect(repository.update).toHaveBeenCalledWith('org-1', 'lead-1', {
+      temperature: 'Quente',
+      funnel: 'Negocio',
+      pic: 'PIC2_Risco',
+      source: 'Site',
+      channel: null,
+      title: 'Proposta Ana',
+      currency: 'BRL',
+      lossReason: null,
+      expectedCloseAt: new Date('2027-01-15'),
+    });
+  });
+
+  // FIX-LEADS-30: enums crus fora da rota zod não viram 500 de enum no
+  // Prisma; borda apara, inválido é 400 sem gravar, null limpa.
+  it('temperature/funnel/pic com bordas são aparados, inválidos são 400', async () => {
+    const { useCases, repository } = makeUseCases();
+    await useCases.updateLead('org-1', 'lead-1', {
+      temperature: ' Morno ',
+      funnel: ' Negocio ',
+      pic: ' PIC2_Risco ',
+    } as never);
+    expect(repository.update).toHaveBeenCalledWith('org-1', 'lead-1', {
+      temperature: 'Morno',
+      funnel: 'Negocio',
+      pic: 'PIC2_Risco',
+    });
+
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { temperature: 'Gelado' } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { funnel: 'Negócio' } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { pic: 'PIC9' } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { funnel: null } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(repository.update).toHaveBeenCalledTimes(1);
+
+    await useCases.updateLead('org-1', 'lead-1', { temperature: null, pic: null });
+    expect(repository.update).toHaveBeenLastCalledWith('org-1', 'lead-1', {
+      temperature: null,
+      pic: null,
+    });
+  });
+
+  // FIX-LEADS-31: texto cru fora da rota zod não fragmenta moeda nem
+  // derruba a escrita; borda apara, vazio limpa, inválido é 400.
+  it('source/channel/title/currency com bordas são normalizados, inválidos são 400', async () => {
+    const { useCases, repository } = makeUseCases();
+    await useCases.updateLead('org-1', 'lead-1', {
+      source: ' Indicação ',
+      channel: '   ',
+      title: ' Expansão frota ',
+      currency: ' usd ',
+    } as never);
+    expect(repository.update).toHaveBeenCalledWith('org-1', 'lead-1', {
+      source: 'Indicação',
+      channel: null,
+      title: 'Expansão frota',
+      currency: 'USD',
+    });
+
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { currency: null } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { currency: 'REAL' } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { title: 'x'.repeat(181) } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { source: 42 } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(repository.update).toHaveBeenCalledTimes(1);
+
+    await useCases.updateLead('org-1', 'lead-1', { source: null, title: null });
+    expect(repository.update).toHaveBeenLastCalledWith('org-1', 'lead-1', {
+      source: null,
+      title: null,
+    });
+  });
+
+  // FIX-LEADS-32: campo fora do leadSchema não grava por spread (closedAt
+  // sem gate, bitrixLeadId forjado) nem vira 500; extras da mesa e campos
+  // restantes do schema são validados/normalizados.
+  it('campo fora da allowlist é 400, extras da mesa e JSON/data são validados', async () => {
+    const { useCases, repository } = makeUseCases();
+    const lastInteraction = new Date('2026-12-19T12:00:00.000Z');
+    await useCases.updateLead('org-1', 'lead-1', {
+      lastInteraction,
+      nextAction: '2026-12-20T12:00:00.000Z',
+      lossReason: ' Preço ',
+      expectedCloseAt: ' 2027-01-15 ',
+      customFields: { timezone: 'America/Sao_Paulo' },
+      qualification: { dorPrincipal: 'Frete' },
+    } as never);
+    expect(repository.update).toHaveBeenCalledWith('org-1', 'lead-1', {
+      lastInteraction,
+      nextAction: new Date('2026-12-20T12:00:00.000Z'),
+      lossReason: 'Preço',
+      expectedCloseAt: new Date('2027-01-15'),
+      customFields: { timezone: 'America/Sao_Paulo' },
+      qualification: { dorPrincipal: 'Frete' },
+    });
+
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { closedAt: new Date() } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { bitrixLeadId: 'bx-forjado' } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { campoInventado: 1 } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { expectedCloseAt: 0 } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { customFields: ['x'] } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { qualification: 'texto' } as never),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(repository.update).toHaveBeenCalledTimes(1);
+
+    await useCases.updateLead('org-1', 'lead-1', {
+      expectedCloseAt: '',
+      customFields: null,
+      qualification: null,
+      lossReason: '  ',
+    } as never);
+    expect(repository.update).toHaveBeenLastCalledWith('org-1', 'lead-1', {
+      expectedCloseAt: null,
+      customFields: null,
+      qualification: null,
+      lossReason: null,
+    });
+  });
+
   it('não emite nenhum evento quando o update não muda o status', async () => {
     const { useCases } = makeUseCases();
 
@@ -241,5 +470,30 @@ describe('LeadUseCases.updateLeadStatus', () => {
     await flushMicrotasks();
 
     expect(queueLeadPushToBitrix).toHaveBeenCalledWith('org-1', 'lead-1');
+  });
+
+  it('identificador comum é convertido ao rótulo antes de persistir', async () => {
+    const { useCases, repository } = makeUseCases();
+    await useCases.updateLeadStatus('org-1', 'lead-1', 'Qualificacao_SDR');
+    expect(repository.updateStatus).toHaveBeenCalledWith('org-1', 'lead-1', 'Qualificação (SDR)');
+  });
+
+  it('já ganho: retry não duplica gate, escrita nem DEAL_WON', async () => {
+    const existing = { id: 'lead-1', bitrixLeadId: null, status: 'Negócios Ganhos' };
+    const { useCases, repository } = makeUseCases({
+      findById: vi.fn().mockResolvedValue(existing),
+    });
+
+    await expect(
+      useCases.updateLeadStatus('org-1', 'lead-1', 'Negócios Ganhos', 'user-42'),
+    ).resolves.toBe(existing);
+    await expect(
+      useCases.updateLead('org-1', 'lead-1', { status: 'Negócios Ganhos' }, 'user-42'),
+    ).resolves.toBe(existing);
+
+    expect(ensureManualDealClosureAllowed).not.toHaveBeenCalled();
+    expect(repository.updateStatus).not.toHaveBeenCalled();
+    expect(repository.update).not.toHaveBeenCalled();
+    expect(broadcastEvent).not.toHaveBeenCalled();
   });
 });

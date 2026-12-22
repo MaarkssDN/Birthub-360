@@ -100,6 +100,21 @@ describe('LeadDeduplicationService.deduplicateByEmail', () => {
     expect(leadDeleteMany).not.toHaveBeenCalled();
   });
 
+  // FIX-DEDUP-36: organizationId copiado fullwidth/invisível consultava tenant fantasma
+  // (preview/merge vazios em silêncio); só-invisível passava como tenant presente.
+  it('FIX-DEDUP-36: organizationId fullwidth/invisível casa a forma limpa; só-invisível rejeita sem consultar', async () => {
+    leadGroupBy.mockResolvedValue([]);
+    const service = new LeadDeduplicationService();
+
+    await service.deduplicateByEmail('ｏｒｇ-１\u200b');
+    expect(leadGroupBy).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { organizationId: 'org-1', contactId: { not: null } } }),
+    );
+
+    await expect(service.previewDuplicates('\u200b\ufeff')).rejects.toThrow(/organizationId/);
+    expect(leadGroupBy).toHaveBeenCalledTimes(1);
+  });
+
   it('roda a query de agrupamento com o tenantId da organização setado no requestContext (RLS real seria respeitada)', async () => {
     let tenantIdDuranteBusca: string | undefined;
     leadGroupBy.mockImplementation(async () => {
@@ -130,7 +145,7 @@ describe('LeadDeduplicationService.deduplicateByEmail', () => {
     expect(leadFindMany).toHaveBeenCalledTimes(1);
     expect(leadFindMany).toHaveBeenCalledWith({
       where: { organizationId: 'org-1', contactId: { in: ['contact-1'] } },
-      select: { id: true, contactId: true },
+      select: { id: true, contactId: true, amount: true, createdAt: true },
       orderBy: { amount: 'desc' },
     });
 
@@ -138,11 +153,17 @@ describe('LeadDeduplicationService.deduplicateByEmail', () => {
     // destruído junto com os leads duplicados (comportamento do bug antigo, via hard cascade
     // delete).
     expect(noteUpdateMany).toHaveBeenCalledWith({
-      where: { leadId: { in: ['lead-mid-value', 'lead-low-value'] } },
+      where: {
+        leadId: { in: ['lead-mid-value', 'lead-low-value'] },
+        lead: { organizationId: 'org-1' },
+      },
       data: { leadId: 'lead-high-value' },
     });
     expect(timelineEventUpdateMany).toHaveBeenCalledWith({
-      where: { leadId: { in: ['lead-mid-value', 'lead-low-value'] } },
+      where: {
+        leadId: { in: ['lead-mid-value', 'lead-low-value'] },
+        lead: { organizationId: 'org-1' },
+      },
       data: { leadId: 'lead-high-value' },
     });
     expect(activityUpdateMany).toHaveBeenCalledWith({
@@ -430,5 +451,135 @@ describe('LeadDeduplicationService.previewDuplicates', () => {
     const result = await service.previewDuplicates('org-1');
 
     expect(result.groups).toEqual([]);
+  });
+});
+
+describe('FIX-DEDUP-40: contactId fantasma/variante no agrupamento de leads', () => {
+  it('preview: variante fullwidth e forma limpa do mesmo contato formam um grupo só; só-invisível/vazio não agrupa', async () => {
+    leadGroupBy.mockResolvedValue([
+      { contactId: 'contact-1', _count: { _all: 1 } },
+      { contactId: 'ｃｏｎｔａｃｔ-１\u200b', _count: { _all: 1 } },
+      { contactId: '\u200b\ufeff', _count: { _all: 5 } },
+      { contactId: '', _count: { _all: 3 } },
+    ]);
+    leadFindMany.mockResolvedValue([
+      {
+        id: 'lead-high-value',
+        title: 'Negócio A',
+        amount: 5000,
+        currency: 'BRL',
+        status: 'Lead_Recebido',
+        createdAt: new Date('2026-01-01'),
+      },
+      {
+        id: 'lead-low-value',
+        title: 'Negócio A (dup)',
+        amount: 100,
+        currency: 'BRL',
+        status: 'Lead_Recebido',
+        createdAt: new Date('2026-01-02'),
+      },
+    ]);
+
+    const service = new LeadDeduplicationService();
+    const result = await service.previewDuplicates('org-1');
+
+    expect(leadFindMany).toHaveBeenCalledTimes(1);
+    expect(leadFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          organizationId: 'org-1',
+          contactId: { in: ['contact-1', 'ｃｏｎｔａｃｔ-１\u200b'] },
+        },
+      }),
+    );
+    expect(result.groups).toHaveLength(1);
+    expect(result.groups[0].contactId).toBe('contact-1');
+    expect(result.groups[0].survivorId).toBe('lead-high-value');
+    expect(result.groups[0].duplicateIds).toEqual(['lead-low-value']);
+  });
+
+  it('merge: contactId só-invisível não mescla leads sem relação; variante mescla com a forma limpa', async () => {
+    leadGroupBy.mockResolvedValue([
+      { contactId: '\u200b\ufeff', _count: { _all: 4 } },
+      { contactId: 'ｃｏｎｔａｃｔ-１\u200b', _count: { _all: 1 } },
+      { contactId: 'contact-1', _count: { _all: 1 } },
+    ]);
+    leadFindMany.mockResolvedValue([
+      { id: 'lead-high-value', amount: 5000 },
+      { id: 'lead-low-value', amount: 100 },
+    ]);
+    leadDeleteMany.mockResolvedValue({ count: 1 });
+
+    const service = new LeadDeduplicationService();
+    const result = await service.deduplicateByEmail('org-1');
+
+    expect(leadFindMany).toHaveBeenCalledTimes(1);
+    expect(leadFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          organizationId: 'org-1',
+          contactId: { in: ['ｃｏｎｔａｃｔ-１\u200b', 'contact-1'] },
+        },
+      }),
+    );
+    expect(leadDeleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ['lead-low-value'] }, organizationId: 'org-1' },
+    });
+    expect(result).toEqual({ merged: 1 });
+  });
+});
+
+describe('FIX-DEDUP-46: critério de sobrevivente do lead determinístico', () => {
+  it('preview: lead sem valor (amount null) não sobrevive ao de maior valor; valor em variante conta', async () => {
+    leadGroupBy.mockResolvedValue([{ contactId: 'contact-1', _count: { _all: 3 } }]);
+    // Ordem como o Postgres devolve com `amount desc` (NULL primeiro) — o
+    // sobrevivente não pode depender dessa ordem crua.
+    leadFindMany.mockResolvedValue([
+      { id: 'lead-sem-valor', amount: null, createdAt: new Date('2025-01-01') },
+      { id: 'lead-valor-variante', amount: '５０００', createdAt: new Date('2025-06-01') },
+      { id: 'lead-valor-menor', amount: 100, createdAt: new Date('2024-01-01') },
+    ]);
+
+    const service = new LeadDeduplicationService();
+    const result = await service.previewDuplicates('org-1');
+
+    expect(result.groups[0].survivorId).toBe('lead-valor-variante');
+    expect(result.groups[0].duplicateIds).toEqual(['lead-valor-menor', 'lead-sem-valor']);
+  });
+
+  it('empate de valor: mais antigo sobrevive (createdAt em variante casa); preview e merge concordam', async () => {
+    leadGroupBy.mockResolvedValue([{ contactId: 'contact-1', _count: { _all: 2 } }]);
+    const leads = [
+      { id: 'lead-novo', amount: 5000, createdAt: new Date('2026-01-01') },
+      { id: 'lead-antigo', amount: 5000, createdAt: '２０２５-０１-０１T00:00:00.000Z' },
+    ];
+    leadFindMany.mockResolvedValue(leads);
+    leadDeleteMany.mockResolvedValue({ count: 1 });
+
+    const service = new LeadDeduplicationService();
+    const preview = await service.previewDuplicates('org-1');
+    expect(preview.groups[0].survivorId).toBe('lead-antigo');
+
+    const result = await service.deduplicateByEmail('org-1');
+    expect(result).toEqual({ merged: 1 });
+    expect(leadDeleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ['lead-novo'] }, organizationId: 'org-1' },
+    });
+  });
+
+  it('valor inválido/só-invisível vale como sem valor; empate total desempata pelo id limpo', async () => {
+    leadGroupBy.mockResolvedValue([{ contactId: 'contact-1', _count: { _all: 3 } }]);
+    leadFindMany.mockResolvedValue([
+      { id: 'lead-b', amount: '​', createdAt: new Date('2025-01-01') },
+      { id: 'lead-a', amount: Number.NaN, createdAt: new Date('2025-01-01') },
+      { id: 'ｌｅａｄ-c', amount: null, createdAt: 'data-invalida' },
+    ]);
+
+    const service = new LeadDeduplicationService();
+    const result = await service.previewDuplicates('org-1');
+
+    expect(result.groups[0].survivorId).toBe('lead-a');
+    expect(result.groups[0].duplicateIds).toEqual(['lead-b', 'ｌｅａｄ-c']);
   });
 });

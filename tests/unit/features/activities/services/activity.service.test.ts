@@ -11,6 +11,8 @@ vi.mock('@/lib/prisma', () => {
       count: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
+      findFirstOrThrow: vi.fn(),
       delete: vi.fn(),
     },
     timelineEvent: {
@@ -199,9 +201,12 @@ describe('ActivityService', () => {
 
   it('should soft-delete an activity (mesmo comportamento do PrismaActivityRepository)', async () => {
     vi.mocked(prisma.activity.findFirst).mockResolvedValue(mockActivity as never);
+    vi.mocked(prisma.activity.updateMany).mockResolvedValue({ count: 1 } as never);
+    vi.mocked(prisma.activity.findFirstOrThrow).mockResolvedValue(mockActivity as never);
     await activityService.delete('test-org-id', '1');
-    expect(prisma.activity.update).toHaveBeenCalledWith({
-      where: { id: '1' },
+    // Escrita escopada por tenant+soft-delete, não só o pré-check.
+    expect(prisma.activity.updateMany).toHaveBeenCalledWith({
+      where: { id: '1', organizationId: 'test-org-id', deletedAt: null },
       data: { deletedAt: expect.any(Date) },
     });
     expect(prisma.activity.delete).not.toHaveBeenCalled();

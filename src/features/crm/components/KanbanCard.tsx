@@ -14,6 +14,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { TechToolLogo } from '../../../components/ui/TechToolLogo.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import type { Lead } from '../../../types/index.js';
+import { normalizeKanbanLead, resolveKanbanOwnerName } from './kanbanLeadCopy.js';
 
 const SCORE_BADGE_CLASS: Record<string, string> = {
   Quente:
@@ -60,7 +61,7 @@ interface KanbanCardProps {
 }
 
 export const KanbanCard = React.memo(function KanbanCard({
-  lead,
+  lead: rawLead,
   onClick,
   onEnrich,
   onConvert,
@@ -69,6 +70,10 @@ export const KanbanCard = React.memo(function KanbanCard({
   selectionMode = false,
   ownerNameById,
 }: KanbanCardProps) {
+  // FIX-PIPELINES-50: snapshot casa a forma limpa (ver kanbanLeadCopy) — callbacks,
+  // sortable, domínio de temperatura/enriquecimento, datas e rótulos saem limpos.
+  const lead = normalizeKanbanLead(rawLead);
+  const ownerName = resolveKanbanOwnerName(ownerNameById, lead.owner);
   const [enriching, setEnriching] = useState(false);
   const [converting, setConverting] = useState(false);
   const techRowRef = useRef<HTMLDivElement>(null);
@@ -312,12 +317,12 @@ export const KanbanCard = React.memo(function KanbanCard({
 
         {/* Dados de Contato e Segmento */}
         <div className="space-y-1.5 mt-2 text-xs">
-          {lead.contact && (
+          {lead.contact?.name ? (
             <div className="flex items-center gap-1.5 text-ink-2 font-medium">
               <User className="w-3.5 h-3.5 text-brand/70" />
               <span className="truncate">{lead.contact.name}</span>
             </div>
-          )}
+          ) : null}
           {lead.company?.segment && (
             <div className="flex items-center gap-1.5 text-ink-2">
               <Building2 className="w-3.5 h-3.5 text-ink-3" />
@@ -345,9 +350,7 @@ export const KanbanCard = React.memo(function KanbanCard({
         <div className="flex items-center gap-1.5 text-[10.5px] text-ink-2 min-w-0">
           <Calendar className="w-3.5 h-3.5 shrink-0 text-ink-3" />
           {new Date(lead.updatedAt || lead.createdAt || '').toLocaleDateString('pt-BR')}
-          {lead.owner && (
-            <span className="truncate">· {ownerNameById?.[lead.owner] ?? lead.owner}</span>
-          )}
+          {ownerName && <span className="truncate">· {ownerName}</span>}
         </div>
         <div className="flex items-center gap-2">
           {onConvert && (
