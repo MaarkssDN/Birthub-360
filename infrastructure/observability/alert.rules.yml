@@ -287,7 +287,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: 'Pool de conexões Postgres (pg.Pool, max 20) com requisições esperando um client livre por 2min+'
+          summary: 'Pool de conexões Postgres (pg.Pool, max = DB_POOL_MAX, default 10) com requisições esperando um client livre por 2min+'
           description: >-
             Toda a capacidade do pool está em uso e novas queries estão na fila — sintoma comum
             antes de timeout em cascata. Cruzar com `pg_pool_total_connections`/

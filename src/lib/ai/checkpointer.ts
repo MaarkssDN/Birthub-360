@@ -37,9 +37,18 @@ import { logger } from '../logger.js';
 
 const connectionString = env.DATABASE_URL || process.env.DATABASE_URL || '';
 
+/**
+ * Tamanho do pool do checkpointer. Default histórico 5; em produção deve ser
+ * reduzido via CHECKPOINTER_POOL_MAX (app 2, worker 1) para caber no orçamento
+ * de conexões do pooler junto com o pool principal (DB_POOL_MAX).
+ */
+export function resolveCheckpointerPoolMax(configured: number | undefined): number {
+  return configured ?? 5;
+}
+
 const pool = new Pool({
   connectionString,
-  max: 5,
+  max: resolveCheckpointerPoolMax(env.CHECKPOINTER_POOL_MAX),
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 2_000,
 });
