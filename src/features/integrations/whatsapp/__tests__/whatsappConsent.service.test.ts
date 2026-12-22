@@ -151,7 +151,8 @@ describe('recordWhatsAppOptIn — grant', () => {
       where: { id: string };
       data: { customFields: Record<string, unknown> };
     };
-    expect(updateArgs.where.id).toBe('contact-1');
+    // FIX-LEADS-TENANT-4: update autocontido no tenant.
+    expect(updateArgs.where).toEqual({ id: 'contact-1', organizationId: ORG });
     expect(updateArgs.data.customFields.outro).toBe('campo');
     const optIn = updateArgs.data.customFields.whatsappOptIn as Record<string, unknown>;
     expect(optIn.source).toBe('manual_record');

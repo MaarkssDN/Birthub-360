@@ -1,4 +1,5 @@
 import { prisma } from '../../../lib/prisma.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { MeetingConfirmationNotePort } from '../application/scheduleMeeting.js';
 
 /** CYC-004 (onda 27) — mesmo padrão de `PrismaDealClosureGate.createConfirmationNote`: a Note é a
@@ -10,7 +11,20 @@ function formatRange(start: Date, end: Date): string {
 }
 
 export const prismaMeetingConfirmationNotePort: MeetingConfirmationNotePort = {
-  async createConfirmationNote({ leadId, authorUserId, scheduledStart, scheduledEnd }) {
+  async createConfirmationNote({
+    organizationId,
+    leadId,
+    authorUserId,
+    scheduledStart,
+    scheduledEnd,
+  }) {
+    // FIX-LEADS-TENANT-6: organizationId chegava ao port e era ignorado — Note
+    // cross-tenant/soft-deletado (mesmo padrão do PrismaDealClosureGate).
+    const lead = await prisma.lead.findFirst({
+      where: { id: leadId, organizationId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!lead) throw new AppError('Lead não encontrado.', 404);
     const note = await prisma.note.create({
       data: {
         leadId,
