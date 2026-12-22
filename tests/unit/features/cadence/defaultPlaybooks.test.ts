@@ -21,6 +21,7 @@ vi.mock('../../../../src/shared/middlewares/requireRole.js', () => ({
 }));
 
 const { cadenceRoutes } = await import('../../../../src/features/cadence/cadence.routes.js');
+const { errorHandler } = await import('../../../../src/shared/middlewares/errorHandler.js');
 
 function buildApp(user = { id: 'usr-sdr-1', organizationId: 'org-cadence-test', role: 'ADMIN' }) {
   const app = express();
@@ -110,6 +111,36 @@ describe('Playbooks de Cadência Padrão', () => {
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
     expect(res.body.count).toBe(0);
+    expect(mockPrisma.cadenceSequence.create).not.toHaveBeenCalled();
+  });
+
+  it('deve carregar os mesmos playbooks via alias POST /api/cadence/playbooks/load-defaults', async () => {
+    mockPrisma.cadenceSequence.findMany.mockResolvedValueOnce([]);
+    mockPrisma.cadenceSequence.create.mockImplementation(({ data }) =>
+      Promise.resolve({ id: `seq-${data.name}`, ...data }),
+    );
+
+    const app = buildApp();
+    const res = await request(app).post('/api/cadence/playbooks/load-defaults').send({});
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    expect(res.body.count).toBe(3);
+    expect(mockPrisma.cadenceSequence.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-cadence-test', active: true, deletedAt: null },
+      }),
+    );
+  });
+
+  it('deve propagar falha inesperada de persistência como 500 (catch genérico legítimo)', async () => {
+    mockPrisma.cadenceSequence.findMany.mockRejectedValueOnce(new Error('db indisponível'));
+
+    const app = buildApp();
+    app.use(errorHandler);
+    const res = await request(app).post('/api/cadence/templates/seed-defaults').send({});
+
+    expect(res.status).toBe(500);
     expect(mockPrisma.cadenceSequence.create).not.toHaveBeenCalled();
   });
 });
