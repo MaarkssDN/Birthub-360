@@ -4,16 +4,62 @@ import { logger } from '../../../../lib/logger.js';
 
 /**
  * Série Prometheus de drift detectado entre registros do Bitrix24 e o banco local (Agente 59 — Ruy).
+ * Contador de DETECÇÕES: o mesmo drift persistente incrementa a cada scan (6h), então
+ * `increase()` mede re-detecção, não drift novo nem estado atual — para estado, ver o gauge
+ * `bitrix_sync_drift_current` abaixo.
  */
 export const bitrixSyncDriftDetectedTotal =
   (client.register.getSingleMetric('bitrix_sync_drift_detected_total') as
-    | client.Counter<'tenant' | 'entity' | 'reason'>
-    | undefined) ??
+    client.Counter<'tenant' | 'entity' | 'reason'> | undefined) ??
   new client.Counter({
     name: 'bitrix_sync_drift_detected_total',
     help: 'Total de divergências (drift) detectadas por checksum entre registros do Bitrix24 e o banco local.',
     labelNames: ['tenant', 'entity', 'reason'] as const,
   });
+
+function driftGauge<Labels extends string>(
+  name: string,
+  help: string,
+  labelNames: readonly Labels[],
+): client.Gauge<Labels> {
+  return (
+    (client.register.getSingleMetric(name) as client.Gauge<Labels> | undefined) ??
+    new client.Gauge({ name, help, labelNames: [...labelNames] })
+  );
+}
+
+/**
+ * Estado ATUAL do drift por razão, atualizado (set, inclusive 0) a cada scan concluído:
+ * drift resolvido vira sinal 0, em vez de silêncio indistinguível de scan parado.
+ * Ressalva: sem label de conexão — numa org com múltiplas conexões Bitrix, o último scan
+ * de cada (tenant, entity) sobrescreve o anterior (mesma limitação multi-conexão do scan).
+ */
+export const bitrixSyncDriftCurrent = driftGauge(
+  'bitrix_sync_drift_current',
+  'Registros divergentes no último scan de drift concluído, por organização (tenant), entidade e razão.',
+  ['tenant', 'entity', 'reason'] as const,
+);
+
+/** Frescor do scan: sem isto, worker desligado/Redis fora é indistinguível de "sem drift". */
+export const bitrixSyncDriftScanLastSuccessTimestampSeconds = driftGauge(
+  'bitrix_sync_drift_scan_last_success_timestamp_seconds',
+  'Timestamp Unix (segundos) do último scan de drift concluído, por organização (tenant) e entidade.',
+  ['tenant', 'entity'] as const,
+);
+
+/** 1 quando o último scan bateu no teto de páginas (recorte parcial), 0 quando esgotou o portal. */
+export const bitrixSyncDriftScanIncomplete = driftGauge(
+  'bitrix_sync_drift_scan_incomplete',
+  'Se o último scan de drift foi parcial por teto de páginas (1) ou completo (0), por organização (tenant) e entidade.',
+  ['tenant', 'entity'] as const,
+);
+
+/** Quantos registros únicos foram comparados no último scan (denominador do drift). */
+export const bitrixSyncDriftRecordsChecked = driftGauge(
+  'bitrix_sync_drift_records_checked',
+  'Registros únicos comparados no último scan de drift, por organização (tenant) e entidade.',
+  ['tenant', 'entity'] as const,
+);
 
 export interface CanonicalSyncRecord {
   /** ID do registro no Bitrix24 (`bitrixLeadId` ou `bitrixDealId`). */
@@ -30,7 +76,20 @@ export interface CanonicalSyncRecord {
   fields?: Record<string, unknown> | null;
 }
 
-export type DriftReason = 'checksum-mismatch' | 'missing-local' | 'missing-remote';
+export type DriftReason =
+  | 'checksum-mismatch'
+  | 'missing-local'
+  | 'missing-remote'
+  | 'duplicate-id'
+  | 'unknown-partial-scan';
+
+/** Razões que são drift de verdade (unknown-partial-scan é ausência de prova, não divergência). */
+const DRIFT_REASONS: readonly DriftReason[] = [
+  'checksum-mismatch',
+  'missing-local',
+  'missing-remote',
+  'duplicate-id',
+];
 
 export interface DriftItem {
   bitrixRecordId: string;
@@ -39,16 +98,27 @@ export interface DriftItem {
   remoteChecksum: string | null;
   localChecksum: string | null;
   diffFields: string[];
+  /** Em duplicate-id: todos os localIds (ou ocorrências remotas) que colidem no mesmo bitrixRecordId. */
+  duplicateLocalIds?: string[];
 }
 
 export interface DriftComparisonReport {
   organizationId: string;
   entityType: 'lead' | 'deal';
   checkedAt: string;
+  /** Linhas brutas recebidas (inclui duplicidades). */
   totalRemote: number;
   totalLocal: number;
+  /** IDs únicos de cada lado: inSync + itens por razão fecham contra estes totais. */
+  uniqueRemoteCount: number;
+  uniqueLocalCount: number;
   inSyncCount: number;
+  /** Só razões de drift de verdade; unknown-partial-scan fica fora (ver unknownCount). */
   driftedCount: number;
+  unknownCount: number;
+  countsByReason: Record<DriftReason, number>;
+  /** false quando o scan remoto bateu no teto de páginas: missing-remote vira unknown-partial-scan. */
+  pagesExhausted: boolean;
   items: DriftItem[];
 }
 
@@ -98,36 +168,89 @@ function computeDiffFields(remote: CanonicalSyncRecord, local: CanonicalSyncReco
   return diffs;
 }
 
+interface IndexedRecords {
+  byId: Map<string, CanonicalSyncRecord>;
+  /** IDs com mais de uma ocorrência no mesmo lado — duplicidade é drift, não colapsa em silêncio. */
+  duplicateIds: Set<string>;
+  localIdsById: Map<string, string[]>;
+}
+
+function indexRecords(records: CanonicalSyncRecord[]): IndexedRecords {
+  const byId = new Map<string, CanonicalSyncRecord>();
+  const duplicateIds = new Set<string>();
+  const localIdsById = new Map<string, string[]>();
+  for (const record of records) {
+    const id = String(record.bitrixRecordId).trim();
+    if (byId.has(id)) duplicateIds.add(id);
+    byId.set(id, record);
+    const localIds = localIdsById.get(id) ?? [];
+    if (record.localId) localIds.push(record.localId);
+    localIdsById.set(id, localIds);
+  }
+  return { byId, duplicateIds, localIdsById };
+}
+
 /**
  * Compara um lote de registros do Bitrix24 contra os registros correspondentes no banco local
  * via checksum SHA-256 determinístico, registrando telemetria e log estruturado de reconciliação
  * (Agente 59 — Ruy).
+ *
+ * `pagesExhausted=false` (scan remoto parcial por teto de páginas): registro local sem par
+ * remoto NÃO é drift provado — o par pode estar além do teto — e é classificado
+ * `unknown-partial-scan`, fora de `driftedCount` e do contador de detecções.
+ * Duplicidade de `bitrixRecordId` em qualquer lado vira `duplicate-id` e sai da comparação
+ * de checksum (não há par único para comparar).
  */
 export function detectBitrixLocalDrift(params: {
   organizationId: string;
   entityType: 'lead' | 'deal';
   remoteRecords: CanonicalSyncRecord[];
   localRecords: CanonicalSyncRecord[];
+  pagesExhausted?: boolean;
 }): DriftComparisonReport {
   const { organizationId, entityType, remoteRecords, localRecords } = params;
-  const remoteById = new Map<string, CanonicalSyncRecord>();
-  for (const r of remoteRecords) {
-    remoteById.set(String(r.bitrixRecordId).trim(), r);
-  }
-
-  const localById = new Map<string, CanonicalSyncRecord>();
-  for (const l of localRecords) {
-    localById.set(String(l.bitrixRecordId).trim(), l);
-  }
+  const pagesExhausted = params.pagesExhausted ?? true;
+  const remote = indexRecords(remoteRecords);
+  const local = indexRecords(localRecords);
+  const duplicateIds = new Set([...remote.duplicateIds, ...local.duplicateIds]);
 
   const items: DriftItem[] = [];
   let inSyncCount = 0;
 
-  for (const [bitrixRecordId, remote] of remoteById) {
-    const remoteChecksum = computeRecordChecksum(remote);
-    const local = localById.get(bitrixRecordId);
-    if (!local) {
-      items.push({
+  const pushItem = (item: DriftItem) => {
+    items.push(item);
+    if (item.reason !== 'unknown-partial-scan') {
+      bitrixSyncDriftDetectedTotal.inc({
+        tenant: organizationId,
+        entity: entityType,
+        reason: item.reason,
+      });
+    }
+  };
+
+  for (const bitrixRecordId of duplicateIds) {
+    const duplicateLocalIds = local.localIdsById.get(bitrixRecordId) ?? [];
+    pushItem({
+      bitrixRecordId,
+      localId: duplicateLocalIds[0] ?? local.byId.get(bitrixRecordId)?.localId ?? null,
+      reason: 'duplicate-id',
+      remoteChecksum: remote.byId.has(bitrixRecordId)
+        ? computeRecordChecksum(remote.byId.get(bitrixRecordId) as CanonicalSyncRecord)
+        : null,
+      localChecksum: local.byId.has(bitrixRecordId)
+        ? computeRecordChecksum(local.byId.get(bitrixRecordId) as CanonicalSyncRecord)
+        : null,
+      diffFields: ['all'],
+      duplicateLocalIds,
+    });
+  }
+
+  for (const [bitrixRecordId, remoteRecord] of remote.byId) {
+    if (duplicateIds.has(bitrixRecordId)) continue;
+    const remoteChecksum = computeRecordChecksum(remoteRecord);
+    const localRecord = local.byId.get(bitrixRecordId);
+    if (!localRecord) {
+      pushItem({
         bitrixRecordId,
         localId: null,
         reason: 'missing-local',
@@ -135,60 +258,75 @@ export function detectBitrixLocalDrift(params: {
         localChecksum: null,
         diffFields: ['all'],
       });
-      bitrixSyncDriftDetectedTotal.inc({
-        tenant: organizationId,
-        entity: entityType,
-        reason: 'missing-local',
-      });
       continue;
     }
 
-    const localChecksum = computeRecordChecksum(local);
+    const localChecksum = computeRecordChecksum(localRecord);
     if (remoteChecksum !== localChecksum) {
-      items.push({
+      pushItem({
         bitrixRecordId,
-        localId: local.localId ?? null,
+        localId: localRecord.localId ?? null,
         reason: 'checksum-mismatch',
         remoteChecksum,
         localChecksum,
-        diffFields: computeDiffFields(remote, local),
-      });
-      bitrixSyncDriftDetectedTotal.inc({
-        tenant: organizationId,
-        entity: entityType,
-        reason: 'checksum-mismatch',
+        diffFields: computeDiffFields(remoteRecord, localRecord),
       });
     } else {
       inSyncCount++;
     }
   }
 
-  for (const [bitrixRecordId, local] of localById) {
-    if (!remoteById.has(bitrixRecordId)) {
-      const localChecksum = computeRecordChecksum(local);
-      items.push({
-        bitrixRecordId,
-        localId: local.localId ?? null,
-        reason: 'missing-remote',
-        remoteChecksum: null,
-        localChecksum,
-        diffFields: ['all'],
-      });
-      bitrixSyncDriftDetectedTotal.inc({
-        tenant: organizationId,
-        entity: entityType,
-        reason: 'missing-remote',
-      });
-    }
+  for (const [bitrixRecordId, localRecord] of local.byId) {
+    if (remote.byId.has(bitrixRecordId) || duplicateIds.has(bitrixRecordId)) continue;
+    pushItem({
+      bitrixRecordId,
+      localId: localRecord.localId ?? null,
+      reason: pagesExhausted ? 'missing-remote' : 'unknown-partial-scan',
+      remoteChecksum: null,
+      localChecksum: computeRecordChecksum(localRecord),
+      diffFields: ['all'],
+    });
   }
 
-  if (items.length > 0) {
+  const countsByReason: Record<DriftReason, number> = {
+    'checksum-mismatch': 0,
+    'missing-local': 0,
+    'missing-remote': 0,
+    'duplicate-id': 0,
+    'unknown-partial-scan': 0,
+  };
+  for (const item of items) countsByReason[item.reason]++;
+  const driftedCount = DRIFT_REASONS.reduce((sum, reason) => sum + countsByReason[reason], 0);
+  const unknownCount = countsByReason['unknown-partial-scan'];
+
+  for (const reason of DRIFT_REASONS) {
+    bitrixSyncDriftCurrent.set(
+      { tenant: organizationId, entity: entityType, reason },
+      countsByReason[reason],
+    );
+  }
+  bitrixSyncDriftScanLastSuccessTimestampSeconds.set(
+    { tenant: organizationId, entity: entityType },
+    Math.floor(Date.now() / 1000),
+  );
+  bitrixSyncDriftScanIncomplete.set(
+    { tenant: organizationId, entity: entityType },
+    pagesExhausted ? 0 : 1,
+  );
+  bitrixSyncDriftRecordsChecked.set(
+    { tenant: organizationId, entity: entityType },
+    new Set([...remote.byId.keys(), ...local.byId.keys()]).size,
+  );
+
+  if (driftedCount > 0) {
     logger.warn(
       {
         organizationId,
         entityType,
-        driftedCount: items.length,
+        driftedCount,
+        unknownCount,
         inSyncCount,
+        pagesExhausted,
       },
       '[bitrix] Drift detectado entre registros do Bitrix24 e banco local',
     );
@@ -200,8 +338,13 @@ export function detectBitrixLocalDrift(params: {
     checkedAt: new Date().toISOString(),
     totalRemote: remoteRecords.length,
     totalLocal: localRecords.length,
+    uniqueRemoteCount: remote.byId.size,
+    uniqueLocalCount: local.byId.size,
     inSyncCount,
-    driftedCount: items.length,
+    driftedCount,
+    unknownCount,
+    countsByReason,
+    pagesExhausted,
     items,
   };
 }

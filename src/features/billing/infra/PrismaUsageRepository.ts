@@ -90,8 +90,4 @@ export class PrismaUsageRepository implements UsageRepository {
     });
     return result._sum.cost ?? 0;
   }
-
-  async countUnattributed(since: Date): Promise<number> {
-    return prisma.aILog.count({ where: { organizationId: null, createdAt: { gte: since } } });
-  }
 }
