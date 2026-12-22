@@ -39,6 +39,11 @@ export interface PiiSpan {
   score: number;
 }
 
+/** Limiar de ação automática (redigir/bloquear). */
+export const PII_ACTION_THRESHOLD = 0.5;
+/** Limiar da banda de revisão: span aparece p/ revisão, sem ação automática. */
+export const PII_REVIEW_THRESHOLD = 0.3;
+
 export class PiiBlockedError extends Error {
   readonly code = 'PII_BLOCKED';
   constructor(message: string) {
@@ -115,12 +120,23 @@ const RECOGNIZERS: Recognizer[] = [
   {
     entity: 'BR_CPF',
     pattern: /\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}\b/g,
-    score: (text, m) =>
-      isValidCpf(m[0].replace(/\D/g, ''))
+    score: (text, m) => {
+      const digitos = m[0].replace(/\D/g, '');
+      // 11 dígitos nus com contexto de telefone são telefone, mesmo que o
+      // checksum de CPF coincida por acaso (FN medido na validação Fase 1).
+      if (
+        !/[.\-\s]/.test(m[0]) &&
+        hasContext(text, m.index, ['telefone', 'celular', 'whatsapp', 'zap'], 25) &&
+        !hasContext(text, m.index, ['cpf', 'documento'])
+      ) {
+        return 0.3;
+      }
+      return isValidCpf(digitos)
         ? 0.95
         : hasContext(text, m.index, ['cpf', 'documento'])
           ? 0.65
-          : 0.3,
+          : 0.3;
+    },
   },
   {
     entity: 'BR_CNPJ',
@@ -141,12 +157,22 @@ const RECOGNIZERS: Recognizer[] = [
   {
     entity: 'CREDIT_CARD',
     pattern: /(?<![0-9A-Za-z-])\d{4}[-.\s]?\d{4}[-.\s]?\d{4}[-.\s]?\d{4}(?![0-9A-Za-z-])/g,
-    score: (text, m) =>
-      isValidLuhn(m[0].replace(/\D/g, ''))
+    score: (text, m) => {
+      // Chave de NF-e/linha digitável agrupada em 4x4 passa no Luhn por
+      // acaso (~10%) e viraria cartão acionável: contexto fiscal rebaixa
+      // para a banda de revisão, salvo contexto explícito de cartão.
+      if (
+        hasContext(text, m.index, ['nota fiscal', 'nfe', 'danfe', 'chave de acesso'], 30) &&
+        !hasContext(text, m.index, ['cartão', 'cartao', 'fatura'])
+      ) {
+        return 0.3;
+      }
+      return isValidLuhn(m[0].replace(/\D/g, ''))
         ? 0.95
         : hasContext(text, m.index, ['cartão', 'cartao', 'fatura'])
           ? 0.65
-          : 0.3,
+          : 0.3;
+    },
   },
   {
     entity: 'PHONE_BR',
@@ -179,12 +205,13 @@ const RECOGNIZERS: Recognizer[] = [
   {
     entity: 'BR_CEP',
     pattern: /\b\d{5}-\d{3}\b/g,
-    score: (text, m) => (hasContext(text, m.index, ['cep', 'endereço', 'endereco']) ? 0.85 : 0.6),
+    // Sem contexto: banda de revisão (decisão Marcelo 2026-12-12).
+    score: (text, m) => (hasContext(text, m.index, ['cep', 'endereço', 'endereco']) ? 0.85 : 0.4),
   },
   {
     entity: 'BR_PLATE',
     pattern: /\b[A-Z]{3}\d[A-Z]\d{2}\b|\b[A-Z]{3}-\d{4}\b/g,
-    score: (text, m) => (hasContext(text, m.index, ['placa', 'veículo', 'veiculo']) ? 0.9 : 0.55),
+    score: (text, m) => (hasContext(text, m.index, ['placa', 'veículo', 'veiculo']) ? 0.9 : 0.4),
   },
   {
     entity: 'DATE_OF_BIRTH',
@@ -249,7 +276,12 @@ function detectRaw(text: string, threshold: number): PiiSpan[] {
       const score = rec.score(text, m);
       if (score >= threshold) {
         let entity = rec.entity;
-        if (entity === 'PHONE_BR' && hasContext(text, m.index, ['chave pix', 'pix'], 30)) {
+        // Chave Pix pode ser telefone, e-mail ou CPF: com contexto Pix, o
+        // rótulo é PIX_KEY (o span já seria redigido, muda a semântica).
+        if (
+          (entity === 'PHONE_BR' || entity === 'EMAIL_ADDRESS' || entity === 'BR_CPF') &&
+          hasContext(text, m.index, ['chave pix', 'pix'], 30)
+        ) {
           entity = 'PIX_KEY';
         }
         spans.push({ start: m.index, end: m.index + m[0].length, entity, score });
