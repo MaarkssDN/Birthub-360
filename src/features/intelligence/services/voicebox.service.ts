@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from '../../../lib/http.js';
+import { fetchWithTimeout, readResponseBodyWithLimit } from '../../../lib/http.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 
 // AUDITORIA (27/08/2026): infraestrutura pronta, sem consumidor ativo hoje.
@@ -61,6 +61,6 @@ export async function synthesizeSpeech(text: string, language = 'pt'): Promise<B
     throw new AppError(`Voicebox retornou ${response.status}: ${detail}`, 502);
   }
 
-  const arrayBuffer = await response.arrayBuffer();
-  return Buffer.from(arrayBuffer);
+  // Teto de 25 MB: áudio TTS de uma resposta não pode estourar a memória.
+  return readResponseBodyWithLimit(response, 25 * 1024 * 1024);
 }

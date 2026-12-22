@@ -64,6 +64,19 @@ vi.mock('../../../../lib/prisma.js', () => ({
       },
     },
     contact: {
+      findMany: async (args: any) => {
+        const store = getStore.fn();
+        db.contactReads.push({ store: store ? { ...store } : undefined });
+        const ids: string[] = args.where.id.in;
+        return db.contacts
+          .filter(
+            (c) =>
+              c.organizationId === store?.tenantId &&
+              ids.includes(c.id) &&
+              c.name === args.where.name,
+          )
+          .map((c) => ({ id: c.id }));
+      },
       findFirst: async (args: any) => {
         const store = getStore.fn();
         db.contactReads.push({ store: store ? { ...store } : undefined });

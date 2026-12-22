@@ -74,15 +74,26 @@ export async function runAutoAnonymizeSweep(): Promise<AutoAnonymizeSweepResult>
           take: MAX_LEADS_PER_ORGANIZATION,
         });
 
+        // Uma leitura em lote (não 1 findFirst por lead): quem já foi
+        // anonimizado numa rodada anterior sai do caminho antes do erase.
+        const contactIds = leads
+          .map((lead) => lead.contactId)
+          .filter((id): id is string => Boolean(id));
+        const alreadyAnonymizedIds = new Set(
+          contactIds.length === 0
+            ? []
+            : (
+                await prisma.contact.findMany({
+                  where: { id: { in: contactIds }, name: ANONYMIZED_CONTACT_NAME },
+                  select: { id: true },
+                })
+              ).map((contact) => contact.id),
+        );
+
         let anonymizedInOrganization = 0;
         for (const lead of leads) {
           if (!lead.contactId) continue;
-
-          const alreadyAnonymized = await prisma.contact.findFirst({
-            where: { id: lead.contactId, name: ANONYMIZED_CONTACT_NAME },
-            select: { id: true },
-          });
-          if (alreadyAnonymized) continue;
+          if (alreadyAnonymizedIds.has(lead.contactId)) continue;
 
           await eraseDataSubject({ organizationId, contactId: lead.contactId });
           anonymizedInOrganization++;
