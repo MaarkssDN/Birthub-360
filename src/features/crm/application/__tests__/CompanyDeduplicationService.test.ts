@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * especificamente: (a) as duas fontes de agrupamento (CNPJ igual; nome fantasia igual quando CNPJ
  * é nulo), (b) critério de sobrevivente (enriquecido > mais antigo), (c) ordem de operações
  * (Account Intelligence limpa antes de mover Contact; tudo antes do soft-delete da empresa), e
- * (d) que o merge nunca mexe em `Prospect` (documentado como model sem write path real).
+ * (d) atomicidade/escalares/trilha COMPANY_MERGE (FIX-DEDUP-COMPANY-20261215).
  */
 const companyFindMany = vi.fn();
 const companyDeleteMany = vi.fn();
@@ -26,12 +26,23 @@ const decisionMakerDeleteMany = vi.fn();
 const economicRelationshipDeleteMany = vi.fn();
 const accountIntelligenceSnapshotDeleteMany = vi.fn();
 const prospectUpdateMany = vi.fn();
+const companyUpdate = vi.fn();
+const auditLog = vi.fn();
+const txExecuteRaw = vi.fn(async () => 1);
+const runInTransactionMock = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+  fn({ $executeRaw: txExecuteRaw }),
+);
 
 vi.mock('../../../../lib/prisma.js', () => ({
+  // FIX-DEDUP-COMPANY-20261215: no código real runInTransaction abre a transação do grupo
+  // (rollback inteiro em falha); aqui o mock só executa o callback.
+  runInTransaction: (...args: unknown[]) =>
+    runInTransactionMock(...(args as [() => Promise<unknown>])),
   prisma: {
     company: {
       findMany: (...args: unknown[]) => companyFindMany(...args),
       deleteMany: (...args: unknown[]) => companyDeleteMany(...args),
+      update: (...args: unknown[]) => companyUpdate(...args),
     },
     contact: { updateMany: (...args: unknown[]) => contactUpdateMany(...args) },
     lead: { updateMany: (...args: unknown[]) => leadUpdateMany(...args) },
@@ -65,6 +76,9 @@ vi.mock('../../../../lib/prisma.js', () => ({
 vi.mock('../../../../lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
+vi.mock('../../../../lib/audit/audit.service.js', () => ({
+  AuditService: { log: (...args: unknown[]) => auditLog(...args) },
+}));
 
 const allDeleteManyMocks = [
   companyDeleteMany,
@@ -81,10 +95,14 @@ for (const mock of allDeleteManyMocks) {
 }
 
 const { requestContext } = await import('../../../../lib/async-context.js');
-const { CompanyDeduplicationService } = await import('../CompanyDeduplicationService.js');
+const { CompanyDeduplicationService, groupDuplicateCompanies } =
+  await import('../CompanyDeduplicationService.js');
 
 afterEach(() => {
   vi.clearAllMocks();
+  runInTransactionMock.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+    fn({ $executeRaw: txExecuteRaw }),
+  );
   for (const mock of allDeleteManyMocks) {
     mock.mockResolvedValue({ count: 0 });
   }
@@ -158,7 +176,7 @@ describe('CompanyDeduplicationService.deduplicate', () => {
   });
 
   it('agrupa por nome fantasia igual só quando CNPJ é nulo nas duas', async () => {
-    companyFindMany.mockResolvedValue([
+    const companies = [
       {
         id: 'c-manual',
         legalName: 'Beta Comércio',
@@ -181,7 +199,11 @@ describe('CompanyDeduplicationService.deduplicate', () => {
         cnpj: null,
         ...enriched(),
       },
-    ]);
+    ];
+    // Mock respeita o filtro por IDs da revalidação anti-TOCTOU.
+    companyFindMany.mockImplementation(async (args: { where?: { id?: { in?: string[] } } }) =>
+      args?.where?.id?.in ? companies.filter((c) => args.where!.id!.in!.includes(c.id)) : companies,
+    );
 
     const service = new CompanyDeduplicationService();
     const result = await service.deduplicate('org-1');
@@ -265,7 +287,7 @@ describe('CompanyDeduplicationService.deduplicate', () => {
     });
   });
 
-  it('nunca mexe em Prospect (sem write path real hoje, ver comentário no schema)', async () => {
+  it('reatribui Prospect com organizationId explícito (schema atual tem org NOT NULL)', async () => {
     companyFindMany.mockResolvedValue([
       { id: 'survivor', tradeName: 'X', cnpj: '11222333000181', ...enriched() },
       {
@@ -280,7 +302,10 @@ describe('CompanyDeduplicationService.deduplicate', () => {
     const service = new CompanyDeduplicationService();
     await service.deduplicate('org-1');
 
-    expect(prospectUpdateMany).not.toHaveBeenCalled();
+    expect(prospectUpdateMany).toHaveBeenCalledWith({
+      where: { companyId: { in: ['dup'] }, organizationId: 'org-1' },
+      data: { companyId: 'survivor' },
+    });
   });
 
   it('propaga o erro quando a consulta ao banco falha', async () => {
@@ -317,5 +342,162 @@ describe('CompanyDeduplicationService.previewDuplicates', () => {
     expect(companyDeleteMany).not.toHaveBeenCalled();
     expect(contactUpdateMany).not.toHaveBeenCalled();
     expect(decisionMakerDeleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('FIX-DEDUP-COMPANY-20261215 — atomicidade, escalares e trilha', () => {
+  const group = () => [
+    {
+      id: 'survivor',
+      legalName: 'Acme LTDA',
+      tradeName: 'Acme',
+      cnpj: '11222333000181',
+      phones: ['111'],
+      emails: [],
+      tags: ['a'],
+      customFields: { x: 1 },
+      website: null,
+      city: 'São Paulo',
+      bitrixCompanyId: 'B1',
+      ...enriched(),
+    },
+    {
+      id: 'dup',
+      legalName: 'Acme Outra',
+      tradeName: 'Acme',
+      cnpj: '11222333000181',
+      phones: ['111', '222'],
+      emails: ['a@acme.com'],
+      tags: ['b'],
+      customFields: { x: 2, y: 3 },
+      website: 'https://acme.com',
+      city: 'Campinas',
+      bitrixCompanyId: 'B2',
+      enrichmentStatus: 'Pendente',
+      createdAt: new Date('2026-03-01'),
+    },
+  ];
+
+  it('preenche só vazios, une arrays/customFields, registra conflito e grava COMPANY_MERGE', async () => {
+    companyFindMany.mockResolvedValue(group());
+    const service = new CompanyDeduplicationService();
+    const result = await service.deduplicate('org-1');
+    expect(result).toEqual({ merged: 1, groups: 1 });
+    // Busca inicial e revalidação filtram soft-deletadas.
+    for (const call of companyFindMany.mock.calls) {
+      expect(call[0].where.deletedAt).toBeNull();
+    }
+    expect(companyUpdate).toHaveBeenCalledWith({
+      where: { id: 'survivor' },
+      data: expect.objectContaining({
+        website: 'https://acme.com',
+        phones: ['111', '222'],
+        emails: ['a@acme.com'],
+        tags: ['a', 'b'],
+        customFields: { x: 1, y: 3 },
+      }),
+    });
+    const updateData = companyUpdate.mock.calls[0][0].data;
+    expect(updateData.city).toBeUndefined();
+    expect(updateData.bitrixCompanyId).toBeUndefined();
+    expect(auditLog).toHaveBeenCalledTimes(1);
+    const audit = auditLog.mock.calls[0][0];
+    expect(audit.action).toBe('COMPANY_MERGE');
+    expect(audit.entityId).toBe('survivor');
+    expect(audit.afterState.duplicateIds).toEqual(['dup']);
+    expect(audit.afterState.conflicts.map((c: { field: string }) => c.field)).toEqual(
+      expect.arrayContaining(['legalName', 'city', 'bitrixCompanyId', 'customFields.x']),
+    );
+    expect(audit.afterState.reassignmentCounts).toHaveProperty('prospect');
+    expect(audit.afterState.reassignmentCounts).toHaveProperty('decisionMaker');
+  });
+
+  it('falha no meio propaga e nunca chega ao soft-delete nem à trilha', async () => {
+    companyFindMany.mockResolvedValue(group());
+    contactUpdateMany.mockRejectedValueOnce(new Error('falha reatribuição'));
+    const service = new CompanyDeduplicationService();
+    await expect(service.deduplicate('org-1')).rejects.toThrow('falha reatribuição');
+    expect(companyDeleteMany).not.toHaveBeenCalled();
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
+  it('grupo que mudou na revalidação é pulado sem apagar nem auditar (anti-TOCTOU)', async () => {
+    const [survivor, dup] = group();
+    companyFindMany
+      .mockResolvedValueOnce([survivor, dup])
+      .mockResolvedValueOnce([survivor, { ...dup, cnpj: '99999999000199' }]);
+    const service = new CompanyDeduplicationService();
+    const result = await service.deduplicate('org-1');
+    expect(result).toEqual({ merged: 0, groups: 1 });
+    expect(decisionMakerDeleteMany).not.toHaveBeenCalled();
+    expect(companyDeleteMany).not.toHaveBeenCalled();
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+});
+
+describe('FIX-DEDUP-COMPANY-2-20261215 — lock, CNPJ normalizado e agrupamento transitivo', () => {
+  it('advisory lock por organização é o primeiro passo da transação do grupo', async () => {
+    companyFindMany.mockResolvedValue([
+      { id: 'survivor', tradeName: 'X', cnpj: '11222333000181', ...enriched() },
+      {
+        id: 'dup',
+        tradeName: 'X',
+        cnpj: '11222333000181',
+        enrichmentStatus: 'Pendente',
+        createdAt: new Date('2026-03-01'),
+      },
+    ]);
+    const service = new CompanyDeduplicationService();
+    await service.deduplicate('org-1');
+    expect(txExecuteRaw).toHaveBeenCalledTimes(1);
+    const [strings, key] = txExecuteRaw.mock.calls[0] as unknown as [string[], string];
+    expect(strings.join('')).toContain('pg_advisory_xact_lock');
+    expect(key).toBe('company-dedup:org-1');
+    expect(txExecuteRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      decisionMakerDeleteMany.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('CNPJ legado formatado agrupa com o normalizado (só dígitos)', async () => {
+    companyFindMany.mockResolvedValue([
+      { id: 'survivor', tradeName: 'X', cnpj: '11222333000181', ...enriched() },
+      {
+        id: 'dup',
+        tradeName: 'X',
+        cnpj: '11.222.333/0001-81',
+        enrichmentStatus: 'Pendente',
+        createdAt: new Date('2026-03-01'),
+      },
+    ]);
+    const service = new CompanyDeduplicationService();
+    const result = await service.deduplicate('org-1');
+    expect(result).toEqual({ merged: 1, groups: 1 });
+    expect(companyDeleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ['dup'] }, organizationId: 'org-1' },
+    });
+  });
+
+  it('empresa sem CNPJ entra no grupo da homônima com CNPJ (matchedBy mixed)', () => {
+    const groups = groupDuplicateCompanies([
+      { id: 'a', tradeName: 'Beta', cnpj: '11222333000181' },
+      { id: 'b', tradeName: 'beta', cnpj: null },
+      { id: 'c', tradeName: 'Beta', cnpj: '11.222.333/0001-81' },
+    ] as never);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].matchedBy).toBe('mixed');
+    expect(groups[0].companies.map((c) => c.id).sort()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('tradeName igual com CNPJs distintos nunca mescla, nem via empresa sem CNPJ', () => {
+    const groups = groupDuplicateCompanies([
+      { id: 'a', tradeName: 'Beta', cnpj: '11111111000111' },
+      { id: 'b', tradeName: 'Beta', cnpj: null },
+      { id: 'c', tradeName: 'Beta', cnpj: '22222222000122' },
+    ] as never);
+    for (const g of groups) {
+      const cnpjs = new Set(g.companies.map((c) => c.cnpj).filter(Boolean));
+      expect(cnpjs.size).toBeLessThanOrEqual(1);
+    }
+    expect(groups.flatMap((g) => g.companies.map((c) => c.id))).not.toContain('c');
   });
 });

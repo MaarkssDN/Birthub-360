@@ -22,7 +22,7 @@ const contact = (over: Partial<ScoredCrmContact> & { id: string }): ScoredCrmCon
 describe('normalizeDocument', () => {
   it('extrai dígitos de CPF e CNPJ mascarados', () => {
     expect(normalizeDocument('123.456.789-09')).toBe('12345678909');
-    expect(normalizeDocument('12.345.678/0001-90')).toBe('12345678000190');
+    expect(normalizeDocument('11.222.333/0001-81')).toBe('11222333000181');
     expect(normalizeDocument('12345678909')).toBe('12345678909');
   });
 
@@ -71,8 +71,8 @@ describe('detectScoredDuplicates — chaves exatas', () => {
     const matches = detectScoredDuplicates([
       contact({ id: 'c1', phone: '(11) 98765-4321' }),
       contact({ id: 'c2', phone: '+55 11 98765-4321' }),
-      contact({ id: 'c3', name: 'Empresa A', document: '12.345.678/0001-90' }),
-      contact({ id: 'c4', name: 'Empresa B', document: '12345678000190' }),
+      contact({ id: 'c3', name: 'Empresa A', document: '11.222.333/0001-81' }),
+      contact({ id: 'c4', name: 'Empresa B', document: '11222333000181' }),
     ]);
     const phone = matches.find((m) => m.reasons.includes('PHONE_E164'));
     const doc = matches.find((m) => m.reasons.includes('DOCUMENT'));
@@ -207,5 +207,61 @@ describe('planContactMerge — fusão segura (dry-run)', () => {
     expect(() => planContactMerge(primary, { ...primary, fields: { ...primary.fields } })).toThrow(
       /itself/,
     );
+  });
+});
+
+describe('frente 8 — detector: transitivo, primários divergentes, DV e homônimo', () => {
+  it('documento com dígito verificador inválido ou repetido não é chave forte', () => {
+    expect(normalizeDocument('111.111.111-11')).toBeNull();
+    expect(normalizeDocument('123.456.789-00')).toBeNull();
+    expect(normalizeDocument('11.222.333/0001-80')).toBeNull();
+    const matches = detectScoredDuplicates([
+      contact({ id: 'c1', name: 'Um Nome', document: '111.111.111-11' }),
+      contact({ id: 'c2', name: 'Outro Nome', document: '11111111111' }),
+    ]);
+    expect(matches).toHaveLength(0);
+  });
+
+  it('match transitivo: C que só compartilha chave com o duplicado B casa com o primário A', () => {
+    const matches = detectScoredDuplicates([
+      contact({ id: 'a', name: 'Ana Um', email: 'ana@x.com' }),
+      contact({ id: 'b', name: 'Ana Dois', email: 'ana@x.com', phone: '(11) 90000-0002' }),
+      contact({ id: 'c', name: 'Ana Tres', phone: '+55 11 90000-0002' }),
+    ]);
+    expect(matches).toContainEqual(
+      expect.objectContaining({ primaryId: 'a', duplicateId: 'b', reasons: ['EMAIL'] }),
+    );
+    expect(matches).toContainEqual(
+      expect.objectContaining({ primaryId: 'a', duplicateId: 'c', reasons: ['PHONE_E164'] }),
+    );
+  });
+
+  it('primários divergentes: e-mail e telefone apontando para primários distintos emitem os dois vínculos', () => {
+    const matches = detectScoredDuplicates([
+      contact({ id: 'a', name: 'Ana Um', email: 'ana@x.com' }),
+      contact({ id: 'b', name: 'Bia Dois', phone: '(11) 90000-0003' }),
+      contact({ id: 'c', name: 'Ponte Tres', email: 'ana@x.com', phone: '+55 11 90000-0003' }),
+    ]);
+    const bridge = matches.filter((m) => m.duplicateId === 'c');
+    expect(bridge).toHaveLength(2);
+    expect(bridge.map((m) => m.primaryId).sort()).toEqual(['a', 'b']);
+  });
+
+  it('nome sozinho (fonético/fuzzy) nunca é elegível a merge automático', () => {
+    const matches = detectScoredDuplicates([
+      contact({ id: 'c1', name: 'Maria Silva' }),
+      contact({ id: 'c2', name: 'Maria Silva' }),
+      contact({ id: 'c3', name: 'Joao Souza', email: 'joao@x.com' }),
+      contact({ id: 'c4', name: 'Joao Sousa', email: 'joao@x.com' }),
+    ]);
+    const nameOnly = matches.find((m) => m.duplicateId === 'c2');
+    expect(nameOnly?.autoMergeEligible).toBe(false);
+    const withEmail = matches.find((m) => m.duplicateId === 'c4');
+    expect(withEmail?.autoMergeEligible).toBe(true);
+  });
+
+  it('telefone DDD 55 não duplica o DDI', () => {
+    expect(normalizePhoneToE164('(55) 99999-8888')).toBe('+5555999998888');
+    expect(normalizePhoneToE164('+55 55 99999-8888')).toBe('+5555999998888');
   });
 });
