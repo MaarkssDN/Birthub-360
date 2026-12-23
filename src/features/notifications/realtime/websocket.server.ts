@@ -6,6 +6,7 @@ export interface HeartbeatClientSocket {
 }
 
 export const DEFAULT_HEARTBEAT_INTERVAL_MS = 30_000;
+export const MAX_HEARTBEAT_CLIENTS = 5000;
 
 export class RealtimeWebSocketHeartbeatManager {
   private readonly clients = new Map<string, HeartbeatClientSocket>();
@@ -13,10 +14,33 @@ export class RealtimeWebSocketHeartbeatManager {
   private readonly intervalMs: number;
 
   constructor(options?: { intervalMs?: number }) {
-    this.intervalMs = options?.intervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
+    const requested = options?.intervalMs;
+    // Intervalo inválido (0/negativo/NaN) viraria busy-loop de sweep.
+    this.intervalMs =
+      typeof requested === 'number' && Number.isFinite(requested) && requested >= 1000
+        ? requested
+        : DEFAULT_HEARTBEAT_INTERVAL_MS;
   }
 
   registerClient(client: HeartbeatClientSocket): void {
+    if (!client.id?.trim()) return;
+    if (!this.clients.has(client.id) && this.clients.size >= MAX_HEARTBEAT_CLIENTS) {
+      try {
+        client.terminate();
+      } catch {
+        // já morto
+      }
+      return;
+    }
+    const previous = this.clients.get(client.id);
+    if (previous && previous !== client) {
+      // Reconexão com o mesmo id: encerra o socket antigo em vez de vazá-lo aberto.
+      try {
+        previous.terminate();
+      } catch {
+        // socket antigo já morto
+      }
+    }
     client.isAlive = true;
     this.clients.set(client.id, client);
   }
@@ -28,7 +52,9 @@ export class RealtimeWebSocketHeartbeatManager {
     }
   }
 
-  unregisterClient(clientId: string): void {
+  unregisterClient(clientId: string, client?: HeartbeatClientSocket): void {
+    // Close atrasado do socket antigo não pode remover a reconexão nova.
+    if (client && this.clients.get(clientId) !== client) return;
     this.clients.delete(clientId);
   }
 
@@ -44,14 +70,23 @@ export class RealtimeWebSocketHeartbeatManager {
 
     for (const [id, client] of this.clients.entries()) {
       if (!client.isAlive) {
-        client.terminate();
+        try {
+          client.terminate();
+        } catch {
+          // terminate falhou: remove mesmo assim, não trava o sweep dos demais
+        }
         this.clients.delete(id);
         terminatedClientIds.push(id);
         continue;
       }
       client.isAlive = false;
-      client.ping('hb');
-      pingedCount += 1;
+      try {
+        client.ping('hb');
+        pingedCount += 1;
+      } catch {
+        this.clients.delete(id);
+        terminatedClientIds.push(id);
+      }
     }
 
     return { pingedCount, terminatedClientIds };
