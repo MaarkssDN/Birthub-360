@@ -32,7 +32,7 @@ let cachedSupervisorLlm: ReturnType<typeof buildModelWithFallback> | null = null
 export function getSupervisorLlm() {
   if (cachedSupervisorLlm) return cachedSupervisorLlm;
 
-  cachedSupervisorLlm = buildModelWithFallback('openai/gpt-oss-20b');
+  cachedSupervisorLlm = buildModelWithFallback('openai/gpt-oss-20b', undefined, 'SUPERVISOR');
   return cachedSupervisorLlm;
 }
 
