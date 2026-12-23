@@ -3474,6 +3474,10 @@ model FeatureFlag {
   description String
   /// Valor aplicado a toda organização que não tem override próprio em OrganizationFeatureFlag.
   enabled     Boolean  @default(false)
+  /// Rollout percentual por organização (0–100), decisão de plataforma versionada no catálogo
+  /// em código. Null = sem rollout: vale o default global `enabled` (comportamento anterior).
+  /// Override da organização e kill-switch global vencem o percentual na resolução.
+  rolloutPercentage Int?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
