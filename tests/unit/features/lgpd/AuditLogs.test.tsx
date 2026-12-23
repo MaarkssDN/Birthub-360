@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { render as rtlRender, screen, cleanup, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -61,5 +62,41 @@ describe('AuditLogs', () => {
     rtlRender(<AuditLogs />);
 
     expect(await screen.findByText('Banco indisponível')).toBeTruthy();
+  });
+
+  it('erro inicial é alert canônico e NÃO vira "nenhum registro"', async () => {
+    server.use(
+      http.get(LOGS_URL, () =>
+        HttpResponse.json({ success: false, error: 'Banco indisponível' }, { status: 500 }),
+      ),
+    );
+    rtlRender(<AuditLogs />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Não foi possível carregar a trilha de auditoria');
+    expect(screen.queryByText('Nenhum registro de auditoria encontrado.')).toBeNull();
+    expect(screen.getByRole('button', { name: /Tentar novamente/ })).toBeTruthy();
+  });
+
+  it('falha no refetch mantém registros com indicador stale', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(LOGS_URL, () => HttpResponse.json({ success: true, data: { logs: [log] } })),
+    );
+    rtlRender(<AuditLogs />);
+    expect(await screen.findByText('LGPD_TITULAR')).toBeTruthy();
+
+    server.use(
+      http.get(LOGS_URL, () =>
+        HttpResponse.json({ success: false, error: 'Timeout' }, { status: 500 }),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: /Atualizar/ }));
+
+    const stale = await screen.findByTestId('feedback-stale-indicator');
+    expect(stale.getAttribute('role')).toBe('status');
+    expect(stale.textContent).toContain('registros anteriores');
+    expect(stale.textContent).toContain('Última sincronização:');
+    expect(screen.getByText('LGPD_TITULAR')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
