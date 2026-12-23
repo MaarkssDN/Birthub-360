@@ -88,3 +88,14 @@ db20c1f3e5cd53f3c0be462502548bfafa850587:test-gemini-quota.ts:generic-api-key:2
 # Fingerprints equivalentes para varredura de arvore (gitleaks dir), restritos as mesmas linhas/regras:
 .agents/reviews/restaura-integrations-gitleaks-pr153-97be4018-24.md:generic-api-key:15
 .agents/skills/task-observer/scripts/validate-skill-bundle.py:generic-api-key:2017
+
+# CORR-01 (2026-12-23): 3 achados curl-auth-header em docs/api/GUIA-API-V1.md
+# (linhas 148/169/177 do commit 55e7988c, integracao API Keys v1) sao o MESMO
+# placeholder sintetico de documentacao (palavras de substituicao em maiusculas
+# nos exemplos curl, sem relacao com chave emitida) — falso positivo confirmado
+# por inspecao redigida, sem valor reproduzido aqui. Supressao estrita por
+# fingerprint exato (commit+arquivo+regra+linha); qualquer valor novo ou linha
+# nova continua sendo escaneado. Sem rotacao/custodia aplicavel: nao e segredo.
+55e7988cb2a18423b04db36a894866ebe47cedc2:docs/api/GUIA-API-V1.md:curl-auth-header:148
+55e7988cb2a18423b04db36a894866ebe47cedc2:docs/api/GUIA-API-V1.md:curl-auth-header:169
+55e7988cb2a18423b04db36a894866ebe47cedc2:docs/api/GUIA-API-V1.md:curl-auth-header:177
