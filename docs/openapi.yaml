@@ -6403,22 +6403,29 @@ paths:
   /agent/audit-logs:
     get:
       tags: [Agent]
-      deprecated: true
-      summary: Logs de auditoria das ações do enxame (indisponível)
+      summary: Logs de auditoria das ações do enxame
       description: >-
-        Endpoint indisponível: falha sempre com 500 (TypeError). A resposta 501 é o comportamento planejado (padrão de voice-hub/routes/ai.routes.ts:21-31) até a reimplementação pelo Agente 07.
-        Nota: a reativação exigirá requireRole(ADMIN, GESTOR), validação zod na query e os campos
-        definidos pelo Agente 21.
+        Logs de auditoria do enxame da organização do usuário autenticado, mais recentes
+        primeiro. Leitura restrita a ADMIN/GESTOR (requireRole); query validada com zod —
+        filtro ou paginação fora dos limites responde 400.
       parameters:
         - name: agentType
           in: query
-          schema: { type: string }
+          schema: { type: string, minLength: 1, maxLength: 100 }
         - name: action
           in: query
-          schema: { type: string }
+          schema: { type: string, minLength: 1, maxLength: 100 }
         - name: result
           in: query
           schema: { type: string, enum: [success, error] }
+        - name: limit
+          in: query
+          description: Tamanho da página (default 50), de 1 a 200.
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: offset
+          in: query
+          description: Deslocamento da paginação (default 0), de 0 a 100000.
+          schema: { type: integer, minimum: 0, maximum: 100000, default: 0 }
       responses:
         '200':
           description: OK
@@ -6433,24 +6440,7 @@ paths:
                     properties:
                       logs: { type: array, items: { type: object } }
                       total: { type: integer }
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. `getSwarmAuditLogs` chama `prisma.swarmAuditLog.findMany`/`count`, mas não existe model `SwarmAuditLog` em `prisma/schema.prisma`; o client não tem esse delegate e a chamada lança TypeError (Cannot read properties of undefined (reading 'findMany')).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '501':
-          description: Planejado — não implementado; hoje responde 500.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/ErrorResponse'
-                  - type: object
-                    required: [success]
-                    properties:
-                      success: { type: boolean, enum: [false] }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 

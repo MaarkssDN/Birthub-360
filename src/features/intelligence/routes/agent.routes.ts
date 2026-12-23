@@ -375,23 +375,43 @@ router.get('/realtime-dashboard', async (req: Request, res: Response, next: Next
   }
 });
 
-// Auditoria do Swarm - logs de ações
-router.get('/audit-logs', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const { organizationId } = (req as AuthRequest).user;
-    const { agentType, action, result } = req.query as Record<string, string>;
-    const { getSwarmAuditLogs } = await import('../services/swarmAudit.service.js');
-    const { logs, total } = await getSwarmAuditLogs({
-      organizationId,
-      agentType,
-      action,
-      result: result as 'success' | 'error' | undefined,
-    });
-    res.json({ success: true, data: { logs, total } });
-  } catch (err: any) {
-    next(err);
-  }
-});
+// Auditoria do Swarm - logs de ações. Leitura restrita a ADMIN/GESTOR: os logs carregam
+// parâmetros/resultados de ações do enxame (podem conter contexto comercial), então não ficam
+// abertos a qualquer papel autenticado. Query validada com zod (400 via errorHandler) — antes
+// `result` era cast cego e filtros/paginação não tinham limite.
+const auditLogsQuerySchema = z
+  .object({
+    agentType: z.string().trim().min(1).max(100).optional(),
+    action: z.string().trim().min(1).max(100).optional(),
+    result: z.enum(['success', 'error']).optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    offset: z.coerce.number().int().min(0).max(100_000).default(0),
+  })
+  .strict();
+
+router.get(
+  '/audit-logs',
+  requireRole(['ADMIN', 'GESTOR']),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { organizationId } = (req as AuthRequest).user;
+      // Express 5: `req.query` é getter — parse local, mesmo padrão de daysWindowQuerySchema.
+      const { agentType, action, result, limit, offset } = auditLogsQuerySchema.parse(req.query);
+      const { getSwarmAuditLogs } = await import('../services/swarmAudit.service.js');
+      const { logs, total } = await getSwarmAuditLogs({
+        organizationId,
+        agentType,
+        action,
+        result,
+        limit,
+        offset,
+      });
+      res.json({ success: true, data: { logs, total } });
+    } catch (err: any) {
+      next(err);
+    }
+  },
+);
 
 // Janela em dias dos relatórios de uso/custo: `parseInt` sem limite gerava `Invalid Date` (Prisma 500)
 // ou intervalo fora do suportado pelo Postgres (22009) com `days` gigante.
