@@ -23,13 +23,23 @@ export async function enqueueAsyncLeadScoringOnCreation(params: {
   if (!params.tenantId?.trim() || !params.leadId?.trim()) {
     throw new Error('tenantId e leadId são obrigatórios para enfileirar cálculo de Lead Scoring.');
   }
-  const idempotencyKey = `lead-score:${params.tenantId.trim()}:${params.leadId.trim()}`;
+  const tenantId = params.tenantId.trim();
+  const leadId = params.leadId.trim();
+  const now = params.now ?? new Date();
+  if (Number.isNaN(now.getTime())) {
+    throw new Error('now inválido para enfileirar cálculo de Lead Scoring.');
+  }
+  // encodeURIComponent evita colisão cross-tenant: tenant "a:b"+lead "c" != tenant "a"+lead "b:c".
+  const idempotencyKey = `lead-score:${encodeURIComponent(tenantId)}:${encodeURIComponent(leadId)}`;
   const { jobId } = await params.queue.enqueue('calculate-lead-score', {
-    tenantId: params.tenantId.trim(),
-    leadId: params.leadId.trim(),
+    tenantId,
+    leadId,
     idempotencyKey,
-    triggeredAt: (params.now ?? new Date()).toISOString(),
+    triggeredAt: now.toISOString(),
   });
+  if (!jobId?.trim()) {
+    throw new Error('Fila de Lead Scoring não confirmou o job (jobId vazio).');
+  }
 
   return {
     queued: true,

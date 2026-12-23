@@ -99,7 +99,13 @@ function currentMonthKey(date: Date = new Date()): string {
 }
 
 function buildKey(organizationId: string, monthKey: string = currentMonthKey()): string {
-  return `${REDIS_KEY_PREFIX}${organizationId}:${monthKey}`;
+  // encodeURIComponent evita colisão de chave entre tenants com ':' no id e o sufixo do mês.
+  return `${REDIS_KEY_PREFIX}${encodeURIComponent(organizationId.trim())}:${monthKey}`;
+}
+
+/** Total armazenado corrompido (NaN/negativo) não pode desligar o teto silenciosamente. */
+function saneTotal(raw: number): number {
+  return Number.isFinite(raw) && raw > 0 ? raw : 0;
 }
 
 // Fallback em memória — bounded (mesma eviction simples "mais antigo inserido" de providerCache.ts)
@@ -170,12 +176,12 @@ async function readStoredTotal(key: string): Promise<number> {
   if (redisConfigured) {
     try {
       const raw = await cacheConnection.get(key);
-      return raw != null ? Number(raw) : 0;
+      return raw != null ? saneTotal(Number(raw)) : 0;
     } catch {
       return 0;
     }
   }
-  return memoryTotals.get(key) ?? 0;
+  return saneTotal(memoryTotals.get(key) ?? 0);
 }
 
 /** Só para testes: limpa o fallback em memória entre casos. */
@@ -196,7 +202,7 @@ export async function recordProspectingProviderSpend(
   costUsd: number,
   organizationId: string | undefined = getTenantId(),
 ): Promise<void> {
-  if (!organizationId) return; // chamada sem tenant conhecido (script/worker) — nada a debitar por organização
+  if (!organizationId?.trim()) return; // chamada sem tenant conhecido (script/worker) — nada a debitar por organização
   if (!Number.isFinite(costUsd) || costUsd <= 0) return;
 
   const key = buildKey(organizationId);
@@ -221,7 +227,7 @@ export async function getOrgMonthProspectingCostUsd(organizationId: string): Pro
   if (redisConfigured) {
     try {
       const raw = await cacheConnection.get(key);
-      return raw != null ? Number(raw) : 0;
+      return raw != null ? saneTotal(Number(raw)) : 0;
     } catch (err: any) {
       logger.warn(
         { err, organizationId },
@@ -230,7 +236,7 @@ export async function getOrgMonthProspectingCostUsd(organizationId: string): Pro
       return 0;
     }
   }
-  return memoryTotals.get(key) ?? 0;
+  return saneTotal(memoryTotals.get(key) ?? 0);
 }
 
 /**
@@ -243,7 +249,9 @@ async function getOrgProspectingBudgetUsd(organizationId: string): Promise<numbe
       where: { id: organizationId },
       select: { monthlyProspectingBudgetUsd: true },
     });
-    return org?.monthlyProspectingBudgetUsd ?? null;
+    const budget = org?.monthlyProspectingBudgetUsd;
+    if (budget == null || !Number.isFinite(budget)) return null;
+    return Math.max(0, budget);
   } catch (err: any) {
     logger.warn(
       { err, organizationId },
@@ -294,7 +302,7 @@ export async function assertProspectingBudgetNotExceeded(
   provider: ProspectingCostProvider,
 ): Promise<void> {
   const organizationId = getTenantId();
-  if (!organizationId) return;
+  if (!organizationId?.trim()) return;
 
   const budgetUsd = await getOrgProspectingBudgetUsd(organizationId);
   if (budgetUsd === null) return;
@@ -336,7 +344,7 @@ export async function consumeProspectingProviderCredit(
   provider: ProspectingCostProvider,
   organizationId: string | undefined = getTenantId(),
 ): Promise<void> {
-  if (!organizationId) return;
+  if (!organizationId?.trim()) return;
 
   const budgetUsd = await getOrgProspectingBudgetUsd(organizationId);
   if (budgetUsd === null) return; // sem teto configurado = sem débito e sem bloqueio

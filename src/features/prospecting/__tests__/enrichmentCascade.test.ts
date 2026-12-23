@@ -23,7 +23,10 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     company: {
       findFirst: vi.fn(),
-      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    lead: {
+      updateMany: vi.fn(),
     },
     contact: {
       create: vi.fn(),
@@ -92,7 +95,8 @@ const baseCompany = {
 describe('runEnrichmentCascade', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(prisma.company.update).mockResolvedValue({} as never);
+    vi.mocked(prisma.company.updateMany).mockResolvedValue({ count: 1 } as never);
+    vi.mocked(prisma.lead.updateMany).mockResolvedValue({ count: 0 } as never);
     vi.mocked(prisma.enrichmentLog.create).mockResolvedValue({} as never);
     vi.mocked(prisma.contact.create).mockResolvedValue({} as never);
     // Defaults sãos (sobrescritos por teste quando o cenário exige outra coisa) — sem isso, um
@@ -123,6 +127,22 @@ describe('runEnrichmentCascade', () => {
     expect(prisma.company.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'comp-1', organizationId: 'org-1', deletedAt: null },
+      }),
+    );
+    // Toda escrita na Company é escopada ao tenant (nunca update por id puro).
+    for (const call of vi.mocked(prisma.company.updateMany).mock.calls) {
+      expect(call[0]).toMatchObject({
+        where: { id: 'comp-1', organizationId: 'org-1', deletedAt: null },
+      });
+    }
+    // Score só é reescrito em lead aberto do tenant.
+    expect(prisma.lead.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          companyId: 'comp-1',
+          organizationId: 'org-1',
+          status: { notIn: ['Negocios_Ganhos', 'Negocios_Perdidos', 'Lead_Desqualificado'] },
+        }),
       }),
     );
   });
@@ -157,7 +177,7 @@ describe('runEnrichmentCascade', () => {
         appliedToCompany: true,
       });
 
-      const companyUpdateCalls = vi.mocked(prisma.company.update).mock.calls;
+      const companyUpdateCalls = vi.mocked(prisma.company.updateMany).mock.calls;
       const finalUpdate = companyUpdateCalls[companyUpdateCalls.length - 1][0] as {
         data: Record<string, unknown>;
       };
@@ -273,7 +293,7 @@ describe('runEnrichmentCascade', () => {
       expect(rawData.errors.apollo).toBeDefined();
       expect(rawData.errors.googlePlaces).toBeDefined();
 
-      const companyUpdateCalls = vi.mocked(prisma.company.update).mock.calls;
+      const companyUpdateCalls = vi.mocked(prisma.company.updateMany).mock.calls;
       const finalUpdate = companyUpdateCalls[companyUpdateCalls.length - 1][0] as {
         data: Record<string, unknown>;
       };
@@ -301,7 +321,7 @@ describe('runEnrichmentCascade', () => {
         appliedToCompany: false,
       });
 
-      const companyUpdateCalls = vi.mocked(prisma.company.update).mock.calls;
+      const companyUpdateCalls = vi.mocked(prisma.company.updateMany).mock.calls;
       const finalUpdate = companyUpdateCalls[companyUpdateCalls.length - 1][0] as {
         data: Record<string, unknown>;
       };

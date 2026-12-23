@@ -274,3 +274,68 @@ describe('evaluateCandidateRequirements — cargo do decisor (ENRICHMENT)', () =
     expect(evaluation?.status).toBe('matched');
   });
 });
+
+describe('limites e falso matched (FIX-PROSPECCAO-SCORING-4)', () => {
+  it('estado SP não casa dentro de Espírito Santo', () => {
+    const candidate = baseCandidate({
+      location: 'Vitória, Espírito Santo',
+      source: 'googlePlaces',
+    });
+    const evaluation = evalFor(
+      evaluateCandidateRequirements(
+        baseIntent({ location: { label: 'SP', state: 'SP', excluded: [], isCitySpecific: false } }),
+        candidate,
+      ),
+      'state',
+    );
+    expect(evaluation?.status).toBe('unmatched');
+  });
+
+  it('valor numérico inválido ou faixa invertida fica unknown, não unmatched', () => {
+    const intent = baseIntent({
+      firmographics: {
+        annualRevenueMin: 5_000_000,
+        annualRevenueMax: 1_000_000,
+        technologiesInclude: [],
+        technologiesExclude: [],
+        publicCompanyOnly: false,
+      },
+    });
+    expect(
+      evalFor(
+        evaluateCandidateRequirements(intent, baseCandidate({ annualRevenue: 2_000_000 })),
+        'annualRevenue',
+      )?.status,
+    ).toBe('unknown');
+    const intent2 = baseIntent({
+      firmographics: {
+        annualRevenueMin: 1_000_000,
+        technologiesInclude: [],
+        technologiesExclude: [],
+        publicCompanyOnly: false,
+      },
+    });
+    expect(
+      evalFor(
+        evaluateCandidateRequirements(intent2, baseCandidate({ annualRevenue: Number.NaN })),
+        'annualRevenue',
+      )?.status,
+    ).toBe('unknown');
+  });
+
+  it('critérios só-espaços/vazios não geram requisito', () => {
+    const requirements = buildRequirementsFromSearchIntent(
+      baseIntent({
+        segment: '   ',
+        firmographics: {
+          technologiesInclude: ['', '  '],
+          technologiesExclude: [],
+          publicCompanyOnly: false,
+        },
+        decisionMakerTitles: [''],
+        needsDecisionMakerContacts: true,
+      }),
+    );
+    expect(requirements).toEqual([]);
+  });
+});
