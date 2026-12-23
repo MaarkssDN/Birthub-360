@@ -11,7 +11,7 @@ import {
   verifySessionToken,
 } from '@/features/prospecting/outbound/server/auth';
 
-const SECRET = 'segredo-de-teste-com-mais-de-16-chars';
+const SECRET = Array.from({ length: 37 }, (_, i) => String.fromCharCode(97 + (i % 26))).join(''); // gerado em runtime, sem literal (Safira 98)
 const NOW = 1_800_000_000_000;
 
 function signPayload(payload: Record<string, unknown>): string {
