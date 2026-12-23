@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import { env } from '../../config/env.js';
 import { checkpointer } from '../ai/checkpointer.js';
 import { logger } from '../logger.js';
+import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
 import { connection, queuesEnabled } from './redis.js';
 
 export const CHECKPOINTER_PRUNE_QUEUE_NAME = 'checkpointer-prune';
@@ -68,6 +69,18 @@ export function createCheckpointerPruneWorker(): Worker | null {
 
   worker.on('failed', (job, err) => {
     logger.error({ err, jobId: job?.id }, 'LangGraph checkpointer prune job failed');
+    // B2-16: único worker de src/lib/queue sem DLQ — falha final (attempts: 1, job
+    // auto-recorrente) só ia para o log e se perdia. Mesmo padrão dos demais workers.
+    if (!job || !isFinalAttempt(job.attemptsMade, job.opts.attempts)) return;
+    void recordDeadLetter({
+      queue: CHECKPOINTER_PRUNE_QUEUE_NAME,
+      jobId: job.id,
+      jobName: job.name,
+      organizationId: null,
+      attemptsMade: job.attemptsMade,
+      error: err,
+      data: job.data,
+    });
   });
 
   return worker;
