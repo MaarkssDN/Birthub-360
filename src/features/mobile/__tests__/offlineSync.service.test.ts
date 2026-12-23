@@ -440,27 +440,20 @@ describe('OfflineSyncService (Mobile / Capacitor / PWA)', () => {
       autoService.destroy();
     });
 
-    it('LocalStorageAdapter lida com falhas no localStorage usando fallback em memória', () => {
+    it('LocalStorageAdapter propaga falha de escrita (quota) em vez de fingir sucesso em memória', () => {
       const failingAdapter = new LocalStorageAdapter();
-      const originalSet = window.localStorage.setItem;
-      const originalGet = window.localStorage.getItem;
-
-      // Força localStorage a lançar exceção (ex: QuotaExceeded ou SecurityError em WebView)
-      window.localStorage.setItem = vi.fn().mockImplementation(() => {
+      const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
         throw new Error('QuotaExceededError');
       });
-      window.localStorage.getItem = vi.fn().mockImplementation(() => {
+      const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
         throw new Error('SecurityError');
       });
 
-      failingAdapter.setItem('chave_memoria', 'valor_seguro');
-      expect(failingAdapter.getItem('chave_memoria')).toBe('valor_seguro');
-
-      failingAdapter.removeItem('chave_memoria');
+      expect(() => failingAdapter.setItem('chave_memoria', 'valor_seguro')).toThrow('QuotaExceededError');
       expect(failingAdapter.getItem('chave_memoria')).toBeNull();
 
-      window.localStorage.setItem = originalSet;
-      window.localStorage.getItem = originalGet;
+      setSpy.mockRestore();
+      getSpy.mockRestore();
     });
 
     it('recupera graciosamente quando o armazenamento local contém JSON inválido', () => {
