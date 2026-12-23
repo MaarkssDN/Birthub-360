@@ -70,33 +70,43 @@ describe('[Squad 70 · IA & Enxame] Onda 3 — Orion (70), Clara (71), Numa (73)
       expect(() =>
         buildHnswTenantVectorQuery({
           tenantId: '',
-          embedding: [0.1, 0.2, 0.3],
+          embedding: new Array(768).fill(0.01),
         }),
       ).toThrow(/tenantId é obrigatório/);
 
       const query = buildHnswTenantVectorQuery({
         tenantId: 'tenant-alpha',
-        embedding: [0.12, -0.45, 0.88],
+        embedding: new Array(768).fill(0.01),
         topK: 3,
       });
 
-      expect(query.sql).toContain('WHERE tenant_id = $1');
+      expect(query.sql).toContain('FROM "DocumentChunk" c');
+      expect(query.sql).toContain('d."organizationId" = $1');
+      expect(query.sql).not.toContain('knowledge_embeddings');
       expect(query.values[0]).toBe('tenant-alpha');
-      expect(query.values[1]).toBe('[0.12,-0.45,0.88]');
+      expect(query.values[2]).toBe(0.65);
 
       const service = new TenantPartitionedVectorService({
         async queryPartitionedHnsw() {
           return [
             {
               documentId: 'doc-1',
+              chunkId: 'chunk-1',
               tenantId: 'tenant-alpha',
               content: 'Playbook de vendas',
+              chunkIndex: 0,
+              documentVersion: 1,
+              contentHash: 'hash-1',
               similarity: 0.92,
             },
             {
               documentId: 'doc-leak',
+              chunkId: 'chunk-leak',
               tenantId: 'tenant-beta',
               content: 'Segredo de outro tenant',
+              chunkIndex: 0,
+              documentVersion: 1,
+              contentHash: 'hash-2',
               similarity: 0.95,
             },
           ];
@@ -105,7 +115,7 @@ describe('[Squad 70 · IA & Enxame] Onda 3 — Orion (70), Clara (71), Numa (73)
 
       const hits = await service.searchSimilarDocuments({
         tenantId: 'tenant-alpha',
-        embedding: [0.12, -0.45, 0.88],
+        embedding: new Array(768).fill(0.01),
       });
       expect(hits).toHaveLength(1);
       expect(hits[0].documentId).toBe('doc-1');

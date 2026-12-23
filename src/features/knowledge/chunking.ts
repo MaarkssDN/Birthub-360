@@ -116,3 +116,34 @@ export function chunkText(
   if (meaningful.length > 0) return meaningful;
   return chunks.length > 0 ? chunks : [text];
 }
+
+export interface TextChunkWithOffsets {
+  content: string;
+  chunkIndex: number;
+  /** Offsets no texto normalizado por normalizeText (não no arquivo bruto). */
+  startOffset: number;
+  endOffset: number;
+}
+
+/**
+ * Mesmos chunks de chunkText, com proveniência de posição no texto normalizado.
+ * A busca sequencial respeita overlap: cada chunk é procurado a partir do início do
+ * anterior, nunca do zero, para trechos repetidos não apontarem todos para a 1ª ocorrência.
+ */
+export function chunkTextWithOffsets(
+  raw: string,
+  size: number = DEFAULT_CHUNK_SIZE,
+  overlap: number = DEFAULT_CHUNK_OVERLAP,
+): TextChunkWithOffsets[] {
+  const normalized = normalizeText(raw);
+  const chunks = chunkText(raw, size, overlap);
+  let searchFrom = 0;
+  return chunks.map((content, chunkIndex) => {
+    let startOffset = normalized.indexOf(content, searchFrom);
+    if (startOffset < 0) startOffset = normalized.indexOf(content);
+    if (startOffset < 0) startOffset = searchFrom;
+    const endOffset = Math.min(normalized.length, startOffset + content.length);
+    searchFrom = startOffset + 1;
+    return { content, chunkIndex, startOffset, endOffset };
+  });
+}

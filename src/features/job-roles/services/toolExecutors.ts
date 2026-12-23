@@ -14,6 +14,7 @@
 
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { getAiModel } from '../../../lib/ai/gateway.js';
+import { getTenantId, requestContext } from '../../../lib/async-context.js';
 import { prisma } from '../../../lib/prisma.js';
 import { container } from '../../../shared/di/container.js';
 import { assertPiiExternalConsent } from '../../../shared/services/aiPiiConsent.service.js';
@@ -549,7 +550,17 @@ interface SearchServiceContract {
 const knowledgeSearch: ToolExecutor = async (ctx) => {
   const query = requireStr(ctx.resource, 'query');
   const service = container.resolve<SearchServiceContract>('KnowledgeSearchService');
-  const result = await service.hybridSearch(ctx.organizationId, query);
+  // Retrieval é fail-closed sem contexto RLS idêntico ao tenant autorizado. O runtime pode
+  // chegar sem ALS (job), mas nunca pode trocar um contexto ativo de outro tenant.
+  const activeTenantId = getTenantId();
+  if (activeTenantId && activeTenantId !== ctx.organizationId) {
+    throw new Error('Contexto de tenant divergente do tenant autorizado para knowledge.search.');
+  }
+  const result = activeTenantId
+    ? await service.hybridSearch(ctx.organizationId, query)
+    : await requestContext.run({ tenantId: ctx.organizationId }, () =>
+        service.hybridSearch(ctx.organizationId, query),
+      );
   const hits = (result as { hits?: unknown[] })?.hits ?? [];
   return {
     summary: `${hits.length} resultado(s) na base de conhecimento para "${query}".`,
