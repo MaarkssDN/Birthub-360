@@ -88,6 +88,12 @@ export const FEATURE_FLAG_REGISTRY: readonly FeatureFlagDefinition[] = [
     enabledByDefault: true,
   },
   {
+    key: 'ONBOARDING_SERVER_PROGRESS_ENABLED',
+    description:
+      'Persiste o progresso de onboarding (tour/checklist) por usuário no servidor (B2-17). Desligada por padrão: ativar para cliente é decisão de Marcelo.',
+    enabledByDefault: false,
+  },
+  {
     key: 'SHADOW_COPYWRITING_ENABLED',
     description:
       'Ativa o Shadow Copywriting para personalização de abordagens comerciais por vendedor com revisão humana obrigatória (Eixo 15).',
