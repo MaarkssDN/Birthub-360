@@ -1,7 +1,12 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { z } from 'zod';
 
-import { getAiModel, logAiUsage, streamChatCompletion } from '../../../../lib/ai/gateway.js';
+import {
+  type AiChatModelOptions,
+  getAiModel,
+  logAiUsage,
+  streamChatCompletion,
+} from '../../../../lib/ai/gateway.js';
 import { createStreamingRedactor, redactAndTrackPiiLeak } from '../guardrails.service.js';
 
 export const SYSTEM_RULES = `Você é um copiloto B2B sênior. Produza material útil, específico e pronto para revisão humana.
@@ -39,8 +44,14 @@ export async function invokeText(
   context: string,
   temperature: number,
   modelAlias: 'local-llama3' | 'local-llama3-fast' = 'local-llama3',
+  // Missão 84 (Ada 72): toolContext derivado da sessão/RBAC no servidor pelo
+  // chamador (deriveToolContextFromSession) — nunca do cliente/LLM. Sem ele,
+  // nenhuma tool é anunciada ao modelo (fail-closed, comportamento anterior).
+  toolContext?: AiChatModelOptions['toolContext'],
 ): Promise<string> {
-  const model = getAiModel(modelAlias, temperature, context);
+  const model = toolContext
+    ? getAiModel(modelAlias, temperature, context, { toolContext })
+    : getAiModel(modelAlias, temperature, context);
   const startedAt = Date.now();
   const userPrompt = prompt.startsWith(SYSTEM_RULES)
     ? prompt.slice(SYSTEM_RULES.length).trimStart()

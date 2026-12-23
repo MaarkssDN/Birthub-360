@@ -147,6 +147,19 @@ describe('studio/shared', () => {
       expect(messages[1].content).not.toContain(SYSTEM_RULES);
     });
 
+    it('Sonar908: repassa toolContext ao gateway quando presente (missão 84)', async () => {
+      invokeMock.mockResolvedValueOnce(aiResult('ok'));
+      const toolContext = {
+        tenantId: 'org-1',
+        allowedTools: ['search_leads'],
+        grantedPermissions: [],
+      };
+      await invokeText('prompt', 'studio:assistant', 0.35, 'local-llama3-fast', toolContext);
+      expect(getAiModelMock).toHaveBeenCalledWith('local-llama3-fast', 0.35, 'studio:assistant', {
+        toolContext,
+      });
+    });
+
     it('usa o modelAlias informado em vez do padrão', async () => {
       invokeMock.mockResolvedValueOnce(aiResult('ok'));
       await invokeText('prompt', 'studio:test', 0.1, 'local-llama3-fast');
