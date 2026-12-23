@@ -1142,7 +1142,9 @@ model CommercialGoal {
   // Hoje só "NEW_MRR" é usado pela UI, mas o campo já existe para não exigir outra migration
   // quando o módulo ganhar metas por métrica (ex.: pipeline criado) no futuro.
   metric         String       @default("NEW_MRR")
-  amount         Float
+  // Decimal(14,2) — mesma precisão de ForecastSnapshot; Float acumulava erro binário em dinheiro.
+  // Migration 20261215120000_commercial_goal_amount_decimal (ROUND na conversão).
+  amount         Decimal      @db.Decimal(14, 2)
   currency       String       @default("BRL")
   createdBy      String?
   createdAt      DateTime     @default(now())

@@ -106,6 +106,14 @@ describe('predictiveForecast', () => {
       expect(range.optimistic.amount).toBe(590000);
     });
 
+    it('otimista usa aberto do período, não pipeline total de outros meses/sem data', () => {
+      const range = buildForecastRange(
+        overview({ pipelineTotal: 900000, openInPeriodAmount: 50000, reportingCurrency: 'USD' }),
+      );
+      expect(range.optimistic.amount).toBe(60000); // fechado 10k + aberto no mês 50k
+      expect(range.currency).toBe('USD');
+    });
+
     it('gapToGoal null quando não há meta cadastrada', () => {
       const range = buildForecastRange(overview({ goal: null }));
       expect(range.conservative.gapToGoal).toBeNull();

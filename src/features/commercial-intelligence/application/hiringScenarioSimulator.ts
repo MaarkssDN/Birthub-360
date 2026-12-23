@@ -53,7 +53,7 @@ export function simulateHiringScenario(
   salesCycleMedianDays: number | null,
   currency: string,
 ): HiringScenarioResult {
-  if (!Number.isFinite(additionalReps) || additionalReps <= 0) {
+  if (!Number.isInteger(additionalReps) || additionalReps <= 0) {
     return unavailable(
       'numero_de_reps_invalido',
       additionalReps,
@@ -64,7 +64,13 @@ export function simulateHiringScenario(
       currency,
     );
   }
-  if (avgPipelineAmountPerRepPerMonth == null || activeRepsInPeriod === 0) {
+  if (
+    avgPipelineAmountPerRepPerMonth == null ||
+    !Number.isFinite(avgPipelineAmountPerRepPerMonth) ||
+    avgPipelineAmountPerRepPerMonth < 0 ||
+    !Number.isInteger(activeRepsInPeriod) ||
+    activeRepsInPeriod <= 0
+  ) {
     return unavailable(
       'sem_dados_de_pipeline_por_vendedor',
       additionalReps,
@@ -82,10 +88,22 @@ export function simulateHiringScenario(
     additionalReps * avgPipelineAmountPerRepPerMonth * productiveMonths,
   );
 
-  const cycleExceedsWindow = salesCycleMedianDays != null && salesCycleMedianDays > productiveDays;
+  const cycleExceedsWindow =
+    salesCycleMedianDays != null &&
+    Number.isFinite(salesCycleMedianDays) &&
+    salesCycleMedianDays >= 0 &&
+    salesCycleMedianDays > productiveDays;
 
+  // Win rate fora de [0,100] ou não-finito é dado inválido: receita estimada fica
+  // indisponível (null), nunca maior que o pipeline incremental nem negativa.
+  const validWinRatePct =
+    winRatePct != null && Number.isFinite(winRatePct) && winRatePct >= 0 && winRatePct <= 100
+      ? winRatePct
+      : null;
   const estimatedIncrementalRevenue =
-    winRatePct != null ? roundMoney(incrementalPipelineAmount * (winRatePct / 100)) : null;
+    validWinRatePct != null
+      ? roundMoney(incrementalPipelineAmount * (validWinRatePct / 100))
+      : null;
 
   return {
     available: true,
@@ -96,7 +114,7 @@ export function simulateHiringScenario(
     avgPipelineAmountPerRepPerMonth,
     activeRepsInPeriod,
     incrementalPipelineAmount,
-    winRatePct,
+    winRatePct: validWinRatePct,
     salesCycleMedianDays,
     cycleExceedsWindow,
     estimatedIncrementalRevenue,
