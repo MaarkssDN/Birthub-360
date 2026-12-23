@@ -1,6 +1,9 @@
-import { FileText, Plus, Search, WifiOff } from 'lucide-react';
+import { FileText, Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { EmptyState } from '../../../components/ui/EmptyState.js';
+import { EmptyState } from '../../../components/feedback/EmptyState.js';
+import { ErrorState } from '../../../components/feedback/ErrorState.js';
+import { LoadingState } from '../../../components/feedback/LoadingState.js';
+import { StaleDataIndicator } from '../../../components/feedback/StaleDataIndicator.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { hasRequiredRole } from '../../../lib/auth/authorization.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
@@ -47,6 +50,8 @@ export function PropostasList() {
   const [documents, setDocuments] = useState<CrmCommercialDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
 
   const [inputValue, setInputValue] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -70,7 +75,11 @@ export function PropostasList() {
     setError(null);
     crm360Api
       .listDocuments()
-      .then(setDocuments)
+      .then((docs) => {
+        setDocuments(docs);
+        setHasLoaded(true);
+        setLastUpdatedAt(new Date());
+      })
       .catch((err) => {
         clientLogger.error({ err }, 'Falha ao carregar documentos comerciais');
         setError(err instanceof Error ? err.message : 'Falha ao carregar documentos.');
@@ -190,22 +199,27 @@ export function PropostasList() {
           </select>
         </div>
 
-        {loading ? (
-          <div className="p-16 text-center bg-surface rounded-3xl border border-line flex flex-col items-center gap-4">
-            <div className="w-10 h-10 border-4 border-brand border-t-transparent rounded-full animate-spin" />
-            <p className="text-ink-2 font-medium text-sm">Carregando documentos comerciais...</p>
+        {/* Estados canônicos: erro sem carga anterior é alert com retry; erro com
+            documentos exibidos é stale; refetch não apaga a lista. */}
+        {error && hasLoaded && (
+          <StaleDataIndicator
+            message={`Não foi possível atualizar — exibindo os documentos anteriores. ${error}`}
+            lastUpdated={lastUpdatedAt ?? undefined}
+            onRefresh={load}
+            isRefreshing={loading}
+          />
+        )}
+        {loading && !hasLoaded && !error ? (
+          <div className="bg-surface rounded-3xl border border-line p-8">
+            <LoadingState variant="skeleton" label="Carregando documentos comerciais…" />
           </div>
-        ) : error ? (
-          <div className="bg-surface border border-line rounded-3xl p-8">
-            <EmptyState
-              title="Não foi possível carregar os documentos"
-              description={error}
-              actionLabel="Tentar novamente"
-              onAction={load}
-              icon={<WifiOff className="w-10 h-10 text-brand" />}
-            />
-          </div>
-        ) : filtered.length === 0 ? (
+        ) : error && !hasLoaded ? (
+          <ErrorState
+            title="Não foi possível carregar os documentos"
+            message={error}
+            onRetry={load}
+          />
+        ) : hasLoaded && filtered.length === 0 ? (
           <div className="bg-surface border border-line rounded-3xl p-8">
             {documents.length === 0 ? (
               <EmptyState
@@ -220,18 +234,21 @@ export function PropostasList() {
                       }
                     : undefined
                 }
-                icon={<FileText className="w-10 h-10 text-brand" />}
+                icon={<FileText className="h-5 w-5" strokeWidth={1.5} />}
               />
             ) : (
               <EmptyState
                 title="Nenhum documento encontrado"
                 description="Ajuste os filtros ou o termo de busca."
-                icon={<Search className="w-10 h-10 text-brand" />}
+                icon={<Search className="h-5 w-5" strokeWidth={1.5} />}
               />
             )}
           </div>
-        ) : (
-          <div className="bg-surface rounded-3xl border border-line overflow-hidden">
+        ) : !hasLoaded ? null : (
+          <div
+            className={`bg-surface rounded-3xl border border-line overflow-hidden transition-opacity ${loading ? 'opacity-60' : ''}`}
+            aria-busy={loading || undefined}
+          >
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-surface-2 text-ink-2 text-xs uppercase tracking-wide">
