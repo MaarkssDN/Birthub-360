@@ -61,5 +61,65 @@ export function isValidChatwootSignature({
 export interface ChatwootWebhookEvent {
   event?: string;
   conversation?: { id?: number; inbox_id?: number } | null;
+  message?: { id?: number } | null;
   account?: { id?: number } | null;
+}
+
+export type ChatwootEventShapeValidation =
+  | { valid: true; event: ChatwootWebhookEvent }
+  | { valid: false; reason: string };
+
+function isPositiveIntegerId(value: unknown): boolean {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
+/**
+ * Valida a FORMA do evento antes de qualquer claim/log de sucesso.
+ *
+ * Sem isto, um corpo assinado mas vazio/malformado (`{}`, ids como string,
+ * account ausente) retornava 200 'logged': falso sucesso — e sem
+ * `account.id` não há como mapear o evento para um tenant, então aceitá-lo
+ * só esconde perda de evento. Ids presentes precisam ser inteiros positivos;
+ * campos desconhecidos são ignorados (compatível com evolução do provedor).
+ */
+export function validateChatwootEventShape(payload: unknown): ChatwootEventShapeValidation {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { valid: false, reason: 'payload-nao-objeto' };
+  }
+  const event = payload as ChatwootWebhookEvent;
+  if (typeof event.event !== 'string' || event.event.trim().length === 0) {
+    return { valid: false, reason: 'event-ausente' };
+  }
+  if (!isPositiveIntegerId(event.account?.id)) {
+    return { valid: false, reason: 'account-id-invalido' };
+  }
+  if (event.conversation != null) {
+    if (!isPositiveIntegerId(event.conversation.id)) {
+      return { valid: false, reason: 'conversation-id-invalido' };
+    }
+    if (event.conversation.inbox_id != null && !isPositiveIntegerId(event.conversation.inbox_id)) {
+      return { valid: false, reason: 'inbox-id-invalido' };
+    }
+  }
+  if (event.message != null && !isPositiveIntegerId(event.message.id)) {
+    return { valid: false, reason: 'message-id-invalido' };
+  }
+  return { valid: true, event };
+}
+
+/**
+ * Resolve o tenant de um evento Chatwoot pelo `account.id`.
+ *
+ * Conta desconhecida retorna `null` (quarentena): nunca cai num tenant
+ * padrão nem no primeiro da lista — evento de conta não mapeada gravado no
+ * tenant errado é vazamento cross-tenant. O mapa em si (de onde vem, quem
+ * cadastra) é decisão de produto/configuração fora deste helper puro.
+ */
+export function resolveChatwootOrganizationId(
+  accountId: number | undefined | null,
+  accountToOrganization: ReadonlyMap<number, string>,
+): string | null {
+  if (!isPositiveIntegerId(accountId)) return null;
+  const organizationId = accountToOrganization.get(accountId as number);
+  return organizationId && organizationId.trim().length > 0 ? organizationId : null;
 }

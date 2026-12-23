@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { isValidChatwootSignature } from '../chatwoot.helpers.js';
+import { isValidChatwootSignature, resolveChatwootOrganizationId } from '../chatwoot.helpers.js';
 
 const SECRET = 'segredo-compartilhado';
 const NOW_MS = 1_700_000_000_000;
@@ -116,5 +116,16 @@ describe('isValidChatwootSignature', () => {
         nowMs: NOW_MS,
       }),
     ).toBe(false);
+  });
+});
+
+describe('resolveChatwootOrganizationId', () => {
+  const map = new Map([[7, 'org-1'], [8, 'org-2']]);
+  it('conta mapeada resolve o tenant; desconhecida/inválida é quarentena (null)', () => {
+    expect(resolveChatwootOrganizationId(7, map)).toBe('org-1');
+    expect(resolveChatwootOrganizationId(99, map)).toBeNull();
+    expect(resolveChatwootOrganizationId(undefined, map)).toBeNull();
+    expect(resolveChatwootOrganizationId(0, map)).toBeNull();
+    expect(resolveChatwootOrganizationId(7, new Map([[7, '  ']]))).toBeNull();
   });
 });
