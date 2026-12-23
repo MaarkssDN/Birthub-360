@@ -18,7 +18,7 @@ services:
       SALT: ${LANGFUSE_SALT:?defina LANGFUSE_SALT no .env}
       ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:?defina LANGFUSE_ENCRYPTION_KEY no .env}
       TELEMETRY_ENABLED: 'false'
-      REDIS_CONNECTION_STRING: redis://:${REDIS_PASSWORD:-prospector_redis_pass}@redis:6379
+      REDIS_CONNECTION_STRING: redis://:${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}@redis:6379
       CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
       CLICKHOUSE_URL: http://clickhouse:8123
       CLICKHOUSE_USER: clickhouse

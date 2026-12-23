@@ -56,9 +56,9 @@ services:
       retries: 24
 
   redis:
-    image: redis:7-alpine
+    image: valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
     container_name: ${COMPOSE_PROJECT_NAME}_redis
-    command: redis-server --requirepass ${REDIS_PASSWORD:-prospector_redis_pass}
+    command: valkey-server --requirepass ${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}
     ports:
       - '${BHT_REDIS_PORT:?defina via envctl}:6379'
     volumes:
@@ -68,7 +68,7 @@ services:
     restart: 'no'
     healthcheck:
       test:
-        ['CMD-SHELL', 'redis-cli -a ${REDIS_PASSWORD:-prospector_redis_pass} ping | grep -q PONG']
+        ['CMD-SHELL', 'valkey-cli -a ${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env} ping | grep -q PONG']
       interval: 5s
       timeout: 5s
       retries: 12
