@@ -2,7 +2,7 @@
 
 ## Dono
 
-Agente 07 — IA e Automações
+Agente 73 — Numa (RAG, vetores e base de conhecimento)
 
 Este arquivo governa esta pasta e todas as subpastas.
 
