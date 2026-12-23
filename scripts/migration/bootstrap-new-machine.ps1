@@ -73,9 +73,6 @@ if ($InstallDeps) {
   if (Test-Path "landing\package-lock.json") {
     npm --prefix landing ci
   }
-  if (Test-Path "agente-codigo-local\package-lock.json") {
-    npm --prefix agente-codigo-local ci
-  }
 } else {
   Write-Host "`n[2/3] Flag -InstallDeps não passada. Mantendo node_modules atual." -ForegroundColor Gray
 }

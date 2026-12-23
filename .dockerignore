@@ -48,7 +48,6 @@ backups
 .worktrees
 .tmp
 tmp
-agente-codigo-local
 
 # Projetos nativos mobile / desktop
 android

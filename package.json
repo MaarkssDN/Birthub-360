@@ -25,7 +25,6 @@
     "postinstall": "npx prisma generate",
     "dev": "tsx watch --exclude \".claude/worktrees/**\" server.ts",
     "dev:worker": "tsx watch --exclude \".claude/worktrees/**\" worker.ts",
-    "dev:agente": "npm run dev --prefix agente-codigo-local",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs && npm run verify:pwa-precache",
     "build:worker": "esbuild worker.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/worker.cjs",
     "start": "node dist/server.cjs",

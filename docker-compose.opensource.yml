@@ -313,7 +313,7 @@ services:
         '--ignorefile',
         '.trivyignore.yaml',
         '--skip-files',
-        'pnpm-lock.yaml,agente-codigo-local/bun.lock',
+        'pnpm-lock.yaml',
         '/workspace',
       ]
     volumes: ['.:/workspace:ro']
