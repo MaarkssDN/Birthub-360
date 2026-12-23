@@ -31,7 +31,7 @@ interface DedupCompany {
 
 interface DedupGroup {
   key: string;
-  matchedBy: 'cnpj' | 'tradeName';
+  matchedBy: 'cnpj' | 'tradeName' | 'mixed';
   survivorId: string;
   duplicateIds: string[];
   companies: DedupCompany[];
@@ -39,6 +39,7 @@ interface DedupGroup {
 
 export function CompanyDedupPanel() {
   const [groups, setGroups] = useState<DedupGroup[]>([]);
+  const [groupsRemaining, setGroupsRemaining] = useState(0);
   const [loading, setLoading] = useState(true);
   const [merging, setMerging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,8 +48,11 @@ export function CompanyDedupPanel() {
     setLoading(true);
     setError(null);
     try {
-      const result = await api.get<{ groups: DedupGroup[] }>('/api/companies/dedup/preview');
+      const result = await api.get<{ groups: DedupGroup[]; groupsRemaining?: number }>(
+        '/api/companies/dedup/preview',
+      );
       setGroups(result.groups);
+      setGroupsRemaining(result.groupsRemaining ?? 0);
     } catch (err: any) {
       clientLogger.error({ err }, 'Erro ao carregar preview de deduplicação de empresas');
       setError(err instanceof Error ? err.message : 'Erro ao carregar duplicados.');
@@ -66,10 +70,25 @@ export function CompanyDedupPanel() {
   const handleMerge = async () => {
     setMerging(true);
     try {
-      const result = await api.post<{ merged: number; groups: number }>(
-        '/api/companies/dedup/merge',
+      // FIX-CODIGO-6-20261215: confirma exatamente os grupos exibidos no preview —
+      // grupo que mudou desde a leitura é pulado pelo servidor, nunca mesclado às cegas.
+      const result = await api.post<{
+        merged: number;
+        groups: number;
+        groupsSkippedStale?: number;
+        groupsRemaining?: number;
+      }>('/api/companies/dedup/merge', {
+        groups: groups.map((g) => ({ survivorId: g.survivorId, duplicateIds: g.duplicateIds })),
+      });
+      const skipped = result.groupsSkippedStale ?? 0;
+      const remaining = result.groupsRemaining ?? 0;
+      toast.success(
+        `${result.merged} empresa(s) duplicada(s) mesclada(s) com sucesso.` +
+          (skipped > 0 ? ` ${skipped} grupo(s) alterado(s) desde o preview foram pulados.` : '') +
+          (remaining > 0
+            ? ` ${remaining} grupo(s) restantes — execute de novo para continuar.`
+            : ''),
       );
-      toast.success(`${result.merged} empresa(s) duplicada(s) mesclada(s) com sucesso.`);
       await loadPreview();
     } catch (err: any) {
       clientLogger.error({ err }, 'Erro ao mesclar empresas duplicadas');
@@ -121,6 +140,9 @@ export function CompanyDedupPanel() {
                 <p className="text-sm text-ink flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-ink-2" />
                   {groups.length} grupo(s) · {totalDuplicates} empresa(s) a mesclar
+                  {groupsRemaining > 0
+                    ? ` · +${groupsRemaining} grupo(s) além do teto de exibição (mescle e recarregue)`
+                    : ''}
                 </p>
                 <div className="flex gap-2">
                   <Button
@@ -149,7 +171,12 @@ export function CompanyDedupPanel() {
                     className="p-4 bg-surface-2/40 rounded-2xl border border-line space-y-2"
                   >
                     <p className="text-[10px] font-semibold text-ink-2 uppercase tracking-wide">
-                      Casado por {group.matchedBy === 'cnpj' ? 'CNPJ' : 'nome fantasia'}
+                      Casado por{' '}
+                      {group.matchedBy === 'cnpj'
+                        ? 'CNPJ'
+                        : group.matchedBy === 'mixed'
+                          ? 'CNPJ + nome fantasia'
+                          : 'nome fantasia'}
                     </p>
                     {group.companies.map((company) => (
                       <div
