@@ -82,7 +82,7 @@ jobs:
           output: trivy-fs-results.sarif
           trivyignores: .trivyignore.yaml
           limit-severities-for-sarif: true
-          skip-files: 'pnpm-lock.yaml,agente-codigo-local/bun.lock'
+          skip-files: 'pnpm-lock.yaml'
 
       - name: Upload SARIF para a aba Security
         if: always()

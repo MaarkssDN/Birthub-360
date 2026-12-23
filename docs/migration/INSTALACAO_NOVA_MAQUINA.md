@@ -108,7 +108,6 @@ cp ../Birthub-360-Migration-Backup-20261012/untracked-and-ignored/backups/*.sql 
 # 2. Instalar dependências respeitando estritamente os lockfiles (executa prisma generate no postinstall)
 npm ci
 npm --prefix landing ci
-npm --prefix agente-codigo-local ci
 
 # 3. Opcional: Ambiente virtual Python para validação OpenAPI (schemathesis)
 python -m venv .venv-opensource

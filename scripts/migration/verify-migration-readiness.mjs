@@ -129,8 +129,6 @@ async function main() {
     'pnpm-lock.yaml',
     'landing/package.json',
     'landing/package-lock.json',
-    'agente-codigo-local/package.json',
-    'agente-codigo-local/package-lock.json',
   ];
   for (const lf of lockfiles) {
     const full = path.join(rootDir, lf);

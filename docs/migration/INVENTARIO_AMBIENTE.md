@@ -48,7 +48,6 @@
 | :--- | :--- | :--- | :--- |
 | **Plataforma Principal (Raiz)** | `package.json` | `package-lock.json` (`1,25 MB`) + `pnpm-lock.yaml` (`818 KB`) | `npm ci` (dispara `postinstall`: `npx prisma generate`) |
 | **Landing Page** | `landing/package.json` | `landing/package-lock.json` (`88 KB`) | `npm --prefix landing ci` |
-| **Agente Código Local** | `agente-codigo-local/package.json` | `agente-codigo-local/package-lock.json` (`207 KB`) | `npm --prefix agente-codigo-local ci` |
 | **Extensão Chrome (MV3)** | `chrome-extension/manifest.json` | *Sem dependências npm (JS puro)* | Carregar pasta `chrome-extension/` em `chrome://extensions` |
 | ** Ambiente Python (Contrato OpenAPI)** | `requirements-dev.txt` | Fixado em `schemathesis>=4.0,<5.0` | `python -m venv .venv-opensource && .venv-opensource/Scripts/pip install -r requirements-dev.txt` |
 

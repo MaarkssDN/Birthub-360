@@ -82,9 +82,6 @@ if [[ "$INSTALL_DEPS" == "true" ]]; then
   if [[ -f "landing/package-lock.json" ]]; then
     npm --prefix landing ci
   fi
-  if [[ -f "agente-codigo-local/package-lock.json" ]]; then
-    npm --prefix agente-codigo-local ci
-  fi
 else
   echo ""
   echo "[2/3] Flag --install-deps não passada. Mantendo node_modules atual."
