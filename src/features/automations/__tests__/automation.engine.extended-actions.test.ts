@@ -33,6 +33,8 @@ vi.mock('../../../lib/prisma.js', () => ({
     },
     lead: {
       update: vi.fn(),
+      findFirst: vi.fn().mockResolvedValue({ id: 'lead-ok' }),
+      findFirst: vi.fn().mockResolvedValue({ id: 'lead-999' }),
     },
     activity: {
       create: vi.fn(),
@@ -266,6 +268,47 @@ describe('AutomationEngine — Extended Actions (P3.1 & P3.4)', () => {
       // Deve retornar 0 sem lançar erro de sintaxe de enum no prisma
       expect(result).toBe(0);
       expect(prisma.automation.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Guarda de tenant — Enrich lead / cadência (despacho direto HYPERION 16/12)', () => {
+    it('Enrich lead de outro tenant: erro permanente sem publicar evento', async () => {
+      (prisma.lead as any).findFirst.mockResolvedValue(null);
+      const automation = { id: 'auto-x', name: 'Enrich', action: 'Enrich lead', actionConfig: {} };
+      const event = {
+        organizationId: 'org-a',
+        trigger: 'Lead criado' as const,
+        entity: 'Lead' as const,
+        entityId: 'lead-de-outro-tenant',
+        data: {},
+      };
+      await expect((automationEngine as any).runAction(automation, event)).rejects.toThrow(
+        PermanentAutomationError,
+      );
+      expect(domainEventMesh.publish).not.toHaveBeenCalled();
+    });
+
+    it('Mover para cadência com lead de outro tenant: erro permanente sem enrollment', async () => {
+      (prisma.lead as any).findFirst.mockResolvedValue(null);
+      const spy = vi.spyOn(cadenceIntegrationService, 'executeCadenceAction');
+      const automation = {
+        id: 'auto-y',
+        name: 'Cadência',
+        action: 'Mover para outra etapa de cadência',
+        actionConfig: { cadenceId: 'cad-1', action: 'move_to_step', leadId: 'lead-de-outro-tenant' },
+      };
+      const event = {
+        organizationId: 'org-a',
+        trigger: 'Lead criado' as const,
+        entity: 'Lead' as const,
+        entityId: 'lead-1',
+        data: {},
+      };
+      await expect((automationEngine as any).runAction(automation, event)).rejects.toThrow(
+        PermanentAutomationError,
+      );
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
     });
   });
 });

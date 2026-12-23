@@ -17,6 +17,9 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ErrorState } from '../../../components/feedback/ErrorState.js';
+import { LoadingState } from '../../../components/feedback/LoadingState.js';
+import { StaleDataIndicator } from '../../../components/feedback/StaleDataIndicator.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
@@ -97,6 +100,8 @@ export function Base() {
   const [documents, setDocuments] = useState<KnowledgeDocumentSummary[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
 
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -122,6 +127,8 @@ export function Base() {
     setLoadError(null);
     try {
       setDocuments(await knowledgeApi.list());
+      setHasLoaded(true);
+      setLastUpdatedAt(new Date());
     } catch (err: any) {
       setLoadError((err as Error).message);
     } finally {
@@ -431,12 +438,12 @@ export function Base() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Pergunte em linguagem natural: como reduzir sinistro de carga?"
-              className="w-full bg-surface-elevated/70 backdrop-blur-xl border border-line/80 shadow-[0_20px_40px_rgba(0,0,0,0.03)] rounded-2xl pl-12 pr-32 py-4 text-sm text-ink placeholder-ink-2 outline-none transition-all duration-300 focus:border-brand/50 focus:ring-1 focus:ring-brand/30 hover:bg-surface-interactive/60"
+              className="w-full bg-surface-elevated/70 backdrop-blur-xl border border-line/80 shadow-[0_20px_40px_rgba(0,0,0,0.03)] rounded-2xl pl-12 pr-32 py-4 text-sm text-ink placeholder-ink-2 outline-none transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 focus:border-brand/50 focus:ring-1 focus:ring-brand/30 hover:bg-surface-interactive/60"
             />
             <Button
               type="submit"
               soundClick
-              className="absolute right-2 top-1/2 -translate-y-1/2 active:scale-95 transition-transform"
+              className="absolute right-2 top-1/2 -translate-y-1/2 motion-safe:active:scale-95 transition-transform"
               disabled={searching}
             >
               {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Buscar'}
@@ -544,45 +551,59 @@ export function Base() {
         <div className="space-y-3 pt-6 border-t border-line">
           <h2 className="text-sm font-semibold text-ink-2">Documentos</h2>
 
-          {loadingDocs && (
-            <Card padding="lg" className="text-center text-ink-2 text-sm">
-              <Loader2 className="w-6 h-6 mx-auto mb-2 animate-spin" /> Carregando documentos…
+          {/* Estados canônicos: erro sem carga anterior é alert; erro com
+              documentos exibidos é stale; recarga não apaga a lista. */}
+          {loadingDocs && !hasLoaded && !loadError && (
+            <Card padding="lg">
+              <LoadingState variant="skeleton" label="Carregando documentos…" />
             </Card>
           )}
 
-          {loadError && !loadingDocs && (
-            <Card padding="lg" className="text-center">
-              <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-warning-active dark:text-warning" />
-              <p className="text-sm text-ink-2 mb-4">{loadError}</p>
-              <Button type="button" variant="outline" onClick={() => void loadDocuments()}>
-                Tentar novamente
-              </Button>
-            </Card>
+          {loadError && !hasLoaded && !loadingDocs && (
+            <ErrorState
+              title="Não foi possível carregar os documentos"
+              message={loadError}
+              onRetry={() => void loadDocuments()}
+            />
           )}
 
-          {!loadingDocs && !loadError && documents.length === 0 && (
+          {loadError && hasLoaded && (
+            <StaleDataIndicator
+              message={`Não foi possível atualizar — exibindo os documentos anteriores. ${loadError}`}
+              lastUpdated={lastUpdatedAt ?? undefined}
+              onRefresh={() => void loadDocuments()}
+              isRefreshing={loadingDocs}
+            />
+          )}
+
+          {hasLoaded && !loadingDocs && !loadError && documents.length === 0 && (
             <Card padding="lg" className="text-center border-dashed">
-              <Database className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-              <h3 className="text-lg font-semibold text-title-teal mb-1">Nenhum documento ainda</h3>
-              <p className="text-sm text-ink-2 mb-5 max-w-md mx-auto">
-                Envie propostas, playbooks, tabelas de preço ou apresentações. O conteúdo vira busca
-                semântica para toda a equipe comercial.
-              </p>
-              {canWrite && (
-                <>
-                  <div className="flex items-center justify-center gap-2">
-                    <Button type="button" onClick={() => fileInputRef.current?.click()}>
-                      <Upload className="w-4 h-4 mr-2" /> Enviar arquivo
-                    </Button>
-                    <Button type="button" variant="outline" onClick={openCreateModal}>
-                      <Type className="w-4 h-4 mr-2" /> Colar texto
-                    </Button>
-                  </div>
-                  <p className="text-[11px] text-ink-2 mt-4">
-                    Aceita {ACCEPTED_EXTENSIONS.join(', ')} — ou arraste os arquivos para esta tela.
-                  </p>
-                </>
-              )}
+              <div role="status" aria-live="polite">
+                <Database className="w-12 h-12 mx-auto mb-4 text-ink-2" aria-hidden="true" />
+                <h3 className="text-lg font-semibold text-title-teal mb-1">
+                  Nenhum documento ainda
+                </h3>
+                <p className="text-sm text-ink-2 mb-5 max-w-md mx-auto">
+                  Envie propostas, playbooks, tabelas de preço ou apresentações. O conteúdo vira
+                  busca semântica para toda a equipe comercial.
+                </p>
+                {canWrite && (
+                  <>
+                    <div className="flex items-center justify-center gap-2">
+                      <Button type="button" onClick={() => fileInputRef.current?.click()}>
+                        <Upload className="w-4 h-4 mr-2" /> Enviar arquivo
+                      </Button>
+                      <Button type="button" variant="outline" onClick={openCreateModal}>
+                        <Type className="w-4 h-4 mr-2" /> Colar texto
+                      </Button>
+                    </div>
+                    <p className="text-[11px] text-ink-2 mt-4">
+                      Aceita {ACCEPTED_EXTENSIONS.join(', ')} — ou arraste os arquivos para esta
+                      tela.
+                    </p>
+                  </>
+                )}
+              </div>
             </Card>
           )}
 
@@ -730,6 +751,7 @@ export function Base() {
                 </div>
               ) : (
                 <textarea
+                  aria-label="Conteúdo colado para a base de conhecimento"
                   value={pasteContent}
                   onChange={(e) => setPasteContent(e.target.value)}
                   rows={12}

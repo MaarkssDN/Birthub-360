@@ -4,7 +4,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 // Design System unificado (identidade L1–L6): as classes v2 que dependiam de
-// design-v2.css (paleta navy/gold/offwhite — não importada) foram substituídas
+// design-v2.css (paleta navy/gold/offwhite) foram substituídas
 // pelos tokens semânticos canônicos usados pelos primitivos V1
 // (--brand/--on-brand, --surface/--ink/--line, aurora-glass-subtle,
 // --focus-ring, --dur-*/--ease-*). API pública inalterada.
@@ -24,10 +24,10 @@ const buttonVariants = cva(
         link: 'text-brand-ink dark:text-brand underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-10 px-4 py-2',
-        sm: 'h-9 rounded-md px-3',
+        default: 'h-11 px-4 py-2',
+        sm: 'h-11 rounded-md px-3',
         lg: 'h-11 rounded-md px-8',
-        icon: 'h-10 w-10',
+        icon: 'h-11 w-11',
       },
     },
     defaultVariants: {
@@ -44,17 +44,47 @@ export interface ButtonProps
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, type, ...props }, ref) => {
+  (
+    { className, variant, size, asChild = false, type, disabled, onClick, children, ...props },
+    ref,
+  ) => {
     const Comp = asChild ? Slot : 'button';
+    // Com asChild o filho pode ser <a>/<div>/<span>, onde o atributo
+    // `disabled` é inválido e não bloqueia ativação nem é anunciado.
+    // Nesses casos o estado vai como aria-disabled + guarda de clique;
+    // filho nativo que suporta disabled mantém o atributo.
+    const childType =
+      asChild && React.isValidElement(children) ? (children as React.ReactElement).type : null;
+    const childSupportsDisabled =
+      typeof childType === 'string' &&
+      ['button', 'input', 'select', 'textarea', 'fieldset'].includes(childType);
+    const ariaDisabled = Boolean(asChild && disabled && !childSupportsDisabled);
     return (
       <Comp
         // type="button" por padrão: evita submit acidental em formulários.
         // Consumidores que precisam de submit passam type="submit" explicitamente.
         type={asChild ? undefined : (type ?? 'button')}
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={cn(
+          buttonVariants({ variant, size, className }),
+          ariaDisabled &&
+            'aria-disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+        )}
         ref={ref}
         {...props}
-      />
+        disabled={asChild && !childSupportsDisabled ? undefined : disabled}
+        aria-disabled={ariaDisabled || undefined}
+        data-disabled={ariaDisabled || undefined}
+        onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
+          if (ariaDisabled) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
+          onClick?.(event);
+        }}
+      >
+        {children}
+      </Comp>
     );
   },
 );

@@ -53,13 +53,12 @@ describe('CompareBar', () => {
     );
     // seriesA (3 de 300) fica abaixo do limiar de 18% de largura -> rótulo some do preenchimento
     // e reaparece como texto solo ao lado do trilho.
-    const trackA = screen.getByLabelText('Julho: 3');
-    expect(trackA.querySelector('span')).toBeNull();
-    expect(screen.getByText('3')).toBeInTheDocument();
-
-    // seriesB (300 de 300) preenche 100% -> rótulo continua dentro do preenchimento.
-    const trackB = screen.getByLabelText('Agosto: 300');
-    expect(trackB.querySelector('span')).not.toBeNull();
+    // Valor anunciado uma vez (sr-only); barra é decorativa (aria-hidden).
+    expect(screen.getByText('Julho: 3')).toBeInTheDocument();
+    expect(screen.getByText('Agosto: 300')).toBeInTheDocument();
+    const fills = document.querySelectorAll('div[style]');
+    expect(fills[0].querySelector('span')).toBeNull();
+    expect(fills[1].querySelector('span')).not.toBeNull();
   });
 });
 

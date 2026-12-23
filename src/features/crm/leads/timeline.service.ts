@@ -70,6 +70,16 @@ export class LeadTimelineService {
     if (query.cursor != null && !cursorId) {
       throw new Error('cursor não pode ser vazio quando informado.');
     }
+    // FIX-LEADS-42: tenant/lead/cursor copiados de PDF/planilha/página traz
+    // largura total ou zero-width — nunca casavam o registro limpo (timeline
+    // vazia em silêncio) e só-invisível passava pelo trim() como presente.
+    const tenantId = typeof query.tenantId === 'string' ? cleanCopyIdentifier(query.tenantId) : '';
+    const leadId = typeof query.leadId === 'string' ? cleanCopyIdentifier(query.leadId) : '';
+    const cursorId =
+      typeof query.cursor === 'string' ? cleanCopyIdentifier(query.cursor) || undefined : undefined;
+
+    const rawLimit = query.limit ?? DEFAULT_TIMELINE_PAGE_LIMIT;
+    const pageSize = Math.min(Math.max(1, Math.trunc(rawLimit)), MAX_TIMELINE_PAGE_LIMIT);
 
     // Busca pageSize + 1 itens para saber se há próxima página sem precisar de COUNT(*) extra.
     const rows = await this.repo.findManyByCursor({

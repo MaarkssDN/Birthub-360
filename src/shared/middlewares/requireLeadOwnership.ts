@@ -38,6 +38,21 @@ export function requireLeadOwnership() {
       res.status(403).json({
         success: false,
         error: 'Você só pode editar leads que você capturou.',
+    // Defesa em profundidade: sem authenticateToken/requireTenant antes, authReq.user é
+    // undefined e o acesso a .role lançaria TypeError (500 genérico). Não autenticado é 401,
+    // autenticado sem tenant é 403 — envelope code/retryable padrão do errorHandler.
+    if (!authReq.user) {
+      res.status(401).json({
+        code: 'UNAUTHORIZED',
+        error: 'Autenticação necessária.',
+        retryable: false,
+      });
+      return;
+    }
+    if (!authReq.user.organizationId) {
+        code: 'FORBIDDEN',
+        error: 'User is not associated with any tenant/organization.',
+        retryable: false,
       });
       return;
     }
@@ -49,6 +64,7 @@ export function requireLeadOwnership() {
     // passavam como gestão se a guarda fosse montada sem o requireRole
     // antes — a defesa em profundidade não negava por si.
     if (hasRequiredRole(role, ['ADMIN', 'GESTOR'])) {
+    if (authReq.user.role !== 'CLOSER' && authReq.user.role !== 'SDR') {
       next();
       return;
     }
@@ -118,11 +134,100 @@ export function requireLeadOwnership() {
       res.status(403).json({
         success: false,
         error: 'Você só pode editar leads que você capturou.',
+        where: { id: routeParam(req.params.id, 'id'), organizationId: authReq.user.organizationId },
+      });
+
+    // FIX-AUTH-96 — papel válido não basta: id/organizationId em branco ou
+    // fora da forma string iam direto ao Prisma (500 em vez do 403
+    // fail-closed) e id em branco casava com owner em branco, liberando
+    // lead sem dono real. Só identidade string não-vazia consulta o banco,
+    // sem aparar o valor real (mesma semântica das FIX-AUTH-70/88/90).
+    const userId = (user as { id?: unknown }).id;
+    const organizationId = (user as { organizationId?: unknown }).organizationId;
+    if (
+      typeof userId !== 'string' ||
+      userId.trim().length === 0 ||
+      typeof organizationId !== 'string' ||
+      organizationId.trim().length === 0
+    ) {
+      res.status(403).json({
+        success: false,
+        error: 'Você só pode editar leads que você capturou.',
       });
       return;
     }
 
-    next();
+    // FIX-AUTH-98 — id do lead fora da forma string não-vazia (params
+    // ausente, array/número/branco de mount sem a rota canônica) lançava
+    // em routeParam/TypeError em vez do 404 de lead inexistente; e a
+    // rejeição do Prisma propagava sem resposta controlada da guarda.
+    // Id malformado nega 404 sem consultar o banco; falha do banco nega
+    // 500 genérico, sem vazar o erro nem liberar a rota.
+    const leadId: unknown = (req.params as { id?: unknown } | undefined)?.id;
+    if (typeof leadId !== 'string' || leadId.trim().length === 0) {
+      res.status(404).json({ success: false, error: 'Lead not found' });
+      return;
+    }
+
+    let ownsById: boolean;
+    let ownsByLegacyName: boolean;
+    try {
+      const lead = await prisma.lead.findFirst({
+        where: { id: leadId, organizationId },
+        select: { owner: true },
+      });
+
+      if (!lead) {
+        res.status(404).json({ success: false, error: 'Lead not found' });
+        return;
+      }
+
+      ownsById = lead.owner === userId;
+      ownsByLegacyName =
+        !ownsById && lead.owner != null && (await ownerMatchesUserName(lead.owner, userId));
+    } catch {
+      res.status(500).json({ success: false, error: 'Internal Server Error.' });
+      return;
+    }
+
+    if (!ownsById && !ownsByLegacyName) {
+      res.status(403).json({
+        success: false,
+        error: 'Você só pode editar leads que você capturou.',
+        where: { id: routeParam(req.params.id, 'id'), organizationId: authReq.user.organizationId },
+      });
+
+      if (!lead) {
+        res.status(404).json({
+          success: false,
+          code: 'NOT_FOUND',
+          error: 'Lead not found',
+          retryable: false,
+        });
+        return;
+      }
+
+      const ownsById = lead.owner === authReq.user.id;
+      const ownsByLegacyName =
+        !ownsById &&
+        lead.owner != null &&
+        (await ownerMatchesUserName(lead.owner, authReq.user.id));
+        !ownsById && lead.owner != null && (await ownerMatchesUserName(lead.owner, authReq.user.id));
+
+      if (!ownsById && !ownsByLegacyName) {
+        res.status(403).json({
+          success: false,
+          code: 'FORBIDDEN',
+          error: 'Você só pode editar leads que você capturou.',
+          retryable: false,
+        });
+        return;
+      }
+
+      next();
+    } catch (error) {
+      next(error);
+    }
   };
 }
 

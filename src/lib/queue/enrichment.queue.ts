@@ -5,6 +5,7 @@ import { logger } from '../logger.js';
 import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
 import { recordQueueJobCompleted, registerQueueForMetrics } from './metrics.js';
 import { connection, queuesEnabled } from './redis.js';
+import { TenantConcurrencyLimiter } from './tenantConcurrency.js';
 
 export const ENRICHMENT_QUEUE_NAME = 'enrichment-queue';
 
@@ -104,11 +105,18 @@ export async function queueCompanyEnrichment(
   return { enqueued: false, executedDirectly: true };
 }
 
+// Concorrência global 5, teto de 2 por tenant: um tenant com importação massiva
+// não ocupa todos os slots de enriquecimento dos demais (noisy neighbor).
+const enrichmentTenantLimiter = new TenantConcurrencyLimiter(2);
+
 export function createEnrichmentWorker() {
   const worker = new Worker<EnrichmentJobData>(
     ENRICHMENT_QUEUE_NAME,
     async (job: Job<EnrichmentJobData>) => {
       const { companyId, organizationId, cnpj, segmentKeywords, force } = job.data;
+    async (job: Job<EnrichmentJobData>) =>
+      enrichmentTenantLimiter.run(job.data.organizationId, async () => {
+      const { companyId, organizationId, cnpj, segmentKeywords } = job.data;
       logger.info({ jobId: job.id, companyId, organizationId }, 'Processing enrichment job');
 
       // O worker BullMQ roda fora do contexto HTTP — precisamos injetar o tenantId
@@ -134,13 +142,44 @@ export function createEnrichmentWorker() {
               },
             });
           }
+    async (job: Job<EnrichmentJobData>) =>
+      enrichmentTenantLimiter.run(job.data.organizationId, async () => {
+        const { companyId, organizationId, cnpj, segmentKeywords } = job.data;
+        logger.info({ jobId: job.id, companyId, organizationId }, 'Processing enrichment job');
+        // O worker BullMQ roda fora do contexto HTTP — precisamos injetar o tenantId
+        // manualmente para que o Prisma extension aplique o RLS e encontre a empresa.
+        await requestContext.run({ tenantId: organizationId }, async () => {
           try {
-            const { sseService } = await import('../../features/notifications/sse.service.js');
-            sseService.notifyCompanyEnriched(organizationId, companyId, {
-              fit: enrichResult?.fit,
+            const enrichResult = await enrichCompany(organizationId, companyId, {
+              cnpj,
+              segmentKeywords,
             });
-          } catch {
-            // SSE broadcast é best-effort
+            if (enrichResult?.fit) {
+              const { prisma } = await import('../prisma.js');
+              await prisma.lead.updateMany({
+                where: {
+                  organizationId,
+                  companyId,
+                  deletedAt: null,
+                },
+                data: {
+                  score: enrichResult.fit.score,
+                  temperature: enrichResult.fit.temperature,
+                },
+              });
+            }
+            try {
+              const { sseService } = await import('../../features/notifications/sse.service.js');
+              sseService.notifyCompanyEnriched(organizationId, companyId, {
+                fit: enrichResult?.fit,
+              });
+            } catch {
+              // SSE broadcast é best-effort
+            }
+            logger.info({ companyId, organizationId }, 'Enrichment job completed successfully');
+          } catch (error: any) {
+            logger.error({ err: error, jobId: job.id, companyId }, 'Enrichment job failed');
+            throw error;
           }
           logger.info({ companyId, organizationId }, 'Enrichment job completed successfully');
         } catch (error: any) {
@@ -148,7 +187,8 @@ export function createEnrichmentWorker() {
           throw error;
         }
       });
-    },
+        });
+      }),
     { connection, concurrency: 5 },
   );
 

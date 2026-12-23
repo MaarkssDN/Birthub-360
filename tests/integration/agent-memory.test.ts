@@ -4,6 +4,7 @@ import request from 'supertest';
 import { prisma } from '../../src/lib/prisma';
 import { requestContext } from '../../src/lib/async-context';
 import { intelligenceRoutes } from '../../src/features/intelligence/routes/intelligence.routes';
+import { buildAgentSessionKey } from '../../src/features/intelligence/agents/sessionKey';
 import { errorHandler } from '../../src/shared/middlewares/errorHandler';
 import {
   saveAgentMemory,
@@ -26,16 +27,16 @@ const withRlsBypass = <T>(fn: () => Promise<T>): Promise<T> =>
 const asOrg = <T>(organizationId: string, fn: () => Promise<T>): Promise<T> =>
   requestContext.run({ tenantId: organizationId }, fn);
 
-function buildApp(organizationId = ORG) {
+function buildApp(organizationId = ORG, userId = 'test-user') {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
     (req as unknown as { user: { id: string; organizationId: string; role: string } }).user = {
-      id: 'test-user',
+      id: userId,
       organizationId,
       role: 'GESTOR',
     };
-    requestContext.run({ tenantId: organizationId }, () => next());
+    requestContext.run({ tenantId: organizationId, userId }, () => next());
   });
   app.use('/api/intelligence', intelligenceRoutes);
   app.use(errorHandler);
@@ -168,7 +169,7 @@ describe('GET /api/intelligence/agents/sdr/status/:sessionId — contrato de 3 e
     const sessionId = `status-completed-${RUN_ID}`;
     await asOrg(ORG, () =>
       saveAgentMemory({
-        sessionId,
+        sessionId: buildAgentSessionKey(ORG, 'test-user', sessionId),
         agentType: 'SDR',
         organizationId: ORG,
         messages: [{ role: 'assistant', content: 'qualificação concluída' }],
@@ -191,7 +192,7 @@ describe('GET /api/intelligence/agents/sdr/status/:sessionId — contrato de 3 e
     const sessionId = `status-failed-${RUN_ID}`;
     await asOrg(ORG, () =>
       recordAgentFailure({
-        sessionId,
+        sessionId: buildAgentSessionKey(ORG, 'test-user', sessionId),
         agentType: 'SDR',
         organizationId: ORG,
         errorMessage: 'Sem base legal LGPD registrada.',
@@ -219,7 +220,7 @@ describe('GET /api/intelligence/agents/sdr/status/:sessionId — contrato de 3 e
     try {
       await asOrg(otherOrg, () =>
         saveAgentMemory({
-          sessionId,
+          sessionId: buildAgentSessionKey(otherOrg, 'test-user', sessionId),
           agentType: 'SDR',
           organizationId: otherOrg,
           messages: [{ role: 'assistant', content: 'não deveria aparecer para ORG' }],
@@ -238,5 +239,23 @@ describe('GET /api/intelligence/agents/sdr/status/:sessionId — contrato de 3 e
       );
       await withRlsBypass(() => prisma.organization.deleteMany({ where: { id: otherOrg } }));
     }
+  });
+  it('não enxerga a sessão de outro usuário do mesmo tenant (continua pending)', async () => {
+    const sessionId = `status-cross-user-${RUN_ID}`;
+    await asOrg(ORG, () =>
+      saveAgentMemory({
+        sessionId: buildAgentSessionKey(ORG, 'user-a', sessionId),
+        agentType: 'SDR',
+        organizationId: ORG,
+        messages: [{ role: 'assistant', content: 'não deveria aparecer para user-b' }],
+        status: 'Completed',
+      }),
+    );
+
+    const app = buildApp(ORG, 'user-b');
+    const res = await request(app).get(`/api/intelligence/agents/sdr/status/${sessionId}`);
+
+    expect(res.status).toBe(202);
+    expect(res.body).toMatchObject({ status: 'pending', sessionId });
   });
 });

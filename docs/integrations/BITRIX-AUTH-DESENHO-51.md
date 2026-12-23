@@ -14,6 +14,9 @@
   (`BitrixImportModal.tsx:214` usa `c.webhookUrl`, API devolve `portalDomain`).
   Linhas citadas abaixo foram atualizadas onde deslocaram; fatias A–D seguem
   propostas não executadas — nenhum endpoint/modal/auth implementado aqui.
+- Clone isolado: `birthub360-bela-bitrix-auth`, branch `agente/51-bitrix-auth`,
+  lock: Bela 51 (única editora desta árvore).
+- Base conferida: `a3ae71310f151d315f12bf78cb2b85b02208706d` (merge PR #811).
 - Fora de escopo (respeitado): gerar/rotacionar segredo real, push/PR/merge/deploy,
   dado real. Nenhum valor de segredo neste documento.
 - Revisão pedida: Safira 98. G4: Silas 09 se virar código (regra 007).
@@ -31,11 +34,13 @@ Não existe fluxo OAuth (authorize/token/refresh) em código de produção:
   callers de produção, só `__tests__/tokenRefreshLock.test.ts`), mas o
   cabeçalho afirma que "o fluxo canônico de refresh de token OAuth Bitrix24
   vive em connections.ts/client.ts" — **isso é falso na base conferida e segue falso na main 9ee439e1**:
+  vive em connections.ts/client.ts" — **isso é falso na base conferida**:
   nenhum dos dois contém refresh OAuth. Risco: leitor futuro assume renovação
   automática que não existe. Correção documental/código morto é fatia proposta
   (§4.4), não executada aqui.
 
 ## 2. Inventário (arquivo:linha, revalidado na main 9ee439e1)
+## 2. Inventário (arquivo:linha, base a3ae7131)
 
 ### 2.1 Credencial de saída (Birthub → Bitrix): URL de webhook de entrada
 
@@ -65,6 +70,25 @@ usuário técnico (runbook `docs/security/runbooks/ROTATE_BITRIX24_WEBHOOKS.md`)
 | Ativação    | `service/connections.ts:141`                           | `inboundEventsEnabled` exige segredo prévio                                                                                                                                      |
 | Verificação | `bitrix.webhook.ts:288-302`                            | 404 genérico se desativado/sem segredo; `safeEqual(application_token, webhookSecret)`; timestamp anti-replay antes (`bitrix.webhook.ts:268-276`) e fingerprint de entrega depois |
 | Limite      | `bitrix.webhook.ts` (comentário do fingerprint)        | sem assinatura por requisição: `application_token` é fixo por conexão — vazou, vale até regenerar                                                                                |
+| Peça | Onde | Observação |
+|---|---|---|
+| Persistência | `prisma/schema.prisma:2722` `BitrixConnection.webhookUrl` | cifrada em repouso (ver §2.3) |
+| Criação | `service/connections.ts:65-91` `connectBitrix` | `normalizeWebhookUrl` + `assertSafeExternalUrl` (SSRF) + `testWebhook` real antes de persistir; auditoria `INTEGRATION_CONNECTED` sem a URL |
+| Rota | `bitrix.routes.ts:96-98` `POST /connect` | `managementRoles` = ADMIN/GESTOR (`bitrix.routes.ts:49`) |
+| Listagem | `service/connections.ts:39-63`, rota `bitrix.routes.ts:80` | devolve só `portalDomain` (hostname) + `hasWebhookSecret`; **sem** `managementRoles` — qualquer papel autenticado do tenant lista hostnames |
+| Resolução | `service/connectionResolver.ts` | fail-closed multi-portal (explícito → evidência de sync → conexão única; ambíguo = 409) |
+| Uso | `service/client.ts:292` `safeFetch(\`${webhookUrl}${method}.json\`)` | pacing/circuit-breaker chaveados pela URL completa em memória (`client.ts:37,55-66,417-454`) — segredo vive como chave de Map no processo, não vai a log (grep de logger com webhookUrl/secret/token: zero) |
+| Fila | `bitrixWebhook.queue.ts:10` | payload de job nunca carrega webhookUrl (não fica em claro no Redis) |
+| Fallback env | `service/settings.ts:23-31` | `BITRIX24_WEBHOOK_URL` só p/ orgs em `BITRIX24_WEBHOOK_URL_ORG_ALLOWLIST` (DEBT-0006); vazio = sem fallback |
+| Legado morto | `.env.example:125-130` | `BIRTHHUB360_BITRIX24_WEBHOOK_URL`/`BIRTHHUB360_BITRIX_WEBHOOK_URL`/`BITRIX_WEBHOOK_URL` não são lidas por código (runbook, atualização 2026-09-22) mas seguem no exemplo |
+| Setting legado | `intelligence/services/universalConnectors.catalog.ts:42` | chave `bitrix_webhook_url` ainda catalogada; gravação antiga era texto puro (`universalConnectors.service.ts:182`) — conferir se restam linhas `Setting` com valor |
+| Peça | Onde | Observação |
+|---|---|---|
+| Geração | `service/connections.ts:118-140` `regenerateWebhookSecret` | `randomBytes(32)` hex, devolvido em texto puro só na resposta; leituras seguintes só `hasWebhookSecret` |
+| Rota | `bitrix.routes.ts:144-146` | ADMIN/GESTOR |
+| Ativação | `service/connections.ts:142-165` | `inboundEventsEnabled` exige segredo prévio |
+| Verificação | `bitrix.webhook.ts:288-302` | 404 genérico se desativado/sem segredo; `safeEqual(application_token, webhookSecret)`; timestamp anti-replay antes (`bitrix.webhook.ts:268-276`) e fingerprint de entrega depois |
+| Limite | `bitrix.webhook.ts` (comentário do fingerprint) | sem assinatura por requisição: `application_token` é fixo por conexão — vazou, vale até regenerar |
 
 ### 2.3 Cifra em repouso e rotação da chave mestra
 

@@ -10,9 +10,9 @@ body:
   type: json
   content: |-
     {
-      "provider": "string",
-      "label": "string",
-      "config": {},
+      "provider": "hubspot",
+      "label": "HubSpot (exemplo)",
+      "config": { "accessToken": "SEU_ACCESS_TOKEN" },
       "inboundEventsEnabled": true
     }
   $type: |-
@@ -20,17 +20,29 @@ body:
       "type": "object",
       "properties": {
         "provider": {
-          "type": "string"
+          "type": "string",
+          "enum": ["hubspot", "pipedrive", "rdstation", "monday"],
+          "example": "hubspot"
         },
         "label": {
           "type": "string"
         },
         "config": {
           "type": "object",
-          "description": "Credenciais/configuração do provider (cifradas em repouso)"
+          "description": "Credenciais/configuração do provider (cifradas em repouso). Credencial não vazia exigida: hubspot accessToken; pipedrive apiKey ou accessToken; rdstation accessToken ou apiKey; monday apiKey ou accessToken. Forma inválida responde 422 sem ecoar a config.",
+          "properties": {
+            "accessToken": { "type": "string" },
+            "refreshToken": { "type": "string" },
+            "expiresAt": { "type": "string" },
+            "apiKey": { "type": "string" },
+            "domain": { "type": "string" },
+            "boardId": { "type": "string" },
+            "pipelineId": { "type": "string" }
+          }
         },
         "inboundEventsEnabled": {
-          "type": "boolean"
+          "type": "boolean",
+          "default": false
         }
       },
       "required": [

@@ -9,6 +9,7 @@ import { fetchWithProviderRetry } from '@/lib/enrichment/providerFetch.js';
 import {
   type CrmConnectionConfig,
   type CrmProvider,
+  handleValidateConnectionError,
   type NormalizedLead,
   registerCrmProvider,
 } from '../shared/CrmProvider.js';
@@ -116,8 +117,8 @@ const RdStationProvider: CrmProvider = {
     try {
       await rdRequest('/users/me', config);
       return true;
-    } catch {
-      return false;
+    } catch (err) {
+      return handleValidateConnectionError(err, 'rdstation');
     }
   },
 };

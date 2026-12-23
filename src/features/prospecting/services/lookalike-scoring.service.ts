@@ -2,6 +2,7 @@ import type { Company, Prisma } from '@prisma/client';
 import { generateEmbedding } from '../../../lib/ai/gateway.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma, withRlsContext } from '../../../lib/prisma.js';
+import { hasVectorSupport, noteVectorSupportLost } from '../../knowledge/vector-support.js';
 
 // Um ou dois "vizinhos" não são sinal, são ruído — sem um mínimo de empresas já ganhas no tenant,
 // devolvemos null em vez de fingir confiança que não existe (cold start).
@@ -74,6 +75,11 @@ export async function updateCompanyProfileEmbedding(
     const text = buildCompanyProfileText(company);
     if (!text.trim()) return false;
 
+    // Banco sem pgvector: nem paga o embedding — não há cast ::vector que o grave.
+    // Cache compartilhado com a Base de Conhecimento (vector-support): a perda da
+    // extensão detectada aqui invalida lá, e vice-versa.
+    if (!(await hasVectorSupport())) return false;
+
     const vector = await generateEmbedding(text);
     if (!vector?.length || !vector.every((v) => Number.isFinite(v))) return false;
     const vectorString = `[${vector.join(',')}]`;
@@ -88,6 +94,9 @@ export async function updateCompanyProfileEmbedding(
     // Zero linhas afetadas (tenant divergente/RLS) não é sucesso.
     return affected === 1;
   } catch (error: any) {
+    // Extensão removida com o processo vivo: invalida o cache compartilhado na hora,
+    // senão cada enriquecimento repaga embedding e repete o cast condenado até o TTL.
+    noteVectorSupportLost(error);
     logger.error({ err: error, companyId }, 'Falha ao gerar embedding de perfil da empresa');
     return false;
   }
@@ -179,6 +188,9 @@ export async function computeLookalikeScore(
 
     return result;
   } catch (error: any) {
+    // Idem updateCompanyProfileEmbedding: perda provada invalida o cache compartilhado;
+    // erro qualquer não invalida (noteVectorSupportLost só age com prova do objeto).
+    noteVectorSupportLost(error);
     logger.error({ err: error, companyId }, 'Falha ao calcular lookalike score');
     return null;
   }

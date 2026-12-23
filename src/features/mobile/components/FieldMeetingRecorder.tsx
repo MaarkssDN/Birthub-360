@@ -21,12 +21,16 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type AudioRecordingResult,
   type AudioRecordingState,
   audioRecordingService,
 } from '../audioRecording.service.js';
+import {
+  MICROPHONE_EDUCATIONAL_EXPLANATION,
+  requestMicrophoneWithEducationalPrompt,
+} from '../../../mobile/native-audio/recorder.js';
 import { type OfflineSyncStats, offlineSyncService } from '../offlineSync.service.js';
 
 export interface FieldMeetingRecorderProps {
@@ -46,10 +50,27 @@ export function FieldMeetingRecorder({
   const [leadId, setLeadId] = useState(initialLeadId);
   const [meetingNotes, setMeetingNotes] = useState('');
   const [consentGranted, setConsentGranted] = useState(false);
+  const [consentGrantedAt, setConsentGrantedAt] = useState<string | null>(null);
+  const [educationalPromptAccepted, setEducationalPromptAccepted] = useState(false);
+  const [participantNamesText, setParticipantNamesText] = useState('');
+  const participantNames = participantNamesText
+    .split(',')
+    .map((n) => n.trim())
+    .filter(Boolean);
 
   const [recordingState, setRecordingState] = useState<AudioRecordingState>('idle');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [recordingResult, setRecordingResult] = useState<AudioRecordingResult | null>(null);
+  const recordingObjectUrl = useMemo(
+    () => (recordingResult ? URL.createObjectURL(recordingResult.blob) : null),
+    [recordingResult],
+  );
+  useEffect(
+    () => () => {
+      if (recordingObjectUrl) URL.revokeObjectURL(recordingObjectUrl);
+    },
+    [recordingObjectUrl],
+  );
 
   const [syncStats, setSyncStats] = useState<OfflineSyncStats>(() => offlineSyncService.getStats());
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -59,6 +80,10 @@ export function FieldMeetingRecorder({
   } | null>(null);
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  // Toque duplo não pode iniciar duas gravações nem enfileirar a mesma reunião
+  // duas vezes (cada enqueue gera idempotencyKey nova = conversa duplicada).
+  const startInFlightRef = useRef(false);
+  const saveInFlightRef = useRef(false);
 
   // Monitora estado do serviço de gravação
   useEffect(() => {
@@ -67,6 +92,32 @@ export function FieldMeetingRecorder({
     });
     return () => unsub();
   }, []);
+
+  // Sair da tela com gravação ativa não pode deixar o microfone aberto:
+  // desmontar cancela e fecha as tracks (o áudio não salvo é descartado).
+  const recordingStateRef = useRef(recordingState);
+  recordingStateRef.current = recordingState;
+  useEffect(
+    () => () => {
+      if (recordingStateRef.current === 'recording' || recordingStateRef.current === 'paused') {
+        audioRecordingService.cancelRecording();
+      }
+    },
+    [],
+  );
+
+  // Fechar/recarregar a aba com gravação ativa ou áudio não salvo perde a
+  // reunião: o navegador pede confirmação antes.
+  useEffect(() => {
+    const hasUnsaved =
+      recordingState === 'recording' || recordingState === 'paused' || recordingResult !== null;
+    if (!hasUnsaved) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [recordingState, recordingResult]);
 
   // Monitora fila e conectividade do OfflineSyncService
   useEffect(() => {
@@ -103,6 +154,16 @@ export function FieldMeetingRecorder({
   };
 
   const handleStartRecording = async () => {
+    if (startInFlightRef.current) return;
+    startInFlightRef.current = true;
+    try {
+      await startRecordingOnce();
+    } finally {
+      startInFlightRef.current = false;
+    }
+  };
+
+  const startRecordingOnce = async () => {
     setFeedback(null);
     if (!consentGranted) {
       setFeedback({
@@ -113,10 +174,55 @@ export function FieldMeetingRecorder({
       return;
     }
 
+    if (participantNames.length === 0) {
+      setFeedback({
+        type: 'error',
+        message: 'Informe quem consentiu (nomes dos participantes) antes de gravar.',
+      });
+      return;
+    }
+
+    if (!leadId.trim()) {
+      setFeedback({
+        type: 'error',
+        message: 'Informe o ID do lead titular antes de gravar (vínculo LGPD).',
+      });
+      return;
+    }
+
+    // Prompt educacional antes do prompt do SO: sem permissão concedida e sem
+    // explicação aceita nesta sessão, o primeiro toque só explica; o segundo
+    // pede a permissão ao sistema via fluxo educacional.
+    if (!educationalPromptAccepted && !(await audioRecordingService.hasPermission())) {
+      setEducationalPromptAccepted(true);
+      setFeedback({
+        type: 'info',
+        message: `${MICROPHONE_EDUCATIONAL_EXPLANATION} Toque em gravar novamente para autorizar o microfone.`,
+      });
+      return;
+    }
+
     try {
+      const permission = await requestMicrophoneWithEducationalPrompt({
+        showEducationalModal: async () => ({ userAcceptedExplanation: true }),
+        requestOsMicrophonePermission: async () =>
+          (await audioRecordingService.requestPermission()) ? 'granted' : 'denied',
+      });
+      if (permission.status !== 'granted') {
+        setFeedback({
+          type: 'error',
+          message: 'Permissão de microfone negada. Autorize nas configurações do aparelho.',
+        });
+        return;
+      }
       setRecordingResult(null);
       setElapsedSeconds(0);
-      await audioRecordingService.startRecording();
+      await audioRecordingService.startRecording({
+        consentGranted: true,
+        consentGrantedAt: consentGrantedAt ?? undefined,
+        consentMethod: 'FIELD_VERBAL_CONSENT',
+        textVersion: 'v1.0',
+      });
     } catch (err: any) {
       setFeedback({
         type: 'error',
@@ -129,13 +235,26 @@ export function FieldMeetingRecorder({
     if (recordingState === 'recording') {
       audioRecordingService.pauseRecording();
     } else if (recordingState === 'paused') {
-      audioRecordingService.resumeRecording();
+      try {
+        audioRecordingService.resumeRecording(consentGranted);
+      } catch (err: any) {
+        setFeedback({ type: 'error', message: err.message });
+      }
     }
   };
 
   const handleStopRecording = async () => {
     try {
       const result = await audioRecordingService.stopRecording();
+      if (result.durationMs < 1000) {
+        setRecordingResult(null);
+        setElapsedSeconds(0);
+        setFeedback({
+          type: 'error',
+          message: 'Gravação muito curta (menos de 1 segundo) e descartada. Grave novamente.',
+        });
+        return;
+      }
       setRecordingResult(result);
       setFeedback({
         type: 'info',
@@ -149,7 +268,30 @@ export function FieldMeetingRecorder({
     }
   };
 
+  // Descartar é direito do titular/operador: áudio gravado por engano ou com
+  // consentimento revogado não pode ter "salvar" como única saída.
+  const handleDiscard = () => {
+    if (recordingState === 'recording' || recordingState === 'paused') {
+      audioRecordingService.cancelRecording();
+    }
+    setRecordingResult(null);
+    setElapsedSeconds(0);
+    setConsentGranted(false);
+    setConsentGrantedAt(null);
+    setFeedback({ type: 'info', message: 'Gravação descartada. Nenhum áudio foi salvo.' });
+  };
+
   const handleSaveAndSync = async () => {
+    if (saveInFlightRef.current) return;
+    saveInFlightRef.current = true;
+    try {
+      await saveAndSyncOnce();
+    } finally {
+      saveInFlightRef.current = false;
+    }
+  };
+
+  const saveAndSyncOnce = async () => {
     if (!recordingResult) {
       setFeedback({
         type: 'error',
@@ -173,11 +315,13 @@ export function FieldMeetingRecorder({
       const item = await audioRecordingService.recordFieldMeetingAndEnqueue(
         {
           title: title.trim() || 'Reunião de Campo',
-          leadId: leadId.trim() || undefined,
+          leadId: leadId.trim(),
           meetingNotes: meetingNotes.trim() || undefined,
           consentGranted: true,
+          consentGrantedAt: recordingResult.consentGrantedAt,
           consentMethod: 'FIELD_VERBAL_CONSENT',
           textVersion: 'v1.0',
+          participantNames,
         },
         recordingResult,
       );
@@ -309,6 +453,7 @@ export function FieldMeetingRecorder({
           </label>
           <input
             id="field-meeting-title"
+            maxLength={200}
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -323,10 +468,13 @@ export function FieldMeetingRecorder({
             htmlFor="field-meeting-lead-id"
             className="block text-xs font-medium text-ink/70 mb-1"
           >
-            ID do Lead ou Oportunidade (Opcional)
+            ID do Lead titular (obrigatório)
           </label>
           <input
             id="field-meeting-lead-id"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             type="text"
             value={leadId}
             onChange={(e) => setLeadId(e.target.value)}
@@ -337,6 +485,24 @@ export function FieldMeetingRecorder({
         </div>
       </div>
 
+      <div>
+        <label
+          htmlFor="field-meeting-participants"
+          className="block text-xs font-medium text-ink/70 mb-1"
+        >
+          Quem consentiu (nomes, separados por vírgula)
+        </label>
+        <input
+          id="field-meeting-participants"
+          type="text"
+          value={participantNamesText}
+          onChange={(e) => setParticipantNamesText(e.target.value)}
+          disabled={recordingState === 'recording' || recordingState === 'paused'}
+          placeholder="Ex: Maria Silva, João Souza"
+          className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-line bg-surface text-ink focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+        />
+      </div>
+
       {/* Caixa de Consentimento LGPD Obrigatório */}
       <div className="p-4 rounded-xl border border-indigo-100 dark:border-indigo-900/50 bg-indigo-50/50 dark:bg-indigo-950/20 flex items-start gap-3">
         <ShieldCheck className="w-5 h-5 text-indigo-600 flex-shrink-0 mt-0.5" />
@@ -345,8 +511,11 @@ export function FieldMeetingRecorder({
             <input
               type="checkbox"
               checked={consentGranted}
-              onChange={(e) => setConsentGranted(e.target.checked)}
-              disabled={recordingState === 'recording'}
+              onChange={(e) => {
+                setConsentGranted(e.target.checked);
+                setConsentGrantedAt(e.target.checked ? new Date().toISOString() : null);
+              }}
+              disabled={recordingState === 'recording' || recordingState === 'paused'}
               className="mt-1 w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
             />
             <span className="text-xs text-ink/80 leading-relaxed select-none">
@@ -369,7 +538,7 @@ export function FieldMeetingRecorder({
         {/* Indicador de Status Visual */}
         <div className="flex items-center gap-2">
           {recordingState === 'recording' && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 animate-pulse">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 motion-safe:animate-pulse">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-600" />
               Gravando Áudio em Campo...
             </span>
@@ -397,7 +566,7 @@ export function FieldMeetingRecorder({
             <button
               type="button"
               onClick={handleStartRecording}
-              className="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-lg flex items-center justify-center transition active:scale-95"
+              className="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-lg flex items-center justify-center transition motion-safe:active:scale-95"
               title="Iniciar Gravação"
             >
               <Mic className="w-8 h-8" />
@@ -409,7 +578,7 @@ export function FieldMeetingRecorder({
               <button
                 type="button"
                 onClick={handlePauseResume}
-                className="w-12 h-12 rounded-full bg-surface border border-line hover:bg-surface-alt text-ink shadow-sm flex items-center justify-center transition active:scale-95"
+                className="w-12 h-12 rounded-full bg-surface border border-line hover:bg-surface-alt text-ink shadow-sm flex items-center justify-center transition motion-safe:active:scale-95"
                 title={recordingState === 'recording' ? 'Pausar' : 'Retomar'}
               >
                 {recordingState === 'recording' ? (
@@ -422,7 +591,7 @@ export function FieldMeetingRecorder({
               <button
                 type="button"
                 onClick={handleStopRecording}
-                className="w-14 h-14 rounded-full bg-ink hover:bg-ink/90 text-surface shadow-md flex items-center justify-center transition active:scale-95"
+                className="w-14 h-14 rounded-full bg-ink hover:bg-ink/90 text-surface shadow-md flex items-center justify-center transition motion-safe:active:scale-95"
                 title="Parar e Finalizar"
               >
                 <Square className="w-6 h-6 fill-current" />
@@ -437,7 +606,7 @@ export function FieldMeetingRecorder({
             <span className="text-xs font-medium text-ink/70">Prévia do áudio gravado:</span>
             <audio
               controls
-              src={URL.createObjectURL(recordingResult.blob)}
+              src={recordingObjectUrl ?? undefined}
               className="w-full h-10 rounded-lg"
             />
             <span className="text-[11px] text-ink/50 text-right">
@@ -459,6 +628,7 @@ export function FieldMeetingRecorder({
         </label>
         <textarea
           id="field-meeting-notes"
+          maxLength={5000}
           rows={3}
           value={meetingNotes}
           onChange={(e) => setMeetingNotes(e.target.value)}
@@ -467,13 +637,24 @@ export function FieldMeetingRecorder({
         />
       </div>
 
+      {(recordingState === 'recording' || recordingState === 'paused' || recordingResult) && (
+        <button
+          type="button"
+          onClick={handleDiscard}
+          disabled={isSubmitting}
+          className="w-full py-2.5 px-4 rounded-xl font-medium text-sm text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition disabled:opacity-50"
+        >
+          Descartar gravação
+        </button>
+      )}
+
       {/* Botão de Envio / Enfileiramento */}
       {recordingResult && (
         <button
           type="button"
           onClick={handleSaveAndSync}
           disabled={isSubmitting}
-          className="w-full py-3.5 px-4 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] transition shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
+          className="w-full py-3.5 px-4 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-700 motion-safe:active:scale-[0.99] transition shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
         >
           {isSubmitting ? (
             <>

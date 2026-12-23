@@ -28,6 +28,7 @@ const publicBookingLinkFindUnique = vi.fn();
 const userFindUnique = vi.fn();
 const organizationFindUnique = vi.fn();
 const companyUpsert = vi.fn();
+const contactFindFirst = vi.fn();
 const contactCreate = vi.fn();
 const leadCreate = vi.fn();
 const activityFindFirst = vi.fn();
@@ -35,7 +36,7 @@ const activityFindMany = vi.fn();
 const activityCreate = vi.fn();
 const activityUpdate = vi.fn();
 const sendEmailMock = vi.fn().mockResolvedValue({ messageId: null });
-const cadenceRunFindFirst = vi.fn();
+const cadenceRunFindMany = vi.fn();
 const cadenceRunUpdate = vi.fn();
 const cadenceCalendarEventCreate = vi.fn();
 
@@ -45,8 +46,15 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
     user: { findUnique: (...a: unknown[]) => userFindUnique(...a) },
     organization: { findUnique: (...a: unknown[]) => organizationFindUnique(...a) },
     company: { upsert: (...a: unknown[]) => companyUpsert(...a) },
-    contact: { create: (...a: unknown[]) => contactCreate(...a) },
-    lead: { create: (...a: unknown[]) => leadCreate(...a) },
+    contact: {
+      findFirst: (...a: unknown[]) => contactFindFirst(...a),
+      create: (...a: unknown[]) => contactCreate(...a),
+    },
+    lead: {
+      findFirst: async () => null,
+      create: (...a: unknown[]) => leadCreate(...a),
+      update: async () => ({ id: 'lead-1' }),
+    },
     activity: {
       findFirst: (...a: unknown[]) => activityFindFirst(...a),
       findMany: (...a: unknown[]) => activityFindMany(...a),
@@ -54,7 +62,7 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
       update: (...a: unknown[]) => activityUpdate(...a),
     },
     cadenceRun: {
-      findFirst: (...a: unknown[]) => cadenceRunFindFirst(...a),
+      findMany: (...a: unknown[]) => cadenceRunFindMany(...a),
       update: (...a: unknown[]) => cadenceRunUpdate(...a),
     },
     cadenceCalendarEvent: { create: (...a: unknown[]) => cadenceCalendarEventCreate(...a) },
@@ -111,6 +119,7 @@ beforeEach(() => {
   userFindUnique.mockResolvedValue(HOST_USER);
   organizationFindUnique.mockResolvedValue(HOST_ORG);
   companyUpsert.mockResolvedValue({ id: 'company-1' });
+  contactFindFirst.mockResolvedValue(null);
   contactCreate.mockResolvedValue({ id: 'contact-1' });
   leadCreate.mockResolvedValue({ id: 'lead-1' });
   activityFindFirst.mockResolvedValue(null);
@@ -118,7 +127,7 @@ beforeEach(() => {
   activityCreate.mockResolvedValue({ id: 'activity-1' });
   // Sem conflito de horário por padrão — os testes de conflito específicos sobrescrevem isto.
   activityFindFirst.mockResolvedValue(null);
-  cadenceRunFindFirst.mockResolvedValue(null);
+  cadenceRunFindMany.mockResolvedValue([]);
   cadenceRunUpdate.mockResolvedValue({});
   cadenceCalendarEventCreate.mockResolvedValue({});
 });
@@ -371,7 +380,7 @@ describe('POST /public-book/:slug — Meet + confirmação por e-mail (Meeting H
 
   describe('ACH-17-04: CadenceCalendarEvent do lead com cadência ativa (ONDA-021 P0-03)', () => {
     beforeEach(() => {
-      cadenceRunFindFirst.mockResolvedValue({ id: 'run-1', leadId: 'lead-1' });
+      cadenceRunFindMany.mockResolvedValue([{ id: 'run-1', leadId: 'lead-1' }]);
     });
 
     it('Google Calendar falha: grava googleEventId null — nunca um ID sintético booking-*', async () => {

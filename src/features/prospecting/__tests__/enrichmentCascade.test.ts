@@ -26,6 +26,7 @@ vi.mock('@/lib/prisma', () => ({
       updateMany: vi.fn(),
     },
     lead: {
+      update: vi.fn(),
       updateMany: vi.fn(),
     },
     contact: {
@@ -103,6 +104,7 @@ describe('runEnrichmentCascade', () => {
     vi.clearAllMocks();
     vi.mocked(prisma.company.updateMany).mockResolvedValue({ count: 1 } as never);
     vi.mocked(prisma.lead.updateMany).mockResolvedValue({ count: 0 } as never);
+    vi.mocked(prisma.company.update).mockResolvedValue({} as never);
     vi.mocked(prisma.enrichmentLog.create).mockResolvedValue({} as never);
     vi.mocked(prisma.contact.create).mockResolvedValue({} as never);
     // Defaults sãos (sobrescritos por teste quando o cenário exige outra coisa) — sem isso, um

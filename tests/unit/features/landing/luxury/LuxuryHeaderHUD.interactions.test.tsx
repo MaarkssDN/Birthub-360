@@ -54,16 +54,15 @@ describe('LuxuryHeaderHUD — interações', () => {
     expect(header.className).toContain('backdrop-blur-xl');
   });
 
-  it('telemetria de latência oscila via intervalo e links da nav tocam som de foco', () => {
+  it('não exibe telemetria fabricada e links da nav tocam som de foco', () => {
     vi.useFakeTimers();
     renderHeader();
 
-    expect(screen.getByText(/LATÊNCIA:/)).toBeInTheDocument();
+    expect(screen.queryByText(/LATÊNCIA:/)).not.toBeInTheDocument();
     act(() => {
-      vi.advanceTimersByTime(4600);
+      vi.advanceTimersByTime(10000);
     });
-    // intervalo executou sem erro — valor continua renderizado
-    expect(screen.getByText(/\d+(\.\d)?ms/)).toBeInTheDocument();
+    expect(screen.queryByText(/\d+(\.\d)?ms/)).not.toBeInTheDocument();
 
     for (const name of ['A Tese', 'Órbita 360º', 'Enxame IA', 'Métricas']) {
       const link = screen.getByRole('link', { name });

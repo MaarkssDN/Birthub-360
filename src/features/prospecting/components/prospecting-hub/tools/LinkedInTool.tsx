@@ -14,9 +14,11 @@ import { LinkedinIcon as Linkedin } from '../../../../../components/ui/icons/Lin
 import { BRAND } from '../../../../../config/brand.js';
 import { api } from '../../../../../lib/api.js';
 import {
-  ESTADO_OPTIONS,
-  SEGMENTO_OPTIONS,
   BIRTHHUB360_SEGMENTO_OPTIONS,
+  ESTADO_OPTIONS,
+  ESTADO_UF_OPTIONS,
+  normalizeEstadoOption,
+  SEGMENTO_OPTIONS,
 } from '../../../../../shared/constants/icp-options.js';
 import type {
   DecisionMaker,
@@ -72,12 +74,15 @@ export function LinkedInTool({ configured }: { configured: boolean }) {
   const [promoted, setPromoted] = useState<Record<string, PromoteResult>>({});
 
   const searchCompanies = async () => {
+    const estado = normalizeEstadoOption(companyCriteria.estado);
+    const searchCriteria = { ...companyCriteria, estado, localizacao: estado };
+    setCompanyCriteria(searchCriteria);
     setIsSearchingCompanies(true);
     setCompanyError(null);
     try {
       const result = await api.post<{ candidates: ProspectCandidate[]; error?: string }>(
         '/api/prospecting/tools/apollo',
-        companyCriteria,
+        searchCriteria,
         { timeoutMs: 30_000 },
       );
       setCompanyTotal(result.candidates.length);
@@ -270,10 +275,14 @@ export function LinkedInTool({ configured }: { configured: boolean }) {
                     localizacao: e.target.value,
                   })
                 }
+                onBlur={(e) => {
+                  const estado = normalizeEstadoOption(e.target.value);
+                  setCompanyCriteria({ ...companyCriteria, estado, localizacao: estado });
+                }}
               />
               <datalist id="li-estado-suggestions">
-                {ESTADO_OPTIONS.map((uf) => (
-                  <option key={uf} value={uf} />
+                {ESTADO_OPTIONS.map((estado, i) => (
+                  <option key={estado} value={estado} label={ESTADO_UF_OPTIONS[i]} />
                 ))}
               </datalist>
             </div>
@@ -422,7 +431,7 @@ export function LinkedInTool({ configured }: { configured: boolean }) {
                   <a
                     href={dm.linkedinUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="flex items-center gap-1 text-xs text-blue-500 hover:underline"
                   >
                     <Linkedin size={12} /> Abrir perfil
@@ -506,7 +515,7 @@ export function LinkedInTool({ configured }: { configured: boolean }) {
               <a
                 href={manualLink.href}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="flex items-center gap-1.5 text-xs text-blue-500 hover:underline"
               >
                 <ExternalLink size={12} />{' '}

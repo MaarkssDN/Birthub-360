@@ -8,7 +8,7 @@ import { MagneticButton } from './MagneticButton.js';
 const TEAM_SIZES = ['1 a 5', '6 a 15', '16 a 50', '50+'] as const;
 
 const inputClass =
-  'w-full px-4 py-3 rounded-lg bg-black/50 border border-white/[0.12] text-[#F8F9FF] text-sm focus:outline-none focus:border-[#00D4FF] focus:ring-1 focus:ring-[#00D4FF] transition-colors placeholder:text-white/30';
+  'w-full px-4 py-3 rounded-lg bg-black/50 border border-white/[0.12] text-[#F8F9FF] text-sm focus:outline-none focus:border-[#00D4FF] focus:ring-1 focus:ring-[#00D4FF] transition-colors placeholder:text-white/60';
 const labelClass = 'block text-xs font-mono uppercase text-[#9EADC8] mb-1.5 font-semibold';
 
 export function Act6PrivatePortal() {
@@ -27,7 +27,11 @@ export function Act6PrivatePortal() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.email || !form.consent) return;
+    if (isSubmitting) return;
+    if (!form.email || !form.consent) {
+      setError('Informe o e-mail corporativo e autorize o contato (LGPD) para continuar.');
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
@@ -128,16 +132,22 @@ export function Act6PrivatePortal() {
 
               <div>
                 <label htmlFor="portal-name" className={labelClass}>
-                  Nome Completo
+                  Nome Completo <span aria-hidden="true">*</span>
                 </label>
                 <input
                   id="portal-name"
+                  autoComplete="name"
+                  name="nome"
                   type="text"
+                  autoComplete="name"
                   required
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? 'portal-form-error' : undefined}
                   value={form.nome}
-                  onFocus={() => SoundFX.play('focus')}
                   onChange={(e) => setForm({ ...form, nome: e.target.value })}
                   placeholder="Ex: Carlos Eduardo de Oliveira"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'portal-form-error' : undefined}
                   className={inputClass}
                 />
               </div>
@@ -145,31 +155,45 @@ export function Act6PrivatePortal() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="portal-email" className={labelClass}>
-                    E-mail Corporativo
+                    E-mail Corporativo <span aria-hidden="true">*</span>
                   </label>
                   <input
                     id="portal-email"
+                    autoComplete="email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
+                    inputMode="email"
                     required
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? 'portal-form-error' : undefined}
                     value={form.email}
-                    onFocus={() => SoundFX.play('focus')}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     placeholder="carlos@suaempresa.com.br"
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? 'portal-form-error' : undefined}
                     className={inputClass}
                   />
                 </div>
                 <div>
                   <label htmlFor="portal-whatsapp" className={labelClass}>
-                    WhatsApp
+                    WhatsApp <span aria-hidden="true">*</span>
                   </label>
                   <input
                     id="portal-whatsapp"
+                    autoComplete="tel"
+                    name="whatsapp"
                     type="tel"
+                    autoComplete="tel"
+                    inputMode="tel"
                     required
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? 'portal-form-error' : undefined}
                     value={form.whatsapp}
-                    onFocus={() => SoundFX.play('focus')}
                     onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
                     placeholder="(11) 99999-9999"
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? 'portal-form-error' : undefined}
                     className={inputClass}
                   />
                 </div>
@@ -181,9 +205,11 @@ export function Act6PrivatePortal() {
                 </label>
                 <input
                   id="portal-company"
+                  autoComplete="organization"
+                  name="empresa"
                   type="text"
+                  autoComplete="organization"
                   value={form.empresa}
-                  onFocus={() => SoundFX.play('focus')}
                   onChange={(e) => setForm({ ...form, empresa: e.target.value })}
                   placeholder="Ex: Logística Nacional"
                   className={inputClass}
@@ -216,18 +242,27 @@ export function Act6PrivatePortal() {
                   id="portal-consent"
                   type="checkbox"
                   required
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? 'portal-form-error' : undefined}
                   checked={form.consent}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'portal-form-error' : undefined}
                   onChange={(e) => setForm({ ...form, consent: e.target.checked })}
                   className="mt-1 h-4 w-4 shrink-0 accent-[#00D4FF]"
                 />
                 <label htmlFor="portal-consent" className="text-xs text-[#9EADC8] leading-relaxed">
                   Autorizo o contato da equipe Birth Hub 360° sobre esta solicitação de sessão
-                  executiva, conforme a LGPD.
+                  executiva, conforme a LGPD. <span aria-hidden="true">*</span>
                 </label>
               </div>
 
               {error && (
-                <p role="alert" className="text-xs text-[#FF2D9B] text-center">
+                <p id="portal-form-error" role="alert" className="text-xs text-[#FF2D9B] text-center">
+                <p
+                  id="portal-form-error"
+                  role="alert"
+                  className="text-xs text-[#FF2D9B] text-center"
+                >
                   {error}
                 </p>
               )}

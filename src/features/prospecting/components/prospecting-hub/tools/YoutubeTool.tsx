@@ -131,7 +131,7 @@ export function YoutubeTool(_props: { configured: boolean }) {
                 <a
                   href={info.authorUrl || info.videoUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="text-xs text-ink-2 hover:text-ink"
                 >
                   {info.authorName}
@@ -140,7 +140,7 @@ export function YoutubeTool(_props: { configured: boolean }) {
               <a
                 href={info.videoUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="flex items-center gap-1 text-xs text-brand hover:underline pt-1"
               >
                 <ExternalLink size={12} /> Abrir no YouTube

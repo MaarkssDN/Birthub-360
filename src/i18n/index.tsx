@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { safeStorageGet, safeStorageSet } from '../lib/safeStorage.js';
 
 export type Locale = 'pt-BR' | 'en-US';
 export type TranslationVars = Record<string, string | number>;
@@ -141,9 +142,22 @@ function isLocale(value: string | null): value is Locale {
 }
 
 function readStoredLocale(): Locale {
-  if (typeof window === 'undefined') return 'pt-BR';
-  const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+  // safeStorageGet: storage bloqueado/sem window → null → fallback pt-BR
+  // (equivalente ao try/catch de 2cbc9bb5; provider monta na raiz do App).
+  const stored = safeStorageGet(LOCALE_STORAGE_KEY);
   return isLocale(stored) ? stored : 'pt-BR';
+  if (typeof window === 'undefined') return 'pt-BR';
+  try {
+    const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    return isLocale(stored) ? stored : 'pt-BR';
+  } catch {
+    // Storage bloqueado (Safari privado, política do navegador/WebView) pode
+    // lançar no acesso — locale é preferência descartável e o provider monta
+    // na raiz do App, então a falha aqui derrubaria a árvore inteira.
+    // Guarda local; unificar com readShellStorage quando a pilha app-shell
+    // (safeStorage) integrar na main.
+    return 'pt-BR';
+  }
 }
 
 export function translate(locale: Locale, key: string, vars?: TranslationVars): string {
@@ -167,7 +181,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(readStoredLocale);
 
   useEffect(() => {
-    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    safeStorageSet(LOCALE_STORAGE_KEY, locale);
+    try {
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    } catch {
+      // Preferência não persistida (storage bloqueado/quota) — o locale em
+      // memória segue valendo; nunca derrubar o app por isso.
+    }
   }, [locale]);
 
   const setLocale = useCallback((next: Locale) => setLocaleState(next), []);

@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import type { SVGProps } from 'react';
+import { iconAriaHiddenProps } from '../icons/brandIconBase.js';
 
 type PillarIconProps = SVGProps<SVGSVGElement> & {
   isActive?: boolean;
@@ -21,6 +22,9 @@ export function HubIcon({ isActive, className = '', ...props }: PillarIconProps)
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
@@ -46,6 +50,9 @@ export function IntelligenceIcon({ isActive, className = '', ...props }: PillarI
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
@@ -75,6 +82,9 @@ export function OrchestrationIcon({ isActive, className = '', ...props }: Pillar
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <path
@@ -108,6 +118,9 @@ export function PerformanceIcon({ isActive, className = '', ...props }: PillarIc
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
@@ -142,6 +155,9 @@ export function ForecastIcon({ isActive, className = '', ...props }: PillarIconP
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <path
@@ -175,6 +191,9 @@ export function AIIcon({ isActive, className = '', ...props }: PillarIconProps) 
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <motion.path
@@ -201,6 +220,9 @@ export function AutomationIcon({ isActive, className = '', ...props }: PillarIco
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <path
@@ -235,6 +257,9 @@ export function EngagementIcon({ isActive, className = '', ...props }: PillarIco
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <circle
@@ -274,6 +299,9 @@ export const PILLAR_ICONS: Record<string, React.FC<PillarIconProps>> = {
       stroke="currentColor"
       strokeWidth="1.5"
       className={className}
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <path d="M12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15Z" />

@@ -19,7 +19,8 @@ vi.mock('../../../../src/lib/logger.js', () => ({
   logger: { warn: vi.fn(), error: vi.fn() },
 }));
 
-const { acquireDistributedLock } = await import('../../../../src/lib/queue/distributedLock.js');
+const { acquireDistributedLock, startDistributedLockHeartbeat } =
+  await import('../../../../src/lib/queue/distributedLock.js');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -125,5 +126,47 @@ describe('acquireDistributedLock', () => {
     const lock = await acquireDistributedLock('k:lock', 60);
     await expect(lock.renew(60)).resolves.toBe(true);
     expect(cacheEval).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('startDistributedLockHeartbeat', () => {
+  it('renova a cada TTL/3 e para ao perder a posse', async () => {
+    vi.useFakeTimers();
+    try {
+      const renew = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+      const onLost = vi.fn();
+      const stop = startDistributedLockHeartbeat(
+        { runId: 'r1', acquired: true, reason: 'acquired', renew, release: vi.fn() },
+        90,
+        onLost,
+      );
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(renew).toHaveBeenCalledTimes(1);
+      expect(renew).toHaveBeenCalledWith(90);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(renew).toHaveBeenCalledTimes(2);
+      expect(onLost).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(90_000);
+      expect(renew).toHaveBeenCalledTimes(2);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não agenda nada sem posse', async () => {
+    vi.useFakeTimers();
+    try {
+      const renew = vi.fn();
+      startDistributedLockHeartbeat(
+        { runId: 'r2', acquired: false, reason: 'contended', renew, release: vi.fn() },
+        90,
+      );
+      await vi.advanceTimersByTimeAsync(90_000);
+      expect(renew).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

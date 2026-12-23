@@ -116,6 +116,7 @@ describe('reconcileFaturaStripePayment — FIX-CRM-RECEITA-23 artefato de cópia
 
     expect(result.status).toBe('Pago');
     expect(crmCommercialDocumentFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: DOC_ID, organizationId: ORG, deletedAt: null } }),
       expect.objectContaining({ where: { id: DOC_ID, organizationId: ORG } }),
     );
     expect(getStripeChargeMock).toHaveBeenCalledWith(ORG, 'conn-1', 'pi_123');
@@ -130,6 +131,7 @@ describe('reconcileFaturaStripePayment — FIX-CRM-RECEITA-23 artefato de cópia
     );
     expect(crmCommercialDocumentUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { id: DOC_ID, organizationId: ORG, deletedAt: null },
         where: { id: DOC_ID, organizationId: ORG },
         data: expect.objectContaining({
           status: 'Pago',

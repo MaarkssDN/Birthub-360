@@ -3,6 +3,27 @@ import { logger } from '../../../lib/logger.js';
 import type { PlaceCandidate, PlaceSearchResult } from './places.service.js';
 
 const NOMINATIM_BASE_URL = 'https://nominatim.openstreetmap.org/search';
+
+/**
+ * Artefato de cópia (planilha/PDF/página): URL/query coladas em largura total ou com
+ * caractere invisível ("ｈｔｔｐｓ://www.youtube.com/...", "São\u200b Paulo") não casam
+ * o host real nem a busca, e só-invisível passava no `trim()` gastando rede numa
+ * consulta fantasma. NFKC dobra fullwidth/NBSP e zero-width/BOM/hífen suave saem —
+ * nenhum faz parte de URL, nome ou telefone reais; caixa e acento são preservados.
+ * Só-invisível vale ausente.
+ */
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
+    .trim();
+}
+
+function cleanCopyTextOrUndefined(value: unknown): string | undefined {
+  return cleanCopyText(value) || undefined;
+}
+
 const NOMINATIM_HEADERS = {
   'User-Agent': 'Birthub360/1.0 (commercial-prospecting; contact=local-app)',
   Accept: 'application/json',
@@ -62,31 +83,40 @@ export async function searchNominatimCandidates(
   query: string,
   count: number,
 ): Promise<PlaceCandidate[]> {
-  if (!query.trim()) return [];
+  const cleanedQuery = cleanCopyText(query);
+  if (!cleanedQuery) return [];
 
   try {
-    const data = await fetchNominatim(query, count);
+    const data = await fetchNominatim(cleanedQuery, count);
 
-    return data.map((p) => {
+    const seen = new Set<string>();
+    const candidates: PlaceCandidate[] = [];
+    for (const p of data) {
       const addr = p.address || {};
-      const city = addr.city || addr.town || addr.village;
-      const state = addr.state;
+      const city = cleanCopyTextOrUndefined(addr.city || addr.town || addr.village);
+      const state = cleanCopyTextOrUndefined(addr.state);
       const tags = p.extratags || {};
-
+      const address = cleanCopyTextOrUndefined(p.display_name);
       const tradeName =
-        p.namedetails?.name || p.name || p.display_name?.split(',')[0] || 'Empresa sem nome';
-
-      return {
+        cleanCopyText(p.namedetails?.name) ||
+        cleanCopyText(p.name) ||
+        cleanCopyText(address?.split(',')[0]);
+      if (!tradeName) continue;
+      const key = `${tradeName.toLowerCase()}|${(address || '').toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      candidates.push({
         tradeName,
-        address: p.display_name,
+        address,
         city,
         state,
         rating: undefined,
         userRatingCount: undefined,
-        phone: tags.phone || tags['contact:phone'],
-        website: tags.website || tags['contact:website'],
-      } satisfies PlaceCandidate;
-    });
+        phone: cleanCopyTextOrUndefined(tags.phone || tags['contact:phone']),
+        website: cleanCopyTextOrUndefined(tags.website || tags['contact:website']),
+      } satisfies PlaceCandidate);
+    }
+    return candidates;
   } catch {
     logger.error({ provider: 'nominatim' }, 'Nominatim discovery failed');
     throw new Error('Nominatim indisponível durante a consulta');
@@ -98,7 +128,8 @@ export async function searchNominatimPlace(
   companyName: string,
   locationStr: string,
 ): Promise<PlaceSearchResult | null> {
-  const query = `${companyName} ${locationStr}`.trim();
+  const cleanedCompany = cleanCopyText(companyName);
+  const query = `${cleanedCompany} ${cleanCopyText(locationStr)}`.trim();
   if (!query) return null;
 
   try {
@@ -106,13 +137,17 @@ export async function searchNominatimPlace(
     if (!place) return null;
 
     const tags = place.extratags || {};
+    const formattedAddress = cleanCopyTextOrUndefined(place.display_name);
     return {
-      id: `osm:${place.osm_type || 'place'}:${place.osm_id || place.place_id}`,
+      id: `osm:${cleanCopyText(place.osm_type) || 'place'}:${place.osm_id || place.place_id}`,
       displayName:
-        place.namedetails?.name || place.name || place.display_name?.split(',')[0] || companyName,
-      formattedAddress: place.display_name,
-      nationalPhoneNumber: tags.phone || tags['contact:phone'],
-      websiteUri: tags.website || tags['contact:website'],
+        cleanCopyText(place.namedetails?.name) ||
+        cleanCopyText(place.name) ||
+        cleanCopyText(formattedAddress?.split(',')[0]) ||
+        cleanedCompany,
+      formattedAddress,
+      nationalPhoneNumber: cleanCopyTextOrUndefined(tags.phone || tags['contact:phone']),
+      websiteUri: cleanCopyTextOrUndefined(tags.website || tags['contact:website']),
     };
   } catch (error: any) {
     logger.error({ err: error, companyName, locationStr }, 'Error searching Nominatim place');

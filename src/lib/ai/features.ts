@@ -17,13 +17,22 @@ import { getAiModel } from './gateway.js';
  */
 export type PiiValue = { token: string; value: string | null | undefined };
 
+/** Abort/deadline do chamador (ex.: desconexão HTTP) entregues ao fetch do provider. */
+export interface AiFeatureOptions {
+  signal?: AbortSignal;
+  deadlineMs?: number;
+  /** Teto absoluto da rota (epoch ms); reparo JSON só usa o restante. */
+  deadlineAt?: number;
+}
+
 const callModel = async (
   systemPrompt: string,
   userPrompt: string,
   model: string = 'local-llama3',
   piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
 ) => {
-  const aiModel = getAiModel(model);
+  const aiModel = getAiModel(model, 0.7, 'system', options);
   const minimized =
     piiValues.length > 0
       ? minimizePii(userPrompt, piiValues)
@@ -78,8 +87,9 @@ const callModelJson = async <T>(
   schema: z.ZodType<T>,
   model: string = 'local-llama3-fast',
   piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
 ): Promise<T> => {
-  const aiModel = getAiModel(model);
+  const aiModel = getAiModel(model, 0.7, 'system', options);
   const jsonSystemPrompt = `${systemPrompt}\n\nRespond strictly in JSON format without markdown blocks or code formatting.`;
   const minimized =
     piiValues.length > 0
@@ -97,6 +107,10 @@ const callModelJson = async <T>(
   ]);
   const firstAttempt = parseAndValidate(rehydrate(first.content), schema);
   if (firstAttempt.success) return firstAttempt.data;
+
+  // Abort do chamador entre a primeira resposta e o reparo: não gastar outra
+  // chamada de modelo para quem já desconectou.
+  options?.signal?.throwIfAborted();
 
   const repaired = await aiModel.invoke([
     new SystemMessage(jsonSystemPrompt),
@@ -139,18 +153,24 @@ export type CategorizationResult = z.infer<typeof CategorizationSchema>;
 export type ActionItemsResult = z.infer<typeof ActionItemsSchema>;
 export type TranslationResult = z.infer<typeof TranslationSchema>;
 
-export const summarizeLead = async (leadData: string, piiValues: PiiValue[] = []) =>
+export const summarizeLead = async (
+  leadData: string,
+  piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
+) =>
   callModel(
     'Você é um assistente da Birth Hub 360 especializado em resumir perfis de leads no mercado B2B.',
     `Resuma as seguintes informações do lead de forma estratégica, focando em oportunidades de negócios e logística corporativa:\n${leadData}`,
     'local-llama3',
     piiValues,
+    options,
   );
 export const generateEmailDraft = async (
   context: string,
   goalOrCompany: string,
   maybeGoalOrPii?: string | PiiValue[],
   _organizationId?: string,
+  options?: AiFeatureOptions,
 ) => {
   const goal = typeof maybeGoalOrPii === 'string' ? maybeGoalOrPii : goalOrCompany;
   const piiValues = Array.isArray(maybeGoalOrPii) ? maybeGoalOrPii : [];
@@ -159,6 +179,7 @@ export const generateEmailDraft = async (
     `Escreva um e-mail profissional com foco em alta taxa de resposta.\nContexto: ${context}\nObjetivo: ${goal}`,
     'local-llama3',
     piiValues,
+    options,
   );
 };
 
@@ -166,134 +187,194 @@ export const generateSalesPitch = async (
   target: string,
   objective: string,
   _organizationId?: string,
+  options?: AiFeatureOptions,
 ) =>
   callModel(
     'Você é um especialista em vendas e pitch comercial B2B.',
     `Crie um pitch comercial de alto impacto para o seguinte público e objetivo:\nPúblico/Contexto: ${target}\nObjetivo: ${objective}`,
     'local-llama3',
+    [],
+    options,
   );
 
 export const handleSalesObjection = async (
   objection: string,
   context: string,
   _organizationId?: string,
+  options?: AiFeatureOptions,
 ) =>
   callModel(
     'Você é um treinador de vendas B2B focado em contorno de objeções.',
     `Contorne a seguinte objeção com base no contexto informado:\nObjeção: ${objection}\nContexto: ${context}`,
     'local-llama3',
+    [],
+    options,
   );
-export const predictConversionScore = async (leadData: string, piiValues: PiiValue[] = []) =>
+export const predictConversionScore = async (
+  leadData: string,
+  piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
+) =>
   callModel(
     'Você é um Analista de RevOps avançado da Birth Hub 360.',
     `Avalie os dados qualitativos deste lead B2B e forneça uma estimativa de probabilidade de conversão (0 a 100%). Justifique criticamente apontando sinais vitais de compra.\nDados: ${leadData}`,
     'local-llama3',
     piiValues,
+    options,
   );
 export const generateMeetingAgenda = async (
   topic: string,
   duration: string,
   piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
 ) =>
   callModel(
     'Você é um Consultor de Vendas Enterprise da Birth Hub 360.',
     `Gere uma pauta (agenda) estruturada, orientada a fechamento e discovery, para uma reunião B2B com os seguintes detalhes:\nTópico: ${topic}\nDuração: ${duration}`,
     'local-llama3',
     piiValues,
+    options,
   );
-export const draftFollowUp = async (previousInteraction: string, piiValues: PiiValue[] = []) =>
+export const draftFollowUp = async (
+  previousInteraction: string,
+  piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
+) =>
   callModel(
     'Você é um especialista em vendas B2B focado em cadências de follow-up que geram engajamento.',
     `Crie uma mensagem de follow-up engajadora (sem soar insistente demais) baseada na interação anterior:\nInteração Anterior: ${previousInteraction}`,
     'local-llama3',
     piiValues,
+    options,
   );
-export const scoreLeadQuality = async (leadData: string, piiValues: PiiValue[] = []) =>
+export const scoreLeadQuality = async (
+  leadData: string,
+  piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
+) =>
   callModel(
     'Você é um Diretor de Vendas B2B responsável por qualificação rigorosa (BANT/SPIN).',
     `Classifique a maturidade do lead (Fria, Morna, Quente) detalhando objetivamente por que essa classificação foi dada com base nos dados:\n${leadData}`,
     'local-llama3',
     piiValues,
+    options,
   );
 export const suggestNextAction = async (
   leadStatus: string,
   recentHistory: string,
   piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
 ) =>
   callModel(
     'Você é um mentor de Inside Sales B2B.',
     `Com base no status do lead e no histórico recente de touchpoints, sugira a próxima ação tática mais provável de gerar avanço no funil:\nStatus: ${leadStatus}\nHistórico: ${recentHistory}`,
     'local-llama3',
     piiValues,
+    options,
   );
-export const generateObjectionHandling = async (objection: string, piiValues: PiiValue[] = []) =>
+export const generateObjectionHandling = async (
+  objection: string,
+  piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
+) =>
   callModel(
     'Você é um treinador de objeções de vendas complexas (logística/tecnologia B2B).',
     `O prospect levantou a seguinte objeção. Forneça 3 estratégias de contorno (Reframe, Pivot, Case Study) para superá-la:\nObjeção: ${objection}`,
     'local-llama3',
     piiValues,
+    options,
   );
-export const analyzeCompetitors = async (companyDescription: string, piiValues: PiiValue[] = []) =>
+export const analyzeCompetitors = async (
+  companyDescription: string,
+  piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
+) =>
   callModel(
     'Você é um Inteligência de Mercado B2B (Competitive Intelligence).',
     `A partir da descrição desta empresa, deduz e liste quem seriam seus 5 prováveis concorrentes diretos no mercado (seja global ou LATAM):\n${companyDescription}`,
     'local-llama3',
     piiValues,
+    options,
   );
-export const generateElevatorPitch = async (productDetails: string, piiValues: PiiValue[] = []) =>
+export const generateElevatorPitch = async (
+  productDetails: string,
+  piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
+) =>
   callModel(
     'Você é um Copywriter de Vendas Enterprise.',
     `Crie um 'elevator pitch' magnético de no máximo 30 segundos (em formato de texto) destacando o ROI para este produto/serviço:\n${productDetails}`,
     'local-llama3',
     piiValues,
+    options,
   );
-export const identifyPainPoints = async (customerFeedback: string, piiValues: PiiValue[] = []) =>
+export const identifyPainPoints = async (
+  customerFeedback: string,
+  piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
+) =>
   callModel(
     'Você é um especialista em CS (Customer Success) e Discovery de vendas B2B.',
     `Mapeie e liste de forma acionável as dores primárias (pain points) explícitas e implícitas contidas neste feedback/ata de reunião:\n${customerFeedback}`,
     'local-llama3',
     piiValues,
+    options,
   );
 export const createColdCallScript = async (
   targetAudience: string,
   valueProposition: string,
   piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
 ) =>
   callModel(
     'Você é um SDR Outbound de alta conversão.',
     `Crie um script de Cold Call B2B (abertura, quebra-gelo, pitch de 15s e call-to-action) voltado para este cenário:\nPúblico-alvo: ${targetAudience}\nProposta de Valor: ${valueProposition}`,
     'local-llama3',
     piiValues,
+    options,
   );
-export const summarizeMeetingNotes = async (transcript: string, piiValues: PiiValue[] = []) =>
+export const summarizeMeetingNotes = async (
+  transcript: string,
+  piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
+) =>
   callModel(
     'Você é um BDR focado em documentação de CRM.',
     `Transforme a transcrição desta reunião de vendas B2B em um resumo executivo com os principais tópicos discutidos:\n${transcript}`,
     'local-llama3',
     piiValues,
+    options,
   );
 export const generateLinkedInMessage = async (
   prospectProfile: string,
   purpose: string,
   piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
 ) =>
   callModel(
     'Você é um estrategista de Social Selling no LinkedIn.',
     `Escreva uma mensagem de conexão hyper-personalizada (limite 300 caracteres) focada em conversão silenciosa:\nPerfil: ${prospectProfile}\nObjetivo: ${purpose}`,
     'local-llama3',
     piiValues,
+    options,
   );
-export const evaluateDealRisk = async (dealDetails: string, piiValues: PiiValue[] = []) =>
+export const evaluateDealRisk = async (
+  dealDetails: string,
+  piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
+) =>
   callModel(
     'Você é um Gerente de Pipeline de Vendas B2B (Deal Desk).',
     `Analise os sinais presentes nesta negociação, determine o Risco (Baixo, Médio, Alto) e aponte os buracos que o vendedor deixou abertos:\n${dealDetails}`,
     'local-llama3',
     piiValues,
+    options,
   );
 
 export const analyzeSentiment = async (
   text: string,
   piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
 ): Promise<SentimentResult> =>
   callModelJson<SentimentResult>(
     'Você é um sistema de análise de sentimentos NLP. Output no formato JSON: { "sentiment": "Positivo" | "Negativo" | "Neutro", "confidence": number }.',
@@ -301,10 +382,12 @@ export const analyzeSentiment = async (
     SentimentSchema,
     'local-llama3-fast',
     piiValues,
+    options,
   );
 export const extractKeywords = async (
   text: string,
   piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
 ): Promise<KeywordResult> =>
   callModelJson<KeywordResult>(
     'Você é um extrator de Named Entity Recognition. Extraia palavras-chave e tópicos comerciais B2B do texto. Output no formato JSON: { "keywords": ["string"] }.',
@@ -312,10 +395,12 @@ export const extractKeywords = async (
     KeywordSchema,
     'local-llama3-fast',
     piiValues,
+    options,
   );
 export const categorizeLead = async (
   leadDescription: string,
   piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
 ): Promise<CategorizationResult> =>
   callModelJson<CategorizationResult>(
     'Você é um classificador de verticais de mercado B2B. Output no formato JSON: { "industry": "string", "segment": "string", "reasoning": "string" }.',
@@ -323,6 +408,7 @@ export const categorizeLead = async (
     CategorizationSchema,
     'local-llama3-fast',
     piiValues,
+    options,
   );
 // CodeQL (achado real, PR #454): "system prompt injection" — `targetLanguage` (arg de texto
 // livre vindo direto do body de POST /toolkit/execute, ver intelligence.routes.ts, só validado
@@ -336,6 +422,7 @@ export const translateText = async (
   text: string,
   targetLanguage: string,
   piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
 ): Promise<TranslationResult> =>
   callModelJson<TranslationResult>(
     'Você é um tradutor API preciso. Output no formato JSON: { "translatedText": "string" }.',
@@ -344,10 +431,12 @@ Texto original: "${text}"`,
     TranslationSchema,
     'local-llama3-fast',
     piiValues,
+    options,
   );
 export const extractActionItems = async (
   transcript: string,
   piiValues: PiiValue[] = [],
+  options?: AiFeatureOptions,
 ): Promise<ActionItemsResult> =>
   callModelJson<ActionItemsResult>(
     'Você é um extrator de Next Steps (Action Items). Output no formato JSON: { "actionItems": [{ "task": "string", "owner": "string opcional", "deadline": "string opcional" }] }.',
@@ -355,4 +444,5 @@ export const extractActionItems = async (
     ActionItemsSchema,
     'local-llama3-fast',
     piiValues,
+    options,
   );

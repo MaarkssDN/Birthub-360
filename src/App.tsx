@@ -1,12 +1,14 @@
 import { MotionConfig } from 'framer-motion';
-import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { AppLayout, PageFallback } from './components/layout/AppLayout.js';
 import { ProtectedRoute } from './components/layout/ProtectedRoute.js';
 import { RequireModuleAccess } from './components/layout/RequireModuleAccess.js';
 import { RequireRole } from './components/layout/RequireRole.js';
+import { useRouteFocusTitle } from './components/layout/hooks/useRouteFocusTitle.js';
 import { ClickSpark } from './components/ui/ClickSpark.js';
+import { DESIGN_V2_FLAGS, isDesignV2Enabled } from './config/feature-flags.js';
 import { ActiveRecordProvider } from './contexts/ActiveRecordContext.js';
 import { AuthProvider } from './contexts/AuthContext.js';
 import { BrandProvider } from './contexts/BrandContext.js';
@@ -14,6 +16,9 @@ import { DailyClosingProvider } from './contexts/DailyClosingContext.js';
 import { ExperienceModeProvider } from './contexts/ExperienceModeContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
 import { I18nProvider } from './i18n/index.js';
+import { isDesignV2Enabled, DESIGN_V2_FLAGS } from './config/feature-flags.js';
+import { usePrefersReducedMotion } from './lib/motion.js';
+import { applyPublicRouteMeta } from './lib/public-route-meta.js';
 
 const SetupWizard = lazy(() =>
   import('./features/onboarding/components/SetupWizard.js').then((m) => ({
@@ -72,11 +77,24 @@ const PublicBookingPage = lazy(() =>
 );
 
 export default function App() {
+  const landingV2 = isDesignV2Enabled(DESIGN_V2_FLAGS.NEW_LANDING);
+  // Toggle in-app de reduced-motion força "always"; sem ele, "user" (SO).
+  const prefersReduced = usePrefersReducedMotion();
+  // Foco/título por troca de pathname (id3861): cobre subrota na mesma aba e
+  // rotas fora do MainLayout; query/âncora não roubam foco. Ver hook.
+  useRouteFocusTitle();
+  const { pathname } = useLocation();
+  // Title/description por rota pública (id4358): efeito do pai roda após os
+  // efeitos dos filhos, então vence o document.title da landing em /login e
+  // restaura o padrão ao sair dela; em /app/* não toca o título (MainLayout).
+  useEffect(() => {
+    applyPublicRouteMeta(pathname);
+  }, [pathname]);
   return (
     // reducedMotion="user" faz o framer-motion respeitar prefers-reduced-motion do SO/navegador,
     // complementando o @media (prefers-reduced-motion: reduce) já aplicado às animações CSS puras
     // em globals.css (que não cobre transitions/animate props do framer-motion).
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={prefersReduced ? 'always' : 'user'}>
       <I18nProvider>
         <ThemeProvider>
           <ExperienceModeProvider>

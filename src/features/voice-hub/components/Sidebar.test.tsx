@@ -86,6 +86,200 @@ describe('Sidebar', () => {
     // Real session user from useSessionStore (GET /api/auth/me), not a fabricated fallback.
     expect(screen.getByText('maria@teste.com')).toBeInTheDocument();
     expect(screen.getByText('admin')).toBeInTheDocument();
+  }, 60000);
+
+  it('recents do servidor não são sobrescritos antes do GET inicial resolver', async () => {
+    let resolveGet: (v: unknown) => void = () => undefined;
+    const getPromise = new Promise((resolve) => {
+      resolveGet = resolve;
+    });
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
+      init?.method === 'PUT'
+        ? Promise.resolve({ ok: true, json: async () => ({}) })
+        : getPromise,
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderSidebar();
+    // Antes do GET resolver, nenhum PUT de recentRoutes pode sair.
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PUT'),
+    ).toHaveLength(0);
+    resolveGet({
+      ok: true,
+      json: async () => ({ settings: { recentRoutes: ['/dashboard/agents'] } }),
+    });
+    await waitFor(() => {
+      const put = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit | undefined)?.method === 'PUT',
+      );
+      expect(put).toBeDefined();
+      expect(JSON.parse((put![1] as RequestInit).body as string)).toEqual({
+        settings: { recentRoutes: ['/dashboard', '/dashboard/agents'] },
+      });
+    });
+  });
+
+  it('settings com tipos inesperados não quebram a Sidebar', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          settings: { favorites: 'não-array', recentRoutes: ['/dashboard/agents', '/dashboard/agents', '/dashboard/agents x', 42, '/DASHBOARD/agents', '/dashboard/agents?tab=x', '/dashboard/agents#x', '/dashboard/agents?tab=x', '/dashboard/agents', null] },
+        }),
+      }),
+    );
+    renderSidebar();
+    expect(await screen.findByText('Agent Registry')).toBeInTheDocument();
+  });
+
+  it('favoritos duplicados do servidor aparecem uma única vez', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites: [' /dashboard/agents ', '/dashboard/agents', '/dashboard/agents'], recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    // Um na seção Favoritos e um no Workspace, sem duplicata.
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(2));
+  });
+
+  it('favorito fora do dashboard não entra na seção Favoritos', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites: ['/dashboard/agents x', '', 'https://externo.example', '/DASHBOARD/agents', '/dashboardx', '/dashboard/agents#x', '/dashboard/agents?tab=x', `/dashboard/${'x'.repeat(200)}`, '/dashboard/agents'], recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(2));
+  });
+
+  it('favoritos acima do limite são cortados', async () => {
+    const favorites = [...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites, recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('recentes acima do limite são cortados', async () => {
+    const recentRoutes = [...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites: [], recentRoutes } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('favoritos acima do limite com duplicado são cortados e deduplicados', async () => {
+    const favorites = [...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents', '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites, recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('recentes acima do limite com duplicado são cortados e deduplicados', async () => {
+    const recentRoutes = [...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents', '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites: [], recentRoutes } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('favoritos muito acima do limite são cortados', async () => {
+    const favorites = [...Array.from({ length: 120 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites, recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('favoritos limite 200 são cortados', async () => {
+    const favorites = [...Array.from({ length: 200 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites, recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('recentes muito acima do limite são cortados', async () => {
+    const recentRoutes = [...Array.from({ length: 120 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites: [], recentRoutes } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('recentes limite 200 são cortados', async () => {
+    const recentRoutes = [...Array.from({ length: 200 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites: [], recentRoutes } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('favoritos limite 201 são cortados', async () => {
+    const favorites = [...Array.from({ length: 201 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites, recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('favoritos limite 202 são cortados', async () => {
+    const favorites = [...Array.from({ length: 202 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites, recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('recentes limite 201 são cortados', async () => {
+    const recentRoutes = [...Array.from({ length: 201 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites: [], recentRoutes } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('favoritos limite 203 são cortados', async () => {
+    const favorites = [...Array.from({ length: 203 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites, recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('recentes limite 202 são cortados', async () => {
+    const recentRoutes = [...Array.from({ length: 202 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites: [], recentRoutes } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
   });
 
   it('recents do servidor não são sobrescritos antes do GET inicial resolver', async () => {

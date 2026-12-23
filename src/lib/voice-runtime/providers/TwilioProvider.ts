@@ -23,12 +23,13 @@ export class TwilioProvider extends BaseProvider {
     _input: ProviderInput,
     _context?: ProviderContext,
   ): Promise<ProviderResponse> {
-    // Handling WebSocket or direct chunk transmission in a robust system
-    // Mock processing step for architecture completeness
-    return {
-      text: 'Conexão SIP/WebRTC via Twilio estabelecida.',
-      latencyMs: 150,
-    };
+    // Sem pipeline de mídia implementado: sucesso aqui seria fabricado e impediria
+    // o FailoverEngine de cair para um provedor real. Falhar alto e observável.
+    throw new Error(
+      this.wss
+        ? 'Twilio Media Streams: processamento de mídia não implementado.'
+        : 'Twilio Media Streams: nenhum stream conectado.',
+    );
   }
 
   public async connectStream(ws: WebSocket) {
@@ -42,7 +43,8 @@ export class TwilioProvider extends BaseProvider {
   }
 
   public async checkHealth(): Promise<boolean> {
-    return true;
+    // Sem stream conectado não há saúde a reportar — return true era fabricado.
+    return !!this.wss;
   }
 
   public async destroy(): Promise<void> {

@@ -137,6 +137,13 @@ html.light .lp,
 .lp-nav a:hover::after {
   transform: scaleX(1);
 }
+.lp-nav a[aria-current="location"] {
+  color: var(--ink);
+  font-weight: 800;
+}
+.lp-nav a[aria-current="location"]::after {
+  transform: scaleX(1);
+}
 .lp-hdr-acts {
   display: flex;
   align-items: center;
@@ -345,6 +352,10 @@ html.light .lp,
 .lp-sec {
   padding: clamp(80px, 12vh, 120px) 0;
   position: relative;
+}
+/* Âncora (#modules/#how/#security) não pousa sob o header sticky de 72px. */
+.lp-sec[id] {
+  scroll-margin-top: 88px;
 }
 .lp-sec + .lp-sec {
   border-top: 1px solid var(--line);
@@ -625,7 +636,7 @@ html.light .lp,
   max-width: 320px;
   line-height: 1.55;
 }
-.lp-ft h4 {
+.lp-ft h3 {
   font-family: "Sora", system-ui, sans-serif;
   font-weight: 600;
   font-size: 0.8125rem;
@@ -658,6 +669,12 @@ html.light .lp,
 .lp-ft-links a:hover,
 .lp-ft-links button:hover {
   color: var(--ink);
+}
+.lp-ft-links a[aria-current="location"] {
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .lp-ft-bot {
   margin-top: 40px;

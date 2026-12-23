@@ -12,12 +12,7 @@ import { SpotlightCard } from './SpotlightCard.js';
 
 const INTEGRATION_ECOSYSTEM = [
   { name: 'Bitrix24', src: '/landing/assets/bitrix24.svg' },
-  { name: 'Salesforce', src: '/landing/assets/salesforce.svg' },
-  { name: 'HubSpot', src: '/landing/assets/hubspot.svg' },
-  { name: 'Pipedrive', src: '/landing/assets/pipedrive.svg' },
   { name: 'WhatsApp', src: '/landing/assets/whatsapp.svg' },
-  { name: 'Google', src: '/landing/assets/google.svg' },
-  { name: 'Microsoft', src: '/landing/assets/microsoft.svg' },
   { name: 'Webhooks', src: '/landing/assets/webhooks.svg' },
 ] as const;
 
@@ -25,7 +20,7 @@ export function Act2Dissonance() {
   return (
     <section
       id="tese"
-      className="relative py-24 sm:py-32 bg-[#0D0D0D] border-t border-white/[0.06] overflow-hidden"
+      className="relative scroll-mt-24 py-24 sm:py-32 bg-[#0D0D0D] border-t border-white/[0.06] overflow-hidden"
     >
       {/* Sutil gradiente de alerta/fundo */}
       <div className="pointer-events-none absolute -right-40 top-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#EF4444]/[0.03] blur-3xl rounded-full -z-10" />
@@ -154,8 +149,8 @@ export function Act2Dissonance() {
                 <li className="flex items-start gap-3">
                   <CheckCircle2 className="w-4 h-4 text-[#FF2D9B] shrink-0 mt-1" />
                   <span>
-                    <strong className="text-[#F8F9FF]">Enriquecimento contínuo autônomo:</strong>{' '}
-                    Sinais de compra e inteligência de decisores sincronizados conforme os
+                    <strong className="text-[#F8F9FF]">Enriquecimento cadastral:</strong>{' '}
+                    Dados cadastrais e sinais comerciais registrados conforme os
                     conectores ativos, com isolamento RLS.
                   </span>
                 </li>
@@ -185,7 +180,7 @@ export function Act2Dissonance() {
           </SpotlightCard>
         </div>
 
-        {/* Ticker de Conectividade Soberana Multi-CRM */}
+        {/* Ticker de conectividade */}
         <div className="mt-16 pt-12 border-t border-white/[0.08]">
           <div className="text-center space-y-2 mb-8">
             <span className="font-mono text-xs uppercase tracking-widest text-[#9EADC8]">
@@ -200,21 +195,28 @@ export function Act2Dissonance() {
             {INTEGRATION_ECOSYSTEM.map((item) => (
               <div
                 key={item.name}
-                className="flex flex-col items-center justify-center p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] hover:border-white/[0.15] hover:bg-white/[0.04] transition-all group"
+                className="flex flex-col items-center justify-center p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] hover:border-white/[0.15] hover:bg-white/[0.04] transition-[transform,opacity,background-color,border-color,box-shadow,color] group"
               >
+                {/* Decorativo: o nome já está em texto abaixo (evita leitura duplicada) */}
                 <img
                   src={item.src}
-                  alt={item.name}
+                  alt=""
+                  alt={`Logotipo ${item.name}`}
+                  width={24}
+                  height={24}
+                  loading="lazy"
+                  decoding="async"
+                  aria-hidden="true"
                   className="h-6 w-6 object-contain opacity-70 group-hover:opacity-100 transition-opacity filter brightness-110"
                 />
-                <span className="mt-2 text-[11px] font-mono text-[#9EADC8] group-hover:text-[#F8F9FF] transition-colors">
+                <span className="mt-2 text-xs font-mono text-[#9EADC8] group-hover:text-[#F8F9FF] transition-colors">
                   {item.name}
                 </span>
               </div>
             ))}
           </div>
 
-          <p className="mt-6 text-center font-mono text-[11px] text-[#9EADC8]">
+          <p className="mt-6 text-center font-mono text-xs text-[#9EADC8]">
             Disponibilidade varia por conector: produção, homologação ou planejado.
           </p>
         </div>

@@ -1,9 +1,15 @@
-import { AlertTriangle, ListChecks, PowerOff, RefreshCw, Sparkles } from 'lucide-react';
+import { ListChecks, PowerOff, RefreshCw, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../../components/feedback/index.js';
 import { Card } from '../../../../components/ui/Card.js';
 import { useConfirmDialog } from '../../../../components/ui/ConfirmDialog.js';
-import { EmptyState } from '../../../../components/ui/EmptyState.js';
 import { Skeleton } from '../../../../components/ui/Skeleton.js';
+import { useUIState } from '../../../../hooks/use-ui-state.js';
 import { SoundFX } from '../../../../lib/soundEffects.js';
 import { toast } from '../../../../lib/toast.js';
 import { cadenceApi, type CadenceSequenceDTO } from '../../cadence.api.js';
@@ -44,6 +50,14 @@ export function SequencesSection({ canManage }: { canManage: boolean }) {
   }, []);
 
   useEffect(() => load(), [load]);
+
+  const uiState = useUIState({
+    isLoading: loading && data === null,
+    isFetching: loading,
+    isError: Boolean(error),
+    hasData: (data?.length ?? 0) > 0,
+    isEmpty: data !== null && data.length === 0,
+  });
 
   const handleDeactivate = async (sequence: CadenceSequenceDTO) => {
     if (
@@ -127,87 +141,93 @@ export function SequencesSection({ canManage }: { canManage: boolean }) {
         </div>
       </div>
 
-      {loading ? (
-        <div
-          className="space-y-2"
-          role="status"
-          aria-live="polite"
-          aria-label="Carregando sequências"
-        >
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-      ) : error ? (
-        <div
-          className="flex items-center justify-between gap-3 text-sm text-danger-active dark:text-danger py-4"
-          role="alert"
-        >
-          <span className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" /> {error}
-          </span>
-          <button
-            type="button"
-            onClick={load}
-            className="text-xs font-semibold underline shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
-          >
-            Tentar de novo
-          </button>
-        </div>
-      ) : !data || data.length === 0 ? (
+      {uiState.kind === 'loading' ? (
+        <LoadingState
+          variant="skeleton"
+          label="Carregando sequências…"
+          skeleton={
+            <div className="space-y-2">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </div>
+          }
+        />
+      ) : uiState.kind === 'error' ? (
+        <ErrorState
+          variant="compact"
+          title="Erro ao carregar sequências"
+          message={error ?? undefined}
+          onRetry={load}
+        />
+      ) : uiState.kind === 'empty' && !loading ? (
         <EmptyState
           title="Nenhuma sequência ativa"
           description="Crie uma sequência ou use um modelo de jornada para poder iniciar cadências para leads."
-          icon={<ListChecks className="w-8 h-8 text-brand" />}
+          icon={<ListChecks className="h-5 w-5" />}
         />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-ink-2 border-b border-line">
-                <th className="text-left font-semibold py-1.5 pr-3">Nome</th>
-                <th className="text-center font-semibold py-1.5 pr-3">Toques</th>
-                <th className="text-right font-semibold py-1.5 pr-3">Criada em</th>
-                <th className="text-right font-semibold py-1.5">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((sequence) => (
-                <tr key={sequence.id} className="border-b border-line last:border-0">
-                  <td className="py-1.5 pr-3">
-                    <div className="font-semibold text-ink">{sequence.name}</div>
-                    {sequence.description && (
-                      <div className="text-ink-2 max-w-sm truncate" title={sequence.description}>
-                        {sequence.description}
-                      </div>
-                    )}
-                  </td>
-                  <td className="py-1.5 pr-3 text-center text-ink-2 [font-variant-numeric:tabular-nums]">
-                    {sequence.touches.length}
-                  </td>
-                  <td className="py-1.5 pr-3 text-right text-ink-2 [font-variant-numeric:tabular-nums]">
-                    {formatDateTime(sequence.createdAt)}
-                  </td>
-                  <td className="py-1.5 text-right">
-                    {canManage ? (
-                      <button
-                        type="button"
-                        onClick={() => handleDeactivate(sequence)}
-                        disabled={deactivatingId !== null}
-                        aria-label={`Encerrar sequência ${sequence.name}`}
-                        title="Encerrar sequência"
-                        className="inline-flex items-center gap-1 p-1.5 text-ink-2 hover:text-danger-active dark:hover:text-danger hover:bg-surface-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                      >
-                        <PowerOff className="w-3.5 h-3.5" />
-                      </button>
-                    ) : (
-                      <span className="text-ink-2">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {(uiState.kind === 'stale' || (uiState.kind === 'empty' && uiState.isStale)) && (
+            <StaleDataIndicator
+              message="Falha ao atualizar — exibindo as sequências já carregadas."
+              onRefresh={load}
+              isRefreshing={uiState.isRefreshing}
+            />
+          )}
+          {data && data.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-ink-2 border-b border-line">
+                    <th className="text-left font-semibold py-1.5 pr-3">Nome</th>
+                    <th className="text-center font-semibold py-1.5 pr-3">Toques</th>
+                    <th className="text-right font-semibold py-1.5 pr-3">Criada em</th>
+                    <th className="text-right font-semibold py-1.5">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.map((sequence) => (
+                    <tr key={sequence.id} className="border-b border-line last:border-0">
+                      <td className="py-1.5 pr-3">
+                        <div className="font-semibold text-ink">{sequence.name}</div>
+                        {sequence.description && (
+                          <div
+                            className="text-ink-2 max-w-sm truncate"
+                            title={sequence.description}
+                          >
+                            {sequence.description}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-1.5 pr-3 text-center text-ink-2 [font-variant-numeric:tabular-nums]">
+                        {sequence.touches.length}
+                      </td>
+                      <td className="py-1.5 pr-3 text-right text-ink-2 [font-variant-numeric:tabular-nums]">
+                        {formatDateTime(sequence.createdAt)}
+                      </td>
+                      <td className="py-1.5 text-right">
+                        {canManage ? (
+                          <button
+                            type="button"
+                            onClick={() => handleDeactivate(sequence)}
+                            disabled={deactivatingId !== null}
+                            aria-label={`Encerrar sequência ${sequence.name}`}
+                            title="Encerrar sequência"
+                            className="inline-flex items-center gap-1 p-1.5 text-ink-2 hover:text-danger-active dark:hover:text-danger hover:bg-surface-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                          >
+                            <PowerOff className="w-3.5 h-3.5" />
+                          </button>
+                        ) : (
+                          <span className="text-ink-2">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
       {dialog}
     </Card>

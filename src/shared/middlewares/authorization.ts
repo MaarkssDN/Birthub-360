@@ -31,6 +31,28 @@ export const requireTenant = (req: Request, res: Response, next: NextFunction): 
     res
       .status(403)
       .json({ success: false, error: 'User is not associated with any tenant/organization.' });
+  // Defesa em profundidade: mounts como /api/agent, /api/intelligence, /api/knowledge e
+  // /api/bug-reports recebem authenticateToken no rate limiter (bootstrap/rateLimiters.ts),
+  // não no mount da rota. Se essa ordem mudar, a ausência de usuário é 401 (não autenticado),
+  // nunca 403 — e o envelope segue o padrão code/retryable do errorHandler.
+  if (!authReq.user) {
+    logger.warn('Access denied: unauthenticated request reached requireTenant');
+    res.status(401).json({
+      success: false,
+      code: 'UNAUTHORIZED',
+      error: 'Autenticação necessária.',
+      retryable: false,
+    });
+    return;
+  }
+  if (!authReq.user.organizationId) {
+    logger.warn({ userId: authReq.user.id }, 'Access denied: Tenant ID missing');
+    res.status(403).json({
+      success: false,
+      code: 'FORBIDDEN',
+      error: 'User is not associated with any tenant/organization.',
+      retryable: false,
+    });
     return;
   }
   try {
@@ -43,5 +65,12 @@ export const requireTenant = (req: Request, res: Response, next: NextFunction): 
       // FIX-AUTH-94: idem — o 500 genérico segue mesmo com logger quebrado.
     }
     res.status(500).json({ success: false, error: 'Internal Server Error.' });
+    logger.error({ err }, 'Failed to set db instance');
+    res.status(500).json({
+      success: false,
+      code: 'INTERNAL_ERROR',
+      error: 'Internal Server Error.',
+      retryable: true,
+    });
   }
 };

@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
 import type { Company, Contact, EnrichmentLog, Prisma } from '@prisma/client';
+import { describe, expect, it, vi } from 'vitest';
 import type { CrawledPageSignals } from '../../domain/prospectTypes.js';
 import type { IEnrichmentRepository } from '../../infra/PrismaEnrichmentRepository.js';
 import {
@@ -78,6 +78,7 @@ function makeFakeRepo(seed: { companies?: Company[]; leadCompanyId?: string | nu
       if (!target || target.organizationId !== organizationId) {
         throw new Error('Company not found for tenant');
       }
+    async updateCompany(id, _organizationId, data) {
       calls.updateCompany.push({ id, data });
       const c = companies.get(id);
       if (c) Object.assign(c, data);

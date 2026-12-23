@@ -35,14 +35,14 @@ export async function findContactByPhone(organizationId: string, phoneE164: stri
   // `email` incluído aqui (além de `id`) para o registro de opt-out unificado abaixo poder casar
   // por e-mail também — ver contrato em .agents/handoffs/onda-7/17-para-05-06-12-contrato-optout.md
   // ("passem email e phoneE164 sempre que o canal já os tiver carregados").
-  const [found] =
+  const rows =
     significant.length >= 9
       ? await withRlsContext(
           (tx) => tx.$queryRaw<{ id: string; email: string | null }[]>`
             SELECT id, email FROM "Contact"
             WHERE "organizationId" = ${organizationId}
               AND ("phoneLast9Index" = ${last9DigitsIndex(significant)} OR "whatsappLast9Index" = ${last9DigitsIndex(significant)})
-            LIMIT 1
+            LIMIT 2
         `,
         )
       : await withRlsContext(
@@ -50,9 +50,12 @@ export async function findContactByPhone(organizationId: string, phoneE164: stri
             SELECT id, email FROM "Contact"
             WHERE "organizationId" = ${organizationId}
               AND ("phoneLast8Index" = ${last8DigitsIndex(significant)} OR "whatsappLast8Index" = ${last8DigitsIndex(significant)})
-            LIMIT 1
+            LIMIT 2
         `,
         );
-  if (!found) return null;
+  // Colisão de sufixo (2+ contatos do tenant com os mesmos últimos dígitos): ambíguo é
+  // fail-closed — nunca escolher um arbitrariamente para consentimento/opt-out/envio.
+  if (rows.length !== 1) return null;
+  const [found] = rows;
   return { id: found.id, email: found.email ? decryptField(found.email) : null };
 }

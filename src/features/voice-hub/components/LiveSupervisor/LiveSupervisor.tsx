@@ -1,4 +1,5 @@
 import type React from 'react';
+import { usePrefersReducedMotion } from '../../../../lib/motion.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -13,7 +14,7 @@ import {
   Loader2,
   Lock,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { io, type Socket } from 'socket.io-client';
 import { useSessionStore } from '../../store/useSessionStore.js';
 import { logger } from '../../../../lib/logger.js';
@@ -78,6 +79,7 @@ interface LiveSupervisorProps {
 // handoff 11-para-00-socketio-tenant-rbac-audit.md, resolved via 01-para-00-intervene-permission-
 // socketio.md) and must never be trusted from the client alone.
 export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
+  const prefersReduced = usePrefersReducedMotion();
   const user = useSessionStore((s) => s.user);
   const canIntervene = !!user && !!user.permissions?.includes('supervision:intervene');
 
@@ -270,7 +272,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
           <ConnectionBadge status={connectionStatus} />
           {connectionStatus === 'connected' && (
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+              <div className="w-2 h-2 rounded-full bg-red-500 motion-safe:animate-pulse" />
               <span className="text-xs font-mono font-medium text-slate-300">LIVE</span>
             </div>
           )}
@@ -292,10 +294,10 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
         </div>
       )}
 
-      <div className="flex-1 p-6 grid grid-cols-12 gap-6 overflow-y-auto">
+      <div className="flex-1 p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 overflow-y-auto">
         {/* Left Column: Metrics & Intent */}
         <div
-          className={`col-span-12 lg:col-span-8 space-y-6 transition-opacity ${isStale ? 'opacity-60' : 'opacity-100'}`}
+          className={`col-span-1 lg:col-span-8 space-y-6 transition-opacity ${isStale ? 'opacity-60' : 'opacity-100'}`}
         >
           {!hasTelemetry ? (
             <div className="bg-slate-800/50 rounded-xl p-8 border border-slate-700 text-center text-sm text-slate-400">
@@ -305,7 +307,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <MetricCard
                   title="Empatia"
                   value={emotions.empathy}
@@ -344,7 +346,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
                 <div className="mt-4 h-2 bg-slate-700 rounded-full overflow-hidden">
                   <motion.div
                     className="h-full bg-iris"
-                    initial={{ width: 0 }}
+                    initial={prefersReduced ? false : { width: 0 }}
                     animate={{ width: `${intent.confidence}%` }}
                     transition={{ duration: 0.5 }}
                   />
@@ -368,7 +370,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
                   objections.map((obj, i) => (
                     <motion.div
                       key={`${obj}-${i}`}
-                      initial={{ opacity: 0, y: 10 }}
+                      initial={prefersReduced ? false : { opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       className="p-3 bg-slate-900 border border-slate-700 rounded-lg text-sm text-slate-300 flex items-start gap-3"
                     >
@@ -383,7 +385,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
         </div>
 
         {/* Right Column: Real-time Alerts */}
-        <div className="col-span-12 lg:col-span-4 flex flex-col">
+        <div className="col-span-1 lg:col-span-4 flex flex-col">
           <div className="bg-slate-800/50 rounded-xl border border-slate-700 flex-1 flex flex-col overflow-hidden">
             <div className="p-4 border-b border-slate-700 bg-slate-800/80">
               <h3 className="text-sm font-semibold text-slate-300 flex items-center gap-2">
@@ -401,7 +403,7 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
                   alerts.map((alert) => (
                     <motion.div
                       key={alert.id}
-                      initial={{ opacity: 0, x: 20 }}
+                      initial={prefersReduced ? false : { opacity: 0, x: 20 }}
                       animate={{ opacity: 1, x: 0 }}
                       className={`p-3 rounded-lg border text-xs ${
                         alert.level === 'critical'
@@ -435,6 +437,11 @@ export function LiveSupervisor({ sessionId }: LiveSupervisorProps) {
                 disabled={!canIntervene || !!intervention?.active}
                 title={
                   !canIntervene ? 'Apenas supervisores podem intervir nesta chamada.' : undefined
+                }
+                aria-label={
+                  !canIntervene
+                    ? 'Intervir na chamada — apenas supervisores podem intervir nesta chamada'
+                    : undefined
                 }
                 className={`w-full py-2 text-white text-sm font-bold rounded-lg shadow-lg transition-colors disabled:cursor-not-allowed ${
                   intervention?.active
@@ -515,6 +522,7 @@ function MetricCard({
   bg: string;
   inverted?: boolean;
 }) {
+  const prefersReduced = usePrefersReducedMotion();
   const isWarning = inverted ? value > 50 : value < 50;
 
   return (
@@ -532,7 +540,7 @@ function MetricCard({
       <div className="mt-3 h-1.5 bg-slate-700 rounded-full overflow-hidden">
         <motion.div
           className={`h-full ${isWarning ? 'bg-red-500' : color.replace('text-', 'bg-')}`}
-          initial={{ width: 0 }}
+          initial={prefersReduced ? false : { width: 0 }}
           animate={{ width: `${value}%` }}
           transition={{ duration: 0.5 }}
         />

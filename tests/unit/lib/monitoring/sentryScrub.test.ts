@@ -69,4 +69,24 @@ describe('scrubSentryEvent (PEND-186)', () => {
     expect(event.user.id).toBe('u1');
     expect(event.request.url as string).not.toContain('123.456.789-09');
   });
+
+  it('redige telefone/CNPJ/nome de lead em message, exception, extra e user.name', () => {
+    const event = {
+      message: 'falha leadName=MariaSilva tel (11) 98765-4321 cnpj 12.345.678/0001-90',
+      exception: { values: [{ value: 'erro 11 98765-4321 leadName=Joao' }] },
+      extra: { phone: '(11) 98765-4321', cnpj: '12.345.678/0001-90', nested: { lead: 'leadName=Ana' }, count: 3 },
+      user: { id: 'maria@x.com', name: 'Maria Silva', username: 'maria' },
+      breadcrumbs: [{ message: 'ligou (11) 98765-4321', data: {} }],
+    };
+
+    scrubSentryEvent(event);
+
+    const serialized = JSON.stringify(event);
+    expect(serialized).not.toContain('98765-4321');
+    expect(serialized).not.toContain('12.345.678/0001-90');
+    expect(serialized).not.toContain('MariaSilva');
+    expect(serialized).not.toContain('Maria Silva');
+    expect(serialized).not.toContain('maria@x.com');
+    expect(event.extra.count).toBe(3);
+  });
 });

@@ -45,7 +45,8 @@ describe('CommercialJourneyStream', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Fechar visão detalhada/i }));
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
+    // Timeout explícito: render completo, 6.858ms na medição etapa 2 sob contenção (etapa 4).
+  }, 60_000);
 
   it('funciona sem onClose (sem botão de fechar)', () => {
     render(<CommercialJourneyStream />);

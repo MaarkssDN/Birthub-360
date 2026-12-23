@@ -18,7 +18,42 @@ interface AppBreadcrumbsProps {
 /**
  * Mapeia caminhos conhecidos do /app/* para labels legíveis e acessíveis.
  */
+const SEGMENT_LABEL: Record<string, string> = {
+  accounts: 'Contas',
+  'pending-actions': 'Ações pendentes',
+};
+const ENTITY_LABEL: Record<string, string> = { accounts: 'Conta' };
+// Segmento dinâmico (uuid/numérico/hash longo) não é label: expor o id cru
+// na trilha não orienta e vaza identificador interno na UI.
+function isDynamicSegment(seg: string): boolean {
+  return (
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(seg) ||
+    /^\d+$/.test(seg) ||
+    /^[0-9a-f]{16,}$/i.test(seg)
+  );
+}
+function safeDecode(seg: string): string {
+  try { return decodeURIComponent(seg); } catch { return seg; }
+}
+
 function resolveAutoBreadcrumbs(pathname: string): BreadcrumbItem[] {
+const ID_LIKE_SEGMENT =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NUMERIC_SEGMENT = /^\d+$/;
+/**
+ * Prefixos intermediários que SÃO rotas reais em AppLayout. Fora desta lista o
+ * breadcrumb não linka: o link antigo apontava para caminhos inexistentes
+ * (ex.: /app/market-intelligence/accounts, sem :id) que caíam no catch-all
+ * para /app, e o último item exibia o id cru da conta.
+ */
+const LINKABLE_PREFIXES = new Set([
+  'market-intelligence',
+  'intelligence',
+  'signals-risks',
+  'prospect',
+  'settings',
+]);
+export function resolveAutoBreadcrumbs(pathname: string): BreadcrumbItem[] {
   const cleanPath = pathname.replace(/^\/+/, '').replace(/\/+$/, '');
   const segments = cleanPath.split('/');
 
@@ -44,18 +79,37 @@ function resolveAutoBreadcrumbs(pathname: string): BreadcrumbItem[] {
     ];
   }
 
+  // Conta 360: /app/market-intelligence/accounts/:id — 'accounts' sem id não é
+  // rota e o id não é label; trilha é Início › Inteligência de Mercado › Conta 360.
+  if (appSegments[0] === 'market-intelligence' && appSegments[1] === 'accounts') {
+    return [
+      { label: 'Início', href: '/app' },
+      { label: 'Inteligência de Mercado', href: '/app/market-intelligence' },
+      { label: 'Conta 360', current: true },
+    ];
+  }
+
   const breadcrumbs: BreadcrumbItem[] = [{ label: 'Início', href: '/app' }];
 
   let accumulatedPath = '/app';
 
   for (let i = 0; i < appSegments.length; i++) {
-    const seg = appSegments[i];
-    accumulatedPath += `/${seg}`;
+    const seg = safeDecode(appSegments[i]);
+    accumulatedPath += `/${appSegments[i]}`;
     const isLast = i === appSegments.length - 1;
+    const nextIsDynamic = !isLast && isDynamicSegment(safeDecode(appSegments[i + 1]));
 
-    // Tenta obter label via TAB_META se for tab conhecido
     const tabMeta = TAB_META[seg as TabType];
-    let label = tabMeta ? tabMeta.label : seg.replace(/-/g, ' ');
+    let label = SEGMENT_LABEL[seg] ?? (tabMeta ? tabMeta.label : seg.replace(/-/g, ' '));
+    if (isDynamicSegment(seg)) {
+      label = ENTITY_LABEL[safeDecode(appSegments[i - 1] ?? '')] ?? 'Detalhes';
+    }
+    // Tenta obter label via TAB_META se for tab conhecido; id cru nunca é label.
+    let label = tabMeta
+      ? tabMeta.label
+      : ID_LIKE_SEGMENT.test(seg) || NUMERIC_SEGMENT.test(seg)
+        ? 'Detalhe'
+        : seg.replace(/-/g, ' ');
 
     // Normalização amigável de casos específicos
     if (seg === 'hub') label = 'Hub de Inteligência';
@@ -65,9 +119,15 @@ function resolveAutoBreadcrumbs(pathname: string): BreadcrumbItem[] {
     // Capitalização de fallback
     label = label.charAt(0).toUpperCase() + label.slice(1);
 
+    const relativePath = accumulatedPath.replace(/^\/app\//, '');
+    const linkable =
+      !isLast &&
+      (LINKABLE_PREFIXES.has(relativePath) ||
+        (i === 0 && !!TAB_META[seg as TabType]));
     breadcrumbs.push({
       label,
-      href: isLast ? undefined : accumulatedPath,
+      href: isLast || nextIsDynamic ? undefined : accumulatedPath,
+      href: linkable ? accumulatedPath : undefined,
       current: isLast,
     });
   }
@@ -81,7 +141,7 @@ export function AppBreadcrumbs({ className, items }: AppBreadcrumbsProps) {
 
   return (
     <nav
-      aria-label="Navegação estrutural (Breadcrumb)"
+      aria-label="Navegação estrutural"
       className={cn('flex items-center text-xs text-ink-2 font-medium', className)}
     >
       <ol className="flex items-center gap-1.5 flex-wrap">
@@ -93,19 +153,20 @@ export function AppBreadcrumbs({ className, items }: AppBreadcrumbsProps) {
                 <ChevronRight className="h-3.5 w-3.5 text-ink-2/40 shrink-0" aria-hidden="true" />
               )}
               {item.current ? (
-                <span aria-current="page" className="font-semibold text-ink truncate max-w-[200px]">
+                <span aria-current="page" title={item.label} className="font-semibold text-ink truncate max-w-[200px] inline-flex items-center min-h-[44px]">
                   {item.label}
                 </span>
               ) : item.href ? (
                 <Link
                   to={item.href}
-                  className="hover:text-brand transition-colors flex items-center gap-1 text-ink-2 truncate max-w-[150px] rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  title={item.label}
+                  className="hover:text-brand transition-colors inline-flex items-center gap-1 text-ink-2 truncate max-w-[150px] min-h-[44px] px-1 -mx-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 >
                   {isFirst && <Home className="h-3 w-3 shrink-0" aria-hidden="true" />}
                   <span>{item.label}</span>
                 </Link>
               ) : (
-                <span className="text-ink-2 truncate max-w-[150px]">{item.label}</span>
+                <span title={item.label} className="text-ink-2 truncate max-w-[150px] inline-flex items-center min-h-[44px]">{item.label}</span>
               )}
             </li>
           );

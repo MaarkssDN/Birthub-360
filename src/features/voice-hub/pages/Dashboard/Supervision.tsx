@@ -43,6 +43,9 @@ export default function SupervisionPage() {
             </label>
             <input
               id="session-id-input"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               type="text"
               value={sessionIdInput}
               onChange={(e) => setSessionIdInput(e.target.value)}

@@ -62,4 +62,31 @@ describe('voice-hub auditLogRepository.createAuditLog — sanitização de Audit
 
     expect(auditCreateMock.mock.calls[0][0].data.details).toBeNull();
   });
+
+  it.each([undefined, '', '   '])(
+    'rejeita organizationId ausente/vazio/espaços (%j) sem persistir, mesmo com tenant em details (B2-05)',
+    async (organizationId) => {
+      await expect(
+        createAuditLog({
+          organizationId,
+          userId: 'admin-1',
+          action: 'USER_LOGIN',
+          details: { organizationId: 'org-forjada', tenantId: 'org-forjada' },
+        }),
+      ).rejects.toThrow(/organizationId é obrigatório/);
+
+      expect(auditCreateMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('normaliza organizationId confiável como tenantId (B2-04)', async () => {
+    await createAuditLog({
+      organizationId: ' org-vh-1 ',
+      userId: 'admin-1',
+      action: 'USER_LOGIN',
+      details: { organizationId: 'org-forjada' },
+    });
+
+    expect(auditCreateMock.mock.calls[0][0].data.tenantId).toBe('org-vh-1');
+  });
 });

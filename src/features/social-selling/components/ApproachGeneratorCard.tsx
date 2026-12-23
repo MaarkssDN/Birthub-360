@@ -195,7 +195,7 @@ export function ApproachGeneratorCard() {
           </div>
 
           {error && (
-            <div className="p-3 bg-danger/10 border border-danger/30 rounded-xl text-xs text-danger font-medium">
+            <div role="alert" className="p-3 bg-danger/10 border border-danger/30 rounded-xl text-xs text-danger font-medium">
               {error}
             </div>
           )}
@@ -225,7 +225,7 @@ export function ApproachGeneratorCard() {
         {result ? (
           // Entrada do resultado: só opacity, 300 ms (token --animate-fade-in);
           // sem animação com prefers-reduced-motion. Monta junto com o resultado.
-          <div className="space-y-5 animate-fade-in motion-reduce:animate-none">
+          <div className="space-y-5 motion-safe:animate-fade-in motion-reduce:animate-none">
             <div className="flex items-center justify-between border-b border-line pb-4">
               <div className="space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-ink-2">

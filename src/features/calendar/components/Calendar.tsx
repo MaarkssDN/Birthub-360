@@ -3,7 +3,10 @@ import {
   type DragEndEvent,
   DragOverlay,
   type DragStartEvent,
+  KeyboardCode,
+  KeyboardSensor,
   PointerSensor,
+  TouchSensor,
   useDraggable,
   useDroppable,
   useSensor,
@@ -22,9 +25,17 @@ import {
   Loader2,
   X,
 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, Link2, X } from 'lucide-react';
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
 import { Button } from '../../../components/ui/Button.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { Card } from '../../../components/ui/Card.js';
 import { Dialog } from '../../../components/ui/Dialog.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
@@ -127,12 +138,13 @@ function DraggableActivity({
       // encontrado e corrigido em CrmBoard.tsx/KanbanCard (onKeyDown customizado apagando o do
       // dnd-kit, drag por teclado ficava inoperável). Enter abre o detalhe, sem colidir com Space.
       onKeyDown={(e) => {
-        if (canDrag) listeners?.onKeyDown?.(e);
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          e.currentTarget.click();
+        // Space é exclusivamente pegar/soltar (KeyboardSensor, códigos restritos abaixo);
+        // Enter abre o detalhe. Antes Space também disparava click/onOpen, colidindo com o pickup.
+        if (canDrag && e.key === ' ') {
+          listeners?.onKeyDown?.(e);
+          return;
         }
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onOpen(activity);
         }
@@ -217,13 +229,72 @@ export function Calendar() {
   const [activities, setActivities] = useState<CalendarActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | undefined>(undefined);
   const [dragged, setDragged] = useState<CalendarActivity | null>(null);
   const [selected, setSelected] = useState<CalendarActivity | null>(null);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
 
   // Distância mínima antes de virar arrasto: sem isso, um clique simples no card já
   // iniciaria drag e o usuário nunca conseguiria abrir o detalhe.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const grid = useMemo(() => buildMonthGrid(reference), [reference]);
+
+  // Alternativa de teclado ao arrastar (WCAG 2.1.1): sem KeyboardSensor o remarcar por drag
+  // era só mouse/toque. Cursor próprio em ref (mesmo padrão do CrmBoard): o sensor congela a
+  // closure do coordinateGetter no pickup, então o getter lê/escreve o índice do dia na ref.
+  // Setas ←/→ movem um dia, ↑/↓ uma semana, mirando o centro da célula-droppable.
+  const keyboardDayIndexRef = useRef<number | null>(null);
+  const dayKeyboardCoordinateGetter = useCallback(
+    (
+      event: KeyboardEvent,
+      {
+        context,
+      }: {
+        context: {
+          droppableRects: Map<
+            string | number,
+            { left: number; top: number; width: number; height: number }
+          >;
+        };
+      },
+    ) => {
+      const delta =
+        event.code === 'ArrowRight'
+          ? 1
+          : event.code === 'ArrowLeft'
+            ? -1
+            : event.code === 'ArrowDown'
+              ? 7
+              : event.code === 'ArrowUp'
+                ? -7
+                : 0;
+      if (delta === 0 || keyboardDayIndexRef.current === null) return undefined;
+      const nextIndex = keyboardDayIndexRef.current + delta;
+      const nextDate = grid[nextIndex];
+      if (!nextDate) return undefined;
+      const rect = context.droppableRects.get(dayKey(nextDate));
+      if (!rect) return undefined;
+      event.preventDefault();
+      keyboardDayIndexRef.current = nextIndex;
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    },
+    [grid],
+  );
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: dayKeyboardCoordinateGetter,
+      keyboardCodes: {
+        start: [KeyboardCode.Space],
+        cancel: [KeyboardCode.Esc],
+        end: [KeyboardCode.Space],
+      },
+    }),
+    // Toque: segurar ~250ms vira drag; toque rápido segue clique e a rolagem não é
+    // sequestrada pelo PointerSensor (mesmo padrão do CrmBoard).
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+  );
 
   const load = useCallback(async (ref: Date) => {
     setLoading(true);
@@ -231,6 +302,8 @@ export function Calendar() {
     try {
       const { from, to } = monthGridRange(ref);
       setActivities(await calendarApi.range(from, to));
+      setHasLoaded(true);
+      setLastUpdated(new Date());
     } catch (err: any) {
       setError((err as Error).message);
     } finally {
@@ -251,6 +324,13 @@ export function Calendar() {
     const found = activities.find((a) => a.id === deepLinkActivityId);
     if (found) setSelected(found);
   }, [activities, deepLinkActivityId, selected]);
+  const uiState = useUIState({
+    isLoading: loading && !hasLoaded,
+    isFetching: loading,
+    isError: Boolean(error),
+    hasData: activities.length > 0,
+    isEmpty: hasLoaded && activities.length === 0,
+  });
 
   const grid = useMemo(() => buildMonthGrid(reference), [reference]);
   const byDay = useMemo(() => groupByDay(activities), [activities]);
@@ -260,9 +340,13 @@ export function Calendar() {
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
       SoundFX.play('focus');
-      setDragged(activities.find((a) => a.id === event.active.id) ?? null);
+      const act = activities.find((a) => a.id === event.active.id) ?? null;
+      setDragged(act);
+      keyboardDayIndexRef.current = act
+        ? grid.findIndex((d) => dayKey(d) === dayKey(new Date(act.date)))
+        : null;
     },
-    [activities],
+    [activities, grid],
   );
 
   const handleDragEnd = useCallback(
@@ -405,17 +489,23 @@ export function Calendar() {
             }
           />
 
-          {error && (
-            <div className="bg-surface-elevated/80 backdrop-blur-md border border-line shadow-card rounded-card p-8 text-center">
-              <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-danger-active dark:text-danger" />
-              <p className="text-sm text-ink-2 mb-4">{error}</p>
-              <Button type="button" variant="outline" onClick={() => void load(reference)}>
-                Tentar novamente
-              </Button>
-            </div>
+          {uiState.kind === 'error' && (
+            <ErrorState
+              title="Erro ao carregar o calendário"
+              message={error ?? undefined}
+              onRetry={() => void load(reference)}
+            />
+          )}
+          {(uiState.kind === 'stale' || (uiState.kind === 'empty' && uiState.isStale)) && (
+            <StaleDataIndicator
+              message="Falha ao atualizar — exibindo as atividades já carregadas."
+              lastUpdated={lastUpdated}
+              onRefresh={() => void load(reference)}
+              isRefreshing={uiState.isRefreshing}
+            />
           )}
 
-          {!error && (
+          {uiState.kind !== 'error' && (
             <Card
               padding="none"
               className={`overflow-hidden transition-opacity ${loading ? 'opacity-60' : ''}`}
@@ -463,16 +553,12 @@ export function Calendar() {
             </Card>
           )}
 
-          {!loading && !error && activities.length === 0 && (
-            <Card padding="lg" className="text-center border-dashed">
-              <CalendarDays className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-              <h3 className="text-lg font-semibold text-title-violet mb-1">
-                Nenhuma atividade neste mês
-              </h3>
-              <p className="text-sm text-ink-2">
-                As atividades criadas na Agenda e no CRM aparecem aqui automaticamente.
-              </p>
-            </Card>
+          {uiState.kind === 'empty' && !loading && (
+            <EmptyState
+              title="Nenhuma atividade neste mês"
+              description="As atividades criadas na Agenda e no CRM aparecem aqui automaticamente."
+              icon={<CalendarDays className="h-5 w-5" />}
+            />
           )}
         </div>
 
@@ -552,9 +638,9 @@ export function Calendar() {
           onClose={() => setIsBookingModalOpen(false)}
         />
 
-        {loading && activities.length === 0 && !error && (
-          <div className="fixed bottom-8 right-8 flex items-center gap-2 text-sm text-ink-2 bg-surface border border-line rounded-xl px-4 py-2">
-            <Loader2 className="w-4 h-4 animate-spin" /> Carregando atividades…
+        {uiState.kind === 'loading' && (
+          <div className="fixed bottom-8 right-8 bg-surface border border-line rounded-xl px-4 py-2">
+            <LoadingState label="Carregando atividades…" />
           </div>
         )}
       </div>

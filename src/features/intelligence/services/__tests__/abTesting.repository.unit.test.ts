@@ -29,10 +29,12 @@ describe('ABTestingService with Repository', () => {
     const repo = new FakeAbTestingRepository();
     const service = new ABTestingService(repo);
 
-    await service.logPromptUsage('org-1', 'lead-1', 'A', 'cold-email');
+    await service.logPromptUsage('org-a', 'lead-1', 'A', 'cold-email');
 
     expect(repo.loggedUsages).toHaveLength(1);
     expect(repo.loggedUsages[0]).toEqual({
+      organizationId: 'org-a',
+    await service.logPromptUsage('org-1', 'lead-1', 'A', 'cold-email');
       organizationId: 'org-1',
       leadId: 'lead-1',
       promptVariant: 'A',
@@ -48,6 +50,7 @@ describe('ABTestingService with Repository', () => {
     repo.wonLeadIds.add('lead-3'); // 1/4 = 25%
 
     const service = new ABTestingService(repo);
+    const rates = await service.getConversionRates('org-a', 'cold-email');
     const rates = await service.getConversionRates('org-1', 'cold-email');
 
     expect(rates.variantA).toBe(50);
@@ -58,6 +61,7 @@ describe('ABTestingService with Repository', () => {
     const repo = new FakeAbTestingRepository();
     const service = new ABTestingService(repo);
 
+    const rates = await service.getConversionRates('org-a', 'novo-prompt');
     const rates = await service.getConversionRates('org-1', 'novo-prompt');
     expect(rates.variantA).toBe(0);
     expect(rates.variantB).toBe(0);

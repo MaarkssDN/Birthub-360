@@ -307,7 +307,7 @@ describe('AgentExecutor.executeWithTools — governança por iteração do loop 
     expect(saveAgentMemoryMock).toHaveBeenCalledTimes(1);
     expect(saveAgentMemoryMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        sessionId: 'react-quota-session-1',
+        sessionId: 'org-react-123:user-react-123:react-quota-session-1',
         agentType: 'BDR',
         organizationId: 'org-react-123',
         status: 'Completed',
@@ -387,7 +387,7 @@ describe('AgentExecutor.executeWithTools — governança por iteração do loop 
     // Não deve persistir memória parcial como 'Completed', e deve registrar a falha do agente
     expect(saveAgentMemoryMock).not.toHaveBeenCalled();
     expect(recordAgentFailureMock).toHaveBeenCalledWith({
-      sessionId: 'react-quota-session-1',
+      sessionId: 'org-react-123:user-react-123:react-quota-session-1',
       agentType: 'BDR',
       organizationId: 'org-react-123',
       errorMessage: quotaError.message,

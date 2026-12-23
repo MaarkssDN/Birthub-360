@@ -10,6 +10,7 @@
  */
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { cleanAndParseJson, getAiModel, logAiUsage } from '../../../lib/ai/gateway.js';
+import { type CopilotoAiCallOptions, withAiCallDeadline } from './aiCallSignal.js';
 
 export interface RubricDimension {
   score: number;
@@ -93,14 +94,15 @@ function computeOverallScore(rubric: CoachingRubricOutput): number {
 
 export async function evaluateConversationCoaching(
   rawTranscript: string,
+  options?: CopilotoAiCallOptions,
 ): Promise<CoachingEvaluationResult> {
   const model = getAiModel('local-llama3-fast', 0.1, PROMPT_ID);
   const startTime = Date.now();
 
-  const response = await model.invoke([
-    new SystemMessage(SYSTEM_PROMPT),
-    new HumanMessage(rawTranscript),
-  ]);
+  const response = await withAiCallDeadline(
+    () => model.invoke([new SystemMessage(SYSTEM_PROMPT), new HumanMessage(rawTranscript)]),
+    options,
+  );
 
   await logAiUsage({
     model: response.response_metadata.model,

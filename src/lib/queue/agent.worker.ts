@@ -1,13 +1,20 @@
 import { type Job, Queue, Worker } from 'bullmq';
 import { SDROutboundDraftAgent } from '../../features/intelligence/agents/sdrOutboundDraft.agent.js';
 import { requestContext } from '../async-context.js';
+import { workerConcurrencyWithinPoolBudget } from '../db/poolConfig.js';
 import { logger } from '../logger.js';
 import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
+import { GOVERNED_QUEUE_JOB_OPTIONS } from './jobPolicy.js';
 import { recordQueueJobCompleted, registerQueueForMetrics } from './metrics.js';
 import { connection } from './redis.js';
+import { TenantConcurrencyLimiter } from './tenantConcurrency.js';
 
 export const AGENT_QUEUE_NAME = 'intelligence-agents';
-export const agentQueue = new Queue(AGENT_QUEUE_NAME, { connection });
+// Defaults governados: retry finito + retenção limitada (produtor pode sobrescrever por job).
+export const agentQueue = new Queue(AGENT_QUEUE_NAME, {
+  connection,
+  defaultJobOptions: GOVERNED_QUEUE_JOB_OPTIONS,
+});
 agentQueue.on('error', (err) => logger.warn({ message: err.message }, 'agentQueue offline'));
 registerQueueForMetrics(AGENT_QUEUE_NAME, agentQueue);
 
@@ -45,53 +52,64 @@ export async function enqueueSdrOutboundDraft(
   return job.id;
 }
 
+// Concorrência global 5, teto de 2 por tenant (chamadas de IA são o recurso escasso).
+const agentTenantLimiter = new TenantConcurrencyLimiter(2);
+
 export function createAgentWorker() {
   const worker = new Worker<AgentJobData>(
     AGENT_QUEUE_NAME,
-    async (job: Job<AgentJobData>) => {
+    async (job: Job<AgentJobData>) =>
+      agentTenantLimiter.run(job.data.payload.tenantId, async () => {
       logger.info({ jobId: job.id, agentType: job.data.agentType }, 'Processing agent job');
+        logger.info({ jobId: job.id, agentType: job.data.agentType }, 'Processing agent job');
 
-      try {
-        if (job.data.agentType === 'SDR_OUTBOUND') {
-          const { leadId, tenantId, autoExecute } = job.data.payload;
-          // Mesmo padrão de enrich.worker.ts: este worker roda fora de uma requisição
-          // HTTP, então sem isto nenhuma operação de model aqui carrega o
-          // app.current_tenant_id que a RLS depende — o create() de AIPendingAction (que
-          // usa RETURNING) seria rejeitado pela política assim que RLS estiver realmente
-          // ativa (ver getTenantId() em AgentService, usado como fallback do
-          // organizationId passado explícito abaixo).
-          await requestContext.run({ tenantId }, async () => {
-            const agent = new SDROutboundDraftAgent(`session_${leadId}`, tenantId);
-            const result = await agent.draftEmailForLead(leadId, tenantId, autoExecute);
-            logger.info({ jobId: job.id, leadId, ...result }, 'SDR outbound job completed');
+        try {
+          if (job.data.agentType === 'SDR_OUTBOUND') {
+            const { leadId, tenantId, autoExecute } = job.data.payload;
+            // Mesmo padrão de enrich.worker.ts: este worker roda fora de uma requisição
+            // HTTP, então sem isto nenhuma operação de model aqui carrega o
+            // app.current_tenant_id que a RLS depende — o create() de AIPendingAction (que
+            // usa RETURNING) seria rejeitado pela política assim que RLS estiver realmente
+            // ativa (ver getTenantId() em AgentService, usado como fallback do
+            // organizationId passado explícito abaixo).
+            await requestContext.run({ tenantId }, async () => {
+              const agent = new SDROutboundDraftAgent(`session_${leadId}`, tenantId);
+              const result = await agent.draftEmailForLead(leadId, tenantId, autoExecute);
+              logger.info({ jobId: job.id, leadId, ...result }, 'SDR outbound job completed');
 
-            // Item 2 de "IA Agêntica de Vendas": primeiro toque também por WhatsApp, não só
-            // e-mail. Instância própria — evita misturar o histórico de memória do rascunho de
-            // e-mail com o de WhatsApp (ver comentário de draftWhatsAppForLead). Falha isolada:
-            // um erro aqui não derruba o job nem desfaz o rascunho de e-mail já criado acima.
-            try {
-              const whatsAppAgent = new SDROutboundDraftAgent(
-                `session_${leadId}_whatsapp`,
-                tenantId,
-              );
-              const whatsAppResult = await whatsAppAgent.draftWhatsAppForLead(leadId, tenantId);
-              logger.info(
-                { jobId: job.id, leadId, ...whatsAppResult },
-                'SDR outbound (WhatsApp) job completed',
-              );
-            } catch (whatsAppError: any) {
-              logger.error(
-                { err: whatsAppError, jobId: job.id, leadId },
-                'SDR outbound (WhatsApp) falhou — rascunho de e-mail (se gerado) permanece válido.',
-              );
-            }
-          });
+              // Item 2 de "IA Agêntica de Vendas": primeiro toque também por WhatsApp, não só
+              // e-mail. Instância própria — evita misturar o histórico de memória do rascunho de
+              // e-mail com o de WhatsApp (ver comentário de draftWhatsAppForLead). Falha isolada:
+              // um erro aqui não derruba o job nem desfaz o rascunho de e-mail já criado acima.
+              try {
+                const whatsAppAgent = new SDROutboundDraftAgent(
+                  `session_${leadId}_whatsapp`,
+                  tenantId,
+                );
+                const whatsAppResult = await whatsAppAgent.draftWhatsAppForLead(leadId, tenantId);
+                logger.info(
+                  { jobId: job.id, leadId, ...whatsAppResult },
+                  'SDR outbound (WhatsApp) job completed',
+                );
+              } catch (whatsAppError: any) {
+                logger.error(
+                  { err: whatsAppError, jobId: job.id, leadId },
+                  'SDR outbound (WhatsApp) falhou — rascunho de e-mail (se gerado) permanece válido.',
+                );
+              }
+            });
+          }
+        } catch (error: any) {
+          logger.error({ err: error, jobId: job.id }, 'Agent job failed');
+          throw error;
         }
       } catch (error: any) {
         logger.error({ err: error, jobId: job.id }, 'Agent job failed');
         throw error;
       }
     },
+    { connection, concurrency: workerConcurrencyWithinPoolBudget(5) },
+      }),
     { connection, concurrency: 5 },
   );
 

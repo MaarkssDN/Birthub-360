@@ -9,11 +9,15 @@ vi.mock('../../../../../src/config/env.js', () => ({ env: mockEnv }));
 
 const findMany = vi.fn();
 const create = vi.fn();
+const findFirst = vi.fn().mockResolvedValue(null);
 const timelineEventCreate = vi.fn().mockResolvedValue({});
 vi.mock('../../../../../src/lib/prisma.js', () => ({
   prisma: {
     whatsAppMessage: { findMany: (...args: unknown[]) => findMany(...args) },
-    conversationSignal: { create: (...args: unknown[]) => create(...args) },
+    conversationSignal: {
+      create: (...args: unknown[]) => create(...args),
+      findFirst: (...args: unknown[]) => findFirst(...args),
+    },
     timelineEvent: { create: (...args: unknown[]) => timelineEventCreate(...args) },
   },
 }));
@@ -202,5 +206,113 @@ describe('WhatsApp conversation intelligence — trava de consentimento LGPD (On
 
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('FIX-SENTIMENTO-2 — PII redigida antes do LLM e sem raw persistido', () => {
+  it('não envia CPF/e-mail ao modelo nem persiste saída crua', async () => {
+    findMany.mockResolvedValueOnce([
+      { direction: 'inbound', body: 'Meu CPF é 123.456.789-00 e e-mail cliente@teste.invalid, quero proposta.' },
+    ]);
+    invoke.mockResolvedValueOnce(
+      aiResponse(
+        JSON.stringify({
+          intent: 'alta_intencao_compra',
+          urgency: 'media',
+          objections: [],
+          budgetMentioned: false,
+          nextStep: 'Ligar para 123.456.789-00',
+          summary: 'Cliente 123.456.789-00 pediu proposta.',
+          confidence: 0.7,
+        }),
+      ),
+    );
+
+    await analyzeConversation('lead-1', 'org-1');
+
+    const prompt = JSON.stringify(invoke.mock.calls[0]);
+    expect(prompt).not.toContain('123.456.789-00');
+    expect(prompt).not.toContain('cliente@teste.invalid');
+    const data = create.mock.calls[0][0].data;
+    expect(data.summary).not.toContain('123.456.789-00');
+    expect(data.nextStep).not.toContain('123.456.789-00');
+    expect(JSON.stringify(data.rawModelOutput)).not.toContain('123.456.789-00');
+  });
+
+  it('minimiza rawModelOutput e capa/redige summary, nextStep e objections', async () => {
+    findMany.mockResolvedValueOnce([
+      { direction: 'inbound', body: 'Meu cartão é 4111111111111111 e CPF 123 456 789 01.' },
+    ]);
+    invoke.mockResolvedValueOnce(
+      aiResponse(
+        JSON.stringify({
+          intent: 'alta_intencao_compra',
+          urgency: 'media',
+          objections: [`cartão 4111111111111111 ${'x'.repeat(300)}`],
+          budgetMentioned: false,
+          nextStep: `Ligar sobre 123 456 789 01 ${'y'.repeat(400)}`,
+          summary: `Cliente 4111111111111111 pediu proposta ${'z'.repeat(700)}`,
+          confidence: 0.7,
+        }),
+      ),
+    );
+
+    await analyzeConversation('lead-1', 'org-1');
+
+    const prompt = JSON.stringify(invoke.mock.calls[0]);
+    expect(prompt).not.toContain('4111111111111111');
+    expect(prompt).not.toContain('123 456 789 01');
+    const data = create.mock.calls[0][0].data;
+    expect(data.rawModelOutput).toEqual({ sanitized: true });
+    expect(data.summary.length).toBeLessThanOrEqual(500);
+    expect(data.nextStep.length).toBeLessThanOrEqual(280);
+    expect(data.objections[0].length).toBeLessThanOrEqual(200);
+    expect(JSON.stringify(data)).not.toContain('4111111111111111');
+    expect(JSON.stringify(data)).not.toContain('123 456 789 01');
+    expect(timelineEventCreate.mock.calls[0][0].data.description.length).toBeLessThanOrEqual(530);
+  });
+
+  it('falha de parse persiste só {parseError:true}, nunca o texto cru', async () => {
+    findMany.mockResolvedValueOnce([{ direction: 'inbound', body: 'Oi' }]);
+    invoke.mockResolvedValueOnce(aiResponse('resposta crua com 123.456.789-00 dentro'));
+
+    await analyzeConversation('lead-1', 'org-1');
+
+    expect(create.mock.calls[0][0].data.rawModelOutput).toEqual({ parseError: true });
+  });
+});
+
+describe('FIX-SENTIMENTO-3 — dedup do ConversationSignal', () => {
+  it('não duplica sinal/timeline quando a janela reanalisada é idêntica', async () => {
+    findMany.mockResolvedValueOnce([{ direction: 'inbound', body: 'Quero proposta.' }]);
+    findFirst.mockResolvedValueOnce({
+      messageCount: 1,
+      intent: 'alta_intencao_compra',
+      urgency: 'media',
+      summary: 'Cliente pediu proposta.',
+    });
+    invoke.mockResolvedValueOnce(
+      aiResponse(
+        JSON.stringify({
+          intent: 'alta_intencao_compra',
+          urgency: 'media',
+          objections: [],
+          budgetMentioned: false,
+          nextStep: null,
+          summary: 'Cliente pediu proposta.',
+          confidence: 0.8,
+        }),
+      ),
+    );
+
+    await analyzeConversation('lead-1', 'org-1');
+
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-1', leadId: 'lead-1', channel: 'whatsapp' },
+      }),
+    );
+    expect(create).not.toHaveBeenCalled();
+    expect(timelineEventCreate).not.toHaveBeenCalled();
   });
 });

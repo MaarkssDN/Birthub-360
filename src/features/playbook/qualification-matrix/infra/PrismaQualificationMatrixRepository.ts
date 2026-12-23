@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../../../lib/prisma.js';
+import { clampQueryLimit, clampQueryPage } from '../../../../shared/http/queryLimit.js';
 import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import {
   cleanMatrixCopyText,
@@ -101,14 +102,18 @@ export class PrismaQualificationMatrixRepository implements QualificationMatrixI
     const where: Prisma.QualificationMatrixItemWhereInput = { organizationId };
     if (brand) where.brand = brand;
 
-    const skip = (page - 1) * limit;
+    // Defesa em profundidade: mesmo chamado fora do controller, page/limit
+    // inválidos nunca viram skip/take inválidos no Prisma.
+    const safePage = clampQueryPage(page);
+    const safeLimit = clampQueryLimit(limit, { defaultLimit: 200, maxLimit: 200 });
+    const skip = (safePage - 1) * safeLimit;
 
     // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
     const [data, total] = await prisma.$transaction([
       prisma.qualificationMatrixItem.findMany({
         where,
         skip,
-        take: limit,
+        take: safeLimit,
         orderBy: { createdAt: 'asc' },
       }),
       prisma.qualificationMatrixItem.count({ where }),
@@ -116,7 +121,7 @@ export class PrismaQualificationMatrixRepository implements QualificationMatrixI
 
     return {
       data: data as unknown as QualificationMatrixItem[],
-      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+      meta: { total, page: safePage, limit: safeLimit, totalPages: Math.ceil(total / safeLimit) },
     };
   }
 
@@ -158,9 +163,19 @@ export class PrismaQualificationMatrixRepository implements QualificationMatrixI
       where: { id, organizationId },
     });
     if (!existing) throw new AppError('Item de qualificação não encontrado', 404);
+    // Tenant é do contexto autenticado, nunca do payload: id/organizationId
+    // vindos em `data` são descartados e a escrita é amarrada ao tenant
+    // (sem janela check-then-write só por id).
+    const {
+      id: _ignoredId,
+      organizationId: _ignoredOrganizationId,
+      ...safeData
+    } = data as Record<string, unknown>;
     const updated = await prisma.qualificationMatrixItem.update({
       where: { id },
       data: cleaned as Prisma.QualificationMatrixItemUncheckedUpdateInput,
+      where: { id, organizationId },
+      data: safeData as Prisma.QualificationMatrixItemUncheckedUpdateInput,
     });
     return updated as unknown as QualificationMatrixItem;
   }
@@ -172,7 +187,7 @@ export class PrismaQualificationMatrixRepository implements QualificationMatrixI
       where: { id, organizationId },
     });
     if (!existing) throw new AppError('Item de qualificação não encontrado', 404);
-    const deleted = await prisma.qualificationMatrixItem.delete({ where: { id } });
+    const deleted = await prisma.qualificationMatrixItem.delete({ where: { id, organizationId } });
     return deleted as unknown as QualificationMatrixItem;
   }
 }

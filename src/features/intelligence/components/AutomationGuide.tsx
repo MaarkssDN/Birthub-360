@@ -642,9 +642,12 @@ if __name__ == "__main__":
               />
             )}
             {generating ? (
-              <GitCommit size={18} className="animate-pulse" />
+              <GitCommit size={18} className="motion-safe:animate-pulse" />
             ) : (
-              <Workflow size={18} className="group-hover:scale-110 transition-transform" />
+              <Workflow
+                size={18}
+                className="motion-safe:group-hover:scale-110 transition-transform"
+              />
             )}
             {generating
               ? 'Mapeando Arquitetura de Automação...'
@@ -759,7 +762,7 @@ if __name__ == "__main__":
             </div>
 
             <div data-accent="iris" className="bh-platform-card p-6 relative">
-              <pre className="text-[13px] md:text-sm text-amber-200 whitespace-pre-wrap font-mono overflow-x-auto custom-scrollbar leading-relaxed max-h-[500px]">
+              <pre className="text-[13px] md:text-sm text-amber-200 whitespace-pre-wrap font-mono overflow-x-auto custom-scrollbar leading-relaxed max-h-[500px]" tabIndex={0} role="group" aria-label="Saída da automação (área com rolagem)">
                 {activeTabOutput === 'blueprint' && result.blueprint}
                 {activeTabOutput === 'json' && result.n8nJson}
                 {activeTabOutput === 'code' && result.codeScript}

@@ -1,6 +1,7 @@
 import { requestContext } from '../../lib/async-context.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
+import { deleteObject } from '../../lib/storage/index.js';
 
 /**
  * Prazos de retenção de logs técnicos. Os valores abaixo já existiam no código; não são prazos
@@ -22,6 +23,12 @@ export const DEFAULT_RETENTION_POLICY: RetentionPolicy = {
 
 export interface PurgeOptions {
   organizationId?: string;
+  /**
+   * Retenção de áudio/transcrição do Copiloto em dias. SEM default: o prazo
+   * depende de decisão do controlador (conflito 90 dias × 7 anos registrado em
+   * docs/lgpd/MATRIZ_RETENCAO.md). Só purga quando informado explicitamente.
+   */
+  copilotoAudioRetentionDays?: number;
   policy?: Partial<RetentionPolicy>;
   batchSize?: number;
   sleepBetweenBatchesMs?: number;
@@ -38,6 +45,7 @@ export interface PurgeResult {
   deletedAILogs: number;
   deletedBitrixSyncLogs: number;
   deletedExternalCrmSyncLogs: number;
+  deletedCopilotoAudios: number;
   batchesExecuted: number;
   durationMs: number;
   /** Vazio quando o ciclo inteiro funcionou. O chamador deve tratar não vazio como falha. */
@@ -45,6 +53,7 @@ export interface PurgeResult {
   cutoffDates: {
     aiLog: Date;
     syncLog: Date;
+    copilotoAudio: Date | null;
   };
 }
 
@@ -97,6 +106,74 @@ async function purgeTableInBatches(params: TableBatchPurge): Promise<void> {
 }
 
 /**
+ * Purga áudio + transcrição de conversas do Copiloto mais antigas que `cutoff`,
+ * por tenant: exclui o objeto no storage, redige os segmentos e marca a conversa
+ * como excluída por retenção. Se o objeto não puder ser excluído, lança e nada é
+ * redigido (o próximo ciclo tenta de novo) — nunca declara expurgo sem expurgar.
+ */
+async function purgeCopilotoAudioInBatches(params: {
+  organizationId: string;
+  cutoff: Date;
+  batchSize: number;
+  sleepMs: number;
+  progress: BatchProgress;
+}): Promise<void> {
+  const { organizationId, cutoff, batchSize, sleepMs, progress } = params;
+  for (;;) {
+    const conversations = await prisma.copilotoConversation.findMany({
+      where: {
+        organizationId,
+        createdAt: { lt: cutoff },
+        audioObjectKey: { not: null },
+      },
+      select: { id: true, audioObjectKey: true },
+      take: batchSize,
+    });
+    if (conversations.length === 0) return;
+
+    for (const conversation of conversations) {
+      if (conversation.audioObjectKey) {
+        const deleted = await deleteObject(conversation.audioObjectKey);
+        if (!deleted) {
+          throw new Error(
+            `Falha ao excluir objeto de áudio ${conversation.audioObjectKey} (conversa ${conversation.id})`,
+          );
+        }
+      }
+      await prisma.copilotoTranscriptSegment.updateMany({
+        where: { organizationId, conversationId: conversation.id },
+        data: { text: '[REDACTED]', speakerLabel: null },
+      });
+      // Derivados da transcrição também carregam dado pessoal: insight e
+      // sugestão de campo são redigidos no mesmo expurgo, não só o segmento.
+      await prisma.copilotoInsight.updateMany({
+        where: { organizationId, conversationId: conversation.id },
+        data: { valueJson: { redacted: true }, evidenceSegmentIds: [] },
+      });
+      await prisma.copilotoCrmFieldSuggestion.updateMany({
+        where: { organizationId, conversationId: conversation.id },
+        data: { previousValue: null, suggestedValue: '[REDACTED]' },
+      });
+      await prisma.copilotoConversation.update({
+        where: { id: conversation.id, organizationId },
+        data: {
+          audioObjectKey: null,
+          audioMimeType: null,
+          audioSizeBytes: null,
+          audioDurationMs: null,
+          deletedAt: new Date(),
+          deleteReason: 'RETENTION_POLICY',
+        },
+      });
+      progress.deleted++;
+    }
+    progress.batches++;
+    if (conversations.length < batchSize) return;
+    if (sleepMs > 0) await sleep(sleepMs);
+  }
+}
+
+/**
  * Serviço de Purga e Retenção Assíncrona de Logs (DIV-AGENTE-01A-002)
  *
  * Executa deleções em fatias delimitadas (`batchSize`), intercaladas com pequenas pausas
@@ -125,12 +202,24 @@ export async function executeRetentionPurge(options: PurgeOptions = {}): Promise
     ...options.policy,
   };
 
+  if (
+    options.copilotoAudioRetentionDays !== undefined &&
+    (!Number.isFinite(options.copilotoAudioRetentionDays) ||
+      options.copilotoAudioRetentionDays <= 0)
+  ) {
+    throw new Error('copilotoAudioRetentionDays deve ser um número de dias positivo.');
+  }
+  const copilotoAudioCutoff =
+    options.copilotoAudioRetentionDays !== undefined
+      ? new Date(now.getTime() - options.copilotoAudioRetentionDays * DAY_MS)
+      : null;
   const aiCutoff = new Date(now.getTime() - policy.aiLogDays * DAY_MS);
   const syncCutoff = new Date(now.getTime() - policy.syncLogDays * DAY_MS);
 
   const ai: BatchProgress = { deleted: 0, batches: 0 };
   const bitrix: BatchProgress = { deleted: 0, batches: 0 };
   const crm: BatchProgress = { deleted: 0, batches: 0 };
+  const copilotoAudio: BatchProgress = { deleted: 0, batches: 0 };
   const failures: PurgeFailure[] = [];
 
   let organizationIds: string[] = [];
@@ -193,6 +282,21 @@ export async function executeRetentionPurge(options: PurgeOptions = {}): Promise
               deleteByIds: (where) => prisma.externalCrmSyncLog.deleteMany({ where }),
             }),
         },
+        ...(copilotoAudioCutoff
+          ? [
+              {
+                table: 'CopilotoConversationAudio',
+                purge: () =>
+                  purgeCopilotoAudioInBatches({
+                    organizationId,
+                    cutoff: copilotoAudioCutoff,
+                    batchSize,
+                    sleepMs,
+                    progress: copilotoAudio,
+                  }),
+              },
+            ]
+          : []),
       ];
 
       for (const { table, purge } of tables) {
@@ -211,7 +315,8 @@ export async function executeRetentionPurge(options: PurgeOptions = {}): Promise
     deletedAILogs: ai.deleted,
     deletedBitrixSyncLogs: bitrix.deleted,
     deletedExternalCrmSyncLogs: crm.deleted,
-    batchesExecuted: ai.batches + bitrix.batches + crm.batches,
+    deletedCopilotoAudios: copilotoAudio.deleted,
+    batchesExecuted: ai.batches + bitrix.batches + crm.batches + copilotoAudio.batches,
     durationMs,
     organizationId: options.organizationId ?? 'all',
     failures: failures.length,
@@ -227,12 +332,14 @@ export async function executeRetentionPurge(options: PurgeOptions = {}): Promise
     deletedAILogs: ai.deleted,
     deletedBitrixSyncLogs: bitrix.deleted,
     deletedExternalCrmSyncLogs: crm.deleted,
+    deletedCopilotoAudios: copilotoAudio.deleted,
     batchesExecuted: summary.batchesExecuted,
     durationMs,
     failures,
     cutoffDates: {
       aiLog: aiCutoff,
       syncLog: syncCutoff,
+      copilotoAudio: copilotoAudioCutoff,
     },
   };
 }

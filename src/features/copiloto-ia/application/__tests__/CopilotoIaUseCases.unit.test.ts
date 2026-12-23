@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { aroundEach, beforeEach, describe, expect, it } from 'vitest';
+import { requestContext } from '../../../../lib/async-context.js';
 import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import type {
   ConversationStateDTO,
@@ -61,6 +62,10 @@ class FakeCopilotoIaRepository implements CopilotoIaRepository {
    * populam este Set com ids que devem ser tratados como inexistentes na organização. */
   missingCrmEntityIds = new Set<string>();
 
+  async leadOwnership(): Promise<'missing' | 'own' | 'other'> {
+    return 'own';
+  }
+
   async leadExists(_organizationId: string, id: string): Promise<boolean> {
     return !this.missingCrmEntityIds.has(id);
   }
@@ -118,6 +123,7 @@ class FakeCopilotoIaRepository implements CopilotoIaRepository {
       audioObjectKey: conversation.audioObjectKey,
       audioMimeType: conversation.audioMimeType,
       leadId: conversation.leadId,
+      createdBy: conversation.createdBy,
     };
   }
 
@@ -463,10 +469,14 @@ class FakeCopilotoIaRepository implements CopilotoIaRepository {
 }
 
 describe('CopilotoIaUseCases', () => {
+  aroundEach(async (runTest) => {
+    await requestContext.run({ tenantId: ORG_ID, userId: 'gestor-1', role: 'GESTOR' }, runTest);
+  });
   let repository: FakeCopilotoIaRepository;
   let useCases: CopilotoIaUseCases;
 
   beforeEach(() => {
+    // Ator HTTP explícito: ausência de ator agora é fail-closed, não worker.
     repository = new FakeCopilotoIaRepository();
     useCases = new CopilotoIaUseCases(repository);
   });

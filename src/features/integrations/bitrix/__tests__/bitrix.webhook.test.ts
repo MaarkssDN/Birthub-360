@@ -1,6 +1,7 @@
 import express from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { applyInboundCustomFields } from '../service/customFields.js';
 import { bitrixSyncFailuresTotal } from '../service/metrics.js';
 
 vi.mock('@/lib/logger', () => ({
@@ -16,10 +17,12 @@ vi.mock('@/lib/logger', () => ({
 // webhookReplayGuard.test.ts); aqui só precisa estar neutra para não interferir nos cenários deste
 // arquivo (idempotência de negócio, RLS, métricas de falha).
 const claimWebhookDeliveryMock = vi.fn().mockResolvedValue('fresh');
+const releaseWebhookDeliveryMock = vi.fn().mockResolvedValue(undefined);
 const validateWebhookTimestampMock = vi.fn().mockReturnValue({ valid: true });
 
 vi.mock('@/shared/security/webhookReplayGuard', () => ({
   claimWebhookDelivery: claimWebhookDeliveryMock,
+  releaseWebhookDelivery: releaseWebhookDeliveryMock,
   validateWebhookTimestamp: validateWebhookTimestampMock,
   webhookDeliveryFingerprint: vi.fn(() => 'fingerprint-de-teste'),
 }));
@@ -36,8 +39,8 @@ vi.mock('@/lib/async-context', () => ({
 
 const prismaMock = {
   bitrixConnection: { findUnique: vi.fn() },
-  lead: { findFirst: vi.fn(), update: vi.fn() },
-  contact: { update: vi.fn() },
+  lead: { findFirst: vi.fn(), updateMany: vi.fn() },
+  contact: { updateMany: vi.fn() },
   bitrixSyncLog: { create: vi.fn() },
 };
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
@@ -63,7 +66,7 @@ vi.mock('../service/customFields.js', () => ({
   resolveEnumMaps: vi.fn().mockResolvedValue(new Map()),
   applyInboundCustomFields: vi
     .fn()
-    .mockReturnValue({ qualification: {}, leadFields: {}, contactRole: null }),
+    .mockReturnValue({ qualification: {}, leadFields: {}, contactRole: null, contactFields: {} }),
 }));
 
 const CONNECTION = {
@@ -85,6 +88,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   contextStore.length = 0;
   prismaMock.bitrixSyncLog.create.mockResolvedValue({});
+  prismaMock.lead.updateMany.mockResolvedValue({ count: 1 });
+  prismaMock.contact.updateMany.mockResolvedValue({ count: 1 });
   bitrixSyncFailuresTotal.reset();
 });
 
@@ -154,7 +159,7 @@ describe('POST /webhook/:connectionId', () => {
       .send('auth[application_token]=segredo-correto&event=ONCRMLEADUPDATE&data[FIELDS][ID]=123');
 
     expect(res.status).toBe(200);
-    expect(prismaMock.lead.update).not.toHaveBeenCalled();
+    expect(prismaMock.lead.updateMany).not.toHaveBeenCalled();
     expect(clientMock.callBitrix).not.toHaveBeenCalled();
     expect(prismaMock.bitrixSyncLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -173,7 +178,7 @@ describe('POST /webhook/:connectionId', () => {
       qualification: null,
     });
     clientMock.callBitrix.mockResolvedValue({ result: { ID: '123', STATUS_ID: 'IN_PROCESS' } });
-    prismaMock.lead.update.mockResolvedValue({});
+    prismaMock.lead.updateMany.mockResolvedValue({ count: 1 });
 
     const app = await buildApp();
     const res = await request(app)
@@ -184,9 +189,9 @@ describe('POST /webhook/:connectionId', () => {
     expect(clientMock.callBitrix).toHaveBeenCalledWith(CONNECTION.webhookUrl, 'crm.lead.get', {
       id: '123',
     });
-    expect(prismaMock.lead.update).toHaveBeenCalledWith(
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'lead-local-1' },
+        where: { id: 'lead-local-1', organizationId: 'org-1' },
         data: expect.objectContaining({ bitrixStageLabel: 'IN_PROCESS' }),
       }),
     );
@@ -296,7 +301,7 @@ describe('POST /webhook/:connectionId', () => {
       qualification: null,
     });
     clientMock.callBitrix.mockResolvedValue({ result: { ID: '123', STATUS_ID: 'CONVERTED' } });
-    prismaMock.lead.update.mockResolvedValue({});
+    prismaMock.lead.updateMany.mockResolvedValue({ count: 1 });
 
     const { processQueuedWebhookEvent } = await import('../bitrix.webhook.js');
     await processQueuedWebhookEvent(enqueueBitrixWebhookEventMock.mock.calls[0][0]);
@@ -370,5 +375,265 @@ describe('POST /webhook/:connectionId', () => {
     expect(res.status).toBe(401);
     expect(prismaMock.lead.findFirst).not.toHaveBeenCalled();
     expect(prismaMock.bitrixSyncLog.create).not.toHaveBeenCalled();
+  });
+
+  it('falha ao enfileirar responde 500 e LIBERA o claim de replay (retry do Bitrix não é descartado como duplicado)', async () => {
+    prismaMock.bitrixConnection.findUnique.mockResolvedValue(CONNECTION);
+    enqueueBitrixWebhookEventMock.mockRejectedValueOnce(new Error('redis fora'));
+    const app = await buildApp();
+    const res = await request(app)
+      .post('/webhook/conn-1')
+      .send('auth[application_token]=segredo-correto&event=ONCRMLEADUPDATE&data[FIELDS][ID]=123');
+    expect(res.status).toBe(500);
+    expect(releaseWebhookDeliveryMock).toHaveBeenCalledWith('bitrix', 'fingerprint-de-teste');
+  });
+
+  it('serializa eventos concorrentes da MESMA entidade (sem lost update) e não bloqueia entidades distintas', async () => {
+    const { processEvent } = await import('../bitrix.webhook.js');
+    prismaMock.lead.findFirst.mockResolvedValue({
+      id: 'lead-local-1',
+      organizationId: 'org-1',
+      bitrixLeadId: '123',
+      contactId: null,
+      qualification: null,
+    });
+    let active = 0;
+    let maxActive = 0;
+    clientMock.callBitrix.mockImplementation(async () => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 20));
+      active -= 1;
+      return { result: { ID: '123', STATUS_ID: 'IN_PROCESS' } };
+    });
+    await Promise.all([
+      processEvent('org-1', 'conn-1', CONNECTION.webhookUrl, 'ONCRMLEADUPDATE', '123', 'fp-a'),
+      processEvent('org-1', 'conn-1', CONNECTION.webhookUrl, 'ONCRMLEADUPDATE', '123', 'fp-b'),
+      processEvent('org-1', 'conn-1', CONNECTION.webhookUrl, 'ONCRMLEADUPDATE', '123', 'fp-c'),
+    ]);
+    expect(maxActive).toBe(1);
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledTimes(3);
+    for (const call of prismaMock.lead.updateMany.mock.calls) {
+      expect(call[0].where).toEqual({ id: 'lead-local-1', organizationId: 'org-1' });
+    }
+  });
+
+  it('suprime eco: evento sem mudança real não reescreve nem republica no mesh', async () => {
+    const { processEvent } = await import('../bitrix.webhook.js');
+    prismaMock.lead.findFirst.mockResolvedValue({
+      id: 'lead-local-1',
+      organizationId: 'org-1',
+      bitrixLeadId: '123',
+      bitrixStageLabel: 'IN_PROCESS',
+      contactId: null,
+      qualification: null,
+    });
+    clientMock.callBitrix.mockResolvedValue({ result: { ID: '123', STATUS_ID: 'IN_PROCESS' } });
+    await processEvent('org-1', 'conn-1', CONNECTION.webhookUrl, 'ONCRMLEADUPDATE', '123', 'fp-eco');
+    expect(prismaMock.lead.updateMany).not.toHaveBeenCalled();
+    expect(meshPublishMock).not.toHaveBeenCalled();
+    expect(prismaMock.bitrixSyncLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: 'skipped' }) }),
+    );
+  });
+
+  it('suprime eco mesmo com contactRole preenchido, se o papel já é o gravado no contato', async () => {
+    const { applyInboundCustomFields } = await import('../service/customFields.js');
+    vi.mocked(applyInboundCustomFields).mockReturnValue({
+      qualification: {},
+      leadFields: {},
+      contactRole: 'Decisor',
+    });
+    const { processEvent } = await import('../bitrix.webhook.js');
+    prismaMock.lead.findFirst.mockResolvedValue({
+      id: 'lead-local-1',
+      organizationId: 'org-1',
+      bitrixLeadId: '123',
+      bitrixStageLabel: 'IN_PROCESS',
+      contactId: 'contact-1',
+      contact: { role: 'Decisor' },
+      qualification: null,
+    });
+    clientMock.callBitrix.mockResolvedValue({ result: { ID: '123', STATUS_ID: 'IN_PROCESS' } });
+    await processEvent(
+      'org-1',
+      'conn-1',
+      CONNECTION.webhookUrl,
+      'ONCRMLEADUPDATE',
+      '123',
+      'fp-eco-role',
+    );
+    expect(prismaMock.lead.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.contact.updateMany).not.toHaveBeenCalled();
+    expect(meshPublishMock).not.toHaveBeenCalled();
+    expect(prismaMock.bitrixSyncLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: 'skipped' }) }),
+    );
+  });
+
+  it('contactRole diferente do gravado é mudança real: grava contato e publica', async () => {
+    const { applyInboundCustomFields } = await import('../service/customFields.js');
+    vi.mocked(applyInboundCustomFields).mockReturnValue({
+      qualification: {},
+      leadFields: {},
+      contactRole: 'Influenciador',
+    });
+    const { processEvent } = await import('../bitrix.webhook.js');
+    prismaMock.lead.findFirst.mockResolvedValue({
+      id: 'lead-local-1',
+      organizationId: 'org-1',
+      bitrixLeadId: '123',
+      bitrixStageLabel: 'IN_PROCESS',
+      contactId: 'contact-1',
+      contact: { role: 'Decisor' },
+      qualification: null,
+    });
+    clientMock.callBitrix.mockResolvedValue({ result: { ID: '123', STATUS_ID: 'IN_PROCESS' } });
+    await processEvent(
+      'org-1',
+      'conn-1',
+      CONNECTION.webhookUrl,
+      'ONCRMLEADUPDATE',
+      '123',
+      'fp-role',
+    );
+    expect(prismaMock.contact.updateMany).toHaveBeenCalledWith({
+      where: { id: 'contact-1', organizationId: 'org-1' },
+      data: { role: 'Influenciador' },
+    });
+    expect(meshPublishMock).toHaveBeenCalled();
+  });
+
+  it('ONCRMLEADDELETE desvincula o ID local sem apagar o lead nem chamar o Bitrix', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({
+      id: 'lead-local-1',
+      organizationId: 'org-1',
+      bitrixLeadId: '123',
+      contactId: null,
+      qualification: null,
+    });
+    const { processEvent } = await import('../bitrix.webhook.js');
+    await processEvent('org-1', 'conn-1', CONNECTION.webhookUrl, 'ONCRMLEADDELETE', '123', 'fp-del');
+    expect(clientMock.callBitrix).not.toHaveBeenCalled();
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledWith({
+      where: { id: 'lead-local-1', organizationId: 'org-1' },
+      data: {
+        bitrixLeadId: null,
+        bitrixSyncStatus: 'failed',
+        bitrixSyncError: 'Registro excluído no Bitrix24 — vínculo removido.',
+      },
+    });
+    expect(prismaMock.bitrixSyncLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: 'success' }) }),
+    );
+  /**
+   * DSP-H50-WEBHOOK-TESTES-EXEC-20261217 — parte aplicável do plano
+   * h50-webhook-testes-2026-12-17.md na pilha Rita isolada (contactFields
+   * genérico + Origem preservada). Casos 1–3/5/8 do plano (tenant
+   * updateMany, eco, DELETE, serialização) são da resolução Vega×Rita e
+   * NÃO se aplicam aqui: nesta pilha a escrita de contato ainda é
+   * `contact.update` por id, sem escopo de tenant.
+   */
+  describe('contactFields genérico + Origem (pilha Rita)', () => {
+    const applyMock = vi.mocked(applyInboundCustomFields);
+    function setupLead(contactId: string | null) {
+      prismaMock.bitrixConnection.findUnique.mockResolvedValue(CONNECTION);
+      prismaMock.lead.findFirst.mockResolvedValue({
+        id: 'lead-local-1',
+        organizationId: 'org-1',
+        bitrixLeadId: '123',
+        contactId,
+        qualification: { existente: 'preservado' },
+      });
+      clientMock.callBitrix.mockResolvedValue({ result: { ID: '123', STATUS_ID: 'IN_PROCESS' } });
+      prismaMock.lead.update.mockResolvedValue({});
+      prismaMock.contact.update.mockResolvedValue({});
+    async function postUpdate() {
+      const app = await buildApp();
+      return request(app)
+        .post('/webhook/conn-1')
+        .send('auth[application_token]=segredo-correto&event=ONCRMLEADUPDATE&data[FIELDS][ID]=123');
+    it('grava contactFields inteiro (role + campo não-role) no contato vinculado', async () => {
+      setupLead('contact-1');
+      applyMock.mockReturnValueOnce({
+        qualification: {},
+        leadFields: {},
+        contactRole: 'Decisor',
+        contactFields: { role: 'Decisor', linkedin: 'https://linkedin.example/in/x' },
+      });
+      const res = await postUpdate();
+      expect(res.status).toBe(200);
+      expect(prismaMock.contact.update).toHaveBeenCalledTimes(1);
+      expect(prismaMock.contact.update).toHaveBeenCalledWith({
+        where: { id: 'contact-1' },
+        data: { role: 'Decisor', linkedin: 'https://linkedin.example/in/x' },
+      });
+      expect(prismaMock.bitrixSyncLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ status: 'success' }) }),
+      );
+    it('Origem preservada: qualification.origemBitrix gravado sem tocar Lead.source e sem apagar qualification existente', async () => {
+      setupLead(null);
+      applyMock.mockReturnValueOnce({
+        qualification: { origemBitrix: 'Google Ads' },
+        leadFields: {},
+        contactRole: null,
+        contactFields: {},
+      });
+      const res = await postUpdate();
+      expect(res.status).toBe(200);
+      const data = prismaMock.lead.update.mock.calls[0][0].data;
+      expect(data.qualification).toEqual({ existente: 'preservado', origemBitrix: 'Google Ads' });
+      expect(data).not.toHaveProperty('source');
+    it('sem contato vinculado: contactFields preenchido não grava contato e o fluxo do lead segue normal', async () => {
+      setupLead(null);
+      applyMock.mockReturnValueOnce({
+        qualification: {},
+        leadFields: {},
+        contactRole: 'Decisor',
+        contactFields: { role: 'Decisor', linkedin: 'https://linkedin.example/in/x' },
+      });
+      const res = await postUpdate();
+      expect(res.status).toBe(200);
+      expect(prismaMock.contact.update).not.toHaveBeenCalled();
+      expect(prismaMock.lead.update).toHaveBeenCalledTimes(1);
+      expect(meshPublishMock).toHaveBeenCalledWith(
+        expect.objectContaining({ eventType: 'BITRIX_WEBHOOK_RECEIVED' }),
+        expect.anything(),
+      );
+      expect(prismaMock.bitrixSyncLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ status: 'success' }) }),
+      );
+    it('contato removido no meio: contact.update rejeita e lead/mesh/log success são mantidos', async () => {
+      setupLead('contact-removido');
+      prismaMock.contact.update.mockRejectedValueOnce(new Error('Record not found'));
+      applyMock.mockReturnValueOnce({
+        qualification: {},
+        leadFields: {},
+        contactRole: 'Decisor',
+        contactFields: { role: 'Decisor' },
+      });
+      const res = await postUpdate();
+      expect(res.status).toBe(200);
+      expect(prismaMock.lead.update).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => {
+        expect(prismaMock.bitrixSyncLog.create).toHaveBeenCalledWith(
+          expect.objectContaining({ data: expect.objectContaining({ status: 'success' }) }),
+        );
+      });
+      expect(meshPublishMock).toHaveBeenCalledWith(
+        expect.objectContaining({ eventType: 'BITRIX_WEBHOOK_RECEIVED' }),
+        expect.anything(),
+      );
+    it('contactFields vazio com contato vinculado não chama contact.update', async () => {
+      setupLead('contact-1');
+      applyMock.mockReturnValueOnce({
+        qualification: {},
+        leadFields: {},
+        contactRole: null,
+        contactFields: {},
+      });
+      const res = await postUpdate();
+      expect(res.status).toBe(200);
+      expect(prismaMock.contact.update).not.toHaveBeenCalled();
   });
 });

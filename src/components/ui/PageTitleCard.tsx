@@ -76,7 +76,11 @@ interface PageTitleCardProps {
   badge?: ReactNode;
   actions?: ReactNode;
   accent?: PageTitleAccent;
-  /** Nível semântico do título; use "h2" quando a tela já tiver um h1. */
+  /**
+   * Nível semântico do título. Padrão "h2": as telas /app/* já têm o h1 do
+   * shell (AppTopbar, TAB_META[activeTab].label), então o card é o título da
+   * seção, não um segundo h1. Use "h1" só fora do shell, sem outro h1 na tela.
+   */
   as?: 'h1' | 'h2';
   className?: string;
 }
@@ -93,7 +97,7 @@ export function PageTitleCard({
   badge,
   actions,
   accent,
-  as: Heading = 'h1',
+  as: Heading = 'h2',
   className,
 }: PageTitleCardProps) {
   const a = ACCENTS[accent ?? 'brand'];

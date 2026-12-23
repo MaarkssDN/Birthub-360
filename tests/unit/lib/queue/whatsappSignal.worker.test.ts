@@ -98,3 +98,18 @@ describe('WhatsApp conversation-signal debounce scheduler', () => {
     await expect(scheduleConversationAnalysis('lead-1', 'org-1')).resolves.toBeUndefined();
   });
 });
+
+describe('debounce sob corrida', () => {
+  it('colisão no add reagenda removendo o pendente, sem perder a análise', async () => {
+    const remove = vi.fn().mockResolvedValue(undefined);
+    getJob
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ getState: vi.fn().mockResolvedValue('delayed'), remove });
+    add.mockRejectedValueOnce(new Error('job exists')).mockResolvedValueOnce(undefined);
+
+    await scheduleConversationAnalysis('lead-race', 'org-1');
+
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(add).toHaveBeenCalledTimes(2);
+  });
+});

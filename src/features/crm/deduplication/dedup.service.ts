@@ -170,8 +170,17 @@ function normalizePhoneToE164Raw(
  */
 export function normalizePhoneToE164(
   rawPhone: string | null | undefined,
-  defaultCountryCode: string = '55',
+  rawDefaultCountryCode: string = '55',
 ): string | null {
+  // FIX-DEDUP-51: o DDI padrão vinha cru da configuração/cópia — '５５',
+  // ' +55 ' ou só-invisível nunca casava o prefixo dos dígitos e a chave
+  // saía fantasma ('+５５11…') ou com DDI duplicado, duplicata invisível
+  // pela chave forte PHONE_E164. DDI é limpo (NFKC dobra fullwidth, '+' e
+  // invisível fora, só dígitos); inválido/só-invisível cai no padrão
+  // documentado '55', nunca inventa país.
+  const cleanedCountryCode = cleanDedupCopyText(rawDefaultCountryCode).replace(/^\+/, '');
+  const defaultCountryCode = /^[1-9]\d{0,2}$/.test(cleanedCountryCode) ? cleanedCountryCode : '55';
+  defaultCountryCode: string = '55',
   const e164 = normalizePhoneToE164Raw(rawPhone, defaultCountryCode);
   if (!e164) return null;
   const digits = e164.slice(1);
@@ -295,6 +304,43 @@ export function computePhoneticKeyPtBr(rawName: string): string {
   // nunca casava por PHONETIC_NAME nem entrava no bucket fuzzy. NFKC dobra
   // fullwidth/NBSP/espaço ideográfico para ASCII e os zero-width/BOM/hífen
   // suave saem — nenhum deles faz parte de um nome real.
+  // FIX-DEDUP-53: separador/espaçamento de cópia também dividia a chave —
+  // "Maria-Clara", "Ana\tSouza" e "Ana   Souza" colavam ou espaçavam os
+  // tokens diferente do cadastro "Maria Clara"/"Ana Souza" e a duplicata
+  // nunca casava por PHONETIC_NAME (no detector legado, sem fuzzy, ela era
+  // invisível). Hífen/pontuação/tab viram um espaço e o espaçamento colapsa;
+  // apóstrofo é elisão ("D'Ávila" = "Davila") e sai sem separar. Nome
+  // distinto segue com chave distinta — separador não inventa pessoa.
+  // FIX-DEDUP-54: a ordem dos tokens também dividia a chave — importação
+  // de diretório/planilha traz sobrenome primeiro ("Souza, Ana Maria",
+  // "Silva Maria") e a duplicata nunca casava por PHONETIC_NAME; no
+  // detector legado (sem fuzzy) ela era invisível, e no pontuado só o
+  // fuzzy por tokens ordenados (FIX-DEDUP-10) a alcançava. A chave é o
+  // conjunto ordenado de tokens (repetição preservada: token a mais ou
+  // repetido segue distinto) — nome sozinho continua sem automerge.
+  // FIX-DEDUP-55: a partícula de ligação também dividia a chave — cadastro
+  // completo traz "Maria da Silva"/"João dos Santos" e importação/cadastro
+  // enxuto traz "Maria Silva"/"Joao Santos": mesma pessoa, mas a duplicata
+  // nunca casava por PHONETIC_NAME (no detector legado, sem fuzzy, ela era
+  // invisível). Partícula (de/da/do/das/dos/e) sai da chave só quando sobram
+  // ao menos dois tokens reais — nome incompleto ("Maria da") segue distinto
+  // de "Maria", partícula não inventa pessoa; nome sozinho sem automerge.
+  // FIX-DEDUP-56: o título de tratamento também dividia a chave — importação
+  // de diretório/agenda traz "Dra. Ana Souza"/"Sr. João Santos" e o cadastro
+  // traz "Ana Souza"/"Joao Santos": mesma pessoa, mas a duplicata nunca
+  // casava por PHONETIC_NAME (no detector legado, sem fuzzy, ela era
+  // invisível). Título sai da chave só quando sobram ao menos dois tokens
+  // reais — "Dr. Ana" segue distinto de "Ana". Sufixo geracional
+  // (Filho/Neto/Jr) NÃO sai: distingue pai de filho homônimo.
+  // FIX-DEDUP-57: a inicial de nome do meio também dividia a chave —
+  // importação/diretório traz "Ana M. Souza"/"João P. Santos" e o cadastro
+  // enxuto traz "Ana Souza"/"Joao Santos": mesma pessoa, mas a duplicata
+  // nunca casava por PHONETIC_NAME (no detector legado, sem fuzzy, ela era
+  // invisível). Token de uma letra só sai da chave só quando sobram ao
+  // menos dois tokens reais — "Ana M." segue distinto de "Ana" e nome do
+  // meio por extenso ("Ana Maria Souza") segue distinto do enxuto; inicial
+  // não inventa pessoa e nome sozinho continua sem automerge.
+  const tokens = rawName
   return rawName
     .normalize('NFKC')
     .replace(/[\u00AD\u200B-\u200D\uFEFF]/g, '')
@@ -306,8 +352,35 @@ export function computePhoneticKeyPtBr(rawName: string): string {
     .replace(/W/g, 'V')
     .replace(/Z/g, 'S')
     .replace(/([A-Z])\1+/g, '$1')
-    .replace(/[^A-Z0-9 ]/g, '')
-    .trim();
+    .replace(/['’`]/g, '')
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean);
+  const particles = new Set(['DE', 'DA', 'DO', 'DAS', 'DOS', 'E']);
+  const titles = new Set([
+    'DR',
+    'DRA',
+    'DOUTOR',
+    'DOUTORA',
+    'SR',
+    'SRA',
+    'SRTA',
+    'SENHOR',
+    'SENHORA',
+    'SENHORITA',
+    'PROF',
+    'PROFA',
+    'PROFESOR',
+    'PROFESORA',
+    'ENG',
+    'DONA',
+    'DOM',
+  ]);
+  const withoutParticles = tokens.filter(
+    (token) => !particles.has(token) && !titles.has(token) && !/^[A-Z]$/.test(token),
+  );
+  return (withoutParticles.length >= 2 ? withoutParticles : tokens).sort().join(' ');
 }
 
 export function detectDuplicateCrmContacts(
@@ -379,6 +452,13 @@ function checkDigit(digits: string, weights: number[]): number {
 }
 
 /** Dígitos verificadores CPF/CNPJ + rejeição de sequências repetidas (111.111.111-11). */
+export function isValidDocumentDigits(rawDigits: string): boolean {
+  // FIX-DEDUP-51: chamador direto com documento de cópia — dígito fullwidth
+  // ('５２９…') virava NaN no DV e máscara/invisível quebrava o comprimento:
+  // documento válido reprovava em silêncio. Limpa a variante e a máscara;
+  // letra ou resíduo segue inválido, DV continua conferindo.
+  const digits = cleanDedupCopyText(rawDigits).replace(/[.\-/ ]/g, '');
+  if (!/^\d+$/.test(digits)) return false;
 export function isValidDocumentDigits(digits: string): boolean {
   if (/^(\d)\1+$/.test(digits)) return false;
   if (digits.length === 11) {
@@ -494,7 +574,13 @@ function normalizeNameForSimilarity(rawName: string): string {
  * Similaridade de Jaro-Winkler (0..1) sobre strings já normalizadas. Usada só como sinal
  * fraco de detecção — nunca como critério único de merge automático.
  */
-export function jaroWinklerSimilarity(a: string, b: string): number {
+export function jaroWinklerSimilarity(rawA: string, rawB: string): number {
+  // FIX-DEDUP-51: chamador direto com nome de cópia — fullwidth/invisível
+  // ('ｍａｒｉａ', 'maria\u200B') não casava nenhum caractere da forma limpa
+  // e a similaridade caía a 0, desligando o sinal fuzzy. Dobra a variante
+  // (NFKC/invisível fora) preservando caixa/acento; só-invisível vale vazio.
+  const a = cleanDedupCopyText(rawA);
+  const b = cleanDedupCopyText(rawB);
   if (a === b) return 1;
   if (a.length === 0 || b.length === 0) return 0;
 
@@ -772,6 +858,29 @@ const isBlank = (v: string | null | undefined): v is null | undefined | '' =>
  */
 function fieldValuesEqual(field: string, a: string, b: string): boolean {
   if (a === b) return true;
+  // FIX-DEDUP-52: o nome do campo em PT-BR escapava da igualdade semântica —
+  // 'e-mail' não contém 'email', 'celular'/'whats' não contêm phone/telefone/
+  // whatsapp: a MESMA caixa/número em caixa/máscara diferente virava conflito
+  // falso e o valor do duplicado era descartado como divergente. Separador
+  // sai da chave ('e-mail'/'e_mail' casam 'email') e os sinônimos PT-BR
+  // entram. E placeholder de e-mail distinto ('sememail@…' ×
+  // 'contato@sememail.com') normaliza para null dos dois lados — null ===
+  // null tratava como igual e o descarte era silencioso, contra a regra do
+  // planejador; sem chave, só o texto idêntico (acima) é igual.
+  const key = field.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (key.includes('email') || key.includes('correio')) {
+    const ea = normalizeEmailKey(a);
+    const eb = normalizeEmailKey(b);
+    return ea !== null && ea === eb;
+  }
+  if (
+    key.includes('phone') ||
+    key.includes('telefone') ||
+    key.includes('celular') ||
+    key.includes('whats') ||
+    key.includes('mobile') ||
+    key.includes('fone')
+  ) {
   const key = field.toLowerCase();
   if (key.includes('email')) return normalizeEmailKey(a) === normalizeEmailKey(b);
   if (key.includes('phone') || key.includes('telefone') || key.includes('whatsapp')) {

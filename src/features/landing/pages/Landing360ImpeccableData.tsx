@@ -42,7 +42,7 @@ export const PILLARS = [
   {
     id: '03',
     title: 'Orquestração de Vendas',
-    desc: 'Cadências com opt-out, rate limit e assinatura de documentos.',
+    desc: 'Cadências com opt-out e rate limit.',
     icon: Network,
     color: 'gold' as const,
     kpi: 'Cadências inteligentes',
@@ -50,26 +50,26 @@ export const PILLARS = [
   {
     id: '04',
     title: 'Performance Comercial',
-    desc: 'Analytics, coortes, win/loss, gamificação e coaching.',
+    desc: 'Conversão, metas e produtividade nos relatórios da plataforma.',
     icon: BarChart3,
     color: 'brand' as const,
-    kpi: 'Analytics & coaching',
+    kpi: 'Relatórios e metas',
   },
   {
     id: '05',
     title: 'Previsibilidade Comercial',
-    desc: 'Forecast preditivo com calibração e pipeline scoring.',
+    desc: 'Pipeline ponderado e metas comerciais registradas.',
     icon: LineChart,
     color: 'iris' as const,
-    kpi: 'Forecast preditivo',
+    kpi: 'Forecast e metas',
   },
   {
     id: '06',
     title: 'Inteligência Artificial',
-    desc: 'Enxame de 20+ agentes IA com orquestração autônoma.',
+    desc: 'Copiloto contextual com aprovação humana.',
     icon: Bot,
     color: 'iris' as const,
-    kpi: '20+ agentes IA',
+    kpi: 'Copiloto comercial',
   },
   {
     id: '07',
@@ -82,10 +82,10 @@ export const PILLARS = [
   {
     id: '08',
     title: 'Engajamento Comercial',
-    desc: 'Voice Hub, studio de áudio e supervisão ao vivo.',
+    desc: 'Conversas de WhatsApp registradas na linha do tempo.',
     icon: Headphones,
     color: 'accent' as const,
-    kpi: 'Voice Hub',
+    kpi: 'WhatsApp e interações',
   },
   {
     id: '09',
@@ -98,7 +98,7 @@ export const PILLARS = [
   {
     id: '10',
     title: 'Mobile & Field Sales',
-    desc: 'Vendas em campo, offline sync via Capacitor.',
+    desc: 'Registro de reuniões e atividades de campo.',
     icon: Smartphone,
     color: 'gold' as const,
     kpi: 'Vendas em campo',
@@ -106,39 +106,28 @@ export const PILLARS = [
   {
     id: '11',
     title: 'Social Selling',
-    desc: 'Abordagens personalizadas e copywriting por IA.',
+    desc: 'Registro de interações sociais na linha do tempo.',
     icon: Share2,
     color: 'accent' as const,
     kpi: 'Selling social',
   },
 ] as const;
 export const METRICS = [
-  { value: 20, suffix: '+', label: 'Agentes IA', detail: 'Catálogo público de agentes' },
+  { value: 1, suffix: '', label: 'Copiloto IA', detail: 'Com aprovação humana' },
   { value: 360, suffix: '°', label: 'Visão do Cliente', detail: 'Prospecção ao fechamento' },
   { value: 11, suffix: '', label: 'Módulos', detail: 'Integrados à plataforma' },
   { value: 1, suffix: '', label: 'Camada de governança', detail: 'RBAC, LGPD e auditoria' },
 ] as const;
 export const FLOW = [
-  { title: 'Conecte dados', desc: 'Bitrix24, CRMs e fontes B2B em minutos.' },
+  { title: 'Conecte dados', desc: 'Bitrix24, WhatsApp e webhooks disponíveis hoje.' },
   { title: 'IA prioriza', desc: 'Leads qualificados e riscos identificados.' },
   { title: 'Equipe executa', desc: 'Playbooks e cadências automatizadas.' },
-  { title: 'Receita cresce', desc: 'Forecast inteligente e métricas ao vivo.' },
+  { title: 'Acompanhe', desc: 'Pipeline ponderado e metas registradas.' },
 ] as const;
-export const INTEGRATIONS = [
-  'Bitrix24',
-  'HubSpot',
-  'Salesforce',
-  'Pipedrive',
-  'RD Station',
-  'WhatsApp',
-  'LinkedIn',
-  'Google Workspace',
-  'Slack',
-  'Omie',
-];
+export const INTEGRATIONS = ['Bitrix24', 'WhatsApp Oficial', 'Webhooks & REST'];
 export const SECURITY = [
   { icon: ShieldCheck, title: 'Multi-tenancy RLS', desc: 'Isolamento por organização.' },
-  { icon: Lock, title: 'LGPD Nativa', desc: 'Minimização e exclusão.' },
+  { icon: Lock, title: 'Consentimento', desc: 'Opt-out registrado.' },
   { icon: Shield, title: 'Auditoria', desc: 'Logs e trilha de decisões.' },
   { icon: Database, title: 'Backup', desc: 'Recuperação e replicação.' },
 ] as const;

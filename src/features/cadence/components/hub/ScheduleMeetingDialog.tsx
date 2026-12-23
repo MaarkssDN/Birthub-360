@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '../../../../components/ui/Button.js';
 import { Dialog } from '../../../../components/ui/Dialog.js';
 import { toast } from '../../../../lib/toast.js';
+import { isValidDateTimeRange } from '../../../../shared/utils/date-input.js';
 import { cadenceApi } from '../../cadence.api.js';
 
 /**
@@ -21,6 +22,7 @@ export function ScheduleMeetingDialog({
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const rangeInvalid = Boolean(start && end) && !isValidDateTimeRange(start, end);
 
   const reset = () => {
     setStart('');
@@ -30,6 +32,10 @@ export function ScheduleMeetingDialog({
   const handleSubmit = async () => {
     if (!leadId || !start || !end) {
       toast.error('Informe o início e o fim da reunião.');
+      return;
+    }
+    if (!isValidDateTimeRange(start, end)) {
+      toast.error('O fim da reunião deve ser depois do início.');
       return;
     }
     setSubmitting(true);
@@ -85,7 +91,11 @@ export function ScheduleMeetingDialog({
           </label>
           <input
             id="meeting-start"
+            name="meeting-start"
             type="datetime-local"
+            required
+            aria-invalid={rangeInvalid || undefined}
+            aria-describedby={rangeInvalid ? 'meeting-range-error' : undefined}
             value={start}
             onChange={(e) => setStart(e.target.value)}
             className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
@@ -97,12 +107,26 @@ export function ScheduleMeetingDialog({
           </label>
           <input
             id="meeting-end"
+            name="meeting-end"
             type="datetime-local"
+            required
+            min={start || undefined}
+            aria-invalid={rangeInvalid || undefined}
+            aria-describedby={rangeInvalid ? 'meeting-range-error' : undefined}
             value={end}
             onChange={(e) => setEnd(e.target.value)}
             className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           />
         </div>
+        {rangeInvalid && (
+          <p
+            id="meeting-range-error"
+            role="alert"
+            className="text-xs font-semibold text-red-600 dark:text-red-400"
+          >
+            O fim da reunião deve ser depois do início.
+          </p>
+        )}
       </div>
     </Dialog>
   );

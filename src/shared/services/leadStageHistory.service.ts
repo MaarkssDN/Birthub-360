@@ -59,39 +59,71 @@ export async function recordStageTransition(
   const cleanOrg = cleanCopyText(organizationId);
   const cleanLead = cleanCopyText(leadId);
   if (!cleanOrg || !cleanLead) return;
-  const cleanPipelineId = cleanCopyText(pipelineId) || null;
-  const cleanStageId = stage ? cleanCopyText(stage.id) : '';
   try {
+    await prisma.leadStageHistory.updateMany({
+      where: { organizationId: cleanOrg, leadId: cleanLead, exitedAt: null },
+      data: { exitedAt: now },
+    });
+
+    if (stage && cleanCopyText(stage.id)) {
+      await prisma.leadStageHistory.create({
+        data: {
+          organizationId: cleanOrg,
+          leadId: cleanLead,
+          pipelineId: cleanCopyText(pipelineId) || null,
+          stageId: cleanCopyText(stage.id),
+          stageName: cleanCopyText(stage.name),
+          probability: cleanProbability(stage.probability),
+          isWon: cleanFlag(stage.isWon),
+          isLost: cleanFlag(stage.isLost),
+          enteredAt: now,
+        },
+      });
+    }
     await runInTransaction(
       async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${leadStageHistoryLockKey(cleanOrg, cleanLead)}::bigint)`;
-
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${leadStageHistoryLockKey(organizationId, leadId)}::bigint)`;
         // Tenant: histórico só para lead da própria organização — id estrangeiro/inexistente
         // não gera entrada órfã (os callers já validam, isto é defesa em profundidade).
         const lead = await tx.lead.findFirst({
-          where: { id: cleanLead, organizationId: cleanOrg },
+          where: { id: leadId, organizationId },
           select: { id: true },
         });
         if (!lead) return;
-
         const open = await tx.leadStageHistory.findFirst({
+          where: { organizationId, leadId, exitedAt: null },
+  const cleanPipelineId = cleanCopyText(pipelineId) || null;
+  const cleanStageId = stage ? cleanCopyText(stage.id) : '';
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${leadStageHistoryLockKey(cleanOrg, cleanLead)}::bigint)`;
+          where: { id: cleanLead, organizationId: cleanOrg },
           where: { organizationId: cleanOrg, leadId: cleanLead, exitedAt: null },
           orderBy: { enteredAt: 'desc' },
           select: { stageId: true, pipelineId: true },
         });
         // Idempotência: retry/replay da mesma transição não fecha e reabre a mesma etapa.
+        if (stage && open?.stageId === stage.id && open.pipelineId === pipelineId) return;
+        await tx.leadStageHistory.updateMany({
+          where: { organizationId, leadId, exitedAt: null },
+          data: { exitedAt: now },
+        });
+        if (stage) {
+          await tx.leadStageHistory.create({
+            data: {
+              organizationId,
+              leadId,
+              pipelineId,
+              stageId: stage.id,
+              stageName: stage.name,
+              probability: stage.probability,
+              isWon: stage.isWon,
+              isLost: stage.isLost,
         if (stage && cleanStageId && open?.stageId === cleanStageId && open.pipelineId === cleanPipelineId) {
           return;
         }
 
-        await tx.leadStageHistory.updateMany({
           where: { organizationId: cleanOrg, leadId: cleanLead, exitedAt: null },
-          data: { exitedAt: now },
-        });
 
         if (stage && cleanStageId) {
-          await tx.leadStageHistory.create({
-            data: {
               organizationId: cleanOrg,
               leadId: cleanLead,
               pipelineId: cleanPipelineId,
@@ -105,6 +137,7 @@ export async function recordStageTransition(
           });
         }
       },
+      { organizationId },
       { organizationId: cleanOrg },
     );
   } catch (error: any) {

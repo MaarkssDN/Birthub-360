@@ -12,6 +12,23 @@ import { cacheConnection, redisConfigured } from '../../lib/queue/redis.js';
  * evento (segunda notificação, segunda atividade criada, segunda ligação de SDR de voz).
  *
  * Estratégia: `SET key value NX EX ttl` no Redis já usado por filas/cache (`cacheConnection` de
+ * `src/lib/queue/redis.ts`) — mesmo primitivo de `distributedLock.ts`, mas semântica diferente:
+ * em sucesso a marca sobrevive pela janela de TTL ("já processei este evento"); quando o
+ * kill-switch barra antes da 1ª tentativa (sem efeito), `releaseAutomationTriggerClaim` faz
+ * compare-and-delete atômico com token do reivindicante (com retry + cleanup diferido); em falha
+ * final o motor chama `releaseAutomationTrigger` para um replay legítimo poder reprocessar, em vez
+ * de o claim transformar uma falha transitória em perda silenciosa por 30 minutos.
+ * `src/lib/queue/redis.ts`) — mesmo primitivo de `distributedLock.ts`, mas semântica diferente: a
+ * marca deve sobreviver ao processo inteiro pela janela de TTL, não só durante a execução, então
+ * isto NÃO é uma variante de `acquireDistributedLock` — é "já vi esse evento?", não "estou
+ * processando agora?". A única liberação é `releaseAutomationTriggerClaim`, e só quando NENHUM
+ * efeito aconteceu (kill-switch barrando antes da 1ª tentativa): sem ela, o replay do mesmo
+ * evento após reativar a regra caía como duplicado por 30min apesar de nada ter executado. O
+ * valor gravado é um token do reivindicante e a liberação é compare-and-delete — nunca apaga
+ * claim de outro processo (ex.: TTL expirou e outro worker reivindicou no meio-tempo).
+ * em sucesso a marca sobrevive pela janela de TTL ("já processei este evento"); em falha final o
+ * motor chama `releaseAutomationTrigger` para um replay legítimo poder reprocessar, em vez de o
+ * claim transformar uma falha transitória em perda silenciosa por 30 minutos.
  * `src/lib/queue/redis.ts`) — mesmo primitivo de `distributedLock.ts`, mas semântica diferente: aqui
  * não há "release" (a marca deve sobreviver ao processo inteiro pela janela de TTL, não só durante a
  * execução), então isto NÃO é uma variante de `acquireDistributedLock` — é "já vi esse evento?", não
@@ -47,6 +64,11 @@ export type TriggerClaimResult = 'claimed' | 'duplicate' | 'unavailable';
 
 function stableStringify(value: unknown): string {
   if (value === undefined) return 'null';
+  // Date/BigInt: JSON.stringify(Date) é string, mas Object.keys(Date) é [] —
+  // sem isto, eventos distintos só pelo timestamp hasheavam iguais ({}) e o
+  // segundo era suprimido como duplicado. BigInt lançava no stringify.
+  if (value instanceof Date) return JSON.stringify(value.toISOString());
+  if (typeof value === 'bigint') return JSON.stringify(value.toString());
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
   const object = value as Record<string, unknown>;
@@ -81,7 +103,25 @@ export async function claimAutomationTrigger(
   ttlSeconds: number = TRIGGER_IDEMPOTENCY_TTL_SECONDS,
 ): Promise<TriggerClaimResult> {
   if (!redisConfigured) return 'unavailable';
+  if (!key || key.trim().length === 0) {
+    // Chave vazia reivindicaria a chave global do prefixo: TODOS os disparos
+    // seguintes virariam 'duplicate'. Fail-open sem reivindicar nada.
+    logger.error('claimAutomationTrigger: chave vazia recusada (dedupe global evitado).');
+    return 'unavailable';
+  }
+  if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
+    logger.error({ ttlSeconds }, 'claimAutomationTrigger: ttlSeconds inválido recusado.');
+    return 'unavailable';
+  }
   try {
+    const result = await cacheConnection.set(`${KEY_PREFIX}${key}`, token, 'EX', ttlSeconds, 'NX');
+    const result = await cacheConnection.set(
+      `${KEY_PREFIX}${key}`,
+      '1',
+      'EX',
+      Math.max(1, Math.floor(ttlSeconds)),
+      'NX',
+    );
     const result = await cacheConnection.set(`${KEY_PREFIX}${key}`, '1', 'EX', ttlSeconds, 'NX');
     return result === 'OK' ? 'claimed' : 'duplicate';
   } catch (err: any) {

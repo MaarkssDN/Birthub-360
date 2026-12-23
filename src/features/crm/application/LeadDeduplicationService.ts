@@ -106,6 +106,15 @@ export function sortLeadsBySurvivorCriteria<
 }
 
 /**
+ * RES-002/MIS-016 — ordenação decidida por Marcelo (13/12/2026): maior `amount` sobrevive,
+ * lead com `amount` vence lead sem `amount` (NULLS LAST — o default do Postgres em DESC é
+ * NULLS FIRST) e empate desempata deterministicamente pelo menor `id`. Constante única para
+ * prévia e merge escolherem o mesmo sobrevivente por construção.
+ * SQL equivalente: ORDER BY amount DESC NULLS LAST, id ASC.
+ */
+const LEAD_DEDUP_ORDER_BY = [{ amount: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }] as const;
+
+/**
  * CRM-002 (auditoria de débito técnico, `docs/audits/repository-debt-audit/agents/CRM.md`) —
  * bug crítico corrigido aqui. Antes desta correção, `deduplicateByEmail` tinha dois problemas
  * graves, ambos resolvidos abaixo:
@@ -239,8 +248,22 @@ export class LeadDeduplicationService {
             where: { organizationId, contactId: { in: rawContactIds } },
             select: { id: true, contactId: true, amount: true, createdAt: true },
             orderBy: { amount: 'desc' },
+        for (const dup of duplicates) {
+          if (!dup.contactId) continue;
+
+          const leads = await prisma.lead.findMany({
+            where: { organizationId, contactId: dup.contactId },
+            orderBy: [...LEAD_DEDUP_ORDER_BY], // Maior valor sobrevive; NULL por último; empate pelo menor id (RES-002)
           });
           const leadsByContact = groupLeadsByContactId(duplicateRows, chunk);
+        for (const dup of duplicates) {
+          // FIX-DEDUP-46: sobrevivente pelo critério determinístico em
+          // memória (maior valor, sem valor por último), não pelo orderBy cru.
+          const leads = sortLeadsBySurvivorCriteria(
+            await prisma.lead.findMany({
+              where: { organizationId, contactId: contactIdWhere(dup) },
+            }),
+          );
 
           for (const dup of chunk) {
             const contactId = dup.contactId;
@@ -249,6 +272,98 @@ export class LeadDeduplicationService {
             if (leads.length > 1) {
               const [survivor, ...duplicateLeads] = leads;
               const duplicateIds = duplicateLeads.map((l) => l.id);
+            // Preserva o conteúdo real dos leads duplicados reatribuindo pro sobrevivente ANTES
+            // de soft-deletar — merge completo, ver doc da classe pra lista completa e por que
+            // cada chamada roda sequencial (não dentro de um $transaction externo).
+            await prisma.note.updateMany({
+              // FIX-LEADS-TENANT-5: escopo pelo pai (Note/TimelineEvent sem organizationId).
+              where: { leadId: { in: duplicateIds }, lead: { organizationId } },
+              data: { leadId: survivor.id },
+            });
+            await prisma.timelineEvent.updateMany({
+              where: { leadId: { in: duplicateIds }, lead: { organizationId } },
+              data: { leadId: survivor.id },
+            });
+            await prisma.activity.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.attachment.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.leadStageHistory.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.leadFieldChange.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.crmDealItem.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.crmCommercialDocument.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.callSuppression.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.whatsAppMessage.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.conversationSignal.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.copilotoConversation.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.copilotoDealHealthSnapshot.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.bitrixSyncLog.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.voiceCallLog.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.optOutRecord.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.prospect.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.mesaTratamentoTreatment.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.cadenceRun.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.emailMessage.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.cadenceCalendarEvent.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
+            await prisma.dealClosureEvent.updateMany({
+              where: { leadId: { in: duplicateIds }, organizationId },
+              data: { leadId: survivor.id },
+            });
 
               // Preserva o conteúdo real dos leads duplicados reatribuindo pro sobrevivente ANTES
               // de soft-deletar — merge completo, ver doc da classe pra lista completa e por que
@@ -405,6 +520,11 @@ export class LeadDeduplicationService {
         const duplicateRows = await prisma.lead.findMany({
           where: { organizationId: cleanOrganizationId, contactId: { in: rawContactIds } },
           orderBy: { amount: 'desc' },
+      for (const dup of duplicates) {
+        if (!dup.contactId) continue;
+        const leads = await prisma.lead.findMany({
+          where: { organizationId, contactId: dup.contactId },
+          orderBy: [...LEAD_DEDUP_ORDER_BY],
           select: {
             id: true,
             contactId: true,
@@ -429,6 +549,27 @@ export class LeadDeduplicationService {
             leads,
           });
         }
+      for (const dup of duplicates) {
+        const leads = sortLeadsBySurvivorCriteria(
+          await prisma.lead.findMany({
+            where: { organizationId: cleanOrganizationId, contactId: contactIdWhere(dup) },
+            select: {
+              id: true,
+              title: true,
+              amount: true,
+              currency: true,
+              status: true,
+              createdAt: true,
+            },
+          }),
+        );
+        if (leads.length <= 1) continue;
+        const [survivor, ...duplicateLeads] = leads;
+        groups.push({
+          contactId: dup.contactId,
+          survivorId: survivor.id,
+          duplicateIds: duplicateLeads.map((l) => l.id),
+          leads,
       }
       return { groups };
     });

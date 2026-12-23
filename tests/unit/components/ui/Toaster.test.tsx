@@ -92,6 +92,18 @@ describe('Toaster', () => {
     });
   });
 
+  it('fica na camada z-toast da escala, acima de dock/palette/chatbook', async () => {
+    const { container } = render(<Toaster />);
+    act(() => {
+      toast.error('Falha visível sobre overlay');
+    });
+    expect(await screen.findByText('Falha visível sobre overlay')).toBeInTheDocument();
+    // z-toast = 1080 (design-v2.css) > dock/voz 900, Chatbook 999/1000,
+    // CommandPalette 1000 e painel do dock 1002 (id4460).
+    expect(container.firstElementChild).toHaveClass('z-toast');
+    expect(container.firstElementChild).not.toHaveClass('z-[100]');
+  });
+
   it('cancela a inscrição no unmount (não deixa listener vazando no barramento global)', () => {
     const { unmount } = render(<Toaster />);
     unmount();

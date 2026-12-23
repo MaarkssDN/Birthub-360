@@ -187,4 +187,13 @@ describe('runForecastSnapshotWeeklyJob — descoberta cross-tenant', () => {
     );
     expect(storeSave).toHaveBeenCalledTimes(1);
   });
+
+  it('falha em todas as organizações é falha do job, nunca "completed" sem snapshot', async () => {
+    leadFindMany.mockResolvedValue([{ organizationId: 'org-a' }]);
+    executiveOverviewMock.mockRejectedValue(new Error('Postgres indisponível'));
+
+    await expect(runForecastSnapshotWeeklyJob(NOW)).rejects.toThrow('Postgres indisponível');
+    // Descoberta exclui leads soft-deletados.
+    expect(leadFindMany.mock.calls[0][0].where).toEqual({ deletedAt: null });
+  });
 });

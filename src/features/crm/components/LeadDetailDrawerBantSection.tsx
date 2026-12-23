@@ -112,7 +112,7 @@ export function LeadDetailDrawerBantSection({
             SoundFX.play('click');
             onToggleQual();
           }}
-          className="text-xs text-brand-ink dark:text-brand hover:underline font-semibold flex items-center gap-1 active:scale-95 transition-all"
+          className="text-xs text-brand-ink dark:text-brand hover:underline font-semibold flex items-center gap-1 motion-safe:active:scale-95 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
         >
           {qualOpen ? (
             <ChevronUp className="w-3.5 h-3.5" />
@@ -146,7 +146,7 @@ export function LeadDetailDrawerBantSection({
 
             <div className="w-full bg-surface-2 h-2.5 rounded-full overflow-hidden border border-line/50">
               <div
-                className={`h-full rounded-full transition-all duration-500 ${
+                className={`h-full rounded-full transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-500 ${
                   liveScore.score >= 70
                     ? 'bg-gradient-to-r from-amber-500 to-rose-500'
                     : liveScore.score >= 40

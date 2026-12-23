@@ -22,8 +22,28 @@ import { AppError } from '../../../shared/middlewares/errorHandler.js';
 interface GoogleCalendarServiceContract {
   createCalendarEvent(
     organizationId: string,
-    input: { summary: string; start: Date; end: Date; attendees?: string[] },
-  ): Promise<{ googleEventId: string; meetUrl: string | null; iCalUID: string | null }>;
+    input: {
+      summary: string;
+      start: Date;
+      end: Date;
+      attendees?: string[];
+      timeZone?: string;
+      idempotencyKey?: string;
+    },
+  ): Promise<{
+    googleEventId: string;
+    meetUrl: string | null;
+    meetStatus?: 'ready' | 'pending';
+    iCalUID: string | null;
+  }>;
+  getCalendarEvent?(
+    organizationId: string,
+    googleEventId: string,
+  ): Promise<{ meetUrl: string | null; iCalUID: string | null }>;
+  checkCalendarFreeBusy?(
+    organizationId: string,
+    input: { start: Date; end: Date; timeZone?: string },
+  ): Promise<{ busy: { start: string; end: string }[]; hasConflict: boolean }>;
 }
 
 const DEFAULT_BOOKING_TIMEZONE = 'America/Sao_Paulo';
@@ -41,6 +61,62 @@ function cleanFreeText(value: string): string {
   return value.replace(INVISIBLE_COPY_CHARS, '').trim();
 }
 const copyString = z.string().transform(cleanCopyText);
+/**
+ * FIX-AGENDA-62: slug só existe gravado em minúsculas (regex da criação),
+ * mas caixa alta de cópia/digitação (`Joao-Vendas`, fullwidth maiúsculo)
+ * não casava no lookup público nem na criação — 404/400 falsos para o
+ * mesmo link. Slug casa sempre na forma limpa em minúsculas.
+ */
+function cleanBookingSlug(value: string): string {
+  return cleanCopyText(value).toLowerCase();
+}
+/**
+ * FIX-AGENDA-64: o id determinístico da Company automática só fazia
+ * lowercase + espaços→hífen — "Açaí & Filhos! LTDA" e "acai filhos ltda"
+ * geravam ids diferentes e a mesma empresa duplicava a cada agendamento
+ * (contato/lead partidos), e nome só-pontuação gerava id genérico que
+ * colidia entre clientes. Slug canônico: sem acento/pontuação, hífens
+ * únicos, teto de tamanho; vazio cai no próximo candidato (nome→e-mail).
+ * Nome gravado preserva a grafia informada.
+ */
+function autoCompanySlug(...candidates: Array<string | undefined>): string {
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const slug = cleanCopyText(candidate)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80)
+      .replace(/-+$/g, '');
+    if (slug) return slug;
+  }
+  return 'contato';
+}
+/**
+ * FIX-AGENDA-66: telefone gravava como informado e o encerramento de
+ * cadência casava a grafia crua — "(11) 99999-8888", "+55 11 99999-8888" e
+ * "11999998888" são o mesmo número, mas nunca casavam, e a cadência seguia
+ * tocando quem já agendou (residual da FIX-AGENDA-65). Forma canônica:
+ * só dígitos, sem DDI 55; a busca cobre as grafias legadas comuns.
+ * Só pontuação/letra não é telefone.
+ */
+function canonicalBookingPhone(value: string): string {
+  const digits = cleanCopyText(value).replace(/\D/g, '');
+  return (digits.length === 12 || digits.length === 13) && digits.startsWith('55')
+    ? digits.slice(2)
+    : digits;
+}
+function bookingPhoneVariants(canonical: string): string[] {
+  const variants = new Set([canonical, `55${canonical}`, `+55${canonical}`]);
+  if (canonical.length === 11) {
+    variants.add(`(${canonical.slice(0, 2)}) ${canonical.slice(2, 7)}-${canonical.slice(7)}`);
+  } else if (canonical.length === 10) {
+    variants.add(`(${canonical.slice(0, 2)}) ${canonical.slice(2, 6)}-${canonical.slice(6)}`);
+  }
+  return [...variants];
+}
 const optionalCopyString = z
   .string()
   .transform((v) => cleanCopyText(v) || undefined)
@@ -228,6 +304,16 @@ function hasIntervalConflict(
 
 // Schema para criação/atualização de link de agendamento
 const bookingLinkSchema = z.object({
+  slug: z
+    .string()
+    .transform(cleanBookingSlug)
+    .pipe(
+      z
+        .string()
+        .min(3)
+        .max(50)
+        .regex(/^[a-z0-9-]+$/, 'Slug deve conter apenas letras minúsculas, números e hifens'),
+    ),
   slug: copyString.pipe(
     z
       .string()
@@ -290,6 +376,16 @@ async function setBookingLinkActive(
 // Schema para realização pública de agendamento
 const publicBookSchema = z.object({
   name: copyString.pipe(z.string().min(2, 'Nome é obrigatório')),
+  // FIX-AGENDA-65: e-mail é a identidade do contato — caixa alta/fullwidth
+  // de cópia casa e grava na forma canônica em minúsculas.
+  email: z
+    .string()
+    .transform((v) => cleanCopyText(v).toLowerCase())
+    .pipe(z.string().email('E-mail inválido')),
+  phone: z
+    .string()
+    .transform(canonicalBookingPhone)
+    .pipe(z.string().regex(/^\d{10,15}$/, 'Telefone é obrigatório')),
   email: copyString.pipe(z.string().email('E-mail inválido')),
   phone: copyString.pipe(z.string().min(8, 'Telefone é obrigatório')),
   company: optionalCopyString,
@@ -452,6 +548,7 @@ publicBookingRouter.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const link = await findPublicBookingLinkBySlug(
+        cleanBookingSlug(routeParam(req.params.slug, 'slug')),
         cleanCopyText(routeParam(req.params.slug, 'slug')),
       );
 
@@ -478,6 +575,12 @@ publicBookingRouter.get(
       // São Paulo: fora passado/fim de semana e qualquer slot que sobreponha
       // atividade existente do host (intervalo, não só início exato). Sem
       // date, mantém a grade padrão (compatibilidade).
+      // `?date=` repetido chega como array e era ignorado em silêncio:
+      // a grade padrão voltava como se fosse disponibilidade do dia
+      // pedido (FIX-AGENDA-62). Presente exige valor único.
+      if (req.query.date !== undefined && typeof req.query.date !== 'string') {
+        throw new AppError('Data de disponibilidade inválida.', 400);
+      }
       const requestedDate =
         typeof req.query.date === 'string' ? cleanCopyText(req.query.date) : undefined;
       let availableSlots: string[] = [...STANDARD_BOOKING_SLOTS];
@@ -544,6 +647,7 @@ publicBookingRouter.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const link = await findPublicBookingLinkBySlug(
+        cleanBookingSlug(routeParam(req.params.slug, 'slug')),
         cleanCopyText(routeParam(req.params.slug, 'slug')),
       );
 
@@ -597,6 +701,37 @@ publicBookingRouter.post(
             );
           }
 
+          // FIX-CALENDARIO-REUNIOES-7: conflito também contra a agenda real do Google
+          // (freebusy) — reunião criada direto no Google não aparecia no Activity local.
+          // Fail-open com log: Google não conectado/indisponível não bloqueia o booking.
+          try {
+            const googleCalendar =
+              container.resolve<GoogleCalendarServiceContract>('GoogleCalendarService');
+            if (googleCalendar.checkCalendarFreeBusy) {
+              const start = new Date(`${body.date}T${body.time}:00`);
+              const { hasConflict } = await googleCalendar.checkCalendarFreeBusy(
+                link.organizationId,
+                {
+                  start,
+                  end: new Date(start.getTime() + link.durationMin * 60_000),
+                  timeZone: DEFAULT_BOOKING_TIMEZONE,
+                },
+              );
+              if (hasConflict) {
+                throw new AppError(
+                  'Este horário está ocupado na agenda do anfitrião. Escolha outro horário.',
+                  409,
+                );
+              }
+            }
+          } catch (err) {
+            if (err instanceof AppError && err.statusCode === 409) throw err;
+            logger.warn(
+              { err, organizationId: link.organizationId },
+              'Freebusy do Google indisponível no booking público; seguindo só com conflito local.',
+            );
+          }
+
           // 1. Cria ou encontra a Empresa. `Contact.companyId` é obrigatório e é FK real para
           // `Company` (@relation, onDelete: Cascade) — CORRIGIDO (Onda 2, Agente 04): quando o
           // formulário público não pedia nome de empresa (`body.company` opcional), o código
@@ -610,12 +745,14 @@ publicBookingRouter.post(
           // Contact, com nome de empresa quando informado, ou um rótulo derivado do nome da
           // pessoa quando não.
           const companyLabel = body.company?.trim() || `Contato via agendamento — ${body.name}`;
-          const companySlugSource = (body.company?.trim() || body.name)
-            .toLowerCase()
-            .replace(/\s+/g, '-');
+          const companySlugSource = autoCompanySlug(body.company, body.name, body.email);
           const company = await prisma.company.upsert({
             where: { id: `auto-${link.organizationId}-${companySlugSource}` },
-            update: {},
+            // FIX-AGENDA-68: company automática excluída (soft-delete)
+            // mantinha `deletedAt` no `update: {}` e o agendamento novo
+            // apontava para empresa invisível. Agendar de novo revive o
+            // registro automático determinístico (sem reescrever o resto).
+            update: { deletedAt: null },
             create: {
               id: `auto-${link.organizationId}-${companySlugSource}`,
               legalName: companyLabel,
@@ -629,21 +766,48 @@ publicBookingRouter.post(
           });
           const companyId = company.id;
 
-          // Cria o contato. Erro aqui não é mais engolido em silêncio (ver AGENTS.md > "erros
-          // relevantes ficam visíveis/observáveis") — o agendamento em si ainda não falha por
-          // causa disso (o cliente já confirmou o horário), mas fica registrado para
-          // investigação real.
+          // FIX-AGENDA-65: a Company automática já deduplicava (FIX-AGENDA-64),
+          // mas o Contact era criado a cada agendamento — a mesma pessoa
+          // agendando de novo duplicava o cadastro e partia o histórico.
+          // Identidade é o e-mail canônico dentro do tenant: existe,
+          // reutiliza (sem reescrever nome/telefone/company do cadastro);
+          // não existe, cria. Busca/criação seguem best-effort com erro
+          // registrado (ver AGENTS.md > "erros relevantes ficam
+          // visíveis/observáveis") — o agendamento em si não falha por isso,
+          // o cliente já confirmou o horário.
           const contact = await prisma.contact
-            .create({
-              data: {
-                name: body.name,
-                email: body.email,
-                phone: body.phone,
+            .findFirst({
+              where: {
                 organizationId: link.organizationId,
-                status: 'Ativo',
-                companyId,
+                // FIX-AGENDA-68: contato excluído (soft-delete) era
+                // reutilizado e o lead novo nascia vinculado a cadastro
+                // invisível. Excluído não reutiliza: cria um novo.
+                deletedAt: null,
+                email: { equals: body.email, mode: 'insensitive' },
               },
+              select: { id: true },
             })
+            .catch((err) => {
+              logger.error(
+                { err, slug: routeParam(req.params.slug, 'slug') },
+                'Falha ao buscar contato existente via agendamento público',
+              );
+              return null;
+            })
+            .then(
+              (existing) =>
+                existing ??
+                prisma.contact.create({
+                  data: {
+                    name: body.name,
+                    email: body.email,
+                    phone: body.phone,
+                    organizationId: link.organizationId,
+                    status: 'Ativo',
+                    companyId,
+                  },
+                }),
+            )
             .catch((err) => {
               logger.error(
                 { err, slug: routeParam(req.params.slug, 'slug') },
@@ -664,17 +828,46 @@ publicBookingRouter.post(
           // dono do link público nunca via essa reunião como sua em nenhuma tela filtrada por
           // `owner === meuUserId`, e relatórios "por vendedor" ganhavam um grupo estranho,
           // chave por nome em vez de id.
-          const lead = await prisma.lead.create({
-            data: {
-              organizationId: link.organizationId,
-              status: 'Reuniao_Agendada',
-              owner: link.userId,
-              companyId,
-              contactId: contact?.id,
-              title: `Reunião: ${body.company || body.name}`,
-              customFields: { tags: ['Agendamento Calendly'] },
-            },
-          });
+          // FIX-AGENDA-69: Company (64) e Contact (65) já deduplicavam, mas o
+          // Lead era criado a cada agendamento — remarcar/segunda reunião da
+          // mesma pessoa com o mesmo vendedor duplicava o cadastro e partia
+          // histórico/atividades entre leads gêmeos. Lead vivo do mesmo
+          // contato/dono/empresa ainda em `Reuniao_Agendada` é reutilizado
+          // (sem reescrever título/status); outro status/empresa/dono cria
+          // novo, como antes. `nextAction` aponta para a reunião marcada
+          // nos dois casos (mesa de tratamento lê esse campo).
+          const existingLead = contact
+            ? await prisma.lead.findFirst({
+                where: {
+                  organizationId: link.organizationId,
+                  contactId: contact.id,
+                  companyId,
+                  owner: link.userId,
+                  status: 'Reuniao_Agendada',
+                  deletedAt: null,
+                },
+                orderBy: { createdAt: 'asc' },
+                select: { id: true },
+              })
+            : null;
+          const lead = existingLead
+            ? await prisma.lead.update({
+                where: { id: existingLead.id, organizationId: link.organizationId },
+                data: { nextAction: meetingStart, lastInteraction: new Date() },
+              })
+            : await prisma.lead.create({
+                data: {
+                  organizationId: link.organizationId,
+                  status: 'Reuniao_Agendada',
+                  owner: link.userId,
+                  companyId,
+                  contactId: contact?.id,
+                  title: `Reunião: ${body.company || body.name}`,
+                  nextAction: meetingStart,
+                  lastInteraction: new Date(),
+                  customFields: { tags: ['Agendamento Calendly'] },
+                },
+              });
 
           // 2. Cria a Atividade na Agenda do Vendedor. Ao contrário de `Lead.owner` acima,
           // `Activity.owner` é texto livre por convenção real do produto (nome de exibição,
@@ -719,10 +912,26 @@ publicBookingRouter.post(
           attendees: [body.email, hostUser.email].filter(
             (e): e is string => !!e && e.trim() !== '',
           ),
+          timeZone: DEFAULT_BOOKING_TIMEZONE,
+          idempotencyKey: `booking:${activity.id}`,
         });
         meetUrl = event.meetUrl;
         googleEventId = event.googleEventId;
         iCalUID = event.iCalUID;
+        // FIX-CALENDARIO-10: Meet ainda provisionando — reconsulta uma vez antes do convite
+        // para o cliente não receber "link em breve" quando o link já existe segundos depois.
+        if (event.meetStatus === 'pending' && googleCalendar.getCalendarEvent) {
+          try {
+            const refreshed = await googleCalendar.getCalendarEvent(
+              link.organizationId,
+              googleEventId,
+            );
+            meetUrl = refreshed.meetUrl ?? meetUrl;
+            iCalUID = refreshed.iCalUID ?? iCalUID;
+          } catch {
+            // Segue pending: convite sai sem link fabricado.
+          }
+        }
 
         const organizerEmail = env.SMTP_FROM || env.SMTP_USER;
         if (organizerEmail) {
@@ -768,37 +977,57 @@ publicBookingRouter.post(
       // ao CadenceRun ativo do lead (se houver), encerrando a cadência para evitar toques redundantes.
       try {
         await requestContext.run({ tenantId: link.organizationId }, async () => {
-          const activeRun = await prisma.cadenceRun.findFirst({
+          // FIX-AGENDA-67: `findFirst` encerrava só o primeiro run ativo — quem
+          // estava em duas cadências (ou com leads duplicados do mesmo
+          // e-mail/telefone) seguia recebendo toques das demais depois de
+          // agendar. Todos os runs ativos casados encerram.
+          const activeRuns = await prisma.cadenceRun.findMany({
             where: {
               organizationId: link.organizationId,
               status: 'Active',
               OR: [
                 { leadId: lead.id },
-                { lead: { contact: { email: body.email } } },
-                { lead: { contact: { phone: body.phone } } },
-                { lead: { contact: { whatsapp: body.phone } } },
+                // E-mail legado gravado com caixa não casava o canônico e a
+                // cadência seguia tocando quem já agendou (FIX-AGENDA-65).
+                { lead: { contact: { email: { equals: body.email, mode: 'insensitive' } } } },
+                // Telefone legado em outra grafia (formatado/DDI) não casava
+                // o canônico e a cadência seguia tocando (FIX-AGENDA-66).
+                ...bookingPhoneVariants(body.phone).flatMap((variant) => [
+                  { lead: { contact: { phone: variant } } },
+                  { lead: { contact: { whatsapp: variant } } },
+                ]),
               ],
             },
           });
 
-          if (activeRun) {
-            await prisma.cadenceCalendarEvent.create({
-              data: {
-                organizationId: link.organizationId,
-                leadId: activeRun.leadId,
-                cadenceRunId: activeRun.id,
-                // ONDA-021 P0-03: sem evento real no Google, grava null — nunca um ID fabricado.
-                googleEventId: googleEventId ?? null,
-                meetUrl,
-                iCalUID,
-                confirmationEvidenceType: 'LeadSchedulingLinkClick',
-                confirmationEvidenceRef: link.id,
-                scheduledStart: meetingStart,
-                scheduledEnd: meetingEnd,
-                ownerUserId: link.userId,
-              },
-            });
+          for (const activeRun of activeRuns) {
+            // Falha num run não impede encerrar os demais nem o agendamento.
+            try {
+              await prisma.cadenceCalendarEvent.create({
+                data: {
+                  organizationId: link.organizationId,
+                  leadId: activeRun.leadId,
+                  cadenceRunId: activeRun.id,
+                  // ONDA-021 P0-03: sem evento real no Google, grava null — nunca um ID fabricado.
+                  googleEventId: googleEventId ?? null,
+                  meetUrl,
+                  iCalUID,
+                  confirmationEvidenceType: 'LeadSchedulingLinkClick',
+                  confirmationEvidenceRef: link.id,
+                  scheduledStart: meetingStart,
+                  scheduledEnd: meetingEnd,
+                  ownerUserId: link.userId,
+                },
+              });
 
+              await prisma.cadenceRun.update({
+                where: { id: activeRun.id, organizationId: link.organizationId },
+                data: {
+                  status: 'Completed',
+                  stopReason: 'LeadReply',
+                  stoppedAt: new Date(),
+                },
+              });
             await prisma.cadenceRun.update({
               where: { id: activeRun.id, organizationId: link.organizationId },
               data: {
@@ -808,10 +1037,16 @@ publicBookingRouter.post(
               },
             });
 
-            logger.info(
-              { runId: activeRun.id, leadId: activeRun.leadId, linkId: link.id },
-              '[ACH-17-04] CadenceRun ativo encerrado por auto-agendamento público (LeadSchedulingLinkClick).',
-            );
+              logger.info(
+                { runId: activeRun.id, leadId: activeRun.leadId, linkId: link.id },
+                '[ACH-17-04] CadenceRun ativo encerrado por auto-agendamento público (LeadSchedulingLinkClick).',
+              );
+            } catch (runErr: any) {
+              logger.warn(
+                { err: runErr, linkId: link.id, runId: activeRun.id },
+                '[ACH-17-04] Falha ao encerrar um CadenceRun no agendamento público; demais seguem.',
+              );
+            }
           }
         });
       } catch (cadenceErr: any) {

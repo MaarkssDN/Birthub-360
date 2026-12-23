@@ -58,9 +58,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private func handleDeepLink(_ url: URL) {
         guard url.scheme == "birthhub360" else { return }
         let tab = url.host ?? ""
+        // Preserva query/fragment do link (ex.: birthhub360://crm?deal=42);
+        // sem isso o destino abre sem o contexto que o link carregava.
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        let suffix = (components?.percentEncodedQuery.map { "?\($0)" } ?? "")
+            + (components?.percentEncodedFragment.map { "#\($0)" } ?? "")
 
         if tab.isEmpty || tab == "dashboard" {
-            navigateWebView(to: "/app")
+            navigateWebView(to: "/app\(suffix)")
             return
         }
         if SceneDelegate.validTabs.contains(tab) {

@@ -68,7 +68,7 @@ describe('AudioRecordingService (Gravação Nativa / Web Mobile)', () => {
     const states: string[] = [];
     service.onStateChange((s) => states.push(s));
 
-    await service.startRecording();
+    await service.startRecording({ consentGranted: true });
 
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
       audio: expect.objectContaining({ echoCancellation: true }),
@@ -79,20 +79,20 @@ describe('AudioRecordingService (Gravação Nativa / Web Mobile)', () => {
   });
 
   it('pausa e retoma a gravação de áudio', async () => {
-    await service.startRecording();
+    await service.startRecording({ consentGranted: true });
     expect(service.getState()).toBe('recording');
 
     service.pauseRecording();
     expect(mockMediaRecorderInstance.pause).toHaveBeenCalled();
     expect(service.getState()).toBe('paused');
 
-    service.resumeRecording();
+    service.resumeRecording(true);
     expect(mockMediaRecorderInstance.resume).toHaveBeenCalled();
     expect(service.getState()).toBe('recording');
   });
 
   it('finaliza gravação e retorna resultado estruturado', async () => {
-    await service.startRecording();
+    await service.startRecording({ consentGranted: true });
 
     // Simula emissão de dados de áudio
     if (mockMediaRecorderInstance.ondataavailable) {
@@ -119,13 +119,21 @@ describe('AudioRecordingService (Gravação Nativa / Web Mobile)', () => {
       mimeType: 'audio/webm',
       sizeBytes: 100,
       durationMs: 5000,
+      recordedAt: new Date().toISOString(),
+      consentGrantedAt: new Date().toISOString(),
+      participantNames: ['Maria Silva'],
+      consentMethod: 'FIELD_VERBAL_CONSENT',
+      textVersion: 'v1.0',
     };
 
     await expect(
       service.recordFieldMeetingAndEnqueue(
         {
           title: 'Reunião sem consentimento',
+          leadId: 'lead_abc',
           consentGranted: false,
+          consentGrantedAt: new Date().toISOString(),
+          participantNames: ['Maria Silva'],
         },
         mockResult,
       ),
@@ -151,6 +159,11 @@ describe('AudioRecordingService (Gravação Nativa / Web Mobile)', () => {
       mimeType: 'audio/webm',
       sizeBytes: 45000,
       durationMs: 30000,
+      recordedAt: new Date().toISOString(),
+      consentGrantedAt: new Date().toISOString(),
+      participantNames: ['Maria Silva'],
+      consentMethod: 'FIELD_VERBAL_CONSENT',
+      textVersion: 'v1.0',
     };
 
     const item = await service.recordFieldMeetingAndEnqueue(
@@ -159,6 +172,8 @@ describe('AudioRecordingService (Gravação Nativa / Web Mobile)', () => {
         leadId: 'lead_abc',
         meetingNotes: 'Anotações da reunião',
         consentGranted: true,
+        consentGrantedAt: mockResult.consentGrantedAt,
+        participantNames: ['Maria Silva'],
       },
       mockResult,
     );

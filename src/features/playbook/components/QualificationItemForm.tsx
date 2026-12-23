@@ -110,7 +110,7 @@ export function QualificationItemForm({
                 "Playbook" porque a chave passou a identificar o conjunto de
                 conteúdo comercial, não a marca da plataforma — ver
                 src/config/playbooks.ts. */}
-            <Select id="qi-brand" {...register('brand')}>
+            <Select id="qi-brand" aria-required="true" {...register('brand')}>
               {PLAYBOOKS.map((pb) => (
                 <option key={pb.key} value={pb.key}>
                   {pb.label}
@@ -120,7 +120,7 @@ export function QualificationItemForm({
           </div>
           <div className="space-y-2">
             <Label htmlFor="qi-framework">Framework *</Label>
-            <Select id="qi-framework" {...register('framework')}>
+            <Select id="qi-framework" aria-required="true" {...register('framework')}>
               {FRAMEWORKS.map((f) => (
                 <option key={f} value={f}>
                   {f}
@@ -130,25 +130,27 @@ export function QualificationItemForm({
           </div>
           <div className="space-y-2">
             <Label htmlFor="qi-segment">Segmento *</Label>
-            <Input id="qi-segment" type="text" {...register('segment')} />
+            <Input id="qi-segment" aria-invalid={!!errors.segment} aria-describedby={errors.segment ? 'qi-segment-error' : undefined} type="text" {...register('segment')} />
+            <Input id="qi-segment" type="text" aria-required="true" {...register('segment')} />
             {errors.segment && (
-              <p className="text-xs text-danger-active dark:text-danger mt-1">
+              <p id="qi-segment-error" role="alert" className="text-xs text-danger-active dark:text-danger mt-1">
                 {errors.segment.message}
               </p>
             )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="qi-persona">Persona *</Label>
-            <Input id="qi-persona" type="text" {...register('persona')} />
+            <Input id="qi-persona" aria-invalid={!!errors.persona} aria-describedby={errors.persona ? 'qi-persona-error' : undefined} type="text" {...register('persona')} />
+            <Input id="qi-persona" type="text" aria-required="true" {...register('persona')} />
             {errors.persona && (
-              <p className="text-xs text-danger-active dark:text-danger mt-1">
+              <p id="qi-persona-error" role="alert" className="text-xs text-danger-active dark:text-danger mt-1">
                 {errors.persona.message}
               </p>
             )}
           </div>
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="qi-category">Categoria da pergunta *</Label>
-            <Select id="qi-category" {...register('questionCategory')}>
+            <Select id="qi-category" aria-required="true" {...register('questionCategory')}>
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -159,13 +161,14 @@ export function QualificationItemForm({
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="qi-question">Pergunta de diagnóstico *</Label>
             <Textarea
-              id="qi-question"
+              id="qi-question" aria-invalid={!!errors.questionText} aria-describedby={errors.questionText ? 'qi-question-error' : undefined}
               rows={3}
+              aria-required="true"
               {...register('questionText')}
               className="resize-none"
             />
             {errors.questionText && (
-              <p className="text-xs text-danger-active dark:text-danger mt-1">
+              <p id="qi-question-error" role="alert" className="text-xs text-danger-active dark:text-danger mt-1">
                 {errors.questionText.message}
               </p>
             )}
@@ -173,13 +176,14 @@ export function QualificationItemForm({
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="qi-answer">Resposta ideal / sinal de fit *</Label>
             <Textarea
-              id="qi-answer"
+              id="qi-answer" aria-invalid={!!errors.idealAnswer} aria-describedby={errors.idealAnswer ? 'qi-answer-error' : undefined}
               rows={3}
+              aria-required="true"
               {...register('idealAnswer')}
               className="resize-none"
             />
             {errors.idealAnswer && (
-              <p className="text-xs text-danger-active dark:text-danger mt-1">
+              <p id="qi-answer-error" role="alert" className="text-xs text-danger-active dark:text-danger mt-1">
                 {errors.idealAnswer.message}
               </p>
             )}

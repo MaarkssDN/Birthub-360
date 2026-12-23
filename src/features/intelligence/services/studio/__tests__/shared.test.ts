@@ -25,6 +25,7 @@ vi.mock('../../../../../lib/ai/gateway.js', () => ({
   getAiModel: getAiModelMock,
   logAiUsage: logAiUsageMock,
   streamChatCompletion: streamChatCompletionMock,
+  runWithinRequestBudget: async (_budget: unknown, op: () => Promise<unknown>) => op(),
 }));
 
 const { redactAndTrackPiiLeakMock, createStreamingRedactorMock } = vi.hoisted(() => ({
@@ -151,6 +152,19 @@ describe('studio/shared', () => {
       invokeMock.mockResolvedValueOnce(aiResult('ok'));
       await invokeText('prompt', 'studio:test', 0.1, 'local-llama3-fast');
       expect(getAiModelMock).toHaveBeenCalledWith('local-llama3-fast', 0.1, 'studio:test');
+    });
+
+    it('entrega signal/deadline do chamador ao gateway', async () => {
+      invokeMock.mockResolvedValueOnce(aiResult('ok'));
+      const controller = new AbortController();
+      await invokeText('prompt', 'studio:test', 0.1, 'local-llama3-fast', {
+        signal: controller.signal,
+        deadlineMs: 5_000,
+      });
+      expect(getAiModelMock).toHaveBeenCalledWith('local-llama3-fast', 0.1, 'studio:test', {
+        signal: controller.signal,
+        deadlineMs: 5_000,
+      });
     });
   });
 
@@ -291,6 +305,33 @@ describe('studio/shared', () => {
 
       expect(result).toBe('resposta de fallback sem streaming');
       expect(chunks).toEqual(['resposta de fallback sem streaming']);
+    });
+
+    it('abort do chamador antes do primeiro chunk NÃO cai para invokeText e entrega signal ao stream', async () => {
+      const controller = new AbortController();
+      streamChatCompletionMock.mockImplementationOnce(async function* () {
+        controller.abort();
+        throw controller.signal.reason;
+        // biome-ignore lint/correctness/noUnreachable: generator precisa do yield para o tipo
+        yield { delta: 'nunca chega aqui' };
+      });
+      const chunks: string[] = [];
+
+      await expect(
+        streamText('prompt', 'studio:test', 0.4, 'local-llama3', (text) => chunks.push(text), {
+          signal: controller.signal,
+          deadlineMs: 5_000,
+        }),
+      ).rejects.toThrow();
+      expect(chunks).toEqual([]);
+      expect(invokeMock).not.toHaveBeenCalled();
+      expect(streamChatCompletionMock).toHaveBeenCalledWith(
+        expect.any(Array),
+        'local-llama3',
+        0.4,
+        'studio:test',
+        { signal: controller.signal, deadlineMs: 5_000 },
+      );
     });
 
     it('propaga o erro (não usa fallback silencioso) quando o gerador falha DEPOIS do primeiro chunk já ter sido entregue ao usuário', async () => {

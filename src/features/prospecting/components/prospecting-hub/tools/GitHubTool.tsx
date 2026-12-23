@@ -160,7 +160,7 @@ export function GitHubTool(_props: { configured: boolean }) {
               <a
                 href={org.htmlUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="flex items-center gap-1 text-xs text-ink-2 hover:text-ink"
               >
                 <ExternalLink size={12} /> Ver no GitHub

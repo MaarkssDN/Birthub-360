@@ -182,15 +182,31 @@ export class OutboxRelay {
     }
   }
 
-  stop(): void {
+  /**
+   * Para os timers e aguarda o tick em andamento terminar (teto 10s): sem isso o
+   * shutdown fechava Prisma/Redis com despacho em voo, e o registro reivindicado
+   * só voltava após o lease expirar. Tick que estoura o teto segue o caminho do
+   * lease (outra réplica assume) — nunca bloqueia o shutdown para sempre.
+   */
+  async stop(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     if (this.purgeTimer) clearInterval(this.purgeTimer);
     this.purgeTimer = undefined;
+    const deadline = Date.now() + 10_000;
+    while (this.ticking && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    if (this.ticking) {
+      logger.warn(
+        { workerId: this.workerId },
+        'OutboxRelay: stop com tick ainda em andamento após 10s; lease cobre a retomada',
+      );
+    }
   }
 
   /** Alias de `stop()` para o graceful shutdown genérico (EmbeddedWorkersHandle). */
-  close(): void {
-    this.stop();
+  async close(): Promise<void> {
+    await this.stop();
   }
 }

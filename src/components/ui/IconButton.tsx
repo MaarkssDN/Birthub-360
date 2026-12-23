@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils.js';
 import { Magnetic } from './Magnetic.js';
 
 const iconButtonVariants = cva(
-  'inline-flex items-center justify-center rounded-full motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center rounded-full pointer-coarse:min-h-11 pointer-coarse:min-w-11 motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
@@ -20,9 +20,11 @@ const iconButtonVariants = cva(
           'bg-transparent text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink',
       },
       size: {
-        sm: 'h-8 w-8 text-xs',
-        default: 'h-9 w-9 text-sm',
-        md: 'h-10 w-10 text-base',
+        // Alvo mínimo de 44px (WCAG 2.5.8) em todos os tamanhos;
+        // a escala visual interna segue diferenciada pelo tamanho do texto/ícone.
+        sm: 'h-11 w-11 text-xs',
+        default: 'h-11 w-11 text-sm',
+        md: 'h-11 w-11 text-base',
         lg: 'h-12 w-12 text-lg',
       },
     },
@@ -38,6 +40,9 @@ export interface IconButtonProps
     VariantProps<typeof iconButtonVariants> {
   magnetic?: boolean;
   soundClick?: boolean;
+  // Obrigatório: botão só de ícone sem nome acessível é inutilizável por
+  // leitor de tela (FIX-DESIGN-SYSTEM-2-20261215).
+  'aria-label': string;
 }
 
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(

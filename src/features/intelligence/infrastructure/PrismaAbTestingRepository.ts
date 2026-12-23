@@ -1,5 +1,6 @@
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { assertLeadInTenant } from '../../../lib/tenantFkGuard.js';
 import type { AbTestingRepository, LogPromptUsageInput } from '../domain/AbTesting.js';
 
 const WON = 'Negocios_Ganhos';
@@ -8,6 +9,9 @@ export class PrismaAbTestingRepository implements AbTestingRepository {
   async recordPromptUsage(input: LogPromptUsageInput): Promise<void> {
     const { organizationId, leadId, promptVariant, promptName } = input;
     try {
+      // A Note usa FK simples leadId (sem amarra de tenant): sem esta guarda,
+      // o registro de uso nasceria na timeline de lead de outra organização.
+      await assertLeadInTenant(organizationId, leadId);
       // Lead estrangeiro/soft-deletado não recebe Note de tracking.
       const lead = await prisma.lead.findFirst({
         where: { id: leadId, organizationId, deletedAt: null },

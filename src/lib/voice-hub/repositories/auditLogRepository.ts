@@ -24,7 +24,8 @@ export function createAuditLog(data: {
   action: string;
   details?: unknown;
 }) {
-  if (!data.organizationId) {
+  const organizationId = data.organizationId?.trim();
+  if (!organizationId) {
     // Fail closed: AuditLog.tenantId é NOT NULL e a policy de RLS negaria a escrita de qualquer
     // forma — falhar aqui com erro explícito é mais honesto que uma exceção de constraint no banco.
     return Promise.reject(
@@ -40,7 +41,7 @@ export function createAuditLog(data: {
 
   return prisma.auditLog.create({
     data: {
-      tenantId: data.organizationId,
+      tenantId: organizationId,
       actorId: data.userId ?? null,
       entity: VOICE_HUB_ENTITY,
       entityId,

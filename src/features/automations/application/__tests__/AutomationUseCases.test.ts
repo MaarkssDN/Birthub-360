@@ -140,6 +140,16 @@ describe('AutomationUseCases', () => {
       expect(repository.update).not.toHaveBeenCalled();
     });
 
+    it('rejeita update com conditions acima do teto sem gravar nem versionar (G5)', async () => {
+      repository.findById.mockResolvedValue(buildAutomation());
+      const conditions = Object.fromEntries(
+        Array.from({ length: 21 }, (_, i) => [`campo${i}`, 'x']),
+      );
+      await expect(useCases.updateAutomation('org-1', 'auto-1', { conditions })).rejects.toThrow();
+      expect(recordPriorStateMock).not.toHaveBeenCalled();
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
     it('registra o estado anterior como versão histórica antes de atualizar', async () => {
       const existing = buildAutomation();
       repository.findById.mockResolvedValue(existing);
@@ -205,6 +215,41 @@ describe('AutomationUseCases', () => {
         'delete',
       );
       expect(repository.delete).toHaveBeenCalledWith('org-1', 'auto-1');
+    });
+
+    it('arquiva o histórico (G1 cascade) antes do delete físico', async () => {
+      const existing = buildAutomation();
+      repository.findById.mockResolvedValue(existing);
+      const order: string[] = [];
+      archiveHistoryBeforeDeleteMock.mockImplementation(async () => {
+        order.push('archive');
+      });
+      repository.delete.mockImplementation(async () => {
+        order.push('delete');
+        return existing;
+      });
+
+      const result = await useCases.removeAutomation('org-1', 'auto-1', {
+        userId: 'user-1',
+        email: 'a@birthhub360.com.br',
+      });
+
+      expect(result).toBe(true);
+      expect(archiveHistoryBeforeDeleteMock).toHaveBeenCalledWith('org-1', existing, {
+        userId: 'user-1',
+        email: 'a@birthhub360.com.br',
+      });
+      expect(order).toEqual(['archive', 'delete']);
+    });
+
+    it('falha ao arquivar histórico bloqueia o delete (fail-closed, nada some)', async () => {
+      repository.findById.mockResolvedValue(buildAutomation());
+      archiveHistoryBeforeDeleteMock.mockRejectedValue(new Error('audit indisponível'));
+
+      await expect(useCases.removeAutomation('org-1', 'auto-1')).rejects.toThrow(
+        'audit indisponível',
+      );
+      expect(repository.delete).not.toHaveBeenCalled();
     });
   });
 

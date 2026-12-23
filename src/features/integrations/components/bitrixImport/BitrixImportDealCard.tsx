@@ -42,6 +42,7 @@ export function BitrixImportDealCard({
             checked={selected}
             disabled={deal.alreadyImported}
             onChange={onToggle}
+            aria-label={`Selecionar negócio ${deal.title} para importar`}
             className="w-4 h-4 rounded border-line text-brand focus:ring-brand cursor-pointer"
           />
         </div>

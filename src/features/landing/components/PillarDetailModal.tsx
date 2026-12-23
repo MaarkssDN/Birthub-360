@@ -69,7 +69,7 @@ export function PillarDetailModal({
         /* Fallback estruturado para módulos gerais (ex: Command Center) */
         <div className="space-y-6 max-w-xl mx-auto py-4">
           <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+            <span className="px-3 py-1 rounded-full font-mono text-xs uppercase font-bold tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
               MÓDULO PLATAFORMA
             </span>
           </div>
@@ -105,15 +105,16 @@ export function PillarDetailModal({
             >
               Fechar
             </button>
+            <div className="relative inline-flex group p-[2px] rounded-full overflow-hidden transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 motion-safe:hover:scale-[1.02]">
             <div className="relative inline-flex group p-[2px] rounded-full overflow-hidden transition-all duration-300 hover:scale-[1.02]">
-              <span className="absolute inset-0 bg-gradient-to-r from-[#00D4FF] via-[#FF2D9B] to-[#FFC107] rounded-full opacity-80 group-hover:opacity-100 blur-[2px] transition-opacity duration-300 animate-pulse" />
+              <span className="absolute inset-0 bg-gradient-to-r from-[#00D4FF] via-[#FF2D9B] to-[#FFC107] rounded-full opacity-80 group-hover:opacity-100 blur-[2px] transition-opacity duration-300 motion-safe:animate-pulse" />
               <button
                 type="button"
                 data-primary-action="true"
                 onClick={handleAction}
                 className="relative z-10 px-6 py-2.5 rounded-full text-xs uppercase tracking-wider font-mono font-bold bg-[#0B132B] text-white hover:bg-slate-900 flex items-center gap-2"
               >
-                <span>Acessar Plataforma →</span>
+                <span>Acessar Plataforma <span aria-hidden="true">→</span></span>
               </button>
             </div>
           </div>

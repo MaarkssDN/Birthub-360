@@ -32,12 +32,20 @@ export function invalidateModuleAccessCache(): void {
 export function useModuleAccess() {
   const [grantedModules, setGrantedModules] = useState<string[] | null>(cache);
   const [isLoading, setIsLoading] = useState(!cache);
+  // Falha de rede/servidor NÃO é "sem concessão": sem este estado o gate
+  // mostrava "Acesso Restrito, peça a um administrador" para quem tinha
+  // acesso, sem caminho de retry.
+  const [error, setError] = useState<Error | null>(null);
 
   const load = useCallback(() => {
     setIsLoading(true);
+    setError(null);
     fetchGrantedModules()
       .then((modules) => setGrantedModules(modules))
-      .catch(() => setGrantedModules((prev) => prev ?? []))
+      .catch((err: unknown) => {
+        setGrantedModules((prev) => prev ?? []);
+        setError(err instanceof Error ? err : new Error('Falha ao verificar acesso ao módulo'));
+      })
       .finally(() => setIsLoading(false));
   }, []);
 
@@ -50,7 +58,7 @@ export function useModuleAccess() {
     load();
   }, [load]);
 
-  return { grantedModules: grantedModules ?? [], isLoading };
+  return { grantedModules: grantedModules ?? [], isLoading, error, retry: load };
 }
 
 /**

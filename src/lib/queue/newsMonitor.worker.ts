@@ -11,7 +11,10 @@ import { logger } from '../logger.js';
 import { prisma } from '../prisma.js';
 import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
 import { registerQueueForMetrics } from './metrics.js';
+import { SCHEDULER_SCAN_DEFAULTS } from './queueDefaults.js';
+import { TenantConcurrencyLimiter } from './tenantConcurrency.js';
 import { connection } from './redis.js';
+import { TenantConcurrencyLimiter } from './tenantConcurrency.js';
 
 /**
  * D.2 do audit da Fase 0 (`.agents/runs/ldr-fase-0-auditoria.md`): este worker já existia com
@@ -33,7 +36,10 @@ import { connection } from './redis.js';
  */
 
 export const NEWS_MONITOR_QUEUE = 'news-monitor';
-export const newsMonitorQueue = new Queue(NEWS_MONITOR_QUEUE, { connection });
+export const newsMonitorQueue = new Queue(NEWS_MONITOR_QUEUE, {
+  connection,
+  defaultJobOptions: SCHEDULER_SCAN_DEFAULTS,
+});
 newsMonitorQueue.on('error', (err) => logger.warn({ err }, 'NewsMonitorQueue offline'));
 registerQueueForMetrics(NEWS_MONITOR_QUEUE, newsMonitorQueue);
 
@@ -140,7 +146,14 @@ async function scanAllCompaniesNews(): Promise<void> {
       // seguinte — sem eles o job concluído bloquearia re-enfileiramentos para sempre.
       // `getJob` antes do `add`: empresa já enfileirada não consome a cota do scan.
       const jobId = `news-scan:${organizationId}:${company.id}`;
-      if (await newsMonitorQueue.getJob(jobId)) continue;
+      const existing = await newsMonitorQueue.getJob(jobId);
+      if (existing) {
+        const state = await existing.getState();
+        if (state === 'waiting' || state === 'active' || state === 'delayed') continue;
+        // Terminal retido (removeOnComplete 24h ≈ intervalo do scan diário): sem
+        // remover, a varredura do dia seguinte seria engolida na fronteira do TTL.
+        await existing.remove().catch(() => {});
+      }
       await newsMonitorQueue.add('scan-company-news', data, {
         jobId,
         removeOnComplete: { age: 24 * 60 * 60 },
@@ -151,16 +164,23 @@ async function scanAllCompaniesNews(): Promise<void> {
   }
 }
 
+// Global 2, teto de 1 por tenant; o scan global (sem tenant) usa o bucket 'system'.
+const newsTenantLimiter = new TenantConcurrencyLimiter(1);
+
 export function createNewsMonitorWorker(): Worker {
   const worker = new Worker(
     NEWS_MONITOR_QUEUE,
-    async (job: Job) => {
-      if (job.name === 'scan-company-news') {
-        await scanCompanyNews(job.data as ScanCompanyNewsJobData);
-      } else if (job.name === 'scan-all-companies-news') {
-        await scanAllCompaniesNews();
-      }
-    },
+    async (job: Job) =>
+      newsTenantLimiter.run(
+        (job.data as Partial<ScanCompanyNewsJobData>)?.organizationId ?? 'system',
+        async () => {
+          if (job.name === 'scan-company-news') {
+            await scanCompanyNews(job.data as ScanCompanyNewsJobData);
+          } else if (job.name === 'scan-all-companies-news') {
+            await scanAllCompaniesNews();
+          }
+        },
+      ),
     { connection, concurrency: 2 },
   );
 

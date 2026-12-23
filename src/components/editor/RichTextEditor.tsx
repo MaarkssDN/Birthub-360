@@ -232,7 +232,7 @@ export function RichTextEditor({
         editor={editor}
         className="prose prose-sm prose-invert max-w-none flex-1 px-4 py-3 text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand
           [&_.ProseMirror]:min-h-[120px]
-          [&_.ProseMirror]:outline-none
+          [&_.ProseMirror]:outline-none [&_.ProseMirror:focus-visible]:ring-2 [&_.ProseMirror:focus-visible]:ring-brand/60
           [&_.ProseMirror_p.is-editor-empty:first-child::before]:text-ink-2
           [&_.ProseMirror_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]
           [&_.ProseMirror_p.is-editor-empty:first-child::before]:pointer-events-none

@@ -1,8 +1,16 @@
 import type React from 'react';
+import { iconAriaHiddenProps } from '../../../components/icons/brandIconBase.js';
 
 export const HubIcons: Record<string, React.FC<React.SVGProps<SVGSVGElement>>> = {
   central: (props) => (
-    <svg width="52" height="52" viewBox="0 0 60 60" fill="none" {...props}>
+    <svg
+      width="52"
+      height="52"
+      viewBox="0 0 60 60"
+      fill="none"
+      {...iconAriaHiddenProps(props)}
+      {...props}
+    >
       <rect
         x="6"
         y="8"
@@ -44,7 +52,14 @@ export const HubIcons: Record<string, React.FC<React.SVGProps<SVGSVGElement>>> =
     </svg>
   ),
   'social-selling': (props) => (
-    <svg width="46" height="46" viewBox="0 0 56 56" fill="none" {...props}>
+    <svg
+      width="46"
+      height="46"
+      viewBox="0 0 56 56"
+      fill="none"
+      {...iconAriaHiddenProps(props)}
+      {...props}
+    >
       <defs>
         <linearGradient id="uniformGrad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#FF9D70" />
@@ -84,7 +99,14 @@ export const HubIcons: Record<string, React.FC<React.SVGProps<SVGSVGElement>>> =
   // pretendiam ilustrar (treinamento comercial, proposta comercial, hub de inteligência/mkt —
   // conteúdo proprietário da Birth Hub 360, pedido explícito do usuário).
   sdr: (props) => (
-    <svg width="42" height="42" viewBox="0 0 48 48" fill="none" {...props}>
+    <svg
+      width="42"
+      height="42"
+      viewBox="0 0 48 48"
+      fill="none"
+      {...iconAriaHiddenProps(props)}
+      {...props}
+    >
       <path
         d="M4 40h20"
         stroke="currentColor"
@@ -110,7 +132,14 @@ export const HubIcons: Record<string, React.FC<React.SVGProps<SVGSVGElement>>> =
     </svg>
   ),
   'meeting-hub': (props) => (
-    <svg width="42" height="42" viewBox="0 0 48 48" fill="none" {...props}>
+    <svg
+      width="42"
+      height="42"
+      viewBox="0 0 48 48"
+      fill="none"
+      {...iconAriaHiddenProps(props)}
+      {...props}
+    >
       <rect x="4" y="9" width="24" height="24" rx="3" stroke="currentColor" strokeWidth="2.6" />
       <path
         d="M4 16h24M12 5v7M22 5v7"
@@ -126,7 +155,14 @@ export const HubIcons: Record<string, React.FC<React.SVGProps<SVGSVGElement>>> =
     </svg>
   ),
   'revenue-intel': (props) => (
-    <svg width="42" height="42" viewBox="0 0 48 48" fill="none" {...props}>
+    <svg
+      width="42"
+      height="42"
+      viewBox="0 0 48 48"
+      fill="none"
+      {...iconAriaHiddenProps(props)}
+      {...props}
+    >
       <path
         d="M6 40h36M10 40V28M18 40V22M26 40V26M34 40V16"
         stroke="currentColor"
@@ -153,6 +189,7 @@ export const HubIcons: Record<string, React.FC<React.SVGProps<SVGSVGElement>>> =
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
+      {...iconAriaHiddenProps(props)}
       {...props}
     >
       <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
@@ -169,6 +206,7 @@ export const HubIcons: Record<string, React.FC<React.SVGProps<SVGSVGElement>>> =
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
+      {...iconAriaHiddenProps(props)}
       {...props}
     >
       <rect x="3" y="3" width="18" height="18" rx="2" />

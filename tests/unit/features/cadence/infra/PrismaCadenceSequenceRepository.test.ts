@@ -47,15 +47,18 @@ describe('PrismaCadenceSequenceRepository.findById', () => {
 });
 
 describe('PrismaCadenceSequenceRepository.setActive', () => {
-  it('atualiza o campo active por id (a posse pela organização já foi verificada por findById antes)', async () => {
+  it('atualiza o campo active amarrado ao tenant (id + organizationId + deletedAt null)', async () => {
+  it('confere a posse pela organização e atualiza o campo active por id', async () => {
     const updated = { id: 'seq-1', organizationId: ORG, active: false };
+    // FIX-CADENCIAS-57: setActive confere a posse via findById antes do update.
+    mockedPrisma.cadenceSequence.findFirst.mockResolvedValue({ ...updated, active: true });
     mockedPrisma.cadenceSequence.update.mockResolvedValue(updated);
 
     const result = await repo.setActive(ORG, 'seq-1', false);
 
     expect(result).toEqual(updated);
     expect(mockedPrisma.cadenceSequence.update).toHaveBeenCalledWith({
-      where: { id: 'seq-1' },
+      where: { id: 'seq-1', organizationId: ORG, deletedAt: null },
       data: { active: false },
     });
   });

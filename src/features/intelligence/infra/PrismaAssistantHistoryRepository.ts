@@ -36,20 +36,42 @@ export class PrismaAssistantHistoryRepository implements AssistantHistoryReposit
     brand: PlaybookKey,
     userText: string,
     assistantText: string,
-  ): Promise<void> {
+    ids?: [string, string],
+  ): Promise<string[]> {
     try {
-      await prisma.assistantMessage.createMany({
-        data: [
-          { organizationId, userId, brand, role: 'user', content: userText },
-          { organizationId, userId, brand, role: 'assistant', content: assistantText },
-        ],
-      });
+      // biome-ignore lint/plugin/no-prisma-tx-escape: mesmo padrão do repositório gêmeo; ids necessários para compensação tardia
+      const rows = await prisma.$transaction([
+        prisma.assistantMessage.create({
+          data: { id: ids?.[0], organizationId, userId, brand, role: 'user', content: userText },
+          select: { id: true },
+        }),
+        prisma.assistantMessage.create({
+          data: {
+            id: ids?.[1],
+            organizationId,
+            userId,
+            brand,
+            role: 'assistant',
+            content: assistantText,
+          },
+          select: { id: true },
+        }),
+      ]);
+      return rows.map((row) => row.id);
     } catch (err: any) {
       logger.warn(
         { err, organizationId, userId, brand },
         'Falha ao persistir turno do Chatbook (a resposta já foi entregue ao usuário).',
       );
+      return [];
     }
+  }
+
+  async deleteTurn(organizationId: string, userId: string, ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await prisma.assistantMessage.deleteMany({
+      where: { id: { in: ids }, organizationId, userId },
+    });
   }
 }
 

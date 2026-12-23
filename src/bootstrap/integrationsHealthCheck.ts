@@ -14,7 +14,18 @@ interface SecondaryIntegrationGroup {
   /** Nome curto usado no log — identifica o que fica indisponível, não a variável em si. */
   label: string;
   /** Basta UMA destas variáveis estar presente para o grupo ser considerado configurado. */
-  anyOf: string[];
+  anyOf?: string[];
+  /** Conjuntos alternativos: configurado se TODAS as variáveis de algum conjunto existirem. */
+  anyOfAll?: string[][];
+}
+
+export function isIntegrationConfigured(
+  group: SecondaryIntegrationGroup,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const present = (key: string) => Boolean(env[key]?.trim());
+  if (group.anyOf?.some(present)) return true;
+  return group.anyOfAll?.some((set) => set.every(present)) ?? false;
 }
 
 const SECONDARY_INTEGRATION_GROUPS: SecondaryIntegrationGroup[] = [
@@ -28,11 +39,11 @@ const SECONDARY_INTEGRATION_GROUPS: SecondaryIntegrationGroup[] = [
   },
   {
     label: 'Storage de objetos (upload/download de anexos)',
-    anyOf: [
-      'STORAGE_ACCESS_KEY_ID',
-      'STORAGE_SECRET_ACCESS_KEY',
-      'MINIO_ACCESS_KEY',
-      'MINIO_SECRET_KEY',
+    // Credencial é par: só a access key (sem secret) não configura nada — antes o
+    // anyOf marcava o grupo como configurado e o aviso de boot sumia.
+    anyOfAll: [
+      ['STORAGE_ACCESS_KEY_ID', 'STORAGE_SECRET_ACCESS_KEY'],
+      ['MINIO_ACCESS_KEY', 'MINIO_SECRET_KEY'],
     ],
   },
 ];
@@ -45,7 +56,7 @@ const SECONDARY_INTEGRATION_GROUPS: SecondaryIntegrationGroup[] = [
  */
 export function warnUnconfiguredSecondaryIntegrations(): void {
   const unconfigured = SECONDARY_INTEGRATION_GROUPS.filter(
-    (group) => !group.anyOf.some((key) => Boolean(process.env[key]?.trim())),
+    (group) => !isIntegrationConfigured(group),
   ).map((group) => group.label);
 
   if (unconfigured.length > 0) {

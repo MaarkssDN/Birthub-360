@@ -568,3 +568,187 @@ describe('callBitrix — pacing proativo do rate limit por portal (BITRIX_MIN_IN
     fetchMock.mockRestore();
   });
 });
+
+describe('getConnectionWebhookUrl — revalida forma estrita na leitura', () => {
+  it('falha fechado para credencial legada malformada persistida', async () => {
+    const { prisma } = await import('@/lib/prisma');
+    vi.mocked(prisma.bitrixConnection.findFirst).mockResolvedValue({
+      webhookUrl: 'https://portal.bitrix24.com.br/rest/1/token/?debug=1',
+    } as never);
+    const { getConnectionWebhookUrl } = await import('../client.js');
+
+    await expect(getConnectionWebhookUrl('org-a', 'conn-1')).rejects.toThrow(/inválida/i);
+    expect(prisma.bitrixConnection.findFirst).toHaveBeenCalledWith({
+      where: { id: 'conn-1', organizationId: 'org-a' },
+      select: { webhookUrl: true },
+    });
+  });
+
+  it('devolve a credencial válida do tenant', async () => {
+    const { prisma } = await import('@/lib/prisma');
+    vi.mocked(prisma.bitrixConnection.findFirst).mockResolvedValue({
+      webhookUrl: WEBHOOK,
+    } as never);
+    const { getConnectionWebhookUrl } = await import('../client.js');
+
+    await expect(getConnectionWebhookUrl('org-a', 'conn-1')).resolves.toBe(WEBHOOK);
+  });
+});
+
+describe('getStatusLabels — chave webhookKey hash, token fora (caso 3 plano client)', () => {
+  const urlA = 'https://portal-exemplo.bitrix24.com.br/rest/1/FAKE-TOKEN-A/';
+  const urlB = 'https://portal-exemplo.bitrix24.com.br/rest/1/FAKE-TOKEN-B/';
+
+  function statusFetch() {
+    return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      const name = url.includes('FAKE-TOKEN-B') ? 'Etapa B' : 'Etapa A';
+      return jsonResponse({ result: [{ STATUS_ID: 'NEW', NAME: name }] });
+    });
+  }
+
+  it('hit na mesma conexão: 1 fetch, mesmo Map, token/URL fora dos logs', async () => {
+    const fetchMock = statusFetch();
+    const { getStatusLabels } = await import('../client.js');
+    const { logger } = await import('@/lib/logger');
+
+    const first = await getStatusLabels(urlA);
+    const second = await getStatusLabels(urlA);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(second).toBe(first);
+    expect(first.get('NEW')).toBe('Etapa A');
+    const logged = JSON.stringify([
+      vi.mocked(logger.info).mock.calls,
+      vi.mocked(logger.warn).mock.calls,
+      vi.mocked(logger.error).mock.calls,
+    ]);
+    expect(logged).not.toContain('FAKE-TOKEN-A');
+    expect(logged).not.toContain(urlA);
+    fetchMock.mockRestore();
+  });
+
+  it('isolamento: mesmo portal, tokens distintos não compartilham labels', async () => {
+    const fetchMock = statusFetch();
+    const { getStatusLabels } = await import('../client.js');
+
+    const a = await getStatusLabels(urlA.replace('FAKE-TOKEN-A', 'FAKE-TOKEN-A2'));
+    const b = await getStatusLabels(urlB);
+    // Entrada única nesta pilha: voltar a A refaz fetch (Map TTL da Vega fecha na resolução).
+    const aAgain = await getStatusLabels(urlA.replace('FAKE-TOKEN-A', 'FAKE-TOKEN-A2'));
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(a.get('NEW')).toBe('Etapa A');
+    expect(b.get('NEW')).toBe('Etapa B');
+    expect(aAgain.get('NEW')).toBe('Etapa A');
+    fetchMock.mockRestore();
+  });
+
+  it('variante sem barra final gera hash distinto: refaz fetch, labels iguais', async () => {
+    const fetchMock = statusFetch();
+    const { getStatusLabels } = await import('../client.js');
+
+    const urlC = urlA.replace('FAKE-TOKEN-A', 'FAKE-TOKEN-C');
+    const withSlash = await getStatusLabels(urlC);
+    const withoutSlash = await getStatusLabels(urlC.replace(/\/$/, ''));
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(withoutSlash.get('NEW')).toBe(withSlash.get('NEW'));
+// DSP-H50-CLIENT-TESTES-EXEC-20261217 (plano h50-client-testes-2026-12-17.md, Rita 54):
+// casos aplicáveis à pilha Vega isolada (Map TTL 5min/teto 256). O caso 3 do plano
+// (chave = webhookKey hash da Bela, token fora da chave) só fecha na resolução
+// Bela→Atlas→Vega — aqui a chave ainda é a URL completa; o que se prova hoje é token
+// fora de log. URLs únicas por caso: o cache é module-level e não tem reset exportado.
+describe('getStatusLabels — cache por conexão', () => {
+  const statusBody = (name: string) => ({
+    result: [
+      { STATUS_ID: 'NEW', NAME: name },
+      { STATUS_ID: 'WON', NAME: 'Ganho' },
+    ],
+  it('hit na mesma conexão: 2 chamadas dentro do TTL = 1 fetch, mesmo Map; token fora de log', async () => {
+    const url = 'https://portal-hit.bitrix24.com.br/rest/1/FAKE-TOKEN-HIT/';
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse(statusBody('Novo')));
+    const first = await getStatusLabels(url);
+    const second = await getStatusLabels(url);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('crm.status.list.json');
+    expect(first.get('NEW')).toBe('Novo');
+      ...(logger.info as ReturnType<typeof vi.fn>).mock.calls,
+      ...(logger.warn as ReturnType<typeof vi.fn>).mock.calls,
+      ...(logger.error as ReturnType<typeof vi.fn>).mock.calls,
+    expect(logged).not.toContain('FAKE-TOKEN-HIT');
+  it('isolamento entre conexões: mesmo portal, tokens distintos; A→B→A não expulsa A', async () => {
+    const urlA = 'https://portal-iso.bitrix24.com.br/rest/1/FAKE-TOKEN-A/';
+    const urlB = 'https://portal-iso.bitrix24.com.br/rest/1/FAKE-TOKEN-B/';
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) =>
+        jsonResponse(statusBody(String(input).includes('FAKE-TOKEN-A') ? 'Novo A' : 'Novo B')),
+      );
+    expect((await getStatusLabels(urlA)).get('NEW')).toBe('Novo A');
+    expect((await getStatusLabels(urlB)).get('NEW')).toBe('Novo B');
+    expect((await getStatusLabels(urlA)).get('NEW')).toBe('Novo A');
+  it('expiração por TTL: antes de 5min hit; em fetchedAt+TTL exato expira (fronteira <)', async () => {
+    const url = 'https://portal-ttl.bitrix24.com.br/rest/1/FAKE-TOKEN-TTL/';
+    let name = 'Novo';
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => jsonResponse(statusBody(name)));
+    const t0 = new Date('2026-12-17T17:00:00Z').getTime();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(t0);
+      expect((await getStatusLabels(url)).get('NEW')).toBe('Novo');
+      name = 'Novo Lead (Distribuidoras)';
+      vi.setSystemTime(t0 + 5 * 60 * 1000 - 1);
+      expect((await getStatusLabels(url)).get('NEW')).toBe('Novo');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      vi.setSystemTime(t0 + 5 * 60 * 1000);
+      expect((await getStatusLabels(url)).get('NEW')).toBe('Novo Lead (Distribuidoras)');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      fetchMock.mockRestore();
+    }
+  it('falha não cacheia: 401 propaga e a chamada seguinte tenta de novo', async () => {
+    const url = 'https://portal-falha.bitrix24.com.br/rest/1/FAKE-TOKEN-FALHA/';
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse({}, { status: 401 }))
+      .mockResolvedValue(jsonResponse(statusBody('Novo')));
+    await expect(getStatusLabels(url)).rejects.toThrow();
+    expect((await getStatusLabels(url)).get('NEW')).toBe('Novo');
+    // Sucesso cacheia: terceira chamada sem fetch novo.
+    await getStatusLabels(url);
+  it('variante de forma (com/sem barra final) = 2 entradas hoje, labels iguais, sem contaminação', async () => {
+    const withSlash = 'https://portal-forma.bitrix24.com.br/rest/1/FAKE-TOKEN-FORMA/';
+    const withoutSlash = 'https://portal-forma.bitrix24.com.br/rest/1/FAKE-TOKEN-FORMA';
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => jsonResponse(statusBody('Novo')));
+    const a = await getStatusLabels(withSlash);
+    const b = await getStatusLabels(withoutSlash);
+    expect(b.get('NEW')).toBe(a.get('NEW'));
+  // Último do describe: enche o cache module-level e o clear() derruba entradas dos
+  // casos anteriores (URLs únicas, sem impacto) — comportamento travado do plano §5,
+  // inclusive o efeito colateral conhecido de clear() ao atualizar com o Map cheio.
+  it('teto 256: 257ª conexão limpa o cache e refaz sob demanda sem devolver labels alheios', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) => jsonResponse(statusBody(String(input))));
+    const urlOf = (i: number) => `https://portal-teto-${i}.bitrix24.com.br/rest/1/FAKE-TOKEN-${i}/`;
+    for (let i = 0; i < 256; i++) await getStatusLabels(urlOf(i));
+    expect(fetchMock).toHaveBeenCalledTimes(256);
+    const last = await getStatusLabels(urlOf(256));
+    expect(fetchMock).toHaveBeenCalledTimes(257);
+    expect(last.get('NEW')).toContain('portal-teto-256');
+    // 257ª ficou cacheada; a primeira foi derrubada pelo clear() e refaz o fetch.
+    await getStatusLabels(urlOf(256));
+    expect(fetchMock).toHaveBeenCalledTimes(257);
+    const firstAgain = await getStatusLabels(urlOf(0));
+    expect(fetchMock).toHaveBeenCalledTimes(258);
+    expect(firstAgain.get('NEW')).toContain('portal-teto-0');
+    fetchMock.mockRestore();
+  });
+});

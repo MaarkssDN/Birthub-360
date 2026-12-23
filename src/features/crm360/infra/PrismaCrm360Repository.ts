@@ -206,6 +206,41 @@ function isPrismaRecordNotFound(error: unknown): boolean {
 }
 
 /**
+ * FIX-CRM-RECEITA-43 — fronteira do repositório principal: os sub-repositórios
+ * (documentos/itens) já casavam `organizationId` em variante de cópia
+ * (fullwidth/zero-width de PDF/planilha) e filtravam soft-delete, mas este
+ * repositório seguia cru — org em variante consultava tenant fantasma e
+ * provisionava pipelines nele via `ensureDefaultPipelines`; pipeline
+ * excluído seguia listável contando leads excluídos por etapa; atividade de
+ * lead excluído inflava KPI/foco do overview; empresa/contato excluídos
+ * vazavam embutidos nos negócios. Só-invisível vale ausente: falha explícito
+ * antes de qualquer consulta, sem inventar tenant.
+ */
+function cleanCopyValue(value: unknown): string {
+  return typeof value === 'string'
+    ? value
+        .normalize('NFKC')
+        .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+        .trim()
+    : '';
+}
+
+function requireCleanId(value: string, label: string): string {
+  const cleaned = cleanCopyValue(value);
+  if (!cleaned) throw new AppError(`${label} é obrigatório e inválido.`, 400);
+  return cleaned;
+}
+
+function requireCleanOrganizationId(organizationId: string): string {
+  return requireCleanId(organizationId, 'organizationId');
+}
+
+/** Relação embutida soft-deleted vale ausente (null), sem derrubar o registro dono. */
+function aliveOrNull<T extends { deletedAt?: Date | null }>(relation: T | null): T | null {
+  return relation && !relation.deletedAt ? relation : null;
+}
+
+/**
  * Onda 43 (achado da auditoria de N+1 da Onda 42, seção "observação relacionada"): esta função é
  * chamada em TODA leitura do CRM360 (getOverviewData/getPipelines/getBoardLeads — as 3 rotas de
  * listagem mais usadas do módulo), não só na primeira vez. Antes desta correção, isso significava
@@ -267,6 +302,23 @@ async function upsertDefaultPipeline(
     return existing;
   }
 
+  const pipeline = await prisma.crmPipeline.upsert({
+    where: { organizationId_name: { organizationId, name } },
+    // Pipeline padrão soft-deleted revive no provisionamento — sem isto o
+    // board/overview seguiam servindo um pipeline excluído.
+    update: { active: true, isDefault: true, entity, sortOrder, deletedAt: null },
+    create: {
+      name,
+      entity,
+      isDefault: true,
+      sortOrder,
+      organizationId,
+      stages: {
+        create: stages.map((stage, index) => ({ ...stage, sortOrder: index })),
+      },
+    },
+    include: { stages: { orderBy: { sortOrder: 'asc' } } },
+  });
   // FIX-PIPELINES-47: pipeline variante existente é restaurado no próprio
   // registro (update por id) — upsert pelo nome limpo criaria o duplicado.
   const restoreData = {
@@ -353,6 +405,7 @@ async function attachLegacyRecords(
       pipelineId: null,
       deletedAt: null,
       status: { in: stageStatuses },
+      deletedAt: null,
     },
   });
   if (pendingOrphans === 0) return;
@@ -395,6 +448,8 @@ async function attachLegacyRecords(
   }
 }
 
+export async function ensureDefaultPipelines(rawOrganizationId: string) {
+  const organizationId = requireCleanOrganizationId(rawOrganizationId);
 export async function ensureDefaultPipelines(organizationIdRaw: string) {
   const organizationId = requireCopyText(organizationIdRaw, 'organizationId');
   const leadPipeline = await upsertDefaultPipeline(
@@ -431,6 +486,11 @@ export class PrismaCrm360Repository implements ICrm360Repository {
     this.dealItems = new PrismaCrmDealItemsRepository();
   }
 
+  // FIX-CRM-RECEITA-41: soft-deleted (excluído/fundido na dedup) fora de KPI,
+  // pipelineValue/weighted, recentes, stageCounts, atividades, documentos
+  // pendentes e board — mesmo filtro que getDeals/transições já aplicavam.
+  async getOverviewData(rawOrganizationId: string): Promise<CrmOverviewData> {
+    const organizationId = requireCleanOrganizationId(rawOrganizationId);
   async getOverviewData(organizationIdRaw: string): Promise<CrmOverviewData> {
     const organizationId = requireCopyText(organizationIdRaw, 'organizationId');
     await ensureDefaultPipelines(organizationId);
@@ -460,6 +520,7 @@ export class PrismaCrm360Repository implements ICrm360Repository {
           organizationId,
           funnel: LeadFunnel.Negocio,
           deletedAt: null,
+          status: { notIn: CLOSED_DEAL_STATUSES },
           ...OPEN_DEAL_WHERE,
         },
       }),
@@ -468,6 +529,7 @@ export class PrismaCrm360Repository implements ICrm360Repository {
           organizationId,
           funnel: LeadFunnel.Negocio,
           deletedAt: null,
+          status: LeadStatus.Negocios_Ganhos,
           ...WON_DEAL_WHERE,
         },
       }),
@@ -476,6 +538,7 @@ export class PrismaCrm360Repository implements ICrm360Repository {
           organizationId,
           funnel: LeadFunnel.Negocio,
           deletedAt: null,
+          status: LeadStatus.Negocios_Perdidos,
           ...LOST_DEAL_WHERE,
         },
       }),
@@ -484,6 +547,7 @@ export class PrismaCrm360Repository implements ICrm360Repository {
           organizationId,
           funnel: LeadFunnel.Negocio,
           deletedAt: null,
+          status: { notIn: CLOSED_DEAL_STATUSES },
           ...OPEN_DEAL_WHERE,
         },
         select: { amount: true, probability: true },
@@ -497,6 +561,8 @@ export class PrismaCrm360Repository implements ICrm360Repository {
           deletedAt: null,
           lead: { organizationId, deletedAt: null },
           status: { in: ['Pendente', 'Em_andamento'] },
+          deletedAt: null,
+          lead: { deletedAt: null },
           date: { lt: startToday },
         },
       }),
@@ -506,6 +572,8 @@ export class PrismaCrm360Repository implements ICrm360Repository {
           deletedAt: null,
           lead: { organizationId, deletedAt: null },
           status: { in: ['Pendente', 'Em_andamento'] },
+          deletedAt: null,
+          lead: { deletedAt: null },
           date: { gte: startToday, lt: endToday },
         },
       }),
@@ -525,16 +593,19 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       prisma.activity.findMany({
         where: {
           organizationId,
-          deletedAt: null,
-          lead: { organizationId, deletedAt: null },
           status: { in: ['Pendente', 'Em_andamento'] },
+          deletedAt: null,
+          lead: { deletedAt: null },
         },
+        orderBy: [{ date: 'asc' }, { time: 'asc' }],
+          lead: { organizationId, deletedAt: null },
         orderBy: [{ date: 'asc' }, { time: 'asc' }, { id: 'asc' }],
         take: 12,
         include: { lead: { include: { company: true, contact: true } } },
       }),
       prisma.lead.findMany({
         where: { organizationId, funnel: LeadFunnel.Negocio, deletedAt: null },
+        orderBy: { updatedAt: 'desc' },
         orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
         take: 8,
         include: { company: true, contact: true, pipelineStage: true },
@@ -578,12 +649,18 @@ export class PrismaCrm360Repository implements ICrm360Repository {
         status: fromPrismaActivityStatus(activity.status),
         lead: activity.lead
           ? {
+              ...activity.lead,
+              company: aliveOrNull(activity.lead.company),
+              contact: aliveOrNull(activity.lead.contact),
               ...sanitizeLeadRelations(activity.lead),
               status: fromPrismaLeadStatus(activity.lead.status),
             }
           : null,
       })) as unknown as CrmOverviewData['focusActivities'],
       recentDeals: recentDeals.map((deal) => ({
+        ...deal,
+        company: aliveOrNull(deal.company),
+        contact: aliveOrNull(deal.contact),
         ...sanitizeLeadRelations(deal),
         status: fromPrismaLeadStatus(deal.status),
       })) as unknown as CrmOverviewData['recentDeals'],
@@ -596,15 +673,20 @@ export class PrismaCrm360Repository implements ICrm360Repository {
     };
   }
 
-  async getPipelines(organizationIdRaw: string): Promise<CrmPipeline[]> {
-    const organizationId = requireCopyText(organizationIdRaw, 'organizationId');
+  async getPipelines(rawOrganizationId: string): Promise<CrmPipeline[]> {
+    const organizationId = requireCleanOrganizationId(rawOrganizationId);
     await ensureDefaultPipelines(organizationId);
     const pipelines = await prisma.crmPipeline.findMany({
-      // Pipeline soft-deleted não é listável/utilizável; contagem por etapa sem soft-deleted.
       where: { organizationId, deletedAt: null },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }],
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       include: {
         stages: {
+          orderBy: { sortOrder: 'asc' },
+          include: { _count: { select: { leads: { where: { deletedAt: null } } } } },
+  async getPipelines(organizationIdRaw: string): Promise<CrmPipeline[]> {
+    const organizationId = requireCopyText(organizationIdRaw, 'organizationId');
+      // Pipeline soft-deleted não é listável/utilizável; contagem por etapa sem soft-deleted.
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }],
           orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
           // Contagem só de leads da própria organização: lead estrangeiro apontando
           // para a etapa (dado inconsistente) inflava o contador do pipeline.
@@ -617,6 +699,8 @@ export class PrismaCrm360Repository implements ICrm360Repository {
     return pipelines as unknown as CrmPipeline[];
   }
 
+  async getDeals(rawOrganizationId: string): Promise<unknown[]> {
+    const organizationId = requireCleanOrganizationId(rawOrganizationId);
   async getDeals(organizationIdRaw: string): Promise<unknown[]> {
     const organizationId = requireCopyText(organizationIdRaw, 'organizationId');
     // TAREFA-SANEAMENTO-018 (BT360-DT-0024): o try/catch→[] anterior era um fallback
@@ -647,11 +731,23 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       ],
     });
     return deals.map((deal) => ({
+      ...deal,
+      company: aliveOrNull(deal.company),
+      contact: aliveOrNull(deal.contact),
       ...sanitizeLeadRelations(deal),
       status: fromPrismaLeadStatus(deal.status),
     }));
   }
 
+  // FIX-CRM-RECEITA-44: board/transição/conversão na mesma fronteira da
+  // frente 43 — org/funil/pipeline/lead/etapa em variante de cópia casam a
+  // forma limpa, só-invisível obrigatório falha explícito sem consultar,
+  // pipeline soft-deleted não serve board/transição e empresa/contato
+  // excluídos não vazam embutidos.
+  async getBoardLeads(rawOrganizationId: string, funnelStr = 'Negocio', rawPipelineId?: string) {
+    const organizationId = requireCleanOrganizationId(rawOrganizationId);
+    const funnel = cleanCopyValue(funnelStr) === 'Lead' ? LeadFunnel.Lead : LeadFunnel.Negocio;
+    const pipelineId = cleanCopyValue(rawPipelineId) || undefined;
   async getBoardLeads(organizationIdRaw: string, funnelRaw = 'Negocio', pipelineIdRaw?: string) {
     const organizationId = requireCopyText(organizationIdRaw, 'organizationId');
     const funnelStr = cleanCopyText(funnelRaw);
@@ -668,6 +764,8 @@ export class PrismaCrm360Repository implements ICrm360Repository {
 
     let pipeline = pipelineId
       ? await prisma.crmPipeline.findFirst({
+          where: { id: pipelineId, organizationId, deletedAt: null },
+          include: { stages: { orderBy: { sortOrder: 'asc' } } },
           where: { id: pipelineId, organizationId, active: true, deletedAt: null },
           include: { stages: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
         })
@@ -739,6 +837,7 @@ export class PrismaCrm360Repository implements ICrm360Repository {
         organizationId,
         funnel,
         deletedAt: null,
+        ...(pipeline ? { pipelineId: pipeline.id } : {}),
         ...(pipelineIdFilter ? { pipelineId: pipelineIdFilter } : {}),
       },
       // MEL-16 follow-up (DEM-20261114-003): sem `dealItems` — ver comentário em getDeals.
@@ -758,6 +857,9 @@ export class PrismaCrm360Repository implements ICrm360Repository {
         leadStatus: stage.leadStatus ? fromPrismaLeadStatus(stage.leadStatus) : null,
       })),
       leads: leads.map((lead) => ({
+        ...lead,
+        company: aliveOrNull(lead.company),
+        contact: aliveOrNull(lead.contact),
         ...sanitizeLeadRelations(lead),
         status: fromPrismaLeadStatus(lead.status),
       })),
@@ -765,12 +867,25 @@ export class PrismaCrm360Repository implements ICrm360Repository {
   }
 
   async updateLeadStage(
+    rawOrganizationId: string,
+    rawLeadId: string,
+    rawStageId: string,
+    expectedCloseDate?: Date | string | number,
+    rawActorUserId?: string,
+  ) {
+    const organizationId = requireCleanOrganizationId(rawOrganizationId);
+    const leadId = requireCleanId(rawLeadId, 'leadId');
+    const stageId = requireCleanId(rawStageId, 'stageId');
+    const actorUserId = cleanCopyValue(rawActorUserId) || undefined;
+    const stage = await prisma.crmPipelineStage.findFirstOrThrow({
+      where: { id: stageId, pipeline: { organizationId, deletedAt: null } },
+      include: { pipeline: true },
+    });
     organizationIdRaw: string,
     leadIdRaw: string,
     stageIdRaw: string,
     expectedCloseDateRaw?: Date | string | number,
     actorUserIdRaw?: string,
-  ) {
     const organizationId = requireCopyText(organizationIdRaw, 'organizationId');
     const leadId = requireCopyText(leadIdRaw, 'leadId');
     const stageId = requireCopyText(stageIdRaw, 'stageId');
@@ -822,7 +937,13 @@ export class PrismaCrm360Repository implements ICrm360Repository {
     let expectedCloseAt: Date | undefined;
     if (expectedCloseDate) {
       expectedCloseAt =
-        expectedCloseDate instanceof Date ? expectedCloseDate : new Date(expectedCloseDate);
+        expectedCloseDate instanceof Date
+          ? expectedCloseDate
+          : new Date(
+              typeof expectedCloseDate === 'string'
+                ? cleanCopyValue(expectedCloseDate)
+                : expectedCloseDate,
+            );
       if (Number.isNaN(expectedCloseAt.getTime())) {
         throw new AppError('expectedCloseDate inválida: informe uma data válida.', 400);
       }
@@ -961,9 +1082,17 @@ export class PrismaCrm360Repository implements ICrm360Repository {
       );
     }
 
-    return { ...updated, status: fromPrismaLeadStatus(updated.status) };
+    return {
+      ...updated,
+      company: aliveOrNull(updated.company),
+      contact: aliveOrNull(updated.contact),
+      status: fromPrismaLeadStatus(updated.status),
+    };
   }
 
+  async convertLead(rawOrganizationId: string, rawLeadId: string) {
+    const organizationId = requireCleanOrganizationId(rawOrganizationId);
+    const leadId = requireCleanId(rawLeadId, 'leadId');
   async convertLead(organizationIdRaw: string, leadIdRaw: string) {
     const organizationId = requireCopyText(organizationIdRaw, 'organizationId');
     const leadId = requireCopyText(leadIdRaw, 'leadId');
@@ -1053,7 +1182,12 @@ export class PrismaCrm360Repository implements ICrm360Repository {
 
     await recordStageTransition(organizationId, previousLead.id, stage, dealPipeline.id);
 
-    return { ...updated, status: fromPrismaLeadStatus(updated.status) };
+    return {
+      ...updated,
+      company: aliveOrNull(updated.company),
+      contact: aliveOrNull(updated.contact),
+      status: fromPrismaLeadStatus(updated.status),
+    };
   }
 
   // ── Delegação: produtos & itens de negócio → PrismaCrmDealItemsRepository ──

@@ -7,6 +7,16 @@ import { anthropicProvider } from './providers/AnthropicProvider.js';
 import { elevenLabsProvider } from './providers/ElevenLabsProvider.js';
 import { voiceboxProvider } from './providers/VoiceboxProvider.js';
 import { twilioProvider } from './providers/TwilioProvider.js';
+import { withTimeout } from '../http.js';
+
+async function isHealthy(provider: BaseProvider): Promise<boolean> {
+  try {
+    // Health pendurado não pode travar a seleção: teto de 5s, timeout/erro = unhealthy.
+    return await withTimeout(provider.checkHealth(), 5_000);
+  } catch {
+    return false;
+  }
+}
 
 export class ProviderManager {
   private providers: Map<string, BaseProvider> = new Map();
@@ -24,6 +34,17 @@ export class ProviderManager {
     return Array.from(this.providers.values()).filter((p) => p.type === type);
   }
 
+  // Verdade de estado do canal: um provider saudável do tipo errado não é um
+  // provider saudável para esta operação — entregar TTS para uma chamada LLM
+  // (ou vice-versa) faz o FailoverEngine registrar sucesso de um canal que
+  // nunca executou a operação pedida. Única exceção: GoogleGemini é tipado
+  // E2E (Live) mas seu process() é LLM de texto e ele é o fallback LLM
+  // garantido da cadeia (AGENTS.md bloqueador #6); E2E genérico (ex.: Twilio)
+  // não vira LLM/TTS/STT por estar saudável.
+  private isCompatible(provider: BaseProvider, type: 'STT' | 'LLM' | 'TTS' | 'E2E'): boolean {
+    return provider.type === type || (provider.id === 'GoogleGemini' && type === 'LLM');
+  }
+
   public async getHealthyProvider(
     preferredId: string,
     type: 'STT' | 'LLM' | 'TTS' | 'E2E',
@@ -31,7 +52,8 @@ export class ProviderManager {
   ): Promise<BaseProvider> {
     const preferred = this.getProvider(preferredId);
 
-    if (preferred && (await preferred.checkHealth())) {
+    if (preferred && this.isCompatible(preferred, type) && (await preferred.checkHealth())) {
+    if (preferred && (await isHealthy(preferred))) {
       return preferred;
     }
 
@@ -42,7 +64,12 @@ export class ProviderManager {
 
     for (const fallbackId of fallbacks) {
       const fallbackProvider = this.getProvider(fallbackId);
-      if (fallbackProvider && (await fallbackProvider.checkHealth())) {
+      if (
+        fallbackProvider &&
+        this.isCompatible(fallbackProvider, type) &&
+        (await fallbackProvider.checkHealth())
+      ) {
+      if (fallbackProvider && (await isHealthy(fallbackProvider))) {
         return fallbackProvider;
       }
     }

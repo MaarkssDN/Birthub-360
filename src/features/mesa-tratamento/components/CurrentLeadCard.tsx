@@ -11,6 +11,8 @@ import {
 } from '../../../components/ui/Card.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import { toast } from '../../../lib/toast.js';
+import { getEmailLink, getTelephoneLink } from '../../../shared/utils/contact-links.js';
+import { toLocalDateTimeInputValue } from '../../../shared/utils/date-input.js';
 import { LOSS_REASONS } from '../constants/lossReasons.js';
 import { useVoiceDictation } from '../hooks/useVoiceDictation.js';
 import {
@@ -161,27 +163,35 @@ export function CurrentLeadCard({ lead, leadStatuses, onRegistered }: CurrentLea
           </ul>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 text-sm">
+        <dl className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <span className="text-ink-2 block text-xs">Contato</span>
-            <span className="text-ink">
+            <dt className="text-ink-2 block text-xs">Contato</dt>
+            <dd className="text-ink">
               {lead.contactName || 'Não informado'}
               {lead.contactRole ? ` • ${lead.contactRole}` : ''}
-            </span>
+            </dd>
           </div>
           <div>
-            <span className="text-ink-2 block text-xs">Dias sem toque</span>
-            <span className="text-ink">{lead.daysSinceTouch ?? '—'}</span>
+            <dt className="text-ink-2 block text-xs">Dias sem toque</dt>
+            <dd className="text-ink">{lead.daysSinceTouch ?? '—'}</dd>
           </div>
           <div>
             <span className="text-ink-2 block text-xs">Telefone</span>
             {lead.phone ? (
-              <a
-                href={`tel:${lead.phone}`}
-                className="text-brand-ink dark:text-brand hover:underline"
-              >
-                {lead.phone}
-              </a>
+              getTelephoneLink(lead.phone) ? (
+                <a
+                  href={getTelephoneLink(lead.phone)}
+            <dt className="text-ink-2 block text-xs">Telefone</dt>
+            <dd>
+              {lead.phone ? (
+                  href={`tel:${lead.phone}`}
+                  className="text-brand-ink dark:text-brand hover:underline"
+                >
+                  {lead.phone}
+                </a>
+              ) : (
+                <span className="text-ink">{lead.phone}</span>
+              )
             ) : (
               <span className="text-ink">Não informado</span>
             )}
@@ -189,74 +199,86 @@ export function CurrentLeadCard({ lead, leadStatuses, onRegistered }: CurrentLea
           <div>
             <span className="text-ink-2 block text-xs">E-mail</span>
             {lead.email ? (
-              <a
-                href={`mailto:${lead.email}`}
-                className="text-brand-ink dark:text-brand hover:underline"
-              >
-                {lead.email}
-              </a>
+              getEmailLink(lead.email) ? (
+                <a
+                  href={getEmailLink(lead.email)}
+                <span className="text-ink">Não informado</span>
+              )}
+            </dd>
+            <dt className="text-ink-2 block text-xs">E-mail</dt>
+            <dd>
+              {lead.email ? (
+                  href={`mailto:${lead.email}`}
+                  className="text-brand-ink dark:text-brand hover:underline"
+                >
+                  {lead.email}
+                </a>
+              ) : (
+                <span className="text-ink">{lead.email}</span>
+              )
             ) : (
               <span className="text-ink">Não informado</span>
             )}
+                <span className="text-ink">Não informado</span>
+              )}
+            </dd>
           </div>
           <div>
-            <span className="text-ink-2 block text-xs">Etapa atual no Bitrix24</span>
-            <span className="text-ink">{lead.bitrixStageLabel || 'Não informado'}</span>
+            <dt className="text-ink-2 block text-xs">Etapa atual no Bitrix24</dt>
+            <dd className="text-ink">{lead.bitrixStageLabel || 'Não informado'}</dd>
           </div>
           <div>
-            <span className="text-ink-2 block text-xs">Próxima ação já agendada</span>
-            <span className="text-ink">{nextActionLabel ?? 'Nenhuma'}</span>
+            <dt className="text-ink-2 block text-xs">Próxima ação já agendada</dt>
+            <dd className="text-ink">{nextActionLabel ?? 'Nenhuma'}</dd>
           </div>
-        </div>
+        </dl>
 
         {hasQualificationSnapshot && (
           <div className="border-t border-line pt-4 space-y-2">
             <p className="text-xs font-bold uppercase tracking-wide text-ink-2">
               Qualificação já registrada
             </p>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
               {q?.dorPrincipal && (
                 <div className="col-span-2">
-                  <span className="text-ink-2 block text-xs">Dor principal</span>
-                  <span className="text-ink">
+                  <dt className="text-ink-2 block text-xs">Dor principal</dt>
+                  <dd className="text-ink">
                     {q.dorPrincipal}
                     {q.detalhamentoDor ? ` — ${q.detalhamentoDor}` : ''}
-                  </span>
+                  </dd>
                 </div>
               )}
               {q?.solucaoBirthub360 && (
                 <div>
-                  <span className="text-ink-2 block text-xs">Solução Atlas</span>
-                  <span className="text-ink">{q.solucaoBirthub360}</span>
+                  <dt className="text-ink-2 block text-xs">Solução Atlas</dt>
+                  <dd className="text-ink">{q.solucaoBirthub360}</dd>
                 </div>
               )}
               {q?.nivelAutoridade && (
                 <div>
-                  <span className="text-ink-2 block text-xs">Autoridade</span>
-                  <span className="text-ink">{q.nivelAutoridade}</span>
+                  <dt className="text-ink-2 block text-xs">Autoridade</dt>
+                  <dd className="text-ink">{q.nivelAutoridade}</dd>
                 </div>
               )}
               {q?.interessePercebido && (
                 <div>
-                  <span className="text-ink-2 block text-xs">Interesse percebido</span>
-                  <span className="text-ink">{q.interessePercebido}</span>
+                  <dt className="text-ink-2 block text-xs">Interesse percebido</dt>
+                  <dd className="text-ink">{q.interessePercebido}</dd>
                 </div>
               )}
               {q?.horizonteDecisao && (
                 <div>
-                  <span className="text-ink-2 block text-xs">Horizonte de decisão</span>
-                  <span className="text-ink">{q.horizonteDecisao}</span>
+                  <dt className="text-ink-2 block text-xs">Horizonte de decisão</dt>
+                  <dd className="text-ink">{q.horizonteDecisao}</dd>
                 </div>
               )}
               {q?.temaProximaReuniao && (
                 <div className="col-span-2">
-                  <span className="text-ink-2 block text-xs">
-                    Tema combinado pra próxima reunião
-                  </span>
-                  <span className="text-ink">{q.temaProximaReuniao}</span>
+                  <dt className="text-ink-2 block text-xs">Tema combinado pra próxima reunião</dt>
+                  <dd className="text-ink">{q.temaProximaReuniao}</dd>
                 </div>
               )}
-            </div>
+            </dl>
           </div>
         )}
 
@@ -341,8 +363,8 @@ export function CurrentLeadCard({ lead, leadStatuses, onRegistered }: CurrentLea
                 >
                   {dictation.isDictating ? (
                     <>
-                      <Square className="h-3 w-3 animate-pulse" aria-hidden="true" /> Gravando...
-                      pare para concluir
+                      <Square className="h-3 w-3 motion-safe:animate-pulse" aria-hidden="true" />{' '}
+                      Gravando... pare para concluir
                     </>
                   ) : (
                     <>
@@ -376,11 +398,13 @@ export function CurrentLeadCard({ lead, leadStatuses, onRegistered }: CurrentLea
             </div>
             <div>
               <label className={labelClass} htmlFor="mesa-next-when">
-                Data/hora
+                Data/hora (opcional)
               </label>
               <input
                 id="mesa-next-when"
+                name="mesa-next-when"
                 type="datetime-local"
+                min={toLocalDateTimeInputValue(new Date())}
                 className={selectClass}
                 value={nextActionWhen}
                 onChange={(e) => setNextActionWhen(e.target.value)}

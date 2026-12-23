@@ -1,14 +1,14 @@
 import { toNodeHandler } from 'better-auth/node';
 import type { Express } from 'express';
 import { requestContext } from '../lib/async-context.js';
-import { auth } from '../lib/auth.js';
 import { checkAuthMailerAtBoot } from '../lib/auth/mailer-alert.js';
+import { auth } from '../lib/auth.js';
 import { logger } from '../lib/logger.js';
 import {
-  STANDARD_METHODS,
   expressAllowedMethods,
   fullPath,
   respondIfMethodNotAllowed,
+  STANDARD_METHODS,
   toAllowHeader,
 } from '../shared/http/methodNotAllowed.js';
 
@@ -125,7 +125,9 @@ export function mountAuthHandler(app: Express): void {
     if (!trimmed) {
       res.status(400).json({
         success: false,
+        code: 'VALIDATION_ERROR',
         error: 'Informe um domínio corporativo válido (ex: empresa.com.br).',
+        retryable: false,
       });
       return;
     }
@@ -134,7 +136,9 @@ export function mountAuthHandler(app: Express): void {
     if (!domain) {
       res.status(400).json({
         success: false,
+        code: 'VALIDATION_ERROR',
         error: 'Domínio corporativo inválido. Formato esperado: suaempresa.com.br.',
+        retryable: false,
       });
       return;
     }
@@ -154,6 +158,7 @@ export function mountAuthHandler(app: Express): void {
       res.status(409).json({
         success: false,
         code: 'SSO_NOT_CONFIGURED',
+        retryable: false,
         provider,
         providerName,
         domain,
@@ -179,7 +184,13 @@ export function mountAuthHandler(app: Express): void {
     // Schemathesis, PR #567): devolvem 405 explícito, com `Allow`, sem tocar no handler de auth.
     if (req.method === 'TRACE' || req.method === 'CONNECT') {
       res.setHeader('Allow', 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
-      res.status(405).json({ success: false, error: 'Método não permitido.' });
+      res.status(405).json({
+        success: false,
+        code: 'METHOD_NOT_ALLOWED',
+        error: 'Método não permitido.',
+        retryable: false,
+      });
+      res.status(405).json({ success: false, code: 'METHOD_NOT_ALLOWED', error: 'Método não permitido.', retryable: false });
       return;
     }
     // Método não declarado numa rota existente (QUERY /auth/sign-out, DELETE /auth/sso-providers...):
@@ -218,7 +229,13 @@ export function mountAuthHandler(app: Express): void {
           'MOUNT_AUTH_HANDLER_CAUGHT_ERROR',
         );
         if (!res.headersSent) {
-          res.status(500).json({ error: 'Erro interno no servidor' });
+          res.status(500).json({
+            success: false,
+            code: 'INTERNAL_ERROR',
+            error: 'Erro interno no servidor',
+            retryable: true,
+          });
+          res.status(500).json({ success: false, code: 'INTERNAL_ERROR', error: 'Erro interno no servidor', retryable: true });
         }
       }
     });

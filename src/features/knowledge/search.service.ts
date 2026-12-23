@@ -2,11 +2,21 @@ import { env } from '../../config/env.js';
 import { generateEmbedding } from '../../lib/ai/gateway.js';
 import { logger } from '../../lib/logger.js';
 import { withRlsContext } from '../../lib/prisma.js';
+import {
+  applyKnowledgeStatementTimeout,
+  isKnowledgeAbort,
+  isKnowledgeStatementTimeout,
+  type KnowledgeCallOptions,
+  resolveKnowledgeDeadline,
+  throwIfKnowledgeAborted,
+  withKnowledgeDeadline,
+} from './call-options.js';
 import { toVectorLiteral } from './ingestion.service.js';
 import type { SearchHit, SearchResponse } from './knowledge.types.js';
 import { rerankerService } from './services/reranker.service.js';
-import { hasVectorSupport } from './vector-support.js';
+import { hasVectorSupport, noteVectorSupportLost } from './vector-support.js';
 
+export type { KnowledgeCallOptions } from './call-options.js';
 export type { SearchHit, SearchResponse } from './knowledge.types.js';
 
 /** Constante de suavização do Reciprocal Rank Fusion. 60 é o valor do paper original (Cormack et al.). */
@@ -40,15 +50,21 @@ export class SearchService {
    * sem erro) mesmo com o WHERE certo; sem a segunda, um bug futuro no contexto de tenant vazaria
    * documentos entre organizações.
    */
-  async hybridSearch(organizationId: string, query: string, limit = 8): Promise<SearchResponse> {
+  async hybridSearch(
+    organizationId: string,
+    query: string,
+    limit = 8,
+    options?: KnowledgeCallOptions,
+  ): Promise<SearchResponse> {
+    const deadlineAt = resolveKnowledgeDeadline(options);
     const trimmed = query.trim();
     if (!trimmed) {
       return { hits: [], semanticAvailable: true, keywordAvailable: true, query: trimmed };
     }
 
     const [semanticRows, keywordRows] = await Promise.all([
-      this.semanticSearch(organizationId, trimmed),
-      this.keywordSearch(organizationId, trimmed),
+      this.semanticSearch(organizationId, trimmed, options?.signal, deadlineAt),
+      this.keywordSearch(organizationId, trimmed, options?.signal, deadlineAt),
     ]);
 
     const semanticAvailable = semanticRows !== null;
@@ -61,7 +77,12 @@ export class SearchService {
     }
 
     const fused = this.fuse(semanticRows ?? [], keywordRows ?? []);
-    const reordered = await this.applyReranking(trimmed, fused);
+    throwIfKnowledgeAborted(options?.signal, deadlineAt);
+    const reordered = await withKnowledgeDeadline(
+      () => this.applyReranking(trimmed, fused),
+      options?.signal,
+      deadlineAt,
+    );
 
     return {
       hits: reordered.slice(0, limit),
@@ -96,16 +117,28 @@ export class SearchService {
    * Busca vetorial. Retorna `null` (e não `[]`) quando o provedor de embeddings falha, para que o
    * chamador consiga distinguir "não achei nada" de "a busca semântica está fora do ar".
    */
-  private async semanticSearch(organizationId: string, query: string): Promise<RawRow[] | null> {
+  private async semanticSearch(
+    organizationId: string,
+    query: string,
+    signal?: AbortSignal,
+    deadlineAt?: number,
+  ): Promise<RawRow[] | null> {
     // Banco sem pgvector: nem gera o embedding, que custa uma chamada paga para nada.
-    if (!(await hasVectorSupport())) return null;
+    if (!(await withKnowledgeDeadline(() => hasVectorSupport(), signal, deadlineAt))) return null;
 
     let embedding: number[];
     try {
       // 'query' e não 'passage': o modelo e5 distingue os dois papéis e a recuperação piora
       // sensivelmente se a consulta for embedada como se fosse um documento.
-      embedding = await generateEmbedding(query, 'query');
+      embedding = await withKnowledgeDeadline(
+        () => generateEmbedding(query, 'query'),
+        signal,
+        deadlineAt,
+      );
     } catch (err: any) {
+      // Abort/deadline do chamador não é "semântica indisponível": propaga, sem degradar
+      // para keyword-only gastando a busca textual de quem já desistiu.
+      if (isKnowledgeAbort(err, signal, deadlineAt)) throw err;
       logger.warn({ err }, 'Busca semântica indisponível; usando apenas palavra-chave');
       return null;
     }
@@ -113,8 +146,11 @@ export class SearchService {
     try {
       // `<=>` é a distância de cosseno do pgvector (0 = idêntico, 2 = oposto), então a
       // similaridade é `1 - distância`.
-      return await withRlsContext(
-        (tx) => tx.$queryRaw<RawRow[]>`
+      return await withKnowledgeDeadline(
+        () =>
+          withRlsContext(async (tx) => {
+            await applyKnowledgeStatementTimeout(tx, signal, deadlineAt);
+            return tx.$queryRaw<RawRow[]>`
                 SELECT
                     c."id"         AS "chunkId",
                     c."documentId" AS "documentId",
@@ -128,9 +164,19 @@ export class SearchService {
                   AND c."vector" IS NOT NULL
                 ORDER BY c."vector" <=> ${toVectorLiteral(embedding)}::vector
                 LIMIT ${CANDIDATES_PER_STRATEGY}
-            `,
+            `;
+          }),
+        signal,
+        deadlineAt,
       );
     } catch (err: any) {
+      if (isKnowledgeAbort(err, signal, deadlineAt)) throw err;
+      // Extensão removida com o processo vivo: invalida o `true` memorizado para a próxima
+      // busca nem pagar o embedding; esta já degrada para keyword-only.
+      if (noteVectorSupportLost(err)) {
+        logger.warn({ err }, 'pgvector indisponível na consulta; usando apenas palavra-chave');
+        return null;
+      }
       logger.error({ err }, 'Falha na consulta vetorial da Base de Conhecimento');
       return null;
     }
@@ -143,10 +189,19 @@ export class SearchService {
    * documentos. `websearch_to_tsquery` aceita a sintaxe que o usuário já conhece de buscador
    * (aspas para frase exata, `-` para excluir) sem quebrar em entrada malformada.
    */
-  private async keywordSearch(organizationId: string, query: string): Promise<RawRow[] | null> {
+  private async keywordSearch(
+    organizationId: string,
+    query: string,
+    signal?: AbortSignal,
+    deadlineAt?: number,
+  ): Promise<RawRow[] | null> {
+    throwIfKnowledgeAborted(signal, deadlineAt);
     try {
-      return await withRlsContext(
-        (tx) => tx.$queryRaw<RawRow[]>`
+      return await withKnowledgeDeadline(
+        () =>
+          withRlsContext(async (tx) => {
+            await applyKnowledgeStatementTimeout(tx, signal, deadlineAt);
+            return tx.$queryRaw<RawRow[]>`
                 SELECT
                     c."id"         AS "chunkId",
                     c."documentId" AS "documentId",
@@ -163,13 +218,27 @@ export class SearchService {
                     websearch_to_tsquery('portuguese', ${query})
                 ) DESC
                 LIMIT ${CANDIDATES_PER_STRATEGY}
-            `,
+            `;
+          }),
+        signal,
+        deadlineAt,
       );
     } catch (err: any) {
+      if (isKnowledgeAbort(err, signal, deadlineAt)) throw err;
+      if (isKnowledgeStatementTimeout(err)) {
+        // FTS já estourou o teto no servidor: ILIKE tende a varrer ainda mais. Não dobra a
+        // carga no banco — textual indisponível nesta chamada, semântica pode cobrir.
+        logger.warn({ err }, 'Full-text search estourou statement_timeout; sem fallback ILIKE');
+        return null;
+      }
       logger.warn({ err }, 'Full-text search falhou; caindo para ILIKE');
+      throwIfKnowledgeAborted(signal, deadlineAt);
       try {
-        return await withRlsContext(
-          (tx) => tx.$queryRaw<RawRow[]>`
+        return await withKnowledgeDeadline(
+          () =>
+            withRlsContext(async (tx) => {
+              await applyKnowledgeStatementTimeout(tx, signal, deadlineAt);
+              return tx.$queryRaw<RawRow[]>`
                     SELECT
                         c."id"         AS "chunkId",
                         c."documentId" AS "documentId",
@@ -181,9 +250,13 @@ export class SearchService {
                     WHERE d."organizationId" = ${organizationId}
                       AND (c."content" ILIKE ${`%${query}%`} OR d."title" ILIKE ${`%${query}%`})
                     LIMIT ${CANDIDATES_PER_STRATEGY}
-                `,
+                `;
+            }),
+          signal,
+          deadlineAt,
         );
       } catch (fallbackErr: any) {
+        if (isKnowledgeAbort(fallbackErr, signal, deadlineAt)) throw fallbackErr;
         logger.error({ err: fallbackErr }, 'Busca por palavra-chave falhou');
         return null;
       }

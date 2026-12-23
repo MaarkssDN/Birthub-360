@@ -143,7 +143,7 @@ describe('extractMessageText', () => {
   });
 
   it('devolve null para mensagem sem conteúdo de texto (ex: figurinha)', () => {
-    expect(extractMessageText({ message: { stickerMessage: {} } } as never)).toBeNull();
+    expect(extractMessageText({ message: { stickerMessage: {} } } as never)).toBe('[figurinha]');
   });
 });
 
@@ -517,5 +517,39 @@ describe('persistWhatsAppMessage — opt-out inbound sem lead aberto + purga de 
 
     expect(optOutRecordMock.create).not.toHaveBeenCalled();
     expect(whatsappCommandQueueMock.getJobs).not.toHaveBeenCalled();
+  });
+});
+
+describe('persistWhatsAppMessage — reentrega concorrente (P2002)', () => {
+  it('unique violation na criação é idempotência, não erro nem duplicação de evento', async () => {
+    messageMock.create.mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 'P2002' }));
+    await expect(
+      persistWhatsAppMessage({
+        organizationId: ORG,
+        waMessageId: 'm-dup',
+        direction: 'inbound',
+        remoteJid: '5511999998888@s.whatsapp.net',
+        body: 'oi',
+      }),
+    ).resolves.toBeUndefined();
+    expect(publishMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('extractMessageText — mídia e respostas interativas', () => {
+  it('mídia sem legenda vira placeholder honesto, não body vazio', () => {
+    expect(extractMessageText({ message: { audioMessage: {} } } as never)).toBe('[áudio]');
+    expect(extractMessageText({ message: { imageMessage: {} } } as never)).toBe('[imagem]');
+    expect(
+      extractMessageText({ message: { documentMessage: { caption: 'contrato' } } } as never),
+    ).toBe('contrato');
+  });
+  it('resposta de botão/lista preserva o texto escolhido', () => {
+    expect(
+      extractMessageText({
+        message: { buttonsResponseMessage: { selectedDisplayText: 'Quero proposta' } },
+      } as never),
+    ).toBe('Quero proposta');
+    expect(extractMessageText({ message: { reactionMessage: {} } } as never)).toBeNull();
   });
 });

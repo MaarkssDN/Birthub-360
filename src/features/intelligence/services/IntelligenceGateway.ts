@@ -1,11 +1,12 @@
 import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { getAiModel, logAiUsage } from '../../../lib/ai/gateway.js';
-import { getTenantId } from '../../../lib/async-context.js';
+import { getTenantId, getUserId } from '../../../lib/async-context.js';
 import {
   loadAgentMemory,
   recordAgentFailure,
   saveAgentMemory,
 } from '../agents/agentMemory.store.js';
+import { buildAgentSessionKey, resolveAgentOrganizationId } from '../agents/sessionKey.js';
 import { redactAndTrackPiiLeak } from './guardrails.service.js';
 
 export interface GatewayCallConfig {
@@ -13,7 +14,7 @@ export interface GatewayCallConfig {
   sessionId?: string;
   /** Papel ou tipo do agente chamador. Usado para métricas e escopo de memória. */
   agentType?: string;
-  /** ID da organização/tenant. Opcional, faz fallback para getTenantId() do contexto. */
+  /** ID da organização/tenant para job sem contexto. Divergência do tenant autenticado é rejeitada. */
   organizationId?: string;
   /** Modelo de linguagem. Default: local-llama3 */
   modelName?: string;
@@ -25,6 +26,9 @@ export interface GatewayCallConfig {
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
   /** ID do prompt armazenado no banco, para telemetria. */
   promptId?: string;
+  /** Abort do chamador (desconexão/job cancelado) entregue ao provider. */
+  signal?: AbortSignal;
+  deadlineMs?: number;
 }
 
 /**
@@ -41,6 +45,13 @@ export interface GatewayCallConfig {
  * 4. Memória: Reutiliza o `AgentMemory` store para carregar e salvar estado conversacional de forma atômica
  *    e segura (se um sessionId for fornecido).
  */
+/** Janela deslizante do histórico conversacional (mesmo teto de agent.service/AgentExecutor). */
+export const GATEWAY_HISTORY_WINDOW = 20;
+
+function windowHistory<T extends { role: string }>(messages: T[]): T[] {
+  return messages.filter((m) => m.role !== 'system').slice(-GATEWAY_HISTORY_WINDOW);
+}
+
 export class IntelligenceGateway {
   async invoke(config: GatewayCallConfig): Promise<string> {
     const {
@@ -53,13 +64,19 @@ export class IntelligenceGateway {
       promptId,
     } = config;
 
-    const organizationId = config.organizationId ?? getTenantId();
+    const organizationId = resolveAgentOrganizationId(config.organizationId, getTenantId());
+    // AgentMemory nunca usa o sessionId cru: chave tenant:usuário:session, com usuário
+    // sempre do contexto autenticado (nunca do config/corpo). Sessão sem tenant falha
+    // fechada antes de ler memória ou chamar o modelo.
+    const scopedSessionId = sessionId
+      ? buildAgentSessionKey(organizationId, getUserId(), sessionId)
+      : undefined;
 
     // 1. Memória: Recupera contexto de AgentMemory (se sessionId foi informado)
     let history: Array<{ role: string; content: string }> = [];
-    if (sessionId) {
+    if (scopedSessionId) {
       const memory = await loadAgentMemory({
-        sessionId,
+        sessionId: scopedSessionId,
         agentType,
         organizationId,
       });
@@ -68,12 +85,13 @@ export class IntelligenceGateway {
       }
     }
 
-    // Compõe a lista completa de mensagens (histórico + system + novas mensagens)
-    const allMessages = [...history];
-    if (systemPrompt && !allMessages.some((m) => m.role === 'system')) {
-      allMessages.unshift({ role: 'system', content: systemPrompt });
-    }
-    allMessages.push(...messages);
+    // System é sempre fresco por chamada e nunca persiste no histórico; a conversa
+    // (histórico + novas) vai ao modelo limitada à janela deslizante.
+    const effectiveSystem = systemPrompt ?? messages.find((m) => m.role === 'system')?.content;
+    const conversation = windowHistory([...history, ...messages]);
+    const allMessages = effectiveSystem
+      ? [{ role: 'system', content: effectiveSystem }, ...conversation]
+      : conversation;
 
     const langChainMessages = allMessages.map((m) => {
       if (m.role === 'system') return new SystemMessage(m.content);
@@ -82,16 +100,20 @@ export class IntelligenceGateway {
     });
 
     // 2. Chamada ao Gateway de Provedores (litellm, openai, groq)
-    const model = getAiModel(modelName, temperature, agentType);
+    const model = getAiModel(modelName, temperature, agentType, {
+      signal: config.signal,
+      deadlineMs: config.deadlineMs,
+    });
     const startTime = Date.now();
     let result: Awaited<ReturnType<typeof model.invoke>>;
     try {
       result = await model.invoke(langChainMessages);
     } catch (error: any) {
+      if (config.signal?.aborted) throw error;
       // Registra falha estruturada na memória do agente para auditoria de falhas e fallback
-      if (sessionId) {
+      if (scopedSessionId) {
         await recordAgentFailure({
-          sessionId,
+          sessionId: scopedSessionId,
           agentType,
           organizationId,
           errorMessage: error instanceof Error ? error.message : String(error),
@@ -114,13 +136,12 @@ export class IntelligenceGateway {
     const redactedContent = await redactAndTrackPiiLeak(result.content, agentType);
 
     // 5. Atualização da Memória
-    if (sessionId) {
-      allMessages.push({ role: 'assistant', content: redactedContent });
+    if (scopedSessionId) {
       await saveAgentMemory({
-        sessionId,
+        sessionId: scopedSessionId,
         agentType,
         organizationId,
-        messages: allMessages,
+        messages: windowHistory([...conversation, { role: 'assistant', content: redactedContent }]),
         status: 'Completed',
       });
     }

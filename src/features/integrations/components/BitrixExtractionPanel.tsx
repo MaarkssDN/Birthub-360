@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../../lib/api.js';
 import { toast } from '../../../lib/toast.js';
+import { isValidDateRange } from '../../../shared/utils/date-input.js';
 
 type ExtractionEntity = 'lead' | 'deal' | 'company' | 'contact' | 'activity' | 'user';
 type ExtractionPeriod =
@@ -235,6 +236,10 @@ export function BitrixExtractionPanel({ connectionId, canManage }: BitrixExtract
       setError('Informe a data inicial do período personalizado.');
       return;
     }
+    if (period === 'custom' && !isValidDateRange(customFrom, customTo)) {
+      setError('A data final deve ser igual ou depois da data inicial.');
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
@@ -362,7 +367,12 @@ export function BitrixExtractionPanel({ connectionId, canManage }: BitrixExtract
                 </label>
                 <input
                   id="extraction-from"
+                  name="extraction-from"
                   type="date"
+                  required
+                  max={customTo || undefined}
+                  aria-invalid={!isValidDateRange(customFrom, customTo) || undefined}
+                  aria-describedby={error ? 'extraction-error' : undefined}
                   value={customFrom}
                   onChange={(e) => setCustomFrom(e.target.value)}
                   className={selectClass}
@@ -377,7 +387,11 @@ export function BitrixExtractionPanel({ connectionId, canManage }: BitrixExtract
                 </label>
                 <input
                   id="extraction-to"
+                  name="extraction-to"
                   type="date"
+                  min={customFrom || undefined}
+                  aria-invalid={!isValidDateRange(customFrom, customTo) || undefined}
+                  aria-describedby={error ? 'extraction-error' : undefined}
                   value={customTo}
                   onChange={(e) => setCustomTo(e.target.value)}
                   className={selectClass}
@@ -416,7 +430,15 @@ export function BitrixExtractionPanel({ connectionId, canManage }: BitrixExtract
           </button>
         </div>
 
-        {error && <p className="text-xs font-bold text-red-600 dark:text-red-400">{error}</p>}
+        {error && (
+          <p
+            id="extraction-error"
+            role="alert"
+            className="text-xs font-bold text-red-600 dark:text-red-400"
+          >
+            {error}
+          </p>
+        )}
       </div>
 
       {loadingRuns ? (
@@ -493,6 +515,7 @@ export function BitrixExtractionPanel({ connectionId, canManage }: BitrixExtract
                         type="button"
                         onClick={() => removeRun(run.id)}
                         title="Remover do histórico (apaga os arquivos gerados)"
+                        aria-label="Remover do histórico (apaga os arquivos gerados)"
                         className="p-1.5 text-ink-2 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

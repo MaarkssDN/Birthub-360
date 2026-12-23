@@ -307,6 +307,7 @@ describe('[Onda 4 & Onda 5] Validação integral dos 36 itens (P2 e P3)', () => 
         { localId: 'm2', externalGoogleEventId: 'g-active', status: 'SCHEDULED' },
       ],
       remoteEvents: [{ id: 'g-active', status: 'confirmed' }],
+      completeSnapshot: true,
     });
     expect(calSync.cancelledLocalIds).toEqual(['m1']);
     expect(calSync.activeLocalIds).toEqual(['m2']);
@@ -331,9 +332,9 @@ describe('[Onda 4 & Onda 5] Validação integral dos 36 itens (P2 e P3)', () => 
       'true',
     );
 
-    const routed = routeConversationByActiveCapacity([
-      { operatorId: 'op-busy', online: true, activeChatsCount: 8, maxConcurrentChats: 10 },
-      { operatorId: 'op-free', online: true, activeChatsCount: 1, maxConcurrentChats: 10 },
+    const routed = routeConversationByActiveCapacity('org-1', [
+      { operatorId: 'op-busy', organizationId: 'org-1', online: true, activeChatsCount: 8, maxConcurrentChats: 10 },
+      { operatorId: 'op-free', organizationId: 'org-1', online: true, activeChatsCount: 1, maxConcurrentChats: 10 },
     ]);
     expect(routed.operatorId).toBe('op-free');
 

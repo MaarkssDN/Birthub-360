@@ -1,6 +1,11 @@
 /**
  * callRecord.service.ts (Passo 039)
- * Serviço de gravação de telemetria de chamadas de voz com redação mandatória de PII.
+ * Telemetria de chamadas de voz com redação mandatória de PII.
+ *
+ * Verdade de estado (FIX-SENTIMENTO-20261215): sem caller de produção e
+ * sem persistência durável — o repositório padrão é efêmero em memória
+ * (testes/dev). Não declarar este pipeline como ligado/persistido até
+ * existir caller real + persistência com retenção LGPD definidos.
  */
 
 import {
@@ -82,8 +87,22 @@ export class CallRecordService {
     }
 
     const lower = transcript.toLowerCase();
-    const matchedPositive = POSITIVE_TRIGGERS.filter((trigger) => lower.includes(trigger));
-    const matchedNegative = NEGATIVE_TRIGGERS.filter((trigger) => lower.includes(trigger));
+    // Gatilho precedido de negação ("não foi excelente", "não é caro") não
+    // pontua; gatilhos que já embutem a negação ("não quero") são exceção.
+    const isNegated = (index: number) =>
+      /\b(?:não|nao|nunca|jamais|nem)\b[^.!?,;]{0,20}$/.test(lower.slice(0, index));
+    const matches = (trigger: string) => {
+      if (trigger.startsWith('não')) return lower.includes(trigger);
+      let from = 0;
+      for (;;) {
+        const index = lower.indexOf(trigger, from);
+        if (index === -1) return false;
+        if (!isNegated(index)) return true;
+        from = index + trigger.length;
+      }
+    };
+    const matchedPositive = POSITIVE_TRIGGERS.filter(matches);
+    const matchedNegative = NEGATIVE_TRIGGERS.filter(matches);
 
     const positiveWeight = matchedPositive.length * 0.4;
     const negativeWeight = matchedNegative.length * 0.5;
@@ -146,13 +165,39 @@ export class CallRecordService {
     sentimentScore?: number;
     diarizedTurns?: DiarizedTurn[];
   }): Promise<CallRecordData> {
-    if (!params.organizationId || !params.callId) {
+    if (!params.organizationId?.trim() || !params.callId?.trim()) {
       throw new Error('Tenancy violation: organizationId e callId obrigatórios');
     }
+    if (!params.sellerId?.trim() || !params.customerRef?.trim()) {
+      throw new Error('Validação: sellerId e customerRef obrigatórios');
+    }
+    if (
+      params.sentiment !== undefined &&
+      !['POSITIVO', 'NEUTRO', 'NEGATIVO'].includes(params.sentiment)
+    ) {
+      throw new Error('Validação: sentiment fora do vocabulário permitido');
+    }
+    for (const [field, value] of [
+      ['durationMs', params.durationMs],
+      ['aiLatencyMs', params.aiLatencyMs],
+      ['talkRatioSeller', params.talkRatioSeller],
+      ['talkRatioCustomer', params.talkRatioCustomer],
+    ] as const) {
+      if (!Number.isFinite(value) || value < 0) {
+        throw new Error(`Validação: ${field} deve ser número finito >= 0`);
+      }
+    }
+    const sentimentScore =
+      params.sentimentScore !== undefined && Number.isFinite(params.sentimentScore)
+        ? Math.max(-1, Math.min(1, params.sentimentScore))
+        : undefined;
 
     const redactedTranscript = this.redactPii(params.rawTranscript);
     const sentimentAnalysis = this.analyzeSentiment(params.rawTranscript);
-    const parsedTurns = params.diarizedTurns ?? this.parseDiarizedTurns(params.rawTranscript);
+    // Turnos fornecidos pelo caller também passam pela redação — sem bypass de PII.
+    const parsedTurns = params.diarizedTurns
+      ? params.diarizedTurns.map((turn) => ({ ...turn, text: this.redactPii(turn.text) }))
+      : this.parseDiarizedTurns(params.rawTranscript);
 
     return this.repo.saveCallRecord({
       organizationId: params.organizationId,
@@ -165,7 +210,7 @@ export class CallRecordService {
       talkRatioSeller: params.talkRatioSeller,
       talkRatioCustomer: params.talkRatioCustomer,
       sentiment: params.sentiment ?? sentimentAnalysis.sentiment,
-      sentimentScore: params.sentimentScore ?? sentimentAnalysis.score,
+      sentimentScore: sentimentScore ?? sentimentAnalysis.score,
       diarizedTurns: parsedTurns,
     });
   }
@@ -175,4 +220,5 @@ export class CallRecordService {
   }
 }
 
-export const callRecordService = new CallRecordService();
+// Sem singleton exportado: instância padrão em memória fingiria pipeline
+// de produção ligado/persistido. Quem ligar o pipeline injeta o repositório.

@@ -102,7 +102,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                 <div className="flex items-center gap-2">
                   <Input
                     aria-label="Tempo Limite de Estagnação de Oportunidades"
-                    type="number"
+                    type="number" inputMode="numeric"
                     value={props.hubStagnationDays}
                     onChange={(e) => props.setHubStagnationDays(Number(e.target.value))}
                     className="w-20 text-center text-sm font-semibold"
@@ -127,7 +127,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                     onChange={(e) => props.setHubRequireLossReason(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--nav-c-blue)]" />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-[transform,opacity,background-color,border-color,box-shadow,color] peer-checked:bg-[var(--nav-c-blue)]" />
                 </label>
               </div>
 
@@ -146,7 +146,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                     onChange={(e) => props.setHubDedupCnpj(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--nav-c-blue)]" />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-[transform,opacity,background-color,border-color,box-shadow,color] peer-checked:bg-[var(--nav-c-blue)]" />
                 </label>
               </div>
             </CardContent>
@@ -200,7 +200,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                     onChange={(e) => props.setMarketAutoEnrich(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--nav-c-teal)]" />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-[transform,opacity,background-color,border-color,box-shadow,color] peer-checked:bg-[var(--nav-c-teal)]" />
                 </label>
               </div>
 
@@ -220,7 +220,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                     onChange={(e) => props.setMarketSignalAlerts(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--nav-c-teal)]" />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-[transform,opacity,background-color,border-color,box-shadow,color] peer-checked:bg-[var(--nav-c-teal)]" />
                 </label>
               </div>
             </CardContent>
@@ -252,7 +252,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                 <div className="flex items-center gap-2">
                   <Input
                     aria-label="SLA de Speed-to-Lead Inbound"
-                    type="number"
+                    type="number" inputMode="numeric"
                     value={props.salesSpeedToLead}
                     onChange={(e) => props.setSalesSpeedToLead(Number(e.target.value))}
                     className="w-20 text-center text-sm font-semibold"
@@ -277,7 +277,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                     onChange={(e) => props.setSalesRequireBant(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--nav-c-green)]" />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-[transform,opacity,background-color,border-color,box-shadow,color] peer-checked:bg-[var(--nav-c-green)]" />
                 </label>
               </div>
 
@@ -292,7 +292,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                 <div className="flex items-center gap-2">
                   <Input
                     aria-label="Capacidade Máxima Diária por SDR"
-                    type="number"
+                    type="number" inputMode="numeric"
                     value={props.salesDailyTouchesLimit}
                     onChange={(e) => props.setSalesDailyTouchesLimit(Number(e.target.value))}
                     className="w-20 text-center text-sm font-semibold"
@@ -329,7 +329,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                 <div className="flex items-center gap-2">
                   <Input
                     aria-label="Benchmark de Conversão Mínima de Funil"
-                    type="number"
+                    type="number" inputMode="decimal"
                     value={props.perfBenchmarkRate}
                     onChange={(e) => props.setPerfBenchmarkRate(Number(e.target.value))}
                     className="w-20 text-center text-sm font-semibold"
@@ -356,7 +356,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                     onChange={(e) => props.setPerfRepScoreActive(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--nav-c-gold)]" />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-[transform,opacity,background-color,border-color,box-shadow,color] peer-checked:bg-[var(--nav-c-gold)]" />
                 </label>
               </div>
 
@@ -375,7 +375,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                     onChange={(e) => props.setPerfAnomalyAlerts(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--nav-c-gold)]" />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-[transform,opacity,background-color,border-color,box-shadow,color] peer-checked:bg-[var(--nav-c-gold)]" />
                 </label>
               </div>
             </CardContent>
@@ -427,7 +427,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                   <span className="text-xs text-[var(--ink-2)]">Todo dia</span>
                   <Input
                     aria-label="Dia de Congelamento do Commit Mensal"
-                    type="number"
+                    type="number" inputMode="numeric"
                     value={props.predFreezeDay}
                     onChange={(e) => props.setPredFreezeDay(Number(e.target.value))}
                     className="w-16 text-center text-sm font-semibold"
@@ -446,7 +446,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                 <div className="flex items-center gap-2">
                   <Input
                     aria-label="Fator de Confiança do Best Case"
-                    type="number"
+                    type="number" inputMode="numeric"
                     value={props.predConfidenceFactor}
                     onChange={(e) => props.setPredConfidenceFactor(Number(e.target.value))}
                     className="w-20 text-center text-sm font-semibold"
@@ -503,6 +503,9 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                 </div>
                 <input
                   aria-label="Temperatura de Inferência"
+                  aria-valuetext={`Temperatura ${Number(props.aiTemperature)
+                    .toFixed(1)
+                    .replace('.', ',')} de 1`}
                   type="range"
                   min="0"
                   max="1"
@@ -528,7 +531,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                     onChange={(e) => props.setAiPiiMasking(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--nav-c-iris)]" />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-[transform,opacity,background-color,border-color,box-shadow,color] peer-checked:bg-[var(--nav-c-iris)]" />
                 </label>
               </div>
             </CardContent>
@@ -565,7 +568,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                     onChange={(e) => props.setAutoBiDirectional(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--nav-c-gold)]" />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-[transform,opacity,background-color,border-color,box-shadow,color] peer-checked:bg-[var(--nav-c-gold)]" />
                 </label>
               </div>
 
@@ -579,7 +582,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                 <div className="flex items-center gap-2">
                   <Input
                     aria-label="Intervalo de Sincronização em Segundo Plano"
-                    type="number"
+                    type="number" inputMode="numeric"
                     value={props.autoSyncInterval}
                     onChange={(e) => props.setAutoSyncInterval(Number(e.target.value))}
                     className="w-20 text-center text-sm font-semibold"
@@ -599,7 +602,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                 <div className="flex items-center gap-2">
                   <Input
                     aria-label="Tentativas de Reenvio em Falha de Webhook"
-                    type="number"
+                    type="number" inputMode="numeric"
                     value={props.autoRetryCount}
                     onChange={(e) => props.setAutoRetryCount(Number(e.target.value))}
                     className="w-20 text-center text-sm font-semibold"
@@ -641,7 +644,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                     onChange={(e) => props.setEngClickToCall(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--nav-c-red)]" />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-[transform,opacity,background-color,border-color,box-shadow,color] peer-checked:bg-[var(--nav-c-red)]" />
                 </label>
               </div>
 
@@ -660,7 +663,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                     onChange={(e) => props.setEngRecordCalls(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--nav-c-red)]" />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-[transform,opacity,background-color,border-color,box-shadow,color] peer-checked:bg-[var(--nav-c-red)]" />
                 </label>
               </div>
 
@@ -679,7 +682,7 @@ export function PillarToolsForms(props: PillarToolsFormsProps) {
                     onChange={(e) => props.setEngWorkingHoursOnly(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--nav-c-red)]" />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-[transform,opacity,background-color,border-color,box-shadow,color] peer-checked:bg-[var(--nav-c-red)]" />
                 </label>
               </div>
             </CardContent>

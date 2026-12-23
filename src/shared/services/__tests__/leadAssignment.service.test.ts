@@ -11,6 +11,17 @@ const { prismaMock, redisIncrMock, recordLeadFieldChangesMock, loggerMock } = vi
   recordLeadFieldChangesMock: vi.fn().mockResolvedValue(undefined),
   loggerMock: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
+const { prismaMock, redisIncrMock, recordLeadFieldChangesMock, loggerWarnMock } = vi.hoisted(
+  () => ({
+    prismaMock: {
+      user: { findMany: vi.fn() },
+      lead: { findFirst: vi.fn(), count: vi.fn(), updateMany: vi.fn() },
+    },
+    redisIncrMock: vi.fn(),
+    recordLeadFieldChangesMock: vi.fn().mockResolvedValue(undefined),
+    loggerWarnMock: vi.fn(),
+  }),
+);
 
 vi.mock('../../../lib/prisma.js', () => ({ prisma: prismaMock }));
 vi.mock('../../../lib/queue/redis.js', () => ({
@@ -19,6 +30,9 @@ vi.mock('../../../lib/queue/redis.js', () => ({
   },
 }));
 vi.mock('../../../lib/logger.js', () => ({ logger: loggerMock }));
+vi.mock('../../../lib/logger.js', () => ({
+  logger: { warn: (...args: unknown[]) => loggerWarnMock(...args) },
+}));
 vi.mock('../leadFieldChangeHistory.service.js', () => ({
   recordLeadFieldChanges: (...args: unknown[]) => recordLeadFieldChangesMock(...args),
 }));
@@ -37,6 +51,8 @@ function expectedRep(organizationId: string, cursor: number): string {
   }).assignedRepId;
 }
 
+  { id: 'user-a', name: 'Closer A' },
+  { id: 'user-b', name: 'Closer B' },
 describe('assignLeadRoundRobin', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -97,6 +113,12 @@ describe('assignLeadRoundRobin', () => {
     expect(prismaMock.lead.updateMany).toHaveBeenCalledWith({
       where: { id: 'lead-1', organizationId: 'org-1', deletedAt: null, owner: null },
       data: { owner: expected },
+  it('atribui ao CLOSER usando round-robin e registra alteração no histórico', async () => {
+    prismaMock.user.findMany.mockResolvedValueOnce(closers);
+    redisIncrMock.mockResolvedValueOnce(1); // 1 - 1 = 0 -> closers[0] = user-a
+    expect(result).toBe('user-a');
+      where: { id: 'lead-1', organizationId: 'org-1', owner: null, deletedAt: null },
+      data: { owner: 'user-a' },
     });
     expect(recordLeadFieldChangesMock).toHaveBeenCalledWith(
       'org-1',
@@ -119,16 +141,22 @@ describe('assignLeadRoundRobin', () => {
       where: { organizationId: 'org-1', owner: { in: ['user-a', 'user-b'] }, deletedAt: null },
     });
     expect(loggerMock.warn).toHaveBeenCalledTimes(1);
+    prismaMock.user.findMany.mockResolvedValueOnce(closers);
+    // 3 leads já atribuídos aos closers do tenant -> 3 % 2 = 1 -> user-b
+    expect(result).toBe('user-b');
+    expect(loggerWarnMock).toHaveBeenCalledTimes(1);
     expect(recordLeadFieldChangesMock).toHaveBeenCalledWith(
       'org-1',
       'lead-1',
       { owner: null },
       { owner: expected },
+      { owner: 'user-b' },
       { source: 'round_robin' },
     );
   });
 
   it('B2-11: Redis pendurado estoura o timeout e cai para o fallback', async () => {
+    prismaMock.user.findMany.mockResolvedValueOnce(closers);
     redisIncrMock.mockReturnValueOnce(new Promise(() => {})); // nunca resolve
     prismaMock.lead.count.mockResolvedValueOnce(0);
 
@@ -139,12 +167,36 @@ describe('assignLeadRoundRobin', () => {
   });
 
   it('claim perdido não sobrescreve: devolve o dono vencedor sem auditar atribuição falsa', async () => {
+    expect(result).toBe('user-a');
+    expect(loggerWarnMock).toHaveBeenCalledTimes(1);
+  it('idempotência: lead já com dono retorna o dono sem incrementar nem gravar histórico', async () => {
+    prismaMock.lead.findFirst.mockResolvedValueOnce({ owner: 'user-b' });
+    const result = await assignLeadRoundRobin('org-1', 'lead-1');
+    expect(result).toBe('user-b');
+    expect(prismaMock.user.findMany).not.toHaveBeenCalled();
+    expect(redisIncrMock).not.toHaveBeenCalled();
+    expect(prismaMock.lead.updateMany).not.toHaveBeenCalled();
+    expect(recordLeadFieldChangesMock).not.toHaveBeenCalled();
+  it('tenant: lead inexistente neste tenant retorna null sem tocar em nada', async () => {
+    prismaMock.lead.findFirst.mockResolvedValueOnce(null);
+    const result = await assignLeadRoundRobin('org-outra', 'lead-1');
+    expect(result).toBeNull();
+    expect(prismaMock.lead.findFirst).toHaveBeenCalledWith({
+      where: { id: 'lead-1', organizationId: 'org-outra', deletedAt: null },
+      select: { owner: true },
+    });
+    expect(redisIncrMock).not.toHaveBeenCalled();
+    expect(prismaMock.lead.updateMany).not.toHaveBeenCalled();
+  it('corrida: updateMany sem linhas devolve o dono vigente sem duplicar histórico', async () => {
+    prismaMock.user.findMany.mockResolvedValueOnce(closers);
     redisIncrMock.mockResolvedValueOnce(1);
     prismaMock.lead.updateMany.mockResolvedValueOnce({ count: 0 });
     prismaMock.lead.findFirst
       .mockReset()
       .mockResolvedValueOnce({ owner: null }) // leitura inicial
       .mockResolvedValueOnce({ owner: 'user-b' }); // após o claim perdido
+      .mockResolvedValueOnce({ owner: null })
+      .mockResolvedValueOnce({ owner: 'user-b' });
 
     const result = await assignLeadRoundRobin('org-1', 'lead-1');
 
@@ -164,6 +216,7 @@ describe('assignLeadRoundRobin', () => {
   });
 
   it('elegibilidade: exclui CLOSER bloqueado e ordena com desempate por id', async () => {
+    prismaMock.user.findMany.mockResolvedValueOnce(closers);
     redisIncrMock.mockResolvedValueOnce(1);
 
     await assignLeadRoundRobin('org-1', 'lead-1');
@@ -177,6 +230,7 @@ describe('assignLeadRoundRobin', () => {
   });
 
   it('elegibilidade: exclui CLOSER sem e-mail verificado (não consegue logar)', async () => {
+    prismaMock.user.findMany.mockResolvedValueOnce(closers);
     redisIncrMock.mockResolvedValueOnce(1);
 
     await assignLeadRoundRobin('org-1', 'lead-1');
@@ -186,6 +240,7 @@ describe('assignLeadRoundRobin', () => {
   });
 
   it('falha do histórico não desfaz nem mascara a atribuição já persistida', async () => {
+    prismaMock.user.findMany.mockResolvedValueOnce(closers);
     redisIncrMock.mockResolvedValueOnce(1);
     recordLeadFieldChangesMock.mockRejectedValueOnce(new Error('history down'));
 
@@ -196,6 +251,10 @@ describe('assignLeadRoundRobin', () => {
   });
 
   it('busca de CLOSERs pede só campos necessários (sem trazer passwordHash)', async () => {
+    expect(result).toBe('user-a');
+    expect(loggerWarnMock).toHaveBeenCalledTimes(1);
+  it('busca de CLOSERs pede só o id (sem trazer passwordHash)', async () => {
+    prismaMock.user.findMany.mockResolvedValueOnce(closers);
     redisIncrMock.mockResolvedValueOnce(1);
 
     await assignLeadRoundRobin('org-1', 'lead-1');
@@ -204,6 +263,7 @@ describe('assignLeadRoundRobin', () => {
       id: true,
       createdAt: true,
     });
+    expect(prismaMock.user.findMany.mock.calls[0][0].select).toEqual({ id: true });
   });
 
   it.each(['', '   '])(
@@ -219,6 +279,9 @@ describe('assignLeadRoundRobin', () => {
       expect(prismaMock.lead.updateMany).toHaveBeenCalledWith({
         where: { id: 'lead-1', organizationId: 'org-1', owner: blank, deletedAt: null },
         data: { owner: expected },
+      prismaMock.user.findMany.mockResolvedValueOnce(closers);
+      expect(result).toBe('user-a');
+        data: { owner: 'user-a' },
       });
     },
   );
@@ -230,6 +293,8 @@ describe('assignLeadRoundRobin', () => {
     const expected = expectedRep('org-1', 0);
 
     expect(result).toBe(expected);
+    prismaMock.user.findMany.mockResolvedValueOnce(closers);
+    expect(result).toBe('user-a');
     expect(prismaMock.lead.findFirst).toHaveBeenCalledWith({
       where: { id: 'lead-1', organizationId: 'org-1', deletedAt: null },
       select: { owner: true },
@@ -238,6 +303,8 @@ describe('assignLeadRoundRobin', () => {
     expect(prismaMock.lead.updateMany).toHaveBeenCalledWith({
       where: { id: 'lead-1', organizationId: 'org-1', owner: null, deletedAt: null },
       data: { owner: expected },
+    expect(redisIncrMock).toHaveBeenCalledWith('roundrobin:org-1:last_assigned_index');
+      data: { owner: 'user-a' },
     });
   });
 
@@ -270,6 +337,7 @@ describe('assignLeadRoundRobin', () => {
   });
 
   it('corrida na atribuição: dono vigente com espaços volta sem espaços de borda', async () => {
+    prismaMock.user.findMany.mockResolvedValueOnce(closers);
     redisIncrMock.mockResolvedValueOnce(1);
     prismaMock.lead.updateMany.mockResolvedValueOnce({ count: 0 });
     prismaMock.lead.findFirst
@@ -303,6 +371,10 @@ describe('assignLeadRoundRobin', () => {
 
       expect(result).toBe(expectedRep('org-1', 1));
       expect(loggerMock.warn).toHaveBeenCalledTimes(1);
+      prismaMock.user.findMany.mockResolvedValueOnce(closers);
+      prismaMock.lead.count.mockResolvedValueOnce(1); // fallback: 1 % 2 = user-b
+      expect(result).toBe('user-b');
+      expect(loggerWarnMock).toHaveBeenCalledTimes(1);
     },
   );
 });

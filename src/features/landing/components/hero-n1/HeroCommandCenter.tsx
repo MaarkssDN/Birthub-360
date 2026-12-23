@@ -134,6 +134,10 @@ export const HeroCommandCenter: React.FC<HeroCommandCenterProps> = ({
               alt=""
               width={32}
               height={32}
+              aria-hidden="true"
+              decoding="async"
+              width={18}
+              height={18}
             />
             <span className="bh-n1-plate-title">Centro de comando</span>
           </div>

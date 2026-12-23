@@ -138,3 +138,13 @@ describe('toJson', () => {
     expect(json).toContain('\n');
   });
 });
+
+describe('writeExtractionFile — permissões privadas (PII em disco)', () => {
+  it.skipIf(process.platform === 'win32')('arquivo 0o600 em dir 0o700', async () => {
+    const { writeExtractionFile } = await import('../extractionFiles.js');
+    await writeExtractionFile('org-perm', 'run-perm', 'lead.csv', 'x');
+    const mode = async (p: string) => (await fs.stat(p)).mode & 0o777;
+    expect(await mode(path.join(TMP_ROOT, 'org-perm', 'run-perm'))).toBe(0o700);
+    expect(await mode(path.join(TMP_ROOT, 'org-perm', 'run-perm', 'lead.csv'))).toBe(0o600);
+  });
+});

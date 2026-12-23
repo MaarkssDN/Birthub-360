@@ -165,6 +165,16 @@ export async function runEnrichmentCascade(
             keywords: org.keywords || company.keywords,
             apolloOrgId: org.id || company.apolloOrgId,
             enrichmentStatus: 'Enriquecendo',
+          await prisma.company.updateMany({
+            where: { id: companyId, organizationId },
+            data: {
+              website: website || company.website,
+              logoUrl: org.logo_url || company.logoUrl,
+              technologies: org.technology_names || company.technologies,
+              keywords: org.keywords || company.keywords,
+              apolloOrgId: org.id || company.apolloOrgId,
+              enrichmentStatus: 'Enriquecendo',
+            },
           });
           if (!apolloApplied) {
             apolloEnriched = false;
@@ -284,6 +294,23 @@ export async function runEnrichmentCascade(
             placePhone && !company.phones.includes(placePhone)
               ? [...company.phones, placePhone]
               : company.phones,
+        await prisma.company.updateMany({
+          where: { id: companyId, organizationId },
+          data: {
+            googleRating: place.rating ?? company.googleRating,
+            googleReviewsCount: place.userRatingCount ?? company.googleReviewsCount,
+            businessHours:
+              place.businessHours != null
+                ? (place.businessHours as Prisma.InputJsonValue)
+                : company.businessHours != null
+                  ? (company.businessHours as Prisma.InputJsonValue)
+                  : undefined,
+            address: company.address || place.formattedAddress || undefined,
+            phones:
+              placePhone && !company.phones.includes(placePhone)
+                ? [...company.phones, placePhone]
+                : company.phones,
+          },
         });
         if (!placesApplied) {
           googlePlacesEnriched = false;
@@ -370,11 +397,37 @@ export async function runEnrichmentCascade(
           enrichedAt: new Date(),
         },
   );
+  await updateCompanyInTenant({
+    // 'Falhou' só quando NENHUM passo trouxe dado novo E pelo menos um provider quebrou de
+    // verdade — um "no_new_data" limpo (todos os providers responderam, sem novidade) ainda
+    // conta como um ciclo de enriquecimento completo, mesmo padrão de `enrichment.service.ts`.
+    enrichmentStatus: status === 'failed' ? 'Falhou' : 'Enriquecido',
+    enrichmentSource: 'Cascade:Apollo->Hunter->GooglePlaces',
+    enrichedAt: new Date(),
+  });
 
   if (status !== 'failed') {
     const freshCompany = await prisma.company.findFirst({
       where: { id: companyId, organizationId, deletedAt: null },
     });
+  await prisma.company.updateMany({
+    where: { id: companyId, organizationId },
+    data:
+      status === 'no_new_data'
+        ? // Sem dado novo não há enriquecimento a carimbar: status/enrichedAt anteriores
+          // permanecem (carimbar 'Enriquecido' agora suprimiria nova tentativa pelo cache
+          // de 24h sem nenhum dado ter entrado).
+          {}
+        : {
+            enrichmentStatus: status === 'failed' ? 'Falhou' : 'Enriquecido',
+            enrichmentSource: 'Cascade:Apollo->Hunter->GooglePlaces',
+            enrichedAt: new Date(),
+          },
+  });
+    const fetchCompanyFn = prisma.company.findUnique || prisma.company.findFirst;
+    const freshCompany = fetchCompanyFn
+      ? await fetchCompanyFn({ where: { id: companyId, organizationId } as any })
+      : null;
     if (freshCompany && prisma.lead?.updateMany) {
       const fit = computeFitScore({
         situacaoCadastral: freshCompany.situacaoCadastral,

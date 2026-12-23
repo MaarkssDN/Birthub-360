@@ -1,5 +1,6 @@
 import { Check, Copy, ExternalLink, Search, Share2 } from 'lucide-react';
 import { useState } from 'react';
+import { SkipLink } from '../../../components/a11y/SkipLink.js';
 import { ExecutiveHeader } from '../../../components/layout/ExecutiveHeader.js';
 import { BRAND } from '../../../config/brand.js';
 import { ApproachGeneratorCard } from './ApproachGeneratorCard.tsx';
@@ -103,9 +104,13 @@ export function SocialSellingHub() {
   const currentTab = subTabs.find((t) => t.id === activeSubTab);
 
   return (
-    <div
-      className={`flex flex-col h-full space-y-3 bg-bg ${isFullscreen ? 'fixed inset-0 z-50 p-3 bg-bg overflow-hidden' : 'p-4'}`}
-    >
+    <>
+      <SkipLink />
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`flex flex-col h-full space-y-3 bg-bg ${isFullscreen ? 'fixed inset-0 z-50 p-3 bg-bg overflow-hidden' : 'p-4'}`}
+      >
       {/* Unified Executive Header */}
       <ExecutiveHeader
         title="Social Selling"
@@ -186,7 +191,7 @@ export function SocialSellingHub() {
         <div
           key={activeSubTab}
           role="tabpanel"
-          className="flex min-h-0 flex-1 flex-col animate-fade-in motion-reduce:animate-none"
+          className="flex min-h-0 flex-1 flex-col motion-safe:animate-fade-in motion-reduce:animate-none"
         >
           {activeSubTab === 'approach' && <ApproachGeneratorCard />}
 
@@ -288,6 +293,7 @@ export function SocialSellingHub() {
           )}
         </div>
       </div>
-    </div>
+      </main>
+    </>
   );
 }

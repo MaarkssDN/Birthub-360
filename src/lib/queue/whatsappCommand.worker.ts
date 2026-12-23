@@ -8,6 +8,7 @@ import { logger } from '../logger.js';
 import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
 import { recordQueueDlqMessage, recordQueueJobCompleted } from './metrics.js';
 import { connection } from './redis.js';
+import { TenantConcurrencyLimiter } from './tenantConcurrency.js';
 import {
   enqueueWhatsAppDlq,
   WHATSAPP_COMMAND_QUEUE_NAME,
@@ -23,6 +24,9 @@ const PERMANENT_ERROR_PATTERNS = [
   /number.*blocked/i,
   /n[uú]mero.*inv[aá]lido/i,
   /n[uú]mero.*bloqueado/i,
+  /consentimento opt-in/i,
+  /fora do hor[aá]rio comercial/i,
+  /ativa em outra r[eé]plica/i,
 ];
 
 /**
@@ -72,7 +76,7 @@ export async function processWhatsAppCommandJob(job: Job<WhatsAppCommand>): Prom
           command.number,
           command.text,
           command.buttons,
-          { ...command.context, fromWorker: true },
+          { ...command.context, fromWorker: true, correlationId: command.correlationId },
         );
         return;
     }
@@ -133,10 +137,17 @@ export async function handleWhatsAppJobFailure(
   ]);
 }
 
+// Global 4, serializado por tenant: connect/disconnect/send da mesma organização
+// nunca rodam em paralelo (corrida de sessão WhatsApp do mesmo tenant).
+const whatsappCommandTenantLimiter = new TenantConcurrencyLimiter(1);
+
 export function createWhatsAppCommandWorker(): Worker<WhatsAppCommand> {
   const worker = new Worker<WhatsAppCommand>(
     WHATSAPP_COMMAND_QUEUE_NAME,
-    processWhatsAppCommandJob,
+    async (job: Job<WhatsAppCommand>) =>
+      whatsappCommandTenantLimiter.run(job.data.organizationId, () =>
+        processWhatsAppCommandJob(job),
+      ),
     { connection, concurrency: 4 },
   );
 

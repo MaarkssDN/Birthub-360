@@ -1,4 +1,6 @@
+import { scrollBehavior } from '@/lib/scrollBehavior';
 import canvasConfetti from 'canvas-confetti';
+import { scrollBehavior } from '../../../lib/motion.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -119,7 +121,11 @@ export function SwarmDashboard() {
   }, [view, sloSnapshot, sloLoading, fetchSlo]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+      behavior: scrollBehavior(),
+    });
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: scrollBehavior() });
   }, []);
 
   useEffect(() => {
@@ -494,7 +500,7 @@ export function SwarmDashboard() {
             </div>
           )}
           <span className="flex h-3 w-3 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
+            <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
             <span className="relative inline-flex rounded-full h-3 w-3 bg-success"></span>
           </span>
           <span className="text-xs font-bold text-success-active dark:text-success uppercase tracking-widest">
@@ -668,7 +674,7 @@ export function SwarmDashboard() {
                     )}
                   </div>
                   <div
-                    className={`p-5 rounded-2xl border backdrop-blur-xl shadow-card flex-1 relative overflow-hidden group/message transition-all duration-300 ${getAgentBg(msg.agent, msg.status)}`}
+                    className={`p-5 rounded-2xl border backdrop-blur-xl shadow-card flex-1 relative overflow-hidden group/message transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${getAgentBg(msg.agent, msg.status)}`}
                     onPointerMove={handleMouseMove}
                   >
                     {/* Bento Spotlight */}
@@ -709,7 +715,7 @@ export function SwarmDashboard() {
 
       {/* Input Footer */}
       {view === 'mission' && (
-        <div className="p-6 bg-surface/95 border-t border-line backdrop-blur-2xl relative z-50">
+        <div className="p-6 bg-surface/95 border-t border-line backdrop-blur-lg relative z-50">
           <div className="relative max-w-4xl mx-auto mb-3">
             <input
               type="text"
@@ -737,7 +743,7 @@ export function SwarmDashboard() {
                 type="button"
                 onClick={stopMission}
                 aria-label="Cancelar missão"
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-12 h-12 bg-danger-active hover:brightness-110 active:scale-95 rounded-xl flex items-center justify-center text-white transition-all shadow-lg z-50 pointer-events-auto cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-12 h-12 bg-danger-active hover:brightness-110 motion-safe:active:scale-95 rounded-xl flex items-center justify-center text-white transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-lg z-50 pointer-events-auto cursor-pointer"
                 title="Cancelar missão"
               >
                 <Square size={16} fill="currentColor" />
@@ -748,9 +754,9 @@ export function SwarmDashboard() {
                 onClick={() => runSimulation()}
                 disabled={!mission.trim()}
                 aria-label="Executar missão"
-                className={`absolute right-3 top-1/2 -translate-y-1/2 w-12 h-12 bg-gradient-to-r ${accent.gradient} active:scale-95 hover:-translate-y-1 hover:shadow-lg hover:shadow-brand/20 disabled:opacity-50 disabled:hover:scale-100 disabled:hover:-translate-y-1/2 disabled:cursor-not-allowed rounded-xl flex items-center justify-center text-on-brand transition-all shadow-md z-50 pointer-events-auto cursor-pointer relative overflow-hidden group/btn`}
+                className={`absolute right-3 top-1/2 -translate-y-1/2 w-12 h-12 bg-gradient-to-r ${accent.gradient} motion-safe:active:scale-95 motion-safe:hover:-translate-y-1 hover:shadow-lg hover:shadow-brand/20 disabled:opacity-50 disabled:motion-safe:hover:scale-100 disabled:motion-safe:hover:-translate-y-1/2 disabled:cursor-not-allowed rounded-xl flex items-center justify-center text-on-brand transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-md z-50 pointer-events-auto cursor-pointer relative overflow-hidden group/btn`}
               >
-                <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent group-hover/btn:animate-[shimmer_1.5s_infinite] pointer-events-none" />
+                <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent motion-safe:group-hover/btn:animate-[shimmer_1.5s_infinite] pointer-events-none" />
                 <Send
                   size={20}
                   className="ml-1 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform"
@@ -836,14 +842,36 @@ function SwarmSloPanel({ snapshot, loading, error, onRetry }: SwarmSloPanelProps
 
       <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <table className="w-full text-sm">
+          <caption className="sr-only">SLO por agente</caption>
           <thead>
             <tr className="bg-surface-2 text-ink-2 text-[10px] uppercase tracking-widest">
-              <th className="text-left font-bold px-4 py-3">Agente</th>
-              <th className="text-right font-bold px-4 py-3">Cobertura</th>
-              <th className="text-right font-bold px-4 py-3">Conversão</th>
-              <th className="text-right font-bold px-4 py-3">Override humano</th>
-              <th className="text-right font-bold px-4 py-3">Taxa de erro</th>
-              <th className="text-right font-bold px-4 py-3">Latência operacional</th>
+              <th scope="col" className="text-left font-bold px-4 py-3">Agente</th>
+              <th scope="col" className="text-right font-bold px-4 py-3">Cobertura</th>
+              <th scope="col" className="text-right font-bold px-4 py-3">Conversão</th>
+              <th scope="col" className="text-right font-bold px-4 py-3">Override humano</th>
+              <th scope="col" className="text-right font-bold px-4 py-3">Taxa de erro</th>
+              <th scope="col" className="text-right font-bold px-4 py-3">Latência operacional</th>
+          <caption className="sr-only">
+            SLO por agente nos últimos {snapshot.windowDays} dias
+          </caption>
+              <th scope="col" className="text-left font-bold px-4 py-3">
+                Agente
+              </th>
+              <th scope="col" className="text-right font-bold px-4 py-3">
+                Cobertura
+              </th>
+              <th scope="col" className="text-right font-bold px-4 py-3">
+                Conversão
+              </th>
+              <th scope="col" className="text-right font-bold px-4 py-3">
+                Override humano
+              </th>
+              <th scope="col" className="text-right font-bold px-4 py-3">
+                Taxa de erro
+              </th>
+              <th scope="col" className="text-right font-bold px-4 py-3">
+                Latência operacional
+              </th>
             </tr>
           </thead>
           <tbody>

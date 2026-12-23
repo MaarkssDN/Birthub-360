@@ -1,14 +1,18 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { CloudOff, RefreshCw, Wifi, WifiOff } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { offlineSyncService } from '../../features/mobile/offlineSync.service.js';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus.js';
 
 export type NetworkSyncStatus = 'online' | 'offline' | 'syncing';
 
 export interface SyncStateDetail {
   status: NetworkSyncStatus;
   pendingCount: number;
+  conflictCount: number;
+  failedCount: number;
   lastSyncedAt: Date | null;
 }
 
@@ -39,9 +43,35 @@ export function useNetworkSync(): SyncStateDetail & {
   const isOnline = useOnlineStatus();
   const [status, setStatus] = useState<NetworkSyncStatus>(() => (isOnline ? 'online' : 'offline'));
   const [pendingCount, setPendingCount] = useState<number>(0);
+  const [conflictCount, setConflictCount] = useState<number>(0);
+  const [failedCount, setFailedCount] = useState<number>(0);
+  const applyStats = useCallback(() => {
+    const stats = offlineSyncService.getStats();
+    setPendingCount(stats.pending);
+    setConflictCount(stats.conflict);
+    setFailedCount(stats.failed);
+    return stats;
+  }, []);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(() =>
     isOnline ? new Date() : null,
   );
+  // Contagens vêm sempre da fila real (offlineSyncService) — nunca inventadas.
+  const [pendingCount, setPendingCount] = useState<number>(() => {
+    try {
+      return offlineSyncService.getStats().pending;
+    } catch {
+      return 0;
+    }
+  });
+  const [failedCount, setFailedCount] = useState<number>(() => {
+    try {
+      return offlineSyncService.getStats().failed;
+    } catch {
+      return 0;
+    }
+  });
+  // Só é preenchido após uma sincronização concluída sem pendentes/falhas.
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const isFirstRender = useRef(true);
 
   // Sincroniza com as mudanças do status de conectividade (online / offline)
@@ -53,49 +83,53 @@ export function useNetworkSync(): SyncStateDetail & {
 
     if (!isOnline) {
       setStatus('offline');
-      // Incrementa ou registra alterações pendentes ao operar offline
-      setPendingCount((prev) => (prev === 0 ? 1 : prev));
+      // Verdade de sync: contagem real da fila, nunca fabricada.
+      applyStats();
+      // Reflete somente o que está de fato na fila local.
+      try {
+        const stats = offlineSyncService.getStats();
+        setPendingCount(stats.pending);
+        setFailedCount(stats.failed);
+      } catch {
+        /* mantém última contagem conhecida */
+      }
     } else {
       // Ao reconectar vindo de offline, entra no estado transitório de sincronização das alterações
       setStatus('syncing');
       try {
-        void offlineSyncService.sync().finally(() => {
-          const stats = offlineSyncService.getStats();
+        void offlineSyncService.sync().then((result) => {
+          const stats = applyStats();
           setStatus(stats.pending > 0 && !stats.isOnline ? 'offline' : 'online');
+          // Só marca sincronizado se algo de fato subiu e nada restou.
+          if (result.succeeded > 0 && result.remaining === 0) setLastSyncedAt(new Date());
           setPendingCount(stats.pending);
-          setLastSyncedAt(new Date());
+          setFailedCount(stats.failed);
+          if (stats.pending === 0 && stats.failed === 0) setLastSyncedAt(new Date());
         });
       } catch {
-        const timer = window.setTimeout(() => {
-          setStatus('online');
-          setPendingCount(0);
-          setLastSyncedAt(new Date());
-        }, 1500);
-
-        return () => window.clearTimeout(timer);
+        setStatus('offline');
       }
     }
-  }, [isOnline]);
+  }, [isOnline, applyStats]);
 
   // Integração com o offlineSyncService (fila de alterações locais)
   useEffect(() => {
     try {
       const stats = offlineSyncService.getStats();
-      if (stats.pending > 0) {
-        setPendingCount(stats.pending);
-      }
+      setPendingCount(stats.pending);
+      setFailedCount(stats.failed);
 
       const unsubscribe = offlineSyncService.subscribe((event) => {
         const currentStats = offlineSyncService.getStats();
+        setPendingCount(currentStats.pending);
+        setFailedCount(currentStats.failed);
         if (event.type === 'sync_start') {
           setStatus('syncing');
-          setPendingCount(currentStats.pending);
         } else if (event.type === 'sync_completed') {
           setStatus(currentStats.pending > 0 && !currentStats.isOnline ? 'offline' : 'online');
-          setPendingCount(currentStats.pending);
-          setLastSyncedAt(new Date());
-        } else if (event.type === 'enqueued') {
-          setPendingCount(currentStats.pending);
+          if (currentStats.pending === 0 && currentStats.failed === 0) {
+            setLastSyncedAt(new Date());
+          }
         } else if (event.type === 'network_change') {
           if (event.status === 'offline') {
             setStatus('offline');
@@ -120,9 +154,6 @@ export function useNetworkSync(): SyncStateDetail & {
         if (typeof customEvent.detail.pendingCount === 'number') {
           setPendingCount(customEvent.detail.pendingCount);
         }
-        if (customEvent.detail.status === 'online') {
-          setLastSyncedAt(new Date());
-        }
       }
     };
 
@@ -134,22 +165,21 @@ export function useNetworkSync(): SyncStateDetail & {
     if (!isOnline) return;
     setStatus('syncing');
     try {
-      void offlineSyncService.sync().finally(() => {
-        const stats = offlineSyncService.getStats();
+      void offlineSyncService.sync().then((result) => {
+        const stats = applyStats();
         setStatus(stats.pending > 0 && !stats.isOnline ? 'offline' : 'online');
+        if (result.succeeded > 0 && result.remaining === 0) setLastSyncedAt(new Date());
         setPendingCount(stats.pending);
-        setLastSyncedAt(new Date());
+        setFailedCount(stats.failed);
+        if (stats.pending === 0 && stats.failed === 0) setLastSyncedAt(new Date());
       });
     } catch {
-      window.setTimeout(() => {
-        setStatus('online');
-        setPendingCount(0);
-        setLastSyncedAt(new Date());
-      }, 1200);
+      setStatus(isOnline ? 'online' : 'offline');
     }
-  }, [isOnline]);
+  }, [isOnline, applyStats]);
 
-  return { status, pendingCount, lastSyncedAt, triggerManualSync };
+  return { status, pendingCount, conflictCount, failedCount, lastSyncedAt, triggerManualSync };
+  return { status, pendingCount, failedCount, lastSyncedAt, triggerManualSync };
 }
 
 /**
@@ -157,21 +187,39 @@ export function useNetworkSync(): SyncStateDetail & {
  * Badge visual conciso para sinalização do modo offline no header ou shell.
  */
 export function OfflineBadge({ className = '' }: { className?: string }) {
-  const { status, pendingCount } = useNetworkSync();
+  const { status, pendingCount, conflictCount, failedCount } = useNetworkSync();
 
-  if (status === 'online') return null;
+  if (status === 'online' && conflictCount === 0 && failedCount === 0) return null;
+  if (status === 'online') {
+    return (
+      <div role="status" aria-live="polite" className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 ${className}`}>
+        <span>
+          {conflictCount > 0 ? `${conflictCount} conflito${conflictCount > 1 ? 's' : ''} de sincronização` : `${failedCount} falha${failedCount > 1 ? 's' : ''} de sincronização`}
+        </span>
+      </div>
+    );
+  }
+  const { status, pendingCount, failedCount } = useNetworkSync();
+  if (status === 'online' && failedCount === 0) return null;
 
+  // Sem role="status"/aria-live: a região viva canônica de conectividade é o
+  // OfflineBanner (MainLayout). Com as duas, a queda era anunciada em duplicidade.
   return (
     <div
       role="status"
       aria-live="polite"
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold tracking-wide transition-all ${
         status === 'offline'
           ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
           : 'bg-brand/15 text-brand border border-brand/30'
       } ${className}`}
     >
-      {status === 'offline' ? (
+      {status === 'online' && failedCount > 0 ? (
+        <span>
+          {failedCount} falha{failedCount > 1 ? 's' : ''} de sincronização
+        </span>
+      ) : status === 'offline' ? (
         <>
           <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>
@@ -195,8 +243,12 @@ export function OfflineBadge({ className = '' }: { className?: string }) {
  * Integrado ao AppTopbar do CRM Birth Hub 360°.
  */
 export function SyncIndicator({ className = '' }: { className?: string }) {
-  const { status, pendingCount, triggerManualSync } = useNetworkSync();
+  const { status, pendingCount, failedCount, triggerManualSync } = useNetworkSync();
   const [showTooltip, setShowTooltip] = useState(false);
+  const [tooltipDismissed, setTooltipDismissed] = useState(false);
+  const tooltipId = useId().replace(/:/g, '');
+  const tooltipVisible = showTooltip && !tooltipDismissed;
+  const tooltipId = useId();
 
   return (
     <div className={`relative inline-flex items-center ${className}`}>
@@ -204,29 +256,49 @@ export function SyncIndicator({ className = '' }: { className?: string }) {
         type="button"
         onClick={status === 'offline' ? undefined : triggerManualSync}
         onMouseEnter={() => setShowTooltip(true)}
-        onMouseLeave={() => setShowTooltip(false)}
+        onMouseLeave={() => {
+          setShowTooltip(false);
+          setTooltipDismissed(false);
+        }}
         onFocus={() => setShowTooltip(true)}
-        onBlur={() => setShowTooltip(false)}
+        onBlur={() => {
+          setShowTooltip(false);
+          setTooltipDismissed(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setTooltipDismissed(true);
+        }}
+        aria-describedby={tooltipVisible ? tooltipId : undefined}
         aria-busy={status === 'syncing'}
+        aria-disabled={status === 'offline'}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setShowTooltip(false);
+        }}
+        aria-describedby={showTooltip ? tooltipId : undefined}
         aria-label={
           status === 'online'
-            ? 'Conexão online e dados sincronizados'
+            ? failedCount > 0
+              ? `Conexão online, mas ${failedCount} ${failedCount === 1 ? 'item falhou' : 'itens falharam'} na sincronização`
+              : 'Conexão online e dados sincronizados'
             : status === 'syncing'
               ? 'Sincronizando alterações locais pendentes'
-              : `Modo offline ativo. ${pendingCount} alteraç${pendingCount === 1 ? 'ão' : 'ões'} salva${pendingCount === 1 ? 's' : 's'} localmente.`
+              : pendingCount > 0
+                ? `Modo offline ativo. ${pendingCount} ${pendingCount === 1 ? 'item na fila local aguardando sincronização' : 'itens na fila local aguardando sincronização'}.`
+                : 'Modo offline ativo. Nenhum item na fila local.'
         }
-        className={`group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-200 border cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+        className={`group relative flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 border cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+        className={`group relative flex min-h-[44px] items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-200 border select-none ${status === 'offline' ? 'cursor-not-allowed' : 'cursor-pointer'} focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
           status === 'online'
             ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/15'
             : status === 'syncing'
               ? 'border-brand/30 bg-brand/10 text-brand-ink dark:text-brand hover:bg-brand/15'
-              : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15 animate-pulse'
+              : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15 motion-safe:animate-pulse'
         }`}
       >
         {status === 'online' && (
           <>
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
+              <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
             </span>
             <span className="font-mono text-[11px]">Online</span>
@@ -255,12 +327,13 @@ export function SyncIndicator({ className = '' }: { className?: string }) {
 
       {/* Tooltip acessível explicativo */}
       <AnimatePresence>
-        {showTooltip && (
+        {tooltipVisible && (
           <motion.div
             initial={{ opacity: 0, y: 4, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.96 }}
             transition={{ duration: 0.15 }}
+            id={tooltipId}
             role="tooltip"
             className="absolute top-full mt-2 right-0 z-50 min-w-[220px] max-w-xs p-2.5 rounded-xl bg-surface-elevated border border-line shadow-xl text-left text-xs pointer-events-none"
           >
@@ -282,10 +355,12 @@ export function SyncIndicator({ className = '' }: { className?: string }) {
             </div>
             <p className="text-[11px] text-ink-2 leading-relaxed">
               {status === 'online' &&
-                'Todos os dados e alterações estão sincronizados com o servidor.'}
+                (failedCount > 0
+                  ? `${failedCount} ${failedCount === 1 ? 'item não foi sincronizado' : 'itens não foram sincronizados'} e permanece${failedCount === 1 ? '' : 'm'} na fila local.`
+                  : 'Todos os dados e alterações estão sincronizados com o servidor.')}
               {status === 'syncing' && 'Enviando alterações gravadas localmente para o backend…'}
               {status === 'offline' &&
-                'Suas ações no CRM serão armazenadas localmente no dispositivo e sincronizadas assim que a conexão retornar.'}
+                'Apenas itens já registrados na fila local serão sincronizados quando a conexão retornar; outras ações podem não ser salvas sem conexão.'}
             </p>
           </motion.div>
         )}

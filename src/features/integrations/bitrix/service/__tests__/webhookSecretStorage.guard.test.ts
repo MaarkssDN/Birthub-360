@@ -34,6 +34,7 @@ function collectFiles(dir: string): string[] {
 }
 
 describe('webhook secret storage guard (S6) — desenho de auth Bitrix #856 (docs + guard, sem código de auth)', () => {
+describe('webhook secret storage guard (S6)', () => {
   it('nenhum arquivo servido/integração Bitrix salva webhook em localStorage', () => {
     const offenders: string[] = [];
     for (const root of SCAN_ROOTS) {

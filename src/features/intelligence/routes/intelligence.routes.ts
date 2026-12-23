@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ReportSource } from '@prisma/client';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
@@ -24,12 +25,19 @@ import {
   summarizeMeetingNotes,
   translateText,
 } from '../../../lib/ai/features.js';
-import { getGroqTelemetrySnapshot, logAiUsage } from '../../../lib/ai/gateway.js';
+import {
+  createRequestAbortSignal,
+  getGroqTelemetrySnapshot,
+  logAiUsage,
+  runWithinRequestBudget,
+} from '../../../lib/ai/gateway.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { leadsQueue } from '../../../lib/queue/index.js';
+import { clampQueryLimit } from '../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
+import { sendError } from '../../../shared/middlewares/errorHandler.js';
 import { requirePlatformOperator } from '../../../shared/middlewares/requirePlatformOperator.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { validateRequest } from '../../../shared/middlewares/validateRequest.js';
@@ -39,6 +47,12 @@ import {
   appendAssistantTurn,
   listAssistantHistory,
 } from '../services/assistant-history.service.js';
+import {
+  compensateIntentNow,
+  confirmCompensationIntent,
+  createCompensationIntent,
+  recoverExpiredCompensationIntents,
+} from '../services/compensation-intent.service.js';
 import {
   assertPiiExternalConsent,
   PiiConsentRequiredError,
@@ -91,12 +105,19 @@ router.post(
   '/studio',
   validateRequest(studioGenerationSchema),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const { signal, cleanup, deadlineAt } = createRequestAbortSignal(res);
     try {
-      const result = await studioService.generate(req.body as StudioGenerationRequest);
-      res.json({ result });
+      const result = await studioService.generate(req.body as StudioGenerationRequest, {
+        signal,
+        deadlineAt,
+      });
+      if (!signal.aborted) res.json({ result });
     } catch (error: any) {
+      if (signal.aborted) return;
       logger.error({ err: error }, 'Error generating AI studio artifact');
       next(error);
+    } finally {
+      cleanup();
     }
   },
 );
@@ -171,6 +192,8 @@ router.get(
         res.status(400).json({ success: false, error: 'brand deve ser "geral".' });
         return;
       }
+      // Recupera turnos órfãos de processo morto antes de expor o histórico.
+      await recoverExpiredCompensationIntents(organizationId);
       const messages = await listAssistantHistory(organizationId, userId, brand);
       res.json({ success: true, data: messages });
     } catch (error: any) {
@@ -193,27 +216,64 @@ router.post(
         .json({ success: false, error: 'brandKey é obrigatório para /studio/stream.' });
       return;
     }
+    const brandKey = request.brandKey;
+    const { signal, cleanup, deadlineAt } = createRequestAbortSignal(res);
     try {
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Connection', 'keep-alive');
       res.flushHeaders?.();
 
-      const result = await generateAssistantStream(request, (chunk) => {
-        res.write(`event: delta\ndata: ${JSON.stringify({ delta: chunk })}\n\n`);
-      });
-
-      await appendAssistantTurn(
-        organizationId,
-        userId,
-        request.brandKey,
-        request.inputs.question,
-        result.answer,
+      const result = await generateAssistantStream(
+        request,
+        (chunk) => {
+          res.write(`event: delta\ndata: ${JSON.stringify({ delta: chunk })}\n\n`);
+        },
+        { signal, deadlineAt },
       );
+
+      // Histórico pós-geração dentro do orçamento restante (abort/deadline não
+      // grava turno). Intent durável gravado ANTES da escrita, com ids
+      // pré-gerados: processo morto entre escrita tardia e delete não perde
+      // a compensação (recuperação oportunística na leitura do histórico).
+      const turnIds: [string, string] = [randomUUID(), randomUUID()];
+      const intent = await createCompensationIntent({
+        organizationId,
+        actorId: userId,
+        kind: 'assistant-turn',
+        targetIds: turnIds,
+      });
+      const savedIds = await runWithinRequestBudget(
+        { signal, deadlineAt },
+        () =>
+          appendAssistantTurn(
+            organizationId,
+            userId,
+            brandKey,
+            request.inputs.question,
+            result.answer,
+            turnIds,
+          ),
+        async () => {
+          try {
+            await compensateIntentNow(intent);
+          } catch (err) {
+            logger.warn(
+              { err, organizationId, userId },
+              'Falha ao remover turno órfão pós-abort; intent pendente para recuperação',
+            );
+          }
+        },
+      );
+      // appendTurn devolve [] em falha de persistência (resposta já entregue):
+      // sem turno gravado, o intent fica pendente e a recuperação só limpa o
+      // marcador. Turno gravado confirma o intent (nunca compensado).
+      if (savedIds.length === turnIds.length) await confirmCompensationIntent(intent);
 
       res.write(`event: end\ndata: ${JSON.stringify({ capability: result.capability })}\n\n`);
       res.end();
     } catch (error: any) {
+      if (signal.aborted) return;
       logger.error({ err: error }, 'Error streaming AI studio assistant');
       if (!res.headersSent) {
         next(error);
@@ -221,6 +281,8 @@ router.post(
         res.write(`event: error\ndata: ${JSON.stringify((error as Error).message)}\n\n`);
         res.end();
       }
+    } finally {
+      cleanup();
     }
   },
 );
@@ -336,7 +398,7 @@ router.post(
     } catch (error: unknown) {
       const err = error as Error;
       if (err.message === 'Invalid tool' || err.message === 'Missing competitor') {
-        res.status(400).json({ error: err.message });
+        sendError(req, res, 400, err.message);
         return;
       }
       logger.error({ err: error }, 'Error generating intelligence');
@@ -350,7 +412,7 @@ router.post('/qualify', async (req: Request, res: Response, next: NextFunction):
     const { leadId, companyInfo } = req.body as { leadId?: string; companyInfo?: string };
 
     if (!leadId) {
-      res.status(400).json({ error: 'Missing leadId' });
+      sendError(req, res, 400, 'Missing leadId');
       return;
     }
 
@@ -401,6 +463,7 @@ router.post('/qualify', async (req: Request, res: Response, next: NextFunction):
 
 import { loadAgentMemory } from '../agents/agentMemory.store.js';
 import { SDRQualificationAgent } from '../agents/sdrQualification.agent.js';
+import { buildAgentSessionKey } from '../agents/sessionKey.js';
 
 router.post(
   '/agents/sdr/qualify',
@@ -409,20 +472,38 @@ router.post(
       const { leadId, sessionId } = req.body as { leadId?: string; sessionId?: string };
 
       if (!leadId) {
-        res.status(400).json({ error: 'Missing leadId' });
+        sendError(req, res, 400, 'Missing leadId');
+        return;
+      }
+      if (
+        sessionId !== undefined &&
+        (typeof sessionId !== 'string' || sessionId.trim().length > 200)
+      ) {
+        res.status(400).json({ error: 'Invalid sessionId' });
         return;
       }
 
-      // Para evitar timeout da requisição HTTP, rodamos o agente assíncronamente sem esperar
-      // (Numa infra real, isso também iria pro BullMQ)
+      // sessionId é gerado no servidor quando ausente e sempre namespaceado pelo usuário
+      // autenticado: outro operador do mesmo tenant que adivinhe o valor não lê nem
+      // sobrescreve o resultado alheio via GET /agents/sdr/status/:sessionId.
+      const sid = sessionId?.trim() || randomUUID();
+      const scopedSessionId = `user:${(req as AuthRequest).user.id}:${sid}`;
+
+      // sessionId é gerado no servidor quando ausente e devolvido para polling. O agente
+      // namespaceia checkpoint/AgentMemory por tenant+usuário autenticado (ALS), então
+      // outro operador do mesmo tenant que adivinhe o valor não lê nem sobrescreve o
+      // resultado alheio via GET /agents/sdr/status/:sessionId.
+      const sid = sessionId?.trim() || randomUUID();
       const agent = new SDRQualificationAgent();
-      agent.run(leadId, sessionId).catch((err) => {
+      agent.run(leadId, scopedSessionId).catch((err) => {
+      agent.run(leadId, sid).catch((err) => {
         logger.error({ err, leadId }, 'SDR Agent background execution failed');
       });
 
       res.status(202).json({
         message: 'SDR Agent qualification started in background',
         leadId,
+        sessionId: sid,
       });
     } catch (error: any) {
       logger.error({ err: error }, 'Error starting SDR Agent');
@@ -446,7 +527,12 @@ router.get(
       const authRequest = req as AuthRequest;
 
       const memory = await loadAgentMemory({
-        sessionId,
+        sessionId: `user:${authRequest.user.id}:${sessionId}`,
+        sessionId: buildAgentSessionKey(
+          authRequest.user.organizationId,
+          authRequest.user.id,
+          sessionId,
+        ),
         agentType: 'SDR',
         organizationId: authRequest.user.organizationId,
       });
@@ -477,15 +563,15 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-      const requestedLimit = Number.parseInt(String(req.query.limit || '5'), 10);
-      const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(20, requestedLimit)) : 5;
+      // Inteiro estrito (sem parse parcial), default/teto históricos 5/20.
+      const limit = clampQueryLimit(req.query.limit, { defaultLimit: 5, maxLimit: 20 });
 
       if (!query) {
-        res.status(400).json({ error: 'Search query (q) is required' });
+        sendError(req, res, 400, 'Search query (q) is required');
         return;
       }
       if (query.length > 2_000) {
-        res.status(400).json({ error: 'Search query is too long' });
+        sendError(req, res, 400, 'Search query is too long');
         return;
       }
 
@@ -814,6 +900,7 @@ router.post(
   '/toolkit/execute',
   requireRole(['ADMIN', 'GESTOR', 'CLOSER', 'SDR']),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const { signal, cleanup, deadlineAt } = createRequestAbortSignal(res);
     try {
       const { functionName, args, piiValues } = req.body as {
         functionName?: unknown;
@@ -842,7 +929,7 @@ router.post(
       }
 
       if (typeof functionName !== 'string' || !aiToolkitFunctions[functionName]) {
-        res.status(400).json({ error: 'Function not found in AI Toolkit' });
+        sendError(req, res, 400, 'Function not found in AI Toolkit');
         return;
       }
 
@@ -861,13 +948,26 @@ router.post(
       // piiValues é opcional: quem chama a API e conhece um dado de PII no texto (ex.: nome do
       // contato de um lead) pode informá-lo aqui para que seja minimizado antes de ir ao
       // provedor de IA externo e restaurado na resposta — mesmo padrão de ai.service.ts/crmTools.ts.
-      const result = await (
-        aiToolkitFunctions[functionName] as (...args: any[]) => Promise<unknown>
-      )(...(args as string[]), normalizePiiValues(piiValues));
-      res.json({ success: true, result });
+      // O signal de desconexão vai como último argumento (options) de cada wrapper; só
+      // generateEmailDraft tem organizationId entre piiValues e options.
+      const toolkitFn = aiToolkitFunctions[functionName] as (...args: any[]) => Promise<unknown>;
+      const result =
+        functionName === 'generateEmailDraft'
+          ? await toolkitFn(...(args as string[]), normalizePiiValues(piiValues), undefined, {
+              signal,
+              deadlineAt,
+            })
+          : await toolkitFn(...(args as string[]), normalizePiiValues(piiValues), {
+              signal,
+              deadlineAt,
+            });
+      if (!signal.aborted) res.json({ success: true, result });
     } catch (error: any) {
+      if (signal.aborted) return;
       logger.error({ err: error }, 'Error executing AI Toolkit function');
       next(error);
+    } finally {
+      cleanup();
     }
   },
 );

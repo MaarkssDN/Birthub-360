@@ -1,4 +1,4 @@
-import express, { type Request, type Response, type NextFunction } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { errorHandler } from '../../../../shared/middlewares/errorHandler.js';
@@ -15,6 +15,8 @@ const logAiUsageMock = vi.fn();
 vi.mock('../../../../lib/ai/gateway.js', () => ({
   logAiUsage: (...args: unknown[]) => logAiUsageMock(...args),
   getAiModel: vi.fn(),
+  createRequestAbortSignal: () => ({ signal: new AbortController().signal, cleanup: () => {} }),
+  runWithinRequestBudget: async (_budget: unknown, op: () => Promise<unknown>) => op(),
 }));
 
 const searchChunksMock = vi.fn();

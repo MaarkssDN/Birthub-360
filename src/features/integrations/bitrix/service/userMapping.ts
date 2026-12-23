@@ -51,8 +51,12 @@ export function resolveOwnBitrixUserId(
   userName?: string | null,
 ): string | null {
   const normalized = userEmail.trim().toLowerCase();
-  const byEmail = bitrixUsers.find((u) => u.email === normalized)?.id;
-  if (byEmail) return byEmail;
+  // Normaliza os dois lados (o produtor atual já entrega minúsculo, mas o contrato desta
+  // função não garante) e exige unicidade: e-mail compartilhado/duplicado no portal é
+  // ambíguo como homônimo — nunca atribui ASSIGNED_BY_ID ao primeiro da lista.
+  const byEmail = bitrixUsers.filter((u) => u.email?.trim().toLowerCase() === normalized);
+  if (byEmail.length === 1) return byEmail[0].id;
+  if (byEmail.length > 1) return null;
 
   const target = userName ? normalizeName(userName) : '';
   if (!target) return null;

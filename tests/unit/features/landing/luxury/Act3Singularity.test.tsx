@@ -25,7 +25,12 @@ describe('Act3Singularity', () => {
     render(<Act3Singularity />);
 
     expect(screen.getByRole('button', { name: /DADOS/i })).toHaveClass(SELECTED_CLASS);
+    expect(screen.getByRole('button', { name: /DADOS/i })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /EXECUÇÃO/i })).not.toHaveClass(SELECTED_CLASS);
+    expect(screen.getByRole('button', { name: /EXECUÇÃO/i })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   it('troca o quadrante ativo ao clicar em cada cartão', () => {
@@ -34,7 +39,9 @@ describe('Act3Singularity', () => {
     const execucaoBtn = screen.getByRole('button', { name: /EXECUÇÃO/i });
     fireEvent.click(execucaoBtn);
     expect(execucaoBtn).toHaveClass(SELECTED_CLASS);
+    expect(execucaoBtn).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /DADOS/i })).not.toHaveClass(SELECTED_CLASS);
+    expect(screen.getByRole('button', { name: /DADOS/i })).toHaveAttribute('aria-pressed', 'false');
 
     const inteligenciaBtn = screen.getByRole('button', { name: /INTELIGÊNCIA/i });
     fireEvent.click(inteligenciaBtn);

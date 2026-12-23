@@ -18,14 +18,30 @@
 
 import type { BitrixLeadWritebackPort } from '../../../shared/contracts/bitrixWriteback.contract.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
+import { normalizeCustomFieldCode } from '../../integrations/bitrix/service/customFieldCode.js';
 import type {
   CopilotoBitrixFieldMappingDTO,
   CopilotoCrmFieldSuggestionDTO,
   CopilotoIaRepository,
   UpsertBitrixFieldMappingInput,
 } from '../domain/CopilotoIa.js';
+import {
+  currentCopilotoActor,
+  isCopilotoManagerOrSystemActorForOrganization,
+} from './CopilotoIaUseCases.js';
 
 export class CopilotoBitrixWritebackUseCases {
+  /**
+   * Writeback/mapping são ADMIN/GESTOR na rota; sem ator não vira gestor por
+   * omissão, e o tenant do ALS tem de ser a organização operada (efeito
+   * externo nunca confia só no argumento).
+   */
+  private requireManagerOrSystemActor(organizationId: string): void {
+    if (!isCopilotoManagerOrSystemActorForOrganization(currentCopilotoActor(), organizationId)) {
+      throw new AppError('Sugestão de campo de CRM não encontrada.', 404);
+    }
+  }
+
   constructor(
     private repository: CopilotoIaRepository,
     private bitrixPort: BitrixLeadWritebackPort,
@@ -35,20 +51,29 @@ export class CopilotoBitrixWritebackUseCases {
     organizationId: string,
     input: UpsertBitrixFieldMappingInput,
   ): Promise<CopilotoBitrixFieldMappingDTO> {
+    this.requireManagerOrSystemActor(organizationId);
     if (!input.semanticField.trim()) throw new AppError('Campo "semanticField" vazio.', 400);
     if (!input.bitrixFieldCode.trim()) throw new AppError('Campo "bitrixFieldCode" vazio.', 400);
+    // Mesmo formato estrito UF_CRM_* do restante da integração: código livre aqui gravaria
+    // em campo arbitrário do portal no writeback (ou falharia só na hora de escrever).
+    const bitrixFieldCode = normalizeCustomFieldCode(input.bitrixFieldCode);
+    if (!bitrixFieldCode) {
+      throw new AppError('Campo "bitrixFieldCode" deve ter o formato UF_CRM_*.', 400);
+    }
     return this.repository.upsertBitrixFieldMapping(organizationId, {
       entityType: input.entityType,
       semanticField: input.semanticField.trim(),
-      bitrixFieldCode: input.bitrixFieldCode.trim(),
+      bitrixFieldCode,
     });
   }
 
   async listFieldMappings(organizationId: string): Promise<CopilotoBitrixFieldMappingDTO[]> {
+    this.requireManagerOrSystemActor(organizationId);
     return this.repository.listBitrixFieldMappings(organizationId);
   }
 
   async deleteFieldMapping(organizationId: string, id: string): Promise<void> {
+    this.requireManagerOrSystemActor(organizationId);
     await this.repository.deleteBitrixFieldMapping(organizationId, id);
   }
 
@@ -63,6 +88,7 @@ export class CopilotoBitrixWritebackUseCases {
     organizationId: string,
     suggestionId: string,
   ): Promise<CopilotoCrmFieldSuggestionDTO> {
+    this.requireManagerOrSystemActor(organizationId);
     const suggestion = await this.repository.getCrmFieldSuggestionById(
       organizationId,
       suggestionId,

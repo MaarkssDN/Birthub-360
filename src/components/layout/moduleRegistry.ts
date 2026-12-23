@@ -70,7 +70,7 @@ export interface ModuleNavItem {
   /** Agrupa itens sob um subtítulo dentro do painel do módulo. */
   section?: string;
   /** Gate de visibilidade equivalente ao da antiga sidebarSections. */
-  requires?: 'copilotoIa' | 'commercialIntelligence' | 'operations' | 'admin';
+  requires?: 'copilotoIa' | 'commercialIntelligence' | 'mesaTratamento' | 'operations' | 'admin';
 }
 
 export interface ProductModule {
@@ -97,6 +97,7 @@ export interface ProductModule {
 export interface ModuleNavPermissions {
   canAccessCommercialIntelligence?: boolean;
   canAccessCopilotoIa?: boolean;
+  canAccessMesaTratamento?: boolean;
   canManageOperations?: boolean;
   isAdmin?: boolean;
 }
@@ -237,10 +238,17 @@ export const PRODUCT_MODULES: ProductModule[] = [
     home: '/app/forecast',
     extraTabs: ['settings_predictability'],
     extraPaths: ['settings/pillars/predictability'],
+    // Rotas forecast/metas/pipeline_ponderado são RequireRole(COMMERCIAL_INTELLIGENCE_ROLES)
+    // em AppLayout — o item de navegação precisa do mesmo gate, senão SDR/CLOSER/VISUALIZADOR
+    // veem o P05 inteiro e caem em "Acesso restrito" ao clicar.
     items: [
-      item('forecast', 'Forecast'),
-      item('metas', 'Metas e Projeções'),
-      item('pipeline_ponderado', 'Pipeline Ponderado'),
+      { tab: 'forecast', label: 'Forecast', requires: 'commercialIntelligence' },
+      { tab: 'metas', label: 'Metas e Projeções', requires: 'commercialIntelligence' },
+      {
+        tab: 'pipeline_ponderado',
+        label: 'Pipeline Ponderado',
+        requires: 'commercialIntelligence',
+      },
     ],
   },
   {
@@ -325,7 +333,7 @@ export const PRODUCT_MODULES: ProductModule[] = [
       // voice-hub/outbound/dialer seguem em NAV_HIDDEN_TABS (503 MODULE_NOT_READY
       // intencional — handoff 17→12). Mesa de Tratamento é o único destino web
       // liberado do pilar até o Agente 12 reabrir o gate.
-      { tab: 'mesa-tratamento', label: 'Mesa de Tratamento' },
+      { tab: 'mesa-tratamento', label: 'Mesa de Tratamento', requires: 'mesaTratamento' },
     ],
   },
   {
@@ -376,6 +384,8 @@ function itemVisible(itemDef: ModuleNavItem, permissions: ModuleNavPermissions):
       return !!permissions.canAccessCopilotoIa;
     case 'commercialIntelligence':
       return !!permissions.canAccessCommercialIntelligence;
+    case 'mesaTratamento':
+      return !!permissions.canAccessMesaTratamento;
     case 'operations':
       return !!permissions.canManageOperations;
     case 'admin':
@@ -385,11 +395,92 @@ function itemVisible(itemDef: ModuleNavItem, permissions: ModuleNavPermissions):
   }
 }
 
+export function navTarget(itemDef: ModuleNavItem): string {
+  const base = itemDef.path ?? itemDef.tab;
+  return `/app/${base}${itemDef.query ? `?${itemDef.query}` : ''}`;
+}
+
+/**
+ * Destino de entrada do módulo para ESTE usuário. A `home` declarada pode ser uma rota
+ * gated que o usuário não pode abrir (ex.: P07 home=/app/integrations, operations-only) —
+ * nesse caso cai para o primeiro item visível (P07 → /app/bitrix). Sem nenhum item visível
+ * e sem home acessível, retorna null: o módulo não deve aparecer no rail/lançador.
+ * Módulos externos (M11) e mobile (M10) mantêm a home declarada: o gate real é a rota
+ * top-level (RequireModuleAccess) / a disponibilidade, não o item de navegação.
+ */
+export function resolveModuleHome(
+  module: ProductModule,
+  permissions: ModuleNavPermissions,
+): string | null {
+  if (module.external || module.availability === 'mobile') return module.home;
+  const visible = getVisibleModuleItems(module, permissions);
+  if (module.home) {
+    const homeItem = module.items.find((i) => navTarget(i).split('?')[0] === module.home);
+    if (!homeItem || visible.includes(homeItem)) return module.home;
+  }
+  const firstVisible = visible[0];
+  return firstVisible ? navTarget(firstVisible) : null;
+}
+
 export function getVisibleModuleItems(
   module: ProductModule,
   permissions: ModuleNavPermissions,
 ): ModuleNavItem[] {
   return module.items.filter((i) => itemVisible(i, permissions));
+}
+
+/**
+ * A query de um item (ex.: `view=decisores`) casa a URL só por parâmetro EXATO.
+ * O antigo `search.includes(query)` acendia o item para `?view=decisores2`,
+ * `?xview=decisores` ou `?q=view=decisores` — aria-current="page" errado e
+ * item base apagado sem o usuário estar naquela visão.
+ */
+export function navQueryMatches(search: string, query: string): boolean {
+  const actual = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const expected = new URLSearchParams(query);
+  for (const [key, value] of expected) {
+    if (!actual.getAll(key).includes(value)) return false;
+  }
+  return true;
+}
+
+function matchesNavPath(appPath: string, prefix: string): boolean {
+  return appPath === prefix || appPath.startsWith(`${prefix}/`);
+}
+
+/** Item ativo do painel para a URL atual (`appPath` sem o prefixo `/app/`). */
+export function isModuleNavItemActive(
+  itemDef: ModuleNavItem,
+  siblings: ModuleNavItem[],
+  appPath: string,
+  search: string,
+): boolean {
+  const prefix = itemDef.path ?? itemDef.tab;
+  if (!matchesNavPath(appPath, prefix)) return false;
+  // Um irmão com prefixo MAIS LONGO que também casa a URL desativa os itens
+  // genéricos — ex.: em /app/market-intelligence/hub só "Hub de Inteligência"
+  // fica ativo, não "Pesquisa LDR" (prefixo 'market-intelligence' também casa).
+  const hasMoreSpecificSibling = siblings.some((o) => {
+    if (o === itemDef) return false;
+    const otherPrefix = o.path ?? o.tab;
+    return (
+      otherPrefix !== prefix &&
+      otherPrefix.length > prefix.length &&
+      matchesNavPath(appPath, otherPrefix)
+    );
+  });
+  if (hasMoreSpecificSibling) return false;
+  if (itemDef.query) return navQueryMatches(search, itemDef.query);
+  // Item "base" (sem query) não fica ativo quando um irmão com query casa a URL
+  // atual — ex.: /app/contacts?view=decisores acende só "Mapeamento de Decisores".
+  return !siblings.some(
+    (o) =>
+      o !== itemDef &&
+      o.tab === itemDef.tab &&
+      (o.path ?? o.tab) === prefix &&
+      !!o.query &&
+      navQueryMatches(search, o.query),
+  );
 }
 
 /** Módulos do rail na ordem oficial (Hub fora — o logo já é o acesso ao Hub). */
@@ -401,12 +492,10 @@ export function getRailModules(permissions: ModuleNavPermissions): ProductModule
     // `requires: 'admin'`, home /app/settings) some para não-admin em vez de
     // cair na página restrita/painel vazio (M-1, auditoria M03 do PR #832).
     return getVisibleModuleItems(m, permissions).length > 0;
+    // Sem o antigo `|| m.home !== null`, que anulava o filtro: módulo cujos itens são
+    // todos gated para este usuário (ex.: P05/P08 para VISUALIZADOR) sai do rail.
+    return resolveModuleHome(m, permissions) !== null;
   });
-}
-
-export function navTarget(itemDef: ModuleNavItem): string {
-  const base = itemDef.path ?? itemDef.tab;
-  return `/app/${base}${itemDef.query ? `?${itemDef.query}` : ''}`;
 }
 
 function pathPrefixes(module: ProductModule): string[] {

@@ -121,9 +121,47 @@ describe('sanitizeInboundEmailBody — contornos por remontagem', () => {
     ['tag com espaços e barras', `<a ${' /'.repeat(490_000)}`],
     ['nomes seguidos de espaços', `<a ${`b${' '.repeat(99_999)}`.repeat(10)}`],
     ['aninhamento', `${'<ba'.repeat(150_000)}<base>${'se>'.repeat(150_000)}`],
-  ])('tempo limitado em entrada patológica de ~1 MB: %s', (_nome, evil) => {
-    const start = performance.now();
-    sanitizeInboundEmailBody(evil);
-    expect(performance.now() - start).toBeLessThan(4_000);
+  ])(
+    'tempo limitado em entrada patológica de ~1 MB: %s',
+    (_nome, evil) => {
+      // Mediana de 3 + teto de sanidade: orçamento absoluto de 4.000 ms em
+      // medição única é flaky sob carga (medido em 16/12/2026: ~10x de
+      // inflação na suíte completa; casos aqui já mediram 501–641 ms sob
+      // carga). A regressão quadrática histórica (50 mil espaços ≈ 8 s)
+      // custaria horas em 1 MB — o teto de 10 s sobre a mediana continua
+      // barrando-a por ordens de magnitude.
+      sanitizeInboundEmailBody(evil); // warmup
+      const samples: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        const start = performance.now();
+        sanitizeInboundEmailBody(evil);
+        samples.push(performance.now() - start);
+      }
+      const median = [...samples].sort((a, b) => a - b)[1];
+      expect(median).toBeLessThan(10_000);
+    },
+    60_000,
+  );
+});
+
+describe('FIX-EMAIL-9: esquema perigoso ofuscado', () => {
+  it.each([
+    '<a href="java&#115;cript:alert(1)">x</a>',
+    '<a href="&#14;javascript:alert(1)">x</a>',
+    '<a href="java\tscript:alert(1)">x</a>',
+    '<a href="javascript&colon;alert(1)">x</a>',
+    '<svg><a xlink:href="javascript:alert(1)"><text>x</text></a></svg>',
+    '<video poster="vbscript:msgbox(1)"></video>',
+    "<a href='data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=='>x</a>",
+  ])('neutraliza %s', (evil) => {
+    const out = sanitizeInboundEmailBody(evil).toLowerCase();
+    expect(out).not.toContain('javascript');
+    expect(out).not.toContain('vbscript');
+    expect(out).not.toContain('data:text/html');
+  });
+
+  it('preserva URL https normal e texto com a palavra javascript', () => {
+    const ok = '<a href="https://exemplo.com/javascript-guia">guia</a>';
+    expect(sanitizeInboundEmailBody(ok)).toBe(ok);
   });
 });

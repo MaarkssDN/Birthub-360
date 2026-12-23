@@ -1,16 +1,44 @@
+import { randomUUID } from 'node:crypto';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import type { Prisma } from '@prisma/client';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
-import { getAiModel, logAiUsage } from '../../../lib/ai/gateway.js';
+import {
+  createRequestAbortSignal,
+  getAiModel,
+  logAiUsage,
+  runWithinRequestBudget,
+} from '../../../lib/ai/gateway.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { validateRequest } from '../../../shared/middlewares/validateRequest.js';
+import {
+  compensateIntentNow,
+  confirmCompensationIntent,
+  createCompensationIntent,
+  recoverExpiredCompensationIntents,
+} from '../services/compensation-intent.service.js';
 import { redactAndTrackPiiLeak } from '../services/guardrails.service.js';
 import { SYSTEM_RULES, streamText } from '../services/studio/shared.js';
 
 const router = Router();
+
+/** Compensação tardia: escrita concluiu após abort/deadline — remove o órfão
+ * tenant-scoped via intent durável; se o delete falhar (ou o processo morrer),
+ * o intent PENDING sobrevive e a recuperação oportunística compensa depois. */
+async function deleteOrphanReport(
+  intent: Awaited<ReturnType<typeof createCompensationIntent>>,
+): Promise<void> {
+  try {
+    await compensateIntentNow(intent);
+  } catch (err) {
+    logger.warn(
+      { err, organizationId: intent.organizationId, reportId: intent.targetIds[0] },
+      'Falha ao remover relatório órfão pós-abort; intent pendente para recuperação',
+    );
+  }
+}
 
 // Geração e interpretação de relatórios via IA — recebe as métricas já calculadas pelo frontend
 // (mesmo /api/analytics/overview usado no LiveStatsWidget) e devolve uma leitura executiva em Markdown.
@@ -43,6 +71,8 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const organizationId = (req as AuthRequest).user.organizationId;
+      // Recupera órfãos de processo morto antes de expor o "último" relatório.
+      await recoverExpiredCompensationIntents(organizationId);
       const latest = await prisma.report.findFirst({
         // Filtro explícito por ON_DEMAND: sem isto, o resumo diário automático (`ReportSource
         // DAILY_AUTO`, gerado por `dailyExecutiveSummary.worker.ts`) apareceria aqui sem o
@@ -81,6 +111,7 @@ router.post(
   '/report',
   validateRequest(reportSchema),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const { signal, cleanup, deadlineAt } = createRequestAbortSignal(res);
     try {
       const organizationId = (req as AuthRequest).user.organizationId;
       const { metrics, brandId } = req.body as z.infer<typeof reportSchema>;
@@ -90,7 +121,10 @@ router.post(
 ${reportPrompt(reportBrandContext(brandId))}`;
       const userPrompt = `Números atuais da plataforma (CRM, prospecção e pipeline):\n${JSON.stringify(metrics, null, 2)}`;
 
-      const model = getAiModel('local-llama3-fast', 0.4, 'report_interpretation');
+      const model = getAiModel('local-llama3-fast', 0.4, 'report_interpretation', {
+        signal,
+        deadlineAt,
+      });
       const startTime = Date.now();
       const response = await model.invoke([
         new SystemMessage(systemPrompt),
@@ -106,19 +140,38 @@ ${reportPrompt(reportBrandContext(brandId))}`;
 
       const content = await redactAndTrackPiiLeak(String(response.content), 'report');
 
-      const saved = await prisma.report.create({
-        data: {
-          organizationId,
-          brandId,
-          content,
-          metrics: metrics as Prisma.InputJsonValue,
-        },
+      // Persistência pós-geração dentro do orçamento restante: abort/deadline
+      // antes de gravar não cria relatório órfão; escrita travada não pendura a rota.
+      const reportId = randomUUID();
+      const intent = await createCompensationIntent({
+        organizationId,
+        kind: 'report',
+        targetIds: [reportId],
       });
+      const saved = await runWithinRequestBudget(
+        { signal, deadlineAt },
+        () =>
+          prisma.report.create({
+            data: {
+              id: reportId,
+              organizationId,
+              brandId,
+              content,
+              metrics: metrics as Prisma.InputJsonValue,
+            },
+          }),
+        () => deleteOrphanReport(intent),
+      );
+      await confirmCompensationIntent(intent);
 
-      res.json({ result: saved.content, reportId: saved.id, createdAt: saved.createdAt });
+      if (!signal.aborted)
+        res.json({ result: saved.content, reportId: saved.id, createdAt: saved.createdAt });
     } catch (error: any) {
+      if (signal.aborted) return;
       logger.error({ err: error }, 'Error generating report interpretation');
       next(error);
+    } finally {
+      cleanup();
     }
   },
 );
@@ -139,6 +192,7 @@ ${JSON.stringify(metrics, null, 2)}`;
     // Os headers SSE só saem no primeiro delta: falha antes disso (IA não configurada 409,
     // provedores indisponíveis 503, orçamento) vira resposta HTTP JSON com o status certo — antes
     // o 200 já estava enviado e o erro virava um evento SSE fora do contrato (Schemathesis ST108).
+    const { signal, cleanup, deadlineAt } = createRequestAbortSignal(res);
     let streamStarted = false;
     const startStream = (): void => {
       if (streamStarted) return;
@@ -159,11 +213,30 @@ ${JSON.stringify(metrics, null, 2)}`;
           startStream();
           res.write(`event: delta\ndata: ${JSON.stringify({ delta: chunk })}\n\n`);
         },
+        { signal, deadlineAt },
       );
 
-      const saved = await prisma.report.create({
-        data: { organizationId, brandId, content, metrics: metrics as Prisma.InputJsonValue },
+      const reportId = randomUUID();
+      const intent = await createCompensationIntent({
+        organizationId,
+        kind: 'report',
+        targetIds: [reportId],
       });
+      const saved = await runWithinRequestBudget(
+        { signal, deadlineAt },
+        () =>
+          prisma.report.create({
+            data: {
+              id: reportId,
+              organizationId,
+              brandId,
+              content,
+              metrics: metrics as Prisma.InputJsonValue,
+            },
+          }),
+        () => deleteOrphanReport(intent),
+      );
+      await confirmCompensationIntent(intent);
 
       startStream();
       res.write(
@@ -171,6 +244,7 @@ ${JSON.stringify(metrics, null, 2)}`;
       );
       res.end();
     } catch (error: any) {
+      if (signal.aborted) return;
       logger.error({ err: error }, 'Error streaming report interpretation');
       if (!res.headersSent) {
         next(error);
@@ -178,6 +252,8 @@ ${JSON.stringify(metrics, null, 2)}`;
         res.write(`event: error\ndata: ${JSON.stringify((error as Error).message)}\n\n`);
         res.end();
       }
+    } finally {
+      cleanup();
     }
   },
 );

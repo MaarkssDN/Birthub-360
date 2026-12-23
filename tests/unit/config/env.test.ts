@@ -213,6 +213,7 @@ describe('config/env — BETTER_AUTH_URL/PUBLIC_BASE_URL https em produção (FI
 
   afterEach(() => {
     exitSpy.mockRestore();
+describe('config/env — FEATURE_FLAGS_KILL_SWITCH (kill switch global)', () => {
     process.env = { ...ORIGINAL_ENV };
     vi.resetModules();
   });
@@ -264,5 +265,18 @@ describe('config/env — BETTER_AUTH_URL/PUBLIC_BASE_URL https em produção (FI
     });
     await import('../../../src/config/env.js');
     expect(exitSpy).not.toHaveBeenCalled();
+  it.each([
+    ['1', true],
+    ['true', true],
+    [' TRUE ', true],
+    ['0', false],
+    ['false', false],
+    ['qualquer-outro', false],
+    [undefined, false],
+  ])('FEATURE_FLAGS_KILL_SWITCH=%s resolve %s sem falhar o boot', async (value, expected) => {
+    const { env } = await loadEnvModule({
+      NODE_ENV: 'test',
+      FEATURE_FLAGS_KILL_SWITCH: value,
+    expect(env.FEATURE_FLAGS_KILL_SWITCH).toBe(expected);
   });
 });

@@ -10,6 +10,8 @@ const prismaMock = {
   bitrixSyncRule: {
     findMany: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
     findFirst: vi.fn(),
     create: vi.fn(),
     delete: vi.fn(),
@@ -53,16 +55,16 @@ describe('runBitrixSyncTick — bloqueador #11 (sincronização não pode falhar
         assignedById: null,
       },
     ]);
-    prismaMock.bitrixSyncRule.update.mockResolvedValue({});
+    prismaMock.bitrixSyncRule.updateMany.mockResolvedValue({ count: 1 });
 
     const { runBitrixSyncTick } = await import('../syncRules.js');
     const result = await runBitrixSyncTick();
 
     expect(result.rulesFailed).toBe(1);
     expect(result.totalImported).toBe(0);
-    expect(prismaMock.bitrixSyncRule.update).toHaveBeenCalledWith(
+    expect(prismaMock.bitrixSyncRule.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'rule-1' },
+        where: { id: 'rule-1', organizationId: 'org-1' },
         data: expect.objectContaining({
           lastRunAt: expect.any(Date),
           lastError: 'webhook desconectado',
@@ -70,7 +72,7 @@ describe('runBitrixSyncTick — bloqueador #11 (sincronização não pode falhar
       }),
     );
     // A falha NÃO deve zerar lastImportedCount (representa a última importação bem-sucedida, não a última tentativa).
-    const failureUpdateCall = prismaMock.bitrixSyncRule.update.mock.calls.find(
+    const failureUpdateCall = prismaMock.bitrixSyncRule.updateMany.mock.calls.find(
       (c) => !('lastImportedCount' in c[0].data),
     );
     expect(failureUpdateCall).toBeDefined();
@@ -123,7 +125,7 @@ describe('runBitrixSyncTick — bloqueador #11 (sincronização não pode falhar
         assignedById: null,
       },
     ]);
-    prismaMock.bitrixSyncRule.update.mockResolvedValue({});
+    prismaMock.bitrixSyncRule.updateMany.mockResolvedValue({ count: 1 });
 
     const { runBitrixSyncTick } = await import('../syncRules.js');
     const result = await runBitrixSyncTick();
@@ -173,14 +175,14 @@ describe('runBitrixSyncTick — bloqueador #11 (sincronização não pode falhar
         assignedById: null,
       },
     ]);
-    prismaMock.bitrixSyncRule.update.mockResolvedValue({});
+    prismaMock.bitrixSyncRule.updateMany.mockResolvedValue({ count: 1 });
 
     const { runBitrixSyncTick } = await import('../syncRules.js');
     const result = await runBitrixSyncTick();
 
     expect(result.totalImported).toBe(1);
     expect(result.rulesFailed).toBe(0);
-    expect(prismaMock.bitrixSyncRule.update).toHaveBeenCalledWith(
+    expect(prismaMock.bitrixSyncRule.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ lastImportedCount: 1, lastError: null }),
       }),
@@ -213,5 +215,25 @@ describe('createSyncRule — isolamento de tenant', () => {
     await expect(
       createSyncRule('org-1', { connectionId: 'conn-1', source: 'deal' }),
     ).rejects.toThrow(/pipeline/i);
+  });
+
+  it('tick concorrente é pulado enquanto outro está em execução', async () => {
+    let release!: () => void;
+    prismaMock.organization.findMany.mockImplementation(
+      () => new Promise((r) => { release = () => r([]); }),
+    );
+    const { runBitrixSyncTick } = await import('../syncRules.js');
+    const first = runBitrixSyncTick();
+    const second = await runBitrixSyncTick();
+    expect(second).toEqual({ organizationsProcessed: 0, totalImported: 0, rulesFailed: 0 });
+    release();
+    await first;
+    // após terminar, a guarda libera
+    prismaMock.organization.findMany.mockResolvedValue([]);
+    await expect(runBitrixSyncTick()).resolves.toEqual({
+      organizationsProcessed: 0,
+      totalImported: 0,
+      rulesFailed: 0,
+    });
   });
 });

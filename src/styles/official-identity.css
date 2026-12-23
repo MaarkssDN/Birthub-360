@@ -9,9 +9,14 @@ html.dark,
 [data-theme] {
   --bg: var(--color-background);
   --surface: var(--color-surface);
-  --surface-2: var(--color-surface-elevated);
+  /* Hierarquia de superfícies (FIX-DESIGN-SYSTEM-2-20261215): surface-2,
+     subtle e elevated apontavam todos para --color-surface-elevated,
+     colapsando três degraus num só. Derivados por color-mix dos tokens
+     oficiais, mantendo a ordem surface < surface-2 < subtle < elevated
+     < interactive nos dois temas, sem hex novo. */
+  --surface-2: color-mix(in srgb, var(--color-surface) 50%, var(--color-surface-elevated));
   --surface-subtle: var(--color-surface-elevated);
-  --surface-elevated: var(--color-surface-elevated);
+  --surface-elevated: color-mix(in srgb, var(--color-surface-elevated) 55%, var(--color-surface-hover));
   --surface-interactive: var(--color-surface-hover);
   --ink: var(--color-text-primary);
   --ink-2: var(--color-text-secondary);
@@ -151,6 +156,12 @@ body {
     box-shadow var(--dur-base, 240ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
     background-color var(--dur-base, 240ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
     transform var(--dur-base, 240ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .bh-platform-card:not(.bh-landing-card):hover {
   border-color: var(--line-strong);
@@ -483,6 +494,12 @@ html:not(.dark) .text-\[\#ef4444\] {
     filter var(--dur-fast, 160ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)),
     transform var(--dur-fast, 160ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)),
     box-shadow var(--dur-base, 240ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1));
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .btn-neon-cta:hover {
   filter: brightness(1.1);
@@ -503,6 +520,12 @@ html:not(.dark) .text-\[\#ef4444\] {
     background-color var(--dur-fast, 160ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)),
     box-shadow var(--dur-base, 240ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)),
     transform var(--dur-fast, 160ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1));
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .btn-vancouver-outline:hover {
   background: rgba(0, 212, 255, 0.12);

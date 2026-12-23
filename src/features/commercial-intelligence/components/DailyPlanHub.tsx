@@ -34,6 +34,7 @@ import type {
   DailyPlanPriorityLevel,
   UserDailyPlanSummary,
 } from '../../../shared/contracts/dailyPlan.contract.js';
+import { getTelephoneLink, getWhatsAppLink } from '../../../shared/utils/contact-links.js';
 import {
   commercialIntelligenceApi,
   type DailyPlanTeamMember,
@@ -320,6 +321,11 @@ export function DailyPlanHub() {
               onClick={() => handleCompleteItem(item)}
               disabled={item.completed}
               title={item.completed ? 'Concluído' : 'Marcar como concluído'}
+              aria-label={
+                item.completed
+                  ? `${item.title} — concluído`
+                  : `Marcar ${item.title} como concluído`
+              }
               className={`mt-0.5 shrink-0 w-6 h-6 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
                 item.completed
                   ? 'bg-ok border-ok text-on-brand'
@@ -378,22 +384,30 @@ export function DailyPlanHub() {
                       <Building2 className="w-3 h-3" /> {item.companyName}
                     </span>
                   )}
-                  {item.phone && (
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px]">
-                      <Phone className="w-3 h-3" /> {item.phone}
-                    </span>
-                  )}
+                  {item.phone &&
+                    (getTelephoneLink(item.phone) ? (
+                      <a
+                        href={getTelephoneLink(item.phone)}
+                        className="inline-flex items-center gap-1 font-mono text-[11px] hover:text-ink hover:underline"
+                      >
+                        <Phone className="w-3 h-3" /> {item.phone}
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                        <Phone className="w-3 h-3" /> {item.phone}
+                      </span>
+                    ))}
                 </div>
               )}
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
-            {item.phone && !item.completed && (
+            {getWhatsAppLink(item.phone) && !item.completed && (
               <a
-                href={`https://wa.me/55${item.phone.replace(/\D/g, '')}`}
+                href={getWhatsAppLink(item.phone)}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="px-3 py-1.5 rounded-xl bg-ok/10 text-ok-active hover:bg-ok/20 text-xs font-bold transition-colors inline-flex items-center gap-1.5"
               >
                 <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
@@ -643,7 +657,7 @@ export function DailyPlanHub() {
         </div>
 
         {/* Navegação por Abas */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div role="tablist" aria-label="Abas do plano diário" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
             { id: 'daily', title: 'Meu Plano Diário', subtitle: 'Fila de Prioridades' },
             {
@@ -658,6 +672,10 @@ export function DailyPlanHub() {
             return (
               <button
                 key={tab.id}
+                id={`daily-plan-tab-${tab.id}`}
+                role="tab"
+                aria-selected={active}
+                aria-controls={`daily-plan-panel-${tab.id}`}
                 type="button"
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
                 className={`p-3.5 rounded-2xl border text-left transition-colors cursor-pointer ${
@@ -677,7 +695,7 @@ export function DailyPlanHub() {
 
         {/* Conteúdo da Aba Ativa */}
         {activeTab === 'daily' && (
-          <div className="space-y-6">
+          <div id="daily-plan-panel-daily" role="tabpanel" aria-labelledby="daily-plan-tab-daily" className="space-y-6">
             {canManageTeam && (
               <DailyPlanTeamOverview
                 selectedMemberId={selectedMember?.id ?? ''}
@@ -773,7 +791,7 @@ export function DailyPlanHub() {
 
         {/* Aba Roteiro & Blocos de Horários */}
         {activeTab === 'roteiro' && (
-          <div className="space-y-4">
+          <div id="daily-plan-panel-roteiro" role="tabpanel" aria-labelledby="daily-plan-tab-roteiro" className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black text-ink">Checklist de Ritmo Operacional</h3>
               <button
@@ -827,7 +845,7 @@ export function DailyPlanHub() {
 
         {/* Aba IA Coach SDR */}
         {activeTab === 'iacoach' && (
-          <div className="space-y-6">
+          <div id="daily-plan-panel-iacoach" role="tabpanel" aria-labelledby="daily-plan-tab-iacoach" className="space-y-6">
             <div className="p-6 rounded-3xl bg-surface border border-line shadow-card space-y-4">
               <h3 className="text-sm font-black uppercase tracking-wider text-brand flex items-center gap-2">
                 <Bot className="w-4 h-4" /> Simulador de Pitch por Segmento
@@ -875,7 +893,7 @@ export function DailyPlanHub() {
 
         {/* Aba Pauta de 1:1 */}
         {activeTab === 'pauta1to1' && (
-          <div className="p-6 rounded-3xl bg-surface border border-line shadow-card space-y-4">
+          <div id="daily-plan-panel-pauta1to1" role="tabpanel" aria-labelledby="daily-plan-tab-pauta1to1" className="p-6 rounded-3xl bg-surface border border-line shadow-card space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black uppercase tracking-wider text-brand flex items-center gap-2">
                 <FileText className="w-4 h-4" /> Pauta Automática de 1:1 com a Gestão

@@ -24,6 +24,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BRAND } from '../../../../config/brand.js';
 import { useActivePlaybook } from '../../../../hooks/useActivePlaybook.js';
 import { api } from '../../../../lib/api.js';
+import { getWhatsAppLink } from '../../../../shared/utils/contact-links.js';
 import type { ProspectCandidate } from '../../services/prospecting.service.js';
 
 interface PromoteResult {
@@ -43,6 +44,36 @@ interface CnpjEnrichmentResponse {
 
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
+}
+
+export const OCR_MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+export const OCR_ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+const OCR_ACCEPTED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
+
+/**
+ * O `accept` do input é contornado por drag-drop, paste e câmera; a
+ * validação precisa rodar no handler, antes de preview e envio.
+ * Retorna a mensagem de erro ou null quando o arquivo é aceito.
+ */
+export function validateOcrImageFile(file: {
+  name: string;
+  size: number;
+  type: string;
+}): string | null {
+  const typeOk = (OCR_ACCEPTED_IMAGE_TYPES as readonly string[]).includes(file.type);
+  const extOk =
+    !file.type && OCR_ACCEPTED_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext));
+  if (!typeOk && !extOk) {
+    return 'Formato não suportado. Envie uma imagem JPEG, PNG ou WebP.';
+  }
+  if (file.size === 0) {
+    return 'O arquivo está vazio. Selecione outra imagem.';
+  }
+  if (file.size > OCR_MAX_IMAGE_BYTES) {
+    const mb = (file.size / (1024 * 1024)).toFixed(1).replace('.', ',');
+    return `Imagem muito grande (${mb} MB). O limite é 8 MB.`;
+  }
+  return null;
 }
 
 export function OcrCapturePanel() {
@@ -162,6 +193,11 @@ export function OcrCapturePanel() {
 
   const handleFile = useCallback(
     async (file: File) => {
+      const validationError = validateOcrImageFile(file);
+      if (validationError) {
+        setError(validationError);
+        return;
+      }
       reset();
       setPreviewUrl(URL.createObjectURL(file));
       setReading(true);
@@ -659,13 +695,14 @@ export function OcrCapturePanel() {
                       className="flex-1 bg-surface-2 border border-line rounded-xl px-3.5 py-2 text-xs font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand"
                       placeholder="(11) 98765-4321"
                     />
-                    {formData.phone && (
+                    {getWhatsAppLink(formData.phone) && (
                       <a
-                        href={`https://wa.me/55${formData.phone.replace(/\D/g, '')}`}
+                        href={getWhatsAppLink(formData.phone)}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/20 transition-colors shrink-0"
                         title="Testar no WhatsApp Web"
+                        aria-label="Testar no WhatsApp Web"
                       >
                         <MessageSquare className="w-4 h-4" />
                       </a>
@@ -715,9 +752,10 @@ export function OcrCapturePanel() {
                           : `https://${formData.website}`
                       }
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="p-2 rounded-xl bg-surface-2 text-ink-2 hover:text-ink border border-line transition-colors shrink-0"
                       title="Abrir site"
+                      aria-label="Abrir site"
                     >
                       <ExternalLink className="w-4 h-4" />
                     </a>

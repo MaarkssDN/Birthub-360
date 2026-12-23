@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
 
@@ -53,6 +54,11 @@ import {
 // --- SWARM & CONTINUOUS LEARNING ENDPOINTS ---
 import { SwarmOrchestrator } from '../agents/supervisor.agent.js';
 import { getDatasetSummary, validateToolUseCases } from '../evaluation/goldenDataset.service.js';
+import {
+  COPILOT_CONTEXTS,
+  canUseCopilotContext,
+  resolveCopilotContext,
+} from '../services/copilotContext.service.js';
 import { getEvaluationMetricsSnapshot } from '../services/evaluationMetrics.service.js';
 import { logSwarmAction } from '../services/swarmAudit.service.js';
 import { acquireMissionSlot, releaseMissionSlot } from '../services/swarmConcurrency.service.js';
@@ -68,6 +74,8 @@ const swarmMissionSchema = z.object({
   // Opcional: personagem oficial (catálogo canônico de 29) que originou a missão —
   // vínculo visual↔execução auditável, validado contra o catálogo (nunca livre).
   characterId: z.string().trim().min(1).max(64).optional(),
+  // Contexto do copiloto como enum validado no servidor; MANAGEMENT exige ADMIN/GESTOR.
+  context: z.enum(COPILOT_CONTEXTS).optional(),
 });
 
 router.post(
@@ -76,17 +84,24 @@ router.post(
   validateRequest(swarmMissionSchema),
   async (req, res, next) => {
     try {
-      const { mission, sessionId, leadId, characterId } = req.body as z.infer<
+      const { mission, sessionId, leadId, characterId, context } = req.body as z.infer<
         typeof swarmMissionSchema
       >;
-      const { organizationId, id: userId } = (req as AuthRequest).user;
+      const { organizationId, id: userId, role } = (req as AuthRequest).user;
+      if (!canUseCopilotContext(role, resolveCopilotContext(context, mission))) {
+        res.status(403).json({
+          success: false,
+          error: 'Contexto MANAGEMENT restrito a ADMIN/GESTOR.',
+        });
+        return;
+      }
       if (characterId && !getCharacter(characterId)) {
         res.status(400).json({ success: false, error: 'characterId desconhecido.' });
         return;
       }
-      const sid = sessionId || `swarm-mission-${Date.now()}`;
+      const sid = sessionId || randomUUID();
       // Gate de concorrência/idempotência: mesmo sessionId nunca executa 2x na org.
-      const slot = await acquireMissionSlot(organizationId, sid);
+      const slot = await acquireMissionSlot(organizationId, `${userId}:${sid}`);
       if (slot === 'duplicate') {
         res.status(409).json({
           success: false,
@@ -115,7 +130,7 @@ router.post(
         // Retorna a última mensagem ou todo o contexto no formato esperado pelo api.ts (data envelope)
         res.json({ success: true, data: { messages: result.map((m) => m.content) } });
       } finally {
-        releaseMissionSlot(organizationId, sid);
+        releaseMissionSlot(organizationId, `${userId}:${sid}`);
       }
     } catch (err: any) {
       next(err);
@@ -129,15 +144,22 @@ router.post(
   validateRequest(swarmMissionSchema),
   async (req, res, next) => {
     try {
-      const { mission, sessionId, leadId, characterId } = req.body as z.infer<
+      const { mission, sessionId, leadId, characterId, context } = req.body as z.infer<
         typeof swarmMissionSchema
       >;
-      const { organizationId, id: userId } = (req as AuthRequest).user;
+      const { organizationId, id: userId, role } = (req as AuthRequest).user;
+      if (!canUseCopilotContext(role, resolveCopilotContext(context, mission))) {
+        res.status(403).json({
+          success: false,
+          error: 'Contexto MANAGEMENT restrito a ADMIN/GESTOR.',
+        });
+        return;
+      }
       if (characterId && !getCharacter(characterId)) {
         res.status(400).json({ success: false, error: 'characterId desconhecido.' });
         return;
       }
-      const sid = sessionId || `swarm-mission-${Date.now()}`;
+      const sid = sessionId || randomUUID();
 
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache');
@@ -146,7 +168,7 @@ router.post(
 
       // Gate de concorrência/idempotência com feedback SSE real:
       // 'queued' informa a posição na fila; 'duplicate'/'timeout' encerram com erro.
-      const slot = await acquireMissionSlot(organizationId, sid, (position) => {
+      const slot = await acquireMissionSlot(organizationId, `${userId}:${sid}`, (position) => {
         res.write(
           `event: queued\ndata: ${JSON.stringify({ type: 'queued', sessionId: sid, position })}\n\n`,
         );
@@ -207,7 +229,7 @@ router.post(
         });
         throw streamErr;
       } finally {
-        releaseMissionSlot(organizationId, sid);
+        releaseMissionSlot(organizationId, `${userId}:${sid}`);
         if (!res.writableEnded) res.end();
       }
     } catch (err: any) {

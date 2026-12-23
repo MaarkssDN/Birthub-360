@@ -1,26 +1,28 @@
-import { Router, type Request, type Response } from 'express';
+import { type Request, type Response, Router } from 'express';
+import { clampQueryLimit } from '../../../../../shared/http/queryLimit.js';
 import {
-  getDatabase,
-  executeQuery,
-  getStats,
-  saveDatabase,
-  checkExplorerSqlSafety,
-} from '../db.js';
-import { fetchCnpjPublicData } from '../cnpj.js';
-import { providerRegistry } from '../providerRegistry.js';
-import { getSearchRun, getObservabilitySummary } from '../observability.js';
-import {
-  buildFeedbackSummary,
-  type FeedbackMessageRecord,
-  type FeedbackLeadRecord,
-} from '../feedbackLoop.js';
-import {
+  normalizeTenantCompany,
   requireAdmin,
   requireTenantScope,
   tenantCompany,
-  normalizeTenantCompany,
 } from '../auth.js';
+import { fetchCnpjPublicData } from '../cnpj.js';
+import {
+  checkExplorerSqlSafety,
+  executeQuery,
+  getDatabase,
+  getStats,
+  saveDatabase,
+} from '../db.js';
+import {
+  buildFeedbackSummary,
+  type FeedbackLeadRecord,
+  type FeedbackMessageRecord,
+} from '../feedbackLoop.js';
+import { clampQueryLimit } from '../../../../../shared/http/queryLimit.js';
 import { rateLimit } from '../middleware/rateLimit.js';
+import { getObservabilitySummary, getSearchRun } from '../observability.js';
+import { providerRegistry } from '../providerRegistry.js';
 
 export const systemRouter = Router();
 
@@ -141,7 +143,7 @@ systemRouter.get('/error-reports', async (req: Request, res: Response) => {
   try {
     const db = await getDatabase();
     const company = tenantCompany(req);
-    const limit = Math.min(Math.max(1, Number(req.query.limit) || 50), 200);
+    const limit = clampQueryLimit(req.query.limit, { defaultLimit: 50, maxLimit: 200 });
     const result = await db.exec(
       `SELECT * FROM error_reports
        WHERE user_id IS NULL OR user_id IN (

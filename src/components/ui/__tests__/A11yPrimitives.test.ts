@@ -44,6 +44,35 @@ describe('Button (A03-P1-03)', () => {
     const link = screen.getByRole('link', { name: 'Ir' });
     expect(link.querySelector('svg')).toBeNull();
   });
+
+  it('usa type="button" por padrão para não submeter formulário acidentalmente', () => {
+    render(React.createElement(Button, { magnetic: false }, 'Continuar'));
+    expect(screen.getByRole('button', { name: 'Continuar' })).toHaveAttribute('type', 'button');
+  });
+
+  it('preserva type explícito de submit/reset', () => {
+    render(
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(Button, { type: 'submit', magnetic: false }, 'Enviar'),
+        React.createElement(Button, { type: 'reset', magnetic: false }, 'Limpar'),
+      ),
+    );
+    expect(screen.getByRole('button', { name: 'Enviar' })).toHaveAttribute('type', 'submit');
+    expect(screen.getByRole('button', { name: 'Limpar' })).toHaveAttribute('type', 'reset');
+  });
+
+  it('com asChild, não injeta type padrão no filho não-button', () => {
+    render(
+      React.createElement(
+        Button,
+        { asChild: true, magnetic: false },
+        React.createElement('a', { href: '#destino' }, 'Ir'),
+      ),
+    );
+    expect(screen.getByRole('link', { name: 'Ir' })).not.toHaveAttribute('type');
+  });
 });
 
 describe('Dialog (A03-P1-05)', () => {

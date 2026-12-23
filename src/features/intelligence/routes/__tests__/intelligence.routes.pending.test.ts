@@ -43,6 +43,8 @@ vi.mock('../../../../lib/ai/features.js', () => ({
 vi.mock('../../../../lib/ai/gateway.js', () => ({
   getGroqTelemetrySnapshot: vi.fn(),
   logAiUsage: vi.fn(),
+  createRequestAbortSignal: () => ({ signal: new AbortController().signal, cleanup: () => {} }),
+  runWithinRequestBudget: async (_budget: unknown, op: () => Promise<unknown>) => op(),
 }));
 vi.mock('../../../../lib/queue/index.js', () => ({ leadsQueue: {} }));
 vi.mock('../../services/ai.service.js', () => ({ aiService: {} }));

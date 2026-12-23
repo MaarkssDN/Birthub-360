@@ -230,6 +230,7 @@ function canonicalRouteKey(raw: string): string {
   const lowered = decoded.toLowerCase();
   return lowered.length > 1 ? lowered.replace(/\/+$/, '') : lowered;
 }
+const MAX_BUCKETS = 10_000;
 
 export class TenantRateLimiter {
   private buckets = new Map<string, WindowBucket>();
@@ -304,6 +305,28 @@ export class TenantRateLimiter {
       statusCode: statusCode ?? 429,
       message: message ?? 'Muitas requisições. Tente novamente mais tarde.',
     };
+  constructor(private readonly options: RateLimitOptions) {
+      !Number.isFinite(options.windowMs) ||
+      options.windowMs <= 0 ||
+      !Number.isFinite(options.max) ||
+      options.max <= 0
+      // windowMs/max inválidos desligariam o limite silenciosamente.
+      throw new Error('TenantRateLimiter: windowMs e max devem ser finitos e positivos.');
+  }
+
+  /**
+   * A chave inclui tenant/IP + path: sem eviction, paths/IPs variáveis fazem
+   * o Map crescer sem limite (buckets expirados nunca eram removidos).
+   * Varre expirados e, persistindo o teto, remove os mais antigos.
+   */
+  private evictIfNeeded(now: number): void {
+    if (this.buckets.size < MAX_BUCKETS) return;
+    for (const [key, bucket] of this.buckets) {
+      if (now >= bucket.resetTime) this.buckets.delete(key);
+    while (this.buckets.size >= MAX_BUCKETS) {
+      const oldest = this.buckets.keys().next().value;
+      if (oldest === undefined) break;
+      this.buckets.delete(oldest);
   }
 
   public getRateLimiter() {
@@ -354,6 +377,7 @@ export class TenantRateLimiter {
             return;
           }
         }
+        this.evictIfNeeded(now);
         bucket = {
           resetTime: now + this.options.windowMs,
           count: 1,
@@ -383,11 +407,11 @@ export class TenantRateLimiter {
       if (bucket.count > this.options.max) {
         res.setHeader('Retry-After', resetInSeconds);
         res.status(this.options.statusCode || 429).json({
-          error: {
-            code: 'RATE_LIMIT_EXCEEDED',
-            message: this.options.message || 'Muitas requisições. Tente novamente mais tarde.',
-            retryAfterSeconds: resetInSeconds,
-          },
+          success: false,
+          code: 'RATE_LIMITED',
+          error: this.options.message || 'Muitas requisições. Tente novamente mais tarde.',
+          retryable: true,
+          retryAfterSeconds: resetInSeconds,
         });
         return;
       }

@@ -24,15 +24,30 @@ export class WebRTCChannelService {
   ): Promise<BridgeHandshakeResponse> {
     logger.info({ sessionId, targetNumber }, 'Connecting WebRTC channel (LiveKit)...');
 
+    // Identidade nunca é fabricada: sem tenant/callId/ramal/PBX reais
+    // (origem SIP/3CX) a chamada não nasce — default inventado viraria
+    // evidência falsa na Activity/auditoria do bridge.
+    const organizationId = sipOptions?.organizationId?.trim();
+    const callId = sipOptions?.callId?.trim();
+    const extension = sipOptions?.extension?.trim();
+    const pbxUrl = sipOptions?.pbxUrl?.trim();
+    if (!organizationId || !callId || !extension || !pbxUrl) {
+      throw new Error(
+        'organizationId, callId, extension e pbxUrl reais são obrigatórios para conectar sessão WebRTC/SIP.',
+      );
+    }
     const callId = sipOptions?.callId || `sip-call-${sessionId}`;
-    const organizationId = sipOptions?.organizationId || 'default-org';
+    // Sem fallback de tenant: sessão sem organização não faz handshake
+    // (o bridge rejeita organizationId ausente) em vez de operar num
+    // tenant fictício e gravar atividade fora de qualquer organização real.
+    const organizationId = sipOptions?.organizationId || '';
 
     const handshakeRes = await sipWebRtcBridgeService.handshake({
       sessionId,
       sipInfo: {
         callId,
-        extension: sipOptions?.extension || '100',
-        pbxUrl: sipOptions?.pbxUrl || 'https://pbx.internal.birthub.local',
+        extension,
+        pbxUrl,
         destinationNumber: targetNumber,
         organizationId,
         leadId: sipOptions?.leadId,

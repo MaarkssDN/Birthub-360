@@ -75,8 +75,10 @@ export function requirePlatformOperator(req: Request, res: Response, next: NextF
   if (!isPlatformOperatorTokenConfigured()) {
     res.status(503).json({
       success: false,
+      code: 'SERVICE_UNAVAILABLE',
       error:
         'Recurso de operador de plataforma não habilitado — configure PLATFORM_OPERATOR_TOKEN.',
+      retryable: false,
     });
     return;
   }
@@ -96,7 +98,12 @@ export function requirePlatformOperator(req: Request, res: Response, next: NextF
     null;
 
   if (!isValidPlatformOperatorToken(candidate)) {
-    res.status(403).json({ success: false, error: 'Acesso negado.' });
+    res.status(403).json({
+      success: false,
+      code: 'FORBIDDEN',
+      error: 'Acesso negado.',
+      retryable: false,
+    });
     return;
   }
 

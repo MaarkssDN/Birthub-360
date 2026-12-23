@@ -1,5 +1,8 @@
+import { env } from '../../../config/env.js';
 import { requestContext } from '../../async-context.js';
+import { sendEmail, type SendEmailInput, type SendEmailResult } from '../../email/mailer.js';
 import { logger } from '../../logger.js';
+import { recordDeadLetter } from '../../queue/deadLetter.js';
 import { prisma } from '../../prisma.js';
 import { findOpenLeadByEmail } from './leadByEmail.js';
 
@@ -37,11 +40,21 @@ export interface RecordOutboundEmailInput {
 
 export type RecordOutboundEmailOutcome = 'recorded' | 'duplicate' | 'invalid';
 
+/** Message-ID do SMTP vem como `<id@host>`; o parser inbound grava sem colchetes.
+ * Normalizar aqui é o que faz o threading (inReplyTo) casar com o histórico. */
+function normalizeMessageId(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  const bracketed = trimmed.match(/<([^<>\s]+)>/);
+  const cleaned = (bracketed ? bracketed[1] : trimmed.replace(/^<|>$/g, '')).trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
 export async function recordOutboundEmailMessage(
   input: RecordOutboundEmailInput,
 ): Promise<RecordOutboundEmailOutcome> {
   const organizationId = input.organizationId?.trim();
-  const providerMessageId = input.providerMessageId?.trim();
+  const providerMessageId = normalizeMessageId(input.providerMessageId);
   const toEmail = input.toEmail?.trim();
   const fromEmail = input.fromEmail?.trim();
   if (!organizationId || !providerMessageId || !toEmail || !fromEmail) return 'invalid';
@@ -50,6 +63,10 @@ export async function recordOutboundEmailMessage(
     const existing = await prisma.emailMessage.findUnique({
       where: {
         organizationId_providerMessageId: { organizationId }, // sem providerMessageId: chave de dedupe do cold email carrega o e-mail do titular (PII)
+        // Chave composta completa (@@unique organizationId+providerMessageId): omitir
+        // providerMessageId quebra a validação Prisma e a dedupe prévia (defeito PR #906).
+        // PII não vai ao log (abaixo), mas a query precisa dos dois campos.
+        organizationId_providerMessageId: { organizationId, providerMessageId },
       },
       select: { id: true },
     });
@@ -73,7 +90,7 @@ export async function recordOutboundEmailMessage(
         data: {
           organizationId,
           providerMessageId,
-          inReplyTo: input.inReplyTo ?? null,
+          inReplyTo: normalizeMessageId(input.inReplyTo),
           direction: 'outbound',
           fromEmail,
           toEmail,
@@ -152,4 +169,72 @@ export async function recordSentEmailBestEffort(
     );
     return 'failed';
   }
+export interface SendEmailAndRecordInput extends SendEmailInput {
+  organizationId: string;
+  /** Lead conhecido pelo caller; quando ausente, `recordOutboundEmailMessage` resolve por e-mail. */
+  /** Header In-Reply-To quando o envio responde um e-mail recebido (threading). */
+  inReplyTo?: string | null;
+ * Envio SMTP + persistência outbound em `EmailMessage` (ONDA-022/P1-03 item 3 — o órfão
+ * `recordOutboundEmailMessage` agora tem caminho real de produção).
+ *
+ * Ordem e falhas: o e-mail é enviado PRIMEIRO; se a persistência falhar depois disso, o erro é
+ * registrado em log + dead-letter (`email-outbound-log`) mas NÃO é relançado — o e-mail já saiu
+ * e propagar o erro faria o caller reenviar (duplicando a mensagem ao lead). A escrita é
+ * idempotente por `(organizationId, providerMessageId)`, então uma correção/retry manual do
+ * registro nunca duplica a linha.
+ *
+ * Contrato de reentrega (ressalva André 118/PR #639): `sendEmail` (`src/lib/email/mailer.ts`,
+ * legado fora do ownership do 55) faz UMA tentativa `sendMail`, sem retry interno e sem
+ * timeouts SMTP explícitos (valem os defaults do nodemailer) — declarar timeout explícito
+ * é follow-up do dono do mailer. Consequência para o caller: erro lançado por esta função
+ * significa que o envio NÃO foi confirmado, mas pode ter sido aceito pelo servidor antes da
+ * falha (timeout pós-DATA é ambíguo); reenviar automaticamente nesse caso pode duplicar a
+ * mensagem ao lead. Retry seguro só com decisão humana/operacional ou chave de idempotência
+ * pré-envio, que o transporte atual não oferece. Já o retry do REGISTRO (dead-letter) é
+ * seguro e idempotente pela unique acima.
+export async function sendEmailAndRecordCrmMessage(
+  input: SendEmailAndRecordInput,
+): Promise<SendEmailResult> {
+  const { organizationId, leadId, inReplyTo, ...mailInput } = input;
+  // Tenant é obrigatório ANTES do envio: sem organizationId o e-mail sairia sem
+  // registro possível no histórico da org (recordOutboundEmailMessage devolveria
+  // 'invalid' depois do SMTP já ter enviado — perda silenciosa de rastreabilidade).
+  if (!organizationId?.trim()) {
+    throw new Error('sendEmailAndRecordCrmMessage: organizationId é obrigatório.');
+  const result = await sendEmail(mailInput);
+  // `?.` defensivo: o contrato de sendEmail garante SendEmailResult, mas um transporte
+  // mockado/legado que resolva undefined não pode derrubar o caller com TypeError — cai no
+  // mesmo ramo "sem Message-ID" abaixo.
+  if (!result?.messageId) {
+    // Sem Message-ID não há chave de idempotência — registra a lacuna em vez de gravar uma
+    // linha sem `providerMessageId` (o schema exige o campo para dedup).
+      { organizationId, toDomain: input.to.split('@')[1] },
+      'E-mail outbound enviado sem Message-ID do transporte — não persistido em EmailMessage (sem chave de idempotência).',
+    return result;
+    const outcome = await recordOutboundEmailMessage({
+      providerMessageId: result.messageId,
+      inReplyTo: inReplyTo ?? null,
+      fromEmail: env.SMTP_FROM || env.SMTP_USER || '',
+      toEmail: input.to,
+      subject: input.subject,
+      body: input.text,
+      leadId: leadId ?? null,
+    // 'invalid' (ex.: SMTP_FROM/SMTP_USER ausentes → fromEmail vazio) também é
+    // falha de persistência: cai no log + dead-letter abaixo em vez de sumir.
+    if (outcome === 'invalid') {
+      throw new Error('recordOutboundEmailMessage devolveu invalid após o envio SMTP.');
+    }
+  } catch (error: any) {
+    logger.error(
+      { err: error, organizationId, providerMessageId: result.messageId },
+      'E-mail outbound enviado mas FALHOU ao persistir em EmailMessage — ver dead-letter email-outbound-log.',
+    await recordDeadLetter({
+      queue: 'email-outbound-log',
+      jobId: `outbound:${organizationId}:${result.messageId}`,
+      jobName: 'recordOutboundEmailMessage',
+      attemptsMade: 1,
+      error,
+      data: { to: input.to, subject: input.subject, leadId: leadId ?? null },
+    }).catch(() => undefined);
+  return result;
 }

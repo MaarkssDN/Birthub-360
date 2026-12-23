@@ -100,27 +100,32 @@ export function PricingSection({ onSelectPlan, className, ...props }: PricingSec
     <div className={cn('w-full max-w-7xl mx-auto py-8', className)} {...props}>
       {/* Switch de Ciclo de Faturamento */}
       <div className="flex items-center justify-center mb-12">
-        <div className="inline-flex items-center p-1.5 rounded-full bg-slate-200/80 dark:bg-white/5 border border-black/5 dark:border-white/10 backdrop-blur-xl">
+        <div
+          role="group"
+          aria-label="Ciclo de faturamento"
+          className="inline-flex items-center p-1.5 rounded-full bg-slate-200/80 dark:bg-white/5 border border-black/5 dark:border-white/10 backdrop-blur-xl">
           <button
             type="button"
+            aria-pressed={billingCycle === 'monthly'}
             onClick={() => setBillingCycle('monthly')}
             className={cn(
-              'px-5 py-2 rounded-full font-sans text-xs sm:text-sm font-bold transition-all cursor-pointer',
+              'px-5 py-2 rounded-full font-sans text-xs sm:text-sm font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer',
               billingCycle === 'monthly'
                 ? 'bg-white dark:bg-[#1C1E24] text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
             )}
           >
             Faturamento Mensal
           </button>
           <button
             type="button"
+            aria-pressed={billingCycle === 'annual'}
             onClick={() => setBillingCycle('annual')}
             className={cn(
-              'flex items-center gap-2 px-5 py-2 rounded-full font-sans text-xs sm:text-sm font-bold transition-all cursor-pointer',
+              'flex items-center gap-2 px-5 py-2 rounded-full font-sans text-xs sm:text-sm font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer',
               billingCycle === 'annual'
                 ? 'bg-[#121316] text-[#D4F434] dark:bg-[#D4F434] dark:text-[#121316] shadow-sm'
-                : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
             )}
           >
             <span>Anual</span>
@@ -139,7 +144,7 @@ export function PricingSection({ onSelectPlan, className, ...props }: PricingSec
             <div
               key={plan.id}
               className={cn(
-                'relative flex flex-col justify-between rounded-3xl p-7 sm:p-8 transition-all duration-300',
+                'relative flex flex-col justify-between rounded-3xl p-7 sm:p-8 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300',
                 isPop
                   ? 'border-2 border-[#D4F434] bg-gradient-to-b from-white via-lime-50/20 to-white dark:from-[#171D12] dark:via-[#141810] dark:to-[#0F130B] shadow-[0_16px_50px_rgba(212,244,52,0.18)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.8)] scale-100 md:scale-[1.03] z-10'
                   : 'border border-black/5 dark:border-white/10 bg-white/80 dark:bg-[#121317]/80 backdrop-blur-xl shadow-md hover:border-black/15 dark:hover:border-white/20',

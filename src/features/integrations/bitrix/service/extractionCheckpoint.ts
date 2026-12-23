@@ -43,6 +43,13 @@ export interface ExtractionEntityProgress {
    * (início, entidade esgotada ou cancelada). É a base da retomada sem refazer a entidade.
    */
   nextStart?: number | null;
+  /**
+   * Janela efetiva (from/to ISO, `null` = sem limite) usada no filtro desta entidade.
+   * Persistida para a retomada após restart reconstruir EXATAMENTE o mesmo filtro —
+   * cursor `start` só é válido dentro do mesmo conjunto filtrado/ordenado.
+   */
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
   /** Presente só quando esta execução de fato retomou de um checkpoint anterior — valor ISO usado como `from` efetivo. Ausente = full-scan do período pedido (primeira vez, ou checkpoint não encontrado/aplicável). */
   resumedFrom?: string;
 }
@@ -78,6 +85,7 @@ export async function findEntityCheckpoint(
   entity: BitrixExtractionEntity,
   period: BitrixExtractionPeriod,
   excludeRunId: string,
+  currentFilters?: Partial<StoredExtractionFilters>,
 ): Promise<Date | null> {
   if (period === 'custom') return null;
   if (!EXTRACTION_ENTITY_SPECS[entity].dateField) return null; // ex.: user — sem campo de data, sem cursor possível
@@ -111,6 +119,12 @@ export async function findEntityCheckpoint(
   for (const candidate of candidates) {
     const candidateFilters = candidate.filters as Partial<StoredExtractionFilters> | null;
     if (!candidateFilters || candidateFilters.period !== period) continue;
+    // FIX-BATCH-11: checkpoint só vale para a MESMA assinatura de filtros. Run anterior com
+    // search/categoria/etapa/responsável não pode fazer a próxima (sem esses filtros) pular
+    // registros anteriores ao cursor — nem o inverso.
+    const signature = (f: Partial<StoredExtractionFilters>) =>
+      [f.search ?? '', f.categoryId ?? '', f.stageId ?? '', f.assignedById ?? ''].join('|');
+    if (signature(candidateFilters) !== signature(currentFilters ?? {})) continue;
 
     const progress = (candidate.progress as { entities?: ExtractionEntityProgress[] } | null)
       ?.entities;

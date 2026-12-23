@@ -8,6 +8,7 @@ import { BITRIX_FIELD_MAP } from '../bitrixFieldMap.js';
 import { callBitrix, getConnectionWebhookUrl } from './client.js';
 import { normalizeCustomFieldCode } from './customFieldCode.js';
 import { applyInboundCustomFields, resolveEnumMaps } from './customFields.js';
+import { acquireBitrixSyncLock, releaseBitrixSyncLock } from './idempotentSync.js';
 import { findOwnershipConflict, notifyOwnershipConflict } from './ownershipGuard.js';
 import { type BitrixUserOption, resolveBirthubUserIdByEmail } from './userMapping.js';
 
@@ -265,20 +266,36 @@ export async function findUnimportedBitrixDealIds(
   maxPagesScanned = 20,
 ): Promise<{ ids: string[]; pagesExhausted: boolean; pagesScanned: number }> {
   const ids: string[] = [];
+  const seen = new Set<string>();
   let start: number | null = 0;
   let pagesScanned = 0;
+  let cursorStuck = false;
 
   while (start !== null && ids.length < limit && pagesScanned < maxPagesScanned) {
     const page = await listBitrixDeals(organizationId, connectionId, start, filters);
     pagesScanned++;
     for (const deal of page.deals) {
-      if (!deal.alreadyImported) ids.push(deal.id);
+      // Inserções concorrentes deslocam as páginas: sem dedup o mesmo ID entra duas vezes
+      // na seleção e consome vaga do limit (o import depois conta o segundo como skipped).
+      if (!deal.alreadyImported && !seen.has(deal.id)) {
+        seen.add(deal.id);
+        ids.push(deal.id);
+      }
       if (ids.length >= limit) break;
+    }
+    // Cursor que não avança releria a mesma página até o teto — encerra como incompleto.
+    if (page.next !== null && page.next <= start) {
+      cursorStuck = true;
+      break;
     }
     start = page.next;
   }
 
-  return { ids: ids.slice(0, limit), pagesExhausted: start === null, pagesScanned };
+  return {
+    ids: ids.slice(0, limit),
+    pagesExhausted: start === null && !cursorStuck,
+    pagesScanned,
+  };
 }
 
 /**
@@ -328,6 +345,15 @@ export async function importSelectedBitrixDeals(
   const importedLeadIds: string[] = [];
 
   for (const bitrixDealId of bitrixDealIds) {
+    // Paridade com leads.ts: trava por negócio evita que tick automático + importação manual
+    // (ou dois ticks de réplicas distintas no mesmo processo) processem o mesmo deal em
+    // paralelo — o unique [organizationId, bitrixDealId] já impedia o duplicado final, mas
+    // só depois de gastar chamadas Bitrix e abrir transação que sofreria rollback.
+    const lockToken = acquireBitrixSyncLock(organizationId, 'deal', bitrixDealId);
+    if (!lockToken) {
+      skipped++;
+      continue;
+    }
     // Mesmo raciocínio de leads.ts: todo o corpo por item vive dentro deste try/catch externo —
     // uma exceção não-P2002 não derruba mais a importação inteira, só o item atual (contado em
     // `failed`).
@@ -406,11 +432,9 @@ export async function importSelectedBitrixDeals(
         qualification,
         leadFields: rawLeadFields,
         contactRole,
+        contactFields,
       } = applyInboundCustomFields(deal, 'deal', enumMaps);
-      // Mesmo motivo do leads.ts: não deixa a "Origem" do Bitrix sobrescrever a tag de
-      // rastreamento de como o registro entrou no Atlas.
-      const { source: _bitrixOrigemIgnorada, ...leadFields } = rawLeadFields;
-      void _bitrixOrigemIgnorada;
+      const leadFields = rawLeadFields;
 
       const assigneeEmail = deal.ASSIGNED_BY_ID
         ? (bitrixUserEmailById.get(deal.ASSIGNED_BY_ID) ?? null)
@@ -459,7 +483,8 @@ export async function importSelectedBitrixDeals(
                     name: contactName,
                     phone,
                     email,
-                    role: contactRole || contactRoleFromApi,
+                    role: contactFields.role || contactRole || contactRoleFromApi,
+                    linkedin: contactFields.linkedin ?? null,
                     companyId: company.id,
                     organizationId,
                     // Habilita o writeback do Copiloto Comercial IA (entityType CONTACT) — ver
@@ -525,6 +550,8 @@ export async function importSelectedBitrixDeals(
         { err, organizationId, bitrixDealId },
         '[bitrix] Falha ao importar item — contabilizado como falha, importação continua para os demais',
       );
+    } finally {
+      releaseBitrixSyncLock(organizationId, 'deal', bitrixDealId, lockToken);
     }
   }
 

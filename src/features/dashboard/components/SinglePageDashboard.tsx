@@ -61,7 +61,7 @@ function greeting() {
 export function SinglePageDashboard() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const { data: stats, loading, error, refetch } = useAnalyticsDashboard(6);
+  const { data: stats, loading, error, lastUpdated, refetch } = useAnalyticsDashboard(6);
   const isOnline = useOnlineStatus();
   const { bitrixConnections } = useBitrixIntegration();
   const hasBitrixActive = bitrixConnections.length > 0;
@@ -97,7 +97,9 @@ export function SinglePageDashboard() {
   const maxFunnelCount = Math.max(...funnel.map((f) => f.count), 1);
   const byTemp = stats?.byTemperature ?? [];
 
-  if (error) {
+  // Erro em tela cheia só quando não há dado nenhum; com dado anterior,
+  // o dashboard segue visível com banner de desatualizado (ver render).
+  if (error && !stats) {
     return (
       <div className="flex-1 overflow-y-auto bg-bg p-6 lg:p-8">
         <Card
@@ -108,12 +110,14 @@ export function SinglePageDashboard() {
           <div className="w-12 h-12 rounded-full bg-rose-500/10 text-rose-500 mx-auto flex items-center justify-center">
             <AlertTriangle className="w-6 h-6" />
           </div>
-          <h2 className="text-lg font-bold text-rose-600 dark:text-rose-400 font-display">
-            Falha ao carregar indicadores comerciais
-          </h2>
-          <p className="text-sm text-ink-2 max-w-md mx-auto">
-            {error || 'Não foi possível sincronizar as métricas de pipeline com o servidor.'}
-          </p>
+          <div role="alert" className="space-y-4">
+            <h2 className="text-lg font-bold text-rose-600 dark:text-rose-400 font-display">
+              Falha ao carregar indicadores comerciais
+            </h2>
+            <p className="text-sm text-ink-2 max-w-md mx-auto">
+              {error || 'Não foi possível sincronizar as métricas de pipeline com o servidor.'}
+            </p>
+          </div>
           <div className="pt-2">
             <Button
               type="button"
@@ -130,10 +134,11 @@ export function SinglePageDashboard() {
     );
   }
 
-  if (loading) {
+  // Skeleton só na carga inicial; refetch mantém o conteúdo (stale).
+  if (loading && !stats) {
     return (
       <div className="flex-1 overflow-y-auto bg-bg p-6 lg:p-8">
-        <div className="max-w-[96rem] mx-auto space-y-6 animate-pulse">
+        <div className="max-w-[96rem] mx-auto space-y-6 motion-safe:animate-pulse">
           <Skeleton className="h-6 w-36 rounded-full bg-surface-subtle" />
           <Skeleton className="h-10 w-80 rounded-xl bg-surface-subtle" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -629,7 +634,7 @@ export function SinglePageDashboard() {
                 className="bh-platform-card group p-5 transition-colors cursor-pointer flex flex-col justify-between"
               >
                 <div className="space-y-3">
-                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center motion-safe:group-hover:scale-105 transition-transform">
                     <Search className="w-5 h-5" />
                   </div>
                   <h3 className="bh-label font-bold text-base text-[var(--card-accent)] transition-colors font-display">
@@ -641,7 +646,7 @@ export function SinglePageDashboard() {
                 </div>
                 <div className="mt-4 pt-3 border-t border-line/40 flex items-center justify-between text-xs font-semibold text-[var(--card-accent)]">
                   <span>Acessar busca</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="w-3.5 h-3.5 motion-safe:group-hover:translate-x-1 transition-transform" />
                 </div>
               </motion.div>
 
@@ -654,7 +659,7 @@ export function SinglePageDashboard() {
                 className="bh-platform-card group p-5 transition-colors cursor-pointer flex flex-col justify-between"
               >
                 <div className="space-y-3">
-                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center motion-safe:group-hover:scale-105 transition-transform">
                     <Activity className="w-5 h-5" />
                   </div>
                   <h3 className="bh-label font-bold text-base text-[var(--card-accent)] transition-colors font-display">
@@ -667,7 +672,7 @@ export function SinglePageDashboard() {
                 </div>
                 <div className="mt-4 pt-3 border-t border-line/40 flex items-center justify-between text-xs font-semibold text-[var(--card-accent)]">
                   <span>Abrir pipeline</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="w-3.5 h-3.5 motion-safe:group-hover:translate-x-1 transition-transform" />
                 </div>
               </motion.div>
 
@@ -680,7 +685,7 @@ export function SinglePageDashboard() {
                 className="bh-platform-card group p-5 transition-colors cursor-pointer flex flex-col justify-between"
               >
                 <div className="space-y-3">
-                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center motion-safe:group-hover:scale-105 transition-transform">
                     <PhoneCall className="w-5 h-5" />
                   </div>
                   <h3 className="bh-label font-bold text-base text-[var(--card-accent)] transition-colors font-display">
@@ -693,7 +698,7 @@ export function SinglePageDashboard() {
                 </div>
                 <div className="mt-4 pt-3 border-t border-line/40 flex items-center justify-between text-xs font-semibold text-[var(--card-accent)]">
                   <span>Ver réguas</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="w-3.5 h-3.5 motion-safe:group-hover:translate-x-1 transition-transform" />
                 </div>
               </motion.div>
 
@@ -706,7 +711,7 @@ export function SinglePageDashboard() {
                 className="bh-platform-card group p-5 transition-colors cursor-pointer flex flex-col justify-between"
               >
                 <div className="space-y-3">
-                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <div className="w-10 h-10 rounded-lg bg-[color-mix(in_srgb,var(--card-accent)_10%,transparent)] text-[var(--card-accent)] flex items-center justify-center motion-safe:group-hover:scale-105 transition-transform">
                     <BrainCircuit className="w-5 h-5" />
                   </div>
                   <h3 className="bh-label font-bold text-base text-[var(--card-accent)] transition-colors font-display">
@@ -719,7 +724,7 @@ export function SinglePageDashboard() {
                 </div>
                 <div className="mt-4 pt-3 border-t border-line/40 flex items-center justify-between text-xs font-semibold text-[var(--card-accent)]">
                   <span>Iniciar Copiloto</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="w-3.5 h-3.5 motion-safe:group-hover:translate-x-1 transition-transform" />
                 </div>
               </motion.div>
             </div>
@@ -784,7 +789,7 @@ export function SinglePageDashboard() {
                 className="inline-flex items-center gap-2 text-xs font-bold text-iris hover:text-ink transition-colors cursor-pointer group font-interface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
               >
                 <span>Acessar Central de Inteligência</span>
-                <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
+                <ArrowRight className="w-3.5 h-3.5 transition-transform motion-safe:group-hover:translate-x-1" />
               </button>
             </div>
           </Card>
@@ -847,6 +852,23 @@ export function SinglePageDashboard() {
   return (
     <div className="flex-1 overflow-y-auto bg-bg text-ink relative">
       <div className="w-full max-w-[98rem] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+        {error && stats && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-ink"
+          >
+            <span>
+              Falha ao atualizar os indicadores — exibindo os últimos dados carregados
+              {lastUpdated
+                ? ` às ${lastUpdated.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                : ''}
+              . {error}
+            </span>
+            <Button type="button" size="sm" variant="outline" onClick={() => refetch()}>
+              Tentar novamente
+            </Button>
+          </div>
+        )}
         {/* ── COMMAND CENTER HEADER ────────────────────────────────────────── */}
         <motion.header
           className="relative rounded-2xl border border-line bg-surface/80 backdrop-blur-xl p-6 sm:p-8 flex flex-col md:flex-row md:items-end md:justify-between gap-6 shadow-sm"
@@ -857,7 +879,7 @@ export function SinglePageDashboard() {
           <motion.div className="space-y-2" variants={staggerItem}>
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-brand/10 text-brand border border-brand/20">
-                <Radar className="w-3.5 h-3.5 animate-spin-slow" />
+                <Radar className="w-3.5 h-3.5 motion-safe:animate-spin-slow" />
                 Command Center 360°
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border border-emerald-500/20">
@@ -908,7 +930,12 @@ export function SinglePageDashboard() {
               <Compass className="w-3.5 h-3.5 text-brand" />
               Perfil Operacional:
             </span>
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-surface-2 border border-line">
+            {/* biome-ignore lint/a11y/useSemanticElements: grupo de botões toggle, não fieldset */}
+            <div
+              role="group"
+              aria-label="Perfil operacional"
+              className="flex items-center gap-1 p-1 rounded-xl bg-surface-2 border border-line"
+            >
               {(['SDR', 'CLOSER', 'GESTOR'] as DashboardRole[]).map((r) => {
                 const isSelected = role === r;
                 return (
@@ -916,6 +943,8 @@ export function SinglePageDashboard() {
                     key={r}
                     type="button"
                     onClick={() => setRole(r)}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
+                    aria-pressed={isSelected}
                     className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       isSelected
                         ? 'bg-brand text-white shadow-xs'

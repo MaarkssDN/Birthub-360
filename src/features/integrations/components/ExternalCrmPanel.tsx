@@ -5,7 +5,6 @@
  * fluxo de modal acessível com validação de formato e teste de conexão ponta a ponta,
  * exibição segura de credenciais mascaradas e conformidade WCAG 2.2 AA.
  */
-
 import {
   AlertCircle,
   AlertTriangle,
@@ -28,7 +27,9 @@ import {
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { CompanyBrandIcon } from '../../../components/brand/CompanyBrandIcon.js';
+import { iconAriaHiddenProps } from '../../../components/icons/brandIconBase.js';
 import { Card } from '../../../components/ui/Card.js';
+import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { BRAND } from '../../../config/brand.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { hasRequiredRole } from '../../../lib/auth/authorization.js';
@@ -150,6 +151,7 @@ const PROVIDER_METAS: Record<string, ProviderMeta> = {
 };
 
 export function ExternalCrmPanel({ providerKey, displayName, authType }: ExternalCrmPanelProps) {
+  const { confirm, dialog } = useConfirmDialog();
   const { currentUser } = useAuth();
   const canManage = !!currentUser && hasRequiredRole(currentUser.role, ['ADMIN', 'GESTOR']);
 
@@ -449,7 +451,12 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
   // Delete connection
   const handleDeleteConnection = async (connectionId: string, label: string) => {
     if (
-      !window.confirm(`Tem certeza que deseja desconectar e remover "${label}" do ${displayName}?`)
+      !(await confirm({
+        title: 'Desconectar CRM',
+        description: `Tem certeza que deseja desconectar e remover "${label}" do ${displayName}?`,
+        confirmLabel: 'Desconectar',
+        variant: 'danger',
+      }))
     ) {
       return;
     }
@@ -503,7 +510,7 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
                 }`}
               >
                 <span
-                  className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-ink-3'}`}
+                  className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-500 motion-safe:animate-pulse' : 'bg-ink-3'}`}
                   aria-hidden="true"
                 />
                 {isConnected ? 'Conectado' : 'Desconectado'}
@@ -530,7 +537,7 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
             onClick={handleOpenModal}
             disabled={!canManage}
             title={canManage ? undefined : 'Requer permissão de Gestor ou Administrador'}
-            className="flex items-center gap-2 px-4 py-2.5 bg-brand text-on-brand font-bold text-sm rounded-xl shadow-sm hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="flex items-center gap-2 px-4 py-2.5 bg-brand text-on-brand font-bold text-sm rounded-xl shadow-sm hover:brightness-110 motion-safe:active:scale-[0.98] transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             <PlusCircle className="w-4 h-4" />
             {isConnected ? 'Nova Conexão' : 'Conectar CRM'}
@@ -627,7 +634,7 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
                 return (
                   <div
                     key={conn.id}
-                    className="p-4 rounded-xl border border-line bg-surface-1 hover:border-brand/30 transition-all shadow-xs space-y-3"
+                    className="p-4 rounded-xl border border-line bg-surface-1 hover:border-brand/30 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-xs space-y-3"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
@@ -774,7 +781,7 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
               onClick={handleOpenModal}
               disabled={!canManage}
               title={canManage ? undefined : 'Requer permissão de Gestor ou Administrador'}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand text-on-brand font-bold text-sm rounded-xl shadow-sm hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand text-on-brand font-bold text-sm rounded-xl shadow-sm hover:brightness-110 motion-safe:active:scale-[0.98] transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <Link2 className="w-4 h-4" />
               Conectar {displayName}
@@ -811,6 +818,7 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
           onPing={handlePingBeforeSave}
         />
       )}
+      {dialog}
     </Card>
   );
 }
@@ -827,6 +835,7 @@ function PlugZapIcon(props: React.SVGProps<SVGSVGElement>) {
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
+      {...iconAriaHiddenProps(props)}
       {...props}
     >
       <path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z" />

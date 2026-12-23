@@ -1,14 +1,40 @@
 import { Menu, Moon, Sun, X } from 'lucide-react';
 import type React from 'react';
 import { BRAND } from '@/config/brand';
+import { Link } from 'react-router-dom';
 
+// Extraído verbatim de ../Landing360.tsx (DEM-20261210-HOTSPOTS-MODULARIZACAO).
+// Refatoração mecânica: JSX/estado movidos sem alteração de conteúdo, ordem ou props.
+/** Topbar fixa da landing adaptativa (modo público e command center). */
+import { useScrollSpy } from '../../hooks/useScrollSpy.js';
+import { BH360LogoMark } from './landing360.data.js';
+
+// Ordem visual da navegação — mantida como está (decisão Violeta/Astra
+// pendente sobre reordenar); o scrollspy usa a ordem do documento abaixo.
+const NAV_LINKS = [
+  { id: 'destaques', label: '11 módulos' },
+  { id: 'ia', label: 'IA Comercial' },
+  { id: 'provas-sociais', label: 'Casos & Métricas' },
+  { id: 'demonstracao', label: 'Agendar Demo' },
+  { id: 'ecossistema', label: 'Integrações' },
+] as const;
+
+// Ordem das seções em Landing360PublicPage (ecossistema antes de
+// provas-sociais/demonstracao no documento).
+const SCROLLSPY_SECTION_IDS = [
+  'destaques',
+  'ia',
+  'ecossistema',
+  'provas-sociais',
+  'demonstracao',
+] as const;
 interface Landing360TopbarProps {
   viewMode: 'public' | 'command';
   theme: 'dark' | 'light';
   toggleTheme: () => void;
   mobileNavOpen: boolean;
   setMobileNavOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  handleGoToLogin: () => void;
+  handleGoToLogin: React.MouseEventHandler<HTMLAnchorElement>;
   handleSwitchView: (mode: 'public' | 'command') => void;
   handleOpenRoiSimulator: () => void;
 }
@@ -23,8 +49,11 @@ export function Landing360Topbar({
   handleSwitchView,
   handleOpenRoiSimulator,
 }: Landing360TopbarProps) {
+  const { activeId, lockToSection } = useScrollSpy(SCROLLSPY_SECTION_IDS, {
+    enabled: viewMode === 'public',
+  });
   return (
-    <header className="b360-topbar">
+    <header className="b360-topbar" aria-label="Cabeçalho principal">
       <div className="b360-shell">
         <div className="b360-toprow">
           {/* Assinatura horizontal oficial no desktop (sem redesenhar/recolorir); ícone >= 32px no mobile */}
@@ -47,6 +76,10 @@ export function Landing360Topbar({
               height={32}
             />
             <span className="b360-brand-text-mobile">
+          <a href="#inicio" className="b360-brand" aria-label="Birth Hub 360">
+            <span aria-hidden="true"><BH360LogoMark size={38} /></span>
+            <BH360LogoMark size={38} decorative />
+            <span>
               Birth Hub <strong>360°</strong>
             </span>
           </a>
@@ -85,6 +118,44 @@ export function Landing360Topbar({
             >
               Integrações
             </a>
+          {/* Seletor de Modo: Página Pública vs Command Center */}
+          <nav className="b360-mode-switch" aria-label="Alternar modo de visualização">
+            <button
+              id="btn-public"
+              type="button"
+              className="b360-mode-btn"
+              aria-pressed={viewMode === 'public'}
+              onClick={() => handleSwitchView('public')}
+              Página pública
+            </button>
+            <button
+              id="btn-command"
+              type="button"
+              className="b360-mode-btn"
+              aria-pressed={viewMode === 'command'}
+              onClick={() => handleSwitchView('command')}
+              Centro de comando
+            </button>
+          </nav>
+
+          {/* Links de navegação desktop */}
+            <a href="#destaques">11 módulos</a>
+            <a href="#ia">IA Comercial</a>
+            <a href="#provas-sociais">Confiança</a>
+            <a href="#demonstracao">Agendar demonstração</a>
+            <a href="#ecossistema">Integrações</a>
+            <a href="#provas-sociais">Confiança & Segurança</a>
+            <a href="#demonstracao">Agendar Demo</a>
+            {NAV_LINKS.map(({ id, label }) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                aria-current={activeId === id ? 'location' : undefined}
+                onClick={() => lockToSection(id)}
+              >
+                {label}
+              </a>
+            ))}
             <button
               type="button"
               onClick={handleOpenRoiSimulator}
@@ -107,11 +178,73 @@ export function Landing360Topbar({
             <a href="#demonstracao" className="b360-top-cta-primary">
               Solicitar demonstração
             </a>
+              Simular retorno
+          {/* Navegação mobile (<720px) — o topnav desktop é ocultado via CSS */}
+          <button
+            type="button"
+            className="b360-mobile-nav-toggle"
+            aria-expanded={mobileNavOpen}
+            aria-controls="b360-mobile-nav"
+            aria-label={mobileNavOpen ? 'Fechar menu de navegação' : 'Abrir menu de navegação'}
+            onClick={() => setMobileNavOpen((open) => !open)}
+          >
+            {mobileNavOpen ? (
+              <X className="w-5 h-5" aria-hidden="true" />
+            ) : (
+              <Menu className="w-5 h-5" aria-hidden="true" />
+            )}
+          </button>
+          {mobileNavOpen && (
+            <nav id="b360-mobile-nav" className="b360-mobile-nav" aria-label="Navegação móvel">
+              <a href="#destaques" onClick={() => setMobileNavOpen(false)}>
+                11 módulos
+              </a>
+              <a href="#ia" onClick={() => setMobileNavOpen(false)}>
+                IA Comercial
+              </a>
+              <a href="#provas-sociais" onClick={() => setMobileNavOpen(false)}>
+                Confiança
+              </a>
+              <a href="#demonstracao" onClick={() => setMobileNavOpen(false)}>
+                Agendar demonstração
+                Confiança & Segurança
+                Agendar Demo
+              </a>
+              <a href="#ecossistema" onClick={() => setMobileNavOpen(false)}>
+                Integrações
+              </a>
+              {NAV_LINKS.map(({ id, label }) => (
+                <a
+                  key={id}
+                  href={`#${id}`}
+                  aria-current={activeId === id ? 'location' : undefined}
+                  onClick={() => {
+                    lockToSection(id);
+                    setMobileNavOpen(false);
+                  }}
+                >
+                  {label}
+                </a>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  handleOpenRoiSimulator();
+                }}
+              >
+                Simular retorno
+                Simular ROI
+              </button>
+            </nav>
+          )}
 
             <button
               type="button"
               onClick={toggleTheme}
               className="b360-theme-btn"
+              className={`p-2 rounded-full border transition-colors ${theme === 'dark' ? 'border-slate-700/60 bg-slate-900/60 text-slate-300 hover:text-[#00D4FF]' : 'border-slate-300/80 bg-white/90 text-slate-700 hover:text-sky-600 shadow-sm'}`}
+              aria-pressed={theme === 'dark'}
               aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
               title={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
             >
@@ -119,6 +252,7 @@ export function Landing360Topbar({
                 <Sun className="w-4 h-4 text-[#FFC107]" aria-hidden="true" />
               ) : (
                 <Moon className="w-4 h-4 text-[#0E7490]" aria-hidden="true" />
+                <Moon className="w-4 h-4 text-[#0284c7] dark:text-[#00D4FF]" aria-hidden="true" />
               )}
             </button>
 
@@ -144,6 +278,11 @@ export function Landing360Topbar({
                 <Menu className="w-5 h-5" aria-hidden="true" />
               )}
             </button>
+            <Link to="/login" className="b360-aurora b360-small" onClick={handleGoToLogin}>
+              <span className="b360-aurora-inner">
+                Acessar Plataforma <span aria-hidden="true">→</span>
+              </span>
+            </Link>
           </div>
         </div>
 

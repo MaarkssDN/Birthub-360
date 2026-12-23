@@ -4,6 +4,74 @@ import { prisma, runInTransaction } from '../../../lib/prisma.js';
 import { CONTACT_STATUS, cleanCopyIdentifier } from '../../../lib/zod.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { Contact, ContactRepository, ContactSort } from '../domain/Contact.js';
+import { assertContactCompanyInTenant } from './companyOwnership.js';
+
+/**
+ * FIX-LEADS-49: a fronteira do adaptador Prisma seguia crua para chamador
+ * direto (IA/interno/importação, sem passar pelo contactSchema) — tenant/id/
+ * companyId, nome/cargo/departamento/canais/status e busca/ordenação em
+ * largura total ou com zero-width consultavam/gravavam fantasma e
+ * só-invisível passava como presente. Variante casa a forma limpa;
+ * tenant/id/nome/status/companyId só-invisível ou inválido é 400 sem
+ * consultar/gravar; campo opcional só-invisível vira null.
+ */
+function cleanOrganizationId(value: unknown): string {
+  if (typeof value !== 'string' || cleanCopyIdentifier(value) === '') {
+    throw new AppError('organizationId deve ser um identificador válido.', 400);
+  }
+  return cleanCopyIdentifier(value);
+}
+
+function cleanContactId(value: unknown): string {
+  if (typeof value !== 'string' || cleanCopyIdentifier(value) === '') {
+    throw new AppError('id do contato deve ser um identificador válido.', 400);
+  }
+  return cleanCopyIdentifier(value);
+}
+
+function cleanOptionalText(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) return value;
+  const cleaned = typeof value === 'string' ? cleanCopyIdentifier(value) : '';
+  return cleaned === '' ? null : cleaned;
+}
+
+function cleanContactWriteData<T extends Record<string, unknown>>(data: T): T {
+  const cleaned: Record<string, unknown> = { ...data };
+  if ('name' in cleaned) {
+    const name = typeof cleaned.name === 'string' ? cleanCopyIdentifier(cleaned.name) : '';
+    if (name === '') throw new AppError('Nome é obrigatório', 400);
+    cleaned.name = name;
+  }
+  for (const field of ['role', 'department', 'phone', 'whatsapp', 'linkedin', 'seniority']) {
+    if (field in cleaned) cleaned[field] = cleanOptionalText(cleaned[field]);
+  }
+  if ('email' in cleaned) {
+    const email = cleanOptionalText(cleaned.email);
+    cleaned.email = email == null ? email : email.toLowerCase();
+  }
+  if ('status' in cleaned && cleaned.status !== undefined) {
+    const status = typeof cleaned.status === 'string' ? cleanCopyIdentifier(cleaned.status) : '';
+    if (!(CONTACT_STATUS as readonly string[]).includes(status)) {
+      throw new AppError('status deve ser um status de contato válido.', 400);
+    }
+    cleaned.status = status;
+  }
+  if ('companyId' in cleaned && cleaned.companyId !== undefined && cleaned.companyId !== null) {
+    const companyId =
+      typeof cleaned.companyId === 'string' ? cleanCopyIdentifier(cleaned.companyId) : '';
+    if (companyId === '') throw new AppError('Empresa é obrigatória', 400);
+    cleaned.companyId = companyId;
+  }
+  if ('observations' in cleaned && typeof cleaned.observations === 'string') {
+    // Texto livre: grafia preservada, só o invisível sai.
+    const observations = cleaned.observations.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '').trim();
+    cleaned.observations = observations === '' ? null : observations;
+  }
+  if ('birthDate' in cleaned && typeof cleaned.birthDate === 'string') {
+    cleaned.birthDate = cleanCopyIdentifier(cleaned.birthDate);
+  }
+  return cleaned as T;
+}
 
 /**
  * FIX-LEADS-49: a fronteira do adaptador Prisma seguia crua para chamador
@@ -235,6 +303,13 @@ export class PrismaContactRepository implements ContactRepository {
     id: string,
     data: Partial<Contact> & { birthDate?: string | Date },
   ): Promise<Contact> {
+    const {
+      id: _ignoredId,
+      organizationId: _ignoredOrg,
+      ...safeData
+    } = data as Record<string, unknown>;
+    const updateData: Prisma.ContactUpdateInput = { ...safeData } as Prisma.ContactUpdateInput;
+    if (data.birthDate) updateData.birthDate = new Date(data.birthDate);
     organizationId = cleanOrganizationId(organizationId);
     id = cleanContactId(id);
     data = cleanContactWriteData(data as Record<string, unknown>) as typeof data;
@@ -260,6 +335,7 @@ export class PrismaContactRepository implements ContactRepository {
     // do pré-check + RLS) e sem transferência de tenant/soft-delete via payload.
     return prisma.contact.update({
       where: { id, organizationId },
+      data: updateData as Prisma.ContactUpdateInput,
       data: {
         ...updateData,
         id: undefined,

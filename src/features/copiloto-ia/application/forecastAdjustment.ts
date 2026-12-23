@@ -33,33 +33,47 @@ const HEALTH_DELTA_CAP = 15;
 export function computeAiProbabilityAdjustment(
   input: ForecastAdjustmentInput,
 ): ForecastAdjustmentResult {
-  const base = input.crmProbability ?? DEFAULT_CRM_PROBABILITY;
-  const healthDelta = input.dealHealthScore - 50;
-  const adjustment = Math.max(
-    -HEALTH_DELTA_CAP,
-    Math.min(HEALTH_DELTA_CAP, healthDelta * HEALTH_DELTA_WEIGHT),
+  // Entrada não finita é dado corrompido, não probabilidade: CRM inválido
+  // cai no padrão neutro e health inválido não ajusta — nunca NaN gravado.
+  const crmProbability =
+    input.crmProbability != null && Number.isFinite(input.crmProbability)
+      ? Math.max(0, Math.min(100, input.crmProbability))
+      : null;
+  const dealHealthScore = Number.isFinite(input.dealHealthScore)
+    ? Math.max(0, Math.min(100, input.dealHealthScore))
+    : 50;
+  const base = crmProbability ?? DEFAULT_CRM_PROBABILITY;
+  const healthDelta = dealHealthScore - 50;
+  // Ajuste inteiro: fracionário exibido arredondado divergia do
+  // probabilityAi (base exibida + ajuste exibido ≠ resultado).
+  const adjustment = Math.round(
+    Math.max(-HEALTH_DELTA_CAP, Math.min(HEALTH_DELTA_CAP, healthDelta * HEALTH_DELTA_WEIGHT)),
   );
-  const probabilityAi = Math.round(Math.max(0, Math.min(100, base + adjustment)));
+  const probabilityAi = Math.max(0, Math.min(100, Math.round(base) + adjustment));
 
   const reasons: string[] = [];
   reasons.push(
-    input.crmProbability != null
-      ? `Ponto de partida: probabilidade do CRM (${input.crmProbability}%).`
+    crmProbability != null
+      ? `Ponto de partida: probabilidade do CRM (${Math.round(crmProbability)}%).`
       : 'Ponto de partida: 50% — Lead ainda sem probabilidade preenchida no CRM.',
   );
-  if (Math.round(adjustment) > 0) {
+  if (adjustment > 0) {
     reasons.push(
-      `+${Math.round(adjustment)}pp: Deal Health Score desta conversa (${input.dealHealthScore}/100) acima da média.`,
+      `+${adjustment}pp: Deal Health Score desta conversa (${Math.round(dealHealthScore)}/100) acima da média.`,
     );
-  } else if (Math.round(adjustment) < 0) {
+  } else if (adjustment < 0) {
     reasons.push(
-      `${Math.round(adjustment)}pp: Deal Health Score desta conversa (${input.dealHealthScore}/100) abaixo da média.`,
+      `${adjustment}pp: Deal Health Score desta conversa (${Math.round(dealHealthScore)}/100) abaixo da média.`,
     );
   } else {
     reasons.push(
-      `Sem ajuste: Deal Health Score desta conversa (${input.dealHealthScore}/100) na média.`,
+      `Sem ajuste: Deal Health Score desta conversa (${Math.round(dealHealthScore)}/100) não desloca a probabilidade.`,
     );
   }
 
-  return { probabilityAi, reasons };
+  if (Math.round(base) + adjustment !== probabilityAi) {
+    reasons.push(`Resultado limitado a ${probabilityAi}% (faixa 0–100).`);
+  }
+  reasons.push(`Probabilidade IA resultante: ${probabilityAi}%.`);
+  return { probabilityAi, reasons: [...new Set(reasons)].slice(0, 10).map((r) => r.slice(0, 500)) };
 }

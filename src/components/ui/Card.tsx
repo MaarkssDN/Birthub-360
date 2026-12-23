@@ -6,6 +6,7 @@ import { BorderBeam, type BorderBeamProps } from './BorderBeam.js';
 
 const cardVariants = cva(
   'bh-platform-card relative overflow-hidden rounded-2xl sm:rounded-3xl text-ink motion-safe:transition-[border-color,box-shadow,transform,background-color] motion-safe:duration-200 ease-out border border-line bg-surface/95 dark:bg-[#16171B]/95 backdrop-blur-xl shadow-[0_4px_24px_-2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_4px_24px_-2px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.07)] hover:shadow-[0_8px_32px_-4px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_8px_32px_-4px_rgba(0,212,255,0.12)] motion-safe:hover:-translate-y-0.5',
+  'bh-platform-card relative overflow-hidden rounded-2xl sm:rounded-3xl text-ink transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 ease-out border border-line bg-surface/95 dark:bg-[#16171B]/95 backdrop-blur-xl shadow-[0_4px_24px_-2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_4px_24px_-2px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.07)] hover:shadow-[0_8px_32px_-4px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_8px_32px_-4px_rgba(0,212,255,0.12)] motion-safe:hover:-translate-y-0.5',
   {
     variants: {
       variant: {
@@ -17,7 +18,7 @@ const cardVariants = cva(
         elevated:
           'shadow-[0_12px_40px_-6px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_40px_-6px_rgba(0,0,0,0.5)] border-line hover:border-line-strong',
         interactive:
-          'group cursor-pointer hover:border-brand/40 hover:bg-surface-interactive hover:shadow-[0_10px_32px_-4px_rgba(0,0,0,0.08)] active:translate-y-0 active:scale-[0.99]',
+          'group cursor-pointer hover:border-brand/40 hover:bg-surface-interactive hover:shadow-[0_10px_32px_-4px_rgba(0,0,0,0.08)] motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99]',
         surface: 'bg-surface-2 border border-line shadow-none hover:border-line-strong',
         panel: 'hover:border-line-strong',
         metric: 'hover:border-brand/40',
@@ -28,11 +29,11 @@ const cardVariants = cva(
         bento: 'hover:border-brand/35',
         cosmic: 'border-brand/30 dark:border-brand/40 shadow-[0_4px_24px_rgba(0,212,255,0.15)]',
         glass:
-          'border border-line bg-surface/80 dark:bg-[#16171B]/80 backdrop-blur-2xl shadow-card hover:border-line-strong',
+          'border border-line bg-surface/80 dark:bg-[#16171B]/80 backdrop-blur-lg shadow-card hover:border-line-strong',
         neon: 'border-brand/40 shadow-[0_0_24px_rgba(0,212,255,0.18)] hover:border-brand',
         // Estilo orgânico inspirado em Ronas IT / Spatial UI (pill card)
         organic:
-          'rounded-3xl border border-line/70 bg-white dark:bg-[#18191E] shadow-[0_4px_24px_-2px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_4px_24px_-2px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] hover:scale-[1.01] transition-transform duration-200',
+          'rounded-3xl border border-line/70 bg-white dark:bg-[#18191E] shadow-[0_4px_24px_-2px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_4px_24px_-2px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] motion-safe:hover:scale-[1.01] transition-transform duration-200',
       },
       padding: {
         default: 'p-6',
@@ -82,6 +83,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
       onMouseEnter,
       onMouseLeave,
       onClick,
+      'aria-busy': ariaBusy,
       ...props
     },
     ref,
@@ -156,7 +158,13 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
             }
           : {})}
         {...props}
+        aria-busy={isLoading ? true : ariaBusy}
       >
+        {isLoading && (
+          <span role="status" className="sr-only">
+            Carregando…
+          </span>
+        )}
         {spotlight && isHovered && (
           <div
             aria-hidden="true"
@@ -205,9 +213,14 @@ const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDiv
 );
 CardHeader.displayName = 'CardHeader';
 
-const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement>>(
-  ({ className, ...props }, ref) => (
-    <h3
+export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
+  /** Nível do heading (h2–h6) para respeitar a hierarquia da página. Padrão: h3. */
+  as?: 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+}
+
+const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
+  ({ className, as: Heading = 'h3', ...props }, ref) => (
+    <Heading
       ref={ref}
       className={cn(
         'font-display font-bold leading-tight tracking-[-0.02em] text-title-default',

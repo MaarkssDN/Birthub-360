@@ -8,6 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const bitrixConnectionMock = {
   findFirst: vi.fn(),
   create: vi.fn(),
+  updateMany: vi.fn(),
+  findMany: vi.fn(),
 };
 vi.mock('@/lib/prisma', () => ({
   prisma: { bitrixConnection: bitrixConnectionMock },
@@ -43,12 +45,13 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+// Fixture sintética, sem credencial real: token é marcador FAKE-*-DE-TESTE.
 describe('connectBitrix — SSRF real (guard não mockado)', () => {
   it('rejeita e nunca persiste um webhook apontando para IP privado/reservado', async () => {
     const { connectBitrix } = await import('../connections.js');
 
     await expect(
-      connectBitrix('org-a', 'https://169.254.169.254/rest/1/token/', 'Meu Bitrix'),
+      connectBitrix('org-a', 'https://169.254.169.254/rest/1/FAKE-TOKEN-DE-TESTE/', 'Meu Bitrix'),
     ).rejects.toThrow(/não permitido/i);
 
     expect(fetchMock).not.toHaveBeenCalled();
@@ -59,7 +62,7 @@ describe('connectBitrix — SSRF real (guard não mockado)', () => {
     const { connectBitrix } = await import('../connections.js');
 
     await expect(
-      connectBitrix('org-a', 'https://127.0.0.1/rest/1/token/', 'Meu Bitrix'),
+      connectBitrix('org-a', 'https://127.0.0.1/rest/1/FAKE-TOKEN-DE-TESTE/', 'Meu Bitrix'),
     ).rejects.toThrow(/não permitido/i);
 
     expect(fetchMock).not.toHaveBeenCalled();
@@ -72,10 +75,11 @@ describe('connectBitrix — SSRF real (guard não mockado)', () => {
   // IP público literal exercita o mesmo caminho de aceitação sem depender de rede.
   it('conecta e persiste normalmente uma URL pública válida', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ result: 'ok' }));
+    bitrixConnectionMock.findMany.mockResolvedValue([]);
     bitrixConnectionMock.create.mockResolvedValue({ id: 'conn-1' });
     const { connectBitrix } = await import('../connections.js');
 
-    const result = await connectBitrix('org-a', 'https://8.8.8.8/rest/1/token/', 'Birth Hub 360');
+    const result = await connectBitrix('org-a', 'https://8.8.8.8/rest/1/FAKE-TOKEN-DE-TESTE/', 'Birth Hub 360');
 
     expect(result.id).toBe('conn-1');
     expect(bitrixConnectionMock.create).toHaveBeenCalledWith(
@@ -92,7 +96,7 @@ describe('testBitrixConnection — gap de auditoria: revalida SSRF mesmo para co
     // efeito prático de um DNS rebinding acontecido depois do cadastro original (o cadastro
     // validou um IP público na época; agora o guard precisa recusar de novo).
     bitrixConnectionMock.findFirst.mockResolvedValue({
-      webhookUrl: 'https://10.0.0.5/rest/1/token/',
+      webhookUrl: 'https://10.0.0.5/rest/1/FAKE-TOKEN-DE-TESTE/',
     });
     const { testBitrixConnection } = await import('../connections.js');
 
@@ -102,7 +106,7 @@ describe('testBitrixConnection — gap de auditoria: revalida SSRF mesmo para co
 
   it('testa a conexão de verdade quando a URL persistida é pública', async () => {
     bitrixConnectionMock.findFirst.mockResolvedValue({
-      webhookUrl: 'https://8.8.8.8/rest/1/token/',
+      webhookUrl: 'https://8.8.8.8/rest/1/FAKE-TOKEN-DE-TESTE/',
     });
     fetchMock.mockResolvedValue(jsonResponse({ result: 'ok' }));
     const { testBitrixConnection } = await import('../connections.js');
@@ -111,5 +115,79 @@ describe('testBitrixConnection — gap de auditoria: revalida SSRF mesmo para co
 
     expect(result.success).toBe(true);
     expect(fetchMock).toHaveBeenCalled();
+  });
+});
+
+
+describe('escritas de credencial — escopo de tenant na escrita, não só na leitura', () => {
+  it('regenerateWebhookSecret grava com id + organizationId e devolve o segredo uma vez', async () => {
+    bitrixConnectionMock.findFirst.mockResolvedValue({ id: 'conn-1' });
+    bitrixConnectionMock.updateMany.mockResolvedValue({ count: 1 });
+    const { regenerateWebhookSecret } = await import('../connections.js');
+
+    const result = await regenerateWebhookSecret('org-a', 'conn-1');
+
+    expect(result.webhookSecret).toMatch(/^[0-9a-f]{64}$/);
+    expect(bitrixConnectionMock.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'conn-1', organizationId: 'org-a' } }),
+    );
+  });
+
+  it('regenerateWebhookSecret falha fechado quando a escrita não atinge a conexão do tenant', async () => {
+    bitrixConnectionMock.findFirst.mockResolvedValue({ id: 'conn-1' });
+    bitrixConnectionMock.updateMany.mockResolvedValue({ count: 0 });
+    const { regenerateWebhookSecret } = await import('../connections.js');
+
+    await expect(regenerateWebhookSecret('org-a', 'conn-1')).rejects.toThrow(/não encontrada/i);
+  });
+
+  it('setInboundEventsEnabled grava com id + organizationId e falha fechado com count 0', async () => {
+    bitrixConnectionMock.findFirst.mockResolvedValue({ id: 'conn-1', webhookSecret: 'x' });
+    bitrixConnectionMock.updateMany.mockResolvedValue({ count: 1 });
+    const { setInboundEventsEnabled } = await import('../connections.js');
+
+    await setInboundEventsEnabled('org-a', 'conn-1', true);
+    expect(bitrixConnectionMock.updateMany).toHaveBeenCalledWith({
+      where: { id: 'conn-1', organizationId: 'org-a' },
+      data: { inboundEventsEnabled: true },
+    });
+
+    bitrixConnectionMock.updateMany.mockResolvedValue({ count: 0 });
+    await expect(setInboundEventsEnabled('org-b', 'conn-1', false)).rejects.toThrow(
+      /não encontrada/i,
+    );
+  });
+});
+
+
+describe('connectBitrix — mesmo portal não duplica na organização', () => {
+  it('recusa 409 quando o domínio do portal já tem conexão na organização', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ result: 'ok' }));
+    bitrixConnectionMock.findMany.mockResolvedValue([
+      { webhookUrl: 'https://8.8.8.8/rest/9/FAKE-OUTRO-TOKEN-DE-TESTE/' },
+    ]);
+    const { connectBitrix } = await import('../connections.js');
+
+    await expect(connectBitrix('org-a', 'https://8.8.8.8/rest/1/FAKE-TOKEN-DE-TESTE/', 'Dup')).rejects.toThrow(
+      /já está conectado/i,
+    );
+    expect(bitrixConnectionMock.create).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('connectBitrix — forma estrita da URL-credencial', () => {
+  it.each([
+    'https://8.8.8.8/rest/1/FAKE-TOKEN-DE-TESTE/?debug=1',
+    'https://user:pass@8.8.8.8/rest/1/FAKE-TOKEN-DE-TESTE/',
+    'https://8.8.8.8/rest/1/FAKE-TOKEN-DE-TESTE/profile.json',
+    'http://8.8.8.8/rest/1/FAKE-TOKEN-DE-TESTE/',
+    'https://8.8.8.8/outro/1/FAKE-TOKEN-DE-TESTE/',
+  ])('recusa %s sem bater na rede nem persistir', async (url) => {
+    const { connectBitrix } = await import('../connections.js');
+
+    await expect(connectBitrix('org-a', url, 'X')).rejects.toThrow(/inválida/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(bitrixConnectionMock.create).not.toHaveBeenCalled();
   });
 });

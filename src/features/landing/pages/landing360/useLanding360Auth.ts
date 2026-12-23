@@ -45,6 +45,7 @@ export function useLanding360Auth({
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMessage('');
     setSuccessMessage('');
 
@@ -83,12 +84,20 @@ export function useLanding360Auth({
           callbackURL: postLoginTarget,
         });
 
-        if (result.error) {
-          setErrorMessage(result.error.message || 'Credenciais inválidas. Tente novamente.');
+        // Verdade de estado: sem `data` não há sessão comprovada — um
+        // resultado ambíguo ({ data: null, error: null }) não navega.
+        if (result.error || !result.data) {
+          setErrorMessage(
+            result.error?.message ||
+              'Não foi possível confirmar o acesso. Tente novamente.',
+          );
           setIsSubmitting(false);
           return;
         }
 
+        // Reset antes de navegar: se a rota não desmontar o formulário,
+        // ele não pode ficar travado em submitting para sempre.
+        setIsSubmitting(false);
         void navigate(postLoginTarget, { replace: true });
       } else if (authMode === 'signup') {
         const result = await authClient.signUp.email({
@@ -98,9 +107,10 @@ export function useLanding360Auth({
           callbackURL: postLoginTarget,
         });
 
-        if (result.error) {
+        if (result.error || !result.data) {
           setErrorMessage(
-            result.error.message || 'Erro ao solicitar provisionamento. Verifique os dados.',
+            result.error?.message ||
+              'Não foi possível confirmar a solicitação. Verifique os dados e tente novamente.',
           );
           setIsSubmitting(false);
           return;
@@ -116,8 +126,10 @@ export function useLanding360Auth({
           redirectTo: '/reset-password',
         });
 
-        if (result.error) {
-          setErrorMessage(result.error.message || 'Não foi possível enviar o link de redefinição.');
+        if (result.error || !result.data) {
+          setErrorMessage(
+            result.error?.message || 'Não foi possível enviar o link de redefinição.',
+          );
           setIsSubmitting(false);
           return;
         }
@@ -132,6 +144,7 @@ export function useLanding360Auth({
   };
 
   const handleSsoSubmit = async () => {
+    if (isSubmitting) return;
     SoundFX.play('confirm');
     setErrorMessage('');
     setSuccessMessage('');
@@ -151,21 +164,38 @@ export function useLanding360Auth({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ domain: targetDomain }),
       });
-      const data = await res.json();
+      const data = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        error?: string;
+        provider?: unknown;
+        providerName?: unknown;
+      } | null;
 
-      if (!res.ok || !data.success) {
+      // Sucesso ambíguo não conecta: exige success + provider válido.
+      if (!res.ok || data?.success !== true || typeof data.provider !== 'string' || !data.provider) {
         setErrorMessage(
-          data.error || 'Provedor SSO corporativo não configurado para este domínio.',
+          data?.error || 'Provedor SSO corporativo não configurado para este domínio.',
         );
         setIsSubmitting(false);
         return;
       }
 
-      setSuccessMessage(`Conectando ao provedor empresarial ${data.providerName}...`);
-      await authClient.signIn.social({
+      const providerName =
+        typeof data.providerName === 'string' && data.providerName
+          ? data.providerName
+          : data.provider;
+      setSuccessMessage(`Conectando ao provedor empresarial ${providerName}...`);
+      const social = await authClient.signIn.social({
         provider: data.provider,
         callbackURL: postLoginTarget,
       });
+      if (social?.error) {
+        setSuccessMessage('');
+        setErrorMessage(
+          social.error.message || 'Falha ao iniciar autenticação SSO. Tente novamente.',
+        );
+        setIsSubmitting(false);
+      }
     } catch (err: any) {
       setErrorMessage(err.message || 'Falha ao contatar serviço de autenticação SSO.');
       setIsSubmitting(false);
@@ -173,11 +203,20 @@ export function useLanding360Auth({
   };
 
   const handleTabKeyDown = (e: React.KeyboardEvent, currentTab: 'email' | 'sso') => {
+    const tabs = ['email', 'sso'] as const;
+    let nextTab: (typeof tabs)[number] | null = null;
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault();
-      const nextTab = currentTab === 'email' ? 'sso' : 'email';
-      setAuthMethod(nextTab);
+      nextTab = currentTab === 'email' ? 'sso' : 'email';
+    } else if (e.key === 'Home') {
+      nextTab = tabs[0];
+    } else if (e.key === 'End') {
+      nextTab = tabs[tabs.length - 1];
     }
+    if (!nextTab) return;
+    e.preventDefault();
+    setAuthMethod(nextTab);
+    // Roving tabindex: o foco acompanha a aba selecionada (padrao WAI-ARIA tabs).
+    document.getElementById(`auth-tab-${nextTab}`)?.focus();
   };
   return {
     authMode,

@@ -46,18 +46,22 @@ export const litellmProvider: ProviderAdapter = {
       targetApiKey = env.OPENWEBUI_SECRET || '';
     }
 
-    return callProvider('litellm', () =>
-      requestChatCompletion(
-        targetUrl,
-        targetApiKey,
-        params.resolvedModel,
-        params.messages,
-        params.temperature,
-        params.agentContext,
-        params.timeoutMs,
-        true, // LiteLLM usa user/metadata para atribuir a chamada ao agente que a originou.
-        { tools: params.tools, toolChoice: params.toolChoice },
-      ),
+    return callProvider(
+      'litellm',
+      () =>
+        requestChatCompletion(
+          targetUrl,
+          targetApiKey,
+          params.resolvedModel,
+          params.messages,
+          params.temperature,
+          params.agentContext,
+          params.timeoutMs,
+          true, // LiteLLM usa user/metadata para atribuir a chamada ao agente que a originou.
+          { tools: params.tools, toolChoice: params.toolChoice, signal: params.signal },
+        ),
+      undefined,
+      params.signal,
     );
   },
 };

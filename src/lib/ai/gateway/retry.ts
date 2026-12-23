@@ -17,8 +17,19 @@
 export const MAX_ATTEMPTS_PER_LEG = 3;
 export const RETRY_BASE_DELAY_MS = 300;
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 /**
@@ -63,19 +74,23 @@ export async function withRetry<T>(
   fn: () => Promise<T>,
   retries: number = 1,
   backoffMs: number = 400,
+  signal?: AbortSignal,
 ): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
+    signal?.throwIfAborted();
     try {
       return await fn();
     } catch (error: any) {
+      // Abort do chamador não é falha transitória: nunca reexecuta nem espera backoff.
+      signal?.throwIfAborted();
       lastError = error;
       if (attempt === retries || !isRetryableAiError(error)) throw error;
       const suggestedMs =
         error instanceof Error ? extractSuggestedRetryDelayMs(error.message) : null;
       const delay =
         suggestedMs !== null ? Math.max(suggestedMs + 50, backoffMs) : backoffMs * (attempt + 1);
-      await sleep(delay);
+      await sleep(delay, signal);
     }
   }
   throw lastError;

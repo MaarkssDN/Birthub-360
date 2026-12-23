@@ -23,6 +23,11 @@ export type ExtractionFileFormat = 'csv' | 'xlsx' | 'json';
 
 const STORAGE_ROOT = path.resolve(env.BITRIX_EXTRACTION_STORAGE_DIR || './data/bitrix-extractions');
 
+/** Raiz única do storage de extrações — spool e varredura de órfãos leem daqui, não de process.env. */
+export function extractionStorageRoot(): string {
+  return STORAGE_ROOT;
+}
+
 const CSV_FORMULA_PREFIX_REGEX = /^[=+\-@\t\r]/;
 
 export interface ExtractionEntityDataset {
@@ -45,7 +50,10 @@ function extractionFilePath(organizationId: string, runId: string, filename: str
 }
 
 async function ensureRunDir(organizationId: string, runId: string): Promise<void> {
-  await fs.mkdir(runDir(organizationId, runId), { recursive: true });
+  // PII em claro: dir 0o700 (chmod cobre pré-existente com permissão default).
+  const dir = runDir(organizationId, runId);
+  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+  await fs.chmod(dir, 0o700);
 }
 
 export async function writeExtractionFile(
@@ -56,7 +64,8 @@ export async function writeExtractionFile(
 ): Promise<{ sizeBytes: number }> {
   await ensureRunDir(organizationId, runId);
   const filePath = extractionFilePath(organizationId, runId, filename);
-  await fs.writeFile(filePath, content);
+  await fs.writeFile(filePath, content, { mode: 0o600 });
+  await fs.chmod(filePath, 0o600);
   const stat = await fs.stat(filePath);
   return { sizeBytes: stat.size };
 }
@@ -75,6 +84,26 @@ export async function readExtractionFile(
 }
 
 /** Remove todos os arquivos gerados de uma execução — usado pelo cancelamento/expurgo futuro (ver seção LGPD do handoff do schema: excluir o histórico precisa remover o arquivo, não só a linha). */
+/** Remove só os arquivos finais gerados, preservando `spool/` — retry manual retoma do cursor. */
+export async function deleteExtractionGeneratedFiles(
+  organizationId: string,
+  runId: string,
+): Promise<void> {
+  const dir = runDir(organizationId, runId);
+  let entries: string[];
+  try {
+    entries = await fs.readdir(dir);
+  } catch (err: any) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw err;
+  }
+  await Promise.all(
+    entries
+      .filter((entry) => entry !== 'spool')
+      .map((entry) => fs.rm(path.join(dir, entry), { recursive: true, force: true })),
+  );
+}
+
 export async function deleteExtractionRunFiles(
   organizationId: string,
   runId: string,

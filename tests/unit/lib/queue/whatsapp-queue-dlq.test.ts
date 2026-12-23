@@ -212,6 +212,7 @@ describe('WhatsApp Command Worker — Dead Letter Queue & Error Classification (
         leadId: 'lead-1',
         enforceBusinessWindow: true,
         fromWorker: true,
+        correlationId: 'corr-1',
       },
     );
   });
@@ -229,6 +230,7 @@ describe('WhatsApp Command Worker — Dead Letter Queue & Error Classification (
       undefined,
       {
         fromWorker: true,
+        correlationId: 'corr-1',
       },
     );
   });

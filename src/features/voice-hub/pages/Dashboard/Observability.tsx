@@ -148,7 +148,7 @@ export default function ObservabilityPage() {
           <button
             type="button"
             onClick={() => setAutoRefresh(!autoRefresh)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
               autoRefresh
                 ? 'bg-brand/10 border-brand/25 text-brand dark:bg-brand/20'
                 : 'bg-white border-slate-200 text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300'
@@ -360,6 +360,7 @@ export default function ObservabilityPage() {
 
               <div className="overflow-y-auto max-h-96">
                 <Table>
+                  <caption className="sr-only">Traces e spans OpenTelemetry</caption>
                   <TableHead>
                     <TableRow>
                       <TableCell isHeader>Span Name / Operation</TableCell>
@@ -375,7 +376,7 @@ export default function ObservabilityPage() {
                         <TableRow
                           key={span.id}
                           onClick={() => setSelectedSpan(span)}
-                          className={`cursor-pointer transition-all ${
+                          className={`cursor-pointer transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                             isSelected ? 'bg-brand/5 dark:bg-brand/10 border border-line' : ''
                           }`}
                         >
@@ -443,7 +444,7 @@ export default function ObservabilityPage() {
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
                       Tags & Atributos OTEL
                     </span>
-                    <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-x-auto max-h-56">
+                    <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-x-auto max-h-56" tabIndex={0} role="group" aria-label="Tags e atributos OTEL (área com rolagem)">
                       <pre className="text-[11px] font-mono text-slate-700 dark:text-slate-300 leading-tight">
                         {JSON.stringify(selectedSpan.attributes, null, 2)}
                       </pre>

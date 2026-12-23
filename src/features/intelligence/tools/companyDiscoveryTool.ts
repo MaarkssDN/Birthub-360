@@ -19,6 +19,12 @@ import type { ProspectCriteria } from '../../prospecting/domain/prospectTypes.js
  * - localizacao: região/estado/cidade
  * - quantidade: número de empresas a descobrir
  */
+/** Providers pagos (Apollo/Google Places) só com opt-in explícito do operador
+ *  via ambiente — nunca hardcoded true: a LLM não autoriza gasto (R$ 0 por padrão). */
+export function paidDiscoveryAuthorized(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.AI_DISCOVERY_PAID_PROVIDERS === 'true';
+}
+
 export const companyDiscoveryTool = tool(
   async ({
     segmento,
@@ -31,6 +37,10 @@ export const companyDiscoveryTool = tool(
     estado,
     cidade,
   }) => {
+    const organizationId = getTenantId();
+    if (!organizationId) {
+      return JSON.stringify({ success: false, erro: 'Contexto de organização ausente' }, null, 2);
+    }
     try {
       logger.info(
         { segmento, faturamentoMin, faturamentoMax, porte, localizacao, quantidade },
@@ -42,7 +52,7 @@ export const companyDiscoveryTool = tool(
         localizacao,
         quantidade: quantidade || 10,
         modoPesquisa: 'equilibrado',
-        autorizarPagos: true,
+        autorizarPagos: paidDiscoveryAuthorized(),
       };
 
       // Adicionar filtros opcionais
@@ -57,7 +67,6 @@ export const companyDiscoveryTool = tool(
       if (faturamentoMin) criteria.faturamentoMin = faturamentoMin / 5;
       if (faturamentoMax) criteria.faturamentoMax = faturamentoMax / 5;
 
-      const organizationId = getTenantId();
       const result = await discoverCandidates(criteria, organizationId);
 
       logger.info(

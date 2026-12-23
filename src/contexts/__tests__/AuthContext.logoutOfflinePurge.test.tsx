@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const clearQueueMock = vi.fn().mockResolvedValue(undefined);
+const purgeAllMock = vi.fn().mockResolvedValue(undefined);
 const signOutMock = vi.fn().mockResolvedValue({});
 const scrubMock = vi.fn();
 
@@ -41,6 +42,7 @@ vi.mock('../../features/mobile/offlineSync.service.js', () => ({
 vi.mock('../../mobile/security/storage.js', () => ({
   mobileTokenStorage: {
     scrubInsecureLocalStorage: (...args: unknown[]) => scrubMock(...args),
+    purgeAll: (...args: unknown[]) => purgeAllMock(...args),
   },
 }));
 
@@ -60,6 +62,8 @@ beforeEach(() => {
   // teste não podem vazar para o próximo.
   clearQueueMock.mockReset();
   clearQueueMock.mockResolvedValue(undefined);
+  purgeAllMock.mockReset();
+  purgeAllMock.mockResolvedValue(undefined);
   signOutMock.mockReset();
   signOutMock.mockResolvedValue({});
   scrubMock.mockReset();
@@ -130,6 +134,45 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
       expect.stringContaining('Expurgo da fila offline excedeu 3s'),
     );
     warnSpy.mockRestore();
+  }, 60000);
+
+  it('chama mobileTokenStorage.purgeAll() antes do redirect (H80: purgeAll sem chamador)', async () => {
+    purgeAllMock.mockImplementation(async () => {
+      eventOrder.push('purgeAll');
+    });
+
+    render(
+      <AuthProvider>
+        <LogoutButton />
+      </AuthProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'sair' }));
+
+    await waitFor(() => expect(hrefSet).toContain('/login'));
+
+    expect(purgeAllMock).toHaveBeenCalledTimes(1);
+    expect(eventOrder.indexOf('purgeAll')).toBeLessThan(eventOrder.indexOf('redirect'));
+  });
+
+  it('ainda redireciona para /login se purgeAll falhar (best-effort)', async () => {
+    purgeAllMock.mockRejectedValue(new Error('backend falhou'));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(
+      <AuthProvider>
+        <LogoutButton />
+      </AuthProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'sair' }));
+
+    await waitFor(() => expect(hrefSet).toContain('/login'));
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Erro ao purgar credenciais mobile no logout:',
+      expect.any(Error),
+    );
+    errorSpy.mockRestore();
   });
 
   it('ainda redireciona para /login se clearQueue falhar (best-effort)', async () => {

@@ -153,13 +153,21 @@ describe('Lead Score Calculator (BANT / SPIN)', () => {
     expect(result.temperature).toBe('Frio');
   });
 
-  it('normaliza caixa, espaços, acentos e separadores (determinismo de entrada)', () => {
+  it('valor BANT com caixa/acento/bordas/separador pontua igual ao canônico', () => {
     const result = calculateLeadScore({
+      budget: ' Aprovado ',
+      authority: 'decisor',
+      need: 'Medio',
+      timing: 'IMEDIATO-30D',
+    });
+
+  it('normaliza caixa, espaços e acentos (determinismo de entrada)', () => {
       budget: '  APROVADO ',
       authority: ' DECISOR',
       need: 'MÉDIO',
+      timing: ' Imediato_30D ',
+  it('normaliza caixa, espaços, acentos e separadores (determinismo de entrada)', () => {
       timing: ' IMEDIATO-30D ',
-    });
     expect(result.breakdown).toEqual({
       budgetScore: 25,
       authorityScore: 25,

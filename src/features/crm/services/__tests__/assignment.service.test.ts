@@ -18,6 +18,7 @@ vi.mock('../../../../lib/queue/redis.js', () => ({ connection: connectionMock })
 
 const loggerMock = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 vi.mock('../../../../lib/logger.js', () => ({ logger: loggerMock }));
+vi.mock('../../../../lib/logger.js', () => ({ logger: { warn: vi.fn() } }));
 
 const recordLeadFieldChanges = vi.fn().mockResolvedValue(undefined);
 vi.mock('../../../../shared/services/leadFieldChangeHistory.service.js', () => ({
@@ -30,6 +31,9 @@ const closers = [
   { id: 'closer-a', name: 'Closer A', createdAt: new Date('2026-01-01') },
   { id: 'closer-b', name: 'Closer B', createdAt: new Date('2026-01-02') },
   { id: 'closer-c', name: 'Closer C', createdAt: new Date('2026-01-03') },
+  { id: 'closer-a', role: 'CLOSER', createdAt: new Date('2026-01-01') },
+  { id: 'closer-b', role: 'CLOSER', createdAt: new Date('2026-01-02') },
+  { id: 'closer-c', role: 'CLOSER', createdAt: new Date('2026-01-03') },
 ];
 
 function expectedCloser(organizationId: string, cursor: number): string {
@@ -50,6 +54,9 @@ function arrangeHappyPath() {
 afterEach(() => {
   vi.clearAllMocks();
 });
+
+prismaMock.lead.findFirst.mockResolvedValue({ owner: null });
+prismaMock.lead.updateMany.mockResolvedValue({ count: 1 });
 
 describe('assignLeadRoundRobin', () => {
   it('retorna null e não consome cursor quando não há CLOSER na organização', async () => {
@@ -76,6 +83,9 @@ describe('assignLeadRoundRobin', () => {
     expect(prismaMock.lead.updateMany).toHaveBeenNthCalledWith(1, {
       where: { id: 'lead-1', organizationId: 'org-1', owner: null, deletedAt: null },
       data: { owner: first },
+    expect(result).toBe('closer-a');
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledWith({
+      data: { owner: 'closer-a' },
     });
   });
 

@@ -3,6 +3,7 @@ import {
   type ProviderResponse,
   type ProviderInput,
   type ProviderContext,
+  type ProviderOptions,
 } from './BaseProvider.js';
 import { logger } from '../../logger.js';
 
@@ -15,7 +16,7 @@ export class AnthropicProvider extends BaseProvider {
     logger.debug(`[${this.name}] Initialized`);
   }
 
-  public async process(input: ProviderInput, context?: ProviderContext): Promise<ProviderResponse> {
+  public async process(input: ProviderInput, context?: ProviderContext, options?: ProviderOptions): Promise<ProviderResponse> {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
       // Must throw, not return a fake success — see GeminiProvider.process for why. A swallowed
@@ -39,7 +40,10 @@ export class AnthropicProvider extends BaseProvider {
           system: systemMessage,
           messages: [{ role: 'user', content: String(input) }],
           max_tokens: 1024,
+          // Anthropic aceita 0–1; config da sessão permite até 2.
+          temperature: Math.min(options?.temperature ?? 0.7, 1),
         }),
+        signal: AbortSignal.timeout(30_000),
       });
 
       if (!res.ok) {

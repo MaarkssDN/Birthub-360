@@ -74,8 +74,24 @@ export function civilDayKey(instant: Date): string {
   }).format(instant);
 }
 
+/**
+ * Chave de dia civil limpa (FIX-AGENDA-63): as primitivas abaixo recebiam
+ * a chave crua — largura total/invisível de cópia virava NaN/Invalid Date
+ * (e `civilDayStartUtc` lançava no Intl), apesar de todo o restante da
+ * pilha já limpar. Só-invisível/inexistente segue inválida, sem inventar
+ * dia nem deslocar para o mês seguinte.
+ */
+function cleanDayKey(key: string): string {
+  return cleanCalendarLabel(key);
+}
+
 /** Instante UTC da meia-noite civil de `key` (YYYY-MM-DD) em America/Sao_Paulo. */
 export function civilDayStartUtc(key: string): Date {
+  const [y, mo, d] = cleanDayKey(key).split('-').map(Number);
+  const probe = new Date(Date.UTC(y, mo - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) {
+    return new Date(Number.NaN);
+  }
   const [y, mo, d] = key.split('-').map(Number);
   const wallAsUtc = Date.UTC(y, mo - 1, d);
   const offsetMs = (instant: Date) => {
@@ -116,7 +132,11 @@ export function dayKey(date: Date): string {
 
 /** Converte uma chave YYYY-MM-DD de volta para Date local à meia-noite. */
 export function dayKeyToDate(key: string): Date {
-  const [y, m, d] = key.split('-').map(Number);
+  const [y, m, d] = cleanDayKey(key).split('-').map(Number);
+  const probe = new Date(Date.UTC(y, m - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== d) {
+    return new Date(Number.NaN);
+  }
   return new Date(y, m - 1, d);
 }
 
@@ -210,6 +230,10 @@ export function validateBookingLinkForm(form: {
   // eram recusados antes do POST e título só-invisível passava no
   // comprimento. Valida na forma limpa, a mesma que o servidor grava.
   const title = cleanCalendarLabel(form.title);
+  // FIX-AGENDA-63: o servidor passou a gravar slug em minúsculas a partir
+  // de caixa alta (FIX-AGENDA-62), mas este validador seguia recusando —
+  // o cliente barrava o que o servidor aceita. Valida na forma gravada.
+  const slug = cleanCalendarLabel(form.slug).toLowerCase();
   const slug = cleanCalendarLabel(form.slug);
   if (title.length < 3 || title.length > 100) {
     return 'O título deve ter entre 3 e 100 caracteres.';

@@ -7,6 +7,7 @@ import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { CopilotoBitrixWritebackUseCases } from '../application/CopilotoBitrixWritebackUseCases.js';
 import type { CopilotoIaUseCases } from '../application/CopilotoIaUseCases.js';
+import { cleanLeadLookupQuery } from '../application/leadLookup.js';
 import type {
   CopilotoConversationSource,
   CopilotoConversationStatus,
@@ -25,9 +26,16 @@ const VALID_STATUSES: CopilotoConversationStatus[] = [
 ];
 const VALID_ENTITY_TYPES: CopilotoCrmEntityType[] = ['LEAD', 'COMPANY', 'CONTACT'];
 
+// FIX-LEADS-69: fronteira HTTP — artefato de cópia (fullwidth/invisível) em enum/id/código
+// casa a forma limpa antes de validar enum/filtro (antes: enum em variante era 400 indevido e
+// filtro status em variante era ignorado, alargando a listagem). Só-invisível vale ausente:
+// obrigatório falha explícito, opcional vira undefined, filtro informado falha sem alargar.
+// Texto livre (título, transcrição, valor sugerido) preserva a grafia — só o só-invisível sai.
+const cleanCopy = cleanLeadLookupQuery;
+
 function requireString(body: Record<string, unknown>, field: string): string {
   const value = body[field];
-  if (typeof value !== 'string' || !value.trim()) {
+  if (typeof value !== 'string' || !cleanCopy(value)) {
     throw new AppError(`Campo obrigatório: "${field}".`, 400);
   }
   return value;
@@ -35,7 +43,33 @@ function requireString(body: Record<string, unknown>, field: string): string {
 
 function optionalString(body: Record<string, unknown>, field: string): string | undefined {
   const value = body[field];
-  return typeof value === 'string' && value.trim() ? value : undefined;
+  return typeof value === 'string' && cleanCopy(value) ? value : undefined;
+}
+
+/** Id/código/enum obrigatório: devolve a forma limpa. */
+function requireCode(body: Record<string, unknown>, field: string): string {
+  return cleanCopy(requireString(body, field));
+}
+
+/** Id/código opcional: forma limpa, ou undefined se ausente/só-invisível. */
+function optionalCode(body: Record<string, unknown>, field: string): string | undefined {
+  const value = optionalString(body, field);
+  return value === undefined ? undefined : cleanCopy(value);
+}
+
+/** Parâmetro de rota (id) na forma limpa; só-invisível é 400 explícito, nunca consulta fantasma. */
+function cleanParam(value: string | string[] | undefined, name: string): string {
+  const cleaned = cleanCopy(routeParam(value, name));
+  if (!cleaned) throw new AppError(`Parâmetro de rota "${name}" inválido.`, 400);
+  return cleaned;
+}
+
+/** Filtro de query informado: forma limpa; informado mas só-invisível falha sem alargar a lista. */
+function cleanQueryFilter(value: string | undefined, field: string): string | undefined {
+  if (value === undefined) return undefined;
+  const cleaned = cleanCopy(value);
+  if (!cleaned) throw new AppError(`Filtro "${field}" inválido.`, 400);
+  return cleaned;
 }
 
 function requireNumber(body: Record<string, unknown>, field: string): number {
@@ -78,7 +112,7 @@ export class CopilotoIaController {
     try {
       const { organizationId, id: userId } = (req as AuthRequest).user;
       const body = req.body as Record<string, unknown>;
-      const source = requireString(body, 'source') as CopilotoConversationSource;
+      const source = requireCode(body, 'source') as CopilotoConversationSource;
       if (!VALID_SOURCES.includes(source)) {
         throw new AppError(`source inválido. Valores aceitos: ${VALID_SOURCES.join(', ')}.`, 400);
       }
@@ -87,10 +121,10 @@ export class CopilotoIaController {
         {
           source,
           title: optionalString(body, 'title'),
-          externalMeetingId: optionalString(body, 'externalMeetingId'),
-          leadId: optionalString(body, 'leadId'),
-          companyId: optionalString(body, 'companyId'),
-          contactId: optionalString(body, 'contactId'),
+          externalMeetingId: optionalCode(body, 'externalMeetingId'),
+          leadId: optionalCode(body, 'leadId'),
+          companyId: optionalCode(body, 'companyId'),
+          contactId: optionalCode(body, 'contactId'),
         },
         userId,
       );
@@ -102,17 +136,35 @@ export class CopilotoIaController {
 
   listConversations = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { organizationId } = (req as AuthRequest).user;
+      const { organizationId, id: userId, role } = (req as AuthRequest).user;
       const query = req.query as Record<string, string | undefined>;
       const status =
         query.status && VALID_STATUSES.includes(query.status as CopilotoConversationStatus)
           ? (query.status as CopilotoConversationStatus)
           : undefined;
+      const conversations = await this.useCases.listConversations(
+        organizationId,
+        {
+          status,
+          leadId: query.leadId || undefined,
+          companyId: query.companyId || undefined,
+          contactId: query.contactId || undefined,
+        },
+        { userId, role },
+      );
+      const rawStatus = cleanQueryFilter(query.status, 'status');
+      if (
+        rawStatus !== undefined &&
+        !VALID_STATUSES.includes(rawStatus as CopilotoConversationStatus)
+      ) {
+        throw new AppError(`status inválido. Valores aceitos: ${VALID_STATUSES.join(', ')}.`, 400);
+      }
+      const status = rawStatus as CopilotoConversationStatus | undefined;
       const conversations = await this.useCases.listConversations(organizationId, {
         status,
-        leadId: query.leadId || undefined,
-        companyId: query.companyId || undefined,
-        contactId: query.contactId || undefined,
+        leadId: cleanQueryFilter(query.leadId, 'leadId'),
+        companyId: cleanQueryFilter(query.companyId, 'companyId'),
+        contactId: cleanQueryFilter(query.contactId, 'contactId'),
       });
       res.json({ success: true, data: conversations });
     } catch (error: any) {
@@ -122,10 +174,12 @@ export class CopilotoIaController {
 
   getConversation = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { organizationId } = (req as AuthRequest).user;
+      const { organizationId, id: userId, role } = (req as AuthRequest).user;
       const conversation = await this.useCases.getConversation(
         organizationId,
         routeParam(req.params.id, 'id'),
+        { userId, role },
+        cleanParam(req.params.id, 'id'),
       );
       res.json({ success: true, data: conversation });
     } catch (error: any) {
@@ -138,7 +192,7 @@ export class CopilotoIaController {
       const { organizationId } = (req as AuthRequest).user;
       const conversation = await this.useCases.startCapture(
         organizationId,
-        routeParam(req.params.id, 'id'),
+        cleanParam(req.params.id, 'id'),
       );
       res.json({ success: true, data: conversation });
     } catch (error: any) {
@@ -151,7 +205,7 @@ export class CopilotoIaController {
       const { organizationId } = (req as AuthRequest).user;
       const conversation = await this.useCases.stopCapture(
         organizationId,
-        routeParam(req.params.id, 'id'),
+        cleanParam(req.params.id, 'id'),
       );
       res.json({ success: true, data: conversation });
     } catch (error: any) {
@@ -164,7 +218,7 @@ export class CopilotoIaController {
       const { organizationId } = (req as AuthRequest).user;
       const conversation = await this.useCases.markReady(
         organizationId,
-        routeParam(req.params.id, 'id'),
+        cleanParam(req.params.id, 'id'),
       );
       res.json({ success: true, data: conversation });
     } catch (error: any) {
@@ -177,7 +231,7 @@ export class CopilotoIaController {
       const { organizationId } = (req as AuthRequest).user;
       const conversation = await this.useCases.markFailed(
         organizationId,
-        routeParam(req.params.id, 'id'),
+        cleanParam(req.params.id, 'id'),
       );
       res.json({ success: true, data: conversation });
     } catch (error: any) {
@@ -190,7 +244,7 @@ export class CopilotoIaController {
       const { organizationId } = (req as AuthRequest).user;
       const conversation = await this.useCases.cancel(
         organizationId,
-        routeParam(req.params.id, 'id'),
+        cleanParam(req.params.id, 'id'),
       );
       res.json({ success: true, data: conversation });
     } catch (error: any) {
@@ -205,8 +259,14 @@ export class CopilotoIaController {
       const granted = body.granted === true;
       const method = requireString(body, 'method');
       const textVersion = requireString(body, 'textVersion');
-      const actorId = optionalString(body, 'actorId') ?? userId;
+      // actorId nunca vem do corpo: consentimento e auditoria registram sempre o usuário
+      // autenticado, senão qualquer SDR/CLOSER registraria consentimento em nome de outro.
+      const actorId = userId;
       const conversationId = routeParam(req.params.id, 'id');
+      const method = requireCode(body, 'method');
+      const textVersion = requireCode(body, 'textVersion');
+      const actorId = optionalCode(body, 'actorId') ?? userId;
+      const conversationId = cleanParam(req.params.id, 'id');
       const record = await this.useCases.recordConsent(organizationId, conversationId, {
         method,
         textVersion,
@@ -235,13 +295,13 @@ export class CopilotoIaController {
   requestAudioUploadUrl = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const conversationId = routeParam(req.params.id, 'id');
+      const conversationId = cleanParam(req.params.id, 'id');
       await this.useCases.assertCanUploadAudio(organizationId, conversationId);
 
       const body = req.body as Record<string, unknown>;
       const mimeType =
-        typeof body.mimeType === 'string' && body.mimeType.trim()
-          ? body.mimeType.trim()
+        typeof body.mimeType === 'string' && cleanCopy(body.mimeType)
+          ? cleanCopy(body.mimeType)
           : 'audio/webm';
       const extension = mimeType.split('/')[1]?.split(';')[0] || 'bin';
       const objectKey = `copiloto-ia/${organizationId}/${conversationId}/${randomUUID()}.${extension}`;
@@ -256,12 +316,12 @@ export class CopilotoIaController {
   completeAudioUpload = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const conversationId = routeParam(req.params.id, 'id');
+      const conversationId = cleanParam(req.params.id, 'id');
       const body = req.body as Record<string, unknown>;
 
       const conversation = await this.useCases.completeAudioUpload(organizationId, conversationId, {
-        objectKey: requireString(body, 'objectKey'),
-        mimeType: requireString(body, 'mimeType'),
+        objectKey: requireCode(body, 'objectKey'),
+        mimeType: requireCode(body, 'mimeType'),
         sizeBytes: requireNumber(body, 'sizeBytes'),
         durationMs: typeof body.durationMs === 'number' ? body.durationMs : undefined,
       });
@@ -298,7 +358,7 @@ export class CopilotoIaController {
       });
       const created = await this.useCases.addTranscriptSegments(
         organizationId,
-        routeParam(req.params.id, 'id'),
+        cleanParam(req.params.id, 'id'),
         segments,
       );
       res.status(201).json({ success: true, data: created });
@@ -313,13 +373,20 @@ export class CopilotoIaController {
       const body = req.body as Record<string, unknown>;
       const insight = await this.useCases.createInsight(
         organizationId,
-        routeParam(req.params.id, 'id'),
+        cleanParam(req.params.id, 'id'),
         {
-          type: requireString(body, 'type'),
+          type: requireCode(body, 'type'),
           valueJson: body.valueJson ?? {},
           confidence: typeof body.confidence === 'number' ? body.confidence : undefined,
           evidenceSegmentIds: Array.isArray(body.evidenceSegmentIds)
-            ? (body.evidenceSegmentIds as string[])
+            ? [
+                ...new Set(
+                  body.evidenceSegmentIds
+                    .filter((id): id is string => typeof id === 'string')
+                    .map(cleanCopy)
+                    .filter(Boolean),
+                ),
+              ]
             : undefined,
         },
       );
@@ -334,7 +401,7 @@ export class CopilotoIaController {
       const { organizationId } = (req as AuthRequest).user;
       const insights = await this.useCases.listInsights(
         organizationId,
-        routeParam(req.params.id, 'id'),
+        cleanParam(req.params.id, 'id'),
       );
       res.json({ success: true, data: insights });
     } catch (error: any) {
@@ -346,7 +413,7 @@ export class CopilotoIaController {
     try {
       const { organizationId } = (req as AuthRequest).user;
       const body = req.body as Record<string, unknown>;
-      const entityType = requireString(body, 'entityType') as CopilotoCrmEntityType;
+      const entityType = requireCode(body, 'entityType') as CopilotoCrmEntityType;
       if (!VALID_ENTITY_TYPES.includes(entityType)) {
         throw new AppError(
           `entityType inválido. Valores aceitos: ${VALID_ENTITY_TYPES.join(', ')}.`,
@@ -355,11 +422,11 @@ export class CopilotoIaController {
       }
       const suggestion = await this.useCases.createCrmFieldSuggestion(
         organizationId,
-        routeParam(req.params.id, 'id'),
+        cleanParam(req.params.id, 'id'),
         {
           entityType,
-          entityId: requireString(body, 'entityId'),
-          fieldCode: requireString(body, 'fieldCode'),
+          entityId: requireCode(body, 'entityId'),
+          fieldCode: requireCode(body, 'fieldCode'),
           previousValue: optionalString(body, 'previousValue'),
           suggestedValue: requireString(body, 'suggestedValue'),
           confidence: typeof body.confidence === 'number' ? body.confidence : undefined,
@@ -374,7 +441,7 @@ export class CopilotoIaController {
   approveCrmFieldSuggestion = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId, id: userId } = (req as AuthRequest).user;
-      const suggestionId = routeParam(req.params.id, 'id');
+      const suggestionId = cleanParam(req.params.id, 'id');
       const suggestion = await this.useCases.approveCrmFieldSuggestion(
         organizationId,
         suggestionId,
@@ -401,7 +468,7 @@ export class CopilotoIaController {
   rejectCrmFieldSuggestion = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId, id: userId } = (req as AuthRequest).user;
-      const suggestionId = routeParam(req.params.id, 'id');
+      const suggestionId = cleanParam(req.params.id, 'id');
       const suggestion = await this.useCases.rejectCrmFieldSuggestion(
         organizationId,
         suggestionId,
@@ -428,7 +495,7 @@ export class CopilotoIaController {
       const { organizationId } = (req as AuthRequest).user;
       const body = req.body as Record<string, unknown>;
       const snapshot = await this.useCases.recordDealHealthSnapshot(organizationId, {
-        leadId: routeParam(req.params.leadId, 'leadId'),
+        leadId: cleanParam(req.params.leadId, 'leadId'),
         score: requireNumber(body, 'score'),
         factorsJson: body.factorsJson ?? {},
       });
@@ -443,7 +510,7 @@ export class CopilotoIaController {
       const { organizationId } = (req as AuthRequest).user;
       const snapshots = await this.useCases.listDealHealthSnapshots(
         organizationId,
-        routeParam(req.params.leadId, 'leadId'),
+        cleanParam(req.params.leadId, 'leadId'),
       );
       res.json({ success: true, data: snapshots });
     } catch (error: any) {
@@ -467,7 +534,7 @@ export class CopilotoIaController {
     try {
       const { organizationId, id: userId } = (req as AuthRequest).user;
       const body = req.body as Record<string, unknown>;
-      const entityType = requireString(body, 'entityType') as CopilotoCrmEntityType;
+      const entityType = requireCode(body, 'entityType') as CopilotoCrmEntityType;
       if (!VALID_ENTITY_TYPES.includes(entityType)) {
         throw new AppError(
           `entityType inválido. Valores aceitos: ${VALID_ENTITY_TYPES.join(', ')}.`,
@@ -476,8 +543,8 @@ export class CopilotoIaController {
       }
       const mapping = await this.writebackUseCases.upsertFieldMapping(organizationId, {
         entityType,
-        semanticField: requireString(body, 'semanticField'),
-        bitrixFieldCode: requireString(body, 'bitrixFieldCode'),
+        semanticField: requireCode(body, 'semanticField'),
+        bitrixFieldCode: requireCode(body, 'bitrixFieldCode'),
       });
       // Configuração de mapeamento é decisão administrativa que muda o destino de toda escrita
       // futura no Bitrix — auditada explicitamente, mesmo padrão do resto do módulo.
@@ -499,7 +566,7 @@ export class CopilotoIaController {
   deleteBitrixFieldMapping = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId, id: userId } = (req as AuthRequest).user;
-      const mappingId = routeParam(req.params.id, 'id');
+      const mappingId = cleanParam(req.params.id, 'id');
       await this.writebackUseCases.deleteFieldMapping(organizationId, mappingId);
       await AuditService.log({
         action: 'DELETE',
@@ -520,7 +587,7 @@ export class CopilotoIaController {
       const { organizationId, id: userId } = (req as AuthRequest).user;
       const suggestion = await this.writebackUseCases.writebackSuggestion(
         organizationId,
-        routeParam(req.params.id, 'id'),
+        cleanParam(req.params.id, 'id'),
       );
       // EXPORT é a mesma ação usada por exportLeadToBitrixNow (outboundSync.ts) para escrita
       // real no Bitrix — mantém o mesmo vocabulário de auditoria em toda a plataforma.
@@ -546,7 +613,7 @@ export class CopilotoIaController {
       const { organizationId } = (req as AuthRequest).user;
       const evaluation = await this.useCases.getCoachingEvaluation(
         organizationId,
-        routeParam(req.params.id, 'id'),
+        cleanParam(req.params.id, 'id'),
       );
       res.json({ success: true, data: evaluation });
     } catch (error: any) {
@@ -559,7 +626,7 @@ export class CopilotoIaController {
       const { organizationId } = (req as AuthRequest).user;
       const handoff = await this.useCases.getHandoffSummary(
         organizationId,
-        routeParam(req.params.id, 'id'),
+        cleanParam(req.params.id, 'id'),
       );
       res.json({ success: true, data: handoff });
     } catch (error: any) {
@@ -574,7 +641,7 @@ export class CopilotoIaController {
       const { organizationId } = (req as AuthRequest).user;
       const stats = await this.useCases.getWhatsAppResponseTimeStats(
         organizationId,
-        routeParam(req.params.leadId, 'leadId'),
+        cleanParam(req.params.leadId, 'leadId'),
       );
       res.json({ success: true, data: stats });
     } catch (error: any) {
@@ -587,7 +654,7 @@ export class CopilotoIaController {
       const { organizationId } = (req as AuthRequest).user;
       const recommendation = await this.useCases.getNextBestAction(
         organizationId,
-        routeParam(req.params.leadId, 'leadId'),
+        cleanParam(req.params.leadId, 'leadId'),
       );
       res.json({ success: true, data: recommendation });
     } catch (error: any) {

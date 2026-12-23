@@ -426,6 +426,9 @@ export function PropostaDetail({ document, onBack, onEdit, onChanged }: Proposta
                     </Label>
                     <Input
                       id="reconcile-payment-intent"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       type="text"
                       placeholder="pi_..."
                       value={reconcilePaymentIntentId}
@@ -523,7 +526,7 @@ export function PropostaDetail({ document, onBack, onEdit, onChanged }: Proposta
               >
                 <Copy className="w-3.5 h-3.5 mr-1.5" /> Copiar link
               </Button>
-              <a href={publicUrl} target="_blank" rel="noreferrer" className="shrink-0">
+              <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
                 <Button type="button" variant="ghost" className="h-9 w-9 p-0">
                   <ExternalLink className="w-3.5 h-3.5" />
                 </Button>

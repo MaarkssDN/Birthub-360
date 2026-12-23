@@ -6,6 +6,12 @@ import { cn } from '../../lib/utils.js';
 
 export type ThemeStyle = 'classic' | 'futuristic' | 'neon';
 
+const THEME_STYLE_LABELS: Record<ThemeStyle, string> = {
+  classic: 'Clássico',
+  futuristic: 'Futurista',
+  neon: 'Neon',
+};
+
 export interface ThemeSwitcherProps {
   currentStyle: ThemeStyle;
   onStyleChange: (style: ThemeStyle) => void;
@@ -42,27 +48,42 @@ export function ThemeSwitcher({ currentStyle, onStyleChange, className }: ThemeS
 
   return (
     <div
+      role="group"
+      aria-label="Estilo visual"
+    <fieldset
       className={cn(
-        'flex items-center gap-1 p-1 rounded-xl bg-surface-elevated/80 backdrop-blur-md border border-line',
+        'flex items-center gap-1 p-1 m-0 min-w-0 rounded-xl bg-surface-elevated/80 backdrop-blur-md border border-line',
         className,
       )}
     >
+      <legend className="sr-only">Estilo do tema</legend>
+      <legend className="sr-only">Estilo visual</legend>
       {styles.map((style) => (
         <motion.button
           key={style.value}
           type="button"
+          aria-pressed={currentStyle === style.value}
           onClick={() => handleStyleChange(style.value)}
+          aria-pressed={currentStyle === style.value}
+          aria-label={style.label}
           className={cn(
-            'relative flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-300',
+            'relative flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300',
+            'relative flex min-h-11 min-w-11 items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
             currentStyle === style.value
               ? 'bg-brand text-on-brand shadow-md'
               : 'text-ink-2 hover:text-ink hover:bg-surface-interactive',
           )}
           whileHover={!shouldReduceMotion ? { scale: 1.05 } : undefined}
           whileTap={!shouldReduceMotion ? { scale: 0.95 } : undefined}
+          aria-pressed={currentStyle === style.value}
+          aria-label={style.label}
           title={style.label}
+          aria-label={style.label}
+          aria-pressed={currentStyle === style.value}
         >
-          {style.icon}
+          <span aria-hidden="true" className="inline-flex">
+            {style.icon}
+          </span>
           <span className="hidden sm:inline">{style.label}</span>
 
           {currentStyle === style.value && (
@@ -74,7 +95,7 @@ export function ThemeSwitcher({ currentStyle, onStyleChange, className }: ThemeS
           )}
         </motion.button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -121,14 +142,21 @@ export function QuickThemeToggle({
       type="button"
       onClick={handleClick}
       className={cn(
-        'relative flex items-center justify-center w-10 h-10 rounded-xl bg-surface-elevated/80 backdrop-blur-md border border-line text-ink-2 hover:text-ink hover:bg-surface-interactive transition-all duration-300',
+        'relative flex items-center justify-center w-10 h-10 rounded-xl bg-surface-elevated/80 backdrop-blur-md border border-line text-ink-2 hover:text-ink hover:bg-surface-interactive transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300',
+        'relative flex items-center justify-center w-11 h-11 rounded-xl bg-surface-elevated/80 backdrop-blur-md border border-line text-ink-2 hover:text-ink hover:bg-surface-interactive transition-all duration-300',
+        'relative flex items-center justify-center w-11 h-11 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand bg-surface-elevated/80 backdrop-blur-md border border-line text-ink-2 hover:text-ink hover:bg-surface-interactive transition-all duration-300',
         className,
       )}
       whileHover={!shouldReduceMotion ? { scale: 1.1, rotate: 15 } : undefined}
       whileTap={!shouldReduceMotion ? { scale: 0.9 } : undefined}
+      aria-label={`Mudar estilo (atual: ${currentStyle})`}
       title={`Mudar estilo (atual: ${currentStyle})`}
+      title={`Mudar estilo (atual: ${THEME_STYLE_LABELS[currentStyle]})`}
+      aria-label={`Mudar estilo do tema (atual: ${THEME_STYLE_LABELS[currentStyle]}, próximo: ${THEME_STYLE_LABELS[nextStyle()]})`}
     >
-      {getIcon()}
+      <span aria-hidden="true" className="inline-flex">
+        {getIcon()}
+      </span>
 
       <motion.div
         className="absolute inset-0 rounded-xl bg-brand/10"

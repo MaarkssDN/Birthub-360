@@ -17,12 +17,15 @@ import { BirthHubSignature } from '../../../components/brand/BirthHubLogo.js';
 import { useBrand } from '../../../contexts/BrandContext.js';
 import { useTheme } from '../../../contexts/ThemeContext.js';
 import { authClient } from '../../../lib/auth-client.js';
+import { usePrefersReducedMotion } from '../../../lib/motion.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
+import { SkipLink } from '../../../components/a11y/index.js';
 
 // Chegamos aqui a partir do link enviado por e-mail (ver sendResetPassword em src/lib/auth.ts):
 // better-auth redireciona pra cá com ?token=... quando o token é válido, ou ?error=INVALID_TOKEN
 // quando o link já expirou/foi usado (ver requestPasswordResetCallback no pacote better-auth).
 export function ResetPasswordScreen() {
+  const prefersReduced = usePrefersReducedMotion();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const linkError = searchParams.get('error');
@@ -117,18 +120,28 @@ export function ResetPasswordScreen() {
   };
 
   return (
-    <main className="min-h-screen bg-bg text-ink flex items-center justify-center relative overflow-hidden font-sans p-4 transition-colors">
+    <>
+    <SkipLink />
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="min-h-screen bg-bg text-ink flex items-center justify-center relative overflow-hidden font-sans p-4 transition-colors"
+    >
       {/* Tratamento visual da tela de auth — metade laranja/metade azul com tokens estáticos
           em vez do indigo-500 genérico anterior. */}
       <motion.div
         aria-hidden="true"
-        animate={{ scale: [1, 1.08, 1], rotate: [0, 90, 0] }}
+        animate={
+          prefersReduced ? { scale: 1, rotate: 0 } : { scale: [1, 1.08, 1], rotate: [0, 90, 0] }
+        }
         transition={{ duration: 22, repeat: Infinity, ease: 'linear' }}
         className="absolute left-[-18%] top-1/2 h-[560px] w-[440px] -translate-y-1/2 rounded-full bg-brand/12 blur-[130px] pointer-events-none"
       />
       <motion.div
         aria-hidden="true"
-        animate={{ scale: [1, 1.1, 1], rotate: [0, -90, 0] }}
+        animate={
+          prefersReduced ? { scale: 1, rotate: 0 } : { scale: [1, 1.1, 1], rotate: [0, -90, 0] }
+        }
         transition={{ duration: 27, repeat: Infinity, ease: 'linear' }}
         className="absolute right-[-18%] top-1/2 h-[560px] w-[440px] -translate-y-1/2 rounded-full bg-iris/12 blur-[130px] pointer-events-none"
       />
@@ -175,7 +188,7 @@ export function ResetPasswordScreen() {
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="w-full bg-gradient-to-r from-brand to-brand-2 text-on-brand py-3.5 rounded-2xl font-extrabold text-xs shadow-lg shadow-brand/30 hover:scale-[1.02] active:scale-[0.98] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full bg-gradient-to-r from-brand to-brand-2 text-on-brand py-3.5 rounded-2xl font-extrabold text-xs shadow-lg shadow-brand/30 motion-safe:hover:scale-[1.02] motion-safe:active:scale-[0.98] transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 Ir para o login <ArrowRight size={16} />
               </button>
@@ -210,6 +223,7 @@ export function ResetPasswordScreen() {
                 <div className="relative">
                   <input
                     id="reset-new-password"
+                    autoComplete="new-password"
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
@@ -241,8 +255,10 @@ export function ResetPasswordScreen() {
                   <div className="pt-2 space-y-1">
                     <div className="w-full h-1 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div
-                        className={`h-full transition-all duration-300 ${pwdStrength.color}`}
-                        style={{ width: pwdStrength.width }}
+                        className={`h-full w-full origin-left transition-transform duration-300 ${pwdStrength.color}`}
+                        style={{
+                          transform: `scaleX(${Number.parseFloat(pwdStrength.width) / 100})`,
+                        }}
                       />
                     </div>
                   </div>
@@ -259,6 +275,7 @@ export function ResetPasswordScreen() {
                 <div className="relative">
                   <input
                     id="reset-confirm-password"
+                    autoComplete="new-password"
                     type={showConfirmPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
@@ -284,7 +301,7 @@ export function ResetPasswordScreen() {
               <button
                 type="submit"
                 disabled={isSubmitting || !newPassword || !confirmPassword}
-                className="w-full mt-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand py-3.5 rounded-2xl font-extrabold text-xs shadow-lg shadow-brand/30 hover:scale-[1.02] active:scale-[0.98] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full mt-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand py-3.5 rounded-2xl font-extrabold text-xs shadow-lg shadow-brand/30 motion-safe:hover:scale-[1.02] motion-safe:active:scale-[0.98] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <Loader2 className="animate-spin" size={18} />
@@ -299,5 +316,6 @@ export function ResetPasswordScreen() {
         </div>
       </div>
     </main>
+    </>
   );
 }

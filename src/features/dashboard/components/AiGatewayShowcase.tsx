@@ -146,6 +146,7 @@ export function AiGatewayShowcase() {
                 <p className="text-[11px] text-ink-2 font-semibold uppercase tracking-wide mb-2">
                   Custo e latência por modelo
                 </p>
+                <div role="img" aria-label="Gráfico de barras: custo e latência por modelo">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.byModel} layout="vertical" margin={{ left: 24 }}>
                     <XAxis
@@ -173,6 +174,7 @@ export function AiGatewayShowcase() {
                     <Bar dataKey="cost" name="cost" fill={accentColor} radius={[0, 6, 6, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
+                </div>
               </div>
             )}
 
@@ -180,6 +182,7 @@ export function AiGatewayShowcase() {
               <p className="text-[11px] text-ink-2 font-semibold uppercase tracking-wide mb-2">
                 Chamadas por dia
               </p>
+              <div role="img" aria-label="Gráfico de área: chamadas por dia">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data.daily}>
                   <defs>
@@ -212,6 +215,7 @@ export function AiGatewayShowcase() {
                   />
                 </AreaChart>
               </ResponsiveContainer>
+              </div>
             </div>
           </div>
         )}

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { clientLogger as logger } from '../../../../../lib/clientLogger.js';
 import { validationEngine } from '../../../../../lib/studio/ValidationEngine.js';
 import { useStudioStore } from '../../../store/useStudioStore.js';
+import { toast } from '../../../../../lib/toast.js';
 
 interface Recognition {
   continuous: boolean;
@@ -227,6 +228,7 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
         ...prev,
         { role: 'agent', text: 'Seu navegador não suporta reconhecimento de voz.' },
       ]);
+      toast.error('Seu navegador não suporta reconhecimento de voz.');
       return;
     }
 
@@ -269,7 +271,7 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm motion-safe:animate-fade-in">
       <div className="w-[450px] bg-slate-900 rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-slate-700/50">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-slate-800">
@@ -357,7 +359,7 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
         <div className="p-6 bg-slate-900 border-t border-slate-800 flex flex-col items-center">
           <div className="w-full h-12 mb-6 flex justify-center items-center">
             {isListening ? (
-              <canvas ref={canvasRef} width={200} height={40} className="w-full max-w-[200px]" />
+              <canvas ref={canvasRef} width={200} height={40} className="w-full max-w-[200px]" role="img" aria-label="Forma de onda da escuta do microfone" />
             ) : (
               <p className="text-slate-500 text-sm font-medium">Toque no microfone para falar</p>
             )}
@@ -368,10 +370,10 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
               type="button"
               onClick={toggleListening}
               aria-label={isListening ? 'Parar microfone' : 'Iniciar microfone'}
-              className={`w-16 h-16 flex items-center justify-center rounded-full shadow-lg transition-all ${
+              className={`w-16 h-16 flex items-center justify-center rounded-full shadow-lg transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                 isListening
-                  ? 'bg-red-500 text-white shadow-red-500/20 animate-pulse'
-                  : 'bg-iris text-white hover:bg-iris hover:scale-105 shadow-indigo-600/20'
+                  ? 'bg-red-500 text-white shadow-red-500/20 motion-safe:animate-pulse'
+                  : 'bg-iris text-white hover:bg-iris motion-safe:hover:scale-105 shadow-indigo-600/20'
               }`}
             >
               {isListening ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
@@ -381,7 +383,7 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Encerrar demonstração"
-              className="w-12 h-12 flex items-center justify-center rounded-full bg-slate-800 text-slate-400 hover:bg-slate-700 transition-all hover:text-white"
+              className="w-12 h-12 flex items-center justify-center rounded-full bg-slate-800 text-slate-400 hover:bg-slate-700 transition-[transform,opacity,background-color,border-color,box-shadow,color] hover:text-white"
             >
               <PhoneOff className="w-5 h-5" />
             </button>

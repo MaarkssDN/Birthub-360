@@ -100,6 +100,7 @@ export function ChangePasswordGate() {
               </label>
               <input
                 id="change-password-current"
+                autoComplete="current-password"
                 type="password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
@@ -118,6 +119,7 @@ export function ChangePasswordGate() {
               </label>
               <input
                 id="change-password-new"
+                autoComplete="new-password"
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -136,6 +138,7 @@ export function ChangePasswordGate() {
               </label>
               <input
                 id="change-password-confirm"
+                autoComplete="new-password"
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -148,7 +151,7 @@ export function ChangePasswordGate() {
             <button
               type="submit"
               disabled={isSubmitting || !currentPassword || !newPassword || !confirmPassword}
-              className="w-full mt-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand py-3.5 rounded-2xl font-extrabold text-xs shadow-lg shadow-brand/30 hover:scale-[1.02] active:scale-[0.98] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full mt-2 bg-gradient-to-r from-brand to-brand-2 text-on-brand py-3.5 rounded-2xl font-extrabold text-xs shadow-lg shadow-brand/30 motion-safe:hover:scale-[1.02] motion-safe:active:scale-[0.98] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? (
                 <Loader2 className="animate-spin" size={18} />

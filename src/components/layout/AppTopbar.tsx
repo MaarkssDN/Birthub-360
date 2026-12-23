@@ -14,13 +14,30 @@ import { AppBreadcrumbs } from './AppBreadcrumbs.js';
 import { OfflineBadge, SyncIndicator } from './SyncIndicator.js';
 import { TAB_META, type TabType } from './tabMeta.js';
 
+/**
+ * Rótulo do atalho da palette conforme a plataforma (id4327): o kbd era
+ * "⌘K" fixo, mas no Windows/Linux o atalho real é Ctrl+K — o usuário não
+ * via o próprio atalho. Apple (Mac/iPhone/iPad) → ⌘K; demais → Ctrl+K.
+ */
+export function commandPaletteShortcutLabel(
+  platform: string =
+    (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
+      ?.platform ??
+    navigator.platform ??
+    navigator.userAgent,
+): string {
+  return /mac|iphone|ipad|ipod/i.test(platform) ? '⌘K' : 'Ctrl+K';
+}
+
 interface AppTopbarProps {
   activeTab: TabType;
   /** Abre a Sidebar off-canvas em telas < md. */
   onOpenMobileNav?: () => void;
+  /** Estado do drawer mobile — anunciado via aria-expanded no botão do menu. */
+  mobileNavOpen?: boolean;
 }
 
-export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
+export function AppTopbar({ activeTab, onOpenMobileNav, mobileNavOpen = false }: AppTopbarProps) {
   const now = useLiveClock();
   const reduceMotion = useReducedMotion();
   const { currentUser, logout } = useAuth();
@@ -42,6 +59,7 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
   const meta = TAB_META[activeTab] ?? TAB_META.dashboard;
   const Icon = meta.icon;
   const [soundEnabled, setSoundEnabled] = useState(() => SoundFX.isEnabled());
+  const [shortcutLabel] = useState(() => commandPaletteShortcutLabel());
 
   // Contagem real de não lidas — GET /api/notifications?unread=1 (mesmo endpoint usado pela
   // tela de Notificações). Sem isso o sino era cenográfico: nenhum clique navegava e o ponto
@@ -76,6 +94,11 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
   });
   const timeLabel = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const userInitial = currentUser?.name?.charAt(0).toUpperCase() || 'U';
+  // Foto configurada em Settings (User.image) aparece no topbar; se a URL
+  // falhar, volta para a inicial em vez de mostrar imagem quebrada.
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  useEffect(() => setAvatarFailed(false), [currentUser?.image]);
+  const avatarImage = currentUser?.image && !avatarFailed ? currentUser.image : null;
 
   const toggleSound = () => {
     const next = !soundEnabled;
@@ -89,7 +112,13 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
         type="button"
         onClick={onOpenMobileNav}
         className="flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[color:var(--color-text-secondary)] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface lg:hidden"
+        className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[color:var(--color-text-secondary)] transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] lg:hidden"
+        className="flex h-11 w-11 sm:h-9 sm:w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] lg:hidden"
         aria-label="Abrir menu de navegação"
+        className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] lg:hidden"
+        aria-expanded={mobileNavOpen}
+        aria-controls="mobile-nav-drawer"
+        aria-label={mobileNavOpen ? 'Fechar menu de navegação' : 'Abrir menu de navegação'}
         data-testid="topbar-open-mobile-nav"
       >
         <Menu className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
@@ -100,6 +129,8 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           type="button"
           onClick={handleBack}
           className="flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] hover:border-[color:var(--color-brand-accent)] motion-safe:hover:-translate-x-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] hover:border-[color:var(--color-brand-accent)] motion-safe:hover:-translate-x-0.5"
+          className="flex h-11 w-11 sm:h-9 sm:w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] hover:border-[color:var(--color-brand-accent)] hover:-translate-x-0.5"
           aria-label="Voltar"
           title="Voltar"
           data-testid="topbar-back"
@@ -141,25 +172,45 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT));
         }}
         className="group ml-5 hidden max-w-md flex-1 items-center gap-3 rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface)]/70 px-4 py-2.5 text-[color:var(--color-text-secondary)] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] hover:border-[color:var(--color-brand-accent)] hover:bg-[color:var(--surface)] hover:text-[color:var(--color-text-primary)] hover:shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface lg:flex"
+        className="group ml-5 hidden max-w-md flex-1 items-center gap-3 rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface)]/70 px-4 py-2.5 text-[color:var(--color-text-secondary)] transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-[var(--dur-slowest)] hover:border-[color:var(--color-brand-accent)] hover:bg-[color:var(--surface)] hover:text-[color:var(--color-text-primary)] hover:shadow-[var(--shadow-card)] lg:flex"
         data-testid="topbar-command-palette"
         aria-label="Abrir command palette (Buscar empresa, decisor ou comando)"
+        aria-haspopup="dialog"
         aria-keyshortcuts="Control+K Meta+K"
       >
         <Search
           className="h-3.5 w-3.5 shrink-0 motion-safe:transition-all motion-safe:duration-[var(--dur-base)] group-hover:text-[color:var(--color-brand-accent)] motion-safe:group-hover:rotate-12"
+          className="h-3.5 w-3.5 shrink-0 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-[var(--dur-slowest)] group-hover:text-[color:var(--color-brand-accent)] motion-safe:group-hover:rotate-12"
           strokeWidth={1.5}
           aria-hidden="true"
         />
         <span className="text-xs font-sans">Buscar empresa, decisor ou comando…</span>
         <kbd
           aria-hidden="true"
+          data-testid="topbar-command-palette-kbd"
           className="ml-auto rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface-2)] px-2 py-0.5 text-[9px] font-medium text-ink-2 transition-colors group-hover:border-[color:var(--color-brand-accent)]"
         >
-          ⌘K
+          {shortcutLabel}
         </kbd>
       </button>
 
-      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+      {/* Busca global tocável abaixo de lg (id4327): o botão largo é hidden lg:flex
+          e sem este gatilho o celular só tinha Ctrl/⌘+K físico. Mesmo evento. */}
+      <button
+        type="button"
+        onClick={() => {
+          SoundFX.play('focus');
+          window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT));
+        }}
+        className="ml-auto flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:border-[color:var(--color-brand-accent)] hover:text-[color:var(--color-brand-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring lg:hidden"
+        data-testid="topbar-command-palette-mobile"
+        aria-label="Buscar empresa, decisor ou comando"
+        aria-haspopup="dialog"
+      >
+        <Search aria-hidden="true" className="h-4 w-4" strokeWidth={1.5} />
+      </button>
+
+      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 lg:ml-auto">
         <OfflineBadge className="sm:hidden" />
         <SyncIndicator className="hidden sm:inline-flex" />
 
@@ -183,6 +234,8 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
             toggleTheme();
           }}
           className="flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] motion-safe:transition-colors motion-safe:duration-[var(--dur-base)] hover:border-[color:var(--color-brand-accent)] hover:text-[color:var(--color-brand-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-[var(--dur-base)] hover:border-[color:var(--color-brand-accent)] hover:text-[color:var(--color-brand-accent)]"
+          className="flex h-11 w-11 sm:h-9 sm:w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:border-[color:var(--color-brand-accent)] hover:text-[color:var(--color-brand-accent)]"
           aria-label="Alternar tema"
           aria-pressed={theme === 'dark'}
           title={`Mudar para modo ${theme === 'dark' ? 'claro' : 'escuro'}`}
@@ -202,6 +255,7 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           onClick={toggleSound}
           className={`hidden md:flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border motion-safe:transition-colors motion-safe:duration-[var(--dur-base)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+          className={`hidden md:flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-[var(--dur-base)] ${
             soundEnabled
               ? 'border-[color:var(--color-brand-accent)] bg-[color:var(--color-brand-accent)]/10 text-[color:var(--color-brand-accent)]'
               : 'border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] hover:border-[color:var(--color-brand-accent)] hover:text-[color:var(--color-brand-accent)]'
@@ -227,6 +281,8 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
             navigate('/app/notifications');
           }}
           className="relative flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] motion-safe:transition-colors motion-safe:duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          className="relative flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)]"
+          className="relative flex h-11 w-11 sm:h-9 sm:w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)]"
           aria-label={unreadCount > 0 ? `Notificações — ${unreadCount} não lidas` : 'Notificações'}
           data-testid="topbar-notifications"
         >
@@ -249,11 +305,23 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           role="img"
           aria-label={`Avatar de ${currentUser?.name || 'Usuário'}`}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-sans text-xs sm:text-sm font-semibold text-[color:var(--color-text-primary)] border border-[color:var(--color-brand-accent)]"
+          className="flex h-8 w-8 sm:h-9 sm:w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 shrink-0 items-center justify-center rounded-full font-sans text-xs sm:text-sm font-semibold text-[color:var(--color-text-primary)] cursor-pointer border border-[color:var(--color-brand-accent)]"
+          className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center overflow-hidden rounded-full font-sans text-xs sm:text-sm font-semibold text-[color:var(--color-text-primary)] border border-[color:var(--color-brand-accent)]"
           style={{ background: 'var(--color-surface-elevated)', boxShadow: 'var(--shadow-card)' }}
           title={`${currentUser?.name || 'Usuário'}`}
           data-testid="topbar-avatar"
         >
-          {userInitial}
+          {avatarImage ? (
+            <img
+              src={avatarImage}
+              alt=""
+              aria-hidden="true"
+              className="h-full w-full object-cover"
+              onError={() => setAvatarFailed(true)}
+            />
+          ) : (
+            userInitial
+          )}
         </motion.div>
 
         <motion.button
@@ -263,6 +331,8 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           onClick={logout}
           className="hidden sm:flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] motion-safe:transition-colors motion-safe:duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          className="hidden sm:flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)]"
+          className="hidden sm:flex h-9 w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)]"
           aria-label="Sair da conta"
           title="Sair da conta"
           data-testid="topbar-logout"

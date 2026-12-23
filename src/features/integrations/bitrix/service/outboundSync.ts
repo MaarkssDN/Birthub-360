@@ -10,9 +10,10 @@ import {
   resolveBitrixConnectionForLead,
   resolveUnambiguousBitrixConnection,
 } from './connectionResolver.js';
-import { buildOutboundCustomFields, resolveEnumMaps } from './customFields.js';
+import { buildOutboundCustomFieldsWithReport, resolveEnumMaps } from './customFields.js';
 import { acquireBitrixSyncLock, releaseBitrixSyncLock } from './idempotentSync.js';
 import { bitrixSyncFailuresTotal } from './metrics.js';
+import { BITRIX_SYNCING_TTL_MS } from './syncingTtl.js';
 
 export interface SyncLeadOverrides {
   /** STATUS_ID de destino no Bitrix — sem isto, o Bitrix aplica o status padrão do funil ao criar. */
@@ -84,7 +85,7 @@ async function logSync(params: {
  * TTL de 15 min: ordens de magnitude acima do timeout de qualquer chamada Bitrix (~segundos) e
  * do retry interno do `callBitrix`, então um sync genuinamente em andamento nunca é reclaimado.
  */
-export const BITRIX_SYNCING_STALE_TTL_MS = 15 * 60 * 1000;
+export const BITRIX_SYNCING_STALE_TTL_MS = BITRIX_SYNCING_TTL_MS;
 
 async function claimOutboundSync(
   leadId: string,
@@ -124,8 +125,8 @@ async function syncLeadToBitrix(
   leadId: string,
   overrides: SyncLeadOverrides = {},
 ): Promise<{ bitrixLeadId: string }> {
-  const lockAcquired = acquireBitrixSyncLock(organizationId, 'lead', leadId);
-  if (!lockAcquired) {
+  const lockToken = acquireBitrixSyncLock(organizationId, 'lead', leadId);
+  if (!lockToken) {
     throw new AppError(
       'Este lead já está sendo sincronizado com o Bitrix24 (trava de idempotência ativa).',
       409,
@@ -143,13 +144,22 @@ async function syncLeadToBitrix(
     try {
       const statusLabel = fromPrismaLeadStatus(lead.status);
       const enumMaps = await resolveEnumMaps(webhookUrl, 'lead');
-      const customFields = buildOutboundCustomFields(
-        lead as unknown as Record<string, unknown>,
-        lead.qualification as Record<string, unknown> | null,
-        lead.contact as unknown as Record<string, unknown> | null,
-        'lead',
-        enumMaps,
-      );
+      const { fields: customFields, dropped: droppedCustomFields } =
+        buildOutboundCustomFieldsWithReport(
+          lead as unknown as Record<string, unknown>,
+          lead.qualification as Record<string, unknown> | null,
+          lead.contact as unknown as Record<string, unknown> | null,
+          'lead',
+          enumMaps,
+        );
+      // Campo preenchido mas não convertível não pode virar "synced" silencioso: fica
+      // registrado no BitrixSyncLog (errorMessage) mesmo com o restante enviado.
+      const droppedNote =
+        droppedCustomFields.length > 0
+          ? `Campos não enviados ao Bitrix: ${droppedCustomFields
+              .map((d) => `${d.label} (${d.reason})`)
+              .join('; ')}`
+          : null;
 
       // COMMENTS mantém um resumo curto (não mais o dump inteiro da qualificação — isso agora
       // vai estruturado nos UF_CRM_* via customFields acima, filtrável/relatável no próprio
@@ -192,8 +202,8 @@ async function syncLeadToBitrix(
           { id: lead.bitrixLeadId, fields },
           { correlationId },
         );
-        await prisma.lead.update({
-          where: { id: lead.id },
+        await prisma.lead.updateMany({
+          where: { id: lead.id, organizationId },
           data: { bitrixSyncStatus: 'synced', bitrixSyncError: null, bitrixSyncedAt: new Date() },
         });
         await logSync({
@@ -204,6 +214,7 @@ async function syncLeadToBitrix(
           leadId,
           bitrixRecordId: lead.bitrixLeadId,
           status: 'success',
+          errorMessage: droppedNote,
           correlationId,
         });
         return { bitrixLeadId: lead.bitrixLeadId };
@@ -242,8 +253,8 @@ async function syncLeadToBitrix(
           { id: existingBitrixId, fields },
           { correlationId },
         );
-        await prisma.lead.update({
-          where: { id: lead.id },
+        await prisma.lead.updateMany({
+          where: { id: lead.id, organizationId },
           data: {
             bitrixLeadId: existingBitrixId,
             bitrixSyncStatus: 'synced',
@@ -259,6 +270,7 @@ async function syncLeadToBitrix(
           leadId,
           bitrixRecordId: existingBitrixId,
           status: 'success',
+          errorMessage: droppedNote,
           correlationId,
         });
         logger.info(
@@ -283,6 +295,9 @@ async function syncLeadToBitrix(
           bitrixSyncedAt: new Date(),
         },
       });
+      // Comentário de timeline é acessório: o lead já foi criado e o bitrixLeadId já foi
+      // persistido acima. Falhar aqui NÃO pode marcar o sync como 'failed' (o catch externo
+      // faria isso) nem induzir retry que duplicaria o comentário.
       await callBitrix(
         webhookUrl,
         'crm.timeline.comment.add',
@@ -294,6 +309,11 @@ async function syncLeadToBitrix(
           },
         },
         { correlationId },
+      ).catch((timelineErr) =>
+        logger.warn(
+          { err: timelineErr, correlationId, leadId, bitrixLeadId: String(newId) },
+          '[bitrix] Lead criado, mas comentário de timeline falhou (sync mantido como sucesso)',
+        ),
       );
       await logSync({
         organizationId,
@@ -303,6 +323,7 @@ async function syncLeadToBitrix(
         leadId,
         bitrixRecordId: String(newId),
         status: 'success',
+        errorMessage: droppedNote,
         correlationId,
       });
       return { bitrixLeadId: String(newId) };
@@ -311,8 +332,8 @@ async function syncLeadToBitrix(
       // bitrixSyncStatus só some de 'syncing' aqui em caso de erro — o caminho de sucesso acima
       // já sobrescreve para 'synced' antes de chegar neste catch.
       await prisma.lead
-        .update({
-          where: { id: lead.id },
+        .updateMany({
+          where: { id: lead.id, organizationId },
           data: { bitrixSyncStatus: 'failed', bitrixSyncError: errorMessage },
         })
         .catch((updateErr) => {
@@ -335,7 +356,7 @@ async function syncLeadToBitrix(
       throw err;
     }
   } finally {
-    releaseBitrixSyncLock(organizationId, 'lead', leadId);
+    releaseBitrixSyncLock(organizationId, 'lead', leadId, lockToken);
   }
 }
 
@@ -369,6 +390,15 @@ export async function postCommentToBitrix(
   // conexão única) — nunca "o portal mais antigo". Ambiguidade lança AppError 409.
   const connection = await resolveBitrixConnectionForLead(organizationId, leadId);
 
+  // Check-then-add sem trava duplicava sob concorrência: duas chamadas com o mesmo
+  // dedupRef passavam na checagem antes de qualquer uma postar. A trava por
+  // lead+dedupRef serializa; quem perde a corrida trata como já postado (idempotente).
+  const dedupLockId = opts.dedupRef ? `${leadId}:comment:${opts.dedupRef}` : null;
+  const dedupLockToken = dedupLockId
+    ? acquireBitrixSyncLock(organizationId, 'lead', dedupLockId)
+    : null;
+  if (dedupLockId && !dedupLockToken) return { entityType, bitrixRecordId };
+  try {
   const dedupMarker = dedupMarkerOf(opts.dedupRef);
   if (dedupMarker) {
     const alreadyPosted = await hasBitrixTimelineCommentByDedupRef(
@@ -425,6 +455,11 @@ export async function postCommentToBitrix(
       correlationId,
     });
     throw err;
+  }
+  } finally {
+    if (dedupLockId && dedupLockToken) {
+      releaseBitrixSyncLock(organizationId, 'lead', dedupLockId, dedupLockToken);
+    }
   }
 }
 
@@ -564,7 +599,7 @@ export async function exportLeadToBitrixNow(
   leadId?: string,
   connectionId?: string,
   overrides: SyncLeadOverrides = {},
-): Promise<{ bitrixLeadId?: string; exportedCount?: number; skippedCount?: number }> {
+): Promise<{ bitrixLeadId?: string; exportedCount?: number; skippedCount?: number; remainingCount?: number }> {
   let webhookUrl: string;
   let resolvedConnectionId: string;
   if (connectionId) {
@@ -601,12 +636,20 @@ export async function exportLeadToBitrixNow(
     return result;
   }
 
-  // Exportação em lote de todos os leads da organização
+  // Exportação em lote com teto por chamada: sem teto, uma organização grande carregava
+  // TODOS os leads e fazia N chamadas sequenciais ao Bitrix numa única requisição HTTP
+  // (timeout garantido, sem progresso parcial visível). Ordem ascendente (mais antigos
+  // primeiro) para chamadas repetidas drenarem a fila em vez de reexportarem sempre os
+  // mesmos mais recentes; remainingCount diz quantos ficaram para a próxima chamada.
+  const EXPORT_BATCH_LIMIT = 500;
+  const totalLeads = await prisma.lead.count({ where: { organizationId } });
   const leads = await prisma.lead.findMany({
     where: { organizationId },
     select: { id: true },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { createdAt: 'asc' },
+    take: EXPORT_BATCH_LIMIT,
   });
+  const remainingCount = Math.max(0, totalLeads - leads.length);
 
   let exportedCount = 0;
   let skippedCount = 0;
@@ -625,9 +668,9 @@ export async function exportLeadToBitrixNow(
     action: 'EXPORT',
     entity: 'Lead',
     tenantId: organizationId,
-    afterState: { exportedCount, skippedCount, total: leads.length },
+    afterState: { exportedCount, skippedCount, total: leads.length, remainingCount },
   });
-  return { exportedCount, skippedCount };
+  return { exportedCount, skippedCount, remainingCount };
 }
 
 export interface SyncActivityToBitrixParams {
@@ -702,6 +745,12 @@ export async function syncActivityToBitrix(
     const connection = await resolveBitrixConnectionForLead(organizationId, leadId);
     const webhookUrl = connection.webhookUrl;
 
+    const dedupLockId = opts.dedupRef ? `${leadId}:activity:${opts.dedupRef}` : null;
+    const dedupLockToken = dedupLockId
+      ? acquireBitrixSyncLock(organizationId, 'lead', dedupLockId)
+      : null;
+    if (dedupLockId && !dedupLockToken) return {};
+    try {
     const dedupMarker = dedupMarkerOf(opts.dedupRef);
     if (dedupMarker) {
       const existingActivityId = await findBitrixActivityIdByDedupRef(
@@ -758,6 +807,11 @@ export async function syncActivityToBitrix(
     );
 
     return { bitrixActivityId: response?.result };
+    } finally {
+      if (dedupLockId && dedupLockToken) {
+        releaseBitrixSyncLock(organizationId, 'lead', dedupLockId, dedupLockToken);
+      }
+    }
   } catch (err: any) {
     // Consumidores de fila/outbox (bitrixEventMeshBridge) precisam da falha para o mesh
     // reagendar via outbox; os demais chamadores mantêm o comportamento fire-and-forget.

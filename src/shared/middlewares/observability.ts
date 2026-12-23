@@ -42,8 +42,14 @@ function redactSensitiveQueryParams(url: string): string {
 export const observabilityMiddleware = (req: Request, res: Response, next: NextFunction): void => {
   const rawReqId = req.headers['x-request-id'];
   const rawCorrId = req.headers['x-correlation-id'];
-  const requestId = (Array.isArray(rawReqId) ? rawReqId[0] : rawReqId) || uuidv4();
-  const correlationId = (Array.isArray(rawCorrId) ? rawCorrId[0] : rawCorrId) || uuidv4();
+  // ID vindo do cliente só é ecoado (header/log/span) se for curto e seguro;
+  // valor gigante ou com caracteres de controle vira UUID novo (anti log/header bloat).
+  const safeId = (raw: string | string[] | undefined): string => {
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    return value && /^[A-Za-z0-9._-]{1,128}$/.test(value) ? value : uuidv4();
+  };
+  const requestId = safeId(rawReqId);
+  const correlationId = safeId(rawCorrId);
 
   // Set response headers
   res.setHeader('x-request-id', requestId);

@@ -1,3 +1,5 @@
+import { noteVectorSupportLost } from '../../../features/knowledge/vector-support.js';
+
 export interface VectorSearchQueryInput {
   tenantId: string;
   embedding: readonly number[];
@@ -67,7 +69,15 @@ export class TenantPartitionedVectorService {
 
   async searchSimilarDocuments(input: VectorSearchQueryInput): Promise<VectorSearchHit[]> {
     const query = buildHnswTenantVectorQuery(input);
-    const hits = await this.db.queryPartitionedHnsw(query);
+    let hits: VectorSearchHit[];
+    try {
+      hits = await this.db.queryPartitionedHnsw(query);
+    } catch (error) {
+      // Perda provada da extensão invalida o cache compartilhado com a Base de
+      // Conhecimento; o erro propaga — este serviço não tem degradado próprio.
+      noteVectorSupportLost(error);
+      throw error;
+    }
     // Double-check defensivo em memória garantindo que nenhum documento de outro tenant passe
     return hits.filter((hit) => hit.tenantId === input.tenantId.trim());
   }

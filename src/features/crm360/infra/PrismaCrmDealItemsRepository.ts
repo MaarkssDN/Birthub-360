@@ -63,6 +63,12 @@ function cleanCustomFieldKeys(
   return cleaned;
 }
 
+/**
+ * FIX-CRM-RECEITA-42 — soft-delete fora de catálogo/itens: produto excluído seguia
+ * listável/vinculável e item excluído seguia somando no aggregate que alimenta
+ * `Lead.amount`; lead excluído ainda recebia item e amount novo. Toda
+ * consulta/aggregate/escrita filtra `deletedAt: null`.
+ */
 export class PrismaCrmDealItemsRepository {
   async listProducts(organizationId: string, search?: string): Promise<CrmProduct[]> {
     const orgId = requireCopyText(organizationId, 'organizationId');
@@ -71,6 +77,7 @@ export class PrismaCrmDealItemsRepository {
       where: {
         organizationId: orgId,
         active: true,
+        deletedAt: null,
         ...(cleanSearch
           ? {
               OR: [
@@ -130,6 +137,7 @@ export class PrismaCrmDealItemsRepository {
       where: {
         organizationId: requireCopyText(organizationId, 'organizationId'),
         leadId: requireCopyText(leadId, 'leadId'),
+        deletedAt: null,
       },
       include: { product: true },
       orderBy: { sortOrder: 'asc' },
@@ -173,6 +181,7 @@ export class PrismaCrmDealItemsRepository {
         // Lead inexistente/de outra organização: sem esta checagem o `create` abaixo violava a FK
         // (P2003 → 500) antes de o `lead.update` poder responder 404. Filtro por tenant mantido.
         const lead = await tx.lead.findFirst({
+          where: { id: cleanLeadId, organizationId: orgId, deletedAt: null },
           where: { id: cleanLeadId, organizationId: orgId },
           select: { id: true },
         });
@@ -180,6 +189,7 @@ export class PrismaCrmDealItemsRepository {
 
         if (calculated.productId) {
           const product = await tx.crmProduct.findFirst({
+            where: { id: calculated.productId, organizationId: orgId, deletedAt: null },
             where: { id: calculated.productId, organizationId: orgId },
             select: { id: true },
           });
@@ -198,6 +208,7 @@ export class PrismaCrmDealItemsRepository {
         });
 
         const aggregate = await tx.crmDealItem.aggregate({
+          where: { organizationId: orgId, leadId: cleanLeadId, deletedAt: null },
           where: { organizationId: orgId, leadId: cleanLeadId },
           _sum: { total: true },
         });
@@ -209,6 +220,7 @@ export class PrismaCrmDealItemsRepository {
           throw new AppError('O total do negócio excede o limite permitido.', 400);
         }
         await tx.lead.update({
+          where: { id: cleanLeadId, organizationId: orgId, deletedAt: null },
           where: { id: cleanLeadId, organizationId: orgId },
           data: { amount: newAmount },
         });
@@ -228,10 +240,12 @@ export class PrismaCrmDealItemsRepository {
     });
 
     const aggregate = await prisma.crmDealItem.aggregate({
-      where: { organizationId: orgId, leadId: cleanLeadId },
+      where: { organizationId: orgId, leadId: cleanLeadId, deletedAt: null },
       _sum: { total: true },
     });
     await prisma.lead.update({
+      where: { id: cleanLeadId, organizationId: orgId, deletedAt: null },
+      where: { organizationId: orgId, leadId: cleanLeadId },
       where: { id: cleanLeadId, organizationId: orgId },
       data: { amount: roundMoney(aggregate._sum.total ?? 0) },
     });

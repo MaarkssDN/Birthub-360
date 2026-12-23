@@ -2,8 +2,11 @@ import { type Job, Queue, Worker } from 'bullmq';
 import { analyzeConversation } from '../../features/integrations/whatsapp/conversation-intelligence.service.js';
 import { logger } from '../logger.js';
 import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
+import { GOVERNED_QUEUE_JOB_OPTIONS } from './jobPolicy.js';
 import { recordQueueJobCompleted, registerQueueForMetrics } from './metrics.js';
+import { GOVERNED_QUEUE_JOB_OPTIONS } from './jobPolicy.js';
 import { connection, queuesEnabled } from './redis.js';
+import { TenantConcurrencyLimiter } from './tenantConcurrency.js';
 
 export const WHATSAPP_SIGNAL_QUEUE_NAME = 'whatsapp-conversation-signal';
 
@@ -19,7 +22,11 @@ interface WhatsAppSignalJobData {
 }
 
 export const whatsappSignalQueue = queuesEnabled
-  ? new Queue<WhatsAppSignalJobData>(WHATSAPP_SIGNAL_QUEUE_NAME, { connection })
+  ? new Queue<WhatsAppSignalJobData>(WHATSAPP_SIGNAL_QUEUE_NAME, {
+      connection,
+      // Retenção limitada; o produtor mantém attempts:1 explícito (debounce).
+      defaultJobOptions: GOVERNED_QUEUE_JOB_OPTIONS,
+    })
   : null;
 whatsappSignalQueue?.on('error', (err) =>
   logger.warn({ message: err.message }, 'whatsappSignalQueue offline'),
@@ -53,11 +60,27 @@ export async function scheduleConversationAnalysis(
       }
     }
 
-    await whatsappSignalQueue.add(
-      'analyze-conversation',
-      { leadId, organizationId },
-      { jobId, delay: DEBOUNCE_MS, removeOnComplete: true, attempts: 1 },
-    );
+    try {
+      await whatsappSignalQueue.add(
+        'analyze-conversation',
+        { leadId, organizationId },
+        { jobId, delay: DEBOUNCE_MS, removeOnComplete: true, attempts: 1 },
+      );
+    } catch {
+      // Corrida: outra mensagem do mesmo lead agendou entre o getJob e o add.
+      // Reagenda uma vez removendo o pendente; se ainda colidir, o catch externo
+      // registra best-effort (mensagem já persistida não se perde).
+      const raced = await whatsappSignalQueue.getJob(jobId);
+      const state = raced ? await raced.getState() : null;
+      if (raced && (state === 'delayed' || state === 'waiting')) {
+        await raced.remove().catch(() => {});
+        await whatsappSignalQueue.add(
+          'analyze-conversation',
+          { leadId, organizationId },
+          { jobId, delay: DEBOUNCE_MS, removeOnComplete: true, attempts: 1 },
+        );
+      }
+    }
   } catch (error: any) {
     // Best-effort: se o Redis estiver indisponível, a mensagem já foi persistida (o que importa
     // não se perde) — só a leitura por IA desta rodada fica pra próxima mensagem.
@@ -68,12 +91,16 @@ export async function scheduleConversationAnalysis(
   }
 }
 
+// Global 3, teto de 2 por tenant (análise de IA por conversa).
+const whatsappSignalTenantLimiter = new TenantConcurrencyLimiter(2);
+
 export function createWhatsAppSignalWorker() {
   const worker = new Worker<WhatsAppSignalJobData>(
     WHATSAPP_SIGNAL_QUEUE_NAME,
-    async (job: Job<WhatsAppSignalJobData>) => {
-      await analyzeConversation(job.data.leadId, job.data.organizationId);
-    },
+    async (job: Job<WhatsAppSignalJobData>) =>
+      whatsappSignalTenantLimiter.run(job.data.organizationId, async () => {
+        await analyzeConversation(job.data.leadId, job.data.organizationId);
+      }),
     { connection, concurrency: 3 },
   );
 

@@ -101,7 +101,7 @@ const mockSocket = {
   logout: vi.fn(),
   onWhatsApp: vi.fn(async () => [{ exists: true, jid: 'fake-jid@s.whatsapp.net' }]),
   sendPresenceUpdate: vi.fn().mockResolvedValue(undefined),
-  sendMessage: vi.fn().mockResolvedValue(undefined),
+  sendMessage: vi.fn().mockResolvedValue({ key: { id: 'wa-msg-1' } }),
 };
 
 vi.mock('@whiskeysockets/baileys', async (importOriginal) => {
@@ -119,7 +119,7 @@ vi.mock('@whiskeysockets/baileys', async (importOriginal) => {
   };
 });
 
-const { initWhatsApp, sendWhatsAppMessage } = await import(
+const { initWhatsApp, sendWhatsAppMessage, sendWhatsAppMessageWithReceipt } = await import(
   '../../../../../src/features/integrations/whatsapp/whatsapp.service'
 );
 const { whatsAppAntiBanThrottler } = await import(
@@ -156,9 +156,11 @@ describe('sendWhatsAppMessage — anti-ban throttler + presença (POS4)', () => 
       'composing',
       'fake-jid@s.whatsapp.net',
     );
-    expect(mockSocket.sendMessage).toHaveBeenCalledWith('fake-jid@s.whatsapp.net', {
-      text: 'Olá!',
-    });
+    expect(mockSocket.sendMessage).toHaveBeenCalledWith(
+      'fake-jid@s.whatsapp.net',
+      { text: 'Olá!' },
+      undefined,
+    );
     // Ordem: presença ANTES da mensagem.
     const presenceOrder = mockSocket.sendPresenceUpdate.mock.invocationCallOrder[0];
     const sendOrder = mockSocket.sendMessage.mock.invocationCallOrder[0];
@@ -186,7 +188,7 @@ describe('sendWhatsAppMessage — anti-ban throttler + presença (POS4)', () => 
     // Com a cadeia por org, a segunda espera o delay humanizado (3–8s) — piso conservador
     // de 2,5s cobre jitter de timer sem tornar o teste flaky.
     expect(elapsed).toBeGreaterThanOrEqual(2_500);
-  }, 20_000);
+  }, 60_000); // delay humanizado real + contenção: 6.299ms na medição etapa 3 (etapa 4)
 
   it('organizações diferentes não bloqueiam uma à outra no throttler', async () => {
     const orgA = await connectFreshOrg();
@@ -214,7 +216,7 @@ describe('sendWhatsAppMessage — anti-ban throttler + presença (POS4)', () => 
     // throttler é por organização, não global.
     expect(bResolvedInMs).toBeGreaterThanOrEqual(0);
     expect(bResolvedInMs).toBeLessThan(2_500);
-  }, 20_000);
+  }, 60_000); // delay humanizado real + contenção: 5.670ms na medição etapa 3 (etapa 4)
 });
 
 describe('sendWhatsAppMessage — janela comercial do destinatário (ONDA-022/P1-01b)', () => {
@@ -318,16 +320,25 @@ describe('sendWhatsAppMessage — consentimento opt-in do titular (PEND-135)', (
     expect(mockSocket.sendMessage).toHaveBeenCalled();
   });
 
-  it('não consulta consentimento quando requireOptInConsent está ausente (envio manual/reply)', async () => {
+  it('envio manual sem flag também exige consentimento (política centralizada R626-2)', async () => {
     const orgId = await connectFreshOrg();
+    hasWhatsAppOptInMock.mockResolvedValue(false);
 
-    const result = await sendWhatsAppMessage(orgId, '11999989999', 'Olá!', undefined, {
-      leadId: 'lead-1',
-    });
+    await expect(
+      sendWhatsAppMessage(orgId, '11999989999', 'Olá!', undefined, { leadId: 'lead-1' }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    expect(hasWhatsAppOptInMock).toHaveBeenCalled();
+    expect(mockSocket.sendMessage).not.toHaveBeenCalled();
+  });
 
-    expect(result).toBe(true);
-    expect(hasWhatsAppOptInMock).not.toHaveBeenCalled();
-    expect(mockSocket.sendMessage).toHaveBeenCalled();
+  it('indisponibilidade do serviço de consentimento é fail-closed (503)', async () => {
+    const orgId = await connectFreshOrg();
+    hasWhatsAppOptInMock.mockRejectedValueOnce(new Error('consent down'));
+
+    await expect(
+      sendWhatsAppMessage(orgId, '11999989998', 'Olá!', undefined, { leadId: 'lead-1' }),
+    ).rejects.toMatchObject({ statusCode: 503 });
+    expect(mockSocket.sendMessage).not.toHaveBeenCalled();
   });
 });
 
@@ -374,5 +385,10 @@ describe('FIX-CADENCIAS-40 — envio central copiado não contorna consentimento
     });
     expect(enqueueWhatsAppCommandMock).not.toHaveBeenCalled();
     expect(mockSocket.sendMessage).not.toHaveBeenCalled();
+describe('sendWhatsAppMessageWithReceipt — verdade de envio', () => {
+  it('envio direto confirmado retorna sent com providerMessageId', async () => {
+    const receipt = await sendWhatsAppMessageWithReceipt(orgId, '11999998888', 'Olá!');
+    expect(receipt.status).toBe('sent');
+    if (receipt.status === 'sent') expect(receipt.providerMessageId).toBeTruthy();
   });
 });

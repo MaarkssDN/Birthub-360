@@ -1,20 +1,28 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { hasRequiredRole } from '../../lib/auth/authorization.js';
+import { canAccessMesaTratamento, hasRequiredRole } from '../../lib/auth/authorization.js';
 import { SoundFX } from '../../lib/soundEffects.js';
 import { BirthHubLogo } from '../brand/BirthHubLogo.js';
 import { Icon3D } from '../icons/Icon3D.js';
-import { getActiveModuleId, getRailModules, type ProductModule } from './moduleRegistry.js';
+import {
+  getActiveModuleId,
+  getRailModules,
+  resolveModuleHome,
+  type ModuleNavPermissions,
+  type ProductModule,
+} from './moduleRegistry.js';
 
 interface ModuleRailProps {
   /** Painel contextual recolhido — rail ganha o botão de reabrir. */
   panelCollapsed: boolean;
   onTogglePanel: () => void;
+  /** id do painel contextual controlado pelo toggle (aria-controls). */
+  panelId?: string;
 }
 
 const ITEM_EASE =
-  'motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-enter)]';
+  'motion-safe:transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-enter)]';
 
 const RAIL_BUTTON = `relative grid h-11 w-11 place-items-center rounded-[12px] border border-transparent text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${ITEM_EASE}`;
 
@@ -52,7 +60,7 @@ function activeBarClass(accent: PanelAccent): string {
  * dos 11 módulos oficiais (P01–P08, M09–M11) ou o Hub Central (logo).
  * Ícones-only por definição: rótulos vivem no tooltip e no painel contextual.
  */
-export function ModuleRail({ panelCollapsed, onTogglePanel }: ModuleRailProps) {
+export function ModuleRail({ panelCollapsed, onTogglePanel, panelId }: ModuleRailProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const activeModuleId = getActiveModuleId(pathname);
@@ -62,16 +70,23 @@ export function ModuleRail({ panelCollapsed, onTogglePanel }: ModuleRailProps) {
   const canManageOperations =
     !!currentUser && hasRequiredRole(currentUser.role, ['ADMIN', 'GESTOR']);
 
-  const modules = useMemo(
-    () =>
-      getRailModules({
-        canAccessCommercialIntelligence,
-        canAccessCopilotoIa,
-        canManageOperations,
-        isAdmin,
-      }),
-    [canAccessCommercialIntelligence, canAccessCopilotoIa, canManageOperations, isAdmin],
+  const permissions = useMemo<ModuleNavPermissions>(
+    () => ({
+      canAccessCommercialIntelligence,
+      canAccessCopilotoIa,
+      canAccessMesaTratamento: !!currentUser && canAccessMesaTratamento(currentUser.role),
+      canManageOperations,
+      isAdmin,
+    }),
+    [
+      canAccessCommercialIntelligence,
+      canAccessCopilotoIa,
+      canManageOperations,
+      currentUser,
+      isAdmin,
+    ],
   );
+  const modules = useMemo(() => getRailModules(permissions), [permissions]);
 
   const goHome = () => {
     SoundFX.play('navigate');
@@ -79,14 +94,17 @@ export function ModuleRail({ panelCollapsed, onTogglePanel }: ModuleRailProps) {
   };
 
   const openModule = (module: ProductModule) => {
-    if (module.id === activeModuleId && module.home) return;
+    // Home resolvida por permissão: nunca navegar para uma home gated que este
+    // usuário não pode abrir (ex.: P07 /app/integrations para não-operations).
+    const home = resolveModuleHome(module, permissions);
+    if (!home || (module.id === activeModuleId && !module.external)) return;
     SoundFX.play('navigate');
-    if (module.external && module.home) {
+    if (module.external) {
       // M11 Social Selling é rota top-level própria (RequireModuleAccess).
-      window.location.assign(module.home);
+      window.location.assign(home);
       return;
     }
-    if (module.home) void navigate(module.home);
+    void navigate(home);
   };
 
   return (
@@ -171,6 +189,7 @@ export function ModuleRail({ panelCollapsed, onTogglePanel }: ModuleRailProps) {
           panelCollapsed ? 'Expandir navegação do módulo' : 'Recolher navegação do módulo'
         }
         aria-expanded={!panelCollapsed}
+        aria-controls={panelId}
         data-testid="module-rail-toggle-panel"
         className={RAIL_BUTTON}
       >

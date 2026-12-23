@@ -4,9 +4,9 @@ import { cn } from '@/lib/utils';
 
 // Design System unificado: tokens semânticos canônicos (bh-platform-card +
 // --surface/--ink/--line + --depth-*) no lugar das classes v2 que dependiam de
-// design-v2.css (não importada). API pública inalterada.
+// design-v2.css. API pública inalterada.
 const cardVariants = cva(
-  'bh-platform-card relative overflow-hidden rounded-2xl text-ink transition-all duration-[var(--dur-base)] ease-[var(--ease-operational)] border border-line bg-surface/95',
+  'bh-platform-card relative overflow-hidden rounded-2xl text-ink transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-[var(--dur-base)] ease-[var(--ease-operational)] border border-line bg-surface/95',
   {
     variants: {
       variant: {
@@ -47,9 +47,14 @@ const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDiv
 );
 CardHeader.displayName = 'CardHeader';
 
-const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement>>(
-  ({ className, ...props }, ref) => (
-    <h3
+export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
+  /** Nível do heading (h2–h6) para respeitar a hierarquia da página. Padrão: h3. */
+  as?: 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+}
+
+const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
+  ({ className, as: Heading = 'h3', ...props }, ref) => (
+    <Heading
       ref={ref}
       className={cn(
         'font-display text-2xl font-semibold leading-none tracking-tight text-ink',

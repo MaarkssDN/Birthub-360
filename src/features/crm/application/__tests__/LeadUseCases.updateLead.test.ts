@@ -495,5 +495,35 @@ describe('LeadUseCases.updateLeadStatus', () => {
     expect(repository.updateStatus).not.toHaveBeenCalled();
     expect(repository.update).not.toHaveBeenCalled();
     expect(broadcastEvent).not.toHaveBeenCalled();
+  // FIX-LEADS-26: identificador do enum/bordas fora da rota zod (tool de IA)
+  // não pode fechar negócio sem o gate nem virar 500 de enum.
+  it('identificador Negocios_Ganhos sem actorUserId é 401, sem persistir', async () => {
+    const { useCases, repository } = makeUseCases();
+      useCases.updateLeadStatus('org-1', 'lead-1', 'Negocios_Ganhos'),
+    ).rejects.toMatchObject({ statusCode: 401 });
+  });
+  it('status ganho com bordas passa pelo gate e persiste o rótulo limpo', async () => {
+    const { useCases, repository } = makeUseCases();
+    await useCases.updateLead(
+      'org-1',
+      'lead-1',
+      { status: '  Negócios Ganhos  ' as never },
+      'user-42',
+    );
+    expect(ensureManualDealClosureAllowed).toHaveBeenCalled();
+    expect(repository.update).toHaveBeenCalledWith('org-1', 'lead-1', {
+      status: 'Negócios Ganhos',
+  });
+  it('status inválido/só-espaços é 400 sem tocar o repositório', async () => {
+    const { useCases, repository } = makeUseCases();
+    await expect(useCases.updateLeadStatus('org-1', 'lead-1', 'Foo')).rejects.toMatchObject({
+      statusCode: 400,
+    await expect(useCases.updateLeadStatus('org-1', 'lead-1', '   ')).rejects.toMatchObject({
+      statusCode: 400,
+  });
+  it('identificador comum é convertido ao rótulo antes de persistir', async () => {
+    const { useCases, repository } = makeUseCases();
+    await useCases.updateLeadStatus('org-1', 'lead-1', 'Qualificacao_SDR');
+    expect(repository.updateStatus).toHaveBeenCalledWith('org-1', 'lead-1', 'Qualificação (SDR)');
   });
 });

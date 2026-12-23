@@ -24,6 +24,8 @@ export class LatencyMonitor {
   public recordMetric(sessionId: string, stage: NumericLatencyStage, valueMs: number) {
     const sessionMetrics = this.metrics.get(sessionId);
     if (!sessionMetrics) return;
+    // A negative/NaN/Infinity sample would corrupt totalMs for the rest of the session.
+    if (!Number.isFinite(valueMs) || valueMs < 0) return;
 
     sessionMetrics[stage] = valueMs;
 

@@ -358,6 +358,8 @@ function getTechSvgIcon(normalizedName: string, color: string): React.ReactNode 
     case 'react':
       return (
         <svg
+          className="w-3.5 h-3.5 motion-safe:animate-spin-slow"
+          aria-hidden="true"
           className="w-3.5 h-3.5 animate-spin-slow"
           viewBox="0 0 100 100"
           fill="none"
@@ -396,31 +398,31 @@ function getTechSvgIcon(normalizedName: string, color: string): React.ReactNode 
     case 'aws':
     case 'amazon':
       return (
-        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={color}>
+        <svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={color}>
           <path d="M18.75 14.5c-2.3 1.7-5.5 2.6-8.4 2.6-4.1 0-7.7-1.5-10.4-4-.2-.2 0-.5.2-.3 3.1 2.3 7 3.7 11 3.7 2.6 0 5.5-.6 8-1.8.4-.2.8.2.6.5zm.9-2.2c-.3-.4-1.8-.2-2.5-.1-.2 0-.3-.2-.1-.3.8-.6 2.2-.4 2.7.1.5.6.1 2.1-.6 2.7-.2.2-.3.1-.2-.1.4-.7.9-1.9.7-2.3z" />
         </svg>
       );
     case 'salesforce':
       return (
-        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={color}>
+        <svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={color}>
           <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z" />
         </svg>
       );
     case 'docker':
       return (
-        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={color}>
+        <svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={color}>
           <path d="M13.98 11.08h-2.12v-2.1h2.12v2.1zm-3.17 0H8.68v-2.1h2.13v2.1zm-3.18 0H5.5v-2.1h2.13v2.1zm6.35-3.17h-2.12v-2.1h2.12v2.1zm-3.17 0H8.68v-2.1h2.13v2.1zm6.35 3.17h-2.12v-2.1h2.12v2.1zm-3.18-6.35h-2.12v-2.1h2.12v2.1zm10.27 4.76c-.33-.24-1.3-.87-2.73-.87-.87 0-1.68.22-2.31.6-.26.16-.48.33-.67.5h-.06c-.63-1.66-2.16-2.85-3.99-2.85h-6.84c-.41 0-.75.34-.75.75v5.71c0 3.39 2.76 6.15 6.15 6.15h5.17c3.16 0 5.86-2.4 6.13-5.54.02-.27.46-3.83.92-4.18z" />
         </svg>
       );
     case 'python':
       return (
-        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={color}>
+        <svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={color}>
           <path d="M11.9 2c-5.1 0-4.8 2.2-4.8 2.2v2.3h4.9v.7H5.1S2 6.9 2 12c0 5.2 2.7 5 2.7 5h1.6v-2.3c0-2.6 2.3-2.5 2.3-2.5h4.9c.7 0 1.2-.5 1.2-1.2V4.2C14.7 2.8 13.5 2 11.9 2zm-1.4 1.5c.5 0 .9.4.9.9s-.4.9-.9.9-.9-.4-.9-.9.4-.9.9-.9zm1.6 18.5c5.1 0 4.8-2.2 4.8-2.2v-2.3h-4.9v-.7h6.9s3.1.3 3.1-4.8c0-5.2-2.7-5-2.7-5h-1.6v2.3c0 2.6-2.3 2.5-2.3 2.5h-4.9c-.7 0-1.2.5-1.2 1.2v4.8c0 1.4 1.2 2.2 2.8 2.2zm1.4-1.5c-.5 0-.9-.4-.9-.9s.4-.9.9-.9.9.4.9.9-.4.9-.9.9z" />
         </svg>
       );
     case 'shopify':
       return (
-        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={color}>
+        <svg aria-hidden="true" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={color}>
           <path d="M15.34 3.75c-.06-.3-.3-.52-.6-.56l-3.32-.42c-.22-.03-.43.06-.57.24L9.5 4.82l-2.02.63c-.32.1-.53.39-.53.72v10.33c0 .41.34.75.75.75h9.6c.41 0 .75-.34.75-.75V4.24c0-.21-.09-.41-.24-.55l-2.47-.94zm-3.69 1.13l.89-1.15 2.24.28-.68 1.42-2.45-.55zm2.74 8.78c-.75.45-1.74.65-2.65.34-.91-.31-1.55-1.12-1.64-2.08-.02-.21.14-.4.35-.42.21-.02.4.14.42.35.06.66.5 1.22 1.13 1.44.63.22 1.33.08 1.85-.36.21-.18.52-.15.7.06.18.21.15.52-.06.7l-.1.07z" />
         </svg>
       );
@@ -463,14 +465,14 @@ export const TechToolLogo: React.FC<TechToolLogoProps> = ({
       type="button"
       onClick={() => onClick?.(info)}
       title={`${info.name} (${info.category}) — ${info.description}`}
-      className={`inline-flex items-center rounded-xl border font-semibold transition-colors duration-300 transform hover:scale-105 hover:-translate-y-0.5 shadow-xs hover:shadow-md cursor-pointer group select-none ${sizeClasses}`}
+      className={`inline-flex items-center rounded-xl border font-semibold transition-colors duration-300 transform motion-safe:hover:scale-105 motion-safe:hover:-translate-y-0.5 shadow-xs hover:shadow-md cursor-pointer group select-none ${sizeClasses}`}
       style={{
         backgroundColor: info.bgColor,
         borderColor: info.borderColor,
         color: info.color,
       }}
     >
-      <span className="flex items-center justify-center shrink-0 group-hover:rotate-12 transition-transform duration-300">
+      <span className="flex items-center justify-center shrink-0 motion-safe:group-hover:rotate-12 transition-transform duration-300">
         {getTechSvgIcon(normalized, info.color)}
       </span>
       <span className="tracking-tight text-sky-100 group-hover:text-[#00D4FF] font-medium">

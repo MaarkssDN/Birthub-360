@@ -1,10 +1,8 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import {
-  AlertTriangle,
   BarChart3,
   Download,
   Flame,
-  Loader2,
   RefreshCw,
   Table2,
   TrendingDown,
@@ -12,6 +10,13 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { BarChart, LineChart } from '../../../components/charts/index.js';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
@@ -70,7 +75,7 @@ function DecisionInstrument({
     <Card
       variant="stat"
       padding="sm"
-      className="relative overflow-hidden group/decision transition-all duration-300 bg-[#1C1D24] border-white/5"
+      className="relative overflow-hidden group/decision transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 bg-[#1C1D24] border-white/5"
     >
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#8B7DFF]/40 to-transparent opacity-0 group-hover/decision:opacity-100 transition-opacity duration-700 z-20"
@@ -93,19 +98,32 @@ function TableTwin({
   open,
   rows,
   headers,
+  sortedColumn,
+  caption,
 }: {
   open: boolean;
   headers: string[];
   rows: Array<Array<string | number>>;
+  /** Índice da coluna que ordena as linhas (serviço ordena desc por contagem). */
+  sortedColumn?: number;
+  caption: string;
 }) {
   if (!open) return null;
   return (
     <div className="mt-3 overflow-x-auto">
       <table className="w-full text-xs">
+        <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="text-slate-400 border-b border-white/5">
+            {headers.map((h, i) => (
+              <th
+                key={h}
+                aria-sort={i === sortedColumn ? 'descending' : undefined}
+                className="text-left font-semibold py-1.5 pr-4"
+              >
             {headers.map((h) => (
-              <th key={h} className="text-left font-semibold py-1.5 pr-4">
+              <th scope="col" key={h} className="text-left font-semibold py-1.5 pr-4">
+              <th key={h} scope="col" className="text-left font-semibold py-1.5 pr-4">
                 {h}
               </th>
             ))}
@@ -134,6 +152,7 @@ function DecisionInstrumentCard({
   children,
   tableHeaders,
   tableRows,
+  tableSortedColumn,
   className,
 }: {
   title: string;
@@ -142,6 +161,7 @@ function DecisionInstrumentCard({
   children: React.ReactNode;
   tableHeaders: string[];
   tableRows: Array<Array<string | number>>;
+  tableSortedColumn?: number;
   className?: string;
 }) {
   const [showTable, setShowTable] = useState(false);
@@ -184,7 +204,14 @@ function DecisionInstrumentCard({
         </button>
       </div>
       {children}
-      <TableTwin open={showTable} headers={tableHeaders} rows={tableRows} />
+      <TableTwin
+        open={showTable}
+        headers={tableHeaders}
+        rows={tableRows}
+        sortedColumn={tableSortedColumn}
+      />
+      <TableTwin open={showTable} headers={tableHeaders} rows={tableRows} caption={`Dados em tabela: ${title}`} />
+      <TableTwin open={showTable} headers={tableHeaders} rows={tableRows} caption={title} />
     </Card>
   );
 }
@@ -195,12 +222,14 @@ export function Analytics() {
   const [data, setData] = useState<AnalyticsDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | undefined>(undefined);
 
   const load = useCallback(async (period: number) => {
     setLoading(true);
     setError(null);
     try {
       setData(await analyticsApi.dashboard(period));
+      setLastUpdated(new Date());
     } catch (err: any) {
       setError((err as Error).message);
     } finally {
@@ -211,6 +240,16 @@ export function Analytics() {
   useEffect(() => {
     void load(months);
   }, [load, months]);
+
+  // Erro com métricas já exibidas degrada para stale (banner + dados),
+  // nunca erro em tela cheia por cima do conteúdo válido.
+  const uiState = useUIState({
+    isLoading: loading && !data,
+    isFetching: loading,
+    isError: Boolean(error),
+    hasData: data !== null,
+    isEmpty: data?.isEmpty ?? false,
+  });
 
   const monthlyData = (data?.monthly ?? []).map((p) => ({
     ...p,
@@ -276,31 +315,41 @@ export function Analytics() {
 
         {error && (
           <Card padding="lg" className="text-center">
-            <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-amber-400" />
-            <p className="text-sm text-ink-2 mb-4">{error}</p>
+            <div role="alert">
+              <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-amber-400" aria-hidden="true" />
+              <p className="text-sm text-ink-2 mb-4">{error}</p>
+            </div>
             <Button variant="outline" onClick={() => void load(months)}>
               Tentar novamente
             </Button>
           </Card>
+        {uiState.kind === 'error' && (
+          <ErrorState
+            title="Erro ao carregar métricas"
+            message={error ?? undefined}
+            onRetry={() => void load(months)}
+          />
         )}
 
-        {!data && loading && !error && (
-          <Card padding="lg" className="text-center text-ink-2 text-sm">
-            <Loader2 className="w-6 h-6 mx-auto mb-2 animate-spin" /> Carregando métricas…
-          </Card>
+        {uiState.kind === 'loading' && (
+          <LoadingState variant="skeleton" label="Carregando métricas…" />
         )}
 
-        {data?.isEmpty && !loading && !error && (
-          <Card padding="lg" className="text-center border-dashed">
-            <BarChart3 className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-            <h3 className="text-lg font-semibold text-title-default mb-1">
-              Ainda não há dados para analisar
-            </h3>
-            <p className="text-sm text-ink-2 max-w-md mx-auto">
-              Assim que a operação registrar empresas, leads e atividades, os indicadores aparecem
-              aqui.
-            </p>
-          </Card>
+        {(uiState.kind === 'stale' || (uiState.kind === 'empty' && uiState.isStale)) && (
+          <StaleDataIndicator
+            message="Falha ao atualizar — exibindo as últimas métricas carregadas."
+            lastUpdated={lastUpdated}
+            onRefresh={() => void load(months)}
+            isRefreshing={uiState.isRefreshing}
+          />
+        )}
+
+        {uiState.kind === 'empty' && !loading && (
+          <EmptyState
+            title="Ainda não há dados para analisar"
+            description="Assim que a operação registrar empresas, leads e atividades, os indicadores aparecem aqui."
+            icon={<BarChart3 className="h-5 w-5" />}
+          />
         )}
 
         {data && !data.isEmpty && (
@@ -418,6 +467,7 @@ export function Analytics() {
                 title="Atividades por Tipo"
                 insight="Identificar tipos de atividades mais produtivos"
                 tableHeaders={['Tipo', 'Quantidade']}
+                tableSortedColumn={1}
                 tableRows={data.activitiesByType.map((s) => [s.label, s.count])}
               >
                 <BarChart
@@ -438,6 +488,7 @@ export function Analytics() {
                 title="Atividades por Status"
                 insight="Monitorar eficiência de execução de atividades"
                 tableHeaders={['Status', 'Quantidade']}
+                tableSortedColumn={1}
                 tableRows={data.activitiesByStatus.map((s) => [s.label, s.count])}
               >
                 <BarChart
@@ -459,6 +510,7 @@ export function Analytics() {
                 subtitle="Top 10 por volume de leads"
                 insight="Identificar performers e oportunidades de coaching"
                 tableHeaders={['Responsável', 'Leads', 'Ganhos']}
+                tableSortedColumn={1}
                 tableRows={data.byOwner.map((o) => [o.label, o.count, o.won])}
               >
                 <BarChart
@@ -480,6 +532,7 @@ export function Analytics() {
                 title="Temperatura dos Leads"
                 insight="Qualificar leads quentes vs frios para priorização"
                 tableHeaders={['Temperatura', 'Leads']}
+                tableSortedColumn={1}
                 tableRows={data.byTemperature.map((s) => [s.label, s.count])}
               >
                 <BarChart
@@ -500,6 +553,7 @@ export function Analytics() {
                 title="Origem dos Leads"
                 insight="Avaliar qualidade de canais de aquisição"
                 tableHeaders={['Origem', 'Leads']}
+                tableSortedColumn={1}
                 tableRows={data.bySource.map((s) => [s.label, s.count])}
               >
                 <BarChart

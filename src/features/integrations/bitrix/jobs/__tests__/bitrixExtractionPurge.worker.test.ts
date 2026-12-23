@@ -28,7 +28,7 @@ const prismaMock = {
 };
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
 
-const filesMock = { deleteExtractionRunFiles: vi.fn() };
+const filesMock = { deleteExtractionRunFiles: vi.fn(), extractionStorageRoot: () => '/tmp' };
 vi.mock('../../service/extractionFiles.js', () => filesMock);
 
 // bullmq/redis não devem abrir conexão real em teste unitário — mesmo padrão de
@@ -97,7 +97,7 @@ describe('runBitrixExtractionPurgeSweep — TAREFA-SANEAMENTO-021', () => {
 
     expect(prismaMock.bitrixExtractionRun.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'run-old' },
+        where: { id: 'run-old', organizationId: 'org-1' },
         data: expect.objectContaining({
           files: null,
           errorMessage: '[erro anonimizado — LGPD]',
@@ -177,7 +177,12 @@ describe('runBitrixExtractionPurgeSweep — TAREFA-SANEAMENTO-021', () => {
 
     const result = await runBitrixExtractionPurgeSweep();
 
-    expect(result).toMatchObject({ enabled: true, purgedCount: 1, organizationsProcessed: 2 });
+    expect(result).toMatchObject({
+      enabled: true,
+      purgedCount: 1,
+      organizationsProcessed: 1,
+      failedOrganizations: 1,
+    });
     expect(filesMock.deleteExtractionRunFiles).toHaveBeenCalledWith('org-2', 'run-org2');
   });
 });

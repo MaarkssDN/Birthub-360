@@ -16,6 +16,7 @@ import { Badge } from '../../../components/ui/Badge.js';
 import { Input } from '../../../components/ui/Input.js';
 import {
   Table,
+  TableCaption,
   TableBody,
   TableCell,
   TableHead,
@@ -151,7 +152,8 @@ export function ProcessosVendasHub() {
                 />
               </div>
             ) : (
-              <Table>
+              <Table scrollRegionLabel="Tabela de procedimentos de vendas">
+                <TableCaption className="sr-only">Procedimentos de vendas</TableCaption>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Código</TableHead>

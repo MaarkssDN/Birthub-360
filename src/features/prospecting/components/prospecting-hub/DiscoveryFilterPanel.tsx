@@ -273,7 +273,7 @@ export function DiscoveryFilterPanel({
             <div className="flex gap-2">
               <input
                 id="discovery-faturamento-min"
-                type="number"
+                type="number" inputMode="numeric"
                 placeholder="Mínimo"
                 value={criteria.faturamentoMin ?? ''}
                 onChange={(e) =>
@@ -285,7 +285,7 @@ export function DiscoveryFilterPanel({
                 className="w-full p-3 bg-surface rounded-xl border border-line outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors text-sm font-medium text-ink"
               />
               <input
-                type="number"
+                type="number" inputMode="numeric"
                 placeholder="Máximo"
                 value={criteria.faturamentoMax ?? ''}
                 onChange={(e) =>
@@ -309,7 +309,7 @@ export function DiscoveryFilterPanel({
             <div className="flex gap-2">
               <input
                 id="discovery-faturamento-mensal-min"
-                type="number"
+                type="number" inputMode="numeric"
                 placeholder="Mínimo"
                 value={criteria.faturamentoMensalMin ?? ''}
                 onChange={(e) =>
@@ -321,7 +321,7 @@ export function DiscoveryFilterPanel({
                 className="w-full p-3 bg-surface rounded-xl border border-line outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors text-sm font-medium text-ink"
               />
               <input
-                type="number"
+                type="number" inputMode="numeric"
                 placeholder="Máximo"
                 value={criteria.faturamentoMensalMax ?? ''}
                 onChange={(e) =>
@@ -697,7 +697,7 @@ export function DiscoveryFilterPanel({
               <div className="flex gap-2">
                 <input
                   id="discovery-ano-min"
-                  type="number"
+                  type="number" inputMode="numeric"
                   placeholder="De"
                   value={criteria.anoFundacaoMin ?? ''}
                   onChange={(e) =>
@@ -710,7 +710,7 @@ export function DiscoveryFilterPanel({
                 />
                 <input
                   aria-label="Ano máximo de fundação"
-                  type="number"
+                  type="number" inputMode="numeric"
                   placeholder="Até"
                   value={criteria.anoFundacaoMax ?? ''}
                   onChange={(e) =>

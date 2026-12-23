@@ -142,11 +142,32 @@ describe('checkProviderRateLimit', () => {
 describe('getRateLimitPerMinute — env fora da faixa sã (58 ELISA, 10ª frente)', () => {
   it('limite fracionário < 1 é preservado com segurança (tryConsumeToken garante capacidade mínima 1)', () => {
     expect(getRateLimitPerMinute('hunter', { HUNTER_RATE_LIMIT_PER_MINUTE: '0.5' })).toBe(0.5);
+  it('limite fracionário < 1 cai no default (não trava o bucket para sempre)', () => {
+    expect(getRateLimitPerMinute('hunter', { HUNTER_RATE_LIMIT_PER_MINUTE: '0.5' })).toBe(
+      DEFAULT_RATE_LIMIT_PER_MINUTE.hunter,
+    );
   });
 
   it('limite absurdo é limitado ao teto', () => {
     expect(getRateLimitPerMinute('apollo', { APOLLO_RATE_LIMIT_PER_MINUTE: '999999' })).toBe(
       10_000,
     );
+describe('tryConsumeToken — bordas', () => {
+  it('limite fracionário (<1/min) não bloqueia para sempre', () => {
+    const first = tryConsumeToken(undefined, 0.5, 0);
+    expect(first.result.allowed).toBe(true);
+    const second = tryConsumeToken(first.bucket, 0.5, 0);
+    expect(second.result.allowed).toBe(false);
+    // Após 2 minutos o token fracionário acumulou 1 inteiro.
+    const third = tryConsumeToken(second.bucket, 0.5, 120_000);
+    expect(third.result.allowed).toBe(true);
+  it('relógio para trás não gera refill duplicado', () => {
+    const bucket = { tokens: 0, lastRefillMs: 60_000 };
+    const skewed = tryConsumeToken(bucket, 60, 30_000);
+    expect(skewed.result.allowed).toBe(false);
+    expect(skewed.bucket.lastRefillMs).toBe(60_000);
+    const next = tryConsumeToken(skewed.bucket, 60, 61_000);
+    expect(next.result.allowed).toBe(true);
+    expect(next.bucket.tokens).toBeCloseTo(0, 5);
   });
 });

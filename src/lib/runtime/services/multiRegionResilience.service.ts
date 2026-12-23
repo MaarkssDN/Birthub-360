@@ -12,42 +12,10 @@ export class MultiRegionResilienceService implements IMultiRegionResiliencePort 
   private regions = new Map<RegionIdentifier, RegionTelemetry>();
   private failovers = new Map<string, FailoverEvent>();
 
-  constructor() {
-    this.seedDefaultRegions();
-  }
-
-  private seedDefaultRegions(): void {
-    const now = new Date().toISOString();
-    this.regions.set('sa-east-1', {
-      region: 'sa-east-1',
-      status: 'healthy',
-      latencyMs: 35,
-      errorRatePercent: 0.02,
-      activeWorkersCount: 24,
-      cacheHitRatio: 0.97,
-      lastHealthCheckIso: now,
-    });
-
-    this.regions.set('us-east-1', {
-      region: 'us-east-1',
-      status: 'healthy',
-      latencyMs: 120,
-      errorRatePercent: 0.01,
-      activeWorkersCount: 16,
-      cacheHitRatio: 0.95,
-      lastHealthCheckIso: now,
-    });
-
-    this.regions.set('us-west-2', {
-      region: 'us-west-2',
-      status: 'healthy',
-      latencyMs: 160,
-      errorRatePercent: 0.01,
-      activeWorkersCount: 12,
-      cacheHitRatio: 0.94,
-      lastHealthCheckIso: now,
-    });
-  }
+  // Sem seed: telemetria só existe quando registerTelemetry recebe medição real de um
+  // coletor. Regiões sem medição NÃO são reportadas como healthy com números inventados
+  // (AUDIT-RECUPERACAO-20261215) — listAllRegions devolve só o que foi medido e
+  // getRegionHealth lança para região sem telemetria registrada.
 
   async registerTelemetry(telemetry: RegionTelemetry): Promise<void> {
     this.regions.set(telemetry.region, telemetry);
@@ -95,6 +63,10 @@ export class MultiRegionResilienceService implements IMultiRegionResiliencePort 
     sourceHealth.status = 'degraded';
     this.regions.set(params.fromRegion, sourceHealth);
 
+    // Honestidade operacional: este serviço NÃO redireciona tráfego (não há integração
+    // com DNS/LB/orquestrador aqui), então o evento nasce 'initiated', com 0% redirecionado
+    // e sem completedAt/durationMs fabricados. Quem executar o redirecionamento real deve
+    // atualizar o evento com a medição observada.
     const failoverEvent: FailoverEvent = {
       failoverId,
       organizationId: params.organizationId,
@@ -102,11 +74,9 @@ export class MultiRegionResilienceService implements IMultiRegionResiliencePort 
       toRegion: params.toRegion,
       reason: params.reason,
       initiatedAt: now.toISOString(),
-      completedAt: new Date(now.getTime() + 180).toISOString(),
-      durationMs: 180,
-      reroutedTrafficPercent: 100,
-      statePreserved: true,
-      status: 'completed',
+      reroutedTrafficPercent: 0,
+      statePreserved: false,
+      status: 'initiated',
     };
 
     this.failovers.set(failoverId, failoverEvent);
@@ -129,7 +99,6 @@ export class MultiRegionResilienceService implements IMultiRegionResiliencePort 
           fromRegion: params.fromRegion,
           toRegion: params.toRegion,
           reason: params.reason,
-          durationMs: 180,
         },
       },
       {
@@ -138,7 +107,7 @@ export class MultiRegionResilienceService implements IMultiRegionResiliencePort 
     );
 
     logger.warn(
-      `[MultiRegionResilience] Failover ${failoverId} executado com sucesso: ${params.fromRegion} -> ${params.toRegion}. Motivo: ${params.reason}.`,
+      `[MultiRegionResilience] Failover ${failoverId} INICIADO (sem redirecionamento executado por este serviço): ${params.fromRegion} -> ${params.toRegion}. Motivo: ${params.reason}.`,
     );
 
     return failoverEvent;
@@ -150,7 +119,7 @@ export class MultiRegionResilienceService implements IMultiRegionResiliencePort 
 
   clear(): void {
     this.failovers.clear();
-    this.seedDefaultRegions();
+    this.regions.clear();
   }
 }
 

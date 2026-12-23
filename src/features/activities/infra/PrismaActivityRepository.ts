@@ -290,6 +290,13 @@ export class PrismaActivityRepository implements ActivityRepository {
         // organizationId/deletedAt/id fora do contrato.
         data: {
           type: toPrismaActivityType(type) as unknown as Prisma.ActivityCreateInput['type'],
+          ...data,
+          // FIX-LEADS-TENANT-3: id/soft-delete nunca vêm do payload.
+          id: undefined,
+          deletedAt: undefined,
+          deletedBy: undefined,
+          deleteReason: undefined,
+          type: toPrismaActivityType(data.type) as unknown as Prisma.ActivityCreateInput['type'],
           status: toPrismaActivityStatus(
             status,
           ) as unknown as Prisma.ActivityCreateInput['status'],
@@ -342,6 +349,13 @@ export class PrismaActivityRepository implements ActivityRepository {
     if (data.observations !== undefined)
       updateData.observations = cleanObservations(data.observations);
     if (leadId !== undefined) updateData.leadId = leadId;
+    // Tenant/id nunca vêm do payload; escrita amarrada ao tenant e a não-deletado.
+    const {
+      id: _ignoredId,
+      organizationId: _ignoredOrg,
+      ...safeData
+    } = data as Record<string, unknown>;
+    const updateData: Prisma.ActivityUpdateInput = { ...safeData } as Prisma.ActivityUpdateInput;
     if (data.date) updateData.date = parseActivityDate(data.date);
     if (type)
       updateData.type = toPrismaActivityType(
@@ -355,8 +369,24 @@ export class PrismaActivityRepository implements ActivityRepository {
     // Escrita escopada por tenant+soft-delete (não só o pré-check): updateMany com
     // count fecha a janela TOCTOU entre checar e gravar.
     const { count } = await prisma.activity.updateMany({
+    const activity = await prisma.activity.update({
       where: { id, organizationId, deletedAt: null },
       data: updateData,
+    // FIX-LEADS-TENANT-3: escrita autocontida no tenant + sem mass assignment de
+    // id/organizationId/soft-delete (antes where só {id} e spread livre).
+      where: { id, organizationId },
+      data: {
+        ...updateData,
+        id: undefined,
+        organizationId: undefined,
+        deletedAt: undefined,
+        deletedBy: undefined,
+        deleteReason: undefined,
+      },
+    });
+    if (count === 0) throw new AppError('Activity not found', 404);
+    const activity = await prisma.activity.findFirstOrThrow({
+      where: { id, organizationId },
     });
     if (count === 0) throw new AppError('Activity not found', 404);
     const activity = await prisma.activity.findFirstOrThrow({
@@ -384,7 +414,9 @@ export class PrismaActivityRepository implements ActivityRepository {
     if (!existing) throw new AppError('Activity not found', 404);
 
     const { count } = await prisma.activity.updateMany({
+    const deleted = await prisma.activity.update({
       where: { id, organizationId, deletedAt: null },
+      where: { id, organizationId },
       data: { deletedAt: new Date() },
     });
     if (count === 0) throw new AppError('Activity not found', 404);

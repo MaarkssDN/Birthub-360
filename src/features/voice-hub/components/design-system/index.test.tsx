@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Button, Input, EmptyState, Modal, Switch, Tabs, Card } from './index.js';
+import { Breadcrumb, Button, Input, EmptyState, Modal, Switch, Tabs, Card } from './index.js';
 
 function Harness() {
   const [open, setOpen] = useState(false);
@@ -148,6 +148,39 @@ describe('design-system primitives', () => {
       expect(screen.getByRole('tab', { name: 'Faturamento' })).toHaveAttribute('tabindex', '-1');
     });
 
+    it('names the tablist and links tabs to panels via aria-controls/idPrefix', () => {
+      render(
+        <>
+          <Tabs
+            tabs={tabs}
+            activeTab="calls"
+            onChange={() => {}}
+            aria-label="Seções"
+            idPrefix="docs"
+          />
+          <div
+            role="tabpanel"
+            id="docs-panel-calls"
+            aria-labelledby="docs-tab-calls"
+            tabIndex={0}
+          >
+            Painel
+          </div>
+        </>,
+      );
+
+      expect(screen.getByRole('tablist', { name: 'Seções' })).toBeInTheDocument();
+      const active = screen.getByRole('tab', { name: 'Chamadas' });
+      expect(active).toHaveAttribute('id', 'docs-tab-calls');
+      expect(active).toHaveAttribute('aria-controls', 'docs-panel-calls');
+      expect(screen.getByRole('tab', { name: 'Visão Geral' })).toHaveAttribute(
+        'aria-controls',
+        'docs-panel-overview',
+      );
+      const panel = screen.getByRole('tabpanel', { name: 'Chamadas' });
+      expect(panel).toHaveAttribute('tabindex', '0');
+    });
+
     it('moves selection with ArrowRight/ArrowLeft', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
@@ -159,6 +192,59 @@ describe('design-system primitives', () => {
 
       await user.keyboard('{ArrowLeft}{ArrowLeft}');
       expect(onChange).toHaveBeenCalledWith('billing');
+    });
+  });
+
+  describe('Breadcrumb', () => {
+    it('exposes an ordered list, current page and decorative separators', async () => {
+      const user = userEvent.setup();
+      const onHome = vi.fn();
+      const onAgents = vi.fn();
+      const { container } = render(
+        <Breadcrumb
+          items={[
+            { label: 'Início', onClick: onHome },
+            { label: 'Agentes', onClick: onAgents },
+            { label: 'Detalhes' },
+          ]}
+        />,
+      );
+
+      const nav = screen.getByRole('navigation', {
+        name: 'Navegação estrutural (Breadcrumb)',
+      });
+      const list = within(nav).getByRole('list');
+      const items = within(list).getAllByRole('listitem');
+
+      expect(items).toHaveLength(3);
+      expect(items.map((item) => item.textContent)).toEqual(['Início', 'Agentes', 'Detalhes']);
+      expect(screen.getByText('Detalhes')).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByRole('button', { name: 'Detalhes' })).not.toBeInTheDocument();
+
+      const separators = container.querySelectorAll('svg');
+      expect(separators).toHaveLength(2);
+      separators.forEach((separator) => {
+        expect(separator).toHaveAttribute('aria-hidden', 'true');
+        expect(separator).toHaveAttribute('focusable', 'false');
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Agentes' }));
+      expect(onAgents).toHaveBeenCalledTimes(1);
+      expect(onHome).not.toHaveBeenCalled();
+    });
+
+    it('marks the last item as current even when it receives an onClick', () => {
+      render(
+        <Breadcrumb
+          items={[
+            { label: 'Início', onClick: () => {} },
+            { label: 'Atual', onClick: () => {} },
+          ]}
+        />,
+      );
+
+      expect(screen.getByText('Atual')).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByRole('button', { name: 'Atual' })).not.toBeInTheDocument();
     });
   });
 

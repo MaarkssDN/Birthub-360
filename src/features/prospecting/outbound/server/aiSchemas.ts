@@ -30,12 +30,52 @@ export function safeParseJson(text: string): JsonParseResult {
   try {
     return { ok: true, value: JSON.parse(text), error: null };
   } catch (err: any) {
+    // Artefato de cópia na saída da IA: invisível (zero-width/BOM/hífen suave)
+    // entre tokens ou estrutura JSON fullwidth (｛＂：｝) reprova o parse e a
+    // geração inteira caía no fallback. Tenta de novo sem o invisível e, só
+    // quando a estrutura vem fullwidth, com NFKC — JSON normal com valor
+    // fullwidth legítimo não é dobrado (o primeiro parse já o aceita).
+    const withoutInvisible = cleanInvisible(text);
+    const retry = /[｛｝［］＂：，]/.test(withoutInvisible)
+      ? withoutInvisible.normalize('NFKC')
+      : withoutInvisible;
+    if (retry !== text) {
+      try {
+        return { ok: true, value: JSON.parse(retry), error: null };
+      } catch {
+        // Inválido real segue inválido, sem inventar objeto.
+      }
+    }
     return { ok: false, value: null, error: err?.message || 'JSON inválido' };
   }
 }
 
+// Zero-width/BOM/hífen suave: `trim()` não os remove, então texto só-invisível
+// passava como campo válido e chave com invisível não casava o campo limpo.
+function cleanInvisible(value: string): string {
+  return value.replace(/[\u200b-\u200d\ufeff\u00ad]/g, '');
+}
+
+// Chave de objeto em variante (fullwidth/invisível) casa a forma limpa.
+function cleanCopyKey(key: string): string {
+  return cleanInvisible(key).normalize('NFKC').trim();
+}
+
+// Valor por chave limpa; a ocorrência já na forma limpa vence a variante.
+function valueByCleanKey(obj: Record<string, unknown>, field: string): unknown {
+  if (field in obj) return obj[field];
+  for (const [key, value] of Object.entries(obj)) {
+    if (cleanCopyKey(key) === field) return value;
+  }
+  return undefined;
+}
+
+function hasCleanKey(obj: Record<string, unknown>, field: string): boolean {
+  return Object.keys(obj).some((key) => cleanCopyKey(key) === field);
+}
+
 function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
+  return typeof value === 'string' && cleanInvisible(value).trim().length > 0;
 }
 
 // Chaves de texto livre que os prompts de copy pedem ao LLM. Mantido em sync
@@ -88,10 +128,10 @@ export function validateCopiesShape(parsed: unknown): CopiesShapeValidation {
   const invalidFields: string[] = [];
 
   for (const field of COPIES_STRING_FIELDS) {
-    if (!(field in obj)) continue;
-    const value = obj[field];
+    if (!hasCleanKey(obj, field)) continue;
+    const value = valueByCleanKey(obj, field);
     if (isNonEmptyString(value)) {
-      validFields[field] = value;
+      validFields[field] = cleanInvisible(value);
     } else {
       invalidFields.push(field);
     }
@@ -123,21 +163,37 @@ export function sanitizeNewsItems(value: unknown): NewsItemShapeResult {
     return { validItems: [], droppedCount: 0 };
   }
   const validItems: NewsItemShapeResult['validItems'] = [];
+  const seen = new Set<string>();
   let droppedCount = 0;
   for (const item of value) {
-    if (
-      typeof item === 'object' &&
-      item !== null &&
-      isNonEmptyString((item as any).title) &&
-      isNonEmptyString((item as any).source)
-    ) {
+    // Chaves internas em variante (ｔｉｔｌｅ/ｓｏｕｒｃｅ/…) casam a forma
+    // limpa, como as chaves de topo; a ocorrência limpa vence a variante.
+    const obj =
+      typeof item === 'object' && item !== null && !Array.isArray(item)
+        ? (item as Record<string, unknown>)
+        : null;
+    const rawTitle = obj ? valueByCleanKey(obj, 'title') : undefined;
+    const rawSource = obj ? valueByCleanKey(obj, 'source') : undefined;
+    if (obj && isNonEmptyString(rawTitle) && isNonEmptyString(rawSource)) {
+      const title = cleanInvisible(rawTitle);
+      const source = cleanInvisible(rawSource);
+      // Mesma notícia nas duas grafias (limpa × variante) conta uma vez.
+      const dedupeKey = `${title.normalize('NFKC').toLowerCase()}|${source
+        .normalize('NFKC')
+        .toLowerCase()}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      const rawDate = valueByCleanKey(obj, 'date');
+      const rawSnippet = valueByCleanKey(obj, 'snippet');
+      const rawUrl = valueByCleanKey(obj, 'url');
+      const rawRelevance = valueByCleanKey(obj, 'relevance');
       validItems.push({
-        title: (item as any).title,
-        source: (item as any).source,
-        date: isNonEmptyString((item as any).date) ? (item as any).date : '',
-        snippet: isNonEmptyString((item as any).snippet) ? (item as any).snippet : '',
-        url: isNonEmptyString((item as any).url) ? (item as any).url : undefined,
-        relevance: isNonEmptyString((item as any).relevance) ? (item as any).relevance : '',
+        title,
+        source,
+        date: isNonEmptyString(rawDate) ? cleanInvisible(rawDate) : '',
+        snippet: isNonEmptyString(rawSnippet) ? cleanInvisible(rawSnippet) : '',
+        url: isNonEmptyString(rawUrl) ? cleanInvisible(rawUrl).normalize('NFKC').trim() : undefined,
+        relevance: isNonEmptyString(rawRelevance) ? cleanInvisible(rawRelevance) : '',
       });
     } else {
       droppedCount++;
@@ -178,8 +234,8 @@ export function validateEnrichmentShape(parsed: unknown): EnrichmentShapeValidat
   }
 
   const obj = parsed as Record<string, unknown>;
-  const rawDossier = obj.news_dossier;
-  const rawCopies = obj.copies;
+  const rawDossier = valueByCleanKey(obj, 'news_dossier');
+  const rawCopies = valueByCleanKey(obj, 'copies');
 
   if (typeof rawDossier !== 'object' || rawDossier === null || Array.isArray(rawDossier)) {
     errors.push('news_dossier ausente ou não é objeto');
@@ -193,21 +249,31 @@ export function validateEnrichmentShape(parsed: unknown): EnrichmentShapeValidat
   }
 
   const dossierObj = rawDossier as Record<string, unknown>;
-  const { validItems, droppedCount } = sanitizeNewsItems(dossierObj.recent_news);
+  const { validItems, droppedCount } = sanitizeNewsItems(
+    valueByCleanKey(dossierObj, 'recent_news'),
+  );
   if (droppedCount > 0) {
     errors.push(
       `news_dossier.recent_news continha ${droppedCount} item(ns) malformado(s), descartado(s)`,
     );
   }
 
-  const commercialHooks = Array.isArray(dossierObj.commercial_hooks)
-    ? dossierObj.commercial_hooks.filter(isNonEmptyString)
-    : [];
-  if (
-    Array.isArray(dossierObj.commercial_hooks) &&
-    commercialHooks.length !== dossierObj.commercial_hooks.length
-  ) {
-    errors.push('news_dossier.commercial_hooks continha item(ns) não-string, descartado(s)');
+  const rawHooks = valueByCleanKey(dossierObj, 'commercial_hooks');
+  const commercialHooks: string[] = [];
+  if (Array.isArray(rawHooks)) {
+    const seenHooks = new Set<string>();
+    for (const hook of rawHooks.filter(isNonEmptyString)) {
+      const cleaned = cleanInvisible(hook);
+      const dedupeKey = cleaned.normalize('NFKC').toLowerCase();
+      if (seenHooks.has(dedupeKey)) continue;
+      seenHooks.add(dedupeKey);
+      commercialHooks.push(cleaned);
+    }
+  }
+  if (Array.isArray(rawHooks) && commercialHooks.length !== rawHooks.length) {
+    errors.push(
+      'news_dossier.commercial_hooks continha item(ns) não-string, só-invisível ou duplicado(s), descartado(s)',
+    );
   }
 
   const copiesValidation = validateCopiesShape(rawCopies);
@@ -220,12 +286,14 @@ export function validateEnrichmentShape(parsed: unknown): EnrichmentShapeValidat
   return {
     valid: true,
     newsDossier: {
-      company_overview: isNonEmptyString(dossierObj.company_overview)
-        ? dossierObj.company_overview
+      company_overview: isNonEmptyString(valueByCleanKey(dossierObj, 'company_overview'))
+        ? cleanInvisible(valueByCleanKey(dossierObj, 'company_overview') as string)
         : '',
       recent_news: validItems,
-      decision_maker_insights: isNonEmptyString(dossierObj.decision_maker_insights)
-        ? dossierObj.decision_maker_insights
+      decision_maker_insights: isNonEmptyString(
+        valueByCleanKey(dossierObj, 'decision_maker_insights'),
+      )
+        ? cleanInvisible(valueByCleanKey(dossierObj, 'decision_maker_insights') as string)
         : '',
       commercial_hooks: commercialHooks,
     },

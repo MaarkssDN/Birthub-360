@@ -55,7 +55,7 @@ export function TopBar({
             }}
             onClick={onSimulate}
             title="Simular Ligação (Test Call)"
-            className="w-8 h-8 bg-iris/90 rounded-lg flex items-center justify-center text-white cursor-pointer hover:bg-iris shadow-[0_0_15px_rgba(99,102,241,0.4)] transition-all hover:scale-105 active:scale-95 border border-indigo-500/50"
+            className="w-8 h-8 bg-iris/90 rounded-lg flex items-center justify-center text-white cursor-pointer hover:bg-iris shadow-[0_0_15px_rgba(99,102,241,0.4)] transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:hover:scale-105 motion-safe:active:scale-95 border border-indigo-500/50"
           >
             <Play className="w-4 h-4 fill-current" />
           </div>
@@ -149,6 +149,7 @@ export function TopBar({
         <div className="flex items-center gap-2">
           <button
             type="button"
+            className="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 text-xs font-semibold flex items-center gap-2 border border-transparent hover:border-white/10 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
             disabled
             title="Configurações do Studio ainda não disponíveis"
             className="px-3 py-1.5 rounded-lg text-gray-400 text-xs font-semibold flex items-center gap-2 border border-transparent opacity-40 cursor-not-allowed"
@@ -157,6 +158,7 @@ export function TopBar({
           </button>
           <button
             type="button"
+            className="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 text-xs font-semibold flex items-center gap-2 border border-transparent hover:border-white/10 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
             disabled
             title="Exportação do fluxo ainda não disponível"
             className="px-3 py-1.5 rounded-lg text-gray-400 text-xs font-semibold flex items-center gap-2 border border-transparent opacity-40 cursor-not-allowed"
@@ -167,7 +169,7 @@ export function TopBar({
             type="button"
             onClick={onOpenVersionHistory}
             title="Histórico de Publicações"
-            className="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 text-xs font-semibold flex items-center gap-2 border border-transparent hover:border-white/10 transition-all"
+            className="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 text-xs font-semibold flex items-center gap-2 border border-transparent hover:border-white/10 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
           >
             <History className="w-3.5 h-3.5" /> Histórico
           </button>
@@ -179,6 +181,12 @@ export function TopBar({
               hasErrors
                 ? 'Corrija os erros de validação listados em "Errors & Validation" antes de publicar.'
                 : 'Valida e ativa este fluxo para o Voice Runtime.'
+            }
+            className="px-4 py-1.5 rounded-lg bg-iris/90 text-white text-xs font-semibold hover:bg-iris flex items-center gap-2 shadow-[0_0_15px_rgba(99,102,241,0.3)] border border-indigo-500/50 transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-iris/90"
+            aria-label={
+              hasErrors
+                ? 'Publish — corrija os erros de validação antes de publicar'
+                : undefined
             }
             className="px-4 py-1.5 rounded-lg bg-iris/90 text-white text-xs font-semibold hover:bg-iris flex items-center gap-2 shadow-[0_0_15px_rgba(99,102,241,0.3)] border border-indigo-500/50 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-iris/90"
           >

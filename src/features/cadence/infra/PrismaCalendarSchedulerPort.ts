@@ -3,7 +3,13 @@ import { MailerNotConfiguredError, sendEmail } from '../../../lib/email/mailer.j
 import { buildMeetingInviteEmail } from '../../../lib/email/meetingInvite.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { assertLeadInTenant } from '../../../lib/tenantFkGuard.js';
 import { createCalendarEvent } from '../../integrations/google/google.service.js';
+import {
+  checkCalendarFreeBusy,
+  createCalendarEvent,
+  getCalendarEvent,
+} from '../../integrations/google/google.service.js';
 import type {
   CalendarEventDraft,
   CalendarSchedulerPort,
@@ -73,6 +79,10 @@ async function sendInviteBestEffort(
 
 export const prismaCalendarSchedulerPort: CalendarSchedulerPort = {
   async createEvent(draft: CalendarEventDraft) {
+    // draft.leadId é FK simples no CadenceCalendarEvent e o evento externo
+    // (Google) é criado antes do registro local: lead de outra organização
+    // é rejeitado antes de qualquer efeito externo ou escrita.
+    await assertLeadInTenant(draft.organizationId, draft.leadId);
     // ONDA-021 P0-03: antes desta correção, uma falha na chamada ao Google era mascarada por um
     // `fallback-event-${uuid}` fabricado localmente — o CadenceCalendarEvent ficava com um
     // "googleEventId" que não existia em provedor nenhum, indistinguível de um evento real para
@@ -82,12 +92,33 @@ export const prismaCalendarSchedulerPort: CalendarSchedulerPort = {
     let meetUrl: string | null = null;
     let iCalUID: string | null = null;
 
+    // FIX-CALENDARIO-9: conflito com a agenda real do Google fica observável (log) antes de
+    // criar — reunião já confirmada pelo lead não é bloqueada, mas o vendedor/ops enxerga o
+    // choque em vez de descobrir na hora da call. Fail-open: freebusy indisponível não impede.
+    try {
+      const { hasConflict, busy } = await checkCalendarFreeBusy(draft.organizationId, {
+        start: draft.start,
+        end: draft.end,
+        timeZone: DEFAULT_TIMEZONE,
+      });
+      if (hasConflict) {
+        logger.warn(
+          { organizationId: draft.organizationId, leadId: draft.leadId, busy },
+          '[CYC-004] Horário da reunião de cadência conflita com evento existente no Google Calendar.',
+        );
+      }
+    } catch {
+      // Google não conectado/indisponível: segue para a criação (que já é best-effort).
+    }
+
     try {
       const result = await createCalendarEvent(draft.organizationId, {
         summary: draft.title,
         start: draft.start,
         end: draft.end,
         attendees: draft.attendeeEmails,
+        timeZone: DEFAULT_TIMEZONE,
+        idempotencyKey: `cadence:${draft.leadId}:${draft.start.toISOString()}`,
       });
       // FIX-CADENCIAS-28: identificador/link do provedor só-espaços é truthy —
       // sem aparar, ele era gravado como evento real do Google, liberava o
@@ -97,6 +128,19 @@ export const prismaCalendarSchedulerPort: CalendarSchedulerPort = {
       googleEventId = result.googleEventId?.trim() || null;
       meetUrl = result.meetUrl?.trim() || null;
       iCalUID = result.iCalUID?.trim() || null;
+      googleEventId = result.googleEventId;
+      meetUrl = result.meetUrl;
+      iCalUID = result.iCalUID;
+      // Meet ainda provisionando: reconsulta uma vez antes de gravar/enviar convite sem link.
+      if (result.meetStatus === 'pending' && googleEventId) {
+        try {
+          const refreshed = await getCalendarEvent(draft.organizationId, googleEventId);
+          meetUrl = refreshed.meetUrl ?? meetUrl;
+          iCalUID = refreshed.iCalUID ?? iCalUID;
+        } catch {
+          // Mantém pending: convite sai com "link em breve", sem fabricar URL.
+        }
+      }
       logger.info(
         { organizationId: draft.organizationId, leadId: draft.leadId, googleEventId, meetUrl },
         '[CYC-004] Evento criado no Google Calendar com sucesso.',

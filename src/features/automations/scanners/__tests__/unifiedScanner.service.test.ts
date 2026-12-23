@@ -25,10 +25,14 @@ describe('UnifiedScannerService (P3.3)', () => {
   });
 
   it('executa tanto stagnation quanto cold leads quando o lock é adquirido', async () => {
+    const release = vi.fn();
     vi.spyOn(distributedLock, 'acquireDistributedLock').mockResolvedValue({
       acquired: true,
       runId: 'test-run-123',
       release: vi.fn(),
+      reason: 'acquired',
+      renew: vi.fn().mockResolvedValue(true),
+      release,
     });
 
     vi.spyOn(stagnationScanner, 'runStagnationScan').mockResolvedValue({
@@ -59,6 +63,8 @@ describe('UnifiedScannerService (P3.3)', () => {
     expect(result.coldLeads.failures).toBe(1);
 
     expect(result.success).toBe(true);
+    // A trava é liberada ao fim do ciclo (antes ficava presa até o TTL).
+    expect(release).toHaveBeenCalledTimes(1);
   });
 
   it('isola falha de um scanner sem impedir a execução do outro', async () => {

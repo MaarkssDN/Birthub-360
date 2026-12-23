@@ -101,7 +101,7 @@ export function BentoCard({
   );
 
   const sharedClasses = cn(
-    'bh-platform-card group relative rounded-card p-6 transition-all duration-300 overflow-hidden flex flex-col justify-between hover:shadow-card-hover',
+    'bh-platform-card group relative rounded-card p-6 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 overflow-hidden flex flex-col justify-between hover:shadow-card-hover',
     colSpanClasses,
     rowSpanClasses,
     variantClasses,
@@ -112,6 +112,18 @@ export function BentoCard({
     return (
       <motion.div
         ref={ref as React.RefObject<HTMLDivElement>}
+        role={onClick ? 'button' : undefined}
+        tabIndex={onClick ? 0 : undefined}
+        onKeyDown={(event) => {
+          if (
+            onClick &&
+            event.target === event.currentTarget &&
+            (event.key === 'Enter' || event.key === ' ')
+          ) {
+            event.preventDefault();
+            event.currentTarget.click();
+          }
+        }}
         onPointerMove={handlePointerMove}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}

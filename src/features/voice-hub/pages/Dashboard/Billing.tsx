@@ -392,6 +392,7 @@ export default function BillingPage() {
             ) : (
               <div className="space-y-4">
                 <Table>
+                  <caption className="sr-only">Histórico de uso e cobranças</caption>
                   <TableHead>
                     <TableRow>
                       <TableCell isHeader>Tipo</TableCell>
@@ -432,8 +433,8 @@ export default function BillingPage() {
                     ))}
                   </tbody>
                 </Table>
-                <div className="flex items-center justify-between p-4 pt-0">
-                  <span className="text-xs text-slate-500">
+                <nav aria-label="Paginação de lançamentos" className="flex items-center justify-between p-4 pt-0">
+                  <span role="status" className="text-xs text-slate-500">
                     Página {transactionsState.data.page} de {transactionsState.data.totalPages} ·{' '}
                     {transactionsState.data.total} lançamento(s)
                   </span>
@@ -442,6 +443,8 @@ export default function BillingPage() {
                       size="sm"
                       variant="outline"
                       disabled={transactionsState.data.page <= 1}
+                      aria-label={transactionsState.data.page <= 1 ? 'Anterior (indisponível: primeira página)' : 'Anterior'}
+                      title={transactionsState.data.page <= 1 ? 'Primeira página' : undefined}
                       onClick={() => setTransactionsPage((p) => Math.max(1, p - 1))}
                     >
                       Anterior
@@ -450,12 +453,14 @@ export default function BillingPage() {
                       size="sm"
                       variant="outline"
                       disabled={transactionsState.data.page >= transactionsState.data.totalPages}
+                      aria-label={transactionsState.data.page >= transactionsState.data.totalPages ? 'Próxima (indisponível: última página)' : 'Próxima'}
+                      title={transactionsState.data.page >= transactionsState.data.totalPages ? 'Última página' : undefined}
                       onClick={() => setTransactionsPage((p) => p + 1)}
                     >
                       Próxima
                     </Button>
                   </div>
-                </div>
+                </nav>
               </div>
             )}
           </div>

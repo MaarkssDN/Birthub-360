@@ -1,4 +1,5 @@
 import { prisma } from '../../../lib/prisma.js';
+import { assertLeadInTenant } from '../../../lib/tenantFkGuard.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { MeetingConfirmationNotePort } from '../application/scheduleMeeting.js';
 
@@ -18,6 +19,9 @@ export const prismaMeetingConfirmationNotePort: MeetingConfirmationNotePort = {
     scheduledStart,
     scheduledEnd,
   }) {
+    // O port recebe organizationId mas o ignorava: a Note (FK simples leadId)
+    // nasceria em lead de outra organização se um chamador novo não filtrasse.
+    await assertLeadInTenant(organizationId, leadId);
     // FIX-LEADS-TENANT-6: organizationId chegava ao port e era ignorado — Note
     // cross-tenant/soft-deletado (mesmo padrão do PrismaDealClosureGate).
     const lead = await prisma.lead.findFirst({

@@ -19,6 +19,38 @@ const router = Router();
  * consentimento marcada, e o e-mail gerado registra o consentimento dado. O campo
  * `website` é honeypot: bots que o preenchem recebem sucesso silencioso sem gerar e-mail.
  */
+/**
+ * Artefato de cópia (PDF/planilha/página/autofill): NFKC dobra fullwidth/NBSP
+ * para ASCII e zero-width/BOM/hífen suave saem. Só-invisível vira '' (ausente).
+ * FIX-LEADS-52: sem isso, e-mail/WhatsApp/equipe na variante eram 400 falso
+ * para titular real, nome só-invisível passava no min(2) e honeypot
+ * só-invisível descartava lead real em silêncio.
+ */
+function cleanCopyText(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cleanCopyValue(value: unknown): unknown {
+  return typeof value === 'string' ? cleanCopyText(value) : value;
+}
+
+function cleanOptionalCopyValue(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const cleaned = cleanCopyText(value);
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+/** Texto livre: grafia preservada (inclusive fullwidth), só o invisível sai. */
+function cleanFreeTextValue(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const cleaned = value.replace(/[\u200b-\u200d\ufeff\u00ad]/g, '').trim();
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
 const leadCaptureSchema = z.object({
   nome: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(160),
@@ -31,12 +63,32 @@ const leadCaptureSchema = z.object({
   equipe: z.enum(['1 a 5', '6 a 15', '16 a 50', '51+', '50+']),
   empresa: z.string().trim().max(160).optional(),
   mensagem: z.string().trim().max(2000).optional(),
+  nome: z.preprocess(cleanCopyValue, z.string().trim().min(2).max(120)),
+  email: z.preprocess(
+    (value) => (typeof value === 'string' ? cleanCopyText(value).toLowerCase() : value),
+    z.string().trim().email().max(160),
+  ),
+  whatsapp: z.preprocess(
+    cleanCopyValue,
+    z
+      .string()
+      .trim()
+      .regex(/^[\d\s()+-]{8,20}$/)
+      .transform((v) => v.replace(/\D/g, ''))
+      .pipe(z.string().min(10).max(13)),
+  ),
+  equipe: z.preprocess(cleanCopyValue, z.enum(['1 a 5', '6 a 15', '16 a 50', '50+'])),
+  empresa: z.preprocess(cleanOptionalCopyValue, z.string().trim().max(160).optional()),
+  mensagem: z.preprocess(cleanFreeTextValue, z.string().trim().max(2000).optional()),
   consent: z.literal(true),
   website: z.string().optional(),
 });
 
 function leadCaptureRecipient(): string | null {
-  return env.LEAD_CAPTURE_EMAIL || env.SMTP_FROM || env.SMTP_USER || null;
+  const raw = env.LEAD_CAPTURE_EMAIL || env.SMTP_FROM || env.SMTP_USER || null;
+  if (!raw) return null;
+  const cleaned = cleanCopyText(raw).toLowerCase();
+  return cleaned.length > 0 ? cleaned : null;
 }
 
 router.post(
@@ -54,8 +106,9 @@ router.post(
 
       const lead = parsed.data;
 
-      // Honeypot: sucesso silencioso, nenhum e-mail gerado.
-      if (lead.website) {
+      // Honeypot: sucesso silencioso, nenhum e-mail gerado. Só-invisível
+      // (artefato de cópia/autofill) não conta como preenchido.
+      if (lead.website && cleanCopyText(lead.website).length > 0) {
         res.json({ success: true });
         return;
       }

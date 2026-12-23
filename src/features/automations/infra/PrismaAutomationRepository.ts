@@ -5,7 +5,55 @@ import {
   toPrismaAutomationAction,
   toPrismaAutomationTrigger,
 } from '../../../lib/enumMap.js';
+import { prisma, runInTransaction } from '../../../lib/prisma.js';
+import {
+  type Automation,
+  type AutomationRepository,
+  type AutomationUpdateOptions,
+  AutomationUpdateConflictError,
+  type AutomationVersionMutation,
+} from '../domain/Automation.js';
+import type { AutomationVersionSnapshot } from '../domain/AutomationVersion.js';
+import { PrismaAutomationVersionStore } from './PrismaAutomationVersionStore.js';
+
+type AutomationClient = Pick<typeof prisma, 'automation' | 'automationVersion'>;
+
+const versionStore = new PrismaAutomationVersionStore();
+
+/** JSON com chaves ordenadas — conditions/actionConfig comparam por valor, não por ordem. */
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, entry]) => `${JSON.stringify(key)}:${stableStringify(entry)}`);
+  return `{${entries.join(',')}}`;
+}
+
+/** Mesmo estado de regra validado (telemetria lastRunAt/runCount fora, de propósito). */
+function sameRuleState(a: AutomationVersionSnapshot, b: AutomationVersionSnapshot): boolean {
+  return (
+    a.name === b.name &&
+    a.enabled === b.enabled &&
+    a.trigger === b.trigger &&
+    a.action === b.action &&
+    stableStringify(a.conditions ?? null) === stableStringify(b.conditions ?? null) &&
+    stableStringify(a.actionConfig ?? {}) === stableStringify(b.actionConfig ?? {})
+  );
+}
+
+function snapshotOf(automation: Automation): AutomationVersionSnapshot {
+  return {
+    name: automation.name,
+    enabled: automation.enabled,
+    trigger: automation.trigger,
+    conditions: automation.conditions,
+    action: automation.action,
+    actionConfig: automation.actionConfig,
+  };
+}
 import { prisma } from '../../../lib/prisma.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { Automation, AutomationRepository } from '../domain/Automation.js';
 
 /**
@@ -71,7 +119,20 @@ export class PrismaAutomationRepository implements AutomationRepository {
     const existing = await prisma.automation.findFirst({ where: { id, organizationId } });
     if (!existing) throw new Error('Automation not found');
 
+    // Escrita atômica tenant-scoped (governança G6) + guarda otimista: o filtro
+    // {id, organizationId, updatedAt?} vai na própria escrita, sem janela TOCTOU
+    // entre conferir e gravar só por id e sem sobrescrever edição concorrente.
+    const { count } = await client.automation.updateMany({
+      where: {
+        id,
+        organizationId,
+        ...(options?.expectedUpdatedAt ? { updatedAt: options.expectedUpdatedAt } : {}),
+      },
+  async update(organizationId: string, id: string, data: Partial<Automation>): Promise<Automation> {
+    const existing = await prisma.automation.findFirst({ where: { id, organizationId } });
+    if (!existing) throw new AppError('Automation not found', 404);
     const updated = await prisma.automation.update({
+      where: { id, organizationId },
       where: { id },
       data: {
         ...(data.name !== undefined ? { name: data.name } : {}),
@@ -96,6 +157,123 @@ export class PrismaAutomationRepository implements AutomationRepository {
   async delete(organizationId: string, id: string): Promise<Automation> {
     const existing = await prisma.automation.findFirst({ where: { id, organizationId } });
     if (!existing) throw new Error('Automation not found');
+    const { count } = await client.automation.deleteMany({ where: { id, organizationId } });
+    if (count === 0) throw new Error('Automation not found');
+    return serializeAutomation(existing) as Automation;
+  }
+
+  /**
+   * Atomicidade regra+versão: mutação e snapshot histórico na MESMA transação
+   * (`runInTransaction`, tenant/RLS fail-closed). Falha em qualquer etapa faz rollback
+   * das duas — nunca regra alterada sem versão nem versão espúria sem mutação.
+   */
+  async createWithVersion(
+    organizationId: string,
+    data: Partial<Automation>,
+    version: AutomationVersionMutation,
+  ): Promise<Automation> {
+    return runInTransaction(
+      async (tx) => {
+        const created = await this.createWithClient(tx, organizationId, data);
+        await versionStore.record(
+          {
+            automationId: created.id,
+            organizationId,
+            editedByUserId: version.editedByUserId,
+            editedByEmail: version.editedByEmail,
+            changeReason: version.changeReason,
+            ...(version.snapshot ?? snapshotOf(created)),
+          },
+          tx,
+        );
+        return created;
+      },
+      { organizationId },
+    );
+  }
+
+  async updateWithVersion(
+    organizationId: string,
+    id: string,
+    data: Partial<Automation>,
+    options: AutomationUpdateOptions | undefined,
+    version: AutomationVersionMutation,
+  ): Promise<Automation> {
+    return runInTransaction(
+      async (tx) => {
+        if (options?.expectedState) {
+          // Lock curto da linha tenant-scoped + recomparação do estado validado
+          // (gate de ativação pós-dry-run): o dry-run rodou fora da transação;
+          // aqui só comparar + update + versão seguram a linha. Writer
+          // concorrente ou já commitou antes do lock (estado pós-lock diverge
+          // → 409, mesmo preservando updatedAt) ou espera o commit desta tx.
+          const locked = await tx.$queryRaw<{ id: string }[]>`
+            SELECT id FROM "Automation"
+            WHERE id = ${id} AND "organizationId" = ${organizationId}
+            FOR UPDATE
+          `;
+          if (locked.length === 0) throw new Error('Automation not found');
+          const currentRow = await tx.automation.findFirst({ where: { id, organizationId } });
+          if (!currentRow) throw new Error('Automation not found');
+          const current = serializeAutomation(currentRow) as Automation;
+          if (
+            (options.expectedUpdatedAt &&
+              current.updatedAt.getTime() !== options.expectedUpdatedAt.getTime()) ||
+            !sameRuleState(options.expectedState, snapshotOf(current))
+          ) {
+            throw new AutomationUpdateConflictError();
+          }
+        }
+        // Update guardado primeiro: conflito 409 aborta antes de gravar versão;
+        // se a versão falhar depois, o rollback desfaz o update.
+        const updated = await this.updateWithClient(tx, organizationId, id, data, options);
+        if (!version.snapshot) throw new Error('Automation version snapshot is required');
+        await versionStore.record(
+          {
+            automationId: id,
+            organizationId,
+            editedByUserId: version.editedByUserId,
+            editedByEmail: version.editedByEmail,
+            changeReason: version.changeReason,
+            ...version.snapshot,
+          },
+          tx,
+        );
+        return updated;
+      },
+      { organizationId },
+    );
+  }
+
+  async deleteWithVersion(
+    organizationId: string,
+    id: string,
+    version: AutomationVersionMutation,
+  ): Promise<Automation> {
+    return runInTransaction(
+      async (tx) => {
+        if (!version.snapshot) throw new Error('Automation version snapshot is required');
+        // Versão antes do delete (FK exige a regra viva); se o delete falhar, rollback
+        // desfaz a versão. Nota G1 (fora de escopo): onDelete Cascade ainda apaga o
+        // histórico junto com a regra — correção é schema/migration.
+        await versionStore.record(
+          {
+            automationId: id,
+            organizationId,
+            editedByUserId: version.editedByUserId,
+            editedByEmail: version.editedByEmail,
+            changeReason: version.changeReason,
+            ...version.snapshot,
+          },
+          tx,
+        );
+        return this.deleteWithClient(tx, organizationId, id);
+      },
+      { organizationId },
+    );
+    const existing = await prisma.automation.findFirst({ where: { id, organizationId } });
+    if (!existing) throw new AppError('Automation not found', 404);
+    const deleted = await prisma.automation.delete({ where: { id, organizationId } });
     const deleted = await prisma.automation.delete({ where: { id } });
     return serializeAutomation(deleted) as Automation;
   }

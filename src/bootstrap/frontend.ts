@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import { createServer as createViteServer } from 'vite';
 import { env } from '../config/env.js';
 import { authenticateToken } from '../shared/middlewares/authenticateToken.js';
+import { mountSeoRoutes } from './seo.js';
 
 // CodeQL (achado real de finalização, PR #344): `app.get('*', ...)` nunca era reconhecido pelo
 // analisador de rotas do Express 5/path-to-regexp v8 (o mesmo motivo do bug de boot corrigido
@@ -135,6 +136,10 @@ export async function mountFrontend(app: Express): Promise<void> {
     }
     next();
   });
+
+  // robots.txt/sitemap.xml dinâmicos (origem sem domínio inventado) antes do
+  // Vite/static e do fallback da SPA, que devolveria index.html aos crawlers.
+  mountSeoRoutes(app, spaFallbackLimiter);
 
   const distPath = path.join(process.cwd(), 'dist');
   const hasDist = fs.existsSync(path.join(distPath, 'index.html'));

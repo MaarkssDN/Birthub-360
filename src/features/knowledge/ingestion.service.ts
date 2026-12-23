@@ -4,8 +4,16 @@ import { logger } from '../../lib/logger.js';
 import { prisma, withRlsContext } from '../../lib/prisma.js';
 import type { IngestResult } from '../../shared/contracts/ingestion.contract.js';
 import { AppError } from '../../shared/middlewares/errorHandler.js';
+import {
+  applyKnowledgeStatementTimeout,
+  isKnowledgeAbort,
+  type KnowledgeCallOptions,
+  resolveKnowledgeDeadline,
+  throwIfKnowledgeAborted,
+  withKnowledgeDeadline,
+} from './call-options.js';
 import { chunkText } from './chunking.js';
-import { hasVectorSupport } from './vector-support.js';
+import { hasVectorSupport, noteVectorSupportLost } from './vector-support.js';
 
 /** Quantos embeddings pedimos em paralelo ao provedor. Acima disso o LiteLLM começa a dar 429. */
 const EMBEDDING_CONCURRENCY = 4;
@@ -21,7 +29,7 @@ const MAX_CHUNKS_PER_DOCUMENT = 400;
  */
 const MAX_MAP_WITH_CONCURRENCY_ITEMS = 10_000;
 
-export interface IngestOptions {
+export interface IngestOptions extends KnowledgeCallOptions {
   organizationId: string;
   title: string;
   content: string;
@@ -40,6 +48,8 @@ async function mapWithConcurrency<T, R>(
   items: T[],
   limit: number,
   worker: (item: T, index: number) => Promise<R>,
+  signal?: AbortSignal,
+  deadlineAt?: number,
 ): Promise<R[]> {
   // Reclampado explicitamente (nunca só `items.length` cru) — ver comentário de
   // MAX_MAP_WITH_CONCURRENCY_ITEMS acima.
@@ -49,6 +59,8 @@ async function mapWithConcurrency<T, R>(
 
   const runners = Array.from({ length: Math.min(limit, itemCount) }, async () => {
     while (cursor < itemCount) {
+      // Abort/deadline: não inicia item novo; o em voo é cortado pela race do worker.
+      throwIfKnowledgeAborted(signal, deadlineAt);
       const index = cursor++;
       results[index] = await worker(items[index], index);
     }
@@ -73,6 +85,7 @@ export class IngestionService {
    */
   async ingestText(options: IngestOptions): Promise<IngestResult> {
     const { organizationId, title, content, sourceType = 'text', sourceName, createdBy } = options;
+    const deadlineAt = resolveKnowledgeDeadline(options);
 
     const normalizedTitle = title.trim();
     if (!normalizedTitle) throw new Error('O título do documento é obrigatório.');
@@ -105,36 +118,77 @@ export class IngestionService {
       },
     });
 
-    // Num banco sem pgvector não adianta nem pedir os embeddings: não há onde gravá-los.
-    const vectorReady = await hasVectorSupport();
-
     // O título entra junto de cada trecho no texto embedado (mas não no conteúdo gravado):
     // dá contexto ao vetor sem poluir o texto que será exibido como resultado da busca.
-    const embeddings = vectorReady
-      ? await mapWithConcurrency(chunks, EMBEDDING_CONCURRENCY, async (chunk) => {
-          try {
-            return await generateEmbedding(`${normalizedTitle}\n\n${chunk}`, 'passage');
-          } catch (err: any) {
-            logger.error({ err, documentId: document.id }, 'Falha ao gerar embedding do trecho');
-            return null;
-          }
-        })
-      : chunks.map(() => null);
+    let vectorReady = false;
+    let embeddings: Array<number[] | null>;
+    try {
+      // Num banco sem pgvector não adianta nem pedir os embeddings: não há onde gravá-los.
+      vectorReady = await withKnowledgeDeadline(
+        () => hasVectorSupport(),
+        options.signal,
+        deadlineAt,
+      );
+      embeddings = vectorReady
+        ? await mapWithConcurrency(
+            chunks,
+            EMBEDDING_CONCURRENCY,
+            async (chunk) => {
+              try {
+                return await withKnowledgeDeadline(
+                  () => generateEmbedding(`${normalizedTitle}\n\n${chunk}`, 'passage'),
+                  options.signal,
+                  deadlineAt,
+                );
+              } catch (err: any) {
+                if (isKnowledgeAbort(err, options.signal, deadlineAt)) throw err;
+                logger.error(
+                  { err, documentId: document.id },
+                  'Falha ao gerar embedding do trecho',
+                );
+                return null;
+              }
+            },
+            options.signal,
+            deadlineAt,
+          )
+        : chunks.map(() => null);
+    } catch (err) {
+      // Abort/deadline no meio: remove o documento recém-criado sem chunks (best-effort),
+      // em vez de deixar órfão pesquisável só pelo título.
+      if (isKnowledgeAbort(err, options.signal, deadlineAt)) {
+        await prisma.document
+          .deleteMany({ where: { id: document.id, organizationId } })
+          .catch(() => undefined);
+      }
+      throw err;
+    }
+    throwIfKnowledgeAborted(options.signal, deadlineAt);
 
     let embeddingFailures = 0;
     // Reclampado explicitamente (nunca só `chunks.length` cru) mesmo `chunks` já vindo truncado de
     // `allChunks.slice(0, MAX_CHUNKS_PER_DOCUMENT)` acima — o laço nunca deve confiar apenas na
     // truncagem de um array anterior para provar seu próprio limite.
     const chunkCount = Math.min(chunks.length, MAX_CHUNKS_PER_DOCUMENT);
-    await withRlsContext(async (tx) => {
-      for (let i = 0; i < chunkCount; i++) {
-        const embedding = embeddings[i];
-        if (vectorReady && !embedding) embeddingFailures++;
+    const insertChunks = async (withVector: boolean): Promise<void> => {
+      await withRlsContext(async (tx) => {
+        // Sem deadline o teto fixo é aplicado uma vez na transação; com deadline, recalcula
+        // pelo restante antes de cada insert. Abort não inicia o próximo chunk e o statement
+        // em voo é cancelado no Postgres, não só abandonado no cliente.
+        if (deadlineAt === undefined) {
+          await applyKnowledgeStatementTimeout(tx, options.signal, deadlineAt);
+        }
+        for (let i = 0; i < chunkCount; i++) {
+          const embedding = embeddings[i];
+          throwIfKnowledgeAborted(options.signal, deadlineAt);
+          if (deadlineAt !== undefined) {
+            await applyKnowledgeStatementTimeout(tx, options.signal, deadlineAt);
+          }
 
-        // `Unsupported("vector")` não é expressável no client tipado do Prisma, então a coluna
-        // vector só pode ser escrita por SQL cru. Os valores seguem parametrizados.
-        if (vectorReady) {
-          await tx.$executeRaw`
+          // `Unsupported("vector")` não é expressável no client tipado do Prisma, então a coluna
+          // vector só pode ser escrita por SQL cru. Os valores seguem parametrizados.
+          if (withVector) {
+            await tx.$executeRaw`
                         INSERT INTO "DocumentChunk" ("id", "documentId", "content", "chunkIndex", "vector")
                         VALUES (
                             gen_random_uuid()::text,
@@ -144,16 +198,50 @@ export class IngestionService {
                             ${embedding ? toVectorLiteral(embedding) : null}::vector
                         )
                     `;
-        } else {
-          // Sem a extensão, o cast `::vector` é um erro de sintaxe no Postgres: grava-se só o
-          // texto, que continua pesquisável por palavra-chave.
-          await tx.$executeRaw`
+          } else {
+            // Sem a extensão, o cast `::vector` é um erro de sintaxe no Postgres: grava-se só o
+            // texto, que continua pesquisável por palavra-chave.
+            await tx.$executeRaw`
                         INSERT INTO "DocumentChunk" ("id", "documentId", "content", "chunkIndex")
                         VALUES (gen_random_uuid()::text, ${document.id}, ${chunks[i]}, ${i})
                     `;
+          }
         }
+      });
+    };
+    try {
+      await insertChunks(vectorReady);
+      if (vectorReady) {
+        embeddingFailures = embeddings.slice(0, chunkCount).filter((e) => !e).length;
       }
-    });
+    } catch (err) {
+      if (isKnowledgeAbort(err, options.signal, deadlineAt)) {
+        // Transação revertida: abort/deadline não deixa documento novo sem chunks para trás.
+        await prisma.document
+          .deleteMany({ where: { id: document.id, organizationId } })
+          .catch(() => undefined);
+        throw err;
+      }
+      if (!vectorReady || !noteVectorSupportLost(err)) throw err;
+      // Extensão removida entre a detecção e o insert: cache invalidado e o documento entra
+      // só texto nesta chamada (revetorizável depois), em vez de quebrar a ingestão inteira
+      // — e as próximas já nem pagam embedding até a extensão voltar.
+      logger.warn(
+        { err, documentId: document.id },
+        'pgvector sumiu durante a ingestão; gravando documento apenas com texto',
+      );
+      try {
+        await insertChunks(false);
+      } catch (retryErr) {
+        if (isKnowledgeAbort(retryErr, options.signal, deadlineAt)) {
+          await prisma.document
+            .deleteMany({ where: { id: document.id, organizationId } })
+            .catch(() => undefined);
+        }
+        throw retryErr;
+      }
+      embeddingFailures = chunkCount;
+    }
 
     const updated = await prisma.document.update({
       where: { id: document.id },
@@ -184,7 +272,9 @@ export class IngestionService {
     organizationId: string,
     documentId: string,
     patch: { title?: string; content?: string },
+    options?: KnowledgeCallOptions,
   ): Promise<IngestResult> {
+    const deadlineAt = resolveKnowledgeDeadline(options);
     const document = await this.get(organizationId, documentId);
     if (!document) throw new AppError('Documento não encontrado.', 404);
 
@@ -224,46 +314,86 @@ export class IngestionService {
       );
     }
 
-    const vectorReady = await hasVectorSupport();
+    const vectorReady = await withKnowledgeDeadline(
+      () => hasVectorSupport(),
+      options?.signal,
+      deadlineAt,
+    );
     const embeddings = vectorReady
-      ? await mapWithConcurrency(chunks, EMBEDDING_CONCURRENCY, async (chunk) => {
-          try {
-            return await generateEmbedding(`${title}\n\n${chunk}`, 'passage');
-          } catch (err: any) {
-            logger.error({ err, documentId }, 'Falha ao gerar embedding na reindexação');
-            return null;
-          }
-        })
+      ? await mapWithConcurrency(
+          chunks,
+          EMBEDDING_CONCURRENCY,
+          async (chunk) => {
+            try {
+              return await withKnowledgeDeadline(
+                () => generateEmbedding(`${title}\n\n${chunk}`, 'passage'),
+                options?.signal,
+                deadlineAt,
+              );
+            } catch (err: any) {
+              if (isKnowledgeAbort(err, options?.signal, deadlineAt)) throw err;
+              logger.error({ err, documentId }, 'Falha ao gerar embedding na reindexação');
+              return null;
+            }
+          },
+          options?.signal,
+          deadlineAt,
+        )
       : chunks.map(() => null);
 
+    // Abort antes da transação: trechos antigos intactos.
+    throwIfKnowledgeAborted(options?.signal, deadlineAt);
     // Só apaga os trechos antigos depois de ter os novos embeddings em mãos: se o provedor
     // estivesse fora, o documento ficaria sem nenhum trecho pesquisável.
     let embeddingFailures = 0;
     // Reclampado explicitamente pelo mesmo motivo do comentário equivalente em `ingestText` acima.
     const chunkCount = Math.min(chunks.length, MAX_CHUNKS_PER_DOCUMENT);
-    await withRlsContext(async (tx) => {
-      await tx.$executeRaw`DELETE FROM "DocumentChunk" WHERE "documentId" = ${documentId}`;
+    const replaceChunks = async (withVector: boolean): Promise<void> => {
+      await withRlsContext(async (tx) => {
+        await applyKnowledgeStatementTimeout(tx, options?.signal, deadlineAt);
+        await tx.$executeRaw`DELETE FROM "DocumentChunk" WHERE "documentId" = ${documentId}`;
 
-      for (let i = 0; i < chunkCount; i++) {
-        const embedding = embeddings[i];
-        if (vectorReady && !embedding) embeddingFailures++;
+        for (let i = 0; i < chunkCount; i++) {
+          const embedding = embeddings[i];
+          throwIfKnowledgeAborted(options?.signal, deadlineAt);
+          if (deadlineAt !== undefined) {
+            await applyKnowledgeStatementTimeout(tx, options?.signal, deadlineAt);
+          }
 
-        if (vectorReady) {
-          await tx.$executeRaw`
+          if (withVector) {
+            await tx.$executeRaw`
                         INSERT INTO "DocumentChunk" ("id", "documentId", "content", "chunkIndex", "vector")
                         VALUES (
                             gen_random_uuid()::text, ${documentId}, ${chunks[i]}, ${i},
                             ${embedding ? toVectorLiteral(embedding) : null}::vector
                         )
                     `;
-        } else {
-          await tx.$executeRaw`
+          } else {
+            await tx.$executeRaw`
                         INSERT INTO "DocumentChunk" ("id", "documentId", "content", "chunkIndex")
                         VALUES (gen_random_uuid()::text, ${documentId}, ${chunks[i]}, ${i})
                     `;
+          }
         }
+      });
+    };
+    try {
+      await replaceChunks(vectorReady);
+      if (vectorReady) {
+        embeddingFailures = embeddings.slice(0, chunkCount).filter((e) => !e).length;
       }
-    });
+    } catch (err) {
+      if (isKnowledgeAbort(err, options?.signal, deadlineAt)) throw err;
+      if (!vectorReady || !noteVectorSupportLost(err)) throw err;
+      // Extensão removida entre a detecção e a reindexação: a transação reverteu (trechos
+      // antigos intactos), cache invalidado e a troca entra só texto nesta chamada.
+      logger.warn(
+        { err, documentId },
+        'pgvector sumiu durante a reindexação; gravando trechos apenas com texto',
+      );
+      await replaceChunks(false);
+      embeddingFailures = chunkCount;
+    }
 
     const updated = await prisma.document.update({
       where: { id: documentId },
@@ -335,44 +465,85 @@ export class IngestionService {
   async reembedDocument(
     organizationId: string,
     documentId: string,
+    options?: KnowledgeCallOptions,
   ): Promise<{ repaired: number; remaining: number }> {
+    const deadlineAt = resolveKnowledgeDeadline(options);
     const document = await this.get(organizationId, documentId);
     if (!document) throw new AppError('Documento não encontrado.', 404);
 
-    if (!(await hasVectorSupport())) {
-      throw new Error(
+    const semPgvector = () =>
+      new Error(
         'Este banco não tem a extensão pgvector ativa, então não há busca semântica para reparar.',
       );
+    if (!(await withKnowledgeDeadline(() => hasVectorSupport(), options?.signal, deadlineAt))) {
+      throw semPgvector();
     }
-
-    const pending = await withRlsContext(
-      (tx) =>
-        tx.$queryRaw<Array<{ id: string; content: string }>>`
+    let pending: Array<{ id: string; content: string }>;
+    try {
+      pending = await withKnowledgeDeadline(
+        () =>
+          withRlsContext(async (tx) => {
+            await applyKnowledgeStatementTimeout(tx, options?.signal, deadlineAt);
+            return tx.$queryRaw<Array<{ id: string; content: string }>>`
                 SELECT "id", "content" FROM "DocumentChunk"
                 WHERE "documentId" = ${documentId} AND "vector" IS NULL
                 ORDER BY "chunkIndex" ASC
-            `,
-    );
+            `;
+          }),
+        options?.signal,
+        deadlineAt,
+      );
+    } catch (err) {
+      // Coluna derrubada com a extensão (CASCADE) entre a detecção e a leitura: invalida o
+      // cache e falha com a mesma mensagem do banco sem suporte, não com erro cru do Postgres.
+      if (!isKnowledgeAbort(err, options?.signal, deadlineAt) && noteVectorSupportLost(err)) {
+        throw semPgvector();
+      }
+      throw err;
+    }
 
     let repaired = 0;
-    await mapWithConcurrency(pending, EMBEDDING_CONCURRENCY, async (chunk) => {
-      try {
-        const embedding = await generateEmbedding(
-          `${document.title}\n\n${chunk.content}`,
-          'passage',
-        );
-        await withRlsContext(
-          (tx) => tx.$executeRaw`
+    let vectorLost = false;
+    await mapWithConcurrency(
+      pending,
+      EMBEDDING_CONCURRENCY,
+      async (chunk) => {
+        // Extensão sumiu no meio: não inicia embedding novo condenado a falhar no UPDATE.
+        // Os já em voo (teto EMBEDDING_CONCURRENCY) podem ainda pagar o embedding.
+        if (vectorLost) throw semPgvector();
+        try {
+          const embedding = await withKnowledgeDeadline(
+            () => generateEmbedding(`${document.title}\n\n${chunk.content}`, 'passage'),
+            options?.signal,
+            deadlineAt,
+          );
+          throwIfKnowledgeAborted(options?.signal, deadlineAt);
+          await withKnowledgeDeadline(
+            () =>
+              withRlsContext(async (tx) => {
+                await applyKnowledgeStatementTimeout(tx, options?.signal, deadlineAt);
+                return tx.$executeRaw`
                         UPDATE "DocumentChunk"
                         SET "vector" = ${toVectorLiteral(embedding)}::vector
                         WHERE "id" = ${chunk.id}
-                    `,
-        );
-        repaired++;
-      } catch (err: any) {
-        logger.error({ err, chunkId: chunk.id }, 'Falha ao revetorizar trecho');
-      }
-    });
+                    `;
+              }),
+            options?.signal,
+            deadlineAt,
+          );
+          repaired++;
+        } catch (err: any) {
+          if (isKnowledgeAbort(err, options?.signal, deadlineAt)) throw err;
+          if (noteVectorSupportLost(err)) {
+            vectorLost = true;
+            throw semPgvector();
+          }
+          logger.error({ err, chunkId: chunk.id }, 'Falha ao revetorizar trecho');
+        }
+      },
+      options?.signal,
+      deadlineAt,
+    );
 
     return { repaired, remaining: pending.length - repaired };
   }

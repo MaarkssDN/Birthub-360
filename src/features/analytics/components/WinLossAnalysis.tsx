@@ -1,6 +1,11 @@
-import { AlertCircle, Brain, ChevronRight, Loader2, TrendingDown, TrendingUp } from 'lucide-react';
+import { Brain, ChevronRight, Loader2, TrendingDown, TrendingUp } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
+import {
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
@@ -94,7 +99,8 @@ export function WinLossAnalysis() {
   const runAnalysis = async () => {
     setLoading(true);
     setError(null);
-    setResult(null);
+    // Não apaga a análise anterior: se a nova falhar, ela continua visível
+    // com banner stale em vez de a tela voltar ao card de introdução.
 
     try {
       // Disparamos o job de análise via API e aguardamos o resultado
@@ -209,22 +215,19 @@ export function WinLossAnalysis() {
           </Card>
         )}
 
-        {/* Loading state */}
+        {/* Loading state — anunciado (role=status/aria-busy); etapas são decorativas */}
         {loading && (
           <Card padding="lg" className="text-center">
-            <Loader2 className="w-10 h-10 mx-auto mb-4 animate-spin text-iris" />
-            <h3 className="text-base font-semibold text-title-default mb-2">
-              IA analisando os dados…
-            </h3>
-            <p className="text-sm text-ink-2">
+            <LoadingState label="IA analisando os dados…" className="flex justify-center" />
+            <p className="text-sm text-ink-2 mt-2">
               Processando transcrições de WhatsApp, timelines de atividades e histórico de leads
               fechados desta semana.
             </p>
-            <div className="mt-4 flex justify-center gap-2">
+            <div className="mt-4 flex justify-center gap-2" aria-hidden="true">
               {['Lendo leads fechados', 'Cruzando padrões', 'Gerando insights'].map((step, i) => (
                 <span
                   key={i}
-                  className="text-[10px] bg-surface-2 border border-line px-2 py-1 rounded-full text-ink-2 animate-pulse"
+                  className="text-[10px] bg-surface-2 border border-line px-2 py-1 rounded-full text-ink-2 motion-safe:animate-pulse"
                   style={{ animationDelay: `${i * 0.3}s` }}
                 >
                   {step}
@@ -237,13 +240,26 @@ export function WinLossAnalysis() {
         {/* Error state */}
         {error && (
           <Card padding="lg" className="text-center border-red-500/20">
-            <AlertCircle className="w-8 h-8 mx-auto mb-3 text-critical" />
-            <p className="text-sm font-semibold text-ink mb-1">Falha ao gerar análise</p>
-            <p className="text-xs text-ink-2 mb-4">{error}</p>
+            <div role="alert">
+              <AlertCircle className="w-8 h-8 mx-auto mb-3 text-critical" aria-hidden="true" />
+              <p className="text-sm font-semibold text-ink mb-1">Falha ao gerar análise</p>
+              <p className="text-xs text-ink-2 mb-4">{error}</p>
+            </div>
             <Button variant="outline" onClick={runAnalysis}>
               Tentar novamente
             </Button>
           </Card>
+        {/* Error state — com análise anterior, degrada para stale sem escondê-la */}
+        {error && result && (
+          <StaleDataIndicator
+            message={`Falha ao gerar nova análise (${error}) — exibindo a análise anterior.`}
+            lastUpdated={result.generatedAt}
+            onRefresh={runAnalysis}
+            isRefreshing={loading}
+          />
+        )}
+        {error && !result && (
+          <ErrorState title="Falha ao gerar análise" message={error} onRetry={runAnalysis} />
         )}
 
         {/* Results */}

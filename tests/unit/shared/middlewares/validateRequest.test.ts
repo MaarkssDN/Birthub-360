@@ -19,6 +19,10 @@ describe('validateRequest Middleware', () => {
     expect(next).not.toHaveBeenCalledWith(expect.any(Error));
   });
 
+  it('config vazia explode na montagem (nunca valida nada em silêncio)', () => {
+    expect(() => validateRequest({})).toThrow(/ao menos um segmento/);
+  });
+
   it('should call next with error if validation fails', async () => {
     const req = { body: { name: '' } } as Request;
     const res = {} as Response;

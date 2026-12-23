@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Briefcase, Crown, Mail, Phone, UserCheck, Users } from 'lucide-react';
 import React from 'react';
 import { LinkedinIcon as Linkedin } from '../../../components/ui/icons/LinkedinIcon.js';
+import { getEmailLink, getWhatsAppLink } from '../../../shared/utils/contact-links.js';
 
 export interface DecisionMakerItem {
   id?: string;
@@ -219,9 +220,9 @@ export function VisualOrgChart({ contacts, companyName, onSelectContact }: Visua
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line/50 text-xs">
-                        {contact.email && (
+                        {contact.email && getEmailLink(contact.email) && (
                           <a
-                            href={`mailto:${contact.email}`}
+                            href={getEmailLink(contact.email)}
                             onClick={(e) => e.stopPropagation()}
                             className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-2 hover:text-brand hover:underline"
                           >
@@ -229,12 +230,18 @@ export function VisualOrgChart({ contacts, companyName, onSelectContact }: Visua
                             <span className="truncate max-w-[140px]">{contact.email}</span>
                           </a>
                         )}
+                        {contact.email && !getEmailLink(contact.email) && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-2">
+                            <Mail size={12} className="text-brand shrink-0" />
+                            <span className="truncate max-w-[140px]">{contact.email}</span>
+                          </span>
+                        )}
 
-                        {phone && (
+                        {getWhatsAppLink(phone) && (
                           <a
-                            href={`https://wa.me/55${phone.replace(/\D/g, '')}`}
+                            href={getWhatsAppLink(phone)}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 hover:underline"
                           >
@@ -251,7 +258,7 @@ export function VisualOrgChart({ contacts, companyName, onSelectContact }: Visua
                                 : `https://${contact.linkedin}`
                             }
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:underline"
                           >

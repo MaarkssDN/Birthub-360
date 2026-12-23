@@ -1,9 +1,66 @@
 import type { StudioGenerationRequest } from '../schema.js';
 import { superagentAiResultSchema } from '../schema.js';
-import { invokeStructured, jsonOnlyInstruction, SYSTEM_RULES, safeIdentifier } from '../shared.js';
+import {
+  invokeStructured,
+  jsonOnlyInstruction,
+  type StudioInvokeOptions,
+  SYSTEM_RULES,
+  safeIdentifier,
+} from '../shared.js';
+
+type SuperagentRequest = Extract<StudioGenerationRequest, { kind: 'superagent' }>;
+
+/**
+ * Nome/provedor/modelo/ferramentas colados de planilha/IA chegam em largura
+ * total ou com zero-width (`ｏｐｅｎａｉ`, `ｇｐｔ-５`, `ｃｒｍ＿ｌｏｏｋｕｐ`):
+ * o `trim()` do schema não casa a forma limpa e o scaffold determinístico
+ * (jsonConfig/python) saía incasável com o catálogo do provedor, enquanto
+ * só-invisível passava no `min(1)` e virava agente/modelo fantasma depois
+ * de gastar a chamada de IA. NFKC dobra fullwidth/NBSP e
+ * zero-width/BOM/hífen suave são removidos; caixa e acento são preservados.
+ * Ferramenta só-invisível é descartada e duplicada nas duas grafias conta
+ * uma vez; campo obrigatório só-invisível falha explícito antes da IA —
+ * nunca inventa nome, provedor ou modelo (FIX-PLAYBOOKS-51).
+ */
+const INVISIBLE_COPY_CHARS = /[\u200B-\u200D\uFEFF\u00AD]/g;
+
+function requireCopyText(value: string, field: string): string {
+  const cleaned = value.normalize('NFKC').replace(INVISIBLE_COPY_CHARS, '').trim();
+  if (!cleaned) {
+    throw new Error(`Campo obrigatório do superagente inválido: ${field}`);
+  }
+  return cleaned;
+}
+
+function normalizeSuperagentRequest(request: SuperagentRequest): SuperagentRequest {
+  const { inputs } = request;
+  const tools = [
+    ...new Set(
+      inputs.tools
+        .map((tool) => tool.normalize('NFKC').replace(INVISIBLE_COPY_CHARS, '').trim())
+        .filter(Boolean),
+    ),
+  ];
+  return {
+    ...request,
+    brand: {
+      name: requireCopyText(request.brand.name, 'brand.name'),
+      description: requireCopyText(request.brand.description, 'brand.description'),
+    },
+    inputs: {
+      name: requireCopyText(inputs.name, 'name'),
+      provider: requireCopyText(inputs.provider, 'provider'),
+      model: requireCopyText(inputs.model, 'model'),
+      role: requireCopyText(inputs.role, 'role'),
+      temperature: inputs.temperature,
+      memory: requireCopyText(inputs.memory, 'memory'),
+      tools,
+    },
+  };
+}
 
 function buildSuperagentScaffolds(
-  request: Extract<StudioGenerationRequest, { kind: 'superagent' }>,
+  request: SuperagentRequest,
   aiResult: { summary: string; systemPrompt: string },
 ) {
   const { inputs } = request;
@@ -79,8 +136,11 @@ $config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
   };
 }
 
+export async function generateSuperagent(rawRequest: SuperagentRequest) {
+  const request = normalizeSuperagentRequest(rawRequest);
 export async function generateSuperagent(
   request: Extract<StudioGenerationRequest, { kind: 'superagent' }>,
+  options?: StudioInvokeOptions,
 ) {
   const prompt = `${SYSTEM_RULES}
 
@@ -98,6 +158,7 @@ ${jsonOnlyInstruction('{"summary":"resumo do projeto em 2 a 4 frases","systemPro
     superagentAiResultSchema,
     '{"summary":"string","systemPrompt":"string"}',
     0.35,
+    options,
   );
   return buildSuperagentScaffolds(request, aiResult);
 }

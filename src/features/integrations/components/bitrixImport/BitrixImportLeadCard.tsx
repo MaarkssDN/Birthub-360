@@ -14,6 +14,11 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
+import {
+  getEmailLink,
+  getTelephoneLink,
+  getWhatsAppLink,
+} from '../../../../shared/utils/contact-links.js';
 import type { BitrixLeadSummary } from './types.js';
 
 interface BitrixImportLeadCardProps {
@@ -33,7 +38,7 @@ export function BitrixImportLeadCard({
   onToggle,
   onImportSingle,
 }: BitrixImportLeadCardProps) {
-  const whatsappUrl = lead.phone ? `https://wa.me/${lead.phone.replace(/\D/g, '')}` : null;
+  const whatsappUrl = getWhatsAppLink(lead.phone) || null;
 
   return (
     <div
@@ -52,6 +57,7 @@ export function BitrixImportLeadCard({
             checked={selected}
             disabled={lead.alreadyImported}
             onChange={onToggle}
+            aria-label={`Selecionar lead ${lead.title} para importar`}
             className="w-4 h-4 rounded border-line text-brand focus:ring-brand cursor-pointer"
           />
         </div>
@@ -84,7 +90,13 @@ export function BitrixImportLeadCard({
             {lead.phone && (
               <span className="flex items-center gap-1 text-ink-2">
                 <Phone className="w-3.5 h-3.5 text-green-500" />
-                {lead.phone}
+                {getTelephoneLink(lead.phone) ? (
+                  <a href={getTelephoneLink(lead.phone)} className="hover:underline">
+                    {lead.phone}
+                  </a>
+                ) : (
+                  lead.phone
+                )}
                 {whatsappUrl && (
                   <a
                     href={whatsappUrl}
@@ -102,9 +114,13 @@ export function BitrixImportLeadCard({
             {lead.email && (
               <span className="flex items-center gap-1 text-ink-2">
                 <Mail className="w-3.5 h-3.5 text-blue-500" />
-                <a href={`mailto:${lead.email}`} className="hover:underline">
-                  {lead.email}
-                </a>
+                {getEmailLink(lead.email) ? (
+                  <a href={getEmailLink(lead.email)} className="hover:underline">
+                    {lead.email}
+                  </a>
+                ) : (
+                  lead.email
+                )}
               </span>
             )}
 

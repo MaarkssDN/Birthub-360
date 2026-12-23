@@ -48,6 +48,15 @@ vi.mock('@/features/landing/components/CinematicFX.js', async (importOriginal) =
     useB360ScrollParallax: () => null,
     useB360ScrollVelocityInertia: () => null,
     useB360SectionProgress: () => ({ progress: 0, isIntersecting: false }),
+    // Componentes canvas/rAF perpétuos puramente visuais: sem neutralizar,
+    // monopolizam o event loop do jsdom e os testes estouram o timeout de
+    // 15s sob contenção (evidência do lote 11), sem mudar o DOM assertado.
+    B360DataStreamCursor: () => null,
+    B360UnifiedPipelineFlow: () => null,
+    B360FloatingNodes: () => null,
+    B360FloatingGravityNodes: () => null,
+    B360AmbientFX: () => null,
+    B360ScrollProgress: () => null,
   };
 });
 
@@ -79,6 +88,11 @@ vi.mock('../../../lib/auth-client.js', () => ({
   },
 }));
 
+// Timeout explícito de 60 s em todos os testes deste arquivo: cada um
+// renderiza a landing completa e, sob carga da suíte unitária inteira,
+// já mediu acima do testTimeout global de 15 s sem falha de asserção
+// (pilares 19,2 s em 16/12/2026; modal editorial 17,6 s e Hero N1 18,3 s
+// em 17/12/2026) — flake de contenção de CPU. Asserções inalteradas.
 describe('Landing360', () => {
   beforeEach(() => {
     sessionStorage.clear();
@@ -128,6 +142,10 @@ describe('Landing360', () => {
     expect(screen.getAllByText(/Inteligência que decide/i).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: /Entrar/i }).length).toBeGreaterThan(0);
   });
+    expect(screen.getByText(/Dados que Conectam/i)).toBeInTheDocument();
+    expect(screen.getByText(/Inteligência que Decide/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Acessar Plataforma/i).length).toBeGreaterThan(0);
+  }, 60_000);
 
   it('deve alternar para a tela de login ao acionar o botão Entrar e voltar ao início', () => {
     renderWithProviders('/', 'intro');
@@ -140,14 +158,14 @@ describe('Landing360', () => {
 
     const backBtn = screen.getByText(/Voltar ao Início/i);
     fireEvent.click(backBtn);
-  });
+  }, 60_000);
 
   it('deve renderizar a tela de login diretamente quando rota é /login', () => {
     renderWithProviders('/login', 'login');
 
     expect(screen.getAllByText(/Entrar na Plataforma/i).length).toBeGreaterThan(0);
     expect(screen.getByPlaceholderText(/nome@empresa\.com\.br/i)).toBeInTheDocument();
-  });
+  }, 60_000);
 
   it('deve retornar à rota original protegida (pathname + search) após login por e-mail/senha', async () => {
     const { container } = renderWithProviders(
@@ -166,7 +184,7 @@ describe('Landing360', () => {
       target: { value: 'SenhaForte123!' },
     });
 
-    signInEmailMock.mockResolvedValueOnce({ error: null });
+    signInEmailMock.mockResolvedValueOnce({ data: { user: { id: 'user-1' } }, error: null });
     fireEvent.submit(form);
 
     await waitFor(() => {
@@ -179,6 +197,25 @@ describe('Landing360', () => {
         '/app/crm/leads?status=novo&pagina=2',
       );
     });
+  }, 60_000);
+
+  it('não navega com resultado de login ambíguo (data null, error null)', async () => {
+    const { container } = renderWithProviders('/login', 'login');
+    const form = container.querySelector('#auth-panel-email') as HTMLFormElement;
+    fireEvent.change(container.querySelector('#login-email') as HTMLInputElement, {
+      target: { value: 'executivo@empresa.com.br' },
+    });
+    fireEvent.change(container.querySelector('#login-password') as HTMLInputElement, {
+      target: { value: 'SenhaForte123!' },
+    });
+    signInEmailMock.mockResolvedValueOnce({ data: null, error: null });
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(container.querySelector('#auth-error-message')).toHaveTextContent(
+        /Não foi possível confirmar o acesso/i,
+      );
+    });
+    expect(screen.getByTestId('location-probe')).toHaveTextContent('/login');
   });
 
   it('deve navegar para a rota original quando o usuário já está autenticado ao abrir /login', async () => {
@@ -196,7 +233,7 @@ describe('Landing360', () => {
         '/app/negocios/42?aba=timeline',
       );
     });
-  });
+  }, 60_000);
 
   it('deve manter o fallback /app no login quando não há state.from', async () => {
     const { container } = renderWithProviders('/login', 'login');
@@ -209,7 +246,7 @@ describe('Landing360', () => {
       target: { value: 'SenhaForte123!' },
     });
 
-    signInEmailMock.mockResolvedValueOnce({ error: null });
+    signInEmailMock.mockResolvedValueOnce({ data: { user: { id: 'user-1' } }, error: null });
     fireEvent.submit(form);
 
     await waitFor(() => {
@@ -220,7 +257,7 @@ describe('Landing360', () => {
     await waitFor(() => {
       expect(screen.getByTestId('location-probe')).toHaveTextContent('/app');
     });
-  });
+  }, 60_000);
 
   it('deve permitir abrir e fechar detalhes dos pilares e acionar o simulador de ROI', () => {
     const { container } = renderWithProviders('/', 'intro');
@@ -239,6 +276,10 @@ describe('Landing360', () => {
     const simBtn = screen.getByRole('button', { name: /^Simulador$/i });
     fireEvent.click(simBtn);
   });
+    // Abrir simulador de ROI
+    const roiBtn = screen.getByText(/^Simular ROI$/i);
+    fireEvent.click(roiBtn);
+  }, 60_000);
 
   it('deve alternar para o modo Demo Interativa e inspecionar os módulos da sidebar e do grid', () => {
     const { container } = renderWithProviders('/', 'intro');
@@ -271,6 +312,8 @@ describe('Landing360', () => {
     fireEvent.click(screen.getByText(/Voltar ao Início/i));
     fireEvent.click(screen.getByRole('button', { name: /^Página pública$/i }));
   });
+    fireEvent.click(screen.getByText(/^Página pública$/i));
+  }, 60_000);
 
   it('deve exibir e acionar o botão flutuante de voltar ao topo após rolagem', () => {
     const { container } = renderWithProviders('/', 'intro');
@@ -282,7 +325,7 @@ describe('Landing360', () => {
     expect(topBtn).toBeInTheDocument();
     fireEvent.click(topBtn);
     expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
-  });
+  }, 60_000);
 
   it('deve ocultar a sticky bar de conversão com [role="dialog"] aberto e reexibi-la ao fechar', () => {
     // jsdom 23 aplica `:has()` em `Element.matches`, mas não na cascata de
@@ -317,7 +360,7 @@ describe('Landing360', () => {
     expect(container.querySelector('[role="dialog"]')).not.toBeInTheDocument();
     expect(document.body.matches(':has([role="dialog"])')).toBe(false);
     expect(stickyBar).toBeInTheDocument();
-  });
+  }, 60_000);
 
   it(
     'deve validar e submeter formulários de signin, signup e forgot password',
@@ -359,7 +402,7 @@ describe('Landing360', () => {
       expect(getAlert()).toHaveTextContent(/Credenciais inválidas/i);
     });
 
-    signInEmailMock.mockResolvedValueOnce({ error: null });
+    signInEmailMock.mockResolvedValueOnce({ data: { user: { id: 'user-1' } }, error: null });
     fireEvent.submit(getForm());
     await waitFor(() => {
       expect(signInEmailMock).toHaveBeenCalledTimes(2);
@@ -381,7 +424,7 @@ describe('Landing360', () => {
       expect(getAlert()).toHaveTextContent(/Domínio já registrado/i);
     });
 
-    signUpEmailMock.mockResolvedValueOnce({ error: null });
+    signUpEmailMock.mockResolvedValueOnce({ data: { user: { id: 'user-1' } }, error: null });
     fireEvent.submit(getForm());
     await waitFor(() => {
       expect(getStatus()).toHaveTextContent(/Solicitação de provisionamento enviada/i);
@@ -397,7 +440,7 @@ describe('Landing360', () => {
       expect(getAlert()).toHaveTextContent(/Limite excedido/i);
     });
 
-    requestPasswordResetMock.mockResolvedValueOnce({ error: null });
+    requestPasswordResetMock.mockResolvedValueOnce({ data: { status: true }, error: null });
     fireEvent.submit(getForm());
     await waitFor(() => {
       expect(getStatus()).toHaveTextContent(/Link de redefinição de senha enviado/i);
@@ -405,7 +448,7 @@ describe('Landing360', () => {
 
     // Voltar para Login Corporativo a partir de forgot
     fireEvent.click(screen.getByText(/Login Corporativo/i));
-  }, 15000);
+  }, 60_000);
 
   it('deve suportar autenticação SSO Empresarial, navegação por teclado nas abas, tela cheia e erros de query string', async () => {
     const { container } = renderWithProviders('/login?error=sso_failed', 'login');
@@ -444,7 +487,7 @@ describe('Landing360', () => {
       ok: true,
       json: async () => ({ success: true, providerName: 'Okta', provider: 'okta' }),
     } as Response);
-    signInSocialMock.mockResolvedValueOnce({});
+    signInSocialMock.mockResolvedValueOnce({ data: { url: 'https://idp.example' }, error: null });
 
     fireEvent.click(screen.getByText(/Continuar com SSO/i));
     await waitFor(() => {
@@ -457,6 +500,13 @@ describe('Landing360', () => {
     fetchSpy.mockRestore();
   });
   it('deve exibir proposta clara, controles verificados de segurança e sem seletores públicos de teste A/B', () => {
+  // Timeout explícito generoso só neste teste: ele renderiza a landing
+  // completa e, sob carga da suíte unitária inteira, já mediu 19,2 s
+  // (arquivo de 141,9 s em 16/12/2026), acima do testTimeout global de
+  // 15 s — flake de contenção de CPU, sem falha de asserção. As asserções
+  // abaixo seguem inalteradas.
+  }, 60_000);
+  it('deve exibir os pilares de alta conversão (proposta de valor, urgência, provas sociais e credenciais)', () => {
     const { container } = renderWithProviders('/', 'intro');
 
     expect(
@@ -476,6 +526,14 @@ describe('Landing360', () => {
     expect(screen.queryByText(/AES-256 Ponta a Ponta/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/ISO 27001/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Experimento A\/B/i)).not.toBeInTheDocument();
+    // 5. Selos de credibilidade reais da plataforma (sem métricas/depoimentos fabricados)
+    expect(screen.getAllByText(/Criptografia AES-256-GCM em repouso/i).length).toBeGreaterThan(0);
+    // Verdade de estado: sem alegação ponta-a-ponta nem certificação ISO.
+    expect(screen.queryByText(/Ponta a Ponta|ISO 27001/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Isolamento Multi-Tenant via Postgres RLS/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\+42%/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/R\$ 180M\+/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Rodrigo Silveira/i)).not.toBeInTheDocument();
 
     // Formulário objetivo de captura de lead
     expect(container.querySelector('#lead-nome')).toBeInTheDocument();
@@ -484,13 +542,14 @@ describe('Landing360', () => {
     expect(screen.getByRole('radio', { name: '51+' })).toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: '50+' })).not.toBeInTheDocument();
   });
+  }, 60_000);
 
   it('deve submeter o formulário de lead via API real', async () => {
     const { container } = renderWithProviders('/', 'intro');
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(new Response('{}', { status: 202 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 202, headers: { 'Content-Type': 'application/json' } }));
 
     const nomeInput = container.querySelector('#lead-nome') as HTMLInputElement;
     const emailInput = container.querySelector('#lead-email') as HTMLInputElement;
@@ -525,6 +584,18 @@ describe('Landing360', () => {
     fetchSpy.mockRestore();
   });
 
+    // 8. Teste A/B: alternar para Variante B
+    const varBBtn = screen.getAllByRole('button', { name: /Variante B/i })[0];
+    fireEvent.click(varBBtn);
+
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Multiplique a capacidade de vendas da sua equipe/i)).toBeInTheDocument();
+      },
+      { timeout: 3000 },
+    );
+  }, 60_000);
+
   it('deve abrir e fechar o menu de navegação mobile com aria-expanded correto', () => {
     const { container } = renderWithProviders('/', 'intro');
 
@@ -543,7 +614,7 @@ describe('Landing360', () => {
 
     fireEvent.click(within(mobileNav).getByRole('link', { name: 'Solicitar demonstração' }));
     expect(container.querySelector('#b360-mobile-nav')).not.toBeInTheDocument();
-  });
+  }, 60_000);
 
   it('deve bloquear submit do lead sem consentimento LGPD e com WhatsApp inválido (sem chamar fetch)', async () => {
     const { container } = renderWithProviders('/', 'intro');
@@ -581,14 +652,14 @@ describe('Landing360', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
 
     fetchSpy.mockRestore();
-  });
+  }, 60_000);
 
   it('deve submeter o lead sem WhatsApp (campo opcional por decisão LGPD)', async () => {
     const { container } = renderWithProviders('/', 'intro');
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(new Response('{}', { status: 202 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 202, headers: { 'Content-Type': 'application/json' } }));
 
     const nomeInput = container.querySelector('#lead-nome') as HTMLInputElement;
     const emailInput = container.querySelector('#lead-email') as HTMLInputElement;
@@ -616,7 +687,7 @@ describe('Landing360', () => {
     expect(body.consent).toBe(true);
 
     fetchSpy.mockRestore();
-  });
+  }, 60_000);
 
   it('deve exibir erro honesto quando o POST de lead falha e enviar payload com consentimento', async () => {
     const { container } = renderWithProviders('/', 'intro');
@@ -656,6 +727,29 @@ describe('Landing360', () => {
     expect(body.consentTextVersion).toBe('landing-demo-v1');
     expect(body.purpose).toBe('agendamento_demonstracao');
 
+    fetchSpy.mockRestore();
+  }, 60_000);
+
+  it('não trata 2xx com corpo ambíguo como solicitação recebida', async () => {
+    const { container } = renderWithProviders('/', 'intro');
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('{}', { status: 202 }));
+    fireEvent.change(container.querySelector('#lead-nome') as HTMLInputElement, {
+      target: { value: 'Resposta Ambigua' },
+    });
+    fireEvent.change(container.querySelector('#lead-email') as HTMLInputElement, {
+      target: { value: 'ambigua@empresa.com.br' },
+    });
+    fireEvent.click(container.querySelector('input[type="checkbox"]') as HTMLInputElement);
+    const submitBtn = screen.getByRole('button', {
+      name: /SOLICITAR DEMONSTRAÇÃO GRATUITA/i,
+    });
+    fireEvent.submit(submitBtn.closest('form') as HTMLFormElement);
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Não foi possível enviar/i);
+    });
+    expect(screen.queryByText(/Solicitação Recebida!/i)).not.toBeInTheDocument();
     fetchSpy.mockRestore();
   });
 
@@ -707,7 +801,7 @@ describe('Landing360', () => {
     expect(body.consent).toBe(true);
 
     fetchSpy.mockRestore();
-  });
+  }, 60_000);
 
   it('deve abrir modal editorial ao clicar em link do footer e link de governança', () => {
     const { container } = renderWithProviders('/', 'intro');
@@ -720,7 +814,7 @@ describe('Landing360', () => {
     expect(container.querySelector('[role="dialog"]')).toBeInTheDocument();
     fireEvent.click(screen.getByText(/^Fechar$/i));
     expect(container.querySelector('[role="dialog"]')).not.toBeInTheDocument();
-  });
+  }, 60_000);
 
   it('deve inspecionar todos os 11 módulos do COMMAND_MODULES no grid interativo', () => {
     const { container } = renderWithProviders('/', 'intro');
@@ -757,7 +851,7 @@ describe('Landing360', () => {
       fireEvent.click(closeBtn);
       expect(container.querySelector('[role="dialog"]')).not.toBeInTheDocument();
     });
-  });
+  }, 60_000);
 
   it('deve renderizar o Hero N1 com proposta principal, CTAs separados e Centro de Comando simulado', () => {
     const { container } = renderWithProviders('/', 'intro');
@@ -778,4 +872,6 @@ describe('Landing360', () => {
     fireEvent.click(replayBtn);
     expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
   });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+  }, 60_000);
 });

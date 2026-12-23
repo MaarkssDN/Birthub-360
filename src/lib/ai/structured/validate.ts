@@ -17,6 +17,47 @@ export interface ValidationResult<T> {
   attempts: number;
 }
 
+/**
+ * Artefato de cópia (fullwidth/zero-width) na resposta da IA: JSON com
+ * estrutura fullwidth, cerca de código ou invisível entre tokens reprovava
+ * no parse e a extração inteira era perdida; chave em variante não casava o
+ * campo do schema. Limpa só a estrutura/chaves — valor não é tocado aqui
+ * (o schema decide), inválido real segue inválido, sem inventar objeto.
+ */
+const INVISIBLE = /[\u200b-\u200d\ufeff\u00ad]/g;
+
+function stripCodeFence(text: string): string {
+  const trimmed = text.replace(INVISIBLE, '').trim();
+  const match = trimmed.match(/^[`｀]{3}[^\n`｀]*\n?([\s\S]*?)[`｀]{3}$/);
+  return match ? match[1].trim() : trimmed;
+}
+
+function cleanKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(cleanKeys);
+  if (typeof value !== 'object' || value === null) return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    const cleanKey = key.normalize('NFKC').replace(INVISIBLE, '').trim();
+    // Ocorrência já limpa vence a variante; variante não sobrescreve.
+    if (cleanKey === key || !(cleanKey in out)) {
+      out[cleanKey] = cleanKeys(entry);
+    }
+  }
+  return out;
+}
+
+function parseStructuredJson(response: string): unknown {
+  const text = stripCodeFence(response);
+  try {
+    return cleanKeys(JSON.parse(text));
+  } catch (firstError) {
+    // Só dobra fullwidth quando a estrutura vem em variante; JSON normal
+    // com valor fullwidth legítimo não é dobrado.
+    if (!/[｛｝［］＂：，]/.test(text)) throw firstError;
+    return cleanKeys(JSON.parse(text.normalize('NFKC')));
+  }
+}
+
 export async function validateStructuredOutput<T>(
   response: string,
   schema: z.ZodSchema<T>,
@@ -33,7 +74,7 @@ export async function validateStructuredOutput<T>(
       // Tentar parsear JSON da resposta
       let parsed: unknown;
       try {
-        parsed = JSON.parse(response);
+        parsed = parseStructuredJson(response);
       } catch (parseError) {
         lastError = `JSON parse error: ${parseError instanceof Error ? parseError.message : String(parseError)}`;
         continue;

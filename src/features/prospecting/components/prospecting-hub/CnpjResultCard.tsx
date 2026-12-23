@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge } from '../../../../components/ui/Badge.js';
+import { getTelephoneLink } from '../../../../shared/utils/contact-links.js';
 import type { RntrcRiskTier } from '../../../../shared/services/rntrcTerritorialRisk.service.js';
 import type { CnpjLookupResult } from '../../services/enrichment.service.js';
 import { InfoTile } from './InfoTile.js';
@@ -164,7 +165,20 @@ export function CnpjResultCard({
           <p className="text-[10px] tracking-wider font-bold uppercase text-ink-2 mb-2">
             Telefones (Receita Federal)
           </p>
-          <p className="text-sm text-ink-2">{d.phones.join(' · ')}</p>
+          <p className="text-sm text-ink-2">
+            {d.phones.map((phone, i) => (
+              <span key={phone}>
+                {i > 0 && ' · '}
+                {getTelephoneLink(phone) ? (
+                  <a href={getTelephoneLink(phone)} className="hover:underline">
+                    {phone}
+                  </a>
+                ) : (
+                  phone
+                )}
+              </span>
+            ))}
+          </p>
         </div>
       )}
 

@@ -16,18 +16,22 @@ export const openrouterProvider: ProviderAdapter = {
 
     const targetUrl = 'https://openrouter.ai/api/v1/chat/completions';
 
-    return callProvider('openrouter', () =>
-      requestChatCompletion(
-        targetUrl,
-        apiKey,
-        resolveOpenRouterModelName(params.resolvedModel),
-        params.messages,
-        params.temperature,
-        params.agentContext,
-        params.timeoutMs,
-        false, // useLiteLlmMetadata
-        { tools: params.tools, toolChoice: params.toolChoice },
-      ),
+    return callProvider(
+      'openrouter',
+      () =>
+        requestChatCompletion(
+          targetUrl,
+          apiKey,
+          resolveOpenRouterModelName(params.resolvedModel),
+          params.messages,
+          params.temperature,
+          params.agentContext,
+          params.timeoutMs,
+          false, // useLiteLlmMetadata
+          { tools: params.tools, toolChoice: params.toolChoice, signal: params.signal },
+        ),
+      undefined,
+      params.signal,
     );
   },
 };

@@ -82,6 +82,7 @@ describe('requireRole — envelope único e defesa de tenant (DEM-20261211-009 b
       success: false,
       code: 'FORBIDDEN',
       error: 'Insufficient permissions. Required: ADMIN or GESTOR. Your role: CLOSER.',
+      retryable: false,
       requiredRoles: ['ADMIN', 'GESTOR'],
       userRole: 'CLOSER',
     });
@@ -95,6 +96,7 @@ describe('requireRole — envelope único e defesa de tenant (DEM-20261211-009 b
       success: false,
       code: 'UNAUTHORIZED',
       error: 'Authentication required.',
+      retryable: false,
     });
   });
 

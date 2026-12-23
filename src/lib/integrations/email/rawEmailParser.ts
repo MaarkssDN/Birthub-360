@@ -55,10 +55,21 @@ export interface ParsedInboundEmail {
   senderAuth: SenderAuthResults;
 }
 
-const MAX_HEADER_BYTES = 256 * 1024;
-const MAX_MIME_DEPTH = 10;
-const MAX_MIME_PARTS = 100;
-const MAX_BODY_CHARS = 512 * 1024;
+/**
+ * Limites anti-DoS (ressalva André 118/PR #639): a entrada é hostil por definição (caixa
+ * IMAP de terceiro). Sem teto total, normalize/split/decode processavam a mensagem
+ * inteira antes de qualquer corte — os limites abaixo valem ANTES do trabalho pesado:
+ * entrada truncada em MAX_RAW_EMAIL_BYTES, bloco de cabeçalhos e nº de cabeçalhos
+ * limitados, profundidade/partes MIME limitadas e corpo devolvido limitado. Truncar
+ * (não lançar) preserva a função total: headers e o início do corpo continuam úteis
+ * para reply-tracking mesmo em mensagem gigante.
+ */
+export const MAX_RAW_EMAIL_BYTES = 4 * 1024 * 1024;
+export const MAX_HEADER_BYTES = 256 * 1024;
+export const MAX_HEADERS = 1000;
+export const MAX_MIME_DEPTH = 10;
+export const MAX_MIME_PARTS = 100;
+export const MAX_BODY_CHARS = 512 * 1024;
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 
 interface MimePart {
@@ -77,12 +88,15 @@ function unfoldHeaders(headerBlock: string): string {
 
 function parseHeaderLines(headerBlock: string): Map<string, string[]> {
   const headers = new Map<string, string[]>();
+  let count = 0;
   for (const line of unfoldHeaders(headerBlock).split('\n')) {
+    if (count >= MAX_HEADERS) break;
     const colon = line.indexOf(':');
     if (colon <= 0) continue;
     const name = line.slice(0, colon).trim().toLowerCase();
     const value = line.slice(colon + 1).trim();
     if (!name) continue;
+    count += 1;
     const list = headers.get(name);
     if (list) list.push(value);
     else headers.set(name, [value]);
@@ -258,6 +272,9 @@ function decodeTransferEncoding(
   charset: string | null,
 ): string {
   const enc = (encoding ?? '7bit').toLowerCase().trim();
+  // Não decodificar além do que pode virar corpo útil (QP expande até 3x, base64 4/3):
+  // 2 MiB codificados já saturam MAX_BODY_CHARS com folga.
+  body = body.slice(0, 2 * 1024 * 1024);
   if (enc === 'base64') {
     // Remove whitespace (MIME permite CRLF a cada 76 cols) antes de decodificar.
     const compact = body.replace(/\s+/g, '');
@@ -294,7 +311,12 @@ export function htmlToPlainText(html: string): string {
           entity[1]?.toLowerCase() === 'x'
             ? parseInt(entity.slice(2), 16)
             : parseInt(entity.slice(1), 10);
-        return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+        // Entidade numérica fora da faixa Unicode (ex.: &#x110000;) não pode lançar
+        // RangeError e derrubar o parse inteiro — mantém o texto original.
+        return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+          ? String.fromCodePoint(code)
+          : m;
+        return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
       }
       return HTML_ENTITIES[entity.toLowerCase()] ?? m;
     })
@@ -376,7 +398,11 @@ function parseSenderAuth(headers: Map<string, string[]>): SenderAuthResults {
 
 function cleanMessageId(value: string | null): string | null {
   if (!value) return null;
-  const cleaned = decodeHeaderValue(value).trim().replace(/^<|>$/g, '').trim();
+  const decoded = decodeHeaderValue(value).trim();
+  // Threading: extrai o primeiro <id> mesmo com comentários ou múltiplos IDs
+  // (In-Reply-To/References reais nem sempre vêm como um único <id> limpo).
+  const bracketed = decoded.match(/<([^<>\s]+)>/);
+  const cleaned = (bracketed ? bracketed[1] : decoded.replace(/^<|>$/g, '')).trim();
   return cleaned.length > 0 ? cleaned : null;
 }
 
@@ -392,10 +418,11 @@ export function parseRawEmail(raw: string | Buffer): ParsedInboundEmail {
     // input `string`, utf8 — assim um caller que passou texto JS decodificado tem os
     // mesmos bytes que um Buffer utf8 equivalente; para Buffer (caminho IMAP), latin1 é
     // byte-preserving puro.
-    const asText =
+    const asText = (
       typeof raw === 'string'
-        ? Buffer.from(raw, 'utf8').toString('latin1')
-        : raw.toString('latin1');
+        ? Buffer.from(raw.slice(0, MAX_RAW_EMAIL_BYTES), 'utf8').toString('latin1')
+        : raw.subarray(0, MAX_RAW_EMAIL_BYTES).toString('latin1')
+    ).slice(0, MAX_RAW_EMAIL_BYTES);
     const normalized = normalizeNewlines(asText);
     const { headerBlock, body } = splitHeaderBody(normalized);
     const headers = parseHeaderLines(headerBlock);
@@ -444,10 +471,17 @@ export function parseRawEmail(raw: string | Buffer): ParsedInboundEmail {
     const dateRaw = firstHeader(headers, 'date');
     const parsedDate = dateRaw ? new Date(decodeHeaderValue(dateRaw)) : null;
 
+    const references = firstHeader(headers, 'references');
+    // Muitos clientes enviam so References (sem In-Reply-To): o ULTIMO id da cadeia
+    // e o pai direto. Sem este fallback a resposta perde o threading com o outbound.
+    const referenceIds = references ? [...references.matchAll(/<([^<>\s]+)>/g)] : [];
+    const lastReference =
+      referenceIds.length > 0 ? referenceIds[referenceIds.length - 1][1] : null;
+
     return {
       messageId: cleanMessageId(firstHeader(headers, 'message-id')),
-      inReplyTo: cleanMessageId(firstHeader(headers, 'in-reply-to')),
-      references: firstHeader(headers, 'references'),
+      inReplyTo: cleanMessageId(firstHeader(headers, 'in-reply-to')) ?? lastReference,
+      references,
       from: parseAddressList(firstHeader(headers, 'from'))[0] ?? null,
       to: parseAddressList(firstHeader(headers, 'to')),
       subject: decodeHeaderValue(firstHeader(headers, 'subject')).replace(/\s+/g, ' ').trim(),

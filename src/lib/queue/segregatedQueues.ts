@@ -12,6 +12,11 @@ import { connection, queuesEnabled } from './redis.js';
  * 2. `batch-reports`: relatórios analíticos, exportações CSV massivas, BI e dumps de dados.
  *    Configuração: baixa prioridade, limites de taxa de execução para proteger memória e CPU, isolada
  *    para NUNCA bloquear ou postergar a fila crítica.
+ *
+ * ATENÇÃO (verificado 15/12/2026, main 3177f9dc): nenhum produtor chama
+ * `enqueueCriticalMail`/`enqueueBatchReport` e nenhum worker consome estas filas —
+ * são código morto hoje. Ligar produtor sem worker acumularia jobs sem consumo;
+ * antes de usar, registrar o worker correspondente e o teto por tenant.
  */
 
 export const CRITICAL_MAIL_QUEUE_NAME = 'critical-mail';

@@ -153,10 +153,32 @@ function sanitizeOnce(input: string): string {
   // 3. Remove atributos de eventos inline (onload=, onerror=, onclick=, etc.)
   clean = stripEventHandlers(clean);
 
-  // 4. Neutraliza URIs javascript:, vbscript: e data:text/html em href/src/action
+  // 4. Neutraliza URIs javascript:, vbscript: e data:text/html em atributos de URL.
+  // Navegadores decodificam entidades e ignoram controles/espacos no esquema
+  // (`java&#115;cript:`, `&#14;javascript:`, tab dentro do esquema), entao a
+  // deteccao normaliza o valor antes de comparar — regex literal nao pegava.
   clean = clean.replace(
-    /\b(href|src|action|formaction)\s*=\s*(?:"\s*(?:javascript|vbscript|data\s*:\s*text\/html)[^"]*"|'\s*(?:javascript|vbscript|data\s*:\s*text\/html)[^']*'|(?:javascript|vbscript|data\s*:\s*text\/html)[^\s>]+)/gi,
-    '$1=""',
+    /\b(href|src|action|formaction|xlink:href|poster|background|cite|longdesc)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,
+    (match, attr: string, rawValue: string) => {
+      const value =
+        rawValue.startsWith('"') || rawValue.startsWith("'") ? rawValue.slice(1, -1) : rawValue;
+      const normalized = value
+        .replace(/&#x([0-9a-fA-F]+);?/g, (_m, hex: string) =>
+          String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)),
+        )
+        .replace(/&#(\d+);?/g, (_m, dec: string) =>
+          String.fromCodePoint(Math.min(parseInt(dec, 10), 0x10ffff)),
+        )
+        .replace(/&(colon|tab|newline);/gi, (_m, name: string) =>
+          name.toLowerCase() === 'colon' ? ':' : '\t',
+        )
+        .replace(/[\u0000-\u0020\u007f]/g, '')
+        .toLowerCase();
+      return /^(?:javascript|vbscript):/.test(normalized) ||
+        normalized.startsWith('data:text/html')
+        ? `${attr}=""`
+        : match;
+    },
   );
 
   return clean;

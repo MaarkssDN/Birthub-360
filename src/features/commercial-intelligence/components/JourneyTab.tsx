@@ -148,12 +148,12 @@ export function JourneyTab({ filter }: { filter: CommercialFilter }) {
               <caption className="sr-only">Negócios abertos sem interação recente</caption>
               <thead>
                 <tr className="border-b border-line text-ink-2">
-                  <th className="py-1.5 text-left font-semibold">Negócio</th>
-                  <th className="py-1.5 text-left font-semibold">Responsável</th>
-                  <th className="py-1.5 text-left font-semibold">Etapa</th>
-                  <th className="py-1.5 text-right font-semibold">Valor</th>
-                  <th className="py-1.5 text-right font-semibold">Sem interação há</th>
-                  <th className="py-1.5 text-right font-semibold">Ação</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">Negócio</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">Responsável</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">Etapa</th>
+                  <th scope="col" className="py-1.5 text-right font-semibold">Valor</th>
+                  <th scope="col" className="py-1.5 text-right font-semibold">Sem interação há</th>
+                  <th scope="col" className="py-1.5 text-right font-semibold">Ação</th>
                 </tr>
               </thead>
               <tbody className="[font-variant-numeric:tabular-nums]">
@@ -248,11 +248,11 @@ export function JourneyTab({ filter }: { filter: CommercialFilter }) {
               <caption className="sr-only">Trocas de responsável recentes</caption>
               <thead>
                 <tr className="border-b border-line text-ink-2">
-                  <th className="py-1.5 text-left font-semibold">Quando</th>
-                  <th className="py-1.5 text-left font-semibold">Negócio</th>
-                  <th className="py-1.5 text-left font-semibold">De → Para</th>
-                  <th className="py-1.5 text-left font-semibold">Origem</th>
-                  <th className="py-1.5 text-right font-semibold">Valor</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">Quando</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">Negócio</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">De → Para</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">Origem</th>
+                  <th scope="col" className="py-1.5 text-right font-semibold">Valor</th>
                 </tr>
               </thead>
               <tbody className="[font-variant-numeric:tabular-nums]">
@@ -342,11 +342,11 @@ export function JourneyTab({ filter }: { filter: CommercialFilter }) {
               <caption className="sr-only">Reentradas recentes</caption>
               <thead>
                 <tr className="border-b border-line text-ink-2">
-                  <th className="py-1.5 text-left font-semibold">Quando</th>
-                  <th className="py-1.5 text-left font-semibold">Negócio</th>
-                  <th className="py-1.5 text-left font-semibold">Saiu de → Voltou para</th>
-                  <th className="py-1.5 text-left font-semibold">Hoje</th>
-                  <th className="py-1.5 text-right font-semibold">Valor</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">Quando</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">Negócio</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">Saiu de → Voltou para</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">Hoje</th>
+                  <th scope="col" className="py-1.5 text-right font-semibold">Valor</th>
                 </tr>
               </thead>
               <tbody className="[font-variant-numeric:tabular-nums]">
@@ -406,11 +406,11 @@ export function JourneyTab({ filter }: { filter: CommercialFilter }) {
               <caption className="sr-only">Transições entre etapas</caption>
               <thead>
                 <tr className="border-b border-line text-ink-2">
-                  <th className="py-1.5 text-left font-semibold">De</th>
-                  <th className="py-1.5 text-left font-semibold">Para</th>
-                  <th className="py-1.5 text-right font-semibold">Vezes</th>
-                  <th className="py-1.5 text-right font-semibold">Mediana de dias na origem</th>
-                  <th className="py-1.5 text-right font-semibold">Sentido</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">De</th>
+                  <th scope="col" className="py-1.5 text-left font-semibold">Para</th>
+                  <th scope="col" className="py-1.5 text-right font-semibold">Vezes</th>
+                  <th scope="col" className="py-1.5 text-right font-semibold">Mediana de dias na origem</th>
+                  <th scope="col" className="py-1.5 text-right font-semibold">Sentido</th>
                 </tr>
               </thead>
               <tbody className="[font-variant-numeric:tabular-nums]">

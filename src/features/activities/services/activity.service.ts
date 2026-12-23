@@ -286,6 +286,15 @@ export class ActivityService {
     if (validated.leadId !== undefined) updateData.leadId = validated.leadId;
     if (validated.date) updateData.date = parseActivityDate(validated.date);
     if (validated.type)
+    const {
+      id: _i,
+      organizationId: _o,
+      deletedAt: _d,
+      ...safeData
+    } = data as Record<string, unknown>;
+    const updateData: Prisma.ActivityUpdateInput = { ...safeData } as Prisma.ActivityUpdateInput;
+    if (data.date) updateData.date = parseActivityDate(data.date);
+    if (data.type)
       updateData.type = toPrismaActivityType(
         validated.type,
       ) as unknown as Prisma.ActivityUpdateInput['type'];
@@ -303,6 +312,8 @@ export class ActivityService {
     const activity = await runInTransaction(
       async (tx) => {
         const updated = await tx.activity.update({
+          where: { id, organizationId, deletedAt: null },
+          data: updateData,
           where: { id, organizationId },
           // FIX-LEADS-TENANT-3: sem transferência de tenant/soft-delete via payload.
           data: {
@@ -368,7 +379,9 @@ export class ActivityService {
     });
     if (!existing) throw new AppError('Activity not found', 404);
     const { count } = await prisma.activity.updateMany({
+    return prisma.activity.update({
       where: { id, organizationId, deletedAt: null },
+      where: { id, organizationId },
       data: { deletedAt: new Date() },
     });
     if (count === 0) throw new AppError('Activity not found', 404);

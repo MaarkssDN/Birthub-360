@@ -353,11 +353,11 @@ const DEFAULT_FANNED_CARDS: FannedCardItem[] = [
   {
     id: '06',
     num: '06',
-    title: 'Íris IA & Enxame',
-    tag: '20+ AGENTES IA',
+    title: 'Copiloto de IA',
+    tag: 'COPILOTO COMERCIAL',
     accentColor: '#8B7DFF',
-    desc: 'Supervisor autônomo orquestrando agentes especializados em vendas, previsão e CRM.',
-    kpi: '20+ agentes',
+    desc: 'Copiloto conectado aos dados da organização, com recomendações no contexto da conta e aprovação humana para ações de alto impacto.',
+    kpi: 'Aprovação humana',
   },
   {
     id: '02',
@@ -365,7 +365,7 @@ const DEFAULT_FANNED_CARDS: FannedCardItem[] = [
     title: 'Sinais de Mercado B2B',
     tag: 'ENRIQUECIMENTO B2B',
     accentColor: '#FF2D9B',
-    desc: 'Mapeamento de decisores, detecção preditiva de sinais de compra e qualificação ICP.',
+    desc: 'Enriquecimento cadastral e sinais comerciais registrados na plataforma.',
     kpi: 'Score ICP ilustrativo',
   },
 ];
@@ -397,6 +397,8 @@ export function B360FannedCardDeck({
               onClick={() => onSelectCard?.(c)}
               onMouseEnter={() => setHoveredIdx(i)}
               onMouseLeave={() => setHoveredIdx(null)}
+              onFocus={() => setHoveredIdx(i)}
+              onBlur={() => setHoveredIdx(null)}
               className={`b360-fanned-card ${isHovered ? 'b360-fanned-card-active' : ''}`}
               style={
                 {
@@ -417,7 +419,7 @@ export function B360FannedCardDeck({
               <span className="b360-fanned-card-desc">{c.desc}</span>
               <span className="b360-fanned-card-footer">
                 <span className="b360-fanned-card-kpi">{c.kpi}</span>
-                <span className="b360-fanned-card-arrow">→</span>
+                <span className="b360-fanned-card-arrow" aria-hidden="true">→</span>
               </span>
             </button>
           );
@@ -447,16 +449,16 @@ interface GravityNodeState {
 const GRAVITY_NODES_DATA = [
   { label: 'Hub', sublabel: 'Pipeline 360°', color: '#00D4FF' },
   { label: 'Mercado', sublabel: 'Enriquecimento', color: '#FF2D9B' },
-  { label: 'Orquestração', sublabel: 'SLA < 15m', color: '#FFC107' },
+  { label: 'Orquestração', sublabel: 'Próxima ação', color: '#FFC107' },
   { label: 'Performance', sublabel: 'Score & Metas', color: '#00D4FF' },
   { label: 'Previsão', sublabel: 'Forecast Ponderado', color: '#8B7DFF' },
-  { label: 'Íris IA', sublabel: 'Supervisor Ativo', color: '#8B7DFF' },
+  { label: 'Íris IA', sublabel: 'Copiloto contextual', color: '#8B7DFF' },
   { label: 'Automação', sublabel: 'Webhooks & Filas', color: '#FFC107' },
   { label: 'Engajamento', sublabel: 'WhatsApp Cadência', color: '#FF2D9B' },
-  { label: '24 Agentes IA', sublabel: 'Enxame Paralelo', color: '#8B7DFF' },
-  { label: '59 Capacidades', sublabel: 'Catálogo Oficial', color: '#00D4FF' },
-  { label: '100% RLS', sublabel: 'Multi-tenant Seguro', color: '#FFC107' },
-  { label: 'Bitrix24 Realtime', sublabel: 'Sync Bidirecional', color: '#00D4FF' },
+  { label: 'Copiloto IA', sublabel: 'Aprovação humana', color: '#8B7DFF' },
+  { label: 'Catálogo', sublabel: 'Por organização', color: '#00D4FF' },
+  { label: 'Isolamento', sublabel: 'Por organização', color: '#FFC107' },
+  { label: 'Bitrix24', sublabel: 'Sync bidirecional', color: '#00D4FF' },
 ];
 
 export {
@@ -636,7 +638,7 @@ export function B360FloatingGravityNodes() {
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
             <div className="flex flex-col">
               <span className="font-mono text-xs font-bold text-[#E8F2FF]">{item.label}</span>
-              <span className="text-[10px] text-slate-400 font-sans">{item.sublabel}</span>
+              <span className="text-[11px] text-slate-400 font-sans">{item.sublabel}</span>
             </div>
           </div>
         ))}

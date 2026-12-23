@@ -37,6 +37,7 @@ para uma troca de versão da lib não mudar a proteção sem revisão:
 | Sessões ativas | Usuário lista/revoga as próprias em Settings, sem token exposto | `auth-extra.routes.ts`, `ActiveSessionsPanel.tsx` |
 | Account linking social | Só Google/Microsoft, mesmo e-mail (`allowDifferentEmails: false`); provedor só habilita com ID **e** SECRET | `src/lib/auth.ts` |
 | Campos administrados | `role`, `organizationId`, `lockedUntil`, `failedLoginAttempts`, `mustChangePassword` com `input: false` (sem auto-promoção nem auto-limpeza da troca obrigatória) | `src/lib/auth.ts`, `must-change-password.ts` |
+| Campos administrados | `role`, `organizationId`, `lockedUntil`, `failedLoginAttempts` com `input: false` (sem auto-promoção) | `src/lib/auth.ts` |
 | Papéis | Hierarquia única ADMIN 100 > GESTOR 75 > CLOSER 50 > SDR 40 > VISUALIZADOR 10; desconhecido = nível 0 | `authorization.ts` |
 
 ## Camadas de defesa (nenhuma substitui a outra)
@@ -100,6 +101,9 @@ proxy que termina TLS, o Better Auth honra `x-forwarded-host/proto`).
   `input: false` em `src/lib/auth.ts`, limpeza server-side no hook `after` de
   `/change-password` e gate `403 PASSWORD_CHANGE_REQUIRED` via
   `must-change-password.ts` em `authenticateToken.ts`.
+- **`mustChangePassword` ainda é auto-limpável pelo próprio usuário**
+  nesta pilha (`input` padrão em `src/lib/auth.ts`); a correção está em
+  pilha separada aguardando G4/NYX — não reexecutar aqui.
 - **API keys sem escopo** equivalem a acesso total na main; correção
   fail-closed em pilha separada aguardando G4/NYX, e `apiKeyAuth` não
   está montado em rota de produção (inventário OP-012).
@@ -540,6 +544,513 @@ Lacunas declaradas (não cobertas por esta pasta):
   para retry com o percent-encoding reserializado fazer replay em vez
   de 409 de conflito, sem decodificar caractere algum (`%2F` × `/` e
   `%31` × `1` seguem payloads distintos) — FIX-AUTH-153)
+  `%31` × `1` seguem payloads distintos) — FIX-AUTH-153, e subchaves
+  da mesma raiz sem conflito de caminho são ordenadas pela chave
+  completa na forma canônica da query
+  (`filter[name]` × `filter[status]` reordenadas são o mesmo
+  `req.query`) para retry reserializado fazer replay em vez de 409
+  de conflito; grupo com conflito — mesma chave repetida ou caminho
+  prefixo do outro (`a[]=2&a=1`) — preserva a ordem original,
+  porque nela o `qs` distingue o payload — FIX-AUTH-154, e
+  `res.end(chunk, encoding)` não-UTF8 (`latin1`/`base64`/`hex`)
+  captura o corpo já decodificado em bytes, para o replay não sair
+  como string UTF-8 com bytes diferentes dos da resposta original —
+  FIX-AUTH-155, e o hash aplica `toJSON` uma vez por nível e
+  desembrulha primitivo encaixotado como o `JSON.stringify`, para
+  corpo transformado por middleware anterior (ex.: `Date`) não
+  serializar como `{}` e duas mutações distintas com a mesma key
+  colidirem em replay em vez de 409 de conflito; `Date` e sua
+  string ISO seguem o mesmo payload — FIX-AUTH-156, e a
+  decodificação da query na forma canônica segue a do `qs`
+  (percent-encoding UTF-8 inválido fica cru, como o Express lê)
+  em vez da do `URLSearchParams`, que o substituía por `�` e fazia
+  payloads distintos (`?note=%FF` × `?note=%FE`) colidirem em
+  replay em vez de 409 de conflito; grafias que o `qs` lê igual
+  (`%25FF` × `%FF`) seguem o mesmo payload — FIX-AUTH-157, e par
+  de chave vazia na query (`=x`), que o `qs` ignora, sai da forma
+  canônica para retry reserializado fazer replay em vez de 409;
+  `[]=x` e chave só de espaços seguem payload distinto —
+  FIX-AUTH-158, e par com segmento próprio de `Object.prototype`
+  (`toString=x`, `filter[__proto__]=y`), descartado pela guarda de
+  protótipo do `qs`, também sai da forma canônica para retry
+  reserializado fazer replay em vez de 409; `prototype` e segmento
+  além da profundidade do `qs` seguem payload distinto —
+  FIX-AUTH-159, e só os primeiros 1000 segmentos crus da query
+  entram na forma canônica, como o `parameterLimit` do `qs` lê,
+  para par além do limite não mudar o hash e travar o retry em
+  409 em vez de replay; par dentro do limite segue payload
+  distinto — FIX-AUTH-160, e índice numérico esparso abaixo do
+  `arrayLimit` do `qs` (20), compactado no parse (`tag[2]=x` e
+  `tag[0]=x` são o mesmo `['x']`), vira o posto entre os irmãos
+  numéricos na forma canônica para retry reserializado fazer
+  replay em vez de 409; índice no limite, irmão nomeado/vazio e
+  par no pai seguem payload distinto — FIX-AUTH-161, e array
+  folha com colchete vazio (`tag[]=x&tag[]=y`, mesmo `['x','y']`
+  que `tag[0]=x&tag[1]=y` no `qs`) vira o índice sequencial entre
+  os irmãos na forma canônica para retry reserializado fazer
+  replay em vez de 409; ordem dos valores e `[]` não-folha seguem
+  payload distinto — FIX-AUTH-162, e chave folha nomeada repetida
+  (`tag=x&tag=y`, mesmo `['x','y']` que `tag[0]=x&tag[1]=y` no
+  `qs`) vira o índice sequencial entre as ocorrências na forma
+  canônica para retry reserializado fazer replay em vez de 409;
+  ordem dos valores e folha numérica repetida seguem payload
+  distinto — FIX-AUTH-163, e folha nomeada misturada com colchete
+  vazio (`tag=x&tag[]=y`, mesmo `['x','y']` que `tag[0]=x&tag[1]=y`
+  no `qs`) vira o índice sequencial entre si na forma canônica para
+  retry reserializado fazer replay em vez de 409; ordem dos valores
+  segue payload distinto — FIX-AUTH-164, e chave com colchete inicial
+  (`[tag]=x`, mesmo `{tag:'x'}` que `tag=x` no `qs`) perde o colchete
+  na forma canônica para retry reserializado fazer replay em vez de
+  409; além dos 5 grupos que o `qs` lê segue payload
+  distinto — FIX-AUTH-165, e colchete vazio folha na raiz
+  (`[]=x&[]=y`, mesmo `{'0':'x','1':'y'}` que `0=x&1=y` no `qs`)
+  vira o índice sequencial na forma canônica para retry
+  reserializado fazer replay em vez de 409; ordem dos valores,
+  raiz numérica ao lado e `[]` não-folha seguem payload
+  distinto — FIX-AUTH-166, e texto entre grupos de colchetes ou
+  depois do último (`a[b]x=1`, mesmo `{a:{b:'1'}}` que `a[b]=1` no
+  `qs`) sai da forma canônica para retry reserializado fazer
+  replay em vez de 409; texto do sexto grupo em diante segue
+  payload distinto — FIX-AUTH-167, e colchete vazio contra irmão
+  nomeado reordenado (`a[]=1&a[b]=2` × invertido, mesmo
+  `{a:{'0':'1',b:'2'}}` no `qs`) ordena pela chave completa na
+  forma canônica para retry reserializado fazer replay em vez de
+  409; ordem dos valores entre os `[]` e `[]` contra índice
+  numérico seguem payload distinto — FIX-AUTH-168, e índice
+  numérico contra irmão nomeado reordenado (`a[0]=1&a[b]=2` ×
+  invertido, mesmo `{a:{'0':'1',b:'2'}}` no `qs`) ordena pela
+  chave completa na forma canônica para retry reserializado
+  fazer replay em vez de 409; índice cru com irmão nomeado
+  (`a[2]` × `a[0]`) e ordem dos valores do índice repetido
+  seguem payload distinto — FIX-AUTH-169, e chave repetida no
+  grupo com irmão reordenado (`a[0]=1&a[0]=2&a[b]=3` ×
+  `a[b]=3&a[0]=1&a[0]=2`, mesmo `{a:{'0':['1','2'],b:'3'}}` no
+  `qs`; idem `a[]`/`a[b]` repetidos) ordena estável pela chave
+  completa na forma canônica para retry reserializado fazer
+  replay em vez de 409; ordem dos valores da repetição e `[]`
+  contra índice numérico seguem payload distinto —
+  FIX-AUTH-170, e folha repetida com descendente nomeado
+  reordenado (`a=1&a=2&a[b]=3` × `a[b]=3&a=1&a=2`, mesmo
+  `{a:{'0':'1','1':'2',b:'3'}}` no `qs`) ordena estável pela
+  chave completa na forma canônica para retry reserializado
+  fazer replay em vez de 409; folha única, descendente
+  vazio/numérico e ordem dos valores da repetição seguem
+  payload distinto — FIX-AUTH-171, e numérico canônico >= 20
+  (objeto no `qs`, fora do arrayLimit) reordenado contra folha
+  repetida e contra `[]` (`a=1&a=2&a[20]=3` × invertido e
+  `a[]=1&a[]=2&a[20]=3` × invertido, mesmo
+  `{a:{'0':'1','1':'2','20':'3'}}` no `qs`) ordena estável pela
+  chave completa na forma canônica para retry reserializado
+  fazer replay em vez de 409; numérico canônico < 20 e ordem dos
+  valores da repetição seguem payload distinto — FIX-AUTH-172, e
+  folha vazia repetida com
+  único descendente nomeado na ponta (`a[]=1&a[]=2&a[][b]=3` ou
+  invertido, mesmo `['1','2',{b:'3'}]` que
+  `a[0]=1&a[1]=2&a[2][b]=3` no `qs`) vira o índice sequencial na
+  forma canônica para retry reserializado fazer replay em vez de
+  409; descendente no meio, dois descendentes e ordem dos valores
+  das folhas seguem payload distinto — FIX-AUTH-173, e grafia
+  numérica não-canônica (`020`, `00`, chave de objeto no `qs`)
+  reordenada contra `[]` e contra folha repetida
+  (`a[]=1&a[020]=2` × invertido e `a=1&a=2&a[00]=3` × invertido,
+  mesmo `req.query` no `qs`) ordena estável pela chave completa
+  na forma canônica para retry reserializado fazer replay em vez
+  de 409; grafia `020` × `20`, ordem dos valores da repetição e
+  numérico canônico < 20 contra `[]` seguem payload distinto —
+  FIX-AUTH-174, e descendente único no meio das folhas
+  (`a[]=1&a[][b]=3&a[]=2`, mesmo `['1','2',{b:'3'}]` que
+  `a[0]=1&a[1]=2&a[2][b]=3` no `qs`) e dois descendentes sem
+  folha (`a[][b]=1&a[][c]=2`, mesmo `[{b:'1',c:'2'}]` que
+  `a[0][b]=1&a[0][c]=2`) viram o índice do parse na forma
+  canônica para retry reserializado fazer replay em vez de 409;
+  dois descendentes com folha e ordem dos valores das folhas
+  seguem payload distinto — FIX-AUTH-175, e dois descendentes
+  misturados com folha (`a[]=x&a[][b]=1&a[][c]=2`, mesmo
+  `['x',{b:'1'},{c:'2'}]` que `a[0]=x&a[1][b]=1&a[2][c]=2` no
+  `qs`; descendente primeiro funde no índice 0) viram o índice
+  do parse na forma canônica para retry reserializado fazer
+  replay em vez de 409; descendente repetido após folha e ordem
+  dos valores das folhas seguem payload distinto —
+  FIX-AUTH-176, e descendente repetido após folha
+  (`a[]=x&a[][b]=1&a[][b][d]=2`, mesmo
+  `['x',{b:'1'},{b:{d:'2'}}]` que
+  `a[0]=x&a[1][b]=1&a[2][b][d]=2` no `qs`; caminho completo
+  idêntico funde no mesmo índice) vira o índice do parse na
+  forma canônica para retry reserializado fazer replay em vez de
+  409; fundir caminho distinto no mesmo índice e ordem dos
+  valores da repetição seguem payload distinto — FIX-AUTH-177, e
+  grupo aninhado balanceado (`a[[b]]=1&a[c]=2` × invertido e
+  `a[[b]]=1&a[[b]]=2`, mesmo `req.query` que
+  `a[[b]][0]=1&a[[b]][1]=2` no `qs`, segmento `[b]`) entra na
+  forma canônica para retry reserializado fazer replay em vez de
+  409; `[b]` × `b` segue payload distinto
+  — FIX-AUTH-178, e colchete sem fechar (`a[b=1&a[c]=2` ×
+  invertido, mesmo `{a:{'[b':'1',c:'2'}}` que o segmento literal
+  `[b` no `qs`; idem raiz `[a` e texto antes do grupo sem
+  fechar) entra na forma canônica para retry reserializado
+  fazer replay em vez de 409; `[b` × `b` e ordem dos valores da
+  repetição seguem payload distinto — FIX-AUTH-179, e folha
+  repetida na borda da profundidade do `qs`
+  (`a[b][c][d][e][f]=1&a[b][c][d][e][f]=2`, `{f:['1','2']}`) não
+  vira índice explícito na forma canônica — o índice seria o 6º
+  grupo, chave literal `'[0]'` no `qs`
+  (`{f:{'[0]':'1','[1]':'2'}}`), e mutação distinta com a mesma
+  key recebia replay em vez de 409; irmão reordenado segue
+  replay e ordem dos valores da repetição segue payload
+  distinto — FIX-AUTH-180, e colchete vazio acima de 20
+  ocorrências (`a[]=v0&...&a[]=v20`, mesmo objeto
+  `{'0':'v0',...,'20':'v20'}` que `a[0]=v0&...&a[20]=v20` no
+  `qs`; com descendente enquanto o maior índice é 20) vira o
+  índice explícito na forma canônica para retry reserializado
+  fazer replay em vez de 409 — FIX-AUTH-181, e descendente
+  único com maior índice acima de 20, que o `qs` funde com a
+  primeira folha num array aninhado no índice 0
+  (`{'0':[{b:'z'},'v0'],...}` descendente primeiro,
+  `{'0':['v0',{b:'z'}],...}` folha primeiro), vira essa forma
+  aninhada explícita na forma canônica para retry reserializado
+  fazer replay em vez de 409; além da profundidade do `qs` e
+  ordem dos valores das folhas seguem payload distinto —
+  FIX-AUTH-182, e dois ou mais descendentes acima de 20, que o
+  `qs` funde no índice 0 (antes da primeira folha no objeto
+  aninhado dela, `{'0':[{b:'z',c:'w'},'v0'],...}`; depois dela
+  o segundo funde direto no objeto do índice 0,
+  `{'0':{'0':'v0','1':{b:'z'},c:'w'},...}`; caminho idêntico
+  reusa o objeto do anterior), viram essa forma explícita na
+  forma canônica para retry reserializado fazer replay em vez
+  de 409; fundir descendente distinto no objeto aninhado do
+  primeiro e ordem dos valores das folhas seguem payload
+  distinto — FIX-AUTH-183, e descendente com `[]` no restante
+  (`a[][b][]=1&a[][b][]=2`, mesmo `[{b:['1','2']}]` que
+  `a[0][b][0]=1&a[0][b][1]=2` no `qs`; idem `a[][b][c][]`)
+  converte todos os `[]` do caminho na forma canônica para
+  retry reserializado fazer replay em vez de 409; `[]` que não
+  converte (`a[][]`, irmão numérico do interno) e ordem dos
+  valores seguem payload distinto — FIX-AUTH-184, e `[]` no
+  restante com maior índice acima de 20, que o `qs` funde
+  igual ao descendente sem `[]` interno
+  (`{'0':[{b:['z']},'v0'],...}` descendente primeiro,
+  `{'0':['v0',{b:['z']}],...}` folha primeiro), vira essa
+  forma aninhada explícita na forma canônica para retry
+  reserializado fazer replay em vez de 409; índice explícito
+  sequencial e além da profundidade do `qs` seguem payload
+  distinto — FIX-AUTH-185, e colchete inicial com 6+ grupos
+  (`[a][b][c][d][e][f]=1`, mesmo `{e:{'[f]':'1'}}` que o
+  segmento balanceado `a[b][c][d][e][[f]]=1` no `qs`, pois o
+  grupo inicial consome um dos 5 que o parser lê e o restante
+  vira chave literal; idem `[f][g]`, `[]`/`[0]` e texto após o
+  restante) vira essa forma balanceada na forma canônica para
+  retry reserializado fazer replay em vez de 409; restante com
+  `]` sobrando e `[f]` × `f` seguem payload distinto —
+  FIX-AUTH-186, e colchete inicial com 6+ grupos e restante sem
+  nenhum `]` (`[a][b][c][d][e][f`, mesmo `{e:{'[f':'1'}}` que o
+  segmento literal sem fechar `a[b][c][d][e][f` no `qs`; idem
+  `[[f`, irmão reordenado e repetição) perde só o colchete da
+  raiz na forma canônica para retry reserializado fazer replay
+  em vez de 409; restante com fechamento parcial (`[f][g`)
+  segue payload distinto — FIX-AUTH-187, e colchete vazio na
+  raiz com descendente nomeado (`[][a]=1&[][b]=2`, mesmo
+  `{0:{a:'1',b:'2'}}` que `0[a]=1&0[b]=2` no `qs`; idem
+  misturado com `[]` folha e demais normalizações dos outros
+  pares) vira o índice 0 explícito na forma canônica para retry
+  reserializado fazer replay em vez de 409; filho vazio (`[][]`,
+  que achata sequencial) e além dos 5 grupos que o `qs` lê seguem
+  payload distinto — FIX-AUTH-188, e filho numérico canônico do
+  `[]` na raiz (`[][2][a]=1&[][3]=3`, mesmo `{2:{a:'1'},3:'3'}`
+  que `2[a]=1&3=3` no `qs`, que achata o `[]`) vira o índice
+  explícito na forma canônica para retry reserializado fazer
+  replay em vez de 409; misturado com `[]` folha, descendente
+  nomeado, outro `[]` na raiz ou raiz explícita igual segue
+  payload distinto, pois a ordem do parse muda — FIX-AUTH-189, e
+  filho vazio do `[]` na raiz (`[][]=1&[][]=2`, mesmo
+  `{'0':'1','1':'2'}` que `0=1&1=2` no `qs`, que achata os
+  colchetes vazios; idem até 5 grupos e misturado com filho
+  numérico) vira o índice sequencial na forma canônica para
+  retry reserializado fazer replay em vez de 409; misturado com
+  `[]` folha, descendente nomeado, raiz numérica explícita ou
+  outro `[]` na raiz segue payload distinto, pois a ordem do
+  parse muda — FIX-AUTH-190, e filho vazio com descendente
+  nomeado (`[][][a]=1&[][][b]=2`, mesmo `{0:{a:'1',b:'2'}}` que
+  `0[a]=1&0[b]=2` no `qs`, que achata os colchetes vazios; idem
+  misturado com descendente nomeado) vira o índice 0 explícito
+  na forma canônica para retry reserializado fazer replay em vez
+  de 409; misturado com folha vazia e além dos 5 grupos que o
+  `qs` lê segue payload distinto — FIX-AUTH-191, e neto
+  numérico canônico do filho vazio (`[][][2]=1&[][][3][a]=2`,
+  mesmo `{'2':'1',3:{a:'2'}}` que `2=1&3[a]=2` no `qs`, que
+  achata os colchetes vazios) vira a raiz explícita na forma
+  canônica para retry reserializado fazer replay em vez de
+  409; misturado com `[]` folha, descendente nomeado, filho
+  vazio folha/nomeado, filho numérico ou raiz explícita igual
+  segue payload distinto, pois a ordem do parse muda —
+  FIX-AUTH-192, e três ou quatro colchetes vazios com
+  descendente nomeado (`[][][][a]=1&[][][][][b]=2`, mesmo
+  `{0:{a:'1',b:'2'}}` que `0[a]=1&0[b]=2` no `qs`, que achata
+  os colchetes vazios; idem misturado com descendente nomeado
+  de um/dois vazios) viram o índice 0 explícito na forma
+  canônica para retry reserializado fazer replay em vez de
+  409; misturado com folha vazia, descendente numérico
+  canônico ou além dos 5 grupos que o `qs` lê segue payload
+  distinto — FIX-AUTH-193, e três ou quatro colchetes vazios
+  com descendente numérico canônico (`[][][][2]=1&
+  [][][][][3]=3`, mesmo `{'2':'1','3':'3'}` que `2=1&3=3` no
+  `qs`, que achata os colchetes vazios; idem misturado com
+  neto numérico de dois vazios) viram a raiz explícita na
+  forma canônica para retry reserializado fazer replay em vez
+  de 409; misturado com `[]` folha, descendente nomeado,
+  folha vazia, filho numérico, raiz explícita igual ou além
+  dos 5 grupos que o `qs` lê segue payload distinto, pois a
+  ordem do parse muda — FIX-AUTH-194, e cinco colchetes vazios
+  com restante além da profundidade (`[][][][][][a]=1&
+  [][][][][][b]=2`, mesmo `{0:{'[a]':'1','[b]':'2'}}` que
+  `0[[a]]=1&0[[b]]=2` no `qs`, pois os vazios consomem os 5
+  grupos que o parser lê e o restante vira chave literal sob
+  o índice 0; idem `[][][][][][]`, restante `[a][b]`/`[]`/
+  `[2]`, sem nenhum `]` e misturado com descendente nomeado
+  de um vazio) viram essa forma balanceada explícita na forma
+  canônica para retry reserializado fazer replay em vez de
+  409; restante com fechamento parcial (`[a][b`), `]`
+  sobrando (`[a]]`) e `[a]` × `a` seguem payload distinto —
+  FIX-AUTH-195, e um a quatro colchetes vazios com
+  descendente além da profundidade (`[][a][b][c][d][e]=1`,
+  mesmo `{0:{a:{b:{c:{d:{'[e]':'1'}}}}}}` que
+  `0[a][b][c][d][[e]]=1` no `qs`, pois os vazios consomem
+  grupos dos 5 que o parser lê e o restante vira chave
+  literal sob o último grupo lido; idem `[][][a][b][c][d]`,
+  descendente numérico `[][2][a][b][c][d]`/
+  `[][][][][2][a]`, restante `[e][f]`/`[]`/`[2]`, sem
+  nenhum `]` e misturado com descendente nomeado de um
+  vazio) viram essa forma balanceada explícita na forma
+  canônica para retry reserializado fazer replay em vez de
+  409; restante com fechamento parcial (`[e][f`), `]`
+  sobrando (`[e]]`) e `[e]` × `e` seguem payload
+  distinto — FIX-AUTH-196, e a mistura desse descendente
+  com filho numérico/folha sequencial de raiz distinta
+  (`[][a][b][c][d][e]=1&[][2]=x&[][][3]=y` =
+  `0[a][b][c][d][[e]]=1&2=x&3=y`; `[][2][a][b][c][d]=1&
+  []=x&[]=y`, idem folha vazia, =
+  `2[a][b][c][[d]]=1&0=x&1=y` no `qs`, pois raízes
+  distintas não interagem no parse) converte junta na
+  forma canônica para retry reserializado fazer replay
+  em vez de 409; mistura na mesma raiz (filho numérico
+  igual à raiz, folha sequencial alcançando a raiz
+  numérica ou `[]` folha com raiz 0) segue payload
+  distinto, pois a ordem do parse muda — FIX-AUTH-197, e
+  essa mistura na mesma raiz com uma única folha colidindo
+  fora do meio dos descendentes
+  (`[][a][b][c][d][e]=1&[]=x&[]=y` =
+  `0[0][a][b][c][d][e]=1&0[1]=x&1=y`;
+  `[][2][a][b][c][d]=1&[]=x&[]=y&[]=z` =
+  `2[0][a][b][c][[d]]=1&0=x&1=y&2[1]=z`;
+  `[][][][][][a]=1&[][0]=x` = `0[0][[a]]=1&0[1]=x` no
+  `qs`, que funde descendente e folha da raiz num array só)
+  converte junta para a forma aninhada explícita na forma
+  canônica para retry reserializado fazer replay em vez de
+  409; folha entre descendentes, segunda folha colidindo e
+  descendente numérico/nomeado da raiz seguem payload
+  distinto, pois a forma/ordem do parse muda — FIX-AUTH-198;
+  e um único descendente com uma única folha da raiz
+  explícita (`[][a][b][c][d][e]=1&0=x` =
+  `0[0]=x&0[1][a][b][c][d][e]=1`; `[][2][a][b][c][d]=1&2=x`
+  = `2[0]=x&2[1][a][b][c][[d]]=1`;
+  `[][][][][][a]=1&0=x` = `0[0]=x&0[1][[a]]=1` no `qs`, que
+  põe a folha explícita primeiro no array fundido) converte
+  junta para a forma aninhada explícita; folha `[0]=x`
+  depois do descendente segue payload distinto — FIX-AUTH-199;
+  e duas ou mais folhas explícitas da raiz com um único
+  descendente (`[][a][b][c][d][e]=1&0=x&0=y` =
+  `0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1`;
+  `[][2][a][b][c][d]=1&2=x&2=y` =
+  `2[0]=x&2[1]=y&2[a][b][c][[d]]=1`;
+  `[][][][][][a]=1&0=x&0=y` = `0[0]=x&0[1]=y&0[[a]]=1` no
+  `qs`, que lê objeto) convertem juntas, folhas nos índices do
+  objeto e descendente na forma normal; ordem dos valores das
+  folhas, folha `[0]=x`, `[]` folha/descendente e filho da
+  raiz seguem payload distinto — FIX-AUTH-200;
+  e duas ou mais folhas numéricas idênticas da raiz com um
+  único descendente (`[][a][b][c][d][e]=1&[][0]=x&[][0]=y` =
+  `0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1`;
+  `[][2][a][b][c][d]=1&[][2]=x&[][2]=y` =
+  `2[0]=x&2[1]=y&2[a][b][c][[d]]=1`;
+  `[][][][][][a]=1&[][0]=x&[][0]=y` = `0[0]=x&0[1]=y&0[[a]]=1`
+  no `qs`, que lê objeto) convertem juntas, folhas nos índices
+  do objeto e descendente na forma normal; mistura com folha
+  explícita/sequencial, ordem dos valores e filho da raiz
+  seguem payload distinto — FIX-AUTH-201;
+  e exatamente duas folhas numéricas de forma mista com um
+  único descendente (`[][0]=x&[][][0]=y&[][a][b][c][d][e]=1` =
+  `0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1`, objeto;
+  `[][a][b][c][d][e]=1&[][0]=x&[][][0]=y` =
+  `0[0][a][b][c][d][e]=1&0[1]=x&0[2]=y`, array fundido na
+  ordem dos pares, no `qs`) convertem juntas; mistura com
+  folha explícita/sequencial, ordem dos valores e filho da
+  raiz seguem payload distinto — FIX-AUTH-202;
+  e três ou mais folhas numéricas de forma mista com pelo
+  menos duas antes do descendente
+  (`[][0]=x&[][][0]=y&[][0]=z&[][a][b][c][d][e]=1` =
+  `0[0]=x&0[1]=z&0[2]=y&0[a][b][c][d][[e]]=1`, objeto com
+  índices agrupados por grafia no `qs`; idem terceira folha
+  depois do descendente, raiz numérica e cinco vazios)
+  convertem juntas, folhas nos índices agrupados e
+  descendente na forma normal; menos de duas folhas antes
+  do descendente, mistura com folha explícita/sequencial,
+  ordem dos valores e filho da raiz seguem payload distinto —
+  FIX-AUTH-203;
+  e dois ou mais descendentes com uma única folha colidindo
+  na raiz (`[][a][b][c][d][e]=1&[]=x&[][f][g][h][i][j]=2` =
+  `0[0][a][b][c][d][e]=1&0[1]=x&0[f][g][h][i][[j]]=2`;
+  `[]=x&[][a]...[e]=1&[][f]...[j]=2` = `0[0]=x&
+  0[1][a][b][c][d][e]=1&0[f][g][h][i][[j]]=2`; folha
+  explícita em qualquer posição idem, objeto no `qs`)
+  convertem juntos; segunda folha colidindo/explícita e
+  array fundido seguem payload distinto — FIX-AUTH-204;
+  e duas ou mais folhas explícitas ou numéricas idênticas
+  com dois ou mais descendentes
+  (`[][a][b][c][d][e]=1&0=x&0=y&[][f][g][h][i][j]=2` e
+  `[][a][b][c][d][e]=1&[][0]=x&[][0]=y&[][f][g][h][i][j]=2`
+  = `0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1&
+  0[f][g][h][i][[j]]=2`, objeto no `qs`; idem raiz
+  numérica e cinco vazios) convertem juntas, folhas nos
+  índices do objeto e descendentes na forma normal; folha
+  mista, ordem dos valores e filho da raiz seguem payload
+  distinto — FIX-AUTH-205;
+  e folhas numéricas de forma mista com dois ou mais
+  descendentes e pelo menos duas antes do primeiro
+  (`[][0]=x&[][][0]=y&[][a][b][c][d][e]=1&
+  [][f][g][h][i][j]=2` = `0[0]=x&0[1]=y&
+  0[a][b][c][d][[e]]=1&0[f][g][h][i][[j]]=2`, objeto com
+  índices agrupados por grafia no `qs`; idem terceira folha
+  depois do primeiro descendente, raiz numérica e cinco
+  vazios) convertem juntas, folhas nos índices agrupados e
+  descendentes na forma normal; menos de duas folhas antes
+  do primeiro descendente, ordem dos valores e filho da
+  raiz seguem payload distinto — FIX-AUTH-206;
+  e exatamente duas folhas mistas com dois ou mais
+  descendentes, menos de duas antes do primeiro e pelo
+  menos uma entre o primeiro e o segundo
+  (`[][0]=x&[][a][b][c][d][e]=1&[][][0]=y&
+  [][f][g][h][i][j]=2` = `0[0]=x&0[1][a][b][c][d][e]=1&
+  0[2]=y&0[f][g][h][i][[j]]=2`; folhas entre os
+  descendentes idem, primeiro aninhado no índice 0, no
+  `qs`) convertem juntas, folhas e primeiro descendente
+  nos índices do objeto na ordem dos pares e demais
+  descendentes na forma normal; nenhuma folha entre o
+  primeiro e o segundo descendente, três ou mais folhas
+  com menos de duas antes do primeiro, ordem dos valores
+  e filho da raiz seguem payload distinto — FIX-AUTH-207;
+  e exatamente duas folhas mistas depois de todos os dois
+  ou mais descendentes
+  (`[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][0]=x&
+  [][][0]=y` = `0[0][a][b][c][d][e]=1&
+  0[0][f][g][h][i][j]=2&0[1]=x&0[2]=y`, array fundido no
+  `qs`; idem grafias trocadas, raiz numérica e cinco
+  vazios) convertem juntas, descendentes no índice 0
+  aninhado e folhas nos índices seguintes na ordem dos
+  pares; uma folha antes e outra depois de todos, três ou
+  mais folhas com menos de duas antes do primeiro, ordem
+  dos valores e filho da raiz seguem payload distinto —
+  FIX-AUTH-208;
+  e exatamente três folhas com a primeira e a terceira da
+  mesma grafia e a ímpar entre descendentes
+  (`[][a][b][c][d][e]=1&[][0]=x&[][][0]=y&[][0]=z&
+  [][f][g][h][i][j]=2` = `0[0][a][b][c][d][e]=1&
+  0[0][0]=x&0[1]=y&0[0][1]=z&0[f][g][h][i][[j]]=2`,
+  objeto no `qs`; idem grafias trocadas, raiz numérica e
+  cinco vazios) convertem juntas, folhas repetidas e
+  descendentes antes da ímpar aninhados no índice 0, ímpar
+  no índice 1 e demais descendentes na forma normal; outra
+  sequência de grafias, ordem
+  dos valores e filho da raiz seguem payload distinto —
+  FIX-AUTH-209;
+  e a mesma sequência com a ímpar depois de todos os
+  descendentes (`[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&
+  [][0]=x&[][][0]=y&[][0]=z` = `0[0][a][b][c][d][e]=1&
+  0[0][f][g][h][i][j]=2&0[0][0]=x&0[1]=y&0[0][1]=z`,
+  array fundido no `qs`; idem primeira folha antes dos
+  descendentes, grafias trocadas, raiz numérica e cinco
+  vazios) converte igual, descendentes aninhados no
+  índice 0; folha ímpar antes das repetidas depois de
+  todos, outra sequência de grafias, ordem dos valores e
+  filho da raiz seguem payload distinto — FIX-AUTH-210;
+  e exatamente três folhas com as duas primeiras da mesma
+  grafia e a ímpar por último depois do primeiro
+  descendente (`[][a][b][c][d][e]=1&[][0]=x&[][0]=y&
+  [][][0]=z&[][f][g][h][i][j]=2` =
+  `0[0][a][b][c][d][e]=1&0[0][0]=x&0[0][1]=y&0[1]=z&
+  0[f][g][h][i][[j]]=2`, objeto no `qs`; idem ímpar
+  depois de todos, grafias trocadas, raiz numérica e
+  cinco vazios) convertem igual, repetidas e descendentes
+  antes da ímpar aninhados no índice 0; ímpar primeiro,
+  outra sequência de grafias, ordem dos valores e filho
+  da raiz seguem payload distinto — FIX-AUTH-211;
+  e exatamente três folhas com a ímpar primeiro e as
+  repetidas depois, ímpar depois do primeiro descendente
+  e nenhum descendente entre ela e a primeira repetida
+  (`[][a][b][c][d][e]=1&[][][0]=x&[][0]=y&[][0]=z&
+  [][f][g][h][i][j]=2` = `0[0][a][b][c][d][e]=1&0[1]=x&
+  0[2]=y&0[3]=z&0[f][g][h][i][[j]]=2`, objeto no `qs`;
+  idem depois de todos os descendentes, grafias trocadas,
+  raiz numérica e cinco vazios) convertem juntas, folhas
+  nos índices 1, 2 e 3 na ordem dos pares e descendentes
+  antes da ímpar aninhados no índice 0; descendente entre
+  a ímpar e a primeira repetida, outra sequência de
+  grafias, ordem dos valores e filho da raiz seguem
+  payload distinto — FIX-AUTH-212;
+  e a mesma sequência com a ímpar sozinha antes do
+  primeiro descendente, exatamente um descendente antes
+  da primeira repetida e outro depois dela
+  (`[][][0]=x&[][a][b][c][d][e]=1&[][0]=y&[][0]=z&
+  [][f][g][h][i][j]=2` = `0[0]=x&0[1][a][b][c][d][e]=1&
+  0[2]=y&0[3]=z&0[f][g][h][i][[j]]=2`, objeto no `qs`;
+  idem segunda repetida depois do segundo descendente,
+  grafias trocadas, raiz numérica e cinco vazios)
+  convertem juntas, ímpar no índice 0, descendente antes
+  da primeira repetida aninhado no índice 1 e repetidas
+  nos índices 2 e 3; dois ou mais descendentes antes da
+  primeira repetida, outra sequência de grafias, ordem
+  dos valores e filho da raiz seguem payload distinto —
+  FIX-AUTH-213;
+  e exatamente quatro folhas, três da mesma grafia e uma
+  ímpar não-primeira depois do primeiro descendente
+  (`[][a][b][c][d][e]=1&[][0]=x&[][0]=y&[][0]=z&
+  [][][0]=w&[][f][g][h][i][j]=2` =
+  `0[0][a][b][c][d][e]=1&0[0][0]=x&0[0][1]=y&
+  0[0][2]=z&0[1]=w&0[f][g][h][i][[j]]=2`, objeto no
+  `qs`; idem ímpar no meio/depois de todos, grafias
+  trocadas, raiz numérica e cinco vazios) convertem
+  juntas, repetidas e descendentes antes da ímpar
+  aninhados no índice 0 e ímpar no índice 1; outra
+  sequência de grafias, ordem dos valores e filho da
+  raiz seguem payload distinto — FIX-AUTH-214;
+  e as mesmas quatro folhas com a ímpar primeiro
+  (`[][a][b][c][d][e]=1&[][][0]=w&[][0]=x&[][0]=y&
+  [][0]=z&[][f][g][h][i][j]=2` =
+  `0[0][a][b][c][d][e]=1&0[1]=w&0[2]=x&0[3]=y&0[4]=z&
+  0[f][g][h][i][[j]]=2`, objeto no `qs`; idem ímpar
+  antes do primeiro descendente com exatamente um
+  descendente antes da primeira repetida — ímpar no
+  índice 0 e esse descendente aninhado no 1 —, folhas
+  depois de todos os descendentes, grafias trocadas,
+  raiz numérica e cinco vazios) convertem juntas,
+  descendentes antes da ímpar aninhados no índice 0,
+  ímpar no índice 1 (ou 0) e repetidas nos índices
+  2, 3 e 4; descendente entre a ímpar e a primeira
+  repetida, dois ou mais descendentes antes da
+  primeira repetida com a ímpar antes deles, outra
+  sequência de grafias, ordem dos valores e filho da
+  raiz seguem payload distinto — FIX-AUTH-215;
+  e exatamente cinco folhas, quatro da mesma grafia e a
+  ímpar não-primeira depois do primeiro descendente
+  (`[][a][b][c][d][e]=1&[][0]=v&[][0]=x&[][0]=y&
+  [][0]=z&[][][0]=w&[][f][g][h][i][j]=2` =
+  `0[0][a][b][c][d][e]=1&0[0][0]=v&0[0][1]=x&
+  0[0][2]=y&0[0][3]=z&0[1]=w&0[f][g][h][i][[j]]=2`,
+  objeto no `qs`; idem ímpar no meio/depois de todos,
+  grafias trocadas, raiz numérica e cinco vazios)
+  convertem juntas, repetidas e descendentes antes da
+  ímpar aninhados no índice 0 e ímpar no índice 1;
+  ímpar primeiro, outra sequência de grafias, ordem dos
+  valores e filho da raiz seguem payload distinto —
+  FIX-AUTH-216)
   tem unitário
   próprio fora daqui
   (`src/shared/middlewares/__tests__/idempotencyKey.unit.test.ts`,

@@ -51,7 +51,7 @@ function renderOnboarding(overrides: Partial<Parameters<typeof OnboardingPanel>[
 describe('OnboardingPanel', () => {
   it('renders skeletons (never default "done" state) while checklist is null', () => {
     const { container } = renderOnboarding({ checklist: null });
-    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.motion-safe:animate-pulse').length).toBeGreaterThan(0);
     expect(screen.queryByText('Bem-vindo ao Birth Voices Hub')).not.toBeInTheDocument();
   });
 
@@ -171,7 +171,7 @@ describe('CallsLogCard', () => {
 
   it('shows skeletons while loading', () => {
     const { container } = render(<CallsLogCard status="loading" calls={[]} onRefresh={() => {}} />);
-    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.motion-safe:animate-pulse').length).toBeGreaterThan(0);
   });
 
   it('shows error EmptyState and retries via onRefresh', () => {
@@ -213,7 +213,7 @@ describe('AgentsCard', () => {
         onCreateAgent={() => {}}
       />,
     );
-    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.motion-safe:animate-pulse').length).toBeGreaterThan(0);
   });
 
   it('shows error state with retry', () => {
@@ -268,7 +268,7 @@ describe('AgentsCard', () => {
 describe('PlatformStatusCard', () => {
   it('shows skeleton while loading', () => {
     const { container } = render(<PlatformStatusCard status="loading" checks={null} />);
-    expect(container.querySelector('.animate-pulse')).toBeTruthy();
+    expect(container.querySelector('.motion-safe:animate-pulse')).toBeTruthy();
   });
 
   it('renders operational badges for ok checks and danger for failures', () => {

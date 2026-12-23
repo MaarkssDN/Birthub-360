@@ -91,6 +91,7 @@ export function PipelinePonderadoHub() {
           <CardContent className="border-t border-[var(--line)] pt-6">
             {p && p.stages.length > 0 ? (
               <table className="w-full text-sm">
+                <caption className="sr-only">Cálculo por etapa do pipeline</caption>
                 <thead>
                   <tr className="text-left text-xs text-[var(--ink-3)]">
                     <th className="py-1 font-medium">Etapa</th>

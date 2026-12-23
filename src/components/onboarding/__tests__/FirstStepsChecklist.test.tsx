@@ -92,6 +92,43 @@ describe('FirstStepsChecklist', () => {
     ).toBe('true');
   });
 
+  it('storage bloqueado (getItem/setItem lançando) não derruba checklist nem toggle', () => {
+    // Só as chaves do checklist/tour lançam: o I18nProvider também lê
+    // localStorage e não é o objeto deste teste.
+    const originalGet = Storage.prototype.getItem;
+    const originalSet = Storage.prototype.setItem;
+    const isChecklistKey = (key: string) =>
+      key.includes('first-steps') || key === '@prospector:has_seen_tour';
+    const getSpy = vi
+      .spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(function (this: Storage, key: string) {
+        if (isChecklistKey(key)) throw new Error('storage bloqueado');
+        return originalGet.call(this, key);
+      });
+    const setSpy = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (this: Storage, key: string, value: string) {
+        if (isChecklistKey(key)) throw new Error('storage bloqueado');
+        originalSet.call(this, key, value);
+      });
+    try {
+      renderChecklist();
+      expect(screen.getByText('Primeiros passos')).toBeInTheDocument();
+      expect(screen.getByText('0 de 5 concluídos')).toBeInTheDocument();
+
+      const completeButtons = screen.getAllByRole('button', { name: 'Marcar como concluído' });
+      fireEvent.click(completeButtons[0]);
+      expect(screen.getByText('1 de 5 concluídos')).toBeInTheDocument();
+
+      const dismissBtn = screen.getByRole('button', { name: 'Dispensar checklist' });
+      fireEvent.click(dismissBtn);
+      expect(screen.queryByText('Primeiros passos')).not.toBeInTheDocument();
+    } finally {
+      getSpy.mockRestore();
+      setSpy.mockRestore();
+    }
+  });
+
   it('recupera estado salvo do localStorage, ignora JSON inválido e oculta quando tudo concluído', () => {
     window.localStorage.setItem(
       '@birthhub360:first-steps:anonymous:unknown:completed',

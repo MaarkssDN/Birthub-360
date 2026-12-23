@@ -125,7 +125,7 @@ export function DiscoveryResultsPanel({
                 onSaveAll();
               }}
               disabled={isSavingBatch}
-              className="bg-brand text-on-brand px-4 py-2 rounded-xl text-xs font-bold hover:brightness-110 active:scale-95 transition-[transform,box-shadow,filter] duration-[var(--dur-fast,160ms)] shadow-[0_2px_10px_rgba(0,229,255,0.3)] hover:shadow-glow-brand flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="bg-brand text-on-brand px-4 py-2 rounded-xl text-xs font-bold hover:brightness-110 motion-safe:active:scale-95 transition-[transform,box-shadow,filter] duration-[var(--dur-fast,160ms)] shadow-[0_2px_10px_rgba(0,229,255,0.3)] hover:shadow-glow-brand flex items-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               <UserPlus size={14} /> {isSavingBatch ? 'Salvando Lista...' : 'Salvar Lista de Leads'}
             </button>
@@ -138,7 +138,7 @@ export function DiscoveryResultsPanel({
                   csvDelimiter,
                 });
               }}
-              className="bg-emerald-600 text-[#F8F9FF] px-4 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 active:scale-95 transition-[transform,background-color] duration-[var(--dur-fast,160ms)] shadow-sm flex items-center gap-2 cursor-pointer"
+              className="bg-emerald-600 text-[#F8F9FF] px-4 py-2 rounded-xl text-xs font-bold hover:bg-emerald-700 motion-safe:active:scale-95 transition-[transform,background-color] duration-[var(--dur-fast,160ms)] shadow-sm flex items-center gap-2 cursor-pointer"
             >
               <Database size={14} /> Exportar Excel {exportTarget === 'complete' ? '(3 Abas)' : ''}
             </button>
@@ -322,6 +322,18 @@ export function DiscoveryResultsPanel({
                   .filter(({ c }) => c.source !== 'googlePlaces')
                   .every(({ i }) => selectedCandidates.has(i))
               }
+              ref={(el) => {
+                if (el) {
+                  const reusable = filteredCandidates.filter(
+                    ({ c }) => c.source !== 'googlePlaces',
+                  );
+                  const selectedReusable = reusable.filter(({ i }) =>
+                    selectedCandidates.has(i),
+                  ).length;
+                  el.indeterminate =
+                    selectedReusable > 0 && selectedReusable < reusable.length;
+                }
+              }}
               onChange={toggleSelectAll}
             />
             <span className="text-xs text-ink-2 font-bold">
@@ -337,7 +349,7 @@ export function DiscoveryResultsPanel({
                 onBulkSave();
               }}
               disabled={selectedCandidates.size === 0 || isSavingBatch}
-              className="text-[10px] font-bold bg-surface-2 hover:bg-line text-ink px-3 py-1.5 rounded-lg active:scale-95 transition-[transform,background-color] duration-[var(--dur-fast,160ms)] disabled:opacity-50 cursor-pointer shadow-sm"
+              className="text-[10px] font-bold bg-surface-2 hover:bg-line text-ink px-3 py-1.5 rounded-lg motion-safe:active:scale-95 transition-[transform,background-color] duration-[var(--dur-fast,160ms)] disabled:opacity-50 cursor-pointer shadow-sm"
             >
               Salvar em Massa
             </button>
@@ -348,7 +360,7 @@ export function DiscoveryResultsPanel({
                 onBulkEnrich();
               }}
               disabled={selectedCandidates.size === 0 || isSavingBatch}
-              className="text-[10px] font-bold bg-brand text-on-brand px-3 py-1.5 rounded-lg active:scale-95 transition-[transform,filter] duration-[var(--dur-fast,160ms)] disabled:opacity-50 hover:brightness-110 cursor-pointer shadow-sm"
+              className="text-[10px] font-bold bg-brand text-on-brand px-3 py-1.5 rounded-lg motion-safe:active:scale-95 transition-[transform,filter] duration-[var(--dur-fast,160ms)] disabled:opacity-50 hover:brightness-110 cursor-pointer shadow-sm"
             >
               Enriquecer em Massa
             </button>
@@ -391,7 +403,7 @@ export function DiscoveryResultsPanel({
               onDiscoverMore();
             }}
             disabled={isSearching}
-            className="w-full py-3 rounded-xl border border-dashed border-line text-xs font-bold text-ink-2 hover:text-brand hover:border-brand/40 active:scale-[0.99] transition-[transform,border-color,color] duration-[var(--dur-fast,160ms)] flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            className="w-full py-3 rounded-xl border border-dashed border-line text-xs font-bold text-ink-2 hover:text-brand hover:border-brand/40 motion-safe:active:scale-[0.99] transition-[transform,border-color,color] duration-[var(--dur-fast,160ms)] flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
           >
             {isSearching ? <Loader2 className="animate-spin" size={14} /> : <RefreshCw size={14} />}
             Buscar mais resultados (próxima página)

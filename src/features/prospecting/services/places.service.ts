@@ -3,6 +3,26 @@ import { fetchWithProviderRetry } from '../../../lib/enrichment/providerFetch.js
 import { logger } from '../../../lib/logger.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 
+/**
+ * Artefato de cópia (planilha/PDF/página): query/nome colados em largura total ou com
+ * caractere invisível consultavam fantasma no Google Places gastando chamada billable,
+ * e só-invisível passava no `trim()` gastando igual. NFKC dobra fullwidth/NBSP e
+ * zero-width/BOM/hífen suave saem — nenhum faz parte de nome, endereço, telefone ou
+ * URL reais; caixa e acento são preservados. Só-invisível vale ausente. Mesmo padrão
+ * de GitHub (64)/YouTube+Nominatim (65)/Hunter (66).
+ */
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
+    .trim();
+}
+
+function cleanCopyTextOrUndefined(value: unknown): string | undefined {
+  return cleanCopyText(value) || undefined;
+}
+
 export interface PlaceCandidate {
   tradeName: string;
   address?: string;
@@ -39,8 +59,9 @@ export async function searchGooglePlacesCandidates(
   query: string,
   count: number,
 ): Promise<PlaceCandidate[]> {
+  const cleanQuery = cleanCopyText(query);
+  if (!cleanQuery) return [];
   const apiKey = getPaidProspectingKey('GOOGLE_MAPS_API_KEY');
-  if (!query.trim()) return [];
   // 409 (não 500): chave do provedor ausente é configuração do ambiente, não falha do servidor.
   if (!apiKey) throw new AppError('Google Places não configurado', 409);
 
@@ -56,7 +77,7 @@ export async function searchGooglePlacesCandidates(
             'places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.nationalPhoneNumber,places.websiteUri,places.addressComponents',
         },
         body: JSON.stringify({
-          textQuery: query,
+          textQuery: cleanQuery,
           languageCode: 'pt-BR',
           maxResultCount: Math.min(Math.max(count, 1), 20),
         }),
@@ -102,8 +123,34 @@ export async function searchGooglePlacesCandidates(
         userRatingCount: asNumber(p.userRatingCount),
         phone: asString(p.nationalPhoneNumber),
         website: asString(p.websiteUri),
+    const seen = new Set<string>();
+    const candidates: PlaceCandidate[] = [];
+    for (const p of places) {
+      const tradeName = cleanCopyText(p.displayName?.text);
+      // Nome só-invisível é candidato fantasma — não vira "Empresa sem nome".
+      if (!tradeName) continue;
+      const components = p.addressComponents || [];
+      const candidate = {
+        tradeName,
+        address: cleanCopyTextOrUndefined(p.formattedAddress),
+        city: cleanCopyTextOrUndefined(
+          components.find((c) => c.types?.includes('administrative_area_level_2'))?.longText,
+        ),
+        state: cleanCopyTextOrUndefined(
+          components.find((c) => c.types?.includes('administrative_area_level_1'))?.shortText,
+        ),
+        rating: p.rating,
+        userRatingCount: p.userRatingCount,
+        phone: cleanCopyTextOrUndefined(p.nationalPhoneNumber),
+        website: cleanCopyTextOrUndefined(p.websiteUri),
       } satisfies PlaceCandidate;
-    });
+      // Mesma empresa nas duas grafias conta uma vez.
+      const key = `${tradeName.toLowerCase()}|${(candidate.address || candidate.phone || candidate.city || '').toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      candidates.push(candidate);
+    }
+    return candidates;
   } catch {
     logger.error({ provider: 'googlePlaces' }, 'Google Places discovery failed');
     throw new Error('Google Places indisponível durante a consulta');
@@ -143,7 +190,8 @@ export async function searchGooglePlaceDetailed(
   const apiKey = getPaidProspectingKey('GOOGLE_MAPS_API_KEY');
   if (!apiKey) return { place: null };
 
-  const query = `${companyName} ${locationStr}`.trim();
+  const cleanCompanyName = cleanCopyText(companyName);
+  const query = [cleanCompanyName, cleanCopyText(locationStr)].filter(Boolean).join(' ');
   if (!query) return { place: null };
 
   try {
@@ -200,6 +248,13 @@ export async function searchGooglePlaceDetailed(
         userRatingCount: asNumber(p.userRatingCount),
         nationalPhoneNumber: asString(p.nationalPhoneNumber),
         websiteUri: asString(p.websiteUri),
+        id: cleanCopyText(p.id),
+        displayName: cleanCopyText(p.displayName?.text) || cleanCompanyName,
+        formattedAddress: cleanCopyTextOrUndefined(p.formattedAddress),
+        rating: p.rating,
+        userRatingCount: p.userRatingCount,
+        nationalPhoneNumber: cleanCopyTextOrUndefined(p.nationalPhoneNumber),
+        websiteUri: cleanCopyTextOrUndefined(p.websiteUri),
         businessHours: p.regularOpeningHours,
       },
     };

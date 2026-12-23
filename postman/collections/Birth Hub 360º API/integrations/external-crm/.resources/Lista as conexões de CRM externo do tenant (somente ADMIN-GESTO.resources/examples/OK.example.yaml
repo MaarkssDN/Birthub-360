@@ -23,12 +23,52 @@ response:
     Content-Type: application/json
   body:
     type: json
-    content: "[]"
+    content: |-
+      [
+        {
+          "id": "string",
+          "provider": "string",
+          "label": "string",
+          "inboundEventsEnabled": true,
+          "createdAt": "2026-12-20T00:00:00.000Z",
+          "updatedAt": "2026-12-20T00:00:00.000Z"
+        }
+      ]
     $type: |-
       {
         "type": "array",
         "items": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "id",
+            "provider",
+            "label",
+            "inboundEventsEnabled",
+            "createdAt",
+            "updatedAt"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "inboundEventsEnabled": {
+              "type": "boolean"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
         }
       }
 order: 1000

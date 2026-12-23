@@ -2,6 +2,7 @@ import { type AuditAction, AuditService } from '../../lib/audit/audit.service.js
 import { logger } from '../../lib/logger.js';
 import { fromPrismaLeadStatus, toPrismaLeadStatus } from '../../lib/enumMap.js';
 import { prisma } from '../../lib/prisma.js';
+import { assertLeadInTenant } from '../../lib/tenantFkGuard.js';
 import { LEAD_STATUS } from '../../lib/zod.js';
 import { recordOptOut } from '../integrations/birth-voice/callSuppression.service.js';
 import type {
@@ -117,6 +118,29 @@ export class VoiceCommandExecutorService {
       },
       '[VoiceCommandExecutor] Executing real voice command',
     );
+
+    // Comandos que gravam Activity com o leadId do comando: a FK Activity.leadId
+    // é simples (sem amarra de tenant no banco), então lead de outra organização
+    // é rejeitado antes de qualquer escrita — sem afirmar execução (B-07).
+    if (
+      command.leadId &&
+      (command.type === 'SCHEDULE_MEETING' ||
+        command.type === 'QUALIFY_LEAD' ||
+        command.type === 'SEND_PROPOSAL')
+    ) {
+      try {
+        await assertLeadInTenant(command.organizationId, command.leadId);
+      } catch {
+        return {
+          commandId: command.id,
+          type: command.type,
+          executed: false,
+          verified: false,
+          message: 'Lead vinculado não encontrado nesta organização.',
+          error: 'LEAD_NOT_IN_TENANT',
+        };
+      }
+    }
 
     try {
       if (!command.id?.trim() || command.id.length > 200 || !command.type?.trim() || command.type.length > 100 || !command.organizationId?.trim() || command.organizationId.length > 200 || (command.leadId !== undefined && command.leadId !== null && (!String(command.leadId).trim() || String(command.leadId).length > 200)) || !command.parameters || typeof command.parameters !== 'object' || Object.keys(command.parameters).length > 50 || Object.keys(command.parameters).some((k) => k.length > 200) || Object.values(command.parameters).some((v) => typeof v === 'number' && !Number.isFinite(v)) || (command.sessionId !== undefined && command.sessionId !== null && (!String(command.sessionId).trim() || String(command.sessionId).length > 200))) {

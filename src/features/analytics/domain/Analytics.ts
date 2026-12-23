@@ -249,4 +249,11 @@ export interface UnifiedTimelineResult {
   page: number;
   limit: number;
   totalPages: number;
+  /**
+   * true quando `total` é apenas um piso: com filtro de outcome/busca/
+   * tipo aplicado em memória e alguma fonte no teto de busca, existem
+   * eventos além dos contados. Sem filtro, total vem de count() no
+   * banco e é exato.
+   */
+  totalIsLowerBound?: boolean;
 }

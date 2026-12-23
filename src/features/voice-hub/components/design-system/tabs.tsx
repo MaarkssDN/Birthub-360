@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion } from 'framer-motion';
 import React, { useId } from 'react';
 import { useSessionStore } from '../../store/useSessionStore.js';
 import { colors, getAccessibleBrandForeground } from '../tokens.js';
@@ -19,13 +19,24 @@ export function Tabs({
   activeTab,
   onChange,
   className = '',
+  'aria-label': ariaLabel,
+  idPrefix,
 }: {
   tabs: Tab[];
   activeTab: string;
   onChange: (id: string) => void;
   className?: string;
+  /** Nome acessível do tablist (ex.: "Seções da documentação"). */
+  'aria-label'?: string;
+  /**
+   * Prefixo determinístico dos ids: tab `${idPrefix}-tab-${id}` e painel
+   * `${idPrefix}-panel-${id}` (aria-controls). Sem ele, usa useId() e o
+   * consumidor não consegue referenciar os painéis.
+   */
+  idPrefix?: string;
 }) {
-  const tablistId = useId();
+  const generatedId = useId().replace(/:/g, '');
+  const tablistId = idPrefix ?? generatedId;
   const brandColor = useSessionStore((state: any) => state.brandColor);
   const brandTextOnLight = getAccessibleBrandForeground(brandColor, colors.light.surface);
   const brandTextOnDark = getAccessibleBrandForeground(brandColor, colors.dark.surface);
@@ -48,6 +59,7 @@ export function Tabs({
   return (
     <div
       role="tablist"
+      aria-label={ariaLabel}
       className={`flex border-b border-slate-200 dark:border-slate-700 overflow-x-auto scrollbar-hide gap-1 ${className}`}
     >
       {tabs.map((tab, index) => {
@@ -59,6 +71,7 @@ export function Tabs({
             id={`${tablistId}-tab-${tab.id}`}
             role="tab"
             aria-selected={isSelected}
+            aria-controls={`${tablistId}-panel-${tab.id}`}
             tabIndex={isSelected ? 0 : -1}
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, index)}
@@ -70,7 +83,7 @@ export function Tabs({
                   } as React.CSSProperties)
                 : undefined
             }
-            className={`flex items-center gap-2 px-5 py-3.5 text-sm font-bold transition-all relative whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 rounded-t-md ${
+            className={`flex items-center gap-2 px-5 py-3.5 text-sm font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] relative whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 rounded-t-md ${
               isSelected
                 ? 'text-[var(--brand-fg-light)] dark:text-[var(--brand-fg-dark)]'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-250'
@@ -105,7 +118,7 @@ interface BreadcrumbItem {
 
 export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
   return (
-    <nav className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-450 mb-4 select-none">
+    <nav aria-label="Navegação estrutural (Breadcrumb)" className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-450 mb-4 select-none">
       {items.map((item, idx) => (
         <React.Fragment key={idx}>
           {idx > 0 && <ChevronRight className="h-3.5 w-3.5 text-slate-350 dark:text-slate-600" />}
@@ -122,6 +135,45 @@ export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
           )}
         </React.Fragment>
       ))}
+    <nav
+      aria-label="Navegação estrutural (Breadcrumb)"
+      className="text-xs font-semibold text-slate-500 dark:text-slate-450 mb-4 select-none"
+    >
+      <ol className="flex items-center gap-1.5">
+        {items.map((item, idx) => {
+          const isCurrent = idx === items.length - 1;
+
+          return (
+            <li key={`${item.label}-${idx}`} className="flex items-center gap-1.5">
+              {idx > 0 && (
+                <ChevronRight
+                  aria-hidden="true"
+                  focusable="false"
+                  className="h-3.5 w-3.5 text-slate-350 dark:text-slate-600"
+                />
+              )}
+              {item.onClick && !isCurrent ? (
+                <button
+                  type="button"
+                  onClick={item.onClick}
+                  className="rounded-sm outline-none transition-colors hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:hover:text-slate-200 dark:focus-visible:ring-offset-slate-900"
+                >
+                  {item.label}
+                </button>
+              ) : (
+                <span
+                  aria-current={isCurrent ? 'page' : undefined}
+                  className={
+                    isCurrent ? 'text-slate-800 dark:text-slate-200 font-bold' : undefined
+                  }
+                >
+                  {item.label}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
     </nav>
   );
 }

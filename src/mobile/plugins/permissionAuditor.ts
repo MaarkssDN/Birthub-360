@@ -4,6 +4,13 @@ const FORBIDDEN_UNUSED_MOBILE_PERMISSIONS = [
   'ACCESS_COARSE_LOCATION',
   'Geolocation',
   'Camera',
+  // Agenda do aparelho nunca é lida (minimização LGPD): contatos do CRM são
+  // dados de servidor. Importação futura deve usar seletor pontual do sistema.
+  'READ_CONTACTS',
+  'WRITE_CONTACTS',
+  'GET_ACCOUNTS',
+  'NSContactsUsageDescription',
+  'Contacts',
 ] as const;
 
 export function auditCapacitorLeastPrivilegeConfig(configSource: string): {

@@ -1,10 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useActiveRecord } from '../../hooks/useActiveRecord.js';
 import { SoundFX } from '../../lib/soundEffects.js';
 import { cn } from '../../lib/utils.js';
+import { readShellStorage, writeShellStorage } from './safeStorage.js';
 
 const FloatingChatbook = lazy(() =>
   import('../../features/chatbook/components/FloatingChatbook.js').then((m) => ({
@@ -22,12 +24,11 @@ const CHATBOOK_OPEN_KEY = '@birthhub:assistant-chatbook-open';
 const COPILOTO_OPEN_KEY = '@birthhub:assistant-copiloto-open';
 
 function readPersisted(key: string): boolean {
-  if (typeof window === 'undefined') return false;
-  return window.sessionStorage.getItem(key) === 'true';
+  return readShellStorage('session', key) === 'true';
 }
 
 function persist(key: string, value: boolean) {
-  if (typeof window !== 'undefined') window.sessionStorage.setItem(key, String(value));
+  writeShellStorage('session', key, String(value));
 }
 
 /**
@@ -58,6 +59,9 @@ export function AssistantsDock() {
   // FloatingChatbook só é montado após a primeira abertura — antes disso o
   // chunk lazy nem é baixado.
   const [chatbookMounted, setChatbookMounted] = useState(chatbookOpen);
+  const copilotoToggleRef = useRef<HTMLButtonElement>(null);
+  const copilotoPanelId = useId();
+  const chatbookPanelId = useId();
 
   useEffect(() => {
     if (chatbookOpen) setChatbookMounted(true);
@@ -98,7 +102,7 @@ export function AssistantsDock() {
           // O backdrop do Chatbook (z-[999]) cobre a tela inteira; com ele
           // aberto a pilha sobe para z-[1001] para continuar clicável sobre
           // o fundo escurecido, à esquerda do painel.
-          'fixed bottom-4 right-4 z-[900] flex flex-col items-end gap-2',
+          'fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-4 z-[900] flex flex-col items-end gap-2',
           chatbookOpen && 'z-[1001]',
           chatbookOpen && copilotoOpen
             ? 'max-xl:hidden xl:right-[996px]'
@@ -117,6 +121,8 @@ export function AssistantsDock() {
             onClick={toggleCopiloto}
             testId="assistant-copiloto-toggle"
             accent="iris"
+            buttonRef={copilotoToggleRef}
+            controlsId={copilotoPanelId}
           />
         )}
         <AssistantButton
@@ -126,6 +132,7 @@ export function AssistantsDock() {
           onClick={toggleChatbook}
           testId="assistant-chatbook-toggle"
           accent="cyan"
+          controlsId={chatbookPanelId}
         />
       </div>
 
@@ -133,52 +140,86 @@ export function AssistantsDock() {
           preservando histórico/stream entre módulos e entre abrir/fechar. */}
       {chatbookMounted && (
         <Suspense fallback={null}>
-          <FloatingChatbook isOpen={chatbookOpen} onClose={toggleChatbook} />
+          <FloatingChatbook id={chatbookPanelId} isOpen={chatbookOpen} onClose={toggleChatbook} />
         </Suspense>
       )}
 
       <CopilotoDockPanel
+        id={copilotoPanelId}
         open={copilotoOpen}
         onClose={toggleCopiloto}
         leadId={copilotoLeadId}
         dockedBesideChatbook={chatbookOpen}
+        returnFocusRef={copilotoToggleRef}
       />
     </>
   );
 }
 
 interface CopilotoDockPanelProps {
+  id: string;
   open: boolean;
   onClose: () => void;
   leadId?: string;
   dockedBesideChatbook: boolean;
+  returnFocusRef: RefObject<HTMLButtonElement | null>;
 }
 
 const DOCK_WIDTH = 440;
 
 function CopilotoDockPanel({
+  id,
   open,
   onClose,
   leadId,
   dockedBesideChatbook,
+  returnFocusRef,
 }: CopilotoDockPanelProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
 
-  // Painel não-modal: Escape fecha; foco vai para o botão fechar ao abrir.
+  // Painel não-modal: Escape fecha; foco vai para o botão fechar ao abrir e
+  // volta ao elemento que estava focado antes (normalmente o gatilho) ao
+  // fechar — sem isso o botão focado desmonta no exit e o foco cai no body.
+  // Se o usuário já moveu o foco para fora do painel, fechar não rouba o foco.
   useEffect(() => {
-    if (!open) return;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    if (open) {
+      const active = document.activeElement;
+      previouslyFocusedRef.current =
+        active instanceof HTMLElement && active !== document.body ? active : null;
+      closeRef.current?.focus();
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') onClose();
+      };
+      window.addEventListener('keydown', onKey);
+      wasOpenRef.current = true;
+      return () => window.removeEventListener('keydown', onKey);
+    }
+
+    if (wasOpenRef.current) {
+      const active = document.activeElement;
+      const focusInsidePanel =
+        active instanceof HTMLElement && (panelRef.current?.contains(active) ?? false);
+      if (focusInsidePanel || active === document.body) {
+        const previous = previouslyFocusedRef.current;
+        const target =
+          previous && previous.isConnected ? previous : returnFocusRef.current;
+        target?.focus();
+      }
+      previouslyFocusedRef.current = null;
+      wasOpenRef.current = false;
+    }
+    return undefined;
+  }, [open, onClose, returnFocusRef]);
 
   return (
     <AnimatePresence>
       {open && (
         <motion.aside
+          ref={panelRef}
+          id={id}
           role="complementary"
           aria-label="Copiloto IA"
           initial={{ x: '100%' }}
@@ -230,6 +271,8 @@ interface AssistantButtonProps {
   onClick: () => void;
   testId: string;
   accent: 'cyan' | 'iris';
+  buttonRef?: RefObject<HTMLButtonElement | null>;
+  controlsId: string;
 }
 
 function AssistantButton({
@@ -239,6 +282,8 @@ function AssistantButton({
   onClick,
   testId,
   accent,
+  buttonRef,
+  controlsId,
 }: AssistantButtonProps) {
   const activeRing =
     accent === 'iris'
@@ -249,13 +294,15 @@ function AssistantButton({
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={onClick}
       aria-label={`${open ? 'Fechar' : 'Abrir'} ${label}`}
       aria-expanded={open}
+      aria-controls={controlsId}
       title={`${open ? 'Fechar' : 'Abrir'} ${label} — ${description}`}
       data-testid={testId}
-      className={`group relative grid h-12 w-12 place-items-center rounded-2xl border bg-surface/95 backdrop-blur-xl transition-all duration-300 hover:scale-[1.04] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+      className={`group relative grid h-12 w-12 place-items-center rounded-2xl border bg-surface/95 backdrop-blur-xl transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 motion-safe:hover:scale-[1.04] motion-safe:active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
         open ? activeRing : 'border-line shadow-card hover:border-line-strong'
       }`}
     >

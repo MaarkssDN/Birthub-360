@@ -463,6 +463,7 @@ export class PrismaLeadRepository implements LeadRepository {
   async create(organizationId: string, data: Partial<Lead> & { status: string }): Promise<Lead> {
     organizationId = cleanOrganizationId(organizationId);
     data = cleanLeadWriteData({ ...data, status: cleanStatusLabel(data.status) });
+    await assertLeadRelationsInTenant(organizationId, data);
     // Sem funnel no payload, o default do schema é Lead — é esse o funil que os
     // refs explícitos de pipeline precisam respeitar (FIX-PIPELINES-20).
     const { stagePipelineId, stageIsClosing, stageProbability, explicitStage } =
@@ -577,12 +578,34 @@ export class PrismaLeadRepository implements LeadRepository {
     });
     // FKs referenciadas pelo cliente validadas contra o tenant antes de qualquer escrita
     // (handoff 01A→04) — ver assertLeadRelationsInTenant no topo do arquivo.
-    // FIX-LEADS-TENANT-20261215 + FIX-PIPELINES-20/21/22/34: valida par efetivo
-    // (companyId/contactId) e refs de pipeline/funil numa leitura leve quando necessário.
+    // FIX-LEADS-TENANT-20261215: em update parcial de só um dos vínculos, valida o par
+    // EFETIVO (payload + valor atual) — trocar só o contato não pode deixar o lead com
+    // contato de outra empresa, e vice-versa.
     let effectiveCompanyId = data.companyId;
     let effectiveContactId = data.contactId;
-    const needsCompanyContactLookup =
+    if (
       (data.companyId === undefined) !== (data.contactId === undefined) &&
+      (data.companyId !== undefined || data.contactId !== undefined)
+    ) {
+      const current = await prisma.lead.findFirst({
+        where: { id, organizationId },
+        select: { companyId: true, contactId: true },
+      });
+      effectiveCompanyId = data.companyId === undefined ? current?.companyId : data.companyId;
+      effectiveContactId = data.contactId === undefined ? current?.contactId : data.contactId;
+    }
+    await assertLeadRelationsInTenant(organizationId, {
+      ...data,
+      companyId: effectiveCompanyId,
+      contactId: effectiveContactId,
+    });
+    // FIX-PIPELINES-20: com refs explícitos de pipeline e sem funnel no payload, o
+    // funil que vale é o atual do registro — uma leitura leve só nesse caso.
+    // Registro inexistente/estrangeiro: sem funil conhecido, a checagem de entidade
+    // é pulada e o update abaixo devolve o 404 de sempre (P2025).
+    // FIX-LEADS-TENANT-20261215 + FIX-PIPELINES-20/21/22/34: valida par efetivo
+    // (companyId/contactId) e refs de pipeline/funil numa leitura leve quando necessário.
+    const needsCompanyContactLookup =
       (data.companyId !== undefined || data.contactId !== undefined);
     const needsPipelineLookup =
       data.funnel !== undefined ||
@@ -595,10 +618,25 @@ export class PrismaLeadRepository implements LeadRepository {
       pipelineId: string | null;
       pipelineStageId: string | null;
     } | null = null;
+      data.funnel !== undefined ||
+      data.pipelineId !== undefined ||
+      data.pipelineStageId !== undefined
+        where: { id, organizationId, deletedAt: null },
+        select: { funnel: true, pipelineId: true, pipelineStageId: true },
+      funnelForPipelineRefs ??= current?.funnel;
+      currentPipelineRefs = current;
+    // FIX-PIPELINES-22: `funnel` no payload genérico trocava o funil mantendo
+    // pipeline/etapa do funil anterior — cross-funnel que board/updateLeadStage
+    // rejeitam, registro sumindo do board do novo funil e conversão contornada
+    // (sem timeline, sem guarda de fechado do convertLead; reverso idem).
+    // Transição de funil só pelo convertLead; mesmo funil é no-op permitido
+    // (formulário de edição pode reenviar o valor atual).
+      data.funnel !== undefined &&
+      currentPipelineRefs &&
+      data.funnel !== currentPipelineRefs.funnel
 
     if (needsCompanyContactLookup || needsPipelineLookup) {
       const current = await prisma.lead.findFirst({
-        where: { id, organizationId, deletedAt: null },
         select: {
           ...(needsCompanyContactLookup ? { companyId: true, contactId: true } : {}),
           ...(needsPipelineLookup
@@ -628,30 +666,41 @@ export class PrismaLeadRepository implements LeadRepository {
     }
 
     if (
-      data.funnel !== undefined &&
-      currentPipelineRefs &&
-      data.funnel !== currentPipelineRefs.funnel
     ) {
       throw new AppError(
         'Transição de funil não é permitida nesta rota; converta o lead em negócio pela conversão.',
         409,
       );
+    // FIX-PIPELINES-21: trocar só o pipeline (ou limpá-lo) mantendo etapa do
+    // pipeline anterior gravava o mesmo par divergente que a leitura sanitiza
+    // para "Sem estágio". Sem etapa no payload, o pipeline novo precisa ser o
+    // dono da etapa atual — senão 400, forçando o par consistente.
     }
     if (
       data.pipelineId !== undefined &&
       data.pipelineStageId === undefined &&
       currentPipelineRefs?.pipelineStageId &&
       currentPipelineRefs.pipelineId !== data.pipelineId
-    ) {
       throw new AppError('Etapa de pipeline vinculada não encontrada.', 400);
+    // FIX-PIPELINES-34: limpar só a etapa (`pipelineStageId: null`, aceito pelo
+    // optionalRef do leadSchema) contornava as guardas acima — a 21ª frente só
+    // cobre trocar/limpar o pipeline mantendo a etapa, e a resolução da 29ª
+    // frente exige etapa ausente, não nula. O registro ficava "Sem estágio"
+    // dentro do pipeline atual com status/probability/closedAt da etapa
+    // removida (ganho sem etapa, fora do board e do Aging) e sem
+    // LeadStageHistory. Etapa não se remove nesta rota: mover para outra
+    // etapa (explícita ou via status, omitindo pipelineStageId) é o caminho;
+    // registro já sem etapa segue aceitando o null como no-op.
+    ) {
     }
     if (data.pipelineStageId === null && currentPipelineRefs?.pipelineStageId) {
       throw new AppError(
         'A etapa de pipeline não pode ser removida nesta rota; mova o registro para outra etapa.',
         400,
       );
-    }
     const { stagePipelineId, stageIsClosing, stageProbability, explicitStage } =
+      await assertLeadRelationsInTenant(organizationId, data, funnelForPipelineRefs);
+    }
       await assertLeadRelationsInTenant(
         organizationId,
         {
@@ -791,6 +840,44 @@ export class PrismaLeadRepository implements LeadRepository {
         where: {
           id,
           organizationId,
+          prismaStatus as unknown as PrismaLeadStatus | undefined,
+          previousLead?.pipelineId,
+        )
+      : null;
+    const lead = await prisma.lead.update({
+      where: { id, organizationId },
+      data: {
+        ...data,
+        id: undefined,
+        deletedAt: undefined,
+        deletedBy: undefined,
+        deleteReason: undefined,
+        expectedCloseAt,
+        ...(data.status ? { status: prismaStatus } : {}),
+        // Mesma lógica de closedAt de updateStatus (ver comentário lá) — este método também
+        // aceita `status` no payload, então precisa manter a mesma garantia.
+        ...(data.status ? { closedAt: isClosingNow ? new Date() : null } : {}),
+        // CRM-011 (docs/audits/repository-debt-audit/agents/CRM.md): mantém pipelineId/
+        // pipelineStageId/probability (a etapa de CrmPipeline) em sincronia com `status` (o
+        // LeadStatus fixo) quando a mudança de etapa chega por esta rota em vez de
+        // `/api/crm/records/:id/stage` — ver findMatchingPipelineStage no topo do arquivo.
+        ...(matchedStage
+          ? {
+              pipelineId: matchedStage.pipelineId,
+              pipelineStageId: matchedStage.id,
+              probability: matchedStage.probability,
+            }
+          : {}),
+        organizationId: undefined,
+        company: undefined,
+        contact: undefined,
+        activities: undefined,
+        internalNotes: undefined,
+        timeline: {
+          create: {
+            type: 'edition',
+            description: 'Dados do lead atualizados',
+          },
           deletedAt: null,
           ...((syncsPipelineToStatus || resolvedPipelineStage) && previousLead
             ? { pipelineStageId: previousLead.pipelineStageId }

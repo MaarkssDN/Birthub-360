@@ -116,14 +116,14 @@ export function VisualizerAdminOps({ theme = 'dark' }: { theme?: 'dark' | 'light
         }`}
       >
         <span
-          className={`flex items-center gap-1.5 font-bold uppercase tracking-wider text-[11px] ${
+          className={`flex items-center gap-1.5 font-bold uppercase tracking-wider text-xs ${
             isDark ? 'text-cyan-400' : 'text-cyan-700'
           }`}
         >
           <Settings className="w-3.5 h-3.5" /> Governança · Administração
         </span>
         <span
-          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+          className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${
             isDark
               ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30'
               : 'bg-cyan-100 text-cyan-800 border-cyan-300'
@@ -136,7 +136,7 @@ export function VisualizerAdminOps({ theme = 'dark' }: { theme?: 'dark' | 'light
         {rows.map((r) => (
           <div
             key={r.label}
-            className={`flex items-center justify-between p-2 rounded-lg border text-[11px] ${
+            className={`flex items-center justify-between p-2 rounded-lg border text-xs ${
               isDark ? 'bg-slate-950/80 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
             }`}
           >
@@ -145,13 +145,14 @@ export function VisualizerAdminOps({ theme = 'dark' }: { theme?: 'dark' | 'light
             </span>
             <span className="flex items-center gap-2">
               <span
-                className={`text-[9px] font-sans ${isDark ? 'text-slate-500' : 'text-slate-400'}`}
+                className={`text-xs font-sans ${isDark ? 'text-slate-500' : 'text-slate-400'}`}
+                className={`text-[9px] font-sans ${isDark ? 'text-slate-400' : 'text-slate-600'}`}
               >
                 {r.meta}
               </span>
               <span
                 className={`w-2 h-2 rounded-full ${
-                  r.ok ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
+                  r.ok ? 'bg-emerald-400' : 'bg-amber-400 motion-safe:animate-pulse'
                 }`}
               />
             </span>
@@ -190,7 +191,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
       },
       {
         title: 'Timeline Auditável de Negociação',
-        desc: 'Registro cronológico inviolável de atividades, notas, propostas enviadas e status de aceite.',
+        desc: 'Registro cronológico auditável de atividades, notas, propostas enviadas e status de aceite.',
       },
       {
         title: 'Governança & RLS Multi-Tenant',
@@ -227,7 +228,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     title: 'Inteligência de Mercado',
     modalTitle: 'Inteligência de Mercado',
     tagline:
-      'Enriqueça dados B2B, identifique sinais de compra e qualifique decisores com precisão.',
+      'Enriquecimento de contas a partir de dados cadastrais e sinais comerciais registrados.',
     commercialDescription:
       'Mapeie e qualifique o mercado endereçável (TAM) com precisão cirúrgica. Identifique empresas ativas no Brasil por CNAE, receita presumida, quadro societário (QSA) e descubra o contato corporativo direto de quem realmente decide.',
     detailedDesc:
@@ -325,7 +326,7 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
         trend: 'Transição ágil',
         context: 'Simulação',
       },
-      { value: '100%', label: 'Leads no SLA', trend: 'Sem gargalos ocultos', context: 'Simulação' },
+      { value: 'Fila', label: 'Próxima ação', trend: 'Priorizada', context: 'Simulação' },
     ],
     renderVisualizer: (theme) => <VisualizerOrquestracao theme={theme} />,
   },
@@ -504,14 +505,14 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
   '07': {
     id: '07',
     num: '07',
-    badge: 'ECOSSISTEMA DE APIS & CONECTIVIDADE MULTI-CRM',
-    title: 'Automação & Conectividade Multi-CRM',
-    modalTitle: 'Automação & Conectividade Multi-CRM',
+    badge: 'APIS, WEBHOOKS E CONECTORES',
+    title: 'Automação & Conectividade',
+    modalTitle: 'Automação & Conectividade',
     tagline: 'Sincronize CRMs, acione gatilhos e integre ferramentas por APIs e webhooks.',
     commercialDescription:
-      'Operação comercial sem silos. Conecte o Birth Hub 360 aos conectores em produção (Bitrix24, WhatsApp Official API, VoiceHub e Webhooks/REST APIs) por APIs abertas, com HubSpot, Salesforce e Pipedrive em homologação.',
+      'Conecte o Birth Hub 360 aos conectores disponíveis hoje: Bitrix24, WhatsApp Official API e Webhooks/REST APIs.',
     detailedDesc:
-      'Operação comercial sem silos. Conecte o Birth Hub 360 aos conectores em produção (Bitrix24, WhatsApp Official API, VoiceHub e Webhooks/REST APIs) por APIs abertas, com HubSpot, Salesforce e Pipedrive em homologação.',
+      'Conecte o Birth Hub 360 aos conectores disponíveis hoje: Bitrix24, WhatsApp Official API e Webhooks/REST APIs.',
     themeColor: 'gold',
     icon: Network,
     route: '/app/automations',
@@ -520,11 +521,11 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
     capabilities: [
       {
         title: 'Sincronização Bidirecional por API/Webhook',
-        desc: 'Espelhamento de leads, empresas, contatos e etapas nos conectores em produção; HubSpot, Salesforce e Pipedrive seguem em homologação.',
+        desc: 'Sincronização de leads, empresas, contatos e etapas nos conectores disponíveis hoje.',
       },
       {
         title: 'Webhooks Customizados com Retry Exponencial',
-        desc: 'Garantia de integridade e reenvio automático em caso de instabilidade de terceiros.',
+        desc: 'Reenvio automático com retry em caso de instabilidade de terceiros, sem garantia de entrega.',
       },
       {
         title: 'Gatilhos Automáticos Multi-Sistema',
@@ -556,35 +557,35 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
   '08': {
     id: '08',
     num: '08',
-    badge: 'TELEFONIA EM NUVEM & VOZ COM IA',
+    badge: 'WHATSAPP E INTERAÇÕES',
     title: 'Engajamento Comercial',
     modalTitle: 'Engajamento Comercial',
-    tagline: 'Reúna telefonia, interações e histórico de contatos em uma comunicação integrada.',
+    tagline: 'Reúna conversas de WhatsApp, interações e histórico de contatos.',
     commercialDescription:
-      'Comunicação direta da tela do CRM sem dispositivos externos. Realize chamadas em nuvem via VoiceHub, obtenha transcrição automática com extração de sentimentos e unifique mensagens oficiais do WhatsApp em uma timeline única.',
+      'Conversas oficiais de WhatsApp registradas na linha do tempo do contato, com histórico unificado.',
     detailedDesc:
-      'Comunicação direta da tela do CRM sem dispositivos externos. Realize chamadas em nuvem via VoiceHub, obtenha transcrição automática com extração de sentimentos e unifique mensagens oficiais do WhatsApp em uma timeline única.',
+      'Conversas oficiais de WhatsApp registradas na linha do tempo do contato, com histórico unificado.',
     themeColor: 'iris',
     icon: PhoneCall,
-    route: '/app/voice-hub',
-    ctaText: 'Conhecer o VoiceHub',
+    route: '/app/inbox',
+    ctaText: 'Conhecer o engajamento',
     availability: 'Operacional',
     capabilities: [
       {
-        title: 'Discador em Nuvem WebRTC (VoiceHub)',
-        desc: 'Ligação com 1 clique direto da plataforma ou aplicativo móvel com discagem inteligente.',
+        title: 'Conversas de WhatsApp registradas',
+        desc: 'Mensagens oficiais vinculadas ao contato e à conta na linha do tempo.',
       },
       {
-        title: 'Gravação & Transcrição Automática com IA',
-        desc: 'Conversão imediata de áudio em texto com identificação de interlocutores e sentimento.',
+        title: 'Histórico de interações',
+        desc: 'Registro das interações no contexto da conta para consulta da equipe.',
       },
       {
         title: 'WhatsApp Business API Oficial Integrada',
         desc: 'Troca de mensagens centralizada e atrelada diretamente ao cadastro do lead ou negócio.',
       },
       {
-        title: 'Timeline Unificada Omnichannel',
-        desc: 'Visão histórica consolidada de todas as chamadas, mensagens e e-mails trocados.',
+        title: 'Linha do tempo unificada',
+        desc: 'Visão histórica consolidada das mensagens e interações registradas.',
       },
     ],
     metrics: [
@@ -671,36 +672,36 @@ export const PILLARS_EDITORIAL_DATA: Record<string, PillarData> = {
   '10': {
     id: '10',
     num: '10',
-    badge: 'FORÇA DE CAMPO & APP ANDROID',
+    badge: 'VENDAS EM CAMPO',
     title: 'Mobile & Field Sales',
     modalTitle: 'Mobile & Field Sales',
     tagline:
-      'Vendas em campo com gravação de reuniões, sincronização offline e IA edge no app Android.',
+      'Registro de reuniões e atividades de campo ligado ao pipeline.'
     commercialDescription:
-      'O vendedor não para quando sai do escritório. O FieldMeetingRecorder registra reuniões externas com áudio e IA edge, sincroniza offline e devolve os insights ao pipeline — tudo pelo app Android dedicado construído com Capacitor.',
+      'Registro de reuniões externas e atividades de campo ligado às contas e oportunidades do pipeline.'
     detailedDesc:
-      'O vendedor não para quando sai do escritório. O FieldMeetingRecorder registra reuniões externas com gravação de áudio, transcrição por IA edge e sincronização offline; o app Android via Capacitor mantém a mesma plataforma na palma da mão, com os mesmos dados e governança do desktop.',
+      'Registro de reuniões externas e atividades de campo ligado às contas e oportunidades do pipeline, com histórico na linha do tempo.'
     themeColor: 'pink',
     icon: Smartphone,
     route: '/app',
-    ctaText: 'Conhecer o App de Campo',
+    ctaText: 'Conhecer vendas em campo',
     availability: 'Disponível no CRM',
     capabilities: [
       {
-        title: 'FieldMeetingRecorder',
-        desc: 'Gravação de reuniões externas com transcrição automática e extração de próximos passos.',
+        title: 'Registro de reuniões',
+        desc: 'Registro de reuniões externas e próximos passos no contexto da conta.',
       },
       {
-        title: 'Sincronização Offline-first',
-        desc: 'Registros capturados em campo sincronizam com o CRM quando a conexão retorna.',
+        title: 'Atividades de campo',
+        desc: 'Atividades de campo vinculadas a contas e oportunidades.',
       },
       {
-        title: 'IA Edge no Dispositivo',
-        desc: 'Processamento local de áudio e texto para reduzir latência e custo de API.',
+        title: 'Histórico no pipeline',
+        desc: 'Histórico das atividades disponível para a equipe no pipeline.',
       },
       {
-        title: 'App Android via Capacitor',
-        desc: 'Aplicativo nativo com a mesma experiência da plataforma web, incluindo Voice Hub dedicado.',
+        title: 'Acesso pela plataforma',
+        desc: 'Acesso às contas e oportunidades pela plataforma web.',
       },
     ],
     metrics: [

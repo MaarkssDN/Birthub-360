@@ -501,6 +501,24 @@ function activityRecurrenceNumber(min: number, max: number) {
     })
     .pipe(z.number().int().min(min).max(max));
 }
+// FIX-LEADS-UPDATE-SCHEMA: `.partial()` NÃO remove `.default()` — PUT sem
+// status resetava lead para 'Lead Recebido', contato/empresa para 'Ativo' e
+// phones/emails/tags da empresa para []. Schemas de update sem defaults:
+// campo ausente continua ausente.
+export const companyUpdateSchema = companySchema
+  .extend({
+    phones: companyStringList().optional(),
+    emails: companyEmailList().optional(),
+    status: copyEnum(COMPANY_STATUS).optional(),
+    tags: companyStringList().optional(),
+  })
+  .partial();
+export const contactUpdateSchema = contactSchema
+  .extend({ status: copyEnum(CONTACT_STATUS).optional() })
+  .partial();
+export const leadUpdateSchema = leadSchema
+  .extend({ status: copyEnum(LEAD_STATUS).optional() })
+  .partial();
 
 export const activitySchema = z.object({
   type: activityEnumText(ACTIVITY_TYPE),

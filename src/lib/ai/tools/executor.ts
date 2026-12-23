@@ -22,6 +22,7 @@ import {
   type ToolDefinition,
   type ToolExecutionContext,
   type ToolExecutionEngine,
+  ToolRegistrationConflictError,
   toolEngine,
 } from '../../voice-runtime/ToolEngine.js';
 
@@ -82,8 +83,31 @@ export class AiToolRegistry {
 
   /** Registra a tool no engine compartilhado (mesma instância que o runtime executa). */
   public register(tool: AiToolDefinition): void {
-    this.meta.set(tool.name, tool);
+    const existing = this.meta.get(tool.name);
+    if (existing) {
+      // Mesma regra do engine, estendida aos metadados: re-registro idêntico é
+      // no-op; trocar execute/argsSchema/isAvailable/permissão pelo mesmo nome
+      // é conflito — nunca remover validação ou disponibilidade em silêncio.
+      if (
+        existing.execute !== tool.execute ||
+        existing.argsSchema !== tool.argsSchema ||
+        existing.isAvailable !== tool.isAvailable ||
+        existing.requiredPermission !== tool.requiredPermission
+      ) {
+        throw new ToolRegistrationConflictError(tool.name);
+      }
+      return;
+    }
+    // Engine primeiro: se ele recusar (conflito com tool registrada fora desta
+    // camada), nenhum metadado órfão fica para trás.
+    if (existing && existing !== tool) {
+      throw new Error(`Tool '${tool.name}' já registrada; registro duplicado recusado`);
+    // Engine primeiro: se ele recusar um duplicado registrado direto nele,
+    // nenhum metadado impostor fica gravado aqui (split-brain meta/engine —
+    // schema/permissão anunciados divergiriam do handler executado).
+    // Re-registrar a mesma instância segue idempotente nos dois lados.
     this.engine.registerTool(tool);
+    this.meta.set(tool.name, tool);
   }
 
   public getDefinition(name: string): AiToolDefinition | undefined {

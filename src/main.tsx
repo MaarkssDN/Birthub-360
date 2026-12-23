@@ -5,8 +5,12 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.js';
 import { initPostHogClient } from './lib/analytics/posthog-client.js';
 import { initSentry } from './lib/monitoring/sentry.js';
+import { initPwaInstall } from './lib/pwaInstall.js';
 import { mobileTokenStorage } from './mobile/security/storage.js';
 
+// Captura cedo do beforeinstallprompt (id4279): antes das rotas lazy,
+// para não perder o evento único do navegador.
+initPwaInstall();
 initSentry(false);
 initPostHogClient();
 
@@ -20,9 +24,35 @@ import './styles/globals.css';
 import './styles/official-identity.css';
 import './styles/aurora-glass.css';
 import { registerSW } from 'virtual:pwa-register';
+import { scheduleSwUpdateChecks, swUpdate } from './lib/pwaUpdate.js';
 
 if (import.meta.env.PROD) {
-  registerSW({ immediate: true });
+  // registerType 'prompt' (vite.config): nova versão não recarrega sozinha;
+  // o SwUpdateBanner oferece atualizar. Checagem periódica + ao focar.
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh: () => swUpdate.onNeedRefresh(),
+    onOfflineReady: () => swUpdate.onOfflineReady(),
+    onRegisterError: (error) => {
+      console.error('[pwa] falha ao registrar service worker', error);
+    },
+    onRegisteredSW: (_swUrl, registration) => {
+      if (!registration) return;
+      scheduleSwUpdateChecks(registration, {
+        setInterval: (fn, ms) => window.setInterval(fn, ms),
+        clearInterval: (id) => window.clearInterval(id as number),
+        addEventListener: (type, fn) => {
+          (type === 'focus' ? window : document).addEventListener(type, fn);
+        },
+        removeEventListener: (type, fn) => {
+          (type === 'focus' ? window : document).removeEventListener(type, fn);
+        },
+        isVisible: () => document.visibilityState === 'visible',
+        isOnline: () => navigator.onLine,
+      });
+    },
+  });
+  swUpdate.setApplyUpdate(updateSW);
 } else if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   navigator.serviceWorker.getRegistrations().then((registrations) => {
     for (const registration of registrations) {

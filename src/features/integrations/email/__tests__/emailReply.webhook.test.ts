@@ -22,8 +22,11 @@ vi.mock('@/lib/async-context', () => ({
   },
 }));
 
+const releaseWebhookDelivery = vi.fn().mockResolvedValue(undefined);
+const claimWebhookDelivery = vi.fn().mockResolvedValue('fresh');
 vi.mock('@/shared/security/webhookReplayGuard', () => ({
-  claimWebhookDelivery: vi.fn().mockResolvedValue('fresh'),
+  claimWebhookDelivery: (...a: unknown[]) => claimWebhookDelivery(...a),
+  releaseWebhookDelivery: (...a: unknown[]) => releaseWebhookDelivery(...a),
   validateWebhookTimestamp: vi.fn().mockReturnValue({ valid: true }),
   webhookDeliveryFingerprint: vi.fn(() => 'fp-email-1'),
 }));
@@ -146,5 +149,58 @@ describe('[55 · Ícaro] Sanitização de e-mail inbound (emailSanitizer + email
     expect(prismaMock.emailMessage.create).toHaveBeenCalledTimes(1);
     const persistedBody = prismaMock.emailMessage.create.mock.calls[0][0].data.body as string;
     expect(persistedBody).toBe('<div>Segue retorno.</div>');
+  });
+
+  async function postWebhook(payload: Record<string, unknown>) {
+    const { emailReplyWebhookRoutes } = await import('../emailReply.webhook.js');
+    const app = express();
+    app.use(emailReplyWebhookRoutes);
+    const raw = JSON.stringify(payload);
+    const sig = createHmac('sha256', SECRET).update(Buffer.from(raw, 'utf8')).digest('hex');
+    return request(app)
+      .post('/webhook')
+      .set('Content-Type', 'application/json')
+      .set('x-email-inbound-signature', sig)
+      .set('x-email-timestamp', String(Math.floor(Date.now() / 1000)))
+      .send(raw);
+  }
+
+  const validPayload = {
+    organizationId: 'org-1',
+    leadId: 'lead-1',
+    providerMessageId: 'msg-retry-1',
+    fromEmail: 'cliente@empresa.com.br',
+    toEmail: 'vendas@birthhub.com.br',
+    subject: 'Re: Proposta',
+    body: 'Segue retorno.',
+  };
+
+  it('falha no processamento libera o claim de replay para a reentrega nao se perder', async () => {
+    claimWebhookDelivery.mockResolvedValue('fresh');
+    prismaMock.emailMessage.create.mockRejectedValue(new Error('db down'));
+    const res = await postWebhook(validPayload);
+    expect(res.status).toBe(500);
+    expect(releaseWebhookDelivery).toHaveBeenCalledWith('email', 'fp-email-1');
+  });
+
+  it('receivedAt futuro e subject gigante sao limitados antes de persistir', async () => {
+    const before = Date.now();
+    const res = await postWebhook({
+      ...validPayload,
+      providerMessageId: 'msg-future-1',
+      subject: 'x'.repeat(5000),
+      receivedAt: new Date(before + 365 * 24 * 3600_000).toISOString(),
+    });
+    expect(res.status).toBe(200);
+    const data = prismaMock.emailMessage.create.mock.calls[0][0].data;
+    expect(data.subject).toHaveLength(998);
+    expect(data.receivedAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(data.receivedAt.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('fromEmail invalido retorna 400 sem consumir claim', async () => {
+    const res = await postWebhook({ ...validPayload, fromEmail: 'nao-e-email' });
+    expect(res.status).toBe(400);
+    expect(claimWebhookDelivery).not.toHaveBeenCalled();
   });
 });

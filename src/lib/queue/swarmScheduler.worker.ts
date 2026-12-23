@@ -6,6 +6,7 @@ import {
 import { logger } from '../logger.js';
 import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
 import { recordQueueJobCompleted, registerQueueForMetrics } from './metrics.js';
+import { SCHEDULER_SCAN_DEFAULTS } from './queueDefaults.js';
 import { connection } from './redis.js';
 
 export const SWARM_SCHEDULER_QUEUE_NAME = 'swarm-scheduler';
@@ -13,7 +14,11 @@ export const SWARM_SCHEDULER_QUEUE_NAME = 'swarm-scheduler';
 /** De quanto em quanto tempo o enxame reexamina o funil por conta própria. */
 const RUN_EVERY_MS = 15 * 60 * 1000;
 
-export const swarmSchedulerQueue = new Queue(SWARM_SCHEDULER_QUEUE_NAME, { connection });
+// Retenção limitada; attempts:1 do scheduler prevalece (rodada se repete sozinha).
+export const swarmSchedulerQueue = new Queue(SWARM_SCHEDULER_QUEUE_NAME, {
+  connection,
+  defaultJobOptions: SCHEDULER_SCAN_DEFAULTS,
+});
 swarmSchedulerQueue.on('error', (err) =>
   logger.warn({ message: err.message }, 'swarmSchedulerQueue offline'),
 );

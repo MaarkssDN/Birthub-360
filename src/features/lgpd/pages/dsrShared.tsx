@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { SkipLink } from '../../../components/a11y/index.js';
+
 /**
  * Casca visual comum das páginas públicas de privacidade (DSR/LGPD) — mesma
  * linguagem da `/privacy` (vancouver-card, tokens bg/ink). Sem dependência de
@@ -8,7 +10,12 @@ import type { ReactNode } from 'react';
 export function DsrShell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="min-h-screen bg-bg py-12 px-4 sm:px-6 lg:px-8 font-sans text-ink">
-      <div className="max-w-2xl mx-auto vancouver-card p-8 md:p-10 shadow-vancouver">
+      <SkipLink />
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="max-w-2xl mx-auto vancouver-card p-8 md:p-10 shadow-vancouver"
+      >
         <h1 className="text-2xl md:text-3xl font-bold mb-6 font-display">
           <span className="vancouver-gradient-text">{title}</span>
         </h1>
@@ -17,7 +24,7 @@ export function DsrShell({ title, children }: { title: string; children: ReactNo
           Birth Hub 360º — Encarregado de Dados (DPO): marcelo.nascimento@birthub360.com. Este canal
           nunca altera seus dados sem confirmação enviada ao seu e-mail cadastrado.
         </p>
-      </div>
+      </main>
     </div>
   );
 }

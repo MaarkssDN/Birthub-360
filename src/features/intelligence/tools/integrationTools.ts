@@ -11,8 +11,9 @@ import { sendSlackMessage } from '../../integrations/slack/slack.service.js';
  * Ferramenta de Slack segura (usa sendSlackMessage com proteção SSRF e BotToken/Webhook).
  */
 export const slackNotificationTool = tool(
-  async ({ organizationId: explicitOrgId, channel, message }) => {
-    const organizationId = getTenantId() || explicitOrgId;
+  async ({ channel, message }) => {
+    const organizationId = getTenantId(); // tenant só do contexto confiável, nunca dos args da LLM
+    const organizationId = getTenantId();
     if (!organizationId) {
       return JSON.stringify({ success: false, erro: 'Contexto de organização ausente' }, null, 2);
     }
@@ -67,10 +68,8 @@ export const slackNotificationTool = tool(
     
     Parâmetros:
     - message: Mensagem a enviar
-    - channel: Canal do Slack (opcional, usa default se não informado)
-    - organizationId: (opcional, resolvido automaticamente do contexto do tenant)`,
+    - channel: Canal do Slack (opcional, usa default se não informado)`,
     schema: z.object({
-      organizationId: z.string().optional().describe('ID da organização (opcional)'),
       channel: z.string().optional().describe('Canal do Slack (opcional)'),
       message: z.string().describe('Mensagem a enviar'),
     }),
@@ -81,8 +80,9 @@ export const slackNotificationTool = tool(
  * Ferramenta Universal de Sincronização Multi-CRM (Bitrix24, HubSpot, Pipedrive, RD Station, Monday, Omie).
  */
 export const multiCrmSyncTool = tool(
-  async ({ organizationId: explicitOrgId, leadId, provider, action }) => {
-    const organizationId = getTenantId() || explicitOrgId;
+  async ({ leadId, provider, action }) => {
+    const organizationId = getTenantId(); // tenant só do contexto confiável, nunca dos args da LLM
+    const organizationId = getTenantId();
     if (!organizationId) {
       return JSON.stringify({ success: false, erro: 'Contexto de organização ausente' }, null, 2);
     }
@@ -215,10 +215,8 @@ export const multiCrmSyncTool = tool(
     Parâmetros:
     - action: 'create' | 'update' | 'delete' | 'list_connections'
     - leadId: ID do lead no CRM (obrigatório para create/update)
-    - provider: 'all' | 'bitrix24' | 'hubspot' | 'pipedrive' | 'rdstation' | 'monday' (opcional, padrão: 'all')
-    - organizationId: (opcional, resolvido automaticamente do contexto do tenant)`,
+    - provider: 'all' | 'bitrix24' | 'hubspot' | 'pipedrive' | 'rdstation' | 'monday' (opcional, padrão: 'all')`,
     schema: z.object({
-      organizationId: z.string().optional().describe('ID da organização (opcional)'),
       leadId: z.string().optional().describe('ID do lead (obrigatório para create/update)'),
       provider: z
         .enum(['all', 'bitrix24', 'hubspot', 'pipedrive', 'rdstation', 'monday'])

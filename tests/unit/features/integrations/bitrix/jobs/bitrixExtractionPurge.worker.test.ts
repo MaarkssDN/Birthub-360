@@ -50,6 +50,7 @@ vi.mock('../../../../../../src/config/env.js', () => ({
 const deleteExtractionRunFiles = vi.fn();
 vi.mock('../../../../../../src/features/integrations/bitrix/service/extractionFiles.js', () => ({
   deleteExtractionRunFiles: (...args: unknown[]) => deleteExtractionRunFiles(...args),
+  extractionStorageRoot: () => '/tmp',
 }));
 
 const auditLog = vi.fn();
@@ -77,6 +78,8 @@ describe('runBitrixExtractionPurgeSweep — fail-safe (flag desligada)', () => {
       enabled: false,
       purgedCount: 0,
       organizationsProcessed: 0,
+      failedOrganizations: 0,
+      failedCandidates: 0,
       retentionDays: 45,
     });
     expect(organizationFindMany).not.toHaveBeenCalled();
@@ -126,6 +129,8 @@ describe('runBitrixExtractionPurgeSweep — descoberta cross-tenant (flag ligada
       enabled: true,
       purgedCount: 0,
       organizationsProcessed: 0,
+      failedOrganizations: 0,
+      failedCandidates: 0,
       retentionDays: 45,
     });
     expect(bitrixExtractionRunFindMany).not.toHaveBeenCalled();
@@ -139,8 +144,17 @@ describe('runBitrixExtractionPurgeSweep — descoberta cross-tenant (flag ligada
 
     const result = await runBitrixExtractionPurgeSweep();
 
-    expect(result.organizationsProcessed).toBe(2);
+    // Falha não conta como processada — resultado parcial explícito.
+    expect(result.organizationsProcessed).toBe(1);
+    expect(result.failedOrganizations).toBe(1);
     expect(bitrixExtractionRunFindMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('falha de todas as organizações é falha do job, nunca sucesso com zero expurgo', async () => {
+    organizationFindMany.mockResolvedValue([{ id: 'org-a' }]);
+    bitrixExtractionRunFindMany.mockRejectedValue(new Error('timeout de banco'));
+
+    await expect(runBitrixExtractionPurgeSweep()).rejects.toThrow('timeout de banco');
   });
 });
 
@@ -214,7 +228,7 @@ describe('runBitrixExtractionPurgeSweep — anonimização (DEC-04 opção B: nu
     const [updateArgs] = bitrixExtractionRunUpdate.mock.calls[0] as [
       { where: { id: string }; data: Record<string, unknown> },
     ];
-    expect(updateArgs.where).toEqual({ id: 'run-1' });
+    expect(updateArgs.where).toEqual({ id: 'run-1', organizationId: 'org-a' });
     expect(updateArgs.data.files).toBeNull();
 
     // filters: search removido, resto preservado.

@@ -296,7 +296,10 @@ describe('providerBudget — teto por organização de prospecção (DEC-09)', (
       expect(results.filter((r) => r.status === 'rejected')).toHaveLength(5);
       expect(cacheEval).toHaveBeenCalledTimes(10);
       // O eval recebeu o custo, o teto e o TTL como argumentos (INCRBYFLOAT+EXPIRE atômicos).
-      const [, , , costArg, budgetArg, ttlArg] = cacheEval.mock.calls[0] as unknown[];
+      const [script, , , costArg, budgetArg, ttlArg] = cacheEval.mock.calls[0] as unknown[];
+      // INCRBYFLOAT devolve bulk string no Redis real: sem tonumber, a
+      // comparação com o teto é erro de Lua e o débito cai no fallback.
+      expect(String(script)).toContain("tonumber(redis.call('INCRBYFLOAT'");
       expect(Number(costArg)).toBeCloseTo(0.01, 5);
       expect(Number(budgetArg)).toBeCloseTo(0.05, 5);
       expect(Number(ttlArg)).toBeGreaterThan(0);
@@ -335,5 +338,12 @@ describe('providerBudget — limites (FIX-PROSPECCAO-13)', () => {
     mockOrgBudget({ '   ': 10 });
     await consumeProspectingProviderCredit('apollo', '   ');
     expect(findUniqueMock).not.toHaveBeenCalled();
+describe('providerBudget — leitura corrompida', () => {
+  it('total cacheado NaN/negativo é tratado como desconhecido, não como gasto válido', async () => {
+    redisConfiguredValue = true;
+    cacheGet.mockResolvedValue('abc');
+    await expect(getOrgMonthProspectingCostUsd('org-nan')).resolves.toBe(0);
+    cacheGet.mockResolvedValue('-5');
+    await expect(getOrgMonthProspectingCostUsd('org-nan')).resolves.toBe(0);
   });
 });

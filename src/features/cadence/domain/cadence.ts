@@ -18,7 +18,7 @@
  * - pausa e retomada manual disponíveis para o vendedor (`pauseCadenceRun`/`resumeCadenceRun`).
  */
 
-import type { CadenceChannel } from './optOut.js';
+import { type CadenceChannel, normalizeOptOutIdentifier } from './optOut.js';
 import type { RateLimitBlockReason } from './rateLimit.js';
 
 export type { CadenceChannel, RateLimitBlockReason };
@@ -515,9 +515,18 @@ export function resolvePendingTouchAttempt(
     error?: string | null;
   },
 ): CadenceRunState {
-  const attemptIndex = run.attempts.findIndex(
-    (a) => isPendingConfirmation(a) && a.providerMessageId === providerMessageId,
-  );
+  // FIX-CADENCIAS-55: id do provedor copiado (fullwidth/zero-width) não é
+  // outra chamada — casa a forma limpa dos dois lados; só-invisível é
+  // ausente e nunca resolve pendência alheia.
+  const cleanProviderMessageId = normalizeOptOutIdentifier(providerMessageId);
+  const attemptIndex =
+    cleanProviderMessageId == null
+      ? -1
+      : run.attempts.findIndex(
+          (a) =>
+            isPendingConfirmation(a) &&
+            normalizeOptOutIdentifier(a.providerMessageId) === cleanProviderMessageId,
+        );
   if (attemptIndex === -1) return run; // Idempotente se não achar
 
   const attempt = run.attempts[attemptIndex];

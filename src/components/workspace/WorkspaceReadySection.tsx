@@ -37,7 +37,7 @@ export function WorkspaceReadySection({ workspace }: { workspace: Workspace }) {
       {widgets.has('mission') && workspace.jobRole && (
         <div className="flex flex-col gap-2 pb-6 border-b border-line">
           <div className="flex items-center gap-2">
-            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-ink-3 font-mono">
               {workspace.jobRole.department} ● LIVE
             </p>
@@ -119,6 +119,11 @@ export function WorkspaceReadySection({ workspace }: { workspace: Workspace }) {
                       disabled={qa.locked}
                       onClick={() => goToModule(qa.moduleKey)}
                       title={qa.locked ? (qa.lockedReason ?? undefined) : undefined}
+                      aria-label={
+                        qa.locked && qa.lockedReason
+                          ? `${displayLabel} — ${qa.lockedReason}`
+                          : undefined
+                      }
                       className={cn(
                         'group flex items-center gap-2 text-sm font-medium transition-colors',
                         !qa.locked

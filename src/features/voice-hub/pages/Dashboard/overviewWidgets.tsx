@@ -109,6 +109,7 @@ export function ChecklistItem({ label, checked, onChange, onClick }: ChecklistIt
           type="checkbox"
           checked={checked}
           onChange={onChange}
+          aria-label={label}
           className="h-3.5 w-3.5 text-brand rounded border-slate-300 focus:ring-brand accent-brand cursor-pointer"
         />
         <button

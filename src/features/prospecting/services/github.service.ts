@@ -15,6 +15,26 @@ import { checkProviderRateLimit } from './providerRateLimit.js';
  * firmográfico ou contato de decisor.
  */
 
+/**
+ * Artefato de cópia (planilha/PDF/página): query/login colados em largura total ou com
+ * caractere invisível ("ｂｉｒｔｈhub360", "birth\u200bhub360") não casam a organização
+ * real na Search API nem no `/orgs/<login>` (404), e só-invisível passava no `trim()`
+ * gastando o rate limit de busca (10/min) numa consulta fantasma. NFKC dobra
+ * fullwidth/NBSP e zero-width/BOM/hífen suave saem — nenhum faz parte de login, nome
+ * ou URL reais; caixa e acento são preservados. Só-invisível vale ausente.
+ */
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
+    .trim();
+}
+
+function cleanCopyTextOrNull(value: unknown): string | null {
+  return cleanCopyText(value) || null;
+}
+
 const GITHUB_API_BASE = 'https://api.github.com';
 // GitHub exige um User-Agent em toda chamada à API (requisições sem ele levam 403) — não é uma
 // chave, é um identificador de cliente público.
@@ -66,7 +86,7 @@ export async function searchGithubOrganizations(
   query: string,
   limit: number = 10,
 ): Promise<{ organizations: GithubOrgSummary[]; error?: string }> {
-  const trimmed = query.trim();
+  const trimmed = cleanCopyText(query);
   if (!trimmed) return { organizations: [] };
 
   const cacheKey = buildProviderCacheKey('github', 'search-orgs', { query: trimmed, limit });
@@ -112,6 +132,20 @@ async function searchGithubOrganizationsUncached(
         htmlUrl: typeof item.html_url === 'string' ? item.html_url : '',
         avatarUrl: typeof item.avatar_url === 'string' ? item.avatar_url : '',
       }));
+    // Resposta em variante casa a forma limpa; login só-invisível é fantasma e a
+    // mesma org nas duas grafias conta uma vez (login do GitHub é case-insensitive).
+    const seenLogins = new Set<string>();
+    const organizations: GithubOrgSummary[] = [];
+    for (const item of data.items || []) {
+      const login = cleanCopyText(item.login);
+      if (!login || seenLogins.has(login.toLowerCase())) continue;
+      seenLogins.add(login.toLowerCase());
+      organizations.push({
+        login,
+        htmlUrl: cleanCopyText(item.html_url),
+        avatarUrl: cleanCopyText(item.avatar_url),
+      });
+    }
     return { organizations };
   } catch (error: any) {
     logger.error({ err: error, query }, 'Error querying GitHub Search API');
@@ -131,7 +165,7 @@ async function searchGithubOrganizationsUncached(
 export async function getGithubOrganizationProfile(
   login: string,
 ): Promise<{ profile: GithubOrgProfile | null; error?: string }> {
-  const trimmed = login.trim();
+  const trimmed = cleanCopyText(login);
   if (!trimmed) return { profile: null };
 
   const cacheKey = buildProviderCacheKey('github', 'org-profile', { login: trimmed });
@@ -178,6 +212,14 @@ async function getGithubOrganizationProfileUncached(
             : 0,
         htmlUrl: typeof data.html_url === 'string' ? data.html_url : '',
         avatarUrl: typeof data.avatar_url === 'string' ? data.avatar_url : '',
+        login: cleanCopyText(data.login) || login,
+        name: cleanCopyTextOrNull(data.name),
+        description: cleanCopyTextOrNull(data.description),
+        blog: cleanCopyTextOrNull(data.blog),
+        location: cleanCopyTextOrNull(data.location),
+        publicRepos: data.public_repos ?? 0,
+        htmlUrl: cleanCopyText(data.html_url),
+        avatarUrl: cleanCopyText(data.avatar_url),
       },
     };
   } catch (error: any) {

@@ -40,6 +40,20 @@ export interface AiChatModelOptions {
   toolContext?: ToolExecutionContext;
   sessionId?: string;
   maxToolRounds?: number;
+  /** Deadline total da invocação (ms); inválido usa default seguro e abusivo é limitado. */
+  deadlineMs?: number;
+  /** Teto absoluto (epoch ms) compartilhado pela rota inteira; a invocação só usa o restante. */
+  deadlineAt?: number;
+  /**
+   * Abort do chamador (ex.: desconexão do cliente HTTP). Entregue ao fetch do
+   * provider (combinado ao timeout/deadline) e às tools (combinado com
+   * `toolContext.signal`); abortar cancela a chamada em curso e rejeita a
+   * invocação, sem fallback para outro provider. Canais HTTP de intelligence
+   * (studio todos os kinds/report/toolkit) já passam o signal real de
+   * desconexão; demais canais
+   * seguem MOD-04 dos donos.
+   */
+  signal?: AbortSignal;
 }
 
 export interface AiTokenUsage {
@@ -72,6 +86,15 @@ export interface ChatCompletionResponse {
     prompt_tokens?: number;
     completion_tokens?: number;
   };
+}
+
+export interface AiStreamOptions {
+  /** Abort do chamador: cancela o fetch/stream em curso, sem fallback para outro provider. */
+  signal?: AbortSignal;
+  /** Deadline total do stream (ms); inválido usa default seguro e abusivo é limitado. */
+  deadlineMs?: number;
+  /** Teto absoluto (epoch ms) compartilhado pela rota inteira; o stream só usa o restante. */
+  deadlineAt?: number;
 }
 
 export interface AiStreamChunk {

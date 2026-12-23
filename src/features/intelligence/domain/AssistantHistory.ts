@@ -29,11 +29,18 @@ export interface AssistantHistoryRepository {
     limit?: number,
   ): Promise<AssistantHistoryMessage[]>;
 
+  /** Persiste o turno e devolve os ids criados (para compensação tardia).
+   * `ids` pré-gerados permitem gravar o intent durável de compensação
+   * ANTES da escrita (processo morto no meio não perde a compensação). */
   appendTurn(
     organizationId: string,
     userId: string,
     brand: PlaybookKey,
     userText: string,
     assistantText: string,
-  ): Promise<void>;
+    ids?: [string, string],
+  ): Promise<string[]>;
+
+  /** Remove um turno pelo id, sempre tenant/usuário-scoped (compensação). */
+  deleteTurn(organizationId: string, userId: string, ids: string[]): Promise<void>;
 }

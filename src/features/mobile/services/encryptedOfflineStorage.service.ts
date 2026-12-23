@@ -16,9 +16,9 @@
  *    apenas em memória da sessão: a fila continua funcional e os dados em
  *    repouso permanecem cifrados durante a sessão, mas não sobrevivem a um
  *    reload — degradação segura documentada, sem fallback para texto claro.
- *  - Se WebCrypto não existir, o factory retorna o adaptador em texto claro
- *    apenas como último recurso de compatibilidade (ambientes sem crypto
- *    não deveriam rodar o app de campo); loga warning explícito.
+ *  - Se WebCrypto não existir, o factory é fail-closed: retorna adaptador
+ *    somente-memória (fila vive só na sessão, não sobrevive a reload) e
+ *    loga warning explícito — nunca persiste a fila em texto claro.
  *
  * Caminho para SQLite nativo (pendente — ver handoff onda-00):
  *  - Instalar `@capacitor-community/sqlite` (não adicionado nesta onda para
@@ -26,11 +26,17 @@
  *  - Criar `NativeSqliteStorageAdapter` implementando a mesma interface
  *    `StorageAdapter` (ou uma variante KV), com `PRAGMA key`/cifra nativa ou
  *    AES-GCM via SQLCipher, e injetar em `OfflineSyncService` via `storage`.
- *  - RxDB (`src/lib/db/rxdb.ts`) existe no package.json mas é código morto —
- *    candidato a remoção ou adoção futura, decisão do Agente 00.
+ *  - O RxDB morto (`src/lib/db/rxdb.ts`, sem chamador e sem tenant) foi
+ *    removido na FIX-OFFLINE-2; a fila vive neste adaptador IndexedDB.
  */
 
+import { IndexedDbStorageAdapter, isIndexedDbAvailable } from './indexedDbStorage.service.js';
 import { LocalStorageAdapter, type StorageAdapter } from './offlineStorageAdapter.js';
+import {
+  LocalStorageAdapter,
+  MemoryOnlyStorageAdapter,
+  type StorageAdapter,
+} from './offlineStorageAdapter.js';
 
 const CIPHERTEXT_PREFIX = 'bh360enc:v1:';
 const KEY_STORE_DB_NAME = 'birthhub360-secure-store';
@@ -109,9 +115,9 @@ async function loadKeyFromIndexedDb(): Promise<CryptoKey | null> {
   });
 }
 
-async function saveKeyToIndexedDb(key: CryptoKey): Promise<void> {
-  if (typeof indexedDB === 'undefined') return;
-  await new Promise<void>((resolve) => {
+async function saveKeyToIndexedDb(key: CryptoKey): Promise<boolean> {
+  if (typeof indexedDB === 'undefined') return false;
+  return new Promise<boolean>((resolve) => {
     try {
       const request = indexedDB.open(KEY_STORE_DB_NAME, KEY_STORE_DB_VERSION);
       request.onupgradeneeded = () => {
@@ -120,7 +126,7 @@ async function saveKeyToIndexedDb(key: CryptoKey): Promise<void> {
           db.createObjectStore(KEY_STORE_NAME);
         }
       };
-      request.onerror = () => resolve();
+      request.onerror = () => resolve(false);
       request.onsuccess = () => {
         const db = request.result;
         try {
@@ -128,23 +134,23 @@ async function saveKeyToIndexedDb(key: CryptoKey): Promise<void> {
           tx.objectStore(KEY_STORE_NAME).put(key, OFFLINE_QUEUE_KEY_ID);
           tx.oncomplete = () => {
             db.close();
-            resolve();
+            resolve(true);
           };
           tx.onerror = () => {
             db.close();
-            resolve();
+            resolve(false);
           };
           tx.onabort = () => {
             db.close();
-            resolve();
+            resolve(false);
           };
         } catch {
           db.close();
-          resolve();
+          resolve(false);
         }
       };
     } catch {
-      resolve();
+      resolve(false);
     }
   });
 }
@@ -157,6 +163,8 @@ export interface EncryptedStorageOptions {
   cryptoKey?: CryptoKey;
   /** Adaptador base onde os valores cifrados são gravados. */
   baseStorage?: StorageAdapter;
+  /** Storage legado (localStorage) lido uma vez para migração sem perda. */
+  legacyStorage?: StorageAdapter;
 }
 
 /**
@@ -167,12 +175,14 @@ export interface EncryptedStorageOptions {
  */
 export class EncryptedStorageAdapter implements StorageAdapter {
   private base: StorageAdapter;
+  private legacy?: StorageAdapter;
   private injectedKey?: CryptoKey;
   private keyPromise: Promise<CryptoKey> | null = null;
   private warnedNoKeyPersistence = false;
 
   constructor(options: EncryptedStorageOptions = {}) {
     this.base = options.baseStorage ?? new LocalStorageAdapter();
+    this.legacy = options.legacyStorage;
     this.injectedKey = options.cryptoKey;
   }
 
@@ -188,6 +198,18 @@ export class EncryptedStorageAdapter implements StorageAdapter {
   }
 
   private async loadOrCreateKey(): Promise<CryptoKey> {
+    // Serializa criação da chave entre instâncias/abas: sem isso, duas
+    // instâncias no primeiro uso geram chaves distintas, a segunda
+    // sobrescreve a primeira no IndexedDB e tudo que foi cifrado com a
+    // chave perdedora vira null silencioso (fila offline perdida).
+    const locks = (globalThis as { navigator?: { locks?: LockManager } }).navigator?.locks;
+    if (locks?.request) {
+      return locks.request('birthhub360-offline-key-init', () => this.loadOrCreateKeyLocked());
+    }
+    return this.loadOrCreateKeyLocked();
+  }
+
+  private async loadOrCreateKeyLocked(): Promise<CryptoKey> {
     const existing = await loadKeyFromIndexedDb();
     if (existing) return existing;
 
@@ -197,14 +219,18 @@ export class EncryptedStorageAdapter implements StorageAdapter {
       ['encrypt', 'decrypt'],
     );
 
-    if (typeof indexedDB === 'undefined' && !this.warnedNoKeyPersistence) {
+    const persisted = await saveKeyToIndexedDb(key);
+    if (!persisted && !this.warnedNoKeyPersistence) {
+      // Inclui falha de gravação com IndexedDB presente (quota/bloqueio):
+      // antes isso era silencioso e o ciphertext persistido ficava
+      // ilegível após reload sem nenhum sinal.
       this.warnedNoKeyPersistence = true;
       console.warn(
-        '[EncryptedStorage] IndexedDB indisponível: chave AES-GCM ficará apenas em memória ' +
-          'da sessão. Dados offline cifrados não sobreviverão a reload do app.',
+        '[EncryptedStorage] chave AES-GCM não persistida (IndexedDB indisponível ou gravação ' +
+          'falhou): ficará apenas em memória da sessão. Dados offline cifrados não ' +
+          'sobreviverão a reload do app.',
       );
     }
-    await saveKeyToIndexedDb(key);
     return key;
   }
 
@@ -248,9 +274,36 @@ export class EncryptedStorageAdapter implements StorageAdapter {
   }
 
   public async getItem(key: string): Promise<string | null> {
-    const raw = await this.base.getItem(key);
+    let raw = await this.base.getItem(key);
+    if (raw === null && this.legacy) {
+      // Migração sem perda localStorage -> IndexedDB: lê o legado, grava na
+      // base nova e só então remove o legado.
+      const legacyRaw = await this.legacy.getItem(key);
+      if (legacyRaw !== null) {
+        await this.base.setItem(key, legacyRaw);
+        await this.legacy.removeItem(key);
+        raw = legacyRaw;
+      }
+    }
     if (raw === null) return null;
-    return this.decryptString(raw);
+    const decrypted = await this.decryptString(raw);
+    if (decrypted === null && isEncryptedValue(raw)) {
+      // Valor cifrado indecifrável (chave perdida/rotacionada ou corrupção):
+      // NÃO fingir "sem dados" e deixar a próxima gravação sobrescrever o
+      // ciphertext. Move o bruto para quarentena recuperável/auditável e só
+      // então libera a chave principal.
+      try {
+        await this.base.setItem(`${key}:undecryptable:${Date.now()}`, raw);
+        await this.base.removeItem(key);
+      } catch {
+        // Quarentena é best-effort: se falhar, o original permanece intacto.
+      }
+      console.error(
+        '[EncryptedStorage] valor indecifrável movido para quarentena; ' +
+          'fila reinicia vazia sem destruir o ciphertext original.',
+      );
+    }
+    return decrypted;
   }
 
   public async setItem(key: string, value: string): Promise<void> {
@@ -266,15 +319,25 @@ export class EncryptedStorageAdapter implements StorageAdapter {
 /**
  * Cria o adaptador de storage padrão para a fila offline.
  * Retorna EncryptedStorageAdapter quando WebCrypto está disponível;
- * caso contrário cai para o LocalStorageAdapter em texto claro com warning
- * (compatibilidade — ambientes modernos sempre têm crypto.subtle).
+ * sem WebCrypto é fail-closed: MemoryOnlyStorageAdapter (sessão apenas,
+ * sem persistir texto claro), com warning explícito da degradação.
  */
 export function createDefaultOfflineStorage(): StorageAdapter {
   if (typeof crypto !== 'undefined' && crypto.subtle) {
-    return new EncryptedStorageAdapter();
+    // Base em IndexedDB quando disponível (quota e transação reais para a
+    // fila com áudio); localStorage só como fallback de ambiente sem IDB.
+    const baseStorage = isIndexedDbAvailable()
+      ? new IndexedDbStorageAdapter()
+      : new LocalStorageAdapter();
+    return new EncryptedStorageAdapter({
+      baseStorage,
+      legacyStorage: isIndexedDbAvailable() ? new LocalStorageAdapter() : undefined,
+    });
   }
   console.warn(
-    '[OfflineSync] WebCrypto indisponível: fila offline será persistida SEM criptografia.',
+    '[OfflineSync] WebCrypto indisponível: fila offline NÃO será persistida ' +
+      '(somente memória da sessão, sem texto claro em disco). ' +
+      'Dados offline não sobreviverão a reload do app.',
   );
-  return new LocalStorageAdapter();
+  return new MemoryOnlyStorageAdapter();
 }

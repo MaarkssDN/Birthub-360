@@ -554,4 +554,14 @@ describe('start_cadence (FIX-LEADS-TENANT-6)', () => {
     });
     expect(m.noteCreate).not.toHaveBeenCalled();
   });
+describe('start_cadence (FIX-AUTORIZACAO-3-20261215)', () => {
+  it('lead de outro tenant (updateMany count 0): não grava Note na timeline alheia', async () => {
+      id: 'pa-cad-1',
+      payload: { leadId: 'lead-de-outro-tenant', cadenceType: 'outbound' },
+    expect(result).toEqual({ sent: false, reason: 'lead_not_in_tenant' });
+  it('lead do próprio tenant: inicia cadência e grava Note', async () => {
+      id: 'pa-cad-2',
+      payload: { leadId: 'lead-1', cadenceType: 'outbound' },
+    expect(result).toEqual({ sent: true });
+    expect(m.noteCreate).toHaveBeenCalledTimes(1);
 });

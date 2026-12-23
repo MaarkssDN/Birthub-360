@@ -1,6 +1,9 @@
 import { useCallback, useState } from 'react';
+import { safeStorageGet, safeStorageSet } from '../../lib/safeStorage.js';
+import { useCallback, useId, useState } from 'react';
 import { ModuleNavPanel } from './ModuleNavPanel.js';
 import { ModuleRail } from './ModuleRail.js';
+import { readShellStorage, writeShellStorage } from './safeStorage.js';
 import type { TabType } from './tabMeta.js';
 import './Sidebar.css';
 
@@ -31,15 +34,21 @@ interface SidebarProps {
 export function Sidebar({ activeTab, mobileOpen = false, onCloseMobile }: SidebarProps) {
   const [panelCollapsed, setPanelCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
-    return window.localStorage.getItem(PANEL_COLLAPSED_KEY) === 'true';
+    return safeStorageGet(PANEL_COLLAPSED_KEY) === 'true';
   });
+  const [panelCollapsed, setPanelCollapsed] = useState(
+    () => readShellStorage('local', PANEL_COLLAPSED_KEY) === 'true',
+  );
+
+  const panelId = useId();
 
   const togglePanel = useCallback(() => {
     setPanelCollapsed((prev) => {
       const next = !prev;
       if (typeof window !== 'undefined') {
-        window.localStorage.setItem(PANEL_COLLAPSED_KEY, String(next));
+        safeStorageSet(PANEL_COLLAPSED_KEY, String(next));
       }
+      writeShellStorage('local', PANEL_COLLAPSED_KEY, String(next));
       return next;
     });
   }, []);
@@ -59,9 +68,9 @@ export function Sidebar({ activeTab, mobileOpen = false, onCloseMobile }: Sideba
 
   return (
     <div className="bh-sidebar relative z-30 hidden h-full shrink-0 lg:flex">
-      <ModuleRail panelCollapsed={panelCollapsed} onTogglePanel={togglePanel} />
+      <ModuleRail panelCollapsed={panelCollapsed} onTogglePanel={togglePanel} panelId={panelId} />
       {!panelCollapsed && (
-        <div className="bh-sidebar-panel hidden w-[248px] shrink-0 border-r border-line/80 lg:flex lg:flex-col">
+        <div id={panelId} className="bh-sidebar-panel hidden w-[248px] shrink-0 border-r border-line/80 lg:flex lg:flex-col">
           <ModuleNavPanel activeTab={activeTab} />
         </div>
       )}

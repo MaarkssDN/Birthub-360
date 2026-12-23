@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { getTenantId } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
-import { enrichCompany } from '../../prospecting/services/enrichment.service.js';
 import type { IEnrichedLead } from '../../../types/prospecting.js';
+import { enrichCompany } from '../../prospecting/services/enrichment.service.js';
 import { CommercialAIService } from '../services/CommercialAIService.js';
 
 /**
@@ -18,8 +18,9 @@ import { CommercialAIService } from '../services/CommercialAIService.js';
  * - Matriz de objeções prováveis
  */
 export const leadEnrichmentTool = tool(
-  async ({ leadId, organizationId: explicitOrgId, runExternalProviders }) => {
-    const organizationId = getTenantId() || explicitOrgId;
+  async ({ leadId, runExternalProviders }) => {
+    const organizationId = getTenantId(); // tenant só do contexto confiável, nunca dos args da LLM
+    const organizationId = getTenantId();
     if (!organizationId) {
       return JSON.stringify(
         {
@@ -143,15 +144,13 @@ export const leadEnrichmentTool = tool(
     
     Parâmetros:
     - leadId: ID do lead no CRM
-    - runExternalProviders: (opcional) se true, executa também o enriquecimento externo da empresa (CNPJ, Apollo, Hunter, Notícias)
-    - organizationId: (opcional, resolvido automaticamente do contexto do tenant)`,
+    - runExternalProviders: (opcional) se true, executa também o enriquecimento externo da empresa (CNPJ, Apollo, Hunter, Notícias)`,
     schema: z.object({
       leadId: z.string().describe('ID do lead no CRM'),
       runExternalProviders: z
         .boolean()
         .optional()
         .describe('Se true, consulta também BrasilAPI/Apollo/Hunter para atualizar a empresa'),
-      organizationId: z.string().optional().describe('ID da organização (opcional)'),
     }),
   },
 );

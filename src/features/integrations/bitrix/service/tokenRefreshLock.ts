@@ -1,8 +1,9 @@
 /**
  * @deprecated ONDA-034 (T04): zero callers de produção (apenas `__tests__/tokenRefreshLock.test.ts`).
- * O fluxo canônico de refresh de token OAuth Bitrix24 vive em
- * `src/features/integrations/bitrix/service/connections.ts` /
- * `src/features/integrations/bitrix/service/client.ts`. Não adicionar novos usos.
+ * Verdade de estado: NÃO existe fluxo OAuth de refresh em produção — a autenticação real é
+ * webhook por tenant (URL com token cifrada em BitrixConnection.webhookUrl, ver
+ * connections.ts/client.ts/settings.ts). Este lock só deve ser ligado se OAuth virar
+ * requisito, com schema de tokens por tenant antes. Não adicionar novos usos.
  */
 import { logger } from '../../../../lib/logger.js';
 import { acquireDistributedLock } from '../../../../lib/queue/distributedLock.js';

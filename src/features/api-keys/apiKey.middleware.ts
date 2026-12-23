@@ -18,6 +18,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { AuditService } from '../../lib/audit/audit.service.js';
 import { logger } from '../../lib/logger.js';
 import { requestContext } from '../../lib/async-context.js';
+import { logger } from '../../lib/logger.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
 import { AppError } from '../../shared/middlewares/errorHandler.js';
 import {
@@ -182,6 +183,13 @@ export function apiKeyAuth(requiredScope?: ApiKeyScope, depsOverride?: Partial<A
     const rawKey = extractRawKey(req);
     if (!rawKey) {
       await deny(401, 'API key ausente.');
+      res.status(401).json({
+        success: false,
+        code: 'UNAUTHORIZED',
+        error: 'API key ausente.',
+        retryable: false,
+      });
+      res.status(401).json({ success: false, code: 'UNAUTHORIZED', error: 'API key ausente.', retryable: false });
       return;
     }
 
@@ -209,7 +217,24 @@ export function apiKeyAuth(requiredScope?: ApiKeyScope, depsOverride?: Partial<A
         apiKeyId: key.id,
         organizationId: key.organizationId,
         reason: 'organization_not_enabled',
+      res.status(401).json({
+        success: false,
+        code: 'UNAUTHORIZED',
+        error: 'API key inválida, revogada ou expirada.',
+        retryable: false,
       });
+    if (requiredScope && !apiKeyMatchesScope(key, requiredScope)) {
+      logger.warn({ apiKeyId: key.id, scope: requiredScope }, 'API key sem escopo suficiente');
+      res.status(403).json({
+        success: false,
+        code: 'FORBIDDEN',
+        error: 'API key sem permissão para este recurso.',
+        retryable: false,
+      });
+      res.status(401).json({ success: false, code: 'UNAUTHORIZED', error: 'API key inválida, revogada ou expirada.', retryable: false });
+    if (requiredScope && !apiKeyMatchesScope(key, requiredScope)) {
+      logger.warn({ apiKeyId: key.id, scope: requiredScope }, 'API key sem escopo suficiente');
+      res.status(403).json({ success: false, code: 'FORBIDDEN', error: 'API key sem permissão para este recurso.', retryable: false });
       return;
     }
 

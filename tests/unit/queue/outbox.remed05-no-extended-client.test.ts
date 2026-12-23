@@ -128,5 +128,6 @@ describe('REMED-05: nenhum uso do client estendido dentro da UoW (G2)', () => {
       if (!ALLOWED_RUN_FILES.some((r) => r.test(f))) for (const v of findDirectUowRun(src)) violations.push(`${f}: uow.run direto: ${v}`);
     }
     expect(violations).toEqual([]);
-  });
+    // Timeout explícito: varredura de filesystem, 5.023ms na medição etapa 2 sob contenção (etapa 4).
+  }, 60_000);
 });

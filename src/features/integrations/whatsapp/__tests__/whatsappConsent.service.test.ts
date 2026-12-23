@@ -124,6 +124,20 @@ describe('hasWhatsAppOptIn — checagem de envio', () => {
     await expect(hasWhatsAppOptIn(ORG, { leadId: 'lead-x' })).resolves.toBe(false);
   });
 
+  it('destino manda: número de outro contato sem grant bloqueia mesmo com lead consentido', async () => {
+    // O número de destino resolve para contact-2 (revogado); o lead apontaria para um
+    // contato consentido — o grant do lead NÃO pode autorizar envio ao número de outra pessoa.
+    findContactByPhoneMock.mockResolvedValue({ id: 'contact-2', email: null });
+    contactFindFirstMock.mockResolvedValue({
+      customFields: grantedCustomFields({ revokedAt: '2026-12-01T00:00:00Z' }),
+    });
+
+    await expect(
+      hasWhatsAppOptIn(ORG, { leadId: 'lead-1', phoneE164: '+5511988887777' }),
+    ).resolves.toBe(false);
+    expect(leadFindFirstMock).not.toHaveBeenCalled();
+  });
+
   it('fail-closed: consentimento revogado devolve false', async () => {
     leadFindFirstMock.mockResolvedValue({ contactId: 'contact-1' });
     contactFindFirstMock.mockResolvedValue({
@@ -141,7 +155,9 @@ describe('recordWhatsAppOptIn — grant', () => {
 
     const result = await recordWhatsAppOptIn(ORG, {
       leadId: 'lead-1',
-      source: 'manual_record',
+      source: 'verbal_confirmed',
+      channel: 'phone_call',
+      manifestedAt: '2026-12-01T10:00:00Z',
       grantedByUserId: 'user-1',
     });
 
@@ -155,7 +171,9 @@ describe('recordWhatsAppOptIn — grant', () => {
     expect(updateArgs.where).toEqual({ id: 'contact-1', organizationId: ORG });
     expect(updateArgs.data.customFields.outro).toBe('campo');
     const optIn = updateArgs.data.customFields.whatsappOptIn as Record<string, unknown>;
-    expect(optIn.source).toBe('manual_record');
+    expect(optIn.source).toBe('verbal_confirmed');
+    expect(optIn.channel).toBe('phone_call');
+    expect(optIn.manifestedAt).toBe('2026-12-01T10:00:00Z');
     expect(optIn.termsVersion).toBe(WHATSAPP_OPT_IN_TERMS_VERSION);
     expect(optIn.grantedByUserId).toBe('user-1');
     expect(typeof optIn.grantedAt).toBe('string');
@@ -176,7 +194,12 @@ describe('recordWhatsAppOptIn — grant', () => {
       .mockResolvedValueOnce({ id: 'contact-1' }) // resolveContactId (contactId direto)
       .mockResolvedValueOnce({ customFields: grantedCustomFields() }); // leitura para update
 
-    const result = await recordWhatsAppOptIn(ORG, { contactId: 'contact-1', source: 're-grant' });
+    const result = await recordWhatsAppOptIn(ORG, {
+      contactId: 'contact-1',
+      source: 'verbal_confirmed',
+      channel: 'phone_call',
+      manifestedAt: '2026-12-01T10:00:00Z',
+    });
 
     expect(result.recorded).toBe(true);
     expect(recordConsentMock).not.toHaveBeenCalled();
@@ -189,7 +212,12 @@ describe('recordWhatsAppOptIn — grant', () => {
       customFields: grantedCustomFields({ revokedAt: '2026-12-01T00:00:00Z' }),
     });
 
-    await recordWhatsAppOptIn(ORG, { contactId: 'contact-1' });
+    await recordWhatsAppOptIn(ORG, {
+      contactId: 'contact-1',
+      source: 'verbal_confirmed',
+      channel: 'phone_call',
+      manifestedAt: '2026-12-01T10:00:00Z',
+    });
 
     const optIn = (
       contactUpdateMock.mock.calls[0][0] as {
@@ -205,11 +233,67 @@ describe('recordWhatsAppOptIn — grant', () => {
     leadFindFirstMock.mockResolvedValue({ contactId: null });
     findContactByPhoneMock.mockResolvedValue(null);
 
-    const result = await recordWhatsAppOptIn(ORG, { leadId: 'lead-inexistente' });
+    const result = await recordWhatsAppOptIn(ORG, {
+      leadId: 'lead-inexistente',
+      source: 'verbal_confirmed',
+      channel: 'phone_call',
+      manifestedAt: '2026-12-01T10:00:00Z',
+    });
 
     expect(result).toEqual({ recorded: false, contactId: null, reason: 'contact_not_found' });
     expect(contactUpdateMock).not.toHaveBeenCalled();
     expect(recordConsentMock).not.toHaveBeenCalled();
+  });
+
+  it('contactId explícito inexistente no tenant NÃO cai para leadId/telefone', async () => {
+    contactFindFirstMock.mockResolvedValue(null); // contactId não resolve neste tenant
+    leadFindFirstMock.mockResolvedValue({ contactId: 'contact-1' });
+
+    const result = await recordWhatsAppOptIn(ORG, {
+      contactId: 'contact-de-outro-tenant',
+      leadId: 'lead-1',
+      phoneE164: '+5511999990000',
+      source: 'verbal_confirmed',
+      channel: 'phone_call',
+      manifestedAt: '2026-12-01T10:00:00Z',
+    });
+
+    expect(result).toEqual({ recorded: false, contactId: null, reason: 'contact_not_found' });
+    expect(leadFindFirstMock).not.toHaveBeenCalled();
+    expect(findContactByPhoneMock).not.toHaveBeenCalled();
+    expect(contactUpdateMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('recordWhatsAppOptIn — evidência e cadeia (R626-3/R626-6)', () => {
+  it('sem evidência da manifestação do titular não grava grant', async () => {
+    const result = await recordWhatsAppOptIn(ORG, {
+      contactId: 'contact-1',
+      source: 'manual_record',
+      grantedByUserId: 'user-1',
+    });
+    expect(result).toEqual({ recorded: false, contactId: null, reason: 'evidence_required' });
+    expect(contactUpdateMock).not.toHaveBeenCalled();
+    expect(recordConsentMock).not.toHaveBeenCalled();
+  });
+
+  it('falha da cadeia de auditoria é fail-closed: grant não é ativado', async () => {
+    contactFindFirstMock
+      .mockResolvedValueOnce({ id: 'contact-1' })
+      .mockResolvedValueOnce({ customFields: {} });
+    recordConsentMock.mockRejectedValueOnce(new Error('chain down'));
+    const result = await recordWhatsAppOptIn(ORG, {
+      contactId: 'contact-1',
+      source: 'verbal_confirmed',
+      channel: 'phone_call',
+      manifestedAt: '2026-12-01T10:00:00Z',
+    });
+    expect(result).toEqual({
+      recorded: false,
+      contactId: 'contact-1',
+      reason: 'audit_chain_failed',
+    });
+    expect(contactUpdateMock).not.toHaveBeenCalled();
   });
 });
 

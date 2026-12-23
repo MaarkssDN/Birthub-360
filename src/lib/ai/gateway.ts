@@ -86,6 +86,14 @@ export {
   createUntrustedContentGuard,
   UntrustedContentGuard,
 } from './gateway/untrustedContentGuard.js';
+export {
+  assertWithinRequestBudget,
+  createRequestAbortSignal,
+  type RequestAbortSignal,
+  type RequestBudget,
+  RequestDeadlineExceededError,
+  runWithinRequestBudget,
+} from './request-signal.js';
 export { logAiUsage } from './usage-log.js';
 
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
@@ -101,6 +109,9 @@ export async function generateTextOutput(options: {
   fallback?: () => string;
   useCache?: boolean;
   ttlSeconds?: number;
+  /** Abort do chamador (desconexão) — nunca cai no fallback textual. */
+  signal?: AbortSignal;
+  deadlineMs?: number;
 }): Promise<{ text: string }> {
   if (options.useCache && options.organizationId) {
     const cached = await semanticCache.get({
@@ -116,7 +127,10 @@ export async function generateTextOutput(options: {
   }
 
   try {
-    const model = getAiModel(options.feature || 'general');
+    const model = getAiModel(options.feature || 'general', 0.7, 'system', {
+      signal: options.signal,
+      deadlineMs: options.deadlineMs,
+    });
     const messages = [
       new SystemMessage(
         options.systemInstruction || 'Você é um assistente prestativo e profissional.',
@@ -146,6 +160,7 @@ export async function generateTextOutput(options: {
 
     return { text: res.content };
   } catch (err) {
+    if (options.signal?.aborted) throw err;
     if (options.fallback) {
       return { text: options.fallback() };
     }
@@ -162,6 +177,8 @@ export async function generateStructuredOutput<T>(options: {
   fallback?: () => T;
   useCache?: boolean;
   ttlSeconds?: number;
+  signal?: AbortSignal;
+  deadlineMs?: number;
 }): Promise<T> {
   if (options.useCache && options.organizationId) {
     const cached = await semanticCache.get({
@@ -176,7 +193,10 @@ export async function generateStructuredOutput<T>(options: {
     }
   }
 
-  const model = getAiModel(options.feature || 'general');
+  const model = getAiModel(options.feature || 'general', 0.7, 'system', {
+    signal: options.signal,
+    deadlineMs: options.deadlineMs,
+  });
   const messages = [
     new SystemMessage(
       (options.systemInstruction || '') +

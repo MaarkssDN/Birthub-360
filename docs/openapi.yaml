@@ -78,6 +78,11 @@ tags:
     description: >-
       Views salvas (funil + filtros) do pipeline Kanban de leads/negócios — pessoais, escopadas
       por usuário além de organização
+  - name: Onboarding Progress
+    description: >-
+      Progresso de onboarding (first steps, checklist e tour) persistido no servidor por
+      organização+usuário da sessão — B2-17 fase 1 sobre `Setting`
+      (`onboarding_progress_v1`), com versão otimista e migração monotônica do progresso local
   - name: Activities
     description: Agenda e atividades vinculadas a leads
   - name: Notes
@@ -7838,6 +7843,16 @@ paths:
                         description: { type: string }
                         enabled: { type: boolean }
                         isOverridden: { type: boolean }
+                        source:
+                          type: string
+                          enum: [kill-switch, override, rollout, default]
+                          description: Origem do valor efetivo (kill-switch > override > rollout > default). Somente leitura.
+                        rolloutPercentage:
+                          type: integer
+                          nullable: true
+                          minimum: 0
+                          maximum: 100
+                          description: Percentual de rollout por organização do catálogo; null = sem rollout. Nunca editável por ADMIN de tenant.
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -9292,9 +9307,61 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { type: object }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+                items:
+                  type: object
+                  required: [id, provider, label, inboundEventsEnabled, createdAt, updatedAt]
+                  properties:
+                    id: { type: string }
+                    provider: { type: string }
+                    label: { type: string }
+                    inboundEventsEnabled: { type: boolean }
+                    createdAt: { type: string, format: date-time }
+                    updatedAt: { type: string, format: date-time }
+        '401':
+          description: >-
+            Não autenticado. Sem sessão válida (`authenticateToken`):
+            `{ success: false, error: 'Autenticação necessária.' }`; falha ao validar a
+            sessão: `{ success: false, error: 'Invalid session.' }`. Defesa em
+            profundidade do `requireRole` sem `req.user`:
+            `{ success: false, code: UNAUTHORIZED, error: 'Authentication required.' }`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [UNAUTHORIZED] }
+                  error: { type: string }
+        '403':
+          description: >-
+            Acesso negado. Papel sem permissão (`requireRole` ADMIN/GESTOR): envelope
+            `{ success, code: FORBIDDEN, error, requiredRoles, userRole }`. Conta bloqueada,
+            e-mail não autorizado ou usuário sem organização/tenant
+            (`authenticateToken`/`requireTenant`): `{ success, error }`, sem `code`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [FORBIDDEN] }
+                  error: { type: string }
+                  requiredRoles:
+                    type: array
+                    items: { type: string }
+                    example: [ADMIN, GESTOR]
+                  userRole: { type: string, example: SDR }
+        '500':
+          description: Falha interna ao processar a requisição
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error: { type: string }
     post:
       tags: [CRM Externo]
       summary: Cria uma conexão de CRM externo (somente ADMIN/GESTOR)
@@ -9306,12 +9373,27 @@ paths:
               type: object
               required: [provider, label, config]
               properties:
-                provider: { type: string }
+                provider:
+                  type: string
+                  enum: [hubspot, pipedrive, rdstation, monday]
+                  example: hubspot
                 label: { type: string }
                 config:
                   type: object
-                  description: Credenciais/configuração do provider (cifradas em repouso)
-                inboundEventsEnabled: { type: boolean }
+                  description: >-
+                    Credenciais/configuração do provider (cifradas em repouso). Credencial
+                    não vazia exigida: hubspot `accessToken`; pipedrive `apiKey` ou
+                    `accessToken`; rdstation `accessToken` ou `apiKey`; monday `apiKey` ou
+                    `accessToken`. Forma inválida responde 422 sem ecoar a config.
+                  properties:
+                    accessToken: { type: string }
+                    refreshToken: { type: string }
+                    expiresAt: { type: string }
+                    apiKey: { type: string }
+                    domain: { type: string }
+                    boardId: { type: string }
+                    pipelineId: { type: string }
+                inboundEventsEnabled: { type: boolean, default: false }
       responses:
         '201':
           description: Conexão criada
@@ -9319,6 +9401,7 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [id, provider, label]
                 properties:
                   id: { type: string }
                   provider: { type: string }
@@ -9333,11 +9416,54 @@ paths:
                 type: object
                 required: [error]
                 properties:
-                  success: { type: boolean }
                   error: { type: string }
                   details: { type: array, items: { type: object } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '401':
+          description: >-
+            Não autenticado. Sem sessão válida (`authenticateToken`):
+            `{ success: false, error: 'Autenticação necessária.' }`; falha ao validar a
+            sessão: `{ success: false, error: 'Invalid session.' }`. Defesa em
+            profundidade do `requireRole` sem `req.user`:
+            `{ success: false, code: UNAUTHORIZED, error: 'Authentication required.' }`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [UNAUTHORIZED] }
+                  error: { type: string }
+        '403':
+          description: >-
+            Acesso negado. Papel sem permissão (`requireRole` ADMIN/GESTOR): envelope
+            `{ success, code: FORBIDDEN, error, requiredRoles, userRole }`. Conta bloqueada,
+            e-mail não autorizado ou usuário sem organização/tenant
+            (`authenticateToken`/`requireTenant`): `{ success, error }`, sem `code`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [FORBIDDEN] }
+                  error: { type: string }
+                  requiredRoles:
+                    type: array
+                    items: { type: string }
+                    example: [ADMIN, GESTOR]
+                  userRole: { type: string, example: SDR }
+        '422':
+          description: Configuração da conexão inválida para o provider (forma rejeitada pelo schema mínimo); a config não é ecoada na resposta
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [INVALID_CONFIG] }
+                  error: { type: string }
   /integrations/external-crm/{id}:
     parameters:
       - name: id
@@ -9354,10 +9480,63 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [success]
                 properties:
-                  success: { type: boolean }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+                  success: { type: boolean, enum: [true] }
+        '401':
+          description: >-
+            Não autenticado. Sem sessão válida (`authenticateToken`):
+            `{ success: false, error: 'Autenticação necessária.' }`; falha ao validar a
+            sessão: `{ success: false, error: 'Invalid session.' }`. Defesa em
+            profundidade do `requireRole` sem `req.user`:
+            `{ success: false, code: UNAUTHORIZED, error: 'Authentication required.' }`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [UNAUTHORIZED] }
+                  error: { type: string }
+        '403':
+          description: >-
+            Acesso negado. Papel sem permissão (`requireRole` ADMIN/GESTOR): envelope
+            `{ success, code: FORBIDDEN, error, requiredRoles, userRole }`. Conta bloqueada,
+            e-mail não autorizado ou usuário sem organização/tenant
+            (`authenticateToken`/`requireTenant`): `{ success, error }`, sem `code`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [FORBIDDEN] }
+                  error: { type: string }
+                  requiredRoles:
+                    type: array
+                    items: { type: string }
+                    example: [ADMIN, GESTOR]
+                  userRole: { type: string, example: SDR }
+        '400':
+          description: ID obrigatório
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error: { type: string }
+        '500':
+          description: Falha interna ao processar a requisição
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error: { type: string }
   /integrations/external-crm/{id}/test:
     parameters:
       - name: id
@@ -9374,13 +9553,109 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [success, valid, message]
                 properties:
+                  success: { type: boolean, enum: [true] }
+                  valid: { type: boolean, enum: [true] }
+                  message: { type: string, enum: ['Conexão validada com sucesso!'] }
                   success: { type: boolean }
                   valid: { type: boolean }
                   message: { type: string }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400':
+          description: Credenciais inválidas ou sem permissão de acesso no CRM externo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  valid: { type: boolean, enum: [false] }
+                  error: { type: string }
+        '401':
+          description: >-
+            Não autenticado. Sem sessão válida (`authenticateToken`):
+            `{ success: false, error: 'Autenticação necessária.' }`; falha ao validar a
+            sessão: `{ success: false, error: 'Invalid session.' }`. Defesa em
+            profundidade do `requireRole` sem `req.user`:
+            `{ success: false, code: UNAUTHORIZED, error: 'Authentication required.' }`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [UNAUTHORIZED] }
+                  error: { type: string }
+        '403':
+          description: >-
+            Acesso negado. Papel sem permissão (`requireRole` ADMIN/GESTOR): envelope
+            `{ success, code: FORBIDDEN, error, requiredRoles, userRole }`. Conta bloqueada,
+            e-mail não autorizado ou usuário sem organização/tenant
+            (`authenticateToken`/`requireTenant`): `{ success, error }`, sem `code`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [FORBIDDEN] }
+                  error: { type: string }
+                  requiredRoles:
+                    type: array
+                    items: { type: string }
+                    example: [ADMIN, GESTOR]
+                  userRole: { type: string, example: SDR }
+                  success: { type: boolean }
+                  valid: { type: boolean }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Configuração da conexão inválida (provider desconhecido ou config ilegível)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  valid: { type: boolean, enum: [false] }
+                  error: { type: string }
+        '429':
+          description: Limite dedicado de testes de conexão excedido para o tenant/usuário
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  valid: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [RATE_LIMITED] }
+                  error: { type: string }
+        '500':
+          description: Falha ao validar credenciais
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  error: { type: string }
+        '502':
+          description: CRM externo indisponível (rede, limite ou falha do provider); não indica credencial inválida
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  valid: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [CRM_PROVIDER_UNAVAILABLE] }
+                  error: { type: string }
+                  success: { type: boolean }
+                  valid: { type: boolean }
         '500': { $ref: '#/components/responses/InternalError' }
   /integrations/external-crm/{id}/sync:
     parameters:
@@ -9391,23 +9666,83 @@ paths:
     post:
       tags: [CRM Externo]
       summary: Dispara a sincronização/importação manual de leads do CRM externo (somente ADMIN/GESTOR)
+      description: >-
+        A importação de leads de CRMs externos ainda não está implementada (auditoria
+        2026-11-15, P1-01): conexão existente responde 501 explícito, sem falso sucesso.
+        O 200 com importedCount volta quando o importador real existir.
       responses:
-        '200':
-          description: Sincronização executada com sucesso
+        '400':
+          description: ID obrigatório
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error: { type: string }
+        '401':
+          description: >-
+            Não autenticado. Sem sessão válida (`authenticateToken`):
+            `{ success: false, error: 'Autenticação necessária.' }`; falha ao validar a
+            sessão: `{ success: false, error: 'Invalid session.' }`. Defesa em
+            profundidade do `requireRole` sem `req.user`:
+            `{ success: false, code: UNAUTHORIZED, error: 'Authentication required.' }`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [UNAUTHORIZED] }
+                  error: { type: string }
+        '403':
+          description: >-
+            Acesso negado. Papel sem permissão (`requireRole` ADMIN/GESTOR): envelope
+            `{ success, code: FORBIDDEN, error, requiredRoles, userRole }`. Conta bloqueada,
+            e-mail não autorizado ou usuário sem organização/tenant
+            (`authenticateToken`/`requireTenant`): `{ success, error }`, sem `code`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [FORBIDDEN] }
+                  error: { type: string }
+                  requiredRoles:
+                    type: array
+                    items: { type: string }
+                    example: [ADMIN, GESTOR]
+                  userRole: { type: string, example: SDR }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500':
+          description: Falha ao sincronizar com CRM externo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, error]
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  error: { type: string }
+        '501':
+          description: Importação de leads do CRM externo ainda não implementada; nenhuma sincronização é executada
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+          description: Importação de leads deste CRM ainda não disponível
           content:
             application/json:
               schema:
                 type: object
                 properties:
+                  success: { type: boolean, enum: [false] }
                   success: { type: boolean }
-                  importedCount: { type: integer }
-                  nextCursor: { type: string, nullable: true }
-                  message: { type: string }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '500': { $ref: '#/components/responses/InternalError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+                  code: { type: string, enum: [NOT_IMPLEMENTED] }
+                  error: { type: string }
 
   /integrations/{id}/ping:
     parameters:
@@ -9682,6 +10017,146 @@ paths:
           description: Excluída
         '404':
           $ref: '#/components/responses/NotFound'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /onboarding/progress:
+    get:
+      tags: [Onboarding Progress]
+      summary: Consulta o progresso de onboarding do usuário autenticado
+      description: >-
+        Escopo é sempre `organizationId`+`userId` da sessão (`authenticateToken` +
+        `requireTenant`) — não existe parâmetro para consultar progresso de terceiro.
+        Sem registro gravado, responde 200 com o estado vazio (`version: 0`), nunca 404.
+      responses:
+        '200':
+          description: Estado atual do progresso (vazio quando ainda não há registro)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnboardingProgressEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Onboarding Progress]
+      summary: Substitui o progresso de onboarding (full replace com versão otimista)
+      description: >-
+        `baseVersion` deve ser a `version` vigente lida no GET. Corpo idêntico ao estado
+        vigente responde 200 sem incrementar a versão (retry idempotente, mesmo com
+        `baseVersion` antiga); divergência de versão com corpo diferente responde 409 com
+        o estado atual em `current` para reconciliação. `organizationId`/`userId` no corpo
+        são rejeitados com 422 (schema estrito) — o escopo vem só da sessão. Ids de
+        `firstSteps.completedIds` fora do catálogo/audiência do papel da sessão são 422
+        sem gravar. Aceita o header opcional `X-Idempotency-Key` (≤ 255 chars, namespaced
+        por organização): mesma chave+payload repete a resposta 2xx original com
+        `X-Idempotent-Replay: true`; mesma chave com payload diferente é 409.
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: false
+          description: Chave de idempotência da mutação (opcional)
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OnboardingProgressPutRequest' }
+      responses:
+        '200':
+          description: Progresso gravado (ou retry idêntico sem nova versão)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnboardingProgressEnvelope' }
+        '409':
+          description: >-
+            Conflito de versão (`progress_version_conflict`, com o estado vigente em
+            `current`) ou de chave de idempotência reutilizada com payload diferente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnboardingProgressConflict' }
+        '422':
+          description: >-
+            Corpo inválido (schema estrito, tetos/formato de ids) ou passo de firstSteps
+            fora do catálogo/audiência do papel — `details` traz as issues/ids inválidos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '400':
+          description: '`X-Idempotency-Key` acima de 255 caracteres (`INVALID_IDEMPOTENCY_KEY`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Onboarding Progress]
+      summary: Apaga o progresso de onboarding do usuário autenticado
+      description: >-
+        Idempotente — apagar sem registro gravado também responde 200 com o estado vazio.
+        Aceita o header opcional `X-Idempotency-Key`, como no PUT.
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: false
+          description: Chave de idempotência da mutação (opcional)
+          schema: { type: string, maxLength: 255 }
+      responses:
+        '200':
+          description: Progresso apagado (estado vazio)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnboardingProgressEnvelope' }
+        '400':
+          description: '`X-Idempotency-Key` acima de 255 caracteres (`INVALID_IDEMPOTENCY_KEY`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /onboarding/progress/migrate:
+    post:
+      tags: [Onboarding Progress]
+      summary: Migra o progresso local (localStorage) com merge monotônico
+      description: >-
+        Merge que só avança: união de `completedIds`, OR de `dismissed`/`seen` e
+        `tour.currentStep` vigente preservado quando já existe. `migratedAt` é gravado uma
+        única vez; repetir a mesma migração responde 200 sem incrementar a versão. Mesmas
+        validações do PUT (schema estrito, catálogo/audiência de firstSteps → 422) e mesmo
+        header opcional `X-Idempotency-Key`.
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: false
+          description: Chave de idempotência da mutação (opcional)
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OnboardingProgressMigrateRequest' }
+      responses:
+        '200':
+          description: Progresso após o merge monotônico
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnboardingProgressEnvelope' }
+        '409':
+          description: Chave de idempotência reutilizada com payload diferente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OnboardingProgressConflict' }
+        '422':
+          description: >-
+            Corpo inválido (schema estrito, `source` diferente de `localStorage-v1`,
+            tetos/formato de ids) ou passo de firstSteps fora do catálogo/audiência
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '400':
+          description: '`X-Idempotency-Key` acima de 255 caracteres (`INVALID_IDEMPOTENCY_KEY`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -15531,6 +16006,107 @@ components:
             `true` para 5xx e timeouts (408/504) — falha transitória do servidor/upstream, repetir
             a mesma requisição pode funcionar. `false` para os demais 4xx (validação, autenticação,
             autorização, conflito, não encontrado) — o pedido em si precisa mudar antes de repetir.
+
+    OnboardingProgressCompletedIds:
+      type: array
+      description: >-
+        Ids de passos concluídos (deduplicados pelo servidor). `firstSteps` valida contra o
+        catálogo filtrado pela audiência do papel da sessão; `checklist` aceita ids
+        bem-formados até o catálogo server-side do H30.
+      maxItems: 100
+      items:
+        type: string
+        minLength: 1
+        maxLength: 64
+        pattern: '^[A-Za-z0-9_-]+$'
+    OnboardingProgressFlows:
+      type: object
+      description: >-
+        Estado dos três fluxos de onboarding. Objeto estrito — campos extras (inclusive
+        `organizationId`/`userId`) são rejeitados com 422.
+      additionalProperties: false
+      required: [firstSteps, checklist, tour]
+      properties:
+        firstSteps:
+          type: object
+          additionalProperties: false
+          required: [completedIds, dismissed]
+          properties:
+            completedIds: { $ref: '#/components/schemas/OnboardingProgressCompletedIds' }
+            dismissed: { type: boolean }
+        checklist:
+          type: object
+          additionalProperties: false
+          required: [completedIds]
+          properties:
+            completedIds: { $ref: '#/components/schemas/OnboardingProgressCompletedIds' }
+        tour:
+          type: object
+          additionalProperties: false
+          required: [seen, currentStep]
+          properties:
+            seen: { type: boolean }
+            currentStep:
+              type: integer
+              minimum: 0
+              maximum: 1000
+              nullable: true
+              description: Passo atual do tour; `null` quando não há retomada pendente
+    OnboardingProgressState:
+      type: object
+      description: Estado persistido do progresso (um registro por organização+usuário)
+      required: [schemaVersion, version, updatedAt, migratedAt, flows]
+      properties:
+        schemaVersion: { type: integer, enum: [1] }
+        version:
+          type: integer
+          minimum: 0
+          description: Versão otimista — usar como `baseVersion` no próximo PUT
+        updatedAt: { type: string, format: date-time, nullable: true }
+        migratedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Quando a migração do progresso local foi aplicada (uma única vez)
+        flows: { $ref: '#/components/schemas/OnboardingProgressFlows' }
+    OnboardingProgressEnvelope:
+      type: object
+      required: [success, progress]
+      properties:
+        success: { type: boolean, example: true }
+        progress: { $ref: '#/components/schemas/OnboardingProgressState' }
+    OnboardingProgressPutRequest:
+      type: object
+      description: Formato de `putProgressSchema` (onboardingProgress.schema.ts) — objeto estrito
+      additionalProperties: false
+      required: [baseVersion, flows]
+      properties:
+        baseVersion:
+          type: integer
+          minimum: 0
+          description: '`version` vigente lida no GET (0 para o primeiro registro)'
+        flows: { $ref: '#/components/schemas/OnboardingProgressFlows' }
+    OnboardingProgressMigrateRequest:
+      type: object
+      description: Formato de `migrateProgressSchema` (onboardingProgress.schema.ts) — objeto estrito
+      additionalProperties: false
+      required: [source, flows]
+      properties:
+        source: { type: string, enum: [localStorage-v1] }
+        flows: { $ref: '#/components/schemas/OnboardingProgressFlows' }
+    OnboardingProgressConflict:
+      type: object
+      description: >-
+        Dois conflitos possíveis: versão otimista divergente (`error:
+        progress_version_conflict`, com o estado vigente em `current` para reconciliação)
+        ou `X-Idempotency-Key` reutilizada com payload diferente (`code:
+        IDEMPOTENCY_KEY_CONFLICT`, sem `current`).
+      required: [success, error]
+      properties:
+        success: { type: boolean, example: false }
+        error: { type: string }
+        code: { type: string, enum: [IDEMPOTENCY_KEY_CONFLICT] }
+        current: { $ref: '#/components/schemas/OnboardingProgressState' }
 
     IntegrationPingRequest:
       type: object

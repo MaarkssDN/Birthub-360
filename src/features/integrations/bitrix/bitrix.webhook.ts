@@ -9,6 +9,7 @@ import type { BitrixWebhookEventPayload } from '../../../shared/contracts/domain
 import { routeParam } from '../../../shared/http/routeParams.js';
 import {
   claimWebhookDelivery,
+  releaseWebhookDelivery,
   validateWebhookTimestamp,
   webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
@@ -37,12 +38,22 @@ import { bitrixSyncFailuresTotal } from './service/metrics.js';
 
 const SUPPORTED_EVENTS: Record<
   string,
-  { entity: 'lead' | 'deal'; idField: 'bitrixLeadId' | 'bitrixDealId' }
+  {
+    entity: 'lead' | 'deal';
+    idField: 'bitrixLeadId' | 'bitrixDealId';
+    action: 'upsert' | 'delete';
+  }
 > = {
-  ONCRMLEADADD: { entity: 'lead', idField: 'bitrixLeadId' },
-  ONCRMLEADUPDATE: { entity: 'lead', idField: 'bitrixLeadId' },
-  ONCRMDEALADD: { entity: 'deal', idField: 'bitrixDealId' },
-  ONCRMDEALUPDATE: { entity: 'deal', idField: 'bitrixDealId' },
+  ONCRMLEADADD: { entity: 'lead', idField: 'bitrixLeadId', action: 'upsert' },
+  ONCRMLEADUPDATE: { entity: 'lead', idField: 'bitrixLeadId', action: 'upsert' },
+  ONCRMDEALADD: { entity: 'deal', idField: 'bitrixDealId', action: 'upsert' },
+  ONCRMDEALUPDATE: { entity: 'deal', idField: 'bitrixDealId', action: 'upsert' },
+  // Sem tratar DELETE, o lead local seguia "synced" apontando para um registro que não
+  // existe mais no portal — todo push outbound falhava para sempre e o drift scan
+  // reportava missing-remote eterno. O registro local NÃO é apagado (anti-destruição):
+  // só desvincula o ID do Bitrix e marca o motivo.
+  ONCRMLEADDELETE: { entity: 'lead', idField: 'bitrixLeadId', action: 'delete' },
+  ONCRMDEALDELETE: { entity: 'deal', idField: 'bitrixDealId', action: 'delete' },
 };
 
 function safeEqual(a: string, b: string): boolean {
@@ -84,7 +95,48 @@ async function logInbound(params: {
     );
 }
 
-export async function processEvent(
+// Serialização por entidade (tenant+tipo+registro) dentro do processo: o worker roda com
+// concorrência 5 e o fallback sem fila dispara em background sem limite — dois eventos do
+// mesmo lead em paralelo faziam read-modify-write de `qualification` um sobre o outro
+// (lost update) e podiam gravar fora de ordem. A cadeia por chave garante um por vez por
+// entidade sem bloquear entidades distintas. (Entre réplicas, a fila + jobId por fingerprint
+// continua sendo a dedupe; esta trava cobre o processo e o fallback.)
+const entityChains = new Map<string, Promise<void>>();
+
+export function processEvent(
+  organizationId: string,
+  connectionId: string,
+  webhookUrl: string,
+  eventType: string,
+  bitrixRecordId: string,
+  deliveryFingerprint: string,
+): Promise<void> {
+  const spec = SUPPORTED_EVENTS[eventType];
+  if (!spec) return Promise.resolve();
+  const key = `${organizationId}:${spec.entity}:${bitrixRecordId}`;
+  const previous = entityChains.get(key) ?? Promise.resolve();
+  const run = previous
+    .catch(() => undefined)
+    .then(() =>
+      processEventSerialized(
+        organizationId,
+        connectionId,
+        webhookUrl,
+        eventType,
+        bitrixRecordId,
+        deliveryFingerprint,
+      ),
+    );
+  entityChains.set(key, run);
+  void run
+    .catch(() => undefined)
+    .finally(() => {
+      if (entityChains.get(key) === run) entityChains.delete(key);
+    });
+  return run;
+}
+
+async function processEventSerialized(
   organizationId: string,
   connectionId: string,
   webhookUrl: string,
@@ -98,6 +150,7 @@ export async function processEvent(
   await requestContext.run({ tenantId: organizationId }, async () => {
     const lead = await prisma.lead.findFirst({
       where: { organizationId, [spec.idField]: bitrixRecordId },
+      include: { contact: { select: { role: true } } },
     });
     if (!lead) {
       // Registro ainda não importado — ver comentário de topo do arquivo sobre por que este
@@ -114,6 +167,27 @@ export async function processEvent(
       return;
     }
 
+    if (spec.action === 'delete') {
+      await prisma.lead.updateMany({
+        where: { id: lead.id, organizationId },
+        data: {
+          [spec.idField]: null,
+          bitrixSyncStatus: 'failed',
+          bitrixSyncError: 'Registro excluído no Bitrix24 — vínculo removido.',
+        },
+      });
+      await logInbound({
+        organizationId,
+        connectionId,
+        entityType: spec.entity,
+        leadId: lead.id,
+        bitrixRecordId,
+        status: 'success',
+        errorMessage: 'Registro excluído no Bitrix24 — vínculo local removido.',
+      });
+      return;
+    }
+
     try {
       const method = spec.entity === 'lead' ? 'crm.lead.get' : 'crm.deal.get';
       const { result: raw } = await callBitrix<{ result: Record<string, unknown> }>(
@@ -125,16 +199,51 @@ export async function processEvent(
       const {
         qualification,
         leadFields: rawLeadFields,
-        contactRole,
+        contactFields,
       } = applyInboundCustomFields(raw, spec.entity, enumMaps);
-      const { source: _ignorada, ...leadFields } = rawLeadFields;
-      void _ignorada;
+      const leadFields = rawLeadFields;
 
       const statusIdKey = spec.entity === 'lead' ? 'STATUS_ID' : 'STAGE_ID';
       const stageId = raw[statusIdKey] as string | undefined;
 
-      await prisma.lead.update({
-        where: { id: lead.id },
+      // Supressão de eco: nosso próprio push outbound dispara ONCRM*UPDATE no Bitrix, que
+      // volta por este webhook. Se nada mudou de fato em relação ao registro local, não
+      // reescreve (inflaria updatedAt e adiaria reclaim de sync órfão) nem republica no
+      // domainEventMesh (workflows/agentes reagiriam a um "evento" que fomos nós que
+      // causamos, podendo empurrar de volta — loop de eco pela camada de automação).
+      const currentQualification = (lead.qualification as Record<string, unknown> | null) ?? {};
+      const qualificationChanged = Object.entries(qualification).some(
+        ([key, value]) => JSON.stringify(currentQualification[key]) !== JSON.stringify(value),
+      );
+      const leadFieldsChanged = Object.entries(leadFields).some(
+        ([key, value]) =>
+          JSON.stringify((lead as Record<string, unknown>)[key]) !== JSON.stringify(value),
+      );
+      const stageChanged = stageId !== undefined && stageId !== lead.bitrixStageLabel;
+      // contactRole presente NÃO é mudança por si: o campo UF de papel vem preenchido em
+      // praticamente todo registro, então tratar presença como mudança anulava a supressão
+      // de eco acima — todo eco do nosso push reescrevia o lead (inflando updatedAt e
+      // adiando o reclaim de sync órfão) e republicava no mesh. Só conta se o papel
+      // difere do já gravado no contato (sem contato vinculado, nada a gravar).
+      const contactRoleChanged =
+        contactRole !== null && lead.contactId !== null && contactRole !== lead.contact?.role;
+      if (!stageChanged && !qualificationChanged && !leadFieldsChanged && !contactRoleChanged) {
+        await logInbound({
+          organizationId,
+          connectionId,
+          entityType: spec.entity,
+          leadId: lead.id,
+          bitrixRecordId,
+          status: 'skipped',
+        });
+        return;
+      }
+
+      // Escrita escopada por tenant (defesa em profundidade além da RLS do requestContext):
+      // updateMany com organizationId nunca toca lead de outra organização, mesmo se o
+      // findFirst acima um dia perder o filtro.
+      const updated = await prisma.lead.updateMany({
+        where: { id: lead.id, organizationId },
         data: {
           ...(stageId ? { bitrixStageLabel: stageId } : {}),
           ...(Object.keys(qualification).length > 0
@@ -148,10 +257,20 @@ export async function processEvent(
           ...leadFields,
         } as Prisma.LeadUpdateInput,
       });
+      if (updated.count === 0) {
+        throw new Error(
+          `Lead ${lead.id} não atualizado: fora do tenant ${organizationId} ou removido durante o processamento`,
+        );
+      }
 
-      if (contactRole && lead.contactId) {
+      if (contactRoleChanged && contactRole && lead.contactId) {
         await prisma.contact
-          .update({ where: { id: lead.contactId }, data: { role: contactRole } })
+          .updateMany({
+            where: { id: lead.contactId, organizationId },
+            data: { role: contactRole },
+          })
+      if (Object.keys(contactFields).length > 0 && lead.contactId) {
+          .update({ where: { id: lead.contactId }, data: contactFields })
           .catch(() => {
             /* contato pode ter sido removido — não bloqueia o resto */
           });
@@ -281,8 +400,13 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
   // bypassRls só cobre ESTE lookup por id (ver allowlist em src/lib/prisma.ts) — não há tenant
   // conhecido ainda nesta linha, só o connectionId da URL. Toda leitura/escrita seguinte roda
   // dentro de requestContext.run({ tenantId: connection.organizationId }) com RLS normal.
+  // Select mínimo pré-autenticação: a webhookUrl (credencial do portal) NÃO é carregada/
+  // decifrada antes de o application_token provar quem chama.
   const connection = await requestContext.run({ bypassRls: true }, () =>
-    prisma.bitrixConnection.findUnique({ where: { id: connectionId } }),
+    prisma.bitrixConnection.findUnique({
+      where: { id: connectionId },
+      select: { id: true, organizationId: true, inboundEventsEnabled: true, webhookSecret: true },
+    }),
   );
 
   if (!connection?.inboundEventsEnabled || !connection.webhookSecret) {
@@ -351,20 +475,41 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
     // Sem fila BullMQ ativa (REDIS_URL/ENABLE_QUEUES desligados): responde 200 imediato e dispara
     // processEvent em background para não bloquear a resposta HTTP do portal Bitrix24.
     res.status(200).json({ success: true, queued: false });
+    // Só após autenticar: carrega a credencial do portal, escopada por tenant.
+    const credential = await requestContext.run({ tenantId: connection.organizationId }, () =>
+      prisma.bitrixConnection.findFirst({
+        where: { id: connection.id, organizationId: connection.organizationId },
+        select: { webhookUrl: true },
+      }),
+    );
+    if (!credential) {
+      logger.error(
+        { connectionId },
+        '[bitrix] Conexão sumiu entre autenticação e processamento do webhook',
+      );
+      return;
+    }
     void processEvent(
       connection.organizationId,
       connection.id,
-      connection.webhookUrl,
+      credential.webhookUrl,
       eventType,
       bitrixRecordId,
       deliveryFingerprint,
-    ).catch((error: any) => {
+    ).catch(async (error: any) => {
+      // Libera o claim de replay: o processamento falhou sem retry automático neste
+      // caminho, então uma reentrega manual do mesmo corpo não pode ser descartada
+      // como duplicada.
+      await releaseWebhookDelivery('bitrix', deliveryFingerprint);
       logger.error(
         { err: error, connectionId, eventType, bitrixRecordId },
         '[bitrix] Falha ao processar evento do webhook de entrada em background',
       );
     });
   } catch (error: any) {
+    // Enqueue falhou e responderemos 500: libera o claim para o retry do Bitrix com o
+    // mesmo corpo ser aceito, em vez de descartado como replay (perda do evento).
+    await releaseWebhookDelivery('bitrix', deliveryFingerprint);
     logger.error(
       { err: error, connectionId, eventType, bitrixRecordId },
       '[bitrix] Falha ao enfileirar evento do webhook de entrada',
@@ -375,7 +520,10 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
 
 export async function processQueuedWebhookEvent(data: BitrixWebhookJobData): Promise<void> {
   const connection = await requestContext.run({ tenantId: data.organizationId }, () =>
-    prisma.bitrixConnection.findUnique({ where: { id: data.connectionId } }),
+    prisma.bitrixConnection.findUnique({
+      where: { id: data.connectionId },
+      select: { organizationId: true, inboundEventsEnabled: true, webhookUrl: true },
+    }),
   );
   if (
     !connection ||

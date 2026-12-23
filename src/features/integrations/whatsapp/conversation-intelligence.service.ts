@@ -4,6 +4,7 @@ import { cleanAndParseJson, getAiModel, logAiUsage } from '../../../lib/ai/gatew
 import { requestContext } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { capRedactedText, redactBasicPii } from '../../../lib/ai/nlp/conversationSummary.js';
 import { assertPiiExternalConsent } from '../../../shared/services/aiPiiConsent.service.js';
 
 // Mensagens antigas demais (fora da janela) não entram no prompt — o objetivo é ler a conversa
@@ -35,10 +36,16 @@ interface ConversationSignalResult {
 }
 
 function buildTranscript(messages: Array<{ direction: string; body: string | null }>): string {
-  return messages
-    .filter((m) => m.body?.trim())
-    .map((m) => `${m.direction === 'inbound' ? 'Cliente' : 'Atlas'}: ${m.body?.trim()}`)
-    .join('\n');
+  return (
+    messages
+      .filter((m) => m.body?.trim())
+      // PII básica redigida antes de qualquer envio ao provedor de IA.
+      .map(
+        (m) =>
+          `${m.direction === 'inbound' ? 'Cliente' : 'Atlas'}: ${redactBasicPii(m.body?.trim() ?? '')}`,
+      )
+      .join('\n')
+  );
 }
 
 function parseModelOutput(raw: string): ConversationSignalResult {
@@ -53,13 +60,20 @@ function parseModelOutput(raw: string): ConversationSignalResult {
         ? parsed.urgency
         : null,
     objections: Array.isArray(parsed.objections)
-      ? parsed.objections.filter((o: unknown): o is string => typeof o === 'string').slice(0, 10)
+      ? parsed.objections
+          .filter((o: unknown): o is string => typeof o === 'string')
+          .slice(0, 10)
+          .map((o) => capRedactedText(o, 200))
       : [],
     budgetMentioned: parsed.budgetMentioned === true,
     nextStep:
-      typeof parsed.nextStep === 'string' && parsed.nextStep.trim() ? parsed.nextStep.trim() : null,
+      typeof parsed.nextStep === 'string' && parsed.nextStep.trim()
+        ? capRedactedText(parsed.nextStep, 280)
+        : null,
     summary:
-      typeof parsed.summary === 'string' && parsed.summary.trim() ? parsed.summary.trim() : null,
+      typeof parsed.summary === 'string' && parsed.summary.trim()
+        ? capRedactedText(parsed.summary, 500)
+        : null,
     confidence:
       typeof parsed.confidence === 'number' ? Math.max(0, Math.min(1, parsed.confidence)) : null,
   };
@@ -126,7 +140,9 @@ export async function analyzeConversation(leadId: string, organizationId: string
     let rawModelOutput: Prisma.InputJsonValue;
     try {
       result = parseModelOutput(response.content);
-      rawModelOutput = cleanAndParseJson<Prisma.InputJsonValue>(response.content);
+      // Minimização: não persistir saída crua nem duplicar o sinal já
+      // sanitizado/capado nas colunas próprias.
+      rawModelOutput = { sanitized: true };
     } catch (error: any) {
       logger.warn({ err: error, leadId }, 'Falha ao interpretar sinal de conversa gerado pela IA');
       result = {
@@ -138,7 +154,25 @@ export async function analyzeConversation(leadId: string, organizationId: string
         summary: null,
         confidence: null,
       };
-      rawModelOutput = { raw: response.content };
+      rawModelOutput = { parseError: true }; // nunca o texto cru do modelo
+    }
+
+    // Dedup (retry do worker / reanálise da mesma janela): se o sinal mais
+    // recente deste lead neste tenant já é idêntico, não cria linha nem
+    // evento de timeline duplicados — contenção de crescimento/retenção.
+    const latest = await prisma.conversationSignal.findFirst({
+      where: { organizationId, leadId, channel: 'whatsapp' },
+      orderBy: { createdAt: 'desc' },
+      select: { messageCount: true, intent: true, urgency: true, summary: true },
+    });
+    if (
+      latest &&
+      latest.messageCount === ordered.length &&
+      latest.intent === result.intent &&
+      latest.urgency === result.urgency &&
+      latest.summary === result.summary
+    ) {
+      return;
     }
 
     await prisma.conversationSignal.create({

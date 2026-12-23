@@ -4,6 +4,8 @@ import { useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar.js';
 import { AppTopbar } from './AppTopbar.js';
 import { OfflineBanner } from './OfflineBanner.js';
+import { InstallBanner } from './InstallBanner.js';
+import { SwUpdateBanner } from './SwUpdateBanner.js';
 import { SkipLink } from '../a11y/index.js';
 import { DataFlowLines } from '../ui/DataFlowLines.js';
 import { VoiceCommandWidget } from '../ui/VoiceCommandWidget.js';
@@ -16,8 +18,8 @@ import { Toaster } from '../ui/Toaster.js';
 import { PageTransition } from './PageTransition.js';
 import { deriveActiveTabFromPath } from './settingsPillarNav.js';
 import type { TabType } from './tabMeta.js';
-import { TAB_META } from './tabMeta.js';
 import { getActiveModuleId } from './moduleRegistry.js';
+import { readShellStorage, writeShellStorage } from './safeStorage.js';
 import { getModuleTheme } from './moduleThemes.js';
 import { SidebarV2 } from './v2/SidebarV2.js';
 import { isDesignV2Enabled, DESIGN_V2_FLAGS } from '../../config/feature-flags.js';
@@ -58,8 +60,7 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
   const saveScroll = () => {
     const el = mainRef.current;
     if (!el) return;
-    if (typeof window === 'undefined') return;
-    window.sessionStorage.setItem(`@birthhub:scroll:${pathname}`, String(Math.round(el.scrollTop)));
+    writeShellStorage('session', `@birthhub:scroll:${pathname}`, String(Math.round(el.scrollTop)));
   };
   const handleMainScroll = () => {
     userScrolledRef.current = true;
@@ -71,10 +72,7 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
   };
   useEffect(() => {
     userScrolledRef.current = false;
-    const saved =
-      typeof window !== 'undefined'
-        ? Number(window.sessionStorage.getItem(`@birthhub:scroll:${pathname}`) ?? 0)
-        : 0;
+    const saved = Number(readShellStorage('session', `@birthhub:scroll:${pathname}`) ?? 0);
     const el = mainRef.current;
     const restore = () => {
       if (el) el.scrollTop = Number.isFinite(saved) ? saved : 0;
@@ -89,11 +87,11 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
     // activeTab deriva de pathname (ou da prop); a rolagem restaura só na troca de rota.
   }, [pathname]);
   useEffect(() => {
-    const meta = TAB_META[activeTab as TabType] ?? TAB_META.dashboard;
-    document.title = `${meta.label} — Birth Hub 360°`;
-    // Foco no <main> (tabIndex={-1}) sem rolar a página: leitores de tela
-    // anunciam a nova vista; quem navega por mouse não percebe mudança visual.
-    // activeTab deriva de pathname — o título/foco só mudam na troca de rota.
+    // document.title é fonte única do useRouteFocusTitle (App), que conhece
+    // overrides por pathname (id4168); aqui só o foco no <main>
+    // (tabIndex={-1}) sem rolar a página: leitores de tela anunciam a nova
+    // vista; quem navega por mouse não percebe mudança visual.
+    // activeTab deriva de pathname — o foco só muda na troca de rota.
     mainRef.current?.focus({ preventScroll: true });
   }, [activeTab]);
   // design.newNavigation (Agente 31, Onda ONDA-DESIGN-PREMIUM): chrome premium
@@ -116,6 +114,8 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
     <div className="relative flex flex-col h-screen h-[100dvh] w-full overflow-hidden bg-bg font-sans text-ink antialiased selection:bg-brand selection:text-on-brand">
       <SkipLink />
       <OfflineBanner />
+      <InstallBanner />
+      <SwUpdateBanner />
 
       <div className="relative flex flex-1 min-h-0 w-full overflow-hidden">
         {/* Sidebar Desktop gerencia o proprio fixed e collapse */}
@@ -134,7 +134,11 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
 
         {/* Conteudo Principal */}
         <div className="flex flex-1 flex-col min-w-0 h-full overflow-hidden">
-          <AppTopbar onOpenMobileNav={toggleMobileNav} activeTab={activeTab as TabType} />
+          <AppTopbar
+            onOpenMobileNav={toggleMobileNav}
+            mobileNavOpen={mobileNavOpen}
+            activeTab={activeTab as TabType}
+          />
 
           {/* id="main-content" + tabIndex={-1}: alvo do SkipLink (WCAG 2.4.1) entregue pelo
               Agente 34 em src/components/a11y/SkipLink.tsx (branch agente/34-accessibility-onda3,
@@ -146,6 +150,7 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
             onScroll={handleMainScroll}
             tabIndex={-1}
             className="bh-app-canvas relative flex-1 overflow-y-auto overflow-x-clip outline-none"
+            className="bh-app-canvas relative flex-1 overflow-y-auto outline-none scroll-pb-[calc(8rem_+_env(safe-area-inset-bottom,0px))]"
             data-module={activeModuleId}
             data-accent={domainAccent}
             data-page-accent={domainAccent}
@@ -160,7 +165,19 @@ export function MainLayout({ children, activeTab: activeTabProp }: MainLayoutPro
             }
           >
             <DataFlowLines />
-            <PageTransition id={pathname}>{children}</PageTransition>
+            {/* Reserva inferior (id4424): os widgets fixos da borda inferior
+                (AssistantsDock ~120px, VoiceCommandWidget, ModuleAgentWidget)
+                cobriam o fim do conteúdo sem rolagem além dele para revelá-lo.
+                pb de 8rem (128px ≥ 120px do dock) + safe-area no wrapper interno
+                — padding no próprio contêiner de rolagem não é confiável entre
+                navegadores — e scroll-pb equivalente no <main> para foco de
+                teclado/âncora não pousar sob os widgets (WCAG 2.4.11). */}
+            <PageTransition
+              id={pathname}
+              className="pb-[calc(8rem_+_env(safe-area-inset-bottom,0px))]"
+            >
+              {children}
+            </PageTransition>
           </main>
         </div>
       </div>

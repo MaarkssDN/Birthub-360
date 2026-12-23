@@ -1,3 +1,4 @@
+import { scrollBehavior } from '@/lib/scrollBehavior';
 import {
   AlertCircle,
   ArrowLeft,
@@ -11,9 +12,10 @@ import {
   Sun,
 } from 'lucide-react';
 import { motion, useInView, useReducedMotion, useScroll, useSpring } from 'framer-motion';
+import { scrollBehavior } from '../../../lib/motion.js';
 import type React from 'react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { BirthHubLogo } from '@/components/brand/BirthHubLogo';
 import { isAuthorizedLoginEmail } from '@/config/access-policy';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,6 +29,7 @@ import { authClient } from '@/lib/auth-client';
 import { SoundFX } from '@/lib/soundEffects';
 import { PillarDetailModal } from '../components/PillarDetailModal.js';
 import { RoiSimulatorModal } from '../components/RoiSimulatorModal.js';
+import { useScrollSpy } from '../hooks/useScrollSpy.js';
 import './Landing360Impeccable.css';
 import {
   CM,
@@ -69,10 +72,17 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
   const abV: HeroVariant = 'A';
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, { stiffness: 80, damping: 30 });
+  // Reduced motion: progresso direto, sem spring autônomo.
+  const progress = reduce ? scrollYProgress : smoothProgress;
   const cardsRef = useRef<HTMLDivElement>(null);
   const cardsInView = useInView(cardsRef, { once: true, margin: '-100px' });
   const cmdRef = useRef<HTMLDivElement>(null);
   const cmdInView = useInView(cmdRef, { once: true, margin: '-80px' });
+  // Scrollspy das âncoras do header/rodapé (ordem do documento).
+  const { activeId: activeSectionId, lockToSection } = useScrollSpy(
+    ['modules', 'how', 'security'],
+    { enabled: screen === 'intro' },
+  );
 
   // Effects
   useEffect(() => {
@@ -114,10 +124,20 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
     setScreen('login');
     if (loc.pathname !== '/login') void nav('/login', { replace: true });
   };
-  const goHome = () => {
+  // CTA como Link: destino endereçável; onClick só som/tracking/limpeza.
+  // Clique modificado (nova guia) não mexe no estado da aba atual.
+  const isModifiedClick = (e: React.MouseEvent) =>
+    e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0;
+  const goLoginLink = (e: React.MouseEvent) => {
+    if (isModifiedClick(e)) return;
+    SoundFX.play('click');
+    trackHeroCtaPrimaryClick(abV, 'cta');
+    setScreen('login');
+  };
+  const goHomeLink = (e: React.MouseEvent) => {
+    if (isModifiedClick(e)) return;
     SoundFX.play('click');
     setScreen('intro');
-    if (loc.pathname === '/login') void nav('/', { replace: true });
   };
   const openPillar = (id: string, t: string, d: string) => {
     SoundFX.play('click');
@@ -136,12 +156,22 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setErr('');
     setOk('');
     setBusy(true);
     try {
       if (authMode === 'forgot') {
-        await authClient.requestPasswordReset({ email, redirectTo: '/reset-password' });
+        const r = await authClient.requestPasswordReset({
+          email,
+          redirectTo: '/reset-password',
+        });
+        // Nunca anunciar envio sem confirmação explícita do provedor.
+        if (r.error || !r.data) {
+          setErr(r.error?.message || 'Não foi possível enviar o link. Tente novamente.');
+          setBusy(false);
+          return;
+        }
         setOk('Link enviado! Verifique seu e-mail.');
         setBusy(false);
         return;
@@ -153,8 +183,8 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
           return;
         }
         const r = await authClient.signUp.email({ email, password: pw, name, callbackURL: '/app' });
-        if (r.error) {
-          setErr(r.error.message || 'Erro ao criar conta.');
+        if (r.error || !r.data) {
+          setErr(r.error?.message || 'Não foi possível confirmar a criação da conta.');
           setBusy(false);
           return;
         }
@@ -173,8 +203,8 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
         rememberMe: rem,
         callbackURL: '/app',
       });
-      if (r.error) {
-        setErr(r.error.message || 'Credenciais inválidas.');
+      if (r.error || !r.data) {
+        setErr(r.error?.message || 'Não foi possível confirmar o acesso. Tente novamente.');
         setBusy(false);
         return;
       }
@@ -184,14 +214,18 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
     setBusy(false);
   };
   const handleSso = async () => {
+    if (busy) return;
     setBusy(true);
     setErr('');
     try {
-      await authClient.signIn.social({
+      const r = await authClient.signIn.social({
         provider: 'microsoft',
         callbackURL: '/app',
         errorCallbackURL: `/login?error=sso_failed`,
       });
+      if (r?.error) {
+        setErr(r.error.message || 'Erro ao iniciar SSO.');
+      }
     } catch {
       setErr('Erro ao iniciar SSO.');
     }
@@ -210,9 +244,9 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
     return (
       <main className="lp">
         <div className="lp-login">
-          <button className="lp-btn lp-btn-i lp-login-back" onClick={goHome} aria-label="Voltar">
+          <Link to="/" replace className="lp-btn lp-btn-i lp-login-back" onClick={goHomeLink} aria-label="Voltar">
             <ArrowLeft className="w-5 h-5" />
-          </button>
+          </Link>
           <motion.div
             className="lp-login-card"
             initial={{ opacity: 0, y: 24 }}
@@ -241,13 +275,14 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               </button>
             </div>
             {err && (
-              <div className="lp-err">
+              <div className="lp-err" role="alert">
+              <div id="landing-auth-error" role="alert" className="lp-err">
                 <AlertCircle className="w-4 h-4" />
                 {err}
               </div>
             )}
             {ok && (
-              <div className="lp-ok">
+              <div className="lp-ok" role="status" aria-live="polite">
                 <CheckCircle2 className="w-4 h-4" />
                 {ok}
               </div>
@@ -256,24 +291,28 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               <form onSubmit={handleAuth}>
                 {authMode === 'signup' && (
                   <div className="lp-fld">
-                    <label htmlFor="landing-auth-name">Nome</label>
+                    <label>Nome</label>
+                    <label htmlFor="landing-auth-name">Nome <span aria-hidden="true">*</span></label>
                     <input
                       id="landing-auth-name"
                       name="name"
+                      type="text"
                       autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Seu nome"
+                      aria-invalid={Boolean(err)}
+                      aria-describedby={err ? 'landing-auth-error' : undefined}
                       required
+                      aria-invalid={err ? true : undefined}
+                      aria-describedby={err ? 'landing-auth-error' : undefined}
                     />
                   </div>
                 )}
                 <div className="lp-fld">
-                  <label htmlFor="landing-auth-email">E-mail</label>
+                  <label>E-mail</label>
+                  <label htmlFor="landing-auth-email">E-mail <span aria-hidden="true">*</span></label>
                   <input
-                    id="landing-auth-email"
-                    name="email"
-                    autoComplete="email"
                     type="email"
                     value={email}
                     onChange={(e) => {
@@ -281,28 +320,33 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
                       setErr('');
                     }}
                     placeholder="seu@email.com"
+                    aria-invalid={Boolean(err)}
+                    aria-describedby={err ? 'landing-auth-error' : undefined}
                     required
+                      aria-invalid={err ? true : undefined}
+                      aria-describedby={err ? 'landing-auth-error' : undefined}
                   />
                 </div>
                 {authMode !== 'forgot' && (
                   <div className="lp-fld">
-                    <label htmlFor="landing-auth-password">Senha</label>
+                    <label>Senha</label>
+                    <label htmlFor="landing-auth-password">Senha <span aria-hidden="true">*</span></label>
                     <div className="lp-fld-pw">
                       <input
-                        id="landing-auth-password"
-                        name="password"
-                        autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
                         type={showPw ? 'text' : 'password'}
                         value={pw}
                         onChange={(e) => setPw(e.target.value)}
                         placeholder="••••••••"
+                        aria-invalid={Boolean(err)}
+                        aria-describedby={err ? 'landing-auth-error' : undefined}
                         required
+                      aria-invalid={err ? true : undefined}
+                      aria-describedby={err ? 'landing-auth-error' : undefined}
                         minLength={6}
                       />
                       <button
                         type="button"
                         className="lp-fld-pw-tog"
-                        aria-label={showPw ? 'Ocultar senha' : 'Mostrar senha'}
                         onClick={() => setShowPw(!showPw)}
                       >
                         {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -392,14 +436,29 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
             ) : (
               <div>
                 <div className="lp-fld">
-                  <label>Domínio corporativo</label>
+                  <label htmlFor="landing-sso-domain">Domínio corporativo</label>
                   <input
+                    id="landing-sso-domain"
+                    name="sso-domain"
+                    type="text"
+                    autoComplete="organization"
+                    inputMode="url"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                  <label htmlFor="sso-domain-impeccable">Domínio corporativo</label>
+                    id="sso-domain-impeccable"
+                    autoComplete="off"
+                    aria-invalid={err ? true : undefined}
+                    aria-describedby={err ? 'landing-auth-error' : undefined}
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
                       setErr('');
                     }}
                     placeholder="empresa.com.br"
+                    aria-invalid={Boolean(err)}
+                    aria-describedby={err ? 'landing-auth-error' : undefined}
                   />
                 </div>
                 <button
@@ -424,10 +483,10 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
 
   /* ═══ INTRO SCREEN ═══════════════════════════════════════════════════════ */
   return (
-    <main className="lp">
+    <main id="main-content" tabIndex={-1} className="lp">
       {/* Scroll progress bar */}
       <motion.div className="lp-progress">
-        <motion.div className="lp-progress-bar" style={{ scaleX: smoothProgress }} />
+        <motion.div className="lp-progress-bar" style={{ scaleX: progress }} />
       </motion.div>
 
       {/* Header */}
@@ -436,21 +495,45 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
           <a href="/" className="lp-logo">
             <BirthHubLogo className="w-9 h-9" /> Birth Hub 360°
           </a>
-          <nav className="lp-nav">
+          <nav aria-label="Navegação principal" className="lp-nav">
             <a href="#modules">Módulos</a>
             <a href="#how">Como funciona</a>
             <a href="#security">Segurança</a>
+          <nav className="lp-nav">
+            <a
+              href="#modules"
+              aria-current={activeSectionId === 'modules' ? 'location' : undefined}
+              onClick={() => lockToSection('modules')}
+            >
+              Módulos
+            </a>
+            <a
+              href="#how"
+              aria-current={activeSectionId === 'how' ? 'location' : undefined}
+              onClick={() => lockToSection('how')}
+            >
+              Como funciona
+            </a>
+            <a
+              href="#security"
+              aria-current={activeSectionId === 'security' ? 'location' : undefined}
+              onClick={() => lockToSection('security')}
+            >
+              Segurança
+            </a>
+          <nav className="lp-nav" aria-label="Navegação principal">
+            <a href="#security" aria-label="Segurança da plataforma">Segurança</a>
           </nav>
           <div className="lp-hdr-acts">
             <button className="lp-btn lp-btn-i" onClick={toggleTheme} aria-label="Alternar tema">
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
-            <button className="lp-btn lp-btn-g lp-btn-sm" onClick={goLogin}>
+            <Link to="/login" replace className="lp-btn lp-btn-g lp-btn-sm" onClick={goLoginLink}>
               Entrar
-            </button>
-            <button className="lp-btn lp-btn-p lp-btn-sm" onClick={goLogin}>
+            </Link>
+            <Link to="/login" replace className="lp-btn lp-btn-p lp-btn-sm" onClick={goLoginLink}>
               Começar
-            </button>
+            </Link>
           </div>
         </div>
       </header>
@@ -492,9 +575,9 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.5 }}
           >
-            <button className="lp-btn lp-btn-p" onClick={goLogin}>
+            <Link to="/login" replace className="lp-btn lp-btn-p" onClick={goLoginLink}>
               Acessar plataforma
-            </button>
+            </Link>
             <button className="lp-btn lp-btn-g" onClick={openSim}>
               Simular ROI
             </button>
@@ -624,7 +707,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               <div className="lp-cmd-widget">
                 <h3>Métricas de Time</h3>
                 <p style={{ color: 'var(--muted)', fontSize: '.875rem' }}>
-                  Performance individual e coletiva com gamificação e coaching.
+                  Performance individual e coletiva da equipe.
                 </p>
               </div>
             </div>
@@ -645,9 +728,10 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
             <h2>Como funciona</h2>
             <p>Da conexão de dados à previsibilidade de receita em quatro passos.</p>
           </motion.div>
-          <div className="lp-flow">
+          {/* biome-ignore lint/a11y/noRedundantRoles: Safari/VoiceOver descarta semântica de lista com list-style:none (id4116) */}
+          <ol role="list" className="lp-flow">
             {FLOW.map((s, i) => (
-              <motion.div
+              <motion.li
                 key={s.title}
                 className="lp-flow-step"
                 initial={{ opacity: 0, y: 24 }}
@@ -657,9 +741,9 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               >
                 <h3>{s.title}</h3>
                 <p>{s.desc}</p>
-              </motion.div>
+              </motion.li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
@@ -758,9 +842,9 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.3 }}
           >
-            <button className="lp-btn lp-btn-p" onClick={goLogin}>
+            <Link to="/login" replace className="lp-btn lp-btn-p" onClick={goLoginLink}>
               Começar agora
-            </button>
+            </Link>
             <button className="lp-btn lp-btn-g" onClick={openSim}>
               Calcular ROI
             </button>
@@ -781,13 +865,25 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               </p>
             </div>
             <div>
-              <h4>Produto</h4>
+              <h3>Produto</h3>
               <ul className="lp-ft-links">
                 <li>
-                  <a href="#modules">Módulos</a>
+                  <a
+                    href="#modules"
+                    aria-current={activeSectionId === 'modules' ? 'location' : undefined}
+                    onClick={() => lockToSection('modules')}
+                  >
+                    Módulos
+                  </a>
                 </li>
                 <li>
-                  <a href="#how">Como funciona</a>
+                  <a
+                    href="#how"
+                    aria-current={activeSectionId === 'how' ? 'location' : undefined}
+                    onClick={() => lockToSection('how')}
+                  >
+                    Como funciona
+                  </a>
                 </li>
                 <li>
                   <button onClick={openSim}>Simulador ROI</button>
@@ -795,10 +891,10 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               </ul>
             </div>
             <div>
-              <h4>Empresa</h4>
+              <h3>Empresa</h3>
               <ul className="lp-ft-links">
                 <li>
-                  <a href="/about">Sobre</a>
+                  <a href="/about" aria-label="Sobre a Birth Hub 360°">Sobre</a>
                 </li>
                 <li>
                   <a href="/careers">Carreiras</a>
@@ -809,7 +905,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               </ul>
             </div>
             <div>
-              <h4>Legal</h4>
+              <h3>Legal</h3>
               <ul className="lp-ft-links">
                 <li>
                   <a href="/privacy">Privacidade</a>
@@ -818,26 +914,28 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
                   <a href="/terms">Termos</a>
                 </li>
                 <li>
-                  <a href="/security">Segurança</a>
+                  <a href="/security" aria-label="Política de segurança">Segurança</a>
                 </li>
               </ul>
             </div>
           </div>
           <div className="lp-ft-bot">
-            <span>© 2024 Birth Hub. Todos os direitos reservados.</span>
+            <span>© <time dateTime={String(new Date().getFullYear())}>{new Date().getFullYear()}</time> Birth Hub. Todos os direitos reservados.</span>
             <span>Feito com excelência no Brasil.</span>
           </div>
         </div>
       </footer>
 
       {/* Scroll to top */}
-      <button
+      <a
+        href="#main-content"
         className={`lp-scroll-top${showTop ? ' lp-scroll-top--vis' : ''}`}
-        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}
+        onClick={() => window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })}
         aria-label="Voltar ao topo"
       >
         <ArrowUp className="w-5 h-5" />
-      </button>
+      </a>
 
       {/* Modals */}
       <PillarDetailModal

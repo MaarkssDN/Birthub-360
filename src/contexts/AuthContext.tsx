@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useEffect } from 'react';
 import {
   canAccessCommercialIntelligence,
   canAccessCopilotoIa,
@@ -11,6 +11,7 @@ import { authClient } from '../lib/auth-client.js';
 
 export interface UserSession {
   id: string;
+  organizationId: string | null;
   name: string;
   email: string;
   role: string;
@@ -18,6 +19,7 @@ export interface UserSession {
   permissions: string[];
   avatarBg: string;
   mustChangePassword: boolean;
+  organizationId?: string | null;
   /** Avatar do usuário (User.image no schema) — já gravado no backend, opcional. Consumidores
    *  devem sempre ter um fallback (iniciais) para quando for null/undefined. */
   image?: string | null;
@@ -84,9 +86,11 @@ function titleForRole(role: string): string {
 // mesmo formato usado pelo middleware de autenticação do servidor (authenticateToken.ts).
 interface SessionUser {
   id: string;
+  organizationId?: string | null;
   name?: string | null;
   email: string;
   role?: string;
+  organizationId?: string | null;
   mustChangePassword?: boolean;
   image?: string | null;
 }
@@ -103,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const permissions = permissionsForRole(role);
         return {
           id: sessionUser.id,
+          organizationId: sessionUser.organizationId ?? null,
           name: sessionUser.name || sessionUser.email.split('@')[0],
           email: sessionUser.email,
           role,
@@ -110,10 +115,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           permissions,
           avatarBg: 'bg-gradient-to-r from-blue-500 to-indigo-500',
           mustChangePassword: !!sessionUser.mustChangePassword,
+          organizationId: sessionUser.organizationId ?? null,
           image: sessionUser.image ?? null,
         };
       })()
     : null;
+
+  // Fila offline namespacada por tenant:usuário da sessão: sem isso o
+  // singleton usaria a fila global e poderia reenviar mutações de outra
+  // conta sob esta sessão. Sem organização na sessão, escopo fica null
+  // (itens com dono em quarentena, nunca enviados).
+  const offlineScope =
+    currentUser?.organizationId && currentUser.id
+      ? `${currentUser.organizationId}:${currentUser.id}`
+      : null;
+  useEffect(() => {
+    if (isPending) return;
+    let cancelled = false;
+    void import('../features/mobile/offlineSync.service.js')
+      .then(async ({ offlineSyncService }) => {
+        if (!cancelled) await offlineSyncService.setTenantScope(offlineScope);
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [offlineScope, isPending]);
+  // Fila offline (áudio de campo/PII) vinculada ao escopo tenant+usuário da
+  // sessão: sem sessão, nada enfileira/sincroniza; troca de conta troca a
+  // chave de storage e nunca reenvia itens da conta anterior.
+  const sessionScope =
+    sessionUser?.id && sessionUser.organizationId
+      ? `${sessionUser.organizationId}:${sessionUser.id}`
+        if (!cancelled) await offlineSyncService.setTenantScope(sessionScope);
+      .catch(() => {
+        // Fila indisponível: singleton é fail-closed sem escopo vinculado.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionScope]);
 
   const logout = async () => {
     try {
@@ -135,13 +174,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // gravar essas chaves e nada as removia no logout; hoje a auth real é cookie de
       // sessão do better-auth, mas a chave residual sobreviveria ao signOut. Import
       // dinâmico pelo mesmo motivo do offlineSyncService abaixo (mobile fora do bundle
-      // inicial de auth). Síncrono e à prova de falha: se o módulo não carregar, não há
-      // nada a purgar além do que o bootstrap (src/main.tsx) já removeu.
+      // inicial de auth).
+      // H80 19/12/2026: purgeAll() (tokens do cofre + scrub) em vez de só scrub —
+      // purgeAll existia sem chamador de produção. Timeout de 3s como no expurgo
+      // offline abaixo: backend nativo futuro travado não pode pendurar o logout
+      // sem redirect; falha é logada e o logout segue (best-effort).
       try {
         const { mobileTokenStorage } = await import('../mobile/security/storage.js');
-        mobileTokenStorage.scrubInsecureLocalStorage();
-      } catch {
-        // Storage module indisponível — segue o logout normalmente.
+        const purge = mobileTokenStorage.purgeAll().then(() => 'done' as const);
+        const timeout = new Promise<'timeout'>((resolve) =>
+          setTimeout(() => resolve('timeout'), 3000),
+        );
+        const outcome = await Promise.race([purge, timeout]);
+        if (outcome === 'timeout') {
+          console.warn('[Auth] Purge de credenciais mobile excedeu 3s no logout; seguindo.');
+        }
+      } catch (err) {
+        console.error('Erro ao purgar credenciais mobile no logout:', err);
       }
       // EXP-03: expurgo da fila offline criptografada (PII/LGPD e isolamento entre
       // usuários no mesmo dispositivo). `clearQueue()` remove as chaves
@@ -154,7 +203,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // pelo expurgo (o resíduo, se houver, é purgado no próximo logout).
       try {
         const { offlineSyncService } = await import('../features/mobile/offlineSync.service.js');
-        const purge = offlineSyncService.clearQueue().then(() => 'done' as const);
+        const purge = offlineSyncService
+          .clearQueue()
+          .then(() => offlineSyncService.setTenantScope(null))
+          .then(() => 'done' as const);
         const timeout = new Promise<'timeout'>((resolve) =>
           setTimeout(() => resolve('timeout'), 3000),
         );

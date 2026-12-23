@@ -143,10 +143,17 @@ describe('whatsapp.routes', () => {
     });
 
     it('GET /status consulta o status da organização do token', async () => {
-      getStatusMock.mockResolvedValue({ connected: false });
+      getStatusMock.mockResolvedValue({ status: 'connecting', qr: 'data:image/png;base64,QR' });
       const res = await request(buildApp(sdr)).get('/wa/status');
-      expect(res.body.data).toEqual({ connected: false });
+      // SDR vê o status, nunca o QR (credencial de vínculo da sessão do tenant).
+      expect(res.body.data).toEqual({ status: 'connecting', qr: null });
       expect(getStatusMock).toHaveBeenCalledWith(ORG);
+    });
+
+    it('GET /status expõe o QR somente para gestão (ADMIN/GESTOR)', async () => {
+      getStatusMock.mockResolvedValue({ status: 'connecting', qr: 'data:image/png;base64,QR' });
+      const res = await request(buildApp(admin)).get('/wa/status');
+      expect(res.body.data).toEqual({ status: 'connecting', qr: 'data:image/png;base64,QR' });
     });
   });
 
@@ -277,5 +284,49 @@ describe('whatsapp.routes', () => {
         .send({ action: 'grant', contactId: 'c' });
       expect(res.status).toBe(500);
     });
+  });
+});
+
+describe('POST /send — validação de borda', () => {
+  it('400 para number/text não-texto ou texto acima do teto, sem enfileirar', async () => {
+    for (const body of [
+      { number: 11999990000, text: 'oi' },
+      { number: '11999990000', text: { x: 1 } },
+      { number: '11999990000', text: 'a'.repeat(4097) },
+      {},
+    ]) {
+      const res = await request(buildApp(sdr)).post('/wa/send').send(body);
+      expect(res.status).toBe(400);
+    }
+    expect(enqueueMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /send — limiter dedicado por organização', () => {
+  it('429 após 60 envios/15min da mesma org, sem enfileirar; outra org segue 202', async () => {
+    const floodOrg = { organizationId: 'org-flood', id: 'user-9', role: 'SDR' };
+    const app = buildApp(floodOrg);
+    for (let i = 0; i < 60; i++) {
+      const res = await request(app).post('/wa/send').send({ number: '11999990000', text: 'oi' });
+      expect(res.status).toBe(202);
+    }
+    const blocked = await request(app).post('/wa/send').send({ number: '11999990000', text: 'oi' });
+    expect(blocked.status).toBe(429);
+    expect(enqueueMock).toHaveBeenCalledTimes(60);
+
+    const otherOrg = await request(
+      buildApp({ organizationId: 'org-outra', id: 'user-10', role: 'SDR' }),
+    )
+      .post('/wa/send')
+      .send({ number: '11999990000', text: 'oi' });
+    expect(otherOrg.status).toBe(202);
+  });
+});
+
+describe('GET /messages — telefone inválido não degrada para sem filtro', () => {
+  it('400 e nenhuma query quando phone não normaliza', async () => {
+    const res = await request(buildApp(sdr)).get('/wa/messages?phone=abc');
+    expect(res.status).toBe(400);
+    expect(prismaMock.whatsAppMessage.findMany).not.toHaveBeenCalled();
   });
 });

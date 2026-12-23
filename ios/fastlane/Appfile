@@ -1,0 +1,4 @@
+# Identidade do app iOS. Nenhum segredo neste arquivo: team e credenciais
+# vêm exclusivamente de variáveis de ambiente/CI.
+app_identifier("br.com.birthhub360.prospector")
+team_id(ENV["APPLE_TEAM_ID"]) unless ENV["APPLE_TEAM_ID"].to_s.empty?

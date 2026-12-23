@@ -90,6 +90,13 @@ vi.mock('../../../src/features/automations/application/stagnation-scanner.servic
   createStagnationScannerWorker: vi.fn(workerStub),
   scheduleStagnationScannerJob: vi.fn(async () => undefined),
 }));
+vi.mock(
+  '../../../src/features/intelligence/jobs/compensationIntentRecovery.worker.js',
+  () => ({
+    createCompensationIntentRecoveryWorker: vi.fn(workerStub),
+    scheduleCompensationIntentRecoveryJob: vi.fn(async () => undefined),
+  }),
+);
 
 import { startEmbeddedWorkers } from '../../../src/bootstrap/workers.js';
 import { createLeadsWorker } from '../../../src/lib/queue/index.js';
@@ -106,6 +113,7 @@ describe('bootstrap/workers', () => {
     expect(handle.agentWorker).toBeNull();
     expect(handle.searchWorker).toBeNull();
     expect(handle.bitrixExtractionPurgeWorker).toBeNull();
+    expect(handle.compensationIntentRecoveryWorker).toBeNull();
     expect(createLeadsWorker).not.toHaveBeenCalled();
   });
 

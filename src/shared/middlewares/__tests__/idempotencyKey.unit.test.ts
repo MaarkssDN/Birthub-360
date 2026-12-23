@@ -241,3 +241,23 @@ describe('idempotencyKeyMiddleware', () => {
     expect(handler).toHaveBeenCalledTimes(2);
   });
 });
+
+
+describe('idempotencyKeyMiddleware — fronteira org/key', () => {
+  it("org 'ab' + key 'c' não colide com org 'a' + key 'bc'", async () => {
+    const first = await request(appForOrg('ab'))
+      .post('/api/leads')
+      .set('X-Idempotency-Key', 'c')
+      .send({ nome: 'Lead' });
+    expect(first.status).toBe(201);
+    expect(first.body.data.org).toBe('ab');
+
+    const second = await request(appForOrg('a'))
+      .post('/api/leads')
+      .set('X-Idempotency-Key', 'bc')
+      .send({ nome: 'Lead' });
+    expect(second.status).toBe(201);
+    expect(second.body.data.org).toBe('a');
+    expect(second.headers['x-idempotent-replay']).toBeUndefined();
+  });
+});

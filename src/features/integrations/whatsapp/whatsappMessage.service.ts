@@ -4,10 +4,10 @@ import { toE164BR } from '../../../lib/phone.js';
 import { prisma } from '../../../lib/prisma.js';
 import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
 import { scheduleConversationAnalysis } from '../../../lib/queue/whatsappSignal.worker.js';
+import type { WhatsAppMessageEventPayload } from '../../../shared/contracts/domainEventMesh.contract.js';
+import { isOptOutKeyword } from '../../../shared/services/optOutCheck.service.js';
 import { prismaOptOutRepository } from '../../cadence/infra/PrismaOptOutRepository.js';
 import { recordOptOutAndPurgePendingJobs } from '../../notifications/opt-out/optout.service.js';
-import { isOptOutKeyword } from '../../../shared/services/optOutCheck.service.js';
-import type { WhatsAppMessageEventPayload } from '../../../shared/contracts/domainEventMesh.contract.js';
 import { findContactByPhone } from './whatsappContactLookup.js';
 
 // Reexport para manter a API pública existente (rotas e testes importam daqui).
@@ -22,13 +22,26 @@ function isIndividualChat(remoteJid: string | null | undefined): boolean {
 export function extractMessageText(message: WAMessage): string | null {
   const content = message.message;
   if (!content) return null;
-  return (
+  const text =
     content.conversation ||
     content.extendedTextMessage?.text ||
     content.imageMessage?.caption ||
     content.videoMessage?.caption ||
-    null
-  );
+    content.documentMessage?.caption ||
+    content.buttonsResponseMessage?.selectedDisplayText ||
+    content.listResponseMessage?.title ||
+    content.templateButtonReplyMessage?.selectedDisplayText;
+  if (text) return text;
+  // Mídia sem legenda não é mensagem vazia: placeholder honesto preserva o fato na
+  // timeline/análise em vez de body null indistinguível de protocolo/reação.
+  if (content.imageMessage) return '[imagem]';
+  if (content.videoMessage) return '[vídeo]';
+  if (content.audioMessage) return '[áudio]';
+  if (content.documentMessage) return '[documento]';
+  if (content.stickerMessage) return '[figurinha]';
+  if (content.locationMessage) return '[localização]';
+  if (content.contactMessage || content.contactsArrayMessage) return '[contato]';
+  return null;
 }
 
 /** Lead em aberto mais recente deste contato — mensagens ficam associadas a ele quando existir um. */
@@ -79,17 +92,26 @@ export async function persistWhatsAppMessage(input: PersistWhatsAppMessageInput)
   const contact = await findContactByPhone(input.organizationId, phoneE164);
   const lead = contact ? await findOpenLeadForContact(input.organizationId, contact.id) : null;
 
-  await prisma.whatsAppMessage.create({
-    data: {
-      organizationId: input.organizationId,
-      waMessageId: input.waMessageId,
-      direction: input.direction,
-      phoneE164,
-      body: input.body,
-      contactId: contact?.id,
-      leadId: lead?.id,
-    },
-  });
+  try {
+    await prisma.whatsAppMessage.create({
+      data: {
+        organizationId: input.organizationId,
+        waMessageId: input.waMessageId,
+        direction: input.direction,
+        phoneE164,
+        body: input.body,
+        contactId: contact?.id,
+        leadId: lead?.id,
+      },
+    });
+  } catch (err) {
+    // Reentrega concorrente do mesmo evento: o check-then-create acima tem janela de
+    // corrida e o unique (organizationId, waMessageId) decide. P2002 aqui é
+    // idempotência comprovada, não perda — retorna sem duplicar eventos/opt-out
+    // (a entrega vencedora processa os efeitos).
+    if ((err as { code?: string })?.code === 'P2002') return;
+    throw err;
+  }
 
   // Emissão de evento canônico de WhatsApp no DomainEventMesh
   const waEventType =

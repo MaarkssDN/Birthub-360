@@ -128,6 +128,8 @@ export function JourneyTemplatesDialog({
                         type="button"
                         variant="outline"
                         size="sm"
+                        aria-expanded={isExpanded}
+                        aria-controls={`journey-template-touches-${tpl.id}`}
                         onClick={() => setExpandedTemplate(isExpanded ? null : tpl.id)}
                       >
                         {isExpanded ? 'Ocultar' : `Ver ${tpl.touches.length} Toques`}
@@ -144,7 +146,10 @@ export function JourneyTemplatesDialog({
                   </div>
 
                   {isExpanded && (
-                    <div className="space-y-2 pt-2 border-t border-line">
+                    <div
+                      id={`journey-template-touches-${tpl.id}`}
+                      className="space-y-2 pt-2 border-t border-line"
+                    >
                       <span className="text-[11px] font-bold uppercase text-ink-2">
                         Roteiro de Toques da Jornada:
                       </span>

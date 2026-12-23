@@ -108,7 +108,7 @@ export function LearningProfilePanel() {
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (
-          <div className="p-3 bg-danger/10 border border-danger/30 text-danger-active dark:text-danger rounded-xl text-xs">
+          <div role="alert" className="p-3 bg-danger/10 border border-danger/30 text-danger-active dark:text-danger rounded-xl text-xs">
             {error}
           </div>
         )}

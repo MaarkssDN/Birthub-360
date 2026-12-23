@@ -242,7 +242,7 @@ export function CommercialAgentCellPanel() {
           <button
             type="button"
             onClick={() => setActiveTab('v3')}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
               activeTab === 'v3' ? 'bg-primary text-white shadow-xs' : 'text-ink-2 hover:text-ink'
             }`}
           >
@@ -252,7 +252,7 @@ export function CommercialAgentCellPanel() {
           <button
             type="button"
             onClick={() => setActiveTab('redteam')}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
               activeTab === 'redteam'
                 ? 'bg-primary text-white shadow-xs'
                 : 'text-ink-2 hover:text-ink'
@@ -264,7 +264,7 @@ export function CommercialAgentCellPanel() {
           <button
             type="button"
             onClick={() => setActiveTab('legacy')}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all ${
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
               activeTab === 'legacy'
                 ? 'bg-primary text-white shadow-xs'
                 : 'text-ink-2 hover:text-ink'
@@ -328,7 +328,7 @@ export function CommercialAgentCellPanel() {
                         setSelectedAgentId(agent.id);
                       }
                     }}
-                    className={`group flex-1 cursor-pointer rounded-card border transition-all p-4 shadow-card hover:border-primary/50 hover:shadow-md ${
+                    className={`group flex-1 cursor-pointer rounded-card border transition-[transform,opacity,background-color,border-color,box-shadow,color] p-4 shadow-card hover:border-primary/50 hover:shadow-md ${
                       selectedAgentId === agent.id
                         ? 'border-primary bg-primary/5'
                         : 'border-line bg-surface'
@@ -354,7 +354,7 @@ export function CommercialAgentCellPanel() {
                       <span className="flex items-center gap-1 font-medium">
                         <BookOpen className="h-3 w-3 text-ink-2" /> {agent.playbooks} playbooks
                       </span>
-                      <ChevronRight className="ml-auto h-3.5 w-3.5 text-ink-2 group-hover:translate-x-0.5 transition-transform" />
+                      <ChevronRight className="ml-auto h-3.5 w-3.5 text-ink-2 motion-safe:group-hover:translate-x-0.5 transition-transform" />
                     </div>
                   </div>
                 </li>
@@ -657,6 +657,7 @@ export function CommercialAgentCellPanel() {
 
                     <textarea
                       rows={2}
+                      aria-label={`Demanda consultiva para testar com ${agentDetails.agent.name}`}
                       placeholder={`Ex: Formule a estratégia consultiva de ${agentDetails.agent.name} para o segmento financeiro...`}
                       value={missionInput}
                       onChange={(e) => setMissionInput(e.target.value)}

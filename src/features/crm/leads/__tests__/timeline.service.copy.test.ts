@@ -33,10 +33,18 @@ describe('FIX-LEADS-42 timeline do lead com cópia invisível/fullwidth', () => 
     expect(findManyByCursor).not.toHaveBeenCalled();
   });
 
-  it('cursor só-invisível é rejeitado sem consultar (sem silenciar paginação)', async () => {
+  it('cursor só-invisível vale como ausente (primeira página)', async () => {
     const findManyByCursor = vi.fn(async () => []);
     const service = new LeadTimelineService({ findManyByCursor });
 
+    await service.getLeadTimelinePage({
+      tenantId: 'tenant-1',
+      leadId: 'lead-100',
+      cursor: '\u200b\ufeff',
+    });
+
+    expect(findManyByCursor).toHaveBeenCalledWith(expect.objectContaining({ cursorId: undefined }));
+  it('cursor só-invisível é rejeitado sem consultar (sem silenciar paginação)', async () => {
     await expect(
       service.getLeadTimelinePage({
         tenantId: 'tenant-1',

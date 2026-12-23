@@ -185,6 +185,9 @@ export function SlackConnectionPanel() {
               </label>
               <input
                 id="slack-default-channel"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 type="text"
                 value={slackDefaultChannelInput}
                 onChange={(e) => setSlackDefaultChannelInput(e.target.value)}

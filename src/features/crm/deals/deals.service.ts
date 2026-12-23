@@ -76,6 +76,16 @@ function normalizeId(value: string | undefined, field: string): string {
 function assertValidDealPatch(patch: DealUpdatePatch): DealUpdatePatch {
   // Chave desconhecida não pode ser ignorada em silêncio queimando version:
   // o caller acreditaria que gravou um campo que nunca foi persistido.
+const DEAL_PATCH_KEYS = new Set(['title', 'stageId', 'valueCents']);
+/** Teto do lote atômico: transação gigante segura locks e estoura timeout sem erro claro. */
+export const MAX_DEAL_BATCH_SIZE = 500;
+/**
+ * Valida e NORMALIZA o patch (trim em title/stageId). FIX-PIPELINES-7: chave desconhecida
+ * (ex.: `tenantId`, `version`, `id` vindos de body sem schema) passava na validação e era
+ * repassada ao repositório — mass assignment se a implementação espalhar o patch. Agora
+ * só title/stageId/valueCents, e o repositório recebe o patch normalizado, não o cru.
+ */
+function normalizeValidDealPatch(patch: DealUpdatePatch): DealUpdatePatch {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
     throw new InvalidDealPatchError('o patch deve ser um objeto.');
   }
@@ -97,6 +107,7 @@ function assertValidDealPatch(patch: DealUpdatePatch): DealUpdatePatch {
   }
   const unknown = keys.filter((k) => !PATCH_KEYS.has(k));
   if (unknown.length > 0) {
+    throw new InvalidDealPatchError(`campo(s) desconhecido(s): ${unknown.join(', ')}.`);
     throw new InvalidDealPatchError(
       `campo(s) não permitido(s) no patch: ${unknown.join(', ')}. Permitidos: title, stageId, valueCents.`,
     );
@@ -110,6 +121,11 @@ function assertValidDealPatch(patch: DealUpdatePatch): DealUpdatePatch {
       : typeof patch.title === 'string'
         ? patch.title.replace(/[\u200b-\u200d\ufeff\u00ad]/g, '').trim()
         : null;
+  const unknownKeys = keys.filter((k) => !DEAL_PATCH_KEYS.has(k));
+  if (unknownKeys.length > 0) {
+    throw new InvalidDealPatchError(
+      `campo(s) não permitido(s) no patch: ${unknownKeys.join(', ')}. Permitidos: title, stageId, valueCents.`,
+    );
   if (patch.title !== undefined) {
     if (!title || title.length > 500) {
       throw new InvalidDealPatchError('title deve ser uma string não vazia (máx. 500 caracteres).');
@@ -153,6 +169,11 @@ function assertReturnedRecord(
     );
   }
   return record;
+  const normalized: DealUpdatePatch = {};
+  if (patch.title !== undefined) normalized.title = patch.title.trim();
+  if (patch.stageId !== undefined) normalized.stageId = patch.stageId.trim();
+  if (patch.valueCents !== undefined) normalized.valueCents = patch.valueCents;
+  return normalized;
 }
 
 export class DealsService {
@@ -174,6 +195,9 @@ export class DealsService {
     const updated = await this.repo.updateIfVersionMatches({
       tenantId,
       dealId,
+    const patch = normalizeValidDealPatch(params.patch);
+      tenantId: params.tenantId.trim(),
+      dealId: params.dealId.trim(),
       expectedVersion: params.expectedVersion,
       patch,
     });
@@ -229,6 +253,9 @@ export class DealsService {
           dealId: item.dealId,
           expectedVersion: item.expectedVersion,
           patch: { stageId: targetStageId },
+          tenantId: params.tenantId.trim(),
+          dealId: item.dealId.trim(),
+          patch: { stageId: params.targetStageId.trim() },
         });
         if (!updated) {
           throw new OptimisticLockConflictError(item.dealId, item.expectedVersion);

@@ -1,4 +1,5 @@
 import * as SentryReact from '@sentry/react';
+import { sanitizePiiFromCrashString } from '../../mobile/telemetry/sentry.js';
 
 // PEND-186 (Agente 88): scrubbing de PII/credenciais antes de qualquer evento sair do
 // cliente. Sem isso, o Sentry recebia IP do usuário, cookies de sessão e URLs de request
@@ -18,7 +19,9 @@ const SENSITIVE_URL_PARAM =
 const JWT_OR_BEARER = /Bearer\s+\S+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g;
 
 function scrubString(value: string): string {
-  return value
+  // Sanitizador mobile (telefone/CNPJ/nome de lead/e-mail/CPF/tokens) ligado
+  // ao beforeSend real — antes só era exercitado em teste unitário.
+  return sanitizePiiFromCrashString(value)
     .replace(SENSITIVE_URL_PARAM, '$1[REDACTED]')
     .replace(JWT_OR_BEARER, '[REDACTED]')
     .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '[REDACTED_CPF]');
@@ -48,9 +51,22 @@ export function scrubSentryEvent<T>(event: T): T {
       cookies?: unknown;
       data?: unknown;
     };
-    user?: { ip_address?: unknown; email?: unknown };
-    breadcrumbs?: Array<{ data?: Record<string, unknown> }>;
+    user?: { id?: unknown; ip_address?: unknown; email?: unknown; name?: unknown; username?: unknown };
+    breadcrumbs?: Array<{ message?: unknown; data?: Record<string, unknown> }>;
+    message?: unknown;
+    exception?: { values?: Array<{ value?: unknown }> };
+    extra?: Record<string, unknown>;
   };
+
+  if (typeof e.message === 'string') e.message = scrubString(e.message);
+  if (Array.isArray(e.exception?.values)) {
+    for (const v of e.exception.values) {
+      if (v && typeof v.value === 'string') v.value = scrubString(v.value);
+    }
+  }
+  if (e.extra && typeof e.extra === 'object') {
+    e.extra = scrubUrlLike(e.extra) as Record<string, unknown>;
+  }
 
   if (e.request) {
     if (e.request.headers && typeof e.request.headers === 'object') {
@@ -71,10 +87,14 @@ export function scrubSentryEvent<T>(event: T): T {
   if (e.user) {
     e.user.ip_address = undefined;
     e.user.email = undefined;
+    e.user.name = undefined;
+    e.user.username = undefined;
+    if (typeof e.user.id === 'string') e.user.id = scrubString(e.user.id);
   }
 
   if (Array.isArray(e.breadcrumbs)) {
     for (const crumb of e.breadcrumbs) {
+      if (crumb && typeof crumb.message === 'string') crumb.message = scrubString(crumb.message);
       if (crumb?.data) crumb.data = scrubUrlLike(crumb.data) as Record<string, unknown>;
     }
   }

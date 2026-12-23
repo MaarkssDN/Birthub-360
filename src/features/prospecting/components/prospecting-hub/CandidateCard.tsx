@@ -24,7 +24,11 @@ import { useState } from 'react';
 import { LinkedinIcon as Linkedin } from '../../../../components/ui/icons/LinkedinIcon.js';
 import { api } from '../../../../lib/api.js';
 import { SoundFX } from '../../../../lib/soundEffects.js';
-import { getTelephoneLink, validContactEmails } from '../../../../shared/utils/contact-links.js';
+import {
+  getEmailLink,
+  getTelephoneLink,
+  validContactEmails,
+} from '../../../../shared/utils/contact-links.js';
 import type { FitScoreResult } from '../../services/enrichment.service.js';
 import type {
   ProspectCandidate,
@@ -243,7 +247,7 @@ export function CandidateCard({
         <div className="mt-1 mr-3">
           <input
             type="checkbox"
-            className="rounded border-line text-brand focus:ring-brand w-5 h-5 cursor-pointer transition-transform active:scale-90"
+            className="rounded border-line text-brand focus:ring-brand w-5 h-5 cursor-pointer transition-transform motion-safe:active:scale-90"
             aria-label={`Selecionar ${candidate.tradeName}`}
             disabled={candidate.source === 'googlePlaces'}
             checked={!!isSelected}
@@ -272,7 +276,7 @@ export function CandidateCard({
               }`}
             >
               {finalScore >= 75 && (
-                <span className="w-1.5 h-1.5 rounded-full bg-success animate-ping" />
+                <span className="w-1.5 h-1.5 rounded-full bg-success motion-safe:animate-ping" />
               )}
               <TrendingUp size={11} /> Fit {finalScore}% {isEstimate && '(estimado)'}
             </div>
@@ -337,7 +341,7 @@ export function CandidateCard({
                     : `https://${candidate.website}`
                 }
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="flex items-center gap-1.5 text-sky-400 hover:underline"
               >
                 <Globe size={14} /> Site
@@ -347,7 +351,7 @@ export function CandidateCard({
               <a
                 href={candidate.linkedinUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="flex items-center gap-1.5 text-blue-600 hover:underline"
               >
                 <Linkedin size={14} /> LinkedIn
@@ -360,7 +364,7 @@ export function CandidateCard({
               {validContactEmails(candidate.emails).map((email) => (
                 <a
                   key={email}
-                  href={`mailto:${email}`}
+                  href={getEmailLink(email)}
                   className="flex items-center gap-1.5 hover:underline"
                 >
                   <Mail size={14} /> {email}
@@ -467,7 +471,7 @@ export function CandidateCard({
                       key={idx}
                       href={news.url}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="text-[11px] text-sky-500 hover:underline flex items-center gap-1 truncate"
                     >
                       <Globe size={11} /> {news.title}{' '}
@@ -527,7 +531,7 @@ export function CandidateCard({
                       {dm.email && (
                         <>
                           <a
-                            href={`mailto:${dm.email}`}
+                            href={getEmailLink(dm.email) || undefined}
                             className="flex items-center gap-1 text-success-active dark:text-success hover:underline"
                           >
                             <Mail size={12} /> {dm.email}
@@ -558,7 +562,7 @@ export function CandidateCard({
                       <a
                         href={linkedIn.href}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="flex items-center gap-1 text-blue-400 hover:text-blue-300 hover:underline"
                       >
                         <Linkedin size={12} />{' '}
@@ -615,7 +619,7 @@ export function CandidateCard({
                         <a
                           href={contact.linkedin_url}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="text-blue-400 hover:text-blue-300"
                         >
                           LinkedIn
@@ -625,16 +629,32 @@ export function CandidateCard({
                     {contact.title && <span className="text-ink-2">{contact.title}</span>}
 
                     <div className="flex flex-wrap items-center gap-3 mt-1">
-                      {contact.email && (
-                        <span className="flex items-center gap-1.5 bg-surface-2 px-2 py-1 rounded-md">
-                          <Mail size={12} className="text-ink-2" /> {contact.email}
-                        </span>
-                      )}
-                      {contact.phone && (
-                        <span className="flex items-center gap-1.5 bg-surface-2 px-2 py-1 rounded-md">
-                          <Phone size={12} className="text-ink-2" /> {contact.phone}
-                        </span>
-                      )}
+                      {contact.email &&
+                        (getEmailLink(contact.email) ? (
+                          <a
+                            href={getEmailLink(contact.email)}
+                            className="flex items-center gap-1.5 bg-surface-2 px-2 py-1 rounded-md hover:text-ink hover:underline"
+                          >
+                            <Mail size={12} className="text-ink-2" /> {contact.email}
+                          </a>
+                        ) : (
+                          <span className="flex items-center gap-1.5 bg-surface-2 px-2 py-1 rounded-md">
+                            <Mail size={12} className="text-ink-2" /> {contact.email}
+                          </span>
+                        ))}
+                      {contact.phone &&
+                        (getTelephoneLink(contact.phone) ? (
+                          <a
+                            href={getTelephoneLink(contact.phone)}
+                            className="flex items-center gap-1.5 bg-surface-2 px-2 py-1 rounded-md hover:text-ink hover:underline"
+                          >
+                            <Phone size={12} className="text-ink-2" /> {contact.phone}
+                          </a>
+                        ) : (
+                          <span className="flex items-center gap-1.5 bg-surface-2 px-2 py-1 rounded-md">
+                            <Phone size={12} className="text-ink-2" /> {contact.phone}
+                          </span>
+                        ))}
                     </div>
                   </div>
                 ))}
@@ -657,7 +677,7 @@ export function CandidateCard({
                 }}
                 disabled={isPromoting || isRejecting || candidate.source === 'googlePlaces'}
                 title="Descarta este candidato e o exclui de buscas futuras"
-                className="bg-surface-2 border border-line text-ink-2 px-4 py-2.5 rounded-xl font-bold text-xs hover:border-danger/50 hover:text-danger-active dark:hover:text-danger transition-[transform,border-color,color] duration-[var(--dur-fast,160ms)] hover:scale-[1.01] active:scale-95 flex items-center gap-2 w-full sm:w-auto justify-center disabled:opacity-60 cursor-pointer"
+                className="bg-surface-2 border border-line text-ink-2 px-4 py-2.5 rounded-xl font-bold text-xs hover:border-danger/50 hover:text-danger-active dark:hover:text-danger transition-[transform,border-color,color] duration-[var(--dur-fast,160ms)] motion-safe:hover:scale-[1.01] motion-safe:active:scale-95 flex items-center gap-2 w-full sm:w-auto justify-center disabled:opacity-60 cursor-pointer"
               >
                 {isRejecting ? (
                   <Loader2 className="animate-spin" size={15} />
@@ -674,10 +694,10 @@ export function CandidateCard({
                 onPromote();
               }}
               disabled={isPromoting || isRejecting || candidate.source === 'googlePlaces'}
-              className="relative overflow-hidden bg-[var(--color-interactive-primary)] hover:bg-[var(--color-interactive-hover)] text-on-brand px-5 py-2.5 rounded-xl font-bold text-xs hover:brightness-110 active:scale-95 transition-[transform,background-color,box-shadow,filter] duration-[var(--dur-fast,160ms)] flex items-center gap-2 shadow-card hover:scale-[1.02] w-full sm:w-auto justify-center disabled:opacity-60 cursor-pointer"
+              className="relative overflow-hidden bg-[var(--color-interactive-primary)] hover:bg-[var(--color-interactive-hover)] text-on-brand px-5 py-2.5 rounded-xl font-bold text-xs hover:brightness-110 motion-safe:active:scale-95 transition-[transform,background-color,box-shadow,filter] duration-[var(--dur-fast,160ms)] flex items-center gap-2 shadow-card motion-safe:hover:scale-[1.02] w-full sm:w-auto justify-center disabled:opacity-60 cursor-pointer"
             >
               <div
-                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full hover:translate-x-full transition-transform duration-[var(--dur-slowest,500ms)] pointer-events-none"
+                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full motion-safe:hover:translate-x-full transition-transform duration-[var(--dur-slowest,500ms)] pointer-events-none"
                 aria-hidden="true"
               />
               {isPromoting ? (

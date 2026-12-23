@@ -13,8 +13,9 @@
  * Papel efetivo e vivo deste módulo: `scrubInsecureLocalStorage()` remove chaves
  * legadas de token em texto claro do localStorage do WebView — chaves que builds
  * antigos podiam ter gravado e que hoje são lidas (sem purge) por api.ts, sse.ts,
- * useDatabase.ts etc. É invocado no bootstrap (src/main.tsx) e no logout
- * (src/contexts/AuthContext.tsx).
+ * useDatabase.ts etc. É invocado no bootstrap (src/main.tsx); no logout
+ * (src/contexts/AuthContext.tsx) roda via `purgeAll()`, que também remove os
+ * tokens do cofre (H80 19/12/2026 — purgeAll não tinha chamador de produção).
  *
  * Backend nativo real (Keystore/Keychain via plugin Capacitor + biometria) segue
  * como funcionalidade PREVISTA, não implementada — decisão de adição de dependência
@@ -35,6 +36,36 @@ export const INSECURE_PLAINTEXT_KEYS = [
   'bh360_refresh_token',
   'auth_token',
 ];
+
+/**
+ * Variantes legadas que builds antigos podem ter gravado (prefixos,
+ * separadores e nomes alternativos): chave normalizada (minúsculas, sem
+ * separadores) contendo credencial de sessão. Push token de dispositivo
+ * ("pushToken"/"fcmToken") NÃO entra: não é credencial de auth e apagá-lo
+ * quebraria o registro de push.
+ */
+function isInsecurePlaintextKey(key: string): boolean {
+  if (INSECURE_PLAINTEXT_KEYS.includes(key)) return true;
+  const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (normalized.includes('pushtoken') || normalized.includes('fcmtoken')) return false;
+  return (
+    normalized.endsWith('authtoken') ||
+    normalized.endsWith('accesstoken') ||
+    normalized.endsWith('refreshtoken') ||
+    normalized.endsWith('sessiontoken') ||
+    normalized.endsWith('idtoken') ||
+    normalized === 'jwt' ||
+    normalized.endsWith('jwt')
+  );
+}
+
+function requireToken(token: string, label: string): string {
+  const clean = typeof token === 'string' ? token.trim() : '';
+  if (!clean) {
+    throw new Error(`${label} vazio não pode ser gravado no cofre mobile.`);
+  }
+  return clean;
+}
 
 export interface SecureStorageBackend {
   getItem(key: string): Promise<string | null>;
@@ -85,7 +116,18 @@ export class MobileTokenStorage {
    */
   public scrubInsecureLocalStorage(): void {
     if (!this.localStorageRef) return;
-    for (const key of INSECURE_PLAINTEXT_KEYS) {
+    // Snapshot das chaves antes de remover (remover durante a enumeração
+    // desloca os índices de key(i)).
+    const keys = new Set<string>(INSECURE_PLAINTEXT_KEYS);
+    try {
+      for (let i = 0; i < this.localStorageRef.length; i++) {
+        const key = this.localStorageRef.key(i);
+        if (key && isInsecurePlaintextKey(key)) keys.add(key);
+      }
+    } catch {
+      // Enumeração indisponível: segue com a lista conhecida.
+    }
+    for (const key of keys) {
       try {
         this.localStorageRef.removeItem(key);
       } catch {
@@ -99,19 +141,23 @@ export class MobileTokenStorage {
    */
   public isLocalStorageClean(): boolean {
     if (!this.localStorageRef) return true;
-    for (const key of INSECURE_PLAINTEXT_KEYS) {
-      if (this.localStorageRef.getItem(key) !== null) {
-        return false;
+    try {
+      for (let i = 0; i < this.localStorageRef.length; i++) {
+        const key = this.localStorageRef.key(i);
+        if (key && isInsecurePlaintextKey(key)) return false;
       }
+      return INSECURE_PLAINTEXT_KEYS.every((key) => this.localStorageRef?.getItem(key) === null);
+    } catch {
+      // Storage inacessível não é prova de limpeza.
+      return false;
     }
-    return true;
   }
 
   /**
    * Armazena o Access Token no cofre seguro e limpa o LocalStorage.
    */
   public async setAuthToken(token: string): Promise<void> {
-    await this.backend.setItem(SECURE_AUTH_TOKEN_KEY, token);
+    await this.backend.setItem(SECURE_AUTH_TOKEN_KEY, requireToken(token, 'Access token'));
     this.scrubInsecureLocalStorage();
   }
 
@@ -123,7 +169,7 @@ export class MobileTokenStorage {
    * Armazena o Refresh Token no cofre seguro e limpa o LocalStorage.
    */
   public async setRefreshToken(token: string): Promise<void> {
-    await this.backend.setItem(SECURE_REFRESH_TOKEN_KEY, token);
+    await this.backend.setItem(SECURE_REFRESH_TOKEN_KEY, requireToken(token, 'Refresh token'));
     this.scrubInsecureLocalStorage();
   }
 
@@ -135,9 +181,17 @@ export class MobileTokenStorage {
    * Purga todas as credenciais no logout.
    */
   public async purgeAll(): Promise<void> {
-    await this.backend.removeItem(SECURE_AUTH_TOKEN_KEY);
-    await this.backend.removeItem(SECURE_REFRESH_TOKEN_KEY);
+    // Logout nunca deixa credencial para trás por falha parcial: tenta os
+    // dois tokens, scrub sempre roda, e só então a primeira falha sobe.
+    const results = await Promise.allSettled([
+      this.backend.removeItem(SECURE_AUTH_TOKEN_KEY),
+      this.backend.removeItem(SECURE_REFRESH_TOKEN_KEY),
+    ]);
     this.scrubInsecureLocalStorage();
+    const failed = results.find(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    );
+    if (failed) throw failed.reason;
   }
 }
 

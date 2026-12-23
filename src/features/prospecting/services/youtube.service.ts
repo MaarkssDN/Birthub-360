@@ -14,6 +14,22 @@ import { buildProviderCacheKey, withProviderCache } from './providerCache.js';
 
 const YOUTUBE_OEMBED_URL = 'https://www.youtube.com/oembed';
 
+/**
+ * Artefato de cópia (planilha/PDF/página): URL/query coladas em largura total ou com
+ * caractere invisível ("ｈｔｔｐｓ://www.youtube.com/...", "São\u200b Paulo") não casam
+ * o host real nem a busca, e só-invisível passava no `trim()` gastando rede numa
+ * consulta fantasma. NFKC dobra fullwidth/NBSP e zero-width/BOM/hífen suave saem —
+ * nenhum faz parte de URL, nome ou telefone reais; caixa e acento são preservados.
+ * Só-invisível vale ausente.
+ */
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
+    .trim();
+}
+
 export interface YoutubeVideoInfo {
   title: string;
   authorName: string;
@@ -41,7 +57,7 @@ function isYoutubeUrl(url: string): boolean {
 export async function getYoutubeVideoInfo(
   url: string,
 ): Promise<{ info: YoutubeVideoInfo | null; error?: string }> {
-  const trimmed = url.trim();
+  const trimmed = cleanCopyText(url);
   if (!trimmed) return { info: null };
   if (!isYoutubeUrl(trimmed)) {
     return { info: null, error: 'Informe uma URL do YouTube (youtube.com ou youtu.be).' };
@@ -92,6 +108,12 @@ async function getYoutubeVideoInfoUncached(
         authorName: typeof data.author_name === 'string' ? data.author_name.slice(0, 200) : '',
         authorUrl: httpsOrEmpty(data.author_url),
         thumbnailUrl: httpsOrEmpty(data.thumbnail_url),
+    const title = cleanCopyText(data.title);
+    if (!title) return { info: null, error: 'Resposta do YouTube sem título — tente outro link.' };
+        title,
+        authorName: cleanCopyText(data.author_name),
+        authorUrl: cleanCopyText(data.author_url),
+        thumbnailUrl: cleanCopyText(data.thumbnail_url),
         videoUrl: url,
       },
     };

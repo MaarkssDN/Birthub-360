@@ -77,9 +77,9 @@ describe('AnalyticsUseCases — Productivity Heatmap', () => {
   });
 
   it('classifica e distribui atividades corretamente por categoria e horário', async () => {
-    // Terça-feira (dia 2), 10:30
-    const tuesday10am = new Date(2026, 10, 3, 10, 30, 0); // 3 de Novembro de 2026 é Terça-feira (getDay() === 2)
-    const tuesday14pm = new Date(2026, 10, 3, 14, 15, 0);
+    // Terça-feira (dia 2) em America/Sao_Paulo: 13:30Z = 10:30, 17:15Z = 14:15
+    const tuesday10am = new Date('2026-11-03T13:30:00Z');
+    const tuesday14pm = new Date('2026-11-03T17:15:00Z');
 
     const repo = buildFakeRepository({
       findActivitiesForHeatmap: vi.fn().mockResolvedValue([
@@ -162,9 +162,33 @@ describe('AnalyticsUseCases — Realtime Cockpit & Detecção de Anomalias', () 
     expect(metrics.anomaly.benchmarkValue).toBe(25);
   });
 
+  it('"hoje" do cockpit é o dia de Brasília, não o do servidor (UTC)', async () => {
+    const getRealtimeCockpitData = vi.fn().mockResolvedValue({
+      leadsToday: 0,
+      dealsWonToday: 0,
+      wonRevenueToday: 0,
+      activitiesToday: 0,
+      leadsBaseline: 0,
+      dealsWonBaseline: 0,
+      activitiesBaseline: 0,
+      baselineDays: 14,
+    });
+    const repo = buildFakeRepository({ getRealtimeCockpitData });
+    const useCases = new AnalyticsUseCases(repo);
+
+    // 01:30Z de 16/12 = 22:30 de 15/12 em Brasília: o dia comercial
+    // ainda é 15/12, começando às 03:00Z de 15/12.
+    await useCases.realtimeCockpit(ORG, new Date('2026-12-16T01:30:00Z'));
+
+    expect(getRealtimeCockpitData.mock.calls[0][1].toISOString()).toBe(
+      '2026-12-15T03:00:00.000Z',
+    );
+  });
+
   it('detecta anomalia de desaceleração de atividades no período da tarde', async () => {
-    // 16h da tarde com pouquíssimas atividades
-    const afternoon = new Date(2026, 10, 3, 16, 0, 0);
+    // 16h em Brasília (19:00Z) com pouquíssimas atividades — a hora da
+    // anomalia é comercial, não a do servidor.
+    const afternoon = new Date('2026-11-03T19:00:00Z');
 
     const repo = buildFakeRepository({
       getRealtimeCockpitData: vi.fn().mockResolvedValue({

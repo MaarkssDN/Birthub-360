@@ -102,3 +102,43 @@ export async function acquireDistributedLock(
     return { runId, acquired: false, reason: 'redis-unavailable', renew, release };
   }
 }
+
+/**
+ * Heartbeat de renovação para travas longas (scanners de 30–45 min): sem
+ * renovar, um ciclo que passe do TTL perde a posse no meio e outra réplica
+ * entra em paralelo. Renova a cada TTL/3; se a renovação falhar (posse
+ * perdida), chama `onLost` uma vez e para. Retorna a função de parada —
+ * chamar sempre no finally, antes do release.
+ */
+export function startDistributedLockHeartbeat(
+  lock: DistributedLock,
+  ttlSeconds: number,
+  onLost?: () => void,
+): () => void {
+  if (!lock.acquired || !Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
+    return () => undefined;
+  }
+  const intervalMs = Math.max(1_000, Math.floor((ttlSeconds * 1_000) / 3));
+  let stopped = false;
+  const timer = setInterval(() => {
+    void lock
+      .renew(ttlSeconds)
+      .then((renewed) => {
+        if (!renewed && !stopped) {
+          stopped = true;
+          clearInterval(timer);
+          logger.error(
+            { runId: lock.runId },
+            'Distributed lock: posse perdida durante heartbeat (renovação recusada).',
+          );
+          onLost?.();
+        }
+      })
+      .catch(() => undefined);
+  }, intervalMs);
+  timer.unref?.();
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+  };
+}

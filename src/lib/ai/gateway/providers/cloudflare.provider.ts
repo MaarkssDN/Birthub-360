@@ -40,22 +40,27 @@ export const cloudflareProvider: ProviderAdapter = {
       );
     }
 
-    return callProvider('cloudflare', () =>
-      requestChatCompletion(
-        buildCloudflareChatUrl(credentials.accountId),
-        credentials.apiToken,
-        resolveCloudflareModelName(params.resolvedModel),
-        params.messages,
-        params.temperature,
-        params.agentContext,
-        params.timeoutMs,
-        false, // não vaza agentContext para provedor externo
-        {
-          maxTokens: params.maxTokens ?? CLOUDFLARE_DEFAULT_MAX_TOKENS,
-          tools: params.tools,
-          toolChoice: params.toolChoice,
-        },
-      ),
+    return callProvider(
+      'cloudflare',
+      () =>
+        requestChatCompletion(
+          buildCloudflareChatUrl(credentials.accountId),
+          credentials.apiToken,
+          resolveCloudflareModelName(params.resolvedModel),
+          params.messages,
+          params.temperature,
+          params.agentContext,
+          params.timeoutMs,
+          false, // não vaza agentContext para provedor externo
+          {
+            maxTokens: params.maxTokens ?? CLOUDFLARE_DEFAULT_MAX_TOKENS,
+            tools: params.tools,
+            toolChoice: params.toolChoice,
+            signal: params.signal,
+          },
+        ),
+      undefined,
+      params.signal,
     );
   },
 };

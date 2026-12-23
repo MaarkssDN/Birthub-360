@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { requestContext } from '../../../lib/async-context.js';
 import { organizationIdFromEvolutionInstance } from '../../../lib/integrations/whatsapp/evolution.client.js';
 import { logger } from '../../../lib/logger.js';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { redisStoreOrMemory } from '../../../bootstrap/rateLimiters.js';
 import { toE164BR } from '../../../lib/phone.js';
 import { prisma } from '../../../lib/prisma.js';
 import { enqueueWhatsAppCommand } from '../../../lib/queue/whatsappCommand.queue.js';
@@ -46,8 +48,10 @@ async function enqueueSessionCommand(
 const readRoles = requireRole(['ADMIN', 'GESTOR', 'CLOSER', 'SDR']);
 
 function idempotencyKey(req: Request): string | undefined {
-  const value = req.header('x-idempotency-key');
-  return value?.trim() || undefined;
+  const value = req.header('x-idempotency-key')?.trim();
+  // Chave vira parte do jobId no Redis: sem teto, header gigante vira chave gigante.
+  if (!value || value.length > 128) return undefined;
+  return value;
 }
 
 router.get(
@@ -71,7 +75,14 @@ router.get(
     try {
       const { organizationId } = (req as AuthRequest).user;
       const leadId = typeof req.query.leadId === 'string' ? req.query.leadId : undefined;
-      const phoneE164 = typeof req.query.phone === 'string' ? toE164BR(req.query.phone) : undefined;
+      const rawPhone = typeof req.query.phone === 'string' ? req.query.phone : undefined;
+      const phoneE164 = rawPhone ? toE164BR(rawPhone) : undefined;
+      // Telefone inválido NÃO pode degradar para "sem filtro": antes devolvia as 50
+      // mensagens mais recentes do tenant inteiro para uma busca que era de um número.
+      if (rawPhone && !phoneE164) {
+        res.status(400).json({ success: false, error: 'phone inválido.' });
+        return;
+      }
       const messages = await prisma.whatsAppMessage.findMany({
         where: {
           organizationId,
@@ -132,9 +143,12 @@ router.get(
   readRoles,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { organizationId } = (req as AuthRequest).user;
+      const { organizationId, role } = (req as AuthRequest).user;
       const status = await getWhatsAppStatus(organizationId);
-      res.json({ success: true, data: status });
+      // QR é credencial de vínculo da sessão: papéis operacionais (CLOSER/SDR) veem só o
+      // status, nunca o QR (vetor de sequestro da sessão do tenant).
+      const data = role === 'ADMIN' || role === 'GESTOR' ? status : { ...status, qr: null };
+      res.json({ success: true, data });
     } catch (error: any) {
       next(error);
     }
@@ -161,15 +175,51 @@ router.post(
   },
 );
 
+// Limiter dedicado do envio manual, por organização (SEC-008b): o apiLimiter genérico
+// (600/15min por IP) deixa enfileirar ordens de magnitude acima da cadência anti-ban de
+// despacho (3–8s por mensagem via Baileys) — a fila viraria backlog de spam e o número do
+// tenant, alvo de banimento. 60 envios/15min por org cobre o uso manual da tela com folga;
+// campanha em massa não passa por esta rota. Em produção com Redis o contador é global
+// (prefixo rl:wa-send:, isolado dos demais limiters por org); sem Redis cai no
+// MemoryStore por processo e o teto efetivo é 60×nº de instâncias (fallback declarado).
+export const WHATSAPP_SEND_RATE_LIMIT_MAX = 60;
+const sendLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: WHATSAPP_SEND_RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) =>
+    (req as AuthRequest).user?.organizationId || ipKeyGenerator(req.ip || 'unknown'),
+  store: redisStoreOrMemory('rl:wa-send:'),
+  message: {
+    success: false,
+    error: 'Muitos envios de WhatsApp enfileirados. Tente novamente em 15 minutos.',
+  },
+});
+
 router.post(
   '/send',
   requireRole(['ADMIN', 'GESTOR', 'CLOSER', 'SDR']),
+  sendLimiter,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const { number, text } = req.body;
-      if (!number || !text) {
-        res.status(400).json({ success: false, error: 'number e text são obrigatórios.' });
+      const { number, text } = (req.body ?? {}) as { number?: unknown; text?: unknown };
+      // Tipos/tamanhos na borda: objeto/número virando job quebra o worker (500/DLQ)
+      // em vez de 400; texto sem teto vira payload abusivo na fila e no provedor.
+      if (
+        typeof number !== 'string' ||
+        typeof text !== 'string' ||
+        !number.trim() ||
+        !text.trim() ||
+        number.length > 32 ||
+        text.length > 4096
+      ) {
+        res.status(400).json({
+          success: false,
+          error:
+            'number e text são obrigatórios (texto, number até 32 e text até 4096 caracteres).',
+        });
         return;
       }
 
@@ -204,13 +254,17 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId, id: userId } = (req as AuthRequest).user;
-      const { action, contactId, leadId, phone, source } = (req.body ?? {}) as {
-        action?: string;
-        contactId?: string;
-        leadId?: string;
-        phone?: string;
-        source?: string;
-      };
+      const { action, contactId, leadId, phone, source, channel, manifestedAt, termsVersion } =
+        (req.body ?? {}) as {
+          action?: string;
+          contactId?: string;
+          leadId?: string;
+          phone?: string;
+          source?: string;
+          channel?: string;
+          manifestedAt?: string;
+          termsVersion?: string;
+        };
 
       if (action !== 'grant' && action !== 'revoke') {
         res.status(400).json({
@@ -220,8 +274,22 @@ router.post(
         return;
       }
       // Tipos na borda: valor não-string (número, objeto...) → 400, nunca 500 em `phone.replace`.
-      for (const [field, value] of Object.entries({ contactId, leadId, phone, source })) {
+      for (const [field, value] of Object.entries({
+        contactId,
+        leadId,
+        phone,
+        source,
+        channel,
+        manifestedAt,
+        termsVersion,
+      })) {
         if (value !== undefined && value !== null && typeof value !== 'string') {
+      for (const [field, value] of Object.entries({ contactId, leadId, phone, source })) {
+        if (
+          value !== undefined &&
+          value !== null &&
+          (typeof value !== 'string' || value.length > 256)
+        ) {
           res.status(400).json({ success: false, error: `Campo "${field}" deve ser texto.` });
           return;
         }
@@ -231,6 +299,12 @@ router.post(
           success: false,
           error: 'Informe ao menos um identificador do titular: contactId, leadId ou phone.',
         });
+        return;
+      }
+      // `source` é persistido em customFields e na cadeia de auditoria — rótulo curto de
+      // origem, nunca texto livre ilimitado (evita despejar PII/lixo na prova de consentimento).
+      if (source && source.trim().length > 120) {
+        res.status(400).json({ success: false, error: 'Campo "source" excede 120 caracteres.' });
         return;
       }
 
@@ -244,11 +318,29 @@ router.post(
         action === 'grant'
           ? await recordWhatsAppOptIn(organizationId, {
               ...subject,
-              source: source ?? 'manual_record',
+              source: source ?? null,
+              channel: channel ?? null,
+              manifestedAt: manifestedAt ?? null,
+              termsVersion: termsVersion ?? null,
               grantedByUserId: userId,
             })
           : await revokeWhatsAppOptIn(organizationId, subject);
 
+      if (!result.recorded && result.reason === 'evidence_required') {
+        res.status(400).json({
+          success: false,
+          error:
+            'Grant exige evidência da manifestação do titular: source e channel das listas permitidas e manifestedAt (ISO, não futuro).',
+        });
+        return;
+      }
+      if (!result.recorded && result.reason === 'audit_chain_failed') {
+        res.status(503).json({
+          success: false,
+          error: 'Prova de consentimento indisponível no momento; grant não registrado.',
+        });
+        return;
+      }
       if (!result.recorded && result.reason === 'contact_not_found') {
         res.status(404).json({
           success: false,

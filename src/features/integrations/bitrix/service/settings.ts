@@ -1,5 +1,16 @@
 import { env } from '../../../../config/env.js';
 import { prisma } from '../../../../lib/prisma.js';
+import { normalizeWebhookUrl } from './client.js';
+
+/** Forma estrita ou null (fail-closed): credencial malformada nunca é devolvida p/ uso. */
+function strictWebhookUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    return normalizeWebhookUrl(raw);
+  } catch {
+    return null;
+  }
+}
 
 export interface BitrixSettings {
   webhookUrl: string | null;
@@ -11,6 +22,12 @@ export interface BitrixSettings {
    * avisar, nunca assumir um portal.
    */
   ambiguousConnections?: boolean;
+  /**
+   * true só quando há webhookUrl inequívoca para chamar. `enabled` significa "há
+   * configuração" (inclusive ambígua); consumidores de escrita devem exigir `usable`,
+   * nunca só `enabled` — enabled=true + webhookUrl=null não é chamável.
+   */
+  usable: boolean;
 }
 
 /**
@@ -27,7 +44,7 @@ export function resolveGlobalBitrixWebhookUrl(organizationId: string): string | 
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  return allowlist.includes(organizationId) ? url : null;
+  return allowlist.includes(organizationId) ? strictWebhookUrl(url) : null;
 }
 
 export async function getBitrixSettings(organizationId: string): Promise<BitrixSettings> {
@@ -42,13 +59,17 @@ export async function getBitrixSettings(organizationId: string): Promise<BitrixS
   });
 
   const ambiguousConnections = connections.length > 1;
-  const webhookUrl = ambiguousConnections
+  const configuredUrl = ambiguousConnections
     ? null
     : (connections[0]?.webhookUrl ?? resolveGlobalBitrixWebhookUrl(organizationId));
+  // Conexão única com credencial legada malformada: enabled (há configuração) mas
+  // webhookUrl null/usable false — nunca entregar credencial fora da forma estrita.
+  const webhookUrl = strictWebhookUrl(configuredUrl);
 
   return {
     webhookUrl,
-    enabled: Boolean(webhookUrl) || ambiguousConnections,
+    enabled: Boolean(configuredUrl) || ambiguousConnections,
     ambiguousConnections,
+    usable: Boolean(webhookUrl),
   };
 }

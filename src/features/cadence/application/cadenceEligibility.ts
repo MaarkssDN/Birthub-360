@@ -1,5 +1,9 @@
 import type { CadenceChannel } from '../domain/cadence.js';
-import type { OptOutRepository } from '../domain/optOut.js';
+import {
+  normalizeOptOutChannel,
+  normalizeOptOutIdentifier,
+  type OptOutRepository,
+} from '../domain/optOut.js';
 import type { LeadSubjectResolver } from './cadenceService.js';
 import { isOptedOut } from './optOutService.js';
 
@@ -43,11 +47,42 @@ export async function checkCadenceStartEligibility(
   leadId: string,
   channels: readonly CadenceChannel[],
 ): Promise<CadenceStartEligibilityResult> {
-  const subject = await deps.subjectResolver.resolve(organizationId, leadId);
+  // FIX-CADENCIAS-54: artefato de cópia (fullwidth/zero-width) não é outro
+  // tenant/lead/canal. Tenant/lead casam a forma limpa antes de resolver e
+  // consultar; canal em variante deduplica com a forma limpa e volta limpo
+  // no `blockedChannel`. Lista vazia ou só com canal inreconhecível não
+  // prova elegibilidade — fail-closed, nunca elegível sem consultar opt-out
+  // (R626-2, consentimento sem bypass).
+  const cleanOrganizationId = normalizeOptOutIdentifier(organizationId);
+  const cleanLeadId = normalizeOptOutIdentifier(leadId);
+  const cleanChannels = [
+    ...new Set(
+      channels
+        .map((channel) => normalizeOptOutChannel(channel))
+        .filter((channel): channel is CadenceChannel => channel !== null),
+    ),
+  ];
+  if (!cleanOrganizationId || !cleanLeadId || cleanChannels.length === 0) {
+    return {
+      eligible: false,
+      blockedChannel: null,
+      reason:
+        'Elegibilidade não comprovada: organização, lead ou canal da sequência ausente/inreconhecível.',
+    };
+  }
+
+  const resolved = await deps.subjectResolver.resolve(cleanOrganizationId, cleanLeadId);
+  // O leadId do início é a identidade consultada: sujeito resolvido sem
+  // leadId (ou só-invisível) não pode perder o opt-out registrado só por
+  // leadId — e-mail/telefone resolvidos seguem complementando o sujeito.
+  const subject = {
+    ...resolved,
+    leadId: normalizeOptOutIdentifier(resolved.leadId) ?? cleanLeadId,
+  };
 
   // `Set` remove canais repetidos — uma sequência email→email→voice consulta 2 canais, não 3.
-  for (const channel of new Set(channels)) {
-    if (await isOptedOut(deps.optOutRepo, organizationId, subject, channel)) {
+  for (const channel of cleanChannels) {
+    if (await isOptedOut(deps.optOutRepo, cleanOrganizationId, subject, channel)) {
       return {
         eligible: false,
         blockedChannel: channel,

@@ -59,6 +59,10 @@ export const publicLeadSchema = z.object({
     cleanCopyValue,
     z.string({ error: 'required' }).trim().min(2, 'required').max(200, 'invalid'),
   ),
+  equipe: z.preprocess(
+    (value) => (value === '50+' ? '51+' : value),
+    z.enum(LANDING_LEAD_EQUIPE_VALUES, { error: 'invalid' }),
+  ),
   email: z.preprocess(
     cleanCopyValue,
     z
@@ -67,7 +71,6 @@ export const publicLeadSchema = z.object({
       .email('invalid')
       .max(320, 'invalid')
       .transform((value) => value.toLowerCase()),
-  ),
   whatsapp: z.preprocess((value) => {
     const cleaned = cleanCopyValue(value);
     return typeof cleaned === 'string' && cleaned === '' ? undefined : cleaned;
@@ -78,6 +81,7 @@ export const publicLeadSchema = z.object({
     .refine(isValidBrWhatsapp, 'invalid')
     .transform(normalizeBrWhatsapp)
     .optional()),
+  equipe: z.preprocess(cleanCopyValue, z.enum(LANDING_LEAD_EQUIPE_VALUES, { error: 'invalid' })),
   equipe: z.preprocess((value) => {
     const cleaned = cleanCopyValue(value);
     return cleaned === '50+' ? '51+' : cleaned;

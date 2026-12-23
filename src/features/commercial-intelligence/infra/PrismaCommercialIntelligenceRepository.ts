@@ -29,8 +29,11 @@ const FALLBACK_LOST_STATUSES = new Set<LeadStatus>([
 
 export class PrismaCommercialIntelligenceRepository implements CommercialIntelligenceRepository {
   async findDeals(organizationId: string): Promise<DealRow[]> {
+    // deletedAt: null em TODAS as leituras deste repositório: negócio/
+    // atividade soft-deleted não pode contaminar relatório, forecast
+    // nem opção de filtro (P1 da AUDIT-DASHBOARDS-20261215).
     const leads = await prisma.lead.findMany({
-      where: { organizationId, funnel: LeadFunnel.Negocio },
+      where: { organizationId, funnel: LeadFunnel.Negocio, deletedAt: null },
       include: {
         company: { select: { id: true, tradeName: true, legalName: true, cnpj: true } },
         pipelineStage: {
@@ -57,6 +60,7 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
         id: lead.id,
         title: lead.title,
         amount: lead.amount ?? 0,
+        currency: lead.currency ?? 'BRL',
         owner: lead.owner,
         source: lead.source,
         channel: lead.channel,
@@ -114,7 +118,13 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
 
   async countCompletedMeetings(organizationId: string, from: Date, to: Date): Promise<number> {
     return prisma.activity.count({
-      where: { organizationId, type: 'Reuniao', status: 'Concluida', date: { gte: from, lt: to } },
+      where: {
+        organizationId,
+        deletedAt: null,
+        type: 'Reuniao',
+        status: 'Concluida',
+        date: { gte: from, lt: to },
+      },
     });
   }
 
@@ -128,14 +138,20 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
       where: {
         type,
         createdAt: { gte: from, lt: to },
-        lead: { organizationId, funnel: LeadFunnel.Negocio },
+        lead: { organizationId, funnel: LeadFunnel.Negocio, deletedAt: null },
       },
     });
   }
 
   async findCompletedMeetingDates(organizationId: string, from: Date, to: Date): Promise<Date[]> {
     const rows = await prisma.activity.findMany({
-      where: { organizationId, type: 'Reuniao', status: 'Concluida', date: { gte: from, lt: to } },
+      where: {
+        organizationId,
+        deletedAt: null,
+        type: 'Reuniao',
+        status: 'Concluida',
+        date: { gte: from, lt: to },
+      },
       select: { date: true },
     });
     return rows.map((r) => r.date);
@@ -151,7 +167,7 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
       where: {
         type,
         createdAt: { gte: from, lt: to },
-        lead: { organizationId, funnel: LeadFunnel.Negocio },
+        lead: { organizationId, funnel: LeadFunnel.Negocio, deletedAt: null },
       },
       select: { createdAt: true },
     });
@@ -160,7 +176,11 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
 
   async findStageHistory(organizationId: string, leadIds?: string[]) {
     const rows = await prisma.leadStageHistory.findMany({
-      where: { organizationId, ...(leadIds ? { leadId: { in: leadIds } } : {}) },
+      where: {
+        organizationId,
+        lead: { deletedAt: null },
+        ...(leadIds ? { leadId: { in: leadIds } } : {}),
+      },
       select: {
         leadId: true,
         stageId: true,
@@ -181,7 +201,7 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
     field?: TrackedLeadField,
   ): Promise<LeadFieldChangeRow[]> {
     const rows = await prisma.leadFieldChange.findMany({
-      where: { organizationId, ...(field ? { field } : {}) },
+      where: { organizationId, lead: { deletedAt: null }, ...(field ? { field } : {}) },
       select: {
         leadId: true,
         field: true,
@@ -203,7 +223,7 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
     if (leadIds.length === 0) return new Map();
     const grouped = await prisma.activity.groupBy({
       by: ['leadId'],
-      where: { organizationId, leadId: { in: leadIds }, status: 'Concluida' },
+      where: { organizationId, deletedAt: null, leadId: { in: leadIds }, status: 'Concluida' },
       _min: { date: true },
     });
     const result = new Map<string, Date>();
@@ -219,6 +239,7 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
       where: {
         organizationId,
         funnel: LeadFunnel.Negocio,
+        deletedAt: null,
         companyId: { not: null },
         status: { notIn: [...FALLBACK_WON_STATUSES, ...FALLBACK_LOST_STATUSES] },
       },
@@ -261,26 +282,31 @@ export class PrismaCommercialIntelligenceRepository implements CommercialIntelli
   }> {
     const [owners, sources, icps, dealItems, companies] = await Promise.all([
       prisma.lead.findMany({
-        where: { organizationId, funnel: LeadFunnel.Negocio, owner: { not: null } },
+        where: { organizationId, funnel: LeadFunnel.Negocio, deletedAt: null, owner: { not: null } },
         distinct: ['owner'],
         select: { owner: true },
       }),
       prisma.lead.findMany({
-        where: { organizationId, funnel: LeadFunnel.Negocio, source: { not: null } },
+        where: { organizationId, funnel: LeadFunnel.Negocio, deletedAt: null, source: { not: null } },
         distinct: ['source'],
         select: { source: true },
       }),
       prisma.lead.findMany({
-        where: { organizationId, funnel: LeadFunnel.Negocio, pic: { not: null } },
+        where: { organizationId, funnel: LeadFunnel.Negocio, deletedAt: null, pic: { not: null } },
         distinct: ['pic'],
         select: { pic: true },
       }),
       prisma.crmDealItem.findMany({
-        where: { organizationId, lead: { funnel: LeadFunnel.Negocio } },
+        where: { organizationId, lead: { funnel: LeadFunnel.Negocio, deletedAt: null } },
         select: { sku: true, product: { select: { sku: true } } },
       }),
       prisma.lead.findMany({
-        where: { organizationId, funnel: LeadFunnel.Negocio, companyId: { not: null } },
+        where: {
+          organizationId,
+          funnel: LeadFunnel.Negocio,
+          deletedAt: null,
+          companyId: { not: null },
+        },
         distinct: ['companyId'],
         select: { company: { select: { tradeName: true, legalName: true } } },
       }),

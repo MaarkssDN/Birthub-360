@@ -87,19 +87,62 @@ describe('prompt-isolation', () => {
   });
 
   it('texto longo e malicioso é processado em tempo linear', () => {
-    const t = Date.now();
-    sanitizeLongText('![](http://a'.repeat(50_000));
-    expect(Date.now() - t).toBeLessThan(2_000);
-  });
+    // Orçamento absoluto de relógio de parede é flaky sob carga da suíte
+    // completa (medido em 16/12/2026: 9.799 ms sob carga do lote de agentes
+    // contra 995 ms isolado, mesmo código; mediana de 3 também estourou
+    // 2.000 ms sob carga). O que este teste protege é a ESCALA: input 10x
+    // maior deve custar ~10x (linear), não ~100x (quadrático/ReDoS). A razão
+    // entre medianas de 3 medições intercaladas cancela a contenção de CPU
+    // (infla os dois lados) sem enfraquecer a proteção, e o teto absoluto
+    // de sanidade continua barrando catástrofe mesmo em máquina ociosa.
+    const small = '![](http://a'.repeat(5_000);
+    const large = '![](http://a'.repeat(50_000);
+    sanitizeLongText(small); // warmup (JIT/caches)
+    const smallSamples: number[] = [];
+    const largeSamples: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      let t = performance.now();
+      sanitizeLongText(small);
+      smallSamples.push(performance.now() - t);
+      t = performance.now();
+      sanitizeLongText(large);
+      largeSamples.push(performance.now() - t);
+    }
+    const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[1];
+    const smallMedian = median(smallSamples);
+    const largeMedian = median(largeSamples);
+    // Linear ≈ 10x; quadrático ≈ 100x. Margem de 2,5x sobre o linear.
+    expect(largeMedian / Math.max(smallMedian, 1)).toBeLessThan(25);
+    expect(largeMedian).toBeLessThan(20_000);
+    // Timeout explícito: as 7 execuções (warmup + 3+3) já mediram 7,8 s sob
+    // carga, perto do testTimeout global de 15 s na suíte completa.
+  }, 60_000);
 
   describe('tetos de iteração (CodeQL: iteração sobre objeto de usuário sem limite)', () => {
+    // Mediana de 3 + teto de sanidade generoso: orçamento absoluto apertado
+    // em medição única é flaky sob carga (medido em 16/12/2026: ~10x de
+    // inflação na suíte completa). Se o length falso fosse iterado, o tempo
+    // seria astronômico — o teto de 10 s continua barrando a regressão por
+    // ordens de magnitude sem reprovar contenção de CPU.
+    const medianMs = (fn: () => void): number => {
+      fn(); // warmup
+      const samples: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        const t = performance.now();
+        fn();
+        samples.push(performance.now() - t);
+      }
+      return [...samples].sort((a, b) => a - b)[1];
+    };
+
     it('objeto com length falso/gigante não é iterado e vira campo vazio', () => {
       const fake = { length: Number.MAX_SAFE_INTEGER, 0: 'x' } as unknown as string;
-      const t = Date.now();
-      expect(buildUntrustedContext({ h: fake })).toBe('');
-      expect(sanitizeLongText(fake)).toBe('');
-      expect(sanitizeSystemInstruction(fake)).toBe('');
-      expect(Date.now() - t).toBeLessThan(500);
+      const elapsed = medianMs(() => {
+        expect(buildUntrustedContext({ h: fake })).toBe('');
+        expect(sanitizeLongText(fake)).toBe('');
+        expect(sanitizeSystemInstruction(fake)).toBe('');
+      });
+      expect(elapsed).toBeLessThan(10_000);
     });
 
     it('array gigante é limitado a MAX_UNTRUSTED_LIST_ITEMS com marcador explícito', () => {
@@ -112,9 +155,13 @@ describe('prompt-isolation', () => {
     it('array esparso com length enorme é processado em tempo curto', () => {
       const sparse: string[] = [];
       sparse.length = 4_000_000_000;
-      const t = Date.now();
-      const out = buildUntrustedContext({ lista: sparse });
-      expect(Date.now() - t).toBeLessThan(1_000);
+      let out = '';
+      const elapsed = medianMs(() => {
+        out = buildUntrustedContext({ lista: sparse });
+      });
+      // Iterar 4 bilhões de posições custaria minutos; 10 s separa o teto
+      // de iteração da regressão sem flaky sob carga (ver medianMs acima).
+      expect(elapsed).toBeLessThan(10_000);
       expect(out).toContain('TRUNCATED_UNTRUSTED_LIST');
     });
 

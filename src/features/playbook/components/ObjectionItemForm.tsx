@@ -99,7 +99,7 @@ export function ObjectionItemForm({ item, defaultBrand, onClose, onSave }: Objec
                 "Playbook" porque a chave passou a identificar o conjunto de
                 conteúdo comercial, não a marca da plataforma — ver
                 src/config/playbooks.ts. */}
-            <Select id="oi-brand" {...register('brand')}>
+            <Select id="oi-brand" aria-required="true" {...register('brand')}>
               {PLAYBOOKS.map((pb) => (
                 <option key={pb.key} value={pb.key}>
                   {pb.label}
@@ -109,27 +109,30 @@ export function ObjectionItemForm({ item, defaultBrand, onClose, onSave }: Objec
           </div>
           <div className="space-y-2">
             <Label htmlFor="oi-title">Título da objeção *</Label>
-            <Input id="oi-title" type="text" {...register('objectionTitle')} />
+            <Input id="oi-title" aria-invalid={!!errors.objectionTitle} aria-describedby={errors.objectionTitle ? 'oi-title-error' : undefined} type="text" {...register('objectionTitle')} />
+            <Input id="oi-title" type="text" aria-required="true" {...register('objectionTitle')} />
             {errors.objectionTitle && (
-              <p className="text-xs text-danger-active dark:text-danger mt-1">
+              <p id="oi-title-error" role="alert" className="text-xs text-danger-active dark:text-danger mt-1">
                 {errors.objectionTitle.message}
               </p>
             )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="oi-segment">Segmento *</Label>
-            <Input id="oi-segment" type="text" {...register('segment')} />
+            <Input id="oi-segment" aria-invalid={!!errors.segment} aria-describedby={errors.segment ? 'oi-segment-error' : undefined} type="text" {...register('segment')} />
+            <Input id="oi-segment" type="text" aria-required="true" {...register('segment')} />
             {errors.segment && (
-              <p className="text-xs text-danger-active dark:text-danger mt-1">
+              <p id="oi-segment-error" role="alert" className="text-xs text-danger-active dark:text-danger mt-1">
                 {errors.segment.message}
               </p>
             )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="oi-persona">Persona *</Label>
-            <Input id="oi-persona" type="text" {...register('persona')} />
+            <Input id="oi-persona" aria-invalid={!!errors.persona} aria-describedby={errors.persona ? 'oi-persona-error' : undefined} type="text" {...register('persona')} />
+            <Input id="oi-persona" type="text" aria-required="true" {...register('persona')} />
             {errors.persona && (
-              <p className="text-xs text-danger-active dark:text-danger mt-1">
+              <p id="oi-persona-error" role="alert" className="text-xs text-danger-active dark:text-danger mt-1">
                 {errors.persona.message}
               </p>
             )}
@@ -137,13 +140,14 @@ export function ObjectionItemForm({ item, defaultBrand, onClose, onSave }: Objec
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="oi-objection">Objeção (fala do cliente) *</Label>
             <Textarea
-              id="oi-objection"
+              id="oi-objection" aria-invalid={!!errors.objectionText} aria-describedby={errors.objectionText ? 'oi-objection-error' : undefined}
               rows={3}
+              aria-required="true"
               {...register('objectionText')}
               className="resize-none"
             />
             {errors.objectionText && (
-              <p className="text-xs text-danger-active dark:text-danger mt-1">
+              <p id="oi-objection-error" role="alert" className="text-xs text-danger-active dark:text-danger mt-1">
                 {errors.objectionText.message}
               </p>
             )}
@@ -151,13 +155,14 @@ export function ObjectionItemForm({ item, defaultBrand, onClose, onSave }: Objec
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="oi-script">Script de contorno recomendado *</Label>
             <Textarea
-              id="oi-script"
+              id="oi-script" aria-invalid={!!errors.responseScript} aria-describedby={errors.responseScript ? 'oi-script-error' : undefined}
               rows={3}
+              aria-required="true"
               {...register('responseScript')}
               className="resize-none"
             />
             {errors.responseScript && (
-              <p className="text-xs text-danger-active dark:text-danger mt-1">
+              <p id="oi-script-error" role="alert" className="text-xs text-danger-active dark:text-danger mt-1">
                 {errors.responseScript.message}
               </p>
             )}
@@ -165,13 +170,14 @@ export function ObjectionItemForm({ item, defaultBrand, onClose, onSave }: Objec
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="oi-diff">Diferencial-chave *</Label>
             <Textarea
-              id="oi-diff"
+              id="oi-diff" aria-invalid={!!errors.keyDifferentiator} aria-describedby={errors.keyDifferentiator ? 'oi-diff-error' : undefined}
               rows={2}
+              aria-required="true"
               {...register('keyDifferentiator')}
               className="resize-none"
             />
             {errors.keyDifferentiator && (
-              <p className="text-xs text-danger-active dark:text-danger mt-1">
+              <p id="oi-diff-error" role="alert" className="text-xs text-danger-active dark:text-danger mt-1">
                 {errors.keyDifferentiator.message}
               </p>
             )}

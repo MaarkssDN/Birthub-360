@@ -3,7 +3,6 @@ import { motion } from 'framer-motion';
 import '../../../styles/page-accents/p03-titles.css';
 import {
   Activity as ActivityIcon,
-  AlertCircle,
   Calendar,
   CheckCircle2,
   CheckSquare,
@@ -27,7 +26,14 @@ import {
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
 import { Button } from '../../../components/ui/Button.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { useActivities } from '../../../hooks/useDatabase.js';
@@ -135,7 +141,7 @@ interface FollowUpTemplate {
 
 function SkeletonCard() {
   return (
-    <div className="bg-surface rounded-[1.75rem] border border-line p-6 animate-pulse space-y-3">
+    <div className="bg-surface rounded-[1.75rem] border border-line p-6 motion-safe:animate-pulse space-y-3">
       <div className="flex items-center justify-between">
         <div className="h-4 bg-surface-2 rounded-full w-24" />
         <div className="h-5 bg-surface-2 rounded-full w-20" />
@@ -278,6 +284,14 @@ export function ActivityList() {
     () => normalizeActivityListSnapshots(activities),
     [activities],
   );
+  const uiState = useUIState({
+    isLoading: loading && activities.length === 0,
+    isFetching: loading,
+    isError: Boolean(error),
+    hasData: activities.length > 0,
+    isEmpty: !loading && activities.length === 0,
+  });
+
   const filtered = useMemo(() => {
     // Owner/tipo/observações legados e termo colado com artefato de cópia
     // (fullwidth/invisível) casam a forma limpa (FIX-AGENDA-43).
@@ -567,45 +581,56 @@ export function ActivityList() {
               Tentar novamente
             </button>
           </div>
+        {/* Estados canônicos: erro/refetch com atividades exibidas não escondem a grade */}
+        {uiState.kind === 'error' && (
+          <ErrorState
+            title="Erro ao carregar atividades"
+            message={error ?? undefined}
+            onRetry={refetch}
+          />
+        )}
+        {(uiState.kind === 'stale' || (uiState.kind === 'empty' && uiState.isStale)) && (
+          <StaleDataIndicator
+            message="Falha ao atualizar — exibindo as atividades já carregadas."
+            onRefresh={refetch}
+            isRefreshing={uiState.isRefreshing}
+          />
         )}
 
-        {/* Loading Skeleton */}
-        {loading && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {[...Array(6)].map((_, i) => (
-              <SkeletonCard key={i} />
-            ))}
-          </div>
+        {uiState.kind === 'loading' && (
+          <LoadingState
+            variant="skeleton"
+            label="Carregando compromissos…"
+            skeleton={
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {[...Array(6)].map((_, i) => (
+                  <SkeletonCard key={i} />
+                ))}
+              </div>
+            }
+          />
         )}
 
-        {/* Empty State */}
-        {!loading && !error && filtered.length === 0 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.24, ease: 'easeOut' }}
-            className="flex flex-col items-center justify-center py-24 space-y-4 text-ink-2"
-          >
-            <div className="w-20 h-20 rounded-full bg-surface-2 flex items-center justify-center">
-              <Calendar className="w-10 h-10 text-ink-2" />
-            </div>
-            <p className="font-extrabold text-ink-2 text-base">Nenhuma atividade encontrada</p>
-            <p className="text-xs text-ink-2">
-              Clique em &quot;Nova Atividade&quot; ou use &quot;Modelos Rápidos&quot; para agendar
-              tarefas pós-demo.
-            </p>
-            <button
-              type="button"
-              onClick={() => setIsFormOpen(true)}
-              className="mt-2 flex items-center gap-2 bg-brand-active text-on-brand font-bold text-xs px-5 py-2.5 rounded-xl cursor-pointer"
-            >
-              <Plus className="w-4 h-4" /> Criar Primeira Atividade
-            </button>
-          </motion.div>
+        {uiState.kind === 'empty' && !loading && (
+          <EmptyState
+            title="Nenhuma atividade encontrada"
+            description='Clique em "Nova Atividade" ou use "Modelos Rápidos" para agendar tarefas pós-demo.'
+            icon={<Calendar className="h-5 w-5" />}
+            actionLabel="Criar Primeira Atividade"
+            onAction={() => setIsFormOpen(true)}
+          />
+        )}
+
+        {activities.length > 0 && filtered.length === 0 && !loading && (
+          <EmptyState
+            title="Nenhuma atividade para este filtro"
+            description="Ajuste a busca ou limpe os filtros para ver as atividades carregadas."
+            icon={<Search className="h-5 w-5" />}
+          />
         )}
 
         {/* Activity Cards Grid */}
-        {!loading && !error && filtered.length > 0 && (
+        {filtered.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {filtered.map((a, idx) => {
               const typeKey = activityListSearchKey(a.type);
@@ -626,7 +651,7 @@ export function ActivityList() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.03 }}
-                  className={`bg-surface backdrop-blur-2xl rounded-[1.75rem] border border-line shadow-sm hover:shadow-md transition-colors duration-[var(--dur-base,240ms)] p-5 flex flex-col justify-between space-y-3 ${isDone ? 'opacity-60' : ''}`}
+                  className={`bg-surface backdrop-blur-lg rounded-[1.75rem] border border-line shadow-sm hover:shadow-md transition-colors duration-[var(--dur-base,240ms)] p-5 flex flex-col justify-between space-y-3 ${isDone ? 'opacity-60' : ''}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <span
@@ -919,7 +944,9 @@ export function ActivityList() {
                   </label>
                   <input
                     id="activity-date"
+                    name="activity-date"
                     type="date"
+                    min={toLocalDateInputValue(new Date())}
                     value={form.date}
                     onChange={(e) => setForm({ ...form, date: e.target.value })}
                     className="w-full bg-surface-2 border border-line rounded-2xl px-4 py-3 text-xs font-semibold text-ink focus:ring-2 focus:ring-brand focus:outline-none"
@@ -935,6 +962,7 @@ export function ActivityList() {
                   </label>
                   <input
                     id="activity-time"
+                    name="activity-time"
                     type="time"
                     value={form.time}
                     onChange={(e) => setForm({ ...form, time: e.target.value })}

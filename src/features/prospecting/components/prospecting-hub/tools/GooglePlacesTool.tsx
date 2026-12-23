@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { BRAND } from '../../../../../config/brand.js';
 import { api } from '../../../../../lib/api.js';
 import {
-  ESTADO_OPTIONS,
-  SEGMENTO_OPTIONS,
   BIRTHHUB360_SEGMENTO_OPTIONS,
+  ESTADO_OPTIONS,
+  ESTADO_UF_OPTIONS,
+  normalizeEstadoOption,
+  SEGMENTO_OPTIONS,
 } from '../../../../../shared/constants/icp-options.js';
 import type { ProspectCandidate } from '../../../services/prospecting.service.js';
 import { CandidateCard } from '../CandidateCard.js';
@@ -40,17 +42,17 @@ export function GooglePlacesTool({ configured }: { configured: boolean }) {
   const [promoted, setPromoted] = useState<Record<string, PromoteResult>>({});
 
   const handleSearch = async () => {
+    const estado = normalizeEstadoOption(criteria.estado);
+    setCriteria({ ...criteria, estado });
     setIsSearching(true);
     setError(null);
     try {
-      const localizacao = criteria.cidade
-        ? `${criteria.cidade}, ${criteria.estado}`
-        : criteria.estado;
+      const localizacao = criteria.cidade ? `${criteria.cidade}, ${estado}` : estado;
       const result = await api.post<{ candidates: ProspectCandidate[] }>(
         '/api/prospecting/tools/google-places',
         {
           segmento: criteria.segmento,
-          estado: criteria.estado || undefined,
+          estado: estado || undefined,
           cidade: criteria.cidade || undefined,
           localizacao,
           nomeEmpresa: criteria.nomeEmpresa || undefined,
@@ -143,10 +145,13 @@ export function GooglePlacesTool({ configured }: { configured: boolean }) {
               className="w-full p-3 bg-surface-2 rounded-xl border border-line outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors text-sm font-medium text-ink"
               value={criteria.estado}
               onChange={(e) => setCriteria({ ...criteria, estado: e.target.value })}
+              onBlur={(e) =>
+                setCriteria({ ...criteria, estado: normalizeEstadoOption(e.target.value) })
+              }
             />
             <datalist id="gp-estado-suggestions">
-              {ESTADO_OPTIONS.map((uf) => (
-                <option key={uf} value={uf} />
+              {ESTADO_OPTIONS.map((estado, i) => (
+                <option key={estado} value={estado} label={ESTADO_UF_OPTIONS[i]} />
               ))}
             </datalist>
           </div>
@@ -194,7 +199,7 @@ export function GooglePlacesTool({ configured }: { configured: boolean }) {
           </label>
           <input
             id="gp-quantidade"
-            type="number"
+            type="number" inputMode="numeric"
             min={1}
             max={20}
             className="w-full p-3 bg-surface-2 rounded-xl border border-line outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors text-sm font-medium text-ink"

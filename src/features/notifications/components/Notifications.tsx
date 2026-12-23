@@ -10,6 +10,7 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button.js';
@@ -59,18 +60,25 @@ export function Notifications() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
+  const loadSeq = useRef(0);
   const load = useCallback(async (unreadOnly: boolean) => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setError(null);
     try {
       const data = await notificationsApi.list(unreadOnly);
+      if (seq !== loadSeq.current) return; // resposta antiga não sobrescreve a atual
       setItems(data.items);
       setUnread(data.unread);
+      setHasMore(data.items.length >= 50);
     } catch (err: any) {
-      setError((err as Error).message);
+      if (seq === loadSeq.current) setError((err as Error).message);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, []);
 
@@ -78,23 +86,50 @@ export function Notifications() {
     void load(onlyUnread);
   }, [load, onlyUnread]);
 
-  const markRead = useCallback(
-    async (item: NotificationItem) => {
-      if (item.readAt) return;
-      const anterior = items;
-      setItems((prev) =>
-        prev.map((n) => (n.id === item.id ? { ...n, readAt: new Date().toISOString() } : n)),
-      );
-      setUnread((u) => Math.max(0, u - 1));
-      try {
-        await notificationsApi.markRead(item.id);
-      } catch (err: any) {
-        setItems(anterior);
-        setUnread((u) => u + 1);
-        toast.error((err as Error).message);
-      }
+  const loadMore = useCallback(async () => {
+    const last = items[items.length - 1];
+    if (!last || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const data = await notificationsApi.list(onlyUnread, last.id);
+      setItems((prev) => {
+        const known = new Set(prev.map((n) => n.id));
+        return [...prev, ...data.items.filter((n) => !known.has(n.id))];
+      });
+      setUnread(data.unread);
+      setHasMore(data.items.length >= 50);
+    } catch (err: any) {
+      toast.error((err as Error).message);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [items, loadingMore, onlyUnread]);
+
+  const markRead = useCallback(async (item: NotificationItem) => {
+    if (item.readAt) return;
+    setItems((prev) =>
+      prev.map((n) => (n.id === item.id ? { ...n, readAt: new Date().toISOString() } : n)),
+    );
+    setUnread((u) => Math.max(0, u - 1));
+    try {
+      await notificationsApi.markRead(item.id);
+    } catch (err: any) {
+      // Rollback funcional: restaura só este item, sem apagar mudanças concorrentes.
+      setItems((prev) => prev.map((n) => (n.id === item.id ? { ...n, readAt: null } : n)));
+      setUnread((u) => u + 1);
+      toast.error((err as Error).message);
+    }
+  }, []);
+
+  // Clique abre a entidade de origem (mesmo contrato do deep link de push);
+  // notificação sem entidade só marca como lida, sem navegar para lugar nenhum.
+  const openNotification = useCallback(
+    (item: NotificationItem) => {
+      void markRead(item);
+      const route = notificationEntityRoute(item.entity, item.entityId);
+      if (route) navigate(route);
     },
-    [items],
+    [markRead, navigate],
   );
 
   // Clique abre a entidade de origem (mesmo contrato do deep link de push);
@@ -109,6 +144,8 @@ export function Notifications() {
   );
 
   const markAllRead = useCallback(async () => {
+    if (markingAll) return; // duplo clique não dispara dois read-all
+    setMarkingAll(true);
     try {
       const { count } = await notificationsApi.markAllRead();
       toast.success(
@@ -117,8 +154,10 @@ export function Notifications() {
       await load(onlyUnread);
     } catch (err: any) {
       toast.error((err as Error).message);
+    } finally {
+      setMarkingAll(false);
     }
-  }, [load, onlyUnread]);
+  }, [load, onlyUnread, markingAll]);
 
   const remove = useCallback(
     async (item: NotificationItem) => {
@@ -186,7 +225,7 @@ export function Notifications() {
                 type="button"
                 variant="outline"
                 onClick={() => void markAllRead()}
-                disabled={loading || unread === 0}
+                disabled={loading || markingAll || unread === 0}
               >
                 <CheckCheck className="w-4 h-4 mr-2" /> Marcar todas
               </Button>

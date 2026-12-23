@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { modalBackdropMotion, modalDialogMotion } from '../../lib/motion.js';
 
@@ -14,6 +14,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
   const modalRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const reduceMotion = Boolean(useReducedMotion());
+  const titleId = useId();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -32,7 +33,14 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
         'textarea:not([disabled])',
         '[tabindex]:not([tabindex="-1"])',
       ].join(',');
-      return Array.from(modalRef.current.querySelectorAll<HTMLElement>(selector));
+      return Array.from(modalRef.current.querySelectorAll<HTMLElement>(selector)).filter(
+        (el) => {
+          if (el instanceof HTMLInputElement && el.type === 'hidden') return false;
+          if (el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+          const style = window.getComputedStyle(el);
+          return style.display !== 'none' && style.visibility !== 'hidden';
+        },
+      );
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -54,12 +62,14 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
         const last = focusable[focusable.length - 1];
         const active = document.activeElement;
 
-        if (event.shiftKey) {
-          if (active === first || active === modalRef.current) {
-            event.preventDefault();
-            last.focus();
-          }
-        } else if (active === last) {
+        const inside = active instanceof Node && modalRef.current?.contains(active);
+        if (!inside || active === modalRef.current) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        } else if (event.shiftKey && active === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && active === last) {
           event.preventDefault();
           first.focus();
         }
@@ -79,7 +89,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
     <motion.div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
       ref={modalRef}
       tabIndex={-1}
       variants={reduceMotion ? undefined : modalBackdropMotion}
@@ -97,6 +107,9 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
       >
         <div className="flex justify-between items-center gap-3 mb-4">
           <h2 id="modal-title" className="font-display text-lg font-bold tracking-tight text-ink">
+        className="bg-surface text-ink border border-line rounded-lg p-6 max-w-md w-full shadow-modal motion-gpu"
+        <div className="flex justify-between items-center mb-4">
+          <h2 id={titleId} className="text-xl font-bold">
             {title}
           </h2>
           <button
@@ -104,6 +117,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
             onClick={onClose}
             aria-label="Fechar diálogo"
             className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-ink-2 motion-safe:transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            className="grid h-8 w-8 place-items-center rounded-full text-ink-2 hover:bg-surface-interactive hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
             <span aria-hidden="true">✕</span>
           </button>

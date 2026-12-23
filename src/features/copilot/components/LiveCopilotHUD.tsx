@@ -18,6 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
+import { usePrefersReducedMotion } from '../../../lib/motion.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import { toast } from '../../../lib/toast.js';
 import {
@@ -95,6 +96,7 @@ export function LiveCopilotHUD({
   initialMinimized = false,
   initialSize = 'standard',
 }: LiveCopilotHUDProps) {
+  const prefersReduced = usePrefersReducedMotion();
   const sessionState = useLiveCopilotSession();
   const hudId = useId();
 
@@ -217,9 +219,9 @@ export function LiveCopilotHUD({
   };
 
   const widthClass = {
-    compact: 'w-[340px] sm:w-[360px]',
-    standard: 'w-[430px] sm:w-[470px]',
-    expanded: 'w-[540px] sm:w-[590px]',
+    compact: 'w-[min(340px,calc(100vw-24px))] sm:w-[360px]',
+    standard: 'w-[min(430px,calc(100vw-24px))] sm:w-[470px]',
+    expanded: 'w-[min(540px,calc(100vw-24px))] sm:w-[590px]',
   }[size];
 
   return (
@@ -227,7 +229,7 @@ export function LiveCopilotHUD({
       id={hudId}
       role="region"
       aria-label="Copiloto IA durante chamada ativa"
-      className="fixed bottom-5 right-5 z-[80] select-none pointer-events-auto max-w-[calc(100vw-24px)] font-sans antialiased"
+      className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] right-[calc(1.25rem+env(safe-area-inset-right,0px))] z-[80] select-none pointer-events-auto max-w-[calc(100vw-24px)] font-sans antialiased"
     >
       <AnimatePresence initial={false}>
         {/* ESTADO MINIMIZADO (Pill Flutuante Discreto) */}
@@ -238,11 +240,11 @@ export function LiveCopilotHUD({
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.85, opacity: 0, y: 15 }}
             transition={{ type: 'spring', stiffness: 450, damping: 28 }}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface-elevated/95 border border-brand/40 shadow-2xl backdrop-blur-xl hover:scale-105 transition-transform"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface-elevated/95 border border-brand/40 shadow-2xl backdrop-blur-xl motion-safe:hover:scale-105 transition-transform"
           >
             <div className="flex items-center gap-2">
               <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
               </span>
               <span className="font-mono text-xs font-semibold text-ink [font-variant-numeric:tabular-nums]">
@@ -253,7 +255,7 @@ export function LiveCopilotHUD({
             <div className="h-3.5 w-px bg-line" aria-hidden="true" />
 
             <div className="flex items-center gap-1.5 text-xs font-medium text-ink-2 truncate max-w-[150px]">
-              <Radio className="w-3.5 h-3.5 text-brand shrink-0 animate-pulse" />
+              <Radio className="w-3.5 h-3.5 text-brand shrink-0 motion-safe:animate-pulse" />
               <span className="truncate">{categoryStyle.label}</span>
               <span className="text-[10px] font-mono text-emerald-500 font-bold">
                 {latencyP50}ms
@@ -289,13 +291,13 @@ export function LiveCopilotHUD({
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.95, opacity: 0, y: 20 }}
             transition={{ type: 'spring', stiffness: 400, damping: 26 }}
-            className={`flex flex-col rounded-2xl bg-surface-elevated/95 border border-brand/35 shadow-2xl backdrop-blur-2xl overflow-hidden transition-all duration-200 ${widthClass} ${categoryStyle.glow}`}
+            className={`flex flex-col rounded-2xl bg-surface-elevated/95 border border-brand/35 shadow-2xl backdrop-blur-lg overflow-hidden transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 ${widthClass} ${categoryStyle.glow}`}
           >
             {/* ── BARRA SUPERIOR DO HUD ────────────────────────────── */}
             <div className="flex items-center justify-between px-4 py-2.5 border-b border-line/70 bg-gradient-to-r from-surface-elevated to-surface">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="relative flex h-2.5 w-2.5 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
                 </span>
 
@@ -362,7 +364,7 @@ export function LiveCopilotHUD({
                   <div className="flex items-center gap-1.5">
                     <span className="relative flex h-2 w-2">
                       <span
-                        className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                        className={`motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
                           voiceState === 'SPEAKING'
                             ? 'bg-purple-400'
                             : voiceState === 'INTERRUPTED'
@@ -449,8 +451,9 @@ export function LiveCopilotHUD({
                               : 'bg-brand'
                       }`}
                       animate={{
-                        scaleY:
-                          voiceState === 'LISTENING' || voiceState === 'SPEAKING'
+                        scaleY: prefersReduced
+                          ? heightPct / 100
+                          : voiceState === 'LISTENING' || voiceState === 'SPEAKING'
                             ? [0.3, heightPct / 100, 0.3]
                             : 0.2,
                       }}
@@ -490,7 +493,7 @@ export function LiveCopilotHUD({
                   </span>
 
                   <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border bg-cyan-500/15 text-cyan-500 dark:text-cyan-400 border-cyan-500/30">
-                    <Activity className="w-2.5 h-2.5 animate-pulse text-cyan-400" />
+                    <Activity className="w-2.5 h-2.5 motion-safe:animate-pulse text-cyan-400" />
                     <span>WebRTC Live (&lt;420ms)</span>
                   </span>
                 </div>
@@ -576,7 +579,7 @@ export function LiveCopilotHUD({
                     type="button"
                     onClick={() => handleCopyArgument(currentRebuttal.script, activeRebuttalIndex)}
                     aria-label="Copiar argumento para a área de transferência"
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand text-on-brand hover:brightness-110 active:scale-[0.98] font-semibold text-xs transition-all shadow-md cursor-pointer"
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand text-on-brand hover:brightness-110 motion-safe:active:scale-[0.98] font-semibold text-xs transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-md cursor-pointer"
                   >
                     {copiedIndex === activeRebuttalIndex ? (
                       <>
@@ -595,7 +598,7 @@ export function LiveCopilotHUD({
                     type="button"
                     onClick={() => handleInsertProposal(currentRebuttal.script)}
                     aria-label="Inserir argumento na proposta comercial"
-                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-surface hover:bg-surface-interactive text-ink text-xs font-medium transition-all cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-line bg-surface hover:bg-surface-interactive text-ink text-xs font-medium transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5 text-brand" />
                     <span>Inserir na proposta</span>
@@ -609,7 +612,7 @@ export function LiveCopilotHUD({
               <div className="border-t border-line/60 bg-surface/50 px-3.5 py-2">
                 <div className="flex items-center justify-between text-[11px] text-ink-2 mb-1">
                   <div className="flex items-center gap-1.5">
-                    <Mic className="w-3 h-3 text-brand animate-pulse" />
+                    <Mic className="w-3 h-3 text-brand motion-safe:animate-pulse" />
                     <span className="font-semibold text-ink">Áudio & Transcrição Live</span>
                   </div>
 
@@ -624,6 +627,9 @@ export function LiveCopilotHUD({
                     />
                     <span
                       className="h-1.5 w-1 rounded-full bg-brand animate-pulse"
+                      className="h-1.5 w-1 rounded-full bg-brand motion-safe:animate-bounce"
+                      className="h-2.5 w-1 rounded-full bg-brand motion-safe:animate-bounce"
+                      className="h-1.5 w-1 rounded-full bg-brand motion-safe:animate-bounce"
                       style={{ animationDelay: '300ms' }}
                     />
                   </div>

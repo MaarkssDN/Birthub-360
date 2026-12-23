@@ -24,6 +24,7 @@ import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from
 import { Button } from '../../../components/ui/Button.js';
 import { api } from '../../../lib/api.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
+import { getEmailLink } from '../../../shared/utils/contact-links.js';
 
 export interface PendingActionPayload {
   to?: string;
@@ -252,11 +253,12 @@ export function AIPendingActionsInbox({
 
       // Se falhou envio de e-mail e estiver no navegador, abre cliente local com prefill seguro
       if (result?.execution && !result.execution.sent && action.action === 'send_email') {
-        const to = encodeURIComponent(action.payload?.to || action.payload?.recipient || '');
-        const subject = encodeURIComponent(action.payload?.subject || '');
-        const body = encodeURIComponent(action.payload?.body || action.payload?.message || '');
-        if (typeof window !== 'undefined') {
-          window.open(`mailto:${to}?subject=${subject}&body=${body}`, '_blank');
+        const mailto = getEmailLink(action.payload?.to || action.payload?.recipient, {
+          subject: action.payload?.subject,
+          body: action.payload?.body || action.payload?.message,
+        });
+        if (mailto && typeof window !== 'undefined') {
+          window.open(mailto, '_blank');
         }
       }
 
@@ -519,7 +521,7 @@ export function AIPendingActionsInbox({
           type="button"
           onClick={() => setRiskFilter('all')}
           aria-pressed={riskFilter === 'all'}
-          className={`flex flex-col rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+          className={`flex flex-col rounded-xl border p-3 text-left transition-[transform,opacity,background-color,border-color,box-shadow,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
             riskFilter === 'all'
               ? 'border-brand bg-brand/5 shadow-sm'
               : 'border-line bg-surface-2 hover:border-line-strong'
@@ -533,7 +535,7 @@ export function AIPendingActionsInbox({
           type="button"
           onClick={() => setRiskFilter('low')}
           aria-pressed={riskFilter === 'low'}
-          className={`flex flex-col rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+          className={`flex flex-col rounded-xl border p-3 text-left transition-[transform,opacity,background-color,border-color,box-shadow,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
             riskFilter === 'low'
               ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 shadow-sm'
               : 'border-line bg-surface-2 hover:border-line-strong'
@@ -550,7 +552,7 @@ export function AIPendingActionsInbox({
           type="button"
           onClick={() => setRiskFilter('medium')}
           aria-pressed={riskFilter === 'medium'}
-          className={`flex flex-col rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+          className={`flex flex-col rounded-xl border p-3 text-left transition-[transform,opacity,background-color,border-color,box-shadow,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
             riskFilter === 'medium'
               ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 shadow-sm'
               : 'border-line bg-surface-2 hover:border-line-strong'
@@ -569,7 +571,7 @@ export function AIPendingActionsInbox({
           type="button"
           onClick={() => setRiskFilter('high')}
           aria-pressed={riskFilter === 'high'}
-          className={`flex flex-col rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+          className={`flex flex-col rounded-xl border p-3 text-left transition-[transform,opacity,background-color,border-color,box-shadow,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
             riskFilter === 'high'
               ? 'border-rose-500 bg-rose-50/50 dark:bg-rose-950/20 shadow-sm'
               : 'border-line bg-surface-2 hover:border-line-strong'
@@ -656,7 +658,19 @@ export function AIPendingActionsInbox({
             <input
               id="select-all-actions-checkbox"
               type="checkbox"
-              checked={selectedIds.size === filteredActions.length && filteredActions.length > 0}
+              checked={
+                filteredActions.length > 0 &&
+                filteredActions.every((a) => selectedIds.has(a.id))
+              }
+              ref={(el) => {
+                if (el) {
+                  const selectedFiltered = filteredActions.filter((a) =>
+                    selectedIds.has(a.id),
+                  ).length;
+                  el.indeterminate =
+                    selectedFiltered > 0 && selectedFiltered < filteredActions.length;
+                }
+              }}
               onChange={toggleSelectAllFiltered}
               className="h-4 w-4 rounded border-line text-brand focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none cursor-pointer"
             />
@@ -713,7 +727,7 @@ export function AIPendingActionsInbox({
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="rounded-xl border border-line bg-surface-2/40 p-4 animate-pulse space-y-3"
+                className="rounded-xl border border-line bg-surface-2/40 p-4 motion-safe:animate-pulse space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <div className="h-4 w-40 rounded bg-line" />
@@ -786,7 +800,7 @@ export function AIPendingActionsInbox({
                 <article
                   key={action.id}
                   aria-labelledby={`action-title-${action.id}`}
-                  className={`relative rounded-xl border transition-all ${
+                  className={`relative rounded-xl border transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                     isSelected
                       ? 'border-brand/50 bg-brand/[0.02] shadow-sm'
                       : 'border-line bg-surface hover:border-line-strong shadow-xs'

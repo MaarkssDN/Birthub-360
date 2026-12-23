@@ -133,6 +133,7 @@ describe('[59 · Ruy] Monitor de drift por checksum Bitrix vs banco local', () =
   });
 
   it('scan parcial (pagesExhausted=false) não inventa missing-remote: vira unknown-partial-scan fora do drift e do contador', async () => {
+  it('scan parcial (pagesExhausted=false): local sem par vira unknown-partial-scan, fora de drift e do contador', async () => {
     const report = detectBitrixLocalDrift({
       organizationId: 'org-1',
       entityType: 'lead',
@@ -168,6 +169,31 @@ describe('[59 · Ruy] Monitor de drift por checksum Bitrix vs banco local', () =
       localRecords: [
         { bitrixRecordId: '105', localId: 'l105a', stage: 'JUNK', title: 'Empresa E' },
         { bitrixRecordId: '105', localId: 'l105b', stage: 'NEW', title: 'Empresa E' },
+      remoteRecords: [{ bitrixRecordId: '101', stage: 'NEW', title: 'Alfa', value: 500 }],
+        { bitrixRecordId: '101', localId: 'local-101', stage: 'NEW', title: 'Alfa', value: 500 },
+        { bitrixRecordId: '104', localId: 'local-104', stage: 'NEW', title: 'Órfão', value: 100 },
+      expect.objectContaining({ bitrixRecordId: '104', reason: 'unknown-partial-scan' }),
+    const metric = await bitrixSyncDriftDetectedTotal.get();
+    expect(metric.values).toEqual([]);
+  it('scan completo (pagesExhausted=true): local sem par segue missing-remote com contador', async () => {
+      pagesExhausted: true,
+      remoteRecords: [],
+        { bitrixRecordId: '104', localId: 'local-104', stage: 'NEW', title: 'Órfão', value: 100 },
+    expect(report.driftedCount).toBe(1);
+    expect(report.unknownCount).toBe(0);
+    expect(report.items[0]).toEqual(
+      expect.objectContaining({ bitrixRecordId: '104', reason: 'missing-remote' }),
+    );
+    const metric = await bitrixSyncDriftDetectedTotal.get();
+    expect(metric.values).toEqual([
+      expect.objectContaining({
+        labels: { tenant: 'org-1', entity: 'lead', reason: 'missing-remote' },
+        value: 1,
+      }),
+  it('bitrixRecordId duplicado vira duplicate-id e sai da comparação/in-sync', async () => {
+      remoteRecords: [{ bitrixRecordId: '101', stage: 'NEW', title: 'Alfa', value: 500 }],
+        { bitrixRecordId: '101', localId: 'local-101a', stage: 'NEW', title: 'Alfa', value: 500 },
+        { bitrixRecordId: '101', localId: 'local-101b', stage: 'NEW', title: 'Alfa', value: 500 },
       ],
     });
 
@@ -237,5 +263,17 @@ describe('[59 · Ruy] Monitor de drift por checksum Bitrix vs banco local', () =
     expect(checked.values).toEqual([
       expect.objectContaining({ labels: { tenant: 'org-1', entity: 'deal' }, value: 1 }),
     ]);
+  it('totais contam registros únicos, não duplicados de páginas deslocadas', () => {
+    const rec = { bitrixRecordId: '201', stage: 'NEW', title: 'Alfa', value: null };
+      remoteRecords: [rec, { ...rec }],
+      localRecords: [{ ...rec, localId: 'local-201' }, { ...rec, localId: 'local-201' }],
+    expect(report.totalRemote).toBe(1);
+    expect(report.totalLocal).toBe(1);
   });
+        bitrixRecordId: '101',
+        duplicateLocalIds: ['local-101a', 'local-101b'],
+    const metric = await bitrixSyncDriftDetectedTotal.get();
+    expect(metric.values).toEqual([
+        labels: { tenant: 'org-1', entity: 'lead', reason: 'duplicate-id' },
+        value: 1,
 });

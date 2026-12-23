@@ -10,10 +10,12 @@ import {
   Users,
   Workflow,
 } from 'lucide-react';
+import { SkipLink } from '@/components/a11y/index.js';
 import { Button } from '@/components/ui/v2/Button';
 import { Badge } from '@/components/ui/v2/Badge';
 import { Reveal } from '@/components/motion/Reveal';
 import { cn } from '@/lib/utils';
+import { SkipLink } from '@/components/a11y/index.js';
 
 /**
  * Landing360V2 — Agente 36 (Léo), Onda ONDA-DESIGN-PREMIUM-2026-11-24.
@@ -51,7 +53,7 @@ const PILLARS = [
     icon: Sparkles,
     title: 'IA Comercial',
     description:
-      'Copiloto contextual com guardrails: sugestão fundamentada, nunca resposta inventada.',
+      'Copiloto contextual com guardrails e verificação de fontes antes da sugestão.',
   },
   {
     icon: BarChart3,
@@ -78,6 +80,7 @@ export function Landing360V2() {
 
   return (
     <div className="min-h-screen bg-navy-900 font-body text-white antialiased">
+      <SkipLink />
       {/* ===================== NAV ===================== */}
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <div className="flex items-center gap-3">
@@ -104,7 +107,10 @@ export function Landing360V2() {
         </nav>
       </header>
 
+      <main id="main-content" tabIndex={-1}>
       {/* ===================== HERO ===================== */}
+      <section id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-6 pb-24 pt-16 sm:pt-24">
+      <main>
       <section className="mx-auto max-w-6xl px-6 pb-24 pt-16 sm:pt-24">
         <Reveal>
           <Badge variant="default" className="mb-6">
@@ -133,7 +139,7 @@ export function Landing360V2() {
             >
               Explorar a plataforma
               <ArrowRight
-                className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                className="ml-2 h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </Button>
@@ -217,6 +223,9 @@ export function Landing360V2() {
           </div>
         </Reveal>
       </section>
+      </main>
+
+      </main>
 
       {/* ===================== FOOTER ===================== */}
       <footer className="border-t border-white/5">

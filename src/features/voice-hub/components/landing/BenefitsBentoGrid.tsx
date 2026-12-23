@@ -26,7 +26,7 @@ function BentoCard({ icon: Icon, title, description, badge, className = '' }: Be
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.4 }}
-      className={`relative rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-6 lg:p-8 backdrop-blur-md shadow-sm hover:shadow-md hover:border-brand/40 transition-all ${className}`}
+      className={`relative rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.03] p-6 lg:p-8 backdrop-blur-md shadow-sm hover:shadow-md hover:border-brand/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] ${className}`}
     >
       <div className="flex items-center justify-between mb-4">
         <div className="w-12 h-12 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-brand">
@@ -46,7 +46,7 @@ function BentoCard({ icon: Icon, title, description, badge, className = '' }: Be
 
       <div className="mt-4 pt-4 border-t border-slate-100 dark:border-white/5 flex items-center gap-1 text-xs font-semibold text-brand group cursor-pointer">
         <span>Conhecer capacidade</span>
-        <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+        <ArrowUpRight className="w-3.5 h-3.5 transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" />
       </div>
     </motion.div>
   );

@@ -142,6 +142,9 @@ export function OmieConnectionPanel() {
               </label>
               <input
                 id="omie-app-key"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 type="text"
                 value={omieAppKeyInput}
                 onChange={(e) => setOmieAppKeyInput(e.target.value)}

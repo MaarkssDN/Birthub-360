@@ -1,6 +1,13 @@
 import type { StudioGenerationRequest } from '../schema.js';
 import { roleplayEvaluationResultSchema, roleplayResultSchema } from '../schema.js';
 import { invokeStructured, jsonOnlyInstruction, SYSTEM_RULES } from '../shared.js';
+import { normalizeRoleplayEvaluationRequest, normalizeRoleplayRequest } from './contentBrief.js';
+import {
+  invokeStructured,
+  jsonOnlyInstruction,
+  type StudioInvokeOptions,
+  SYSTEM_RULES,
+} from '../shared.js';
 
 // Cada persona tem um "jeito de falar" além da motivação — é isso que faz o comprador soar como
 // uma pessoa real ao telefone, não uma categoria de CRM lendo um resumo de cargo. O papel/descrição
@@ -22,8 +29,11 @@ const DIFFICULTY_LABELS = {
 } as const;
 
 export async function generateRoleplay(
+  rawRequest: Extract<StudioGenerationRequest, { kind: 'roleplay' }>,
   request: Extract<StudioGenerationRequest, { kind: 'roleplay' }>,
+  options?: StudioInvokeOptions,
 ) {
+  const request = normalizeRoleplayRequest(rawRequest);
   const prompt = `${SYSTEM_RULES}
 
 Simule um comprador B2B para treinar um SDR da ${request.brand.name}.
@@ -58,6 +68,7 @@ ${jsonOnlyInstruction('{"reply":"string","feedback":"feedback curto e acionável
     roleplayResultSchema,
     '{"reply":"string","feedback":"string","clarity":70,"objectionHandling":60}',
     0.6,
+    options,
   );
   const clarity = result.clarity <= 10 ? result.clarity * 10 : result.clarity;
   const objectionHandling =
@@ -78,8 +89,11 @@ ${jsonOnlyInstruction('{"reply":"string","feedback":"feedback curto e acionável
  * da conversa inteira — só uma média aritmética.
  */
 export async function generateRoleplayEvaluation(
+  rawRequest: Extract<StudioGenerationRequest, { kind: 'roleplay_evaluation' }>,
   request: Extract<StudioGenerationRequest, { kind: 'roleplay_evaluation' }>,
+  options?: StudioInvokeOptions,
 ) {
+  const request = normalizeRoleplayEvaluationRequest(rawRequest);
   const prompt = `${SYSTEM_RULES}
 
 Você é um Diretor Comercial e Coach de Vendas B2B sênior. Avalie o desempenho completo de um SDR
@@ -111,6 +125,7 @@ ${jsonOnlyInstruction(
     roleplayEvaluationResultSchema,
     '{"overallScore":70,"clarityScore":70,"objectionHandlingScore":65,"closingScore":55,"strengths":["string"],"improvements":["string"],"summary":"string"}',
     0.3,
+    options,
   );
   return result;
 }

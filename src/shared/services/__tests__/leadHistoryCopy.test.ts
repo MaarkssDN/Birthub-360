@@ -8,11 +8,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * virava limpeza falsa. Só-invisível vale ausente: sem gravar fantasma.
  */
 const prismaMock = {
+  leadStageHistory: { updateMany: vi.fn(), create: vi.fn() },
+  leadFieldChange: { createMany: vi.fn() },
+};
+vi.mock('../../../lib/prisma.js', () => ({ prisma: prismaMock }));
   $executeRaw: vi.fn().mockResolvedValue(1),
   lead: { findFirst: vi.fn().mockResolvedValue({ id: 'lead-1' }) },
   leadStageHistory: { findFirst: vi.fn().mockResolvedValue(null), updateMany: vi.fn(), create: vi.fn() },
-  leadFieldChange: { createMany: vi.fn() },
-};
 vi.mock('../../../lib/prisma.js', () => ({
   prisma: prismaMock,
   runInTransaction: async (fn: (tx: typeof prismaMock) => Promise<unknown>) => fn(prismaMock),

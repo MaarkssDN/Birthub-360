@@ -187,6 +187,12 @@ export function registerWorkerForRuntimeMetrics(
   if (!worker || instrumentedWorkers.has(worker)) return;
   instrumentedWorkers.add(worker);
 
+  // Worker é EventEmitter: 'error' sem listener derruba o processo inteiro
+  // (ex.: blip de Redis num worker). Logar e seguir — o BullMQ reconecta sozinho.
+  worker.on('error', (err: Error) => {
+    logger.error({ err, queue: name }, 'Erro no worker BullMQ (processo mantido)');
+  });
+
   worker.on('stalled', () => {
     bullmqQueueStalledTotal.inc({ queue: name });
   });

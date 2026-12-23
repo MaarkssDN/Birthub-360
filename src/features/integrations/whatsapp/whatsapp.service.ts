@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,12 +34,12 @@ import {
   enqueueWhatsAppCommand,
   type SendWhatsAppMessageContext,
 } from '../../../lib/queue/whatsappCommand.queue.js';
-import { AppError } from '../../../shared/middlewares/errorHandler.js';
-import { isOptedOut } from '../../cadence/application/optOutService.js';
 import {
   isWithinCadenceBusinessWindow,
   resolveBusinessTimeZone,
 } from '../../../shared/domain/businessWindow.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
+import { isOptedOut } from '../../cadence/application/optOutService.js';
 import { prismaOptOutRepository } from '../../cadence/infra/PrismaOptOutRepository.js';
 import { useRedisAuthState } from './useRedisAuthState.js';
 import { hasWhatsAppOptIn } from './whatsappConsent.service.js';
@@ -100,6 +101,7 @@ interface TenantSession {
   lock: DistributedLock | null;
   lockHeartbeat: ReturnType<typeof setInterval> | null;
   lockRetryAttempts: number;
+  initPromise: Promise<void> | null;
 }
 
 const sessions = new Map<string, TenantSession>();
@@ -115,6 +117,7 @@ function getSession(organizationId: string): TenantSession {
       lock: null,
       lockHeartbeat: null,
       lockRetryAttempts: 0,
+      initPromise: null,
     };
     sessions.set(organizationId, session);
   }
@@ -210,7 +213,9 @@ async function persistStatusToRedis(organizationId: string, session: TenantSessi
       `${WHATSAPP_STATUS_KEY_PREFIX}:${organizationId}`,
       JSON.stringify({ status: session.status, qr: session.currentQr }),
       'EX',
-      60 * 60 * 24,
+      // QR vive ~60s: connecting/qr com TTL de 24h serviria QR morto por um dia se o
+      // processo dono morresse. TTL curto nesse estado; connected mantém 24h.
+      session.status === 'connecting' || session.currentQr ? 180 : 60 * 60 * 24,
     );
   } catch (err: any) {
     logger.warn({ err, organizationId }, 'WhatsApp: falha ao espelhar status no Redis');
@@ -318,7 +323,22 @@ export async function initWhatsApp(rawOrganizationId: string) {
     await initWhatsAppEvolution(organizationId);
     return;
   }
+export async function initWhatsApp(organizationId: string): Promise<void> {
   const session = getSession(organizationId);
+  if (session.status === 'connected') return;
+  // Dedupe de connect concorrente por tenant: sem isto, dois comandos simultâneos com
+  // status 'connecting' criavam dois WASockets para a mesma organização (o segundo
+  // sobrescrevia session.sock e vazava o primeiro, cujos handlers ainda alteravam
+  // status/lock da sessão nova).
+  if (session.initPromise) return session.initPromise;
+  const promise = initWhatsAppInternal(organizationId, session).finally(() => {
+    if (session.initPromise === promise) session.initPromise = null;
+  });
+  session.initPromise = promise;
+  return promise;
+}
+
+async function initWhatsAppInternal(organizationId: string, session: TenantSession): Promise<void> {
   if (session.status === 'connected') return;
 
   // Posse exclusiva do WASocket por organização entre réplicas. Se já detemos a trava (ex.:
@@ -386,6 +406,8 @@ export async function initWhatsApp(rawOrganizationId: string) {
   sock.ev.on('creds.update', saveCreds);
 
   sock.ev.on('connection.update', async (update) => {
+    // Handler de socket substituído (reconexão/logout) não pode alterar a sessão atual.
+    if (session.sock !== sock) return;
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
@@ -434,6 +456,7 @@ export async function initWhatsApp(rawOrganizationId: string) {
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (session.sock !== sock) return;
     if (type !== 'notify' && type !== 'append') return;
     await requestContext.run({ tenantId: organizationId }, async () => {
       for (const message of messages) {
@@ -556,17 +579,45 @@ export async function logoutWhatsApp(rawOrganizationId: string) {
     session.currentQr = null;
     await persistStatusToRedis(organizationId, session);
     return;
+export async function logoutWhatsApp(organizationId: string) {
+  // organizationId entra em padrão KEYS `wa-auth:<org>:*`: curinga/':' aqui apagaria
+  // auth de OUTROS tenants. Fail-closed antes de qualquer acesso ao Redis.
+  if (!/^[A-Za-z0-9_-]+$/.test(organizationId)) {
+    throw new AppError('organizationId inválido para a sessão do WhatsApp.', 400);
   }
   const session = sessions.get(organizationId);
-  if (session?.sock) {
+  if (!session?.sock) {
+    // Verdade de desconexão: sem socket local, o job NÃO pode concluir com sucesso
+    // silencioso se outra réplica detém a sessão (status connected/connecting no
+    // Redis) — quem deve desconectar é a dona do socket. Sem sessão ativa em lugar
+    // nenhum, o logout é idempotente: limpa auth/status residuais e conclui.
+    const remote = await getWhatsAppStatus(organizationId);
+    if (remote.status === 'connected' || remote.status === 'connecting') {
+      throw new AppError(
+        'Sessão do WhatsApp ativa em outra réplica; desconexão deve ser executada pela réplica dona do socket.',
+        409,
+      );
+    }
+    const keys = await cacheConnection.keys(`wa-auth:${organizationId}:*`);
+    if (keys.length > 0) await cacheConnection.del(...keys);
+    const local = getSession(organizationId);
+    local.status = 'disconnected';
+    local.currentQr = null;
+    await persistStatusToRedis(organizationId, local);
+    return;
+  }
+  try {
     await session.sock.logout();
+  } finally {
+    // Mesmo se o logout remoto falhar, a sessão local não pode seguir "connected"
+    // com credenciais válidas no Redis.
     session.sock = null;
     session.status = 'disconnected';
     session.currentQr = null;
     session.reconnectAttempts = MAX_RECONNECT_ATTEMPTS;
-    // Logout definitivo: liberamos a trava distribuída explicitamente em vez de esperar o TTL
-    // expirar, para que outra réplica possa assumir imediatamente se um novo `connect` chegar.
     await releaseSessionLock(organizationId, session);
+    const keys = await cacheConnection.keys(`wa-auth:${organizationId}:*`);
+    if (keys.length > 0) await cacheConnection.del(...keys);
     await persistStatusToRedis(organizationId, session);
   }
 }
@@ -592,6 +643,72 @@ export async function shutdownWhatsAppSessions(): Promise<void> {
       await persistStatusToRedis(organizationId, session);
     }),
   );
+}
+
+/**
+ * Política centralizada de consentimento (decisão Marcelo 17/12/2026, R626-2): OBRIGATÓRIA
+ * em todos os caminhos — manual, Copiloto/aiPendingAction, automações, retries e
+ * reprocessamentos. Nenhum perfil ignora; aprovação humana não substitui o consentimento
+ * do destinatário. Validada imediatamente antes do envio e também antes de enfileirar
+ * (o worker revalida ao consumir, então STOP posterior bloqueia o já enfileirado).
+ * Indisponibilidade do serviço de consentimento = fail-closed.
+ */
+async function assertWhatsAppConsentPolicy(
+  organizationId: string,
+  number: string,
+  context?: SendWhatsAppMessageContext,
+): Promise<void> {
+  let blocked: boolean;
+  let consented: boolean;
+  try {
+    blocked = await requestContext.run({ tenantId: organizationId }, () =>
+      isOptedOut(
+        prismaOptOutRepository,
+        organizationId,
+        {
+          leadId: context?.leadId ?? null,
+          email: context?.email ?? null,
+          phoneE164: toE164BR(number),
+        },
+        'whatsapp',
+      ),
+    );
+    consented = await requestContext.run({ tenantId: organizationId }, () =>
+      hasWhatsAppOptIn(organizationId, {
+        leadId: context?.leadId ?? null,
+        phoneE164: toE164BR(number),
+      }),
+    );
+  } catch (err) {
+    logger.error(
+      { err, organizationId },
+      '[whatsapp] Serviço de consentimento indisponível — envio bloqueado (fail-closed).',
+    );
+    throw new AppError(
+      'Envio de WhatsApp bloqueado: não foi possível verificar o consentimento do destinatário. Tente novamente em instantes.',
+      503,
+    );
+  }
+  if (blocked) {
+    logger.info(
+      { organizationId, leadId: context?.leadId ?? null },
+      '[whatsapp] Envio bloqueado por opt-out do destinatário — mensagem NÃO enviada (skipped).',
+    );
+    throw new AppError(
+      'Destinatário optou por não receber mensagens (opt-out registrado). Não envie novamente; regularize apenas com nova manifestação do titular.',
+      409,
+    );
+  }
+  if (!consented) {
+    logger.info(
+      { organizationId, leadId: context?.leadId ?? null },
+      '[whatsapp] Envio bloqueado: destinatário sem consentimento opt-in de WhatsApp registrado.',
+    );
+    throw new AppError(
+      'Envio de WhatsApp bloqueado: destinatário não possui consentimento opt-in registrado. Registre a evidência da manifestação do titular antes de enviar.',
+      409,
+    );
+  }
 }
 
 export async function sendWhatsAppMessage(
@@ -622,6 +739,17 @@ export async function sendWhatsAppMessage(
   const evolution = isEvolutionTransportEnabled();
   // Eli R1: fail-closed antes de enfileirar ou chamar a Evolution (ver evolutionWebhookConfigOrThrow).
   if (evolution) evolutionWebhookConfigOrThrow();
+export type WhatsAppSendReceipt =
+  | { status: 'queued'; jobId: string; correlationId: string }
+  | { status: 'sent'; providerMessageId: string };
+
+async function sendWhatsAppMessageInternal(
+  organizationId: string,
+  number: string,
+  text: string,
+  buttons?: string[],
+  context?: SendWhatsAppMessageContext,
+): Promise<WhatsAppSendReceipt> {
   const session = sessions.get(organizationId);
 
   // RUN-007b (Sprint 02/Onda 14): o gate original comparava `NODE_ENV === 'production'`
@@ -640,7 +768,9 @@ export async function sendWhatsAppMessage(
     !context?.fromWorker &&
     (evolution || !session?.sock || session.status !== 'connected')
   ) {
+    await assertWhatsAppConsentPolicy(organizationId, number, context);
     await enqueueWhatsAppCommand({
+    const enqueued = await enqueueWhatsAppCommand({
       type: 'send',
       organizationId,
       number,
@@ -648,7 +778,13 @@ export async function sendWhatsAppMessage(
       buttons,
       context,
     });
-    return true;
+    // Verdade de envio: enfileirado NÃO é enviado. O recibo distingue os dois estados
+    // para o caller não gravar 'sent' sem providerMessageId.
+    return {
+      status: 'queued',
+      jobId: enqueued?.jobId ?? '',
+      correlationId: enqueued?.correlationId ?? context?.correlationId ?? '',
+    };
   }
 
   // Gates de domínio ANTES de qualquer chamada ao transporte, nos dois drivers
@@ -699,6 +835,9 @@ export async function sendWhatsAppMessage(
       );
     }
   }
+  if (!session?.sock || session.status !== 'connected') {
+    throw new AppError('WhatsApp não está conectado.', 409);
+  await assertWhatsAppConsentPolicy(organizationId, number, context);
 
   // ONDA-022/P1-01b: janela de silêncio por destinatário — ver comentário em
   // `SendWhatsAppMessageContext.enforceBusinessWindow`. Import dinâmico do prisma de propósito:
@@ -864,12 +1003,36 @@ export async function sendWhatsAppMessage(
     logger.warn({ err, organizationId }, '[whatsapp] Falha ao enviar presença (composing)');
   }
 
+  let providerMessageId = '';
   try {
     // MEL-42: mesmo circuit breaker 'whatsapp' — sendMessage é a operação que de fato consome
     // o socket; falhas consecutivas aqui (além das de onWhatsApp/init) abrem o circuito.
-    await circuitGuard.execute('whatsapp', () =>
-      withTimeout(sock.sendMessage(result.jid, { text: finalMessage }), BAILEYS_CALL_TIMEOUT_MS),
+    // Idempotência de retry: o job da fila carrega correlationId estável entre tentativas;
+    // derivar o messageId dele faz o retry pós-timeout reusar o MESMO ID no WhatsApp em
+    // vez de gerar uma segunda mensagem. Sem correlationId, o Baileys gera o ID.
+    const deterministicMessageId = context?.correlationId
+      ? createHash('sha256')
+          .update(`${organizationId}:${context.correlationId}`)
+          .digest('hex')
+          .slice(0, 32)
+          .toUpperCase()
+      : undefined;
+    const sentMessage = await circuitGuard.execute('whatsapp', () =>
+      withTimeout(
+        sock.sendMessage(
+          result.jid,
+          { text: finalMessage },
+          deterministicMessageId ? { messageId: deterministicMessageId } : undefined,
+        ),
+        BAILEYS_CALL_TIMEOUT_MS,
+      ),
     );
+    providerMessageId = sentMessage?.key?.id ?? '';
+    if (!providerMessageId) {
+      // Sem confirmação do provedor não há verdade de envio: falha observável (retry/DLQ
+      // decidem), nunca sucesso silencioso.
+      throw new AppError('WhatsApp não confirmou o envio da mensagem.', 502);
+    }
   } catch (err: any) {
     if (err instanceof CircuitOpenError) {
       logger.warn({ organizationId }, '[whatsapp] Circuit breaker aberto — envio fail-fast');
@@ -884,5 +1047,31 @@ export async function sendWhatsAppMessage(
       502,
     );
   }
+  return { status: 'sent', providerMessageId };
+}
+
+/** Recibo honesto: 'queued' (broker) × 'sent' (confirmado pelo provedor). */
+export async function sendWhatsAppMessageWithReceipt(
+  organizationId: string,
+  number: string,
+  text: string,
+  buttons?: string[],
+  context?: SendWhatsAppMessageContext,
+): Promise<WhatsAppSendReceipt> {
+  return sendWhatsAppMessageInternal(organizationId, number, text, buttons, context);
+}
+
+/**
+ * @deprecated Retorna true tanto para enfileirado quanto para enviado — caller que
+ * registra prova de envio deve usar sendWhatsAppMessageWithReceipt.
+ */
+export async function sendWhatsAppMessage(
+  organizationId: string,
+  number: string,
+  text: string,
+  buttons?: string[],
+  context?: SendWhatsAppMessageContext,
+): Promise<boolean> {
+  await sendWhatsAppMessageInternal(organizationId, number, text, buttons, context);
   return true;
 }

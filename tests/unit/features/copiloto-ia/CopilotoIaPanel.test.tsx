@@ -83,8 +83,25 @@ describe('CopilotoIaPanel', () => {
     expect(screen.getByTestId('config-tab')).toBeInTheDocument();
   });
 
-  it('esconde a aba Configurações para quem não tem papel de gestão', () => {
-    authState.role = 'SDR';
+  it.each(['ADMIN', 'GESTOR'])('mostra Configurações para o papel canônico %s', (role) => {
+    authState.role = role;
+    render(<CopilotoIaPanel />);
+
+    expect(screen.getByRole('button', { name: 'Configurações' })).toBeInTheDocument();
+  });
+
+  it.each([
+    'CLOSER',
+    'SDR',
+    'VISUALIZADOR',
+    'UNVERIFIED',
+    'admin',
+    'gestor',
+    ' ADMIN ',
+    ' GESTOR ',
+    'desconhecido',
+  ])('esconde Configurações para papel sem gestão canônica: %s', (role) => {
+    authState.role = role;
     render(<CopilotoIaPanel />);
 
     expect(screen.getByRole('button', { name: 'Conversas' })).toBeInTheDocument();

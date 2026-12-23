@@ -1,4 +1,4 @@
-import { motion, useInView } from 'framer-motion';
+import { motion, useInView, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, CircleDot, Eye, EyeOff } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import {
@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { usePrefersReducedMotion } from '../../../lib/motion.js';
 import { formatMonthLabel, type MonthlyPoint } from '../analytics.api.js';
 
 interface GlowChartProps {
@@ -33,6 +34,7 @@ const SERIES: Array<{
 ];
 
 export function GlowChart({ data, error }: GlowChartProps) {
+  const prefersReduced = usePrefersReducedMotion();
   const [visible, setVisible] = useState<Record<SeriesKey, boolean>>({
     created: true,
     won: true,
@@ -41,6 +43,8 @@ export function GlowChart({ data, error }: GlowChartProps) {
 
   const sectionRef = useRef<HTMLElement>(null);
   const isCardInView = useInView(sectionRef, { amount: 0.2, once: false });
+  const reduceMotion = useReducedMotion();
+  const glowPulsing = isCardInView && !reduceMotion;
 
   const chartData = useMemo(
     () => data.map((point) => ({ ...point, name: formatMonthLabel(point.month) })),
@@ -74,12 +78,16 @@ export function GlowChart({ data, error }: GlowChartProps) {
         aria-hidden="true"
         className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-[#8B7DFF]/10 blur-[90px]"
         animate={
-          isCardInView
+          isCardInView && !prefersReduced
+          glowPulsing
             ? { scale: [1, 1.08, 1], opacity: [0.34, 0.5, 0.34] }
             : { scale: 1, opacity: 0.34 }
         }
         transition={
-          isCardInView ? { duration: 7, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.3 }
+          isCardInView && !prefersReduced
+            ? { duration: 7, repeat: Infinity, ease: 'easeInOut' }
+            : { duration: 0.3 }
+          glowPulsing ? { duration: 7, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.3 }
         }
       />
       <div
@@ -117,7 +125,7 @@ export function GlowChart({ data, error }: GlowChartProps) {
                   type="button"
                   onClick={() => toggleSeries(series.key)}
                   aria-pressed={active}
-                  className={`group/series flex min-w-[7.25rem] items-center gap-2 rounded-xl border px-3 py-2 text-left transition-[transform,border-color,background-color,box-shadow] duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7DFF] ${
+                  className={`group/series flex min-w-[7.25rem] items-center gap-2 rounded-xl border px-3 py-2 text-left transition-[transform,border-color,background-color,box-shadow] duration-200 motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7DFF] ${
                     active
                       ? 'border-line bg-surface-2 shadow-sm'
                       : 'border-transparent bg-transparent opacity-55'
@@ -159,11 +167,21 @@ export function GlowChart({ data, error }: GlowChartProps) {
               <p className="text-xs text-ink-2">{error}</p>
             </div>
           ) : chartData.length === 0 ? (
-            <div className="flex h-64 items-center justify-center text-sm text-ink-2">
-              Sem dados suficientes ainda.
+            <div
+              className="flex h-64 flex-col items-center justify-center gap-1 px-4 text-center"
+              role="status"
+            >
+              <p className="text-sm text-ink-2">Sem dados suficientes ainda.</p>
+              <p className="text-xs text-ink-2">
+                A série aparece quando houver registros no período.
+              </p>
             </div>
           ) : (
-            <div className="h-52 w-full sm:h-60">
+            <div
+              className="h-52 w-full sm:h-60"
+              role="img"
+              aria-label={`Gráfico de área: entrada, ganho e perda por mês, ${chartData.length} ${chartData.length === 1 ? 'mês' : 'meses'}`}
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
                   <defs>

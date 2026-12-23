@@ -1,5 +1,6 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
+import { SkipLink } from '../../../components/a11y/SkipLink.js';
 import { Card } from '../../../components/ui/Card.js';
 import { Button } from '../../../components/ui/Button.js';
 import { OperationalStateContainer } from '../../../components/ui/OperationalStateContainer.js';
@@ -117,7 +118,8 @@ export function SetupWizard() {
 
   return (
     <div className="min-h-screen bg-bg flex flex-col items-center py-12 px-4">
-      <div className="max-w-4xl w-full">
+      <SkipLink />
+      <main id="main-content" tabIndex={-1} className="max-w-4xl w-full">
         {/* Header do Wizard */}
         <div className="text-center mb-12">
           <h1 className="text-3xl font-bold text-ink mb-2">{t('setup.welcomeTitle')}</h1>
@@ -125,7 +127,7 @@ export function SetupWizard() {
         </div>
 
         {step === 1 && (
-          <div className="space-y-8 animate-fade-in">
+          <div className="space-y-8 motion-safe:animate-fade-in">
             <OperationalStateContainer
               state={loadError ? 'error' : isLoadingModules ? 'loading' : 'ready'}
               error={{
@@ -151,7 +153,7 @@ export function SetupWizard() {
                     spotlight
                     soundHover
                     soundClick
-                    className={`cursor-pointer transition-all border relative active:scale-95 group/mod ${mod.alwaysActive || mod.status === 'coming_soon' ? 'opacity-70 pointer-events-none' : ''} ${selectedModules.has(mod.key) || mod.alwaysActive ? 'border-brand shadow-[0_8px_32px_-12px_rgba(212,175,55,0.4)]' : 'border-line hover:border-brand/40'}`}
+                    className={`cursor-pointer transition-[transform,opacity,background-color,border-color,box-shadow,color] border relative motion-safe:active:scale-95 group/mod ${mod.alwaysActive || mod.status === 'coming_soon' ? 'opacity-70 pointer-events-none' : ''} ${selectedModules.has(mod.key) || mod.alwaysActive ? 'border-brand shadow-[0_8px_32px_-12px_rgba(212,175,55,0.4)]' : 'border-line hover:border-brand/40'}`}
                     onClick={() =>
                       !mod.alwaysActive && mod.status !== 'coming_soon' && toggleModule(mod.key)
                     }
@@ -192,7 +194,7 @@ export function SetupWizard() {
                   onClick={() => setStep(2)}
                   size="lg"
                   soundClick
-                  className="bg-brand text-on-brand hover:bg-brand-active active:scale-95 transition-all shadow-md"
+                  className="bg-brand text-on-brand hover:bg-brand-active motion-safe:active:scale-95 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-md"
                 >
                   {t('common.continue')} <ChevronRight className="ml-2 w-5 h-5" />
                 </Button>
@@ -202,7 +204,7 @@ export function SetupWizard() {
         )}
 
         {step === 2 && (
-          <div className="animate-fade-in text-center max-w-xl mx-auto space-y-8">
+          <div className="motion-safe:animate-fade-in text-center max-w-xl mx-auto space-y-8">
             <div className="w-24 h-24 bg-brand/10 text-brand rounded-full flex items-center justify-center mx-auto mb-6">
               <Check className="w-12 h-12" />
             </div>
@@ -233,7 +235,7 @@ export function SetupWizard() {
                 variant="outline"
                 size="lg"
                 soundClick
-                className="active:scale-95 transition-all"
+                className="motion-safe:active:scale-95 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
               >
                 {t('common.back')}
               </Button>
@@ -242,7 +244,7 @@ export function SetupWizard() {
                 disabled={isLoading}
                 size="lg"
                 soundClick
-                className="bg-brand text-on-brand hover:bg-brand-active shadow-xl shadow-brand/20 active:scale-95 transition-all"
+                className="bg-brand text-on-brand hover:bg-brand-active shadow-xl shadow-brand/20 motion-safe:active:scale-95 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
               >
                 {isLoading
                   ? t('common.saving')
@@ -253,7 +255,7 @@ export function SetupWizard() {
             </div>
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }

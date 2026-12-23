@@ -2,8 +2,64 @@ import type { NextFunction, Request, Response } from 'express';
 import { logger } from '../../../lib/logger.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { publishCrmStageChange } from '../../../shared/services/crmEventBus.js';
 import type { Crm360UseCases } from '../application/Crm360UseCases.js';
+import {
+  crmDealItemSchema,
+  crmDocumentSchema,
+  crmDocumentSignatureRequestSchema,
+  crmDocumentStatusUpdateSchema,
+  crmDocumentUpdateSchema,
+  crmProductSchema,
+  crmReconcileFaturaStripePaymentSchema,
+} from '../crm360.schema.js';
+
+/**
+ * FIX-CRM-RECEITA-39 — escrita de receita usa o corpo PARSEADO pelo schema,
+ * nunca `req.body` cru: as rotas parseavam e descartavam o resultado, então
+ * defaults (type/unit/currency/status/discount) nunca chegavam ao
+ * repositório — produto mínimo passava na rota e reprovava no repo — e chave
+ * desconhecida ia no spread do `create` do Prisma (500). Parse aqui garante
+ * forma limpa (artefato de cópia), defaults e descarte de desconhecida em
+ * qualquer caminho que chegue ao controller.
+ */
+/**
+ * FIX-CRM-RECEITA-40 — filtro de query presente mas repetido (`?leadId=a&leadId=b`)
+ * chega como array; descartá-lo listava tudo como se o filtro tivesse sido
+ * aplicado. Presente exige string única; ausente segue sem filtro.
+ */
+function singleQueryValue(value: unknown, name: string): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') {
+    throw new AppError(`Parâmetro de consulta "${name}" deve vir uma única vez.`, 400);
+  }
+  return value;
+}
+
+/**
+ * FIX-PIPELINES-38/39/40/41/42/43/44/45: cópia de PDF/planilha/página traz funnel/pipelineId/
+ * stageId/leadId/expectedCloseDate/id do item/documento/status/busca e campos de produto/documento em largura total ou com zero-width — só
+ * `trim()` não casava o registro limpo e só-invisível passava como presente.
+ * NFKC dobra fullwidth/NBSP para ASCII e zero-width/BOM/hífen suave são
+ * removidos; só-invisível vale como vazio.
+ */
+function cleanCopyId(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+}
+
+/**
+ * FIX-PIPELINES-45: identidade da sessão (tenant/ator) também pode vir com
+ * artefato de cópia (claim importado/IA) — crua consultava tenant fantasma
+ * (board/documentos vazios em silêncio) e ator só-invisível passava como
+ * identificado. Variante casa a forma limpa; só-invisível vale como ausente.
+ */
+function cleanSessionId(value: unknown): string {
+  return typeof value === 'string' ? cleanCopyId(value) : '';
+}
 
 /**
  * FIX-PIPELINES-38/39/40/41/42/43/44/45: cópia de PDF/planilha/página traz funnel/pipelineId/
@@ -216,6 +272,8 @@ export class Crm360Controller {
 
   listProducts = async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const orgId = (req as AuthRequest).user.organizationId;
+      const search = singleQueryValue(req.query.q, 'q');
       const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
       const search =
         typeof req.query.q === 'string' ? cleanCopyId(req.query.q) || undefined : undefined;
@@ -228,6 +286,8 @@ export class Crm360Controller {
 
   createProduct = async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const orgId = (req as AuthRequest).user.organizationId;
+      const data = await this.crm360UseCases.createProduct(orgId, crmProductSchema.parse(req.body));
       const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
       const body = { ...((req.body ?? {}) as Record<string, unknown>) };
       for (const field of ['name', 'sku', 'type', 'category', 'unit', 'currency'] as const) {
@@ -266,6 +326,13 @@ export class Crm360Controller {
 
   addDealItem = async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
+      const data = await this.crm360UseCases.addDealItem(
+        orgId,
+        routeParam(req.params.leadId, 'leadId'),
+        crmDealItemSchema.parse(req.body),
+        actorUserId,
+      );
       const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
       const actorUserId = cleanSessionId((req as AuthRequest).user.id) || undefined;
       const leadId = cleanCopyId(routeParam(req.params.leadId, 'leadId'));
@@ -313,6 +380,8 @@ export class Crm360Controller {
 
   listDocuments = async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const orgId = (req as AuthRequest).user.organizationId;
+      const leadId = singleQueryValue(req.query.leadId, 'leadId');
       const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
       const leadId =
         typeof req.query.leadId === 'string'
@@ -327,6 +396,12 @@ export class Crm360Controller {
 
   createDocument = async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
+      const data = await this.crm360UseCases.createDocument(
+        orgId,
+        crmDocumentSchema.parse(req.body),
+        actorUserId,
+      );
       const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
       const actorUserId = cleanSessionId((req as AuthRequest).user.id) || undefined;
       // FIX-PIPELINES-43: chamador direto sem o parse da rota também normaliza
@@ -424,6 +499,8 @@ export class Crm360Controller {
       }
       const data = await this.crm360UseCases.updateDocumentContent(
         orgId,
+        routeParam(req.params.id, 'id'),
+        crmDocumentUpdateSchema.parse(req.body),
         documentId,
         body as never,
         actorUserId,
@@ -452,6 +529,8 @@ export class Crm360Controller {
 
   updateDocumentStatus = async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
+      const { status } = crmDocumentStatusUpdateSchema.parse(req.body);
       const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
       const actorUserId = cleanSessionId((req as AuthRequest).user.id) || undefined;
       const documentId = cleanCopyId(routeParam(req.params.id, 'id'));
@@ -477,6 +556,10 @@ export class Crm360Controller {
   /** BILLING-003 (onda 5) — ver Crm360UseCases.reconcileFaturaStripePayment. */
   reconcileFaturaStripePayment = async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
+      const { connectionId, paymentIntentId } = crmReconcileFaturaStripePaymentSchema.parse(
+        req.body,
+      );
       const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
       const actorUserId = cleanSessionId((req as AuthRequest).user.id) || undefined;
       const documentId = cleanCopyId(routeParam(req.params.id, 'id'));
@@ -545,6 +628,7 @@ export class Crm360Controller {
         orgId,
         documentId,
         actorUserId,
+        crmDocumentSignatureRequestSchema.parse(req.body),
         body as never,
       );
       res.status(201).json({ success: true, data });

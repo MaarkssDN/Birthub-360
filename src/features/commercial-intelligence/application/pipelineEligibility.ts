@@ -4,6 +4,7 @@
  * baseados em campos que já existem no schema (`Lead`) — nenhum deles é inferido/fabricado.
  */
 import type { DealRow } from '../domain/CommercialIntelligence.js';
+import { cleanCopyValue } from './shared/copyText.js';
 
 /**
  * Limiar de aging crítico por etapa. Hoje é um único valor global (não há SLA configurado por
@@ -57,7 +58,8 @@ export function checkEligibility(
   if (!isDealOpen(deal)) reasons.push('Negócio já fechado');
   if (!(deal.amount > 0)) reasons.push('Sem valor válido');
   if (!deal.expectedCloseAt) reasons.push('Sem data prevista de fechamento');
-  if (!deal.owner) reasons.push('Sem responsável');
+  // Só-invisível (artefato de cópia) vale ausente — não inventa responsável/próxima ação.
+  if (!cleanCopyValue(deal.owner)) reasons.push('Sem responsável');
   if (!deal.nextAction) reasons.push('Sem próxima ação registrada');
   const aging = agingInStageDays(deal, now, measuredDaysInStage);
   if (aging > STAGE_AGING_CRITICAL_DAYS)

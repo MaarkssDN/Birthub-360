@@ -18,7 +18,11 @@ import { Skeleton } from '../../../components/ui/Skeleton.js';
 import { useActiveRecord } from '../../../hooks/useActiveRecord.js';
 import { contactsDB } from '../../../lib/db.js';
 import { LEAD_STATUS_EMOJI } from '../../../lib/enumMap.js';
-import { getWhatsAppLink } from '../../../shared/utils/contact-links.js';
+import {
+  getEmailLink,
+  getTelephoneLink,
+  getWhatsAppLink,
+} from '../../../shared/utils/contact-links.js';
 import type { Contact } from '../../../types/index.js';
 
 interface ContactDetailProps {
@@ -133,21 +137,37 @@ export function ContactDetail({ contactId, onClose }: ContactDetailProps) {
               Contato
             </h4>
             <div className="space-y-2">
-              {contact.email && (
-                <div className="flex items-center gap-2 text-sm text-ink">
-                  <Mail className="w-3.5 h-3.5 text-ink-2 shrink-0" /> {contact.email}
-                </div>
-              )}
-              {contact.phone && (
-                <div className="flex items-center gap-2 text-sm text-ink">
-                  <Phone className="w-3.5 h-3.5 text-ink-2 shrink-0" /> {contact.phone}
-                </div>
-              )}
+              {contact.email &&
+                (getEmailLink(contact.email) ? (
+                  <a
+                    href={getEmailLink(contact.email)}
+                    className="flex items-center gap-2 text-sm text-ink hover:underline"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-ink-2 shrink-0" /> {contact.email}
+                  </a>
+                ) : (
+                  <div className="flex items-center gap-2 text-sm text-ink">
+                    <Mail className="w-3.5 h-3.5 text-ink-2 shrink-0" /> {contact.email}
+                  </div>
+                ))}
+              {contact.phone &&
+                (getTelephoneLink(contact.phone) ? (
+                  <a
+                    href={getTelephoneLink(contact.phone)}
+                    className="flex items-center gap-2 text-sm text-ink hover:underline"
+                  >
+                    <Phone className="w-3.5 h-3.5 text-ink-2 shrink-0" /> {contact.phone}
+                  </a>
+                ) : (
+                  <div className="flex items-center gap-2 text-sm text-ink">
+                    <Phone className="w-3.5 h-3.5 text-ink-2 shrink-0" /> {contact.phone}
+                  </div>
+                ))}
               {whatsappLink && (
                 <a
                   href={whatsappLink}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-2 text-sm text-success-active dark:text-success hover:underline"
                 >
                   <MessageCircle className="w-3.5 h-3.5 shrink-0" /> WhatsApp
@@ -157,7 +177,7 @@ export function ContactDetail({ contactId, onClose }: ContactDetailProps) {
                 <a
                   href={contact.linkedin}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-2 text-sm text-info-active dark:text-info hover:underline"
                 >
                   <Linkedin className="w-3.5 h-3.5 shrink-0" /> LinkedIn

@@ -1,16 +1,31 @@
-name: Build iOS App
+name: Build iOS App (unsigned archive)
 
 on:
   # Mobile é artefato sob demanda. O gate automático canônico vive em ci.yml.
+  # Este workflow gera apenas um .xcarchive SEM assinatura para validação de
+  # compilação: não é IPA, não é instalável e não publica em TestFlight/App Store.
   workflow_dispatch:
+  # PR que toca iOS compila no macOS antes do merge: sem isto, mudança Swift
+  # só quebrava num disparo manual posterior. Archive segue sem assinatura.
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'capacitor.config.ts'
+      - 'scripts/verify-ios-state.mjs'
+      - '.github/workflows/ios-build.yml'
 
 permissions:
   contents: read
 
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   gate:
     name: iOS / quality gate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -18,8 +33,11 @@ jobs:
     - name: Setup Node.js
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
-        node-version: '22'
+        node-version-file: '.node-version'
         cache: 'npm'
+
+    - name: Verify iOS state (sem macOS/credencial)
+      run: node scripts/verify-ios-state.mjs
 
     - name: Install dependencies
       run: npm ci
@@ -37,18 +55,46 @@ jobs:
       run: npm run test:unit
 
   ios-build:
-    name: iOS / archive
-    runs-on: macos-latest
+    name: iOS / unsigned archive
+    runs-on: macos-15
+    timeout-minutes: 45
     needs: gate
+    env:
+      NODE_ENV: production
+      # Origem HTTPS real do backend, configurada em Settings > Variables.
+      # Sem ela o build falha de propósito em vez de embutir o domínio
+      # padrão ainda sem DNS (ver capacitor.config.ts).
+      CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL }}
 
     steps:
+    - name: Validate CAPACITOR_SERVER_URL
+      run: |
+        case "$CAPACITOR_SERVER_URL" in
+          https://*) ;;
+          *)
+            if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+              # PR é evidência de compilação (archive unsigned, não publicável):
+              # usa origem inválida explícita em vez de embutir domínio sem DNS.
+              # Disparo manual continua fail-closed exigindo a variável real.
+              echo "::warning::vars.CAPACITOR_SERVER_URL ausente; PR compila com origem compile-only.invalid."
+              echo "CAPACITOR_SERVER_URL=https://compile-only.invalid" >> "$GITHUB_ENV"
+            else
+              echo "::error::vars.CAPACITOR_SERVER_URL ausente ou não-HTTPS; build iOS de produção abortado."
+              exit 1
+            fi
+            ;;
+        esac
+
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Show Xcode version
+      run: xcodebuild -version
 
     - name: Setup Node.js
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
-        node-version: '22'
+        node-version-file: '.node-version'
         cache: 'npm'
 
     - name: Install dependencies
@@ -60,13 +106,50 @@ jobs:
     - name: Sync Capacitor
       run: npx cap sync ios
 
-    - name: Build iOS App (Archive)
+    - name: Report Capacitor sync drift (informativo)
+      run: |
+        echo "Drift em ios/ após cap sync (revisar e commitar o que for intencional):"
+        git status --porcelain -- ios/ || true
+        git diff --stat -- ios/ || true
+
+    - name: Build iOS App (unsigned archive)
       working-directory: ./ios/App
       run: |
-        xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' archive -archivePath "$PWD/build/App.xcarchive" CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+        xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' archive -archivePath "$PWD/build/App.xcarchive" -resultBundlePath "$PWD/build/App-archive.xcresult" CURRENT_PROJECT_VERSION="${{ github.run_number }}" CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
 
-    - name: Upload iOS Archive
+    - name: Build iOS Simulator (unsigned)
+      working-directory: ./ios/App
+      run: |
+        xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' build -resultBundlePath "$PWD/build/App-simulator.xcresult" CODE_SIGNING_ALLOWED=NO
+
+    - name: Checksum unsigned archive
+      run: |
+        cd ios/App/build
+        tar -czf App.xcarchive.tar.gz App.xcarchive
+        shasum -a 256 App.xcarchive.tar.gz > App.xcarchive.tar.gz.sha256
+        cat App.xcarchive.tar.gz.sha256
+        {
+          echo "### iOS unsigned archive"
+          echo "- Build number: ${{ github.run_number }}"
+          echo "- SHA-256: $(cut -d' ' -f1 App.xcarchive.tar.gz.sha256)"
+          echo "- Assinatura: nenhuma (evidência de compilação, não IPA publicável)"
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload unsigned iOS archive
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: birthhub360-ios-xcarchive
-        path: ios/App/build/App.xcarchive
+        name: birthhub360-ios-xcarchive-unsigned
+        path: |
+          ios/App/build/App.xcarchive.tar.gz
+          ios/App/build/App.xcarchive.tar.gz.sha256
+        if-no-files-found: error
+        retention-days: 7
+
+    - name: Upload Xcode result bundles on failure
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: birthhub360-ios-xcresult-failure
+        path: ios/App/build/*.xcresult
+        if-no-files-found: ignore
+        retention-days: 7

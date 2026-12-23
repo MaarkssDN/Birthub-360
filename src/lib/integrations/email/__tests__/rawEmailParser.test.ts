@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   decodeHeaderValue,
   htmlToPlainText,
+  MAX_BODY_CHARS,
   parseAddressList,
   parseRawEmail,
 } from '../rawEmailParser.js';
@@ -53,6 +54,15 @@ describe('htmlToPlainText', () => {
     expect(htmlToPlainText('<p>Olá <b>mundo</b> &amp; tudo bem?</p>')).toBe(
       'Olá mundo & tudo bem?',
     );
+  });
+
+  it('entidade numérica fora da faixa Unicode não lança nem derruba o parse', () => {
+    expect(htmlToPlainText('<p>antes &#x110000; depois</p>')).toBe('antes &#x110000; depois');
+    const parsed = parseRawEmail(
+      'From: a@b.com\r\nContent-Type: text/html\r\n\r\n<p>oi &#99999999;</p>',
+    );
+    expect(parsed.from?.email).toBe('a@b.com');
+    expect(parsed.bodyText).toContain('oi');
   });
 
   it('descarta script/style inteiros', () => {
@@ -217,5 +227,87 @@ describe('parseRawEmail', () => {
     const raw = Buffer.concat([header, latin1Body]);
     const parsed = parseRawEmail(raw);
     expect(parsed.bodyText).toBe('preço início');
+  });
+});
+
+describe('parseRawEmail — limites anti-DoS (ressalva André 118/PR #639)', () => {
+  it('mensagem gigante é truncada sem lançar e o corpo devolvido é limitado', () => {
+    const raw = `From: a@b.com\r\nSubject: gigante\r\nMessage-ID: <big@x>\r\n\r\n${'x'.repeat(6 * 1024 * 1024)}`;
+    const parsed = parseRawEmail(raw);
+    expect(parsed.subject).toBe('gigante');
+    expect(parsed.messageId).toBe('big@x');
+    expect(parsed.bodyText.length).toBeLessThanOrEqual(MAX_BODY_CHARS);
+  });
+
+  it('bloco de cabeçalhos excessivo não derruba o parse nem vaza para o corpo', () => {
+    const filler = Array.from({ length: 5000 }, (_, i) => `X-Filler-${i}: ${'y'.repeat(80)}`).join(
+      '\r\n',
+    );
+    const raw = `From: a@b.com\r\n${filler}\r\nSubject: tarde\r\n\r\ncorpo`;
+    const parsed = parseRawEmail(raw);
+    expect(parsed.from?.email).toBe('a@b.com');
+    expect(parsed.bodyText.length).toBeLessThanOrEqual(MAX_BODY_CHARS);
+  });
+
+  it('multipart profundamente aninhado para no limite de profundidade sem lançar', () => {
+    let inner = 'Content-Type: text/plain\r\n\r\nfundo';
+    for (let i = 0; i < 50; i++) {
+      inner = `Content-Type: multipart/mixed; boundary="b${i}"\r\n\r\n--b${i}\r\n${inner}\r\n--b${i}--`;
+    }
+    const parsed = parseRawEmail(`From: a@b.com\r\n${inner}`);
+    expect(parsed.from?.email).toBe('a@b.com');
+    expect(parsed.bodyText).not.toContain('fundo');
+  });
+
+  it('multipart com partes demais para no orçamento de partes sem lançar', () => {
+    const parts = Array.from(
+      { length: 500 },
+      (_, i) => `--bb\r\nContent-Type: text/plain\r\n\r\nparte ${i}`,
+    ).join('\r\n');
+    const raw = `From: a@b.com\r\nContent-Type: multipart/mixed; boundary="bb"\r\n\r\n${parts}\r\n--bb--`;
+    const parsed = parseRawEmail(raw);
+    expect(parsed.bodyText.length).toBeLessThanOrEqual(MAX_BODY_CHARS);
+    expect(parsed.bodyText).not.toContain('parte 499');
+describe('robustez FIX-EMAIL-CONECTORES-20261215', () => {
+  it('entidade HTML com codepoint inválido não derruba o parse', () => {
+    expect(htmlToPlainText('<p>antes &#x110000; depois</p>')).toContain('antes');
+    const raw = [
+      'From: lead@exemplo.com',
+      'To: v@empresa.com',
+      'Subject: entidade invalida',
+      'Message-ID: <m8@x>',
+      'Content-Type: text/html; charset=utf-8',
+      '',
+      '<p>resposta &#999999999; ok</p>',
+    ].join('\r\n');
+    expect(parsed.messageId).toBe('m8@x');
+    expect(parsed.bodyText).toContain('resposta');
+  it('In-Reply-To com comentário/múltiplos IDs extrai o primeiro id (threading)', () => {
+    const raw = [
+      'From: lead@exemplo.com',
+      'To: v@empresa.com',
+      'Subject: Re: proposta',
+      'Message-ID: <resp@x>',
+      'In-Reply-To: (resposta a) <orig@empresa.com> <outro@empresa.com>',
+      '',
+      'corpo',
+    ].join('\r\n');
+    expect(parseRawEmail(raw).inReplyTo).toBe('orig@empresa.com');
+});
+describe('FIX-EMAIL-10: threading via References', () => {
+  it('sem In-Reply-To, inReplyTo e o ultimo id de References', () => {
+    const parsed = parseRawEmail(
+      [
+        'From: a@b.com',
+        'Message-ID: <reply-1@mail.com>',
+        'References: <root@empresa.com> <out-1@smtp.empresa.com>',
+        '',
+        'corpo',
+      ].join('\r\n'),
+    expect(parsed.inReplyTo).toBe('out-1@smtp.empresa.com');
+  it('In-Reply-To explicito vence References', () => {
+    const parsed = parseRawEmail(
+      'From: a@b.com\r\nIn-Reply-To: <pai@x.com>\r\nReferences: <avo@x.com>\r\n\r\ncorpo',
+    expect(parsed.inReplyTo).toBe('pai@x.com');
   });
 });

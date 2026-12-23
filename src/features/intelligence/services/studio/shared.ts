@@ -1,7 +1,12 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { z } from 'zod';
 
-import { getAiModel, logAiUsage, streamChatCompletion } from '../../../../lib/ai/gateway.js';
+import {
+  getAiModel,
+  logAiUsage,
+  runWithinRequestBudget,
+  streamChatCompletion,
+} from '../../../../lib/ai/gateway.js';
 import { createStreamingRedactor, redactAndTrackPiiLeak } from '../guardrails.service.js';
 
 export const SYSTEM_RULES = `Você é um copiloto B2B sênior. Produza material útil, específico e pronto para revisão humana.
@@ -16,8 +21,18 @@ export function jsonOnlyInstruction(schemaDescription: string): string {
   return `Retorne SOMENTE JSON válido, sem bloco Markdown e sem comentários, seguindo exatamente este formato:\n${schemaDescription}`;
 }
 
+const INVISIBLE_COPY_CHARS = /[\u200B-\u200D\uFEFF\u00AD]/g;
+const FULLWIDTH_JSON_STRUCTURE = /[｛｝［］：，＂｀]/;
+
 function extractJson(value: string): unknown {
-  const withoutFence = value
+  // Artefato de cópia na saída da IA: invisível dentro de chave quebra o schema e
+  // estrutura fullwidth (｛＂：｝) nem parseia — sem limpar, cai no reparo ou perde a geração.
+  // NFKC só quando a estrutura vem em variante, para não dobrar valores fullwidth legítimos.
+  const cleaned = (FULLWIDTH_JSON_STRUCTURE.test(value) ? value.normalize('NFKC') : value).replace(
+    INVISIBLE_COPY_CHARS,
+    '',
+  );
+  const withoutFence = cleaned
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
@@ -29,9 +44,32 @@ function extractJson(value: string): unknown {
 
 export function stripCodeFence(value: string): string {
   return value
-    .replace(/^```[a-z0-9_+-]*\s*/i, '')
-    .replace(/\s*```$/i, '')
+    .replace(INVISIBLE_COPY_CHARS, '')
+    .replace(/^(?:```|｀｀｀)[a-z0-9_+\-ａ-ｚＡ-Ｚ０-９]*\s*/i, '')
+    .replace(/\s*(?:```|｀｀｀)$/i, '')
     .trim();
+}
+
+export interface StudioInvokeOptions {
+  /** Abort do chamador (ex.: desconexão HTTP) entregue ao fetch do provider. */
+  signal?: AbortSignal;
+  /** Deadline total da invocação (ms), limitado pelo gateway. */
+  deadlineMs?: number;
+  /** Teto absoluto da rota (epoch ms); reparo/fallback só usam o restante. */
+  deadlineAt?: number;
+}
+
+/** Telemetria pós-geração limitada ao orçamento restante: log travado não segura a
+ * resposta já gerada além do deadline (a escrita pode concluir em segundo plano). */
+async function logUsageWithinBudget(
+  options: StudioInvokeOptions | undefined,
+  input: Parameters<typeof logAiUsage>[0],
+): Promise<void> {
+  try {
+    await runWithinRequestBudget(options, () => logAiUsage(input));
+  } catch {
+    // Abort/deadline na telemetria não derruba o conteúdo já gerado.
+  }
 }
 
 export async function invokeText(
@@ -39,8 +77,11 @@ export async function invokeText(
   context: string,
   temperature: number,
   modelAlias: 'local-llama3' | 'local-llama3-fast' = 'local-llama3',
+  options?: StudioInvokeOptions,
 ): Promise<string> {
-  const model = getAiModel(modelAlias, temperature, context);
+  const model = options
+    ? getAiModel(modelAlias, temperature, context, options)
+    : getAiModel(modelAlias, temperature, context);
   const startedAt = Date.now();
   const userPrompt = prompt.startsWith(SYSTEM_RULES)
     ? prompt.slice(SYSTEM_RULES.length).trimStart()
@@ -49,7 +90,7 @@ export async function invokeText(
     new SystemMessage(SYSTEM_RULES),
     new HumanMessage(userPrompt),
   ]);
-  await logAiUsage({
+  await logUsageWithinBudget(options, {
     model: response.response_metadata.model,
     usage: response.response_metadata.tokenUsage,
     latencyMs: Date.now() - startedAt,
@@ -74,6 +115,7 @@ export async function streamText(
   temperature: number,
   modelAlias: 'local-llama3' | 'local-llama3-fast' = 'local-llama3',
   onChunk: (text: string) => void,
+  options?: StudioInvokeOptions,
 ): Promise<string> {
   const startedAt = Date.now();
   const userPrompt = prompt.startsWith(SYSTEM_RULES)
@@ -85,6 +127,7 @@ export async function streamText(
     modelAlias,
     temperature,
     context,
+    options,
   );
 
   let full = '';
@@ -107,7 +150,7 @@ export async function streamText(
       onChunk(remaining);
     }
 
-    await logAiUsage({
+    await logUsageWithinBudget(options, {
       model: next.value.model,
       usage: next.value.usage,
       latencyMs: Date.now() - startedAt,
@@ -115,8 +158,10 @@ export async function streamText(
 
     return full.trim();
   } catch (error: any) {
-    if (sawFirstChunk) throw error;
-    const fallback = await invokeText(prompt, context, temperature, modelAlias);
+    // Abort do chamador não é falha de provider: nunca cai para invokeText
+    // (o cliente já desconectou; fallback só gastaria tokens à toa).
+    if (sawFirstChunk || options?.signal?.aborted) throw error;
+    const fallback = await invokeText(prompt, context, temperature, modelAlias, options);
     onChunk(fallback);
     return fallback;
   }
@@ -148,12 +193,17 @@ export async function invokeStructured<T>(
   schema: z.ZodType<T>,
   schemaDescription: string,
   temperature: number,
+  options?: StudioInvokeOptions,
 ): Promise<T> {
   const constraints = schemaConstraintsInstruction(schema, schemaDescription);
   const first = await invokeText(`${prompt}\n\n${constraints}`, context, temperature);
+  const first = await invokeText(prompt, context, temperature, 'local-llama3', options);
   try {
     return schema.parse(extractJson(first));
   } catch {
+    // Abort do chamador entre a primeira resposta e o reparo: não gastar outra
+    // chamada de modelo para quem já desconectou.
+    options?.signal?.throwIfAborted();
     const repaired = await invokeText(
       `${SYSTEM_RULES}
 
@@ -166,6 +216,7 @@ ${first}`,
       `${context}:json-repair`,
       0,
       'local-llama3-fast',
+      options,
     );
     return schema.parse(extractJson(repaired));
   }
@@ -174,7 +225,11 @@ ${first}`,
 const COMBINING_DIACRITICS = /[̀-ͯ]/g;
 
 export function safeIdentifier(value: string): string {
-  const normalized = value.normalize('NFD').replace(COMBINING_DIACRITICS, '');
+  const normalized = value
+    .normalize('NFKC')
+    .replace(INVISIBLE_COPY_CHARS, '')
+    .normalize('NFD')
+    .replace(COMBINING_DIACRITICS, '');
   const identifier = normalized.replace(/[^a-zA-Z0-9_]/g, '_').replace(/^(\d)/, '_$1');
   return identifier || 'GeneratedAgent';
 }

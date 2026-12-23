@@ -312,7 +312,7 @@ describe('AIPendingActionsInbox — Componente HITL e Acessibilidade (WCAG 2.2 A
       });
 
       expect(results.violations).toEqual([]);
-    });
+    }, 60000);
 
     it('possui 0 violações de acessibilidade no axe-core no estado vazio', async () => {
       vi.mocked(api.get).mockResolvedValue([]);

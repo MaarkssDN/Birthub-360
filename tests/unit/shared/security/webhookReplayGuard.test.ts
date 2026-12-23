@@ -1,12 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { validateWebhookTimestamp, webhookDeliveryFingerprint, claimWebhookDelivery } from '../../../../src/shared/security/webhookReplayGuard.js';
+import { validateWebhookTimestamp, webhookDeliveryFingerprint, claimWebhookDelivery, releaseWebhookDelivery } from '../../../../src/shared/security/webhookReplayGuard.js';
 import { cacheConnection } from '../../../../src/lib/queue/redis.js';
+import { logger } from '../../../../src/lib/logger.js';
 
 vi.mock('../../../../src/lib/queue/redis.js', () => ({
   cacheConnection: {
     set: vi.fn(),
+    del: vi.fn(),
   },
   redisConfigured: true,
+}));
+
+vi.mock('../../../../src/lib/logger.js', () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
 describe('webhookReplayGuard', () => {
@@ -141,5 +147,95 @@ describe('webhookReplayGuard', () => {
       expect(await claimWebhookDelivery('ns', 'fp', Number.NaN)).toBe('fresh');
       expect(cacheConnection.set).toHaveBeenCalledWith('webhook:replay:ns:fp', '1', 'EX', 1800, 'NX');
     });
+  });
+
+  describe('releaseWebhookDelivery', () => {
+    const store = new Set<string>();
+    beforeEach(() => {
+      store.clear();
+      vi.mocked(cacheConnection.set).mockImplementation(async (key: string) => {
+        if (store.has(key)) return null as any;
+        store.add(key);
+        return 'OK' as any;
+      });
+      vi.mocked(cacheConnection.del).mockImplementation(async (key: string) => {
+        return store.delete(key) ? 1 : 0;
+      });
+    });
+
+    it('release válido apaga a chave exata', async () => {
+      await releaseWebhookDelivery('email', 'fp1');
+      expect(cacheConnection.del).toHaveBeenCalledTimes(1);
+      expect(cacheConnection.del).toHaveBeenCalledWith('webhook:replay:email:fp1');
+    });
+
+    it('claim→release→claim volta fresh', async () => {
+      expect(await claimWebhookDelivery('email', 'fp1')).toBe('fresh');
+      await releaseWebhookDelivery('email', 'fp1');
+      expect(await claimWebhookDelivery('email', 'fp1')).toBe('fresh');
+    });
+
+    it('release de outro canal não apaga claim email', async () => {
+      expect(await claimWebhookDelivery('email', 'fp1')).toBe('fresh');
+      await releaseWebhookDelivery('bitrix', 'fp1');
+      expect(cacheConnection.del).toHaveBeenCalledWith('webhook:replay:bitrix:fp1');
+      expect(await claimWebhookDelivery('email', 'fp1')).toBe('replay');
+    });
+
+    it.each(['email:org1', '', 'com espaço'])(
+      'namespace inválido %j não apaga e loga',
+      async (ns) => {
+        await releaseWebhookDelivery(ns, 'fp1');
+        expect(cacheConnection.del).not.toHaveBeenCalled();
+        expect(logger.error).toHaveBeenCalled();
+      },
+    );
+
+    it.each(['', '   '])('fingerprint inválido %j não apaga', async (fp) => {
+      await releaseWebhookDelivery('email', fp);
+      expect(cacheConnection.del).not.toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalled();
+    });
+
+    it('del rejeitando resolve sem lançar e loga warn', async () => {
+      vi.mocked(cacheConnection.del).mockRejectedValueOnce(new Error('redis fora'));
+      await expect(releaseWebhookDelivery('email', 'fp1')).resolves.toBeUndefined();
+      expect(logger.warn).toHaveBeenCalled();
+    });
+
+    it('release sem claim prévio é idempotente', async () => {
+      await expect(releaseWebhookDelivery('email', 'fp-nunca')).resolves.toBeUndefined();
+      expect(cacheConnection.del).toHaveBeenCalledWith('webhook:replay:email:fp-nunca');
+    });
+
+    it('sem Redis configurado não chama del nem lança', async () => {
+      vi.resetModules();
+      const del = vi.fn();
+      vi.doMock('../../../../src/lib/queue/redis.js', () => ({
+        cacheConnection: { set: vi.fn(), del },
+        redisConfigured: false,
+      }));
+      const guard = await import('../../../../src/shared/security/webhookReplayGuard.js');
+      await expect(guard.releaseWebhookDelivery('email', 'fp1')).resolves.toBeUndefined();
+      expect(del).not.toHaveBeenCalled();
+      vi.doUnmock('../../../../src/lib/queue/redis.js');
+      vi.resetModules();
+    });
+  });
+});
+
+describe('webhookReplayGuard — bordas', () => {
+  it('fingerprint não colide entre fronteiras de partes', () => {
+    expect(webhookDeliveryFingerprint('a:b', 'c')).not.toBe(
+      webhookDeliveryFingerprint('a', 'b:c'),
+    );
+    expect(webhookDeliveryFingerprint('a', undefined, 'c')).not.toBe(
+      webhookDeliveryFingerprint('a', 'c'),
+    );
+  });
+
+  it('maxSkew inválido não aceita timestamp antigo', () => {
+    const old = Math.floor(Date.now() / 1000) - 86_400;
+    expect(validateWebhookTimestamp(old, Number.NaN).valid).toBe(false);
   });
 });

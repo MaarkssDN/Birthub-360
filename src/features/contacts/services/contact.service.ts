@@ -2,9 +2,11 @@ import type { Prisma } from '@prisma/client';
 import type { z } from 'zod';
 import { contactSearchIndexClauses } from '../../../lib/crypto/piiIndex.js';
 import { prisma } from '../../../lib/prisma.js';
+import { assertCompanyInTenant } from '../../../lib/tenantFkGuard.js';
 import { contactSchema } from '../../../lib/zod.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { enrichCompany } from '../../prospecting/services/enrichment.service.js';
+import { assertContactCompanyInTenant } from '../infra/companyOwnership.js';
 
 export class ContactService {
   async findAll(organizationId: string, query?: string, page: number = 1, limit: number = 50) {
@@ -51,6 +53,13 @@ export class ContactService {
 
   async create(organizationId: string, data: z.infer<typeof contactSchema>) {
     const validated = contactSchema.parse(data);
+    // DEBT-0018: mesmo fechamento do PrismaContactRepository — companyId precisa
+    // pertencer ao tenant antes de gravar (ver infra/companyOwnership.ts).
+    await assertContactCompanyInTenant(organizationId, validated.companyId);
+    // FK Contact.companyId é simples no schema (sem amarra de tenant no banco):
+    // companyId vindo do payload precisa pertencer à organização, mesmo padrão
+    // do PrismaContactRepository. Sem isto, contato nasce cross-tenant.
+    await assertCompanyInTenant(organizationId, validated.companyId);
     return prisma.contact.create({
       data: {
         ...validated,
@@ -80,6 +89,12 @@ export class ContactService {
       where: { id, organizationId, deletedAt: null },
     });
     if (!existing) throw new AppError('Contact not found', 404);
+    // DEBT-0018: só valida quando o payload toca companyId (update parcial sem o
+    // campo não falha por vínculo legado), mesmo critério do repositório.
+    if (data.companyId !== undefined) {
+      await assertContactCompanyInTenant(organizationId, data.companyId);
+    }
+    if (data.companyId) await assertCompanyInTenant(organizationId, data.companyId);
 
     // organizationId também no `where` do update em si (mesmo padrão de PrismaLeadRepository)
     // — hardening, não corrige falha explorável (pré-check acima + RLS já bloqueiam).
@@ -100,7 +115,7 @@ export class ContactService {
     const contact = await prisma.contact.findFirst({ where: { id, organizationId } });
     if (!contact) throw new AppError('Contact not found', 404);
     if (!contact.companyId)
-      throw new Error('Contato sem empresa vinculada — não é possível enriquecer');
+      throw new AppError('Contato sem empresa vinculada — não é possível enriquecer', 422);
 
     const result = await enrichCompany(organizationId, contact.companyId, {});
     const updated = await this.findById(organizationId, id);

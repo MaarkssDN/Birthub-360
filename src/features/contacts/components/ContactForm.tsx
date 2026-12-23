@@ -122,12 +122,12 @@ export function ContactForm({ contact, onClose, onSave }: ContactFormProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-2">
             <Label htmlFor="contact-name">Nome *</Label>
-            <Input id="contact-name" type="text" {...register('name')} />
+            <Input id="contact-name" type="text" aria-required="true" {...register('name')} />
             {errors.name && <p className={errorClass}>{errors.name.message}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="contact-companyId">Empresa *</Label>
-            <Select id="contact-companyId" {...register('companyId')}>
+            <Select id="contact-companyId" aria-required="true" {...register('companyId')}>
               <option value="" disabled>
                 Selecione uma empresa
               </option>

@@ -19,7 +19,11 @@ import { tokenQuotaService } from '../finops/tokenQuota.service.js';
 import { recordAiUsageCost } from '../metrics.js';
 import { isCircuitOpen, recordCircuitFailure, recordCircuitSuccess } from './circuit-breaker.js';
 import { recordLatency } from './dynamic-routing.js';
-import { normalizeTemperature, resolveFallbackTimeoutMs } from './http-client.js';
+import {
+  normalizeTemperature,
+  resolveFallbackTimeoutMs,
+  resolveInvocationDeadline,
+} from './http-client.js';
 import {
   resolveCloudflareModelName,
   resolveGroqModelName,
@@ -41,7 +45,12 @@ import type { ProviderAdapter } from './providers/types.js';
 import { vllmProvider } from './providers/vllm.provider.js';
 import { readProviderError } from './redaction.js';
 import { traceAiGeneration } from './telemetry.js';
-import type { AiStreamChunk, AiStreamResult, ChatCompletionResponse } from './types.js';
+import type {
+  AiStreamChunk,
+  AiStreamOptions,
+  AiStreamResult,
+  ChatCompletionResponse,
+} from './types.js';
 
 const FALLBACK_MESSAGE = '\n\n_Mudando para provedor mais rápido..._';
 
@@ -60,6 +69,7 @@ interface StreamConfig {
   modelName: string;
   temperature: number;
   agentContext: string;
+  signal?: AbortSignal;
 }
 
 /**
@@ -74,6 +84,7 @@ async function* streamWithProvider(
   resolvedModel: string,
   timeoutMs: number,
 ): AsyncGenerator<AiStreamChunk, AiStreamResult> {
+  config.signal?.throwIfAborted();
   // Verifica circuit breaker antes de tentar
   if (await isCircuitOpen(provider.name)) {
     throw new Error(
@@ -147,9 +158,13 @@ async function* streamWithProvider(
         stream: true,
         stream_options: { include_usage: true },
       }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: config.signal
+        ? AbortSignal.any([config.signal, AbortSignal.timeout(timeoutMs)])
+        : AbortSignal.timeout(timeoutMs),
     });
   } catch (error: any) {
+    // Abort do chamador não é falha do provedor nem motivo de fallback.
+    if (config.signal?.aborted) throw error;
     // Erro de rede/timeout - permite fallback
     await recordCircuitFailure(provider.name);
     throw error;
@@ -216,6 +231,7 @@ async function* streamWithProvider(
       }
     }
   } catch (error: any) {
+    if (config.signal?.aborted) throw error;
     // Erro durante o stream - se já emitiu pelo menos um chunk, não faz fallback
     if (firstTokenAt !== null) {
       await recordCircuitFailure(provider.name);
@@ -281,8 +297,19 @@ export async function* streamChatCompletionWithFallback(
   modelName: string,
   temperature: number,
   agentContext: string,
+  options?: AiStreamOptions,
 ): AsyncGenerator<AiStreamChunk, AiStreamResult> {
+  options?.signal?.throwIfAborted();
+  const resolved = resolveInvocationDeadline(options?.deadlineMs, options?.deadlineAt);
+  if (!resolved) {
+    throw new AppError(
+      'Deadline global do gateway de IA excedido antes de iniciar nova chamada.',
+      504,
+    );
+  }
+  const { deadlineMs, deadlineAt } = resolved;
   await assertAiBudgetNotExceeded();
+  options?.signal?.throwIfAborted();
 
   const resolvedModel = resolveModelName(modelName);
   let effectiveModel = resolvedModel;
@@ -297,7 +324,7 @@ export async function* streamChatCompletionWithFallback(
     }
   }
 
-  const timeoutMs = resolveFallbackTimeoutMs();
+  const fallbackTimeoutMs = resolveFallbackTimeoutMs();
   const errorsByProvider = new Map<string, unknown>();
 
   // Filtra apenas providers configurados
@@ -311,9 +338,19 @@ export async function* streamChatCompletionWithFallback(
   }
 
   for (const provider of configuredProviders) {
+    options?.signal?.throwIfAborted();
+    const remainingMs = deadlineAt - Date.now();
+    if (remainingMs <= 0) {
+      throw new AppError(`Deadline global do gateway de IA excedido (${deadlineMs}ms).`, 504);
+    }
     try {
-      const config = { messages, modelName, temperature, agentContext };
-      const stream = streamWithProvider(provider, config, effectiveModel, timeoutMs);
+      const config = { messages, modelName, temperature, agentContext, signal: options?.signal };
+      const stream = streamWithProvider(
+        provider,
+        config,
+        effectiveModel,
+        Math.min(fallbackTimeoutMs, remainingMs),
+      );
 
       let result: AiStreamResult | undefined;
 
@@ -336,6 +373,8 @@ export async function* streamChatCompletionWithFallback(
       // Se chegou aqui, algo deu errado
       throw new Error('Stream finalizado sem resultado');
     } catch (error: any) {
+      // Abort do chamador encerra o stream: sem mensagem nem próximo provider.
+      options?.signal?.throwIfAborted();
       const errMsg = String(error?.message || error);
       errorsByProvider.set(provider.name, error);
 

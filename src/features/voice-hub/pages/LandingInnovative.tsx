@@ -22,6 +22,7 @@ import { Link } from 'react-router-dom';
 import { useTheme } from '../../../contexts/ThemeContext.js';
 import './LandingInnovative.css';
 import { BirthHubLogo } from '../../../components/brand/BirthHubLogo.js';
+import { SkipLink } from '../../../components/a11y/index.js';
 import { ToastContainer, useToast } from '../components/design-system/index.js';
 
 // Sophisticated magnetic button component
@@ -72,7 +73,7 @@ const HolographicCard: React.FC<{
         className="bh-platform-card bh-landing-card relative p-8 transition-shadow duration-200"
       >
         <div className="relative z-10">
-          <div className="w-14 h-14 rounded-xl bg-brand/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
+          <div className="w-14 h-14 rounded-xl bg-brand/10 flex items-center justify-center mb-6 motion-safe:group-hover:scale-110 transition-transform duration-300">
             {icon}
           </div>
           <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-3">{title}</h3>
@@ -114,6 +115,8 @@ const DataStream: React.FC = () => {
   return (
     <div className="relative h-24 w-full" aria-hidden="true">
       <svg
+        role="img"
+        aria-label="Gráfico ilustrativo de atividade em tempo real"
         className="w-full h-full text-brand-ink dark:text-brand"
         viewBox="0 0 400 100"
         preserveAspectRatio="none"
@@ -129,7 +132,7 @@ const DataStream: React.FC = () => {
           fill="url(#gradient)"
           stroke="currentColor"
           strokeWidth="2"
-          className="transition-all duration-300"
+          className="transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300"
         />
       </svg>
     </div>
@@ -178,11 +181,12 @@ function LandingInnovativeContent() {
 
   return (
     <div className="bh-landing-new min-h-screen relative overflow-hidden">
+      <SkipLink />
       {/* Sticky Navigation */}
       <motion.header
         initial={{ y: -100 }}
         animate={{ y: 0 }}
-        className="sticky top-0 z-50 bg-white/80 dark:bg-slate-950/80 backdrop-blur-xl border-b border-slate-200 dark:border-slate-800 transition-all"
+        className="sticky top-0 z-50 bg-white/80 dark:bg-slate-950/80 backdrop-blur-xl border-b border-slate-200 dark:border-slate-800 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3 group">
@@ -194,16 +198,16 @@ function LandingInnovativeContent() {
               <BirthHubLogo variant="symbol" className="h-8 w-8" />
             </motion.div>
             <div className="text-left">
-              <h1 className="text-lg font-bold tracking-tight text-slate-950 dark:text-white font-display">
+              <p className="text-lg font-bold tracking-tight text-slate-950 dark:text-white font-display">
                 Birth Hub <span className="text-brand font-semibold">360º</span>
-              </h1>
+              </p>
               <span className="text-[10px] text-brand font-bold uppercase tracking-widest font-mono">
                 Command Center
               </span>
             </div>
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-8">
+          <nav aria-label="Navegação principal" className="hidden lg:flex items-center gap-8">
             {/* Apenas seções que existem na página — "Integrações" foi removido porque não há
               <section id="integrações"> e o clique era um no-op silencioso. O índice do item
               precisa bater com a ordem das sections observadas pelo scroll-spy. */}
@@ -212,7 +216,7 @@ function LandingInnovativeContent() {
                 type="button"
                 key={item}
                 onClick={() => scrollToSection(item.toLowerCase().replace(' ', '-'))}
-                className={`text-sm font-semibold transition-all relative ${
+                className={`text-sm font-semibold transition-[transform,opacity,background-color,border-color,box-shadow,color] relative ${
                   activeSection === i
                     ? 'text-brand'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
@@ -237,7 +241,7 @@ function LandingInnovativeContent() {
                 aria-label="Ativar modo claro"
                 aria-pressed={theme === 'light'}
                 onClick={() => setTheme('light')}
-                className={`p-2 rounded-md transition-all ${theme === 'light' ? 'bg-white shadow-sm text-brand' : 'text-slate-500'}`}
+                className={`p-2 rounded-md transition-[transform,opacity,background-color,border-color,box-shadow,color] ${theme === 'light' ? 'bg-white shadow-sm text-brand' : 'text-slate-500'}`}
               >
                 <Zap className="h-4 w-4" />
               </button>
@@ -246,7 +250,7 @@ function LandingInnovativeContent() {
                 aria-label="Ativar modo escuro"
                 aria-pressed={theme === 'dark'}
                 onClick={() => setTheme('dark')}
-                className={`p-2 rounded-md transition-all ${theme === 'dark' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-500'}`}
+                className={`p-2 rounded-md transition-[transform,opacity,background-color,border-color,box-shadow,color] ${theme === 'dark' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-500'}`}
               >
                 <Moon className="h-4 w-4" />
               </button>
@@ -262,6 +266,7 @@ function LandingInnovativeContent() {
         </div>
       </motion.header>
 
+      <main id="main-content" tabIndex={-1}>
       {/* Immersive Hero Section */}
       <motion.section
         id="plataforma"
@@ -309,7 +314,7 @@ function LandingInnovativeContent() {
                   stroke="url(#line-grad-1)"
                   strokeWidth="1"
                   strokeDasharray="4 6"
-                  className="animate-[spin_40s_linear_infinite]"
+                  className="motion-safe:animate-[spin_40s_linear_infinite]"
                 />
                 <circle
                   cx="200"
@@ -319,7 +324,7 @@ function LandingInnovativeContent() {
                   stroke="url(#line-grad-1)"
                   strokeWidth="1"
                   strokeDasharray="2 8"
-                  className="animate-[spin_25s_linear_infinite_reverse]"
+                  className="motion-safe:animate-[spin_25s_linear_infinite_reverse]"
                 />
 
                 {/* Connection paths from center to nodes */}
@@ -360,7 +365,7 @@ function LandingInnovativeContent() {
                   >
                     <div className="relative">
                       <div className="absolute inset-0 rounded-full bg-[var(--brand)]/20 blur-md group-hover:bg-[var(--brand)]/40 transition-colors duration-300" />
-                      <div className="relative px-3 py-1.5 rounded-full border border-[var(--brand)]/30 bg-slate-900/80 dark:bg-slate-950/80 backdrop-blur-sm text-[10px] font-mono font-bold text-[var(--brand)] uppercase tracking-wider group-hover:border-[var(--brand)]/70 group-hover:text-white group-hover:bg-[var(--brand)]/20 transition-all duration-300">
+                      <div className="relative px-3 py-1.5 rounded-full border border-[var(--brand)]/30 bg-slate-900/80 dark:bg-slate-950/80 backdrop-blur-sm text-[10px] font-mono font-bold text-[var(--brand)] uppercase tracking-wider group-hover:border-[var(--brand)]/70 group-hover:text-white group-hover:bg-[var(--brand)]/20 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300">
                         {node.label}
                       </div>
                     </div>
@@ -432,7 +437,7 @@ function LandingInnovativeContent() {
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                    <div className="w-2 h-2 rounded-full bg-green-500 motion-safe:animate-pulse" />
                     <span className="text-xs text-slate-500">24/7 Monitoramento</span>
                   </div>
                 </div>
@@ -673,6 +678,7 @@ function LandingInnovativeContent() {
           </motion.div>
         </div>
       </section>
+      </main>
 
       {/* Footer */}
       <footer className="relative py-12 border-t border-slate-200 dark:border-slate-800 z-10">
@@ -698,7 +704,7 @@ function LandingInnovativeContent() {
 
 // Import missing icon
 const Moon: React.FC<{ className?: string }> = ({ className }) => (
-  <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+  <svg aria-hidden="true" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
     <path
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -709,7 +715,7 @@ const Moon: React.FC<{ className?: string }> = ({ className }) => (
 );
 
 const Play: React.FC<{ className?: string }> = ({ className }) => (
-  <svg className={className} fill="currentColor" viewBox="0 0 24 24">
+  <svg aria-hidden="true" className={className} fill="currentColor" viewBox="0 0 24 24">
     <path d="M8 5v14l11-7z" />
   </svg>
 );

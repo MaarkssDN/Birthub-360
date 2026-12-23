@@ -26,6 +26,7 @@ import { Badge } from '../../../components/ui/Badge.js';
 import { Input } from '../../../components/ui/Input.js';
 import {
   Table,
+  TableCaption,
   TableBody,
   TableCell,
   TableHead,
@@ -367,7 +368,8 @@ export function ProspeccaoInteligenteHub() {
                     />
                   </div>
                 ) : (
-                  <Table>
+                  <Table scrollRegionLabel="Tabela de contatos prospectados">
+                    <TableCaption className="sr-only">Contatos prospectados</TableCaption>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Contato</TableHead>

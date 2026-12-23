@@ -1,12 +1,14 @@
 import { Building2, ChevronDown, ChevronUp, Cpu, Loader2, SlidersHorizontal } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { BRAND } from '../../../../../config/brand.js';
 import { api } from '../../../../../lib/api.js';
 import {
+  BIRTHHUB360_SEGMENTO_OPTIONS,
   ESTADO_OPTIONS,
+  ESTADO_UF_OPTIONS,
+  normalizeEstadoOption,
   PORTE_OPTIONS,
   SEGMENTO_OPTIONS,
-  BIRTHHUB360_SEGMENTO_OPTIONS,
 } from '../../../../../shared/constants/icp-options.js';
 import type { ProspectCandidate, ProspectCriteria } from '../../../services/prospecting.service.js';
 import { CandidateCard } from '../CandidateCard.js';
@@ -25,6 +27,7 @@ export function ApolloTool({ configured }: { configured: boolean }) {
     quantidade: 10,
   });
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const advancedFiltersId = useId();
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [apolloError, setApolloError] = useState<string | null>(null);
@@ -34,13 +37,20 @@ export function ApolloTool({ configured }: { configured: boolean }) {
   const [promoted, setPromoted] = useState<Record<string, PromoteResult>>({});
 
   const handleSearch = async () => {
+    const estado = normalizeEstadoOption(criteria.estado);
+    const searchCriteria = {
+      ...criteria,
+      estado,
+      localizacao: criteria.cidade ? `${criteria.cidade}, ${estado}` : estado,
+    };
+    setCriteria(searchCriteria);
     setIsSearching(true);
     setError(null);
     setApolloError(null);
     try {
       const result = await api.post<{ candidates: ProspectCandidate[]; error?: string }>(
         '/api/prospecting/tools/apollo',
-        criteria,
+        searchCriteria,
         { timeoutMs: 30_000 },
       );
       setCandidates(result.candidates);
@@ -138,10 +148,18 @@ export function ApolloTool({ configured }: { configured: boolean }) {
                   localizacao: criteria.cidade ? `${criteria.cidade}, ${estado}` : estado,
                 });
               }}
+              onBlur={(e) => {
+                const estado = normalizeEstadoOption(e.target.value);
+                setCriteria({
+                  ...criteria,
+                  estado,
+                  localizacao: criteria.cidade ? `${criteria.cidade}, ${estado}` : estado,
+                });
+              }}
             />
             <datalist id="ap-estado-suggestions">
-              {ESTADO_OPTIONS.map((uf) => (
-                <option key={uf} value={uf} />
+              {ESTADO_OPTIONS.map((estado, i) => (
+                <option key={estado} value={estado} label={ESTADO_UF_OPTIONS[i]} />
               ))}
             </datalist>
           </div>
@@ -181,7 +199,7 @@ export function ApolloTool({ configured }: { configured: boolean }) {
           </label>
           <input
             id="ap-quantidade"
-            type="number"
+            type="number" inputMode="numeric"
             min={1}
             max={100}
             className="w-full p-3 bg-surface-2 rounded-xl border border-line outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors text-sm font-medium text-ink"
@@ -192,6 +210,8 @@ export function ApolloTool({ configured }: { configured: boolean }) {
 
         <button
           type="button"
+          aria-expanded={showAdvanced}
+          aria-controls={advancedFiltersId}
           onClick={() => setShowAdvanced((v) => !v)}
           className="flex items-center justify-between w-full text-[10px] tracking-wider font-bold uppercase text-ink-2 hover:text-brand transition-colors pt-1"
         >
@@ -202,7 +222,7 @@ export function ApolloTool({ configured }: { configured: boolean }) {
         </button>
 
         {showAdvanced && (
-          <div className="space-y-3">
+          <div id={advancedFiltersId} className="space-y-3">
             <div>
               <label
                 htmlFor="ap-porte"

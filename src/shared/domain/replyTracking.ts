@@ -106,7 +106,7 @@ export interface IntentClassificationResult {
 
 /** Porta para o classificador real (LLM) — implementação real é a mesma já usada para WhatsApp, adaptada para transcrição de e-mail. */
 export interface IntentClassifierPort {
-  classify(transcript: string): Promise<IntentClassificationResult>;
+  classify(transcript: string, organizationId?: string): Promise<IntentClassificationResult>;
 }
 
 /** Porta de persistência do sinal — grava em `ConversationSignal` (schema já existe; só falta a coluna `channel`, ver handoff ao 01). */
@@ -151,7 +151,7 @@ export async function handleEmailReply(
     ...priorMessages,
     { direction: 'inbound', body: email.body },
   ]);
-  const classification = await classifier.classify(transcript);
+  const classification = await classifier.classify(transcript, email.organizationId);
 
   const signalDraft: ConversationSignalDraft = {
     organizationId: email.organizationId,

@@ -71,6 +71,7 @@ import { moduleAccessRoutes } from '../features/module-access/routes/moduleAcces
 import { noteRoutes } from '../features/notes/routes/note.routes.js';
 import { notificationRoutes } from '../features/notifications/notification.routes.js';
 import { sseService } from '../features/notifications/sse.service.js';
+import { onboardingProgressRoutes } from '../features/onboarding/progress/onboardingProgress.routes.js';
 import { organizationModulesRoutes } from '../features/organization-modules/routes/organizationModules.routes.js';
 import { livingPlaybookRoutes } from '../features/playbook/living-playbook/routes/living-playbook.routes.js';
 import { objectionMatrixRoutes } from '../features/playbook/objection-matrix/routes/objection-matrix.routes.js';
@@ -129,6 +130,15 @@ export function mountFeatureRoutes(app: Express): void {
   // o CRM. O tenant é resolvido só por LANDING_LEAD_ORGANIZATION_ID no servidor.
   app.use('/api/public/demo-leads', publicLeadRoutes);
   app.use('/api/crm/saved-views', authenticateToken, requireTenant, savedViewRoutes);
+  // B2-17: progresso de onboarding no servidor (fase 1 sobre Setting). Idempotência
+  // HTTP como defesa extra; a garantia real é versão otimista + merge monotônico.
+  app.use(
+    '/api/onboarding/progress',
+    authenticateToken,
+    requireTenant,
+    idempotencyKeyMiddleware,
+    onboardingProgressRoutes,
+  );
   app.use('/api/crm', authenticateToken, requireTenant, crm360Routes);
   app.use(
     '/api/playbook/qualification-matrix',

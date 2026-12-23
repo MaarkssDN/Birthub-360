@@ -82,7 +82,12 @@ export const FORECAST_RULES_VERSION = 'v2' as const;
 export function scoreOpportunity(signals: ForecastSignals): ForecastResult {
   const positiveFactors: string[] = [];
   const negativeFactors: string[] = [];
-  let probability = signals.stageProbability;
+  // Verdade de estado: entrada inválida (NaN/Infinity/negativa) nunca propaga para probabilidade/valor.
+  const safeAmount =
+    Number.isFinite(signals.amount) && signals.amount > 0 ? signals.amount : 0;
+  let probability = Number.isFinite(signals.stageProbability)
+    ? Math.min(100, Math.max(0, signals.stageProbability))
+    : 0;
 
   // Próxima ação agendada/atrasada
   if (signals.nextAction) {
@@ -165,7 +170,7 @@ export function scoreOpportunity(signals: ForecastSignals): ForecastResult {
 
   return {
     probability,
-    weightedValue: Math.round(signals.amount * (probability / 100) * 100) / 100,
+    weightedValue: Math.round(safeAmount * (probability / 100) * 100) / 100,
     tier,
     positiveFactors,
     negativeFactors,

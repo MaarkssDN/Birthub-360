@@ -98,7 +98,7 @@ export function LeadDedupPanel() {
               <LoadingState
                 variant="skeleton"
                 label="Carregando duplicados de leads…"
-                skeleton={<ListSkeleton items={3} />}
+                skeleton={<ListSkeleton items={3} decorative />}
               />
             }
           >

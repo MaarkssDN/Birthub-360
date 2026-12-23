@@ -20,7 +20,7 @@ vi.mock('../../../../lib/logger.js', () => ({
 }));
 
 const { requestContext } = await import('../../../../lib/async-context.js');
-const { SwarmOrchestrator } = await import('../supervisor.agent');
+const { SwarmOrchestrator, buildSwarmThreadId } = await import('../supervisor.agent');
 const { PiiConsentRequiredError } = await import('../../services/guardrails.service');
 const checkpointerModule = await import('../../../../lib/ai/checkpointer.js');
 
@@ -35,7 +35,7 @@ describe('SwarmOrchestrator — trava de consentimento LGPD', () => {
     const orchestrator = new SwarmOrchestrator();
 
     await expect(
-      requestContext.run({ tenantId: 'org-sem-consentimento' }, () =>
+      requestContext.run({ tenantId: 'org-sem-consentimento', userId: 'user-1' }, () =>
         orchestrator.executeMission('Qualifique o lead da Transportadora ABC.'),
       ),
     ).rejects.toThrow(new PiiConsentRequiredError('org-sem-consentimento').message);
@@ -49,7 +49,7 @@ describe('SwarmOrchestrator — trava de consentimento LGPD', () => {
     const onChunk = vi.fn();
 
     await expect(
-      requestContext.run({ tenantId: 'org-sem-consentimento' }, () =>
+      requestContext.run({ tenantId: 'org-sem-consentimento', userId: 'user-1' }, () =>
         orchestrator.executeMissionStream(
           'Qualifique o lead da Transportadora ABC.',
           'session-x',
@@ -60,5 +60,29 @@ describe('SwarmOrchestrator — trava de consentimento LGPD', () => {
 
     expect(ensureSpy).not.toHaveBeenCalled();
     expect(onChunk).not.toHaveBeenCalled();
+  });
+});
+
+describe('buildSwarmThreadId — isolamento intra-tenant', () => {
+  it('mesmo sessionId de usuários diferentes do mesmo tenant gera checkpoints diferentes', () => {
+    const a = buildSwarmThreadId('org-1', 'user-a', 'copilot-crm-123');
+    const b = buildSwarmThreadId('org-1', 'user-b', 'copilot-crm-123');
+    expect(a).not.toBe(b);
+    expect(a).toBe('org-1:user-a:copilot-crm-123');
+  });
+
+  it('mesmo usuário e sessionId mantém o checkpoint (continuidade da conversa)', () => {
+    expect(buildSwarmThreadId('org-1', 'user-a', 's1')).toBe(
+      buildSwarmThreadId('org-1', 'user-a', 's1'),
+    );
+  });
+});
+
+describe('buildSwarmThreadId — fallback fail-closed', () => {
+  it('rejeita tenant ou usuário ausente/vazio em vez de checkpoint compartilhado', () => {
+    expect(() => buildSwarmThreadId(undefined, 'user-a', 's1')).toThrow(/tenant/i);
+    expect(() => buildSwarmThreadId('org-1', undefined, 's1')).toThrow(/usuário|user/i);
+    expect(() => buildSwarmThreadId(' ', 'user-a', 's1')).toThrow(/tenant/i);
+    expect(() => buildSwarmThreadId('org-1', ' ', 's1')).toThrow(/usuário|user/i);
   });
 });

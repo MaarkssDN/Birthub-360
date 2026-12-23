@@ -13,8 +13,16 @@ import {
   X,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { api } from '../../../lib/api.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
+import { getEmailLink } from '../../../shared/utils/contact-links.js';
 
 interface PendingActionPayload {
   to?: string;
@@ -124,6 +132,8 @@ function riskLabel(level?: string): string {
 export function AIPendingActions() {
   const [actions, setActions] = useState<PendingAction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const [awaitingOutcome, setAwaitingOutcome] = useState<PendingAction[]>([]);
@@ -136,8 +146,13 @@ export function AIPendingActions() {
     try {
       const response = await api.get<PendingAction[]>('/api/intelligence/pending');
       setActions(Array.isArray(response) ? response : []);
+      setLoadError(false);
+      setHasLoaded(true);
     } catch (error: any) {
       clientLogger.error({ err: error }, 'Error fetching AI actions');
+      // Erro de carga NÃO é "nenhuma ação pendente": sem isto, uma falha de
+      // rede escondia decisões aguardando aprovação atrás do estado vazio.
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -215,10 +230,11 @@ export function AIPendingActions() {
       // O fallback manual só faz sentido para e-mail. Recomendações antes abriam um mailto
       // vazio porque toda ação era renderizada como se fosse mensagem externa.
       if (!result.execution.sent && action.action === 'send_email') {
-        const to = encodeURIComponent(action.payload.to || '');
-        const subject = encodeURIComponent(action.payload.subject || '');
-        const body = encodeURIComponent(action.payload.body || '');
-        window.open(`mailto:${to}?subject=${subject}&body=${body}`, '_blank');
+        const mailto = getEmailLink(action.payload.to, {
+          subject: action.payload.subject,
+          body: action.payload.body,
+        });
+        if (mailto) window.open(mailto, '_blank');
       }
 
       setActions((previous) => previous.filter((item) => item.id !== action.id));
@@ -363,20 +379,42 @@ export function AIPendingActions() {
     </div>
   );
 
-  if (loading) return <div className="p-4 text-ink-2">Carregando ações da IA...</div>;
+  const uiState = useUIState({
+    isLoading: loading && !hasLoaded,
+    isFetching: loading,
+    isError: loadError,
+    hasData: hasLoaded,
+    isEmpty: hasLoaded && actions.length === 0,
+  });
+
+  if (uiState.kind === 'loading') {
+    return <LoadingState variant="skeleton" label="Carregando ações da IA…" className="p-4" />;
+  }
+  if (uiState.kind === 'error') {
+    return (
+      <ErrorState
+        title="Erro ao carregar ações da IA"
+        message="Não foi possível verificar se há decisões aguardando aprovação."
+        onRetry={() => void fetchActions()}
+      />
+    );
+  }
 
   if (actions.length === 0) {
     return (
       <div className="space-y-6">
-        <div className="bg-surface rounded-lg shadow-sm border border-line p-8 text-center flex flex-col items-center">
-          <div className="bg-blue-50 dark:bg-blue-950/40 p-4 rounded-full mb-4">
-            <Bot className="w-8 h-8 text-blue-500" />
-          </div>
-          <h3 className="text-lg font-medium text-title-iris mb-1">Nenhuma ação pendente</h3>
-          <p className="text-ink-2">
-            O piloto automático segue monitorando o funil em segundo plano.
-          </p>
-        </div>
+        {uiState.kind === 'stale' && (
+          <StaleDataIndicator
+            message="Falha ao atualizar — exibindo as últimas ações carregadas."
+            onRefresh={() => void fetchActions()}
+            isRefreshing={uiState.isRefreshing}
+          />
+        )}
+        <EmptyState
+          title="Nenhuma ação pendente"
+          description="O piloto automático segue monitorando o funil em segundo plano."
+          icon={<Bot className="w-5 h-5" />}
+        />
         {failedSection}
         {outcomeSection}
       </div>
@@ -385,6 +423,13 @@ export function AIPendingActions() {
 
   return (
     <div className="space-y-6">
+      {uiState.kind === 'stale' && (
+        <StaleDataIndicator
+          message="Falha ao atualizar — exibindo as últimas ações carregadas."
+          onRefresh={() => void fetchActions()}
+          isRefreshing={uiState.isRefreshing}
+        />
+      )}
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
@@ -438,74 +483,74 @@ export function AIPendingActions() {
                   </div>
 
                   {isEmail ? (
-                    <>
+                    <dl className="space-y-3">
                       <div>
-                        <p className="text-xs text-ink-2 font-medium">Para</p>
-                        <p className="text-sm text-ink font-medium truncate">
+                        <dt className="text-xs text-ink-2 font-medium">Para</dt>
+                        <dd className="text-sm text-ink font-medium truncate">
                           {action.payload.to || 'Destinatário não identificado'}
-                        </p>
+                        </dd>
                       </div>
                       <div>
-                        <p className="text-xs text-ink-2 font-medium">Assunto</p>
-                        <p className="text-sm text-ink">
+                        <dt className="text-xs text-ink-2 font-medium">Assunto</dt>
+                        <dd className="text-sm text-ink">
                           {action.payload.subject || 'Sem assunto'}
-                        </p>
+                        </dd>
                       </div>
                       <div>
-                        <p className="text-xs text-ink-2 font-medium mb-1">
+                        <dt className="text-xs text-ink-2 font-medium mb-1">
                           Mensagem gerada com playbook
-                        </p>
-                        <div className="bg-surface-2 rounded-md p-3 text-sm text-ink-2 h-36 overflow-y-auto whitespace-pre-wrap">
+                        </dt>
+                        <dd className="bg-surface-2 rounded-md p-3 text-sm text-ink-2 h-36 overflow-y-auto whitespace-pre-wrap">
                           {action.payload.body}
-                        </div>
+                        </dd>
                       </div>
-                    </>
+                    </dl>
                   ) : isWhatsAppReply ? (
-                    <>
+                    <dl className="space-y-3">
                       <div>
-                        <p className="text-xs text-ink-2 font-medium">Para (WhatsApp)</p>
-                        <p className="text-sm text-ink font-medium truncate">
+                        <dt className="text-xs text-ink-2 font-medium">Para (WhatsApp)</dt>
+                        <dd className="text-sm text-ink font-medium truncate">
                           {action.payload.to || 'Número não identificado'}
-                        </p>
+                        </dd>
                       </div>
                       {action.payload.triggerDetail && (
                         <div>
-                          <p className="text-xs text-ink-2 font-medium mb-1">
+                          <dt className="text-xs text-ink-2 font-medium mb-1">
                             Evidência que ativou o agente
-                          </p>
-                          <p className="text-sm text-ink">{action.payload.triggerDetail}</p>
+                          </dt>
+                          <dd className="text-sm text-ink">{action.payload.triggerDetail}</dd>
                         </div>
                       )}
                       <div>
-                        <p className="text-xs text-ink-2 font-medium mb-1">
+                        <dt className="text-xs text-ink-2 font-medium mb-1">
                           {action.payload.trigger === 'first_contact'
                             ? 'Mensagem de primeiro contato'
                             : 'Réplica sugerida'}
-                        </p>
-                        <div className="bg-surface-2 rounded-md p-3 text-sm text-ink-2 h-36 overflow-y-auto whitespace-pre-wrap">
+                        </dt>
+                        <dd className="bg-surface-2 rounded-md p-3 text-sm text-ink-2 h-36 overflow-y-auto whitespace-pre-wrap">
                           {action.payload.body}
-                        </div>
+                        </dd>
                       </div>
-                    </>
+                    </dl>
                   ) : (
-                    <>
+                    <dl className="space-y-3">
                       {action.payload.triggerDetail && (
                         <div>
-                          <p className="text-xs text-ink-2 font-medium mb-1">
+                          <dt className="text-xs text-ink-2 font-medium mb-1">
                             Evidência que ativou o agente
-                          </p>
-                          <p className="text-sm text-ink">{action.payload.triggerDetail}</p>
+                          </dt>
+                          <dd className="text-sm text-ink">{action.payload.triggerDetail}</dd>
                         </div>
                       )}
                       <div>
-                        <p className="text-xs text-ink-2 font-medium mb-1">Decisão recomendada</p>
-                        <div className="bg-surface-2 rounded-md p-3 text-sm text-ink-2 h-40 overflow-y-auto whitespace-pre-wrap">
+                        <dt className="text-xs text-ink-2 font-medium mb-1">Decisão recomendada</dt>
+                        <dd className="bg-surface-2 rounded-md p-3 text-sm text-ink-2 h-40 overflow-y-auto whitespace-pre-wrap">
                           {action.payload.synthesis ||
                             action.payload.observations ||
                             'Sem detalhamento textual.'}
-                        </div>
+                        </dd>
                       </div>
-                    </>
+                    </dl>
                   )}
                 </div>
 

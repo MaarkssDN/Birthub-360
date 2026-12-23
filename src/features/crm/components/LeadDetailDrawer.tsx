@@ -1,7 +1,9 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { Clock, Loader2, Sparkles } from 'lucide-react';
+import { Clock, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { EntityAttachments } from '../../../components/crm/EntityAttachments.js';
+import { ErrorState } from '../../../components/feedback/ErrorState.js';
+import { LoadingState } from '../../../components/feedback/LoadingState.js';
 import { AIEmailGenerator } from '../../../components/ui/AIEmailGenerator.js';
 import { Button } from '../../../components/ui/Button.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
@@ -67,6 +69,7 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const titleId = useId();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const [lead, setLead] = useState<Lead | null>(null);
   const [loading, setLoading] = useState(true);
@@ -157,6 +160,22 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
   useLayoutEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
+      // Focus trap: aria-modal exige que Tab não escape para o fundo.
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -192,7 +211,12 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
         SoundFX.play('success');
         try {
           const confetti = (await import('canvas-confetti')).default;
-          confetti({ particleCount: 65, spread: 70, origin: { y: 0.6 } });
+          confetti({
+            disableForReducedMotion: true,
+            particleCount: 65,
+            spread: 70,
+            origin: { y: 0.6 },
+          });
         } catch {
           // ignore
         }
@@ -386,17 +410,11 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
         animate={reduceMotion ? undefined : 'show'}
         exit={reduceMotion ? undefined : 'exit'}
         className="fixed inset-0 bg-ink/40 backdrop-blur-xs transition-opacity"
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            e.currentTarget.click();
-          }
-        }}
+        aria-hidden="true"
         onClick={onClose}
       />
       <motion.div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -406,21 +424,20 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
         exit={reduceMotion ? undefined : 'exit'}
         className="relative w-full max-w-2xl bg-surface border-l border-line shadow-2xl flex flex-col h-full overflow-hidden z-10 motion-gpu before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-gradient-to-r before:from-transparent before:via-brand/50 before:to-transparent before:z-20"
       >
-        {loading ? (
+        {loading && !lead ? (
           <div className="flex-1 flex items-center justify-center p-8">
-            <Loader2 className="w-8 h-8 text-brand animate-spin" />
+            <LoadingState variant="skeleton" label="Carregando detalhes do lead…" />
           </div>
         ) : loadError && !lead ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 p-8 text-center">
-            <p className="text-sm text-ink-2">Falha ao carregar — tente novamente.</p>
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => fetchLead()}>
-                Tentar novamente
-              </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-                Fechar
-              </Button>
-            </div>
+            <ErrorState
+              title="Não foi possível carregar o lead"
+              message="Falha ao carregar — tente novamente."
+              onRetry={() => void fetchLead()}
+            />
+            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+              Fechar
+            </Button>
           </div>
         ) : !lead ? null : (
           <>

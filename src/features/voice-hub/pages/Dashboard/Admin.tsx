@@ -89,7 +89,7 @@ export default function AdminPage() {
           </p>
         </div>
         {error && (
-          <div className="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-medium border border-yellow-200">
+          <div role="alert" className="px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-medium border border-yellow-200">
             Não foi possível carregar dados do servidor
           </div>
         )}

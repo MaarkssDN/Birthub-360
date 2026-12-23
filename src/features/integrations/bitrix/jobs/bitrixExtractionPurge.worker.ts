@@ -8,7 +8,8 @@ import { prisma } from '../../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../../lib/queue/metrics.js';
 import { connection } from '../../../../lib/queue/redis.js';
-import { deleteExtractionRunFiles } from '../service/extractionFiles.js';
+import { deleteExtractionRunFiles, extractionStorageRoot } from '../service/extractionFiles.js';
+import { type OrphanSweepResult, runExtractionOrphanSweep } from '../service/extractionOrphans.js';
 
 // ── Expurgo LGPD de BitrixExtractionRun (Onda 42, dossiê CPI DEC-04, opção B) ───────────────────
 //
@@ -73,7 +74,10 @@ interface StoredFilters {
 export interface BitrixExtractionPurgeResult {
   enabled: boolean;
   purgedCount: number;
+  /** Organizações cuja varredura concluiu (falha não conta como processada). */
   organizationsProcessed: number;
+  failedOrganizations: number;
+  failedCandidates: number;
   retentionDays: number;
 }
 
@@ -89,9 +93,11 @@ function redactFilters(filters: unknown): Prisma.InputJsonValue {
  * Corpo do job, exportado à parte do worker BullMQ (mesmo padrão de `runAgentMemoryCleanupSweep`/
  * `runAutoAnonymizeSweep`) para ser testável sem depender de Redis/BullMQ real.
  *
- * Fail-safe explícito: `BITRIX_EXTRACTION_PURGE_ENABLED=false` (default) faz este worker não tocar
- * em NADA, nem sequer consultar o banco — mesmo que o BullMQ scheduler continue registrado/rodando
- * (mesmo padrão de dois-fatores já documentado em `src/config/env.ts` para estas duas envs).
+ * Fail-safe explícito: `BITRIX_EXTRACTION_PURGE_ENABLED=false` faz este worker não tocar
+ * em NADA, nem sequer consultar o banco — mesmo que o BullMQ scheduler continue registrado/rodando.
+ * ATENÇÃO: o default da env em `src/config/env.ts` é 'true' (ligado) quando ausente; desligar
+ * exige 'false' explícito no deploy. Comentário corrigido em DSP-H50-SPOOL-PURGE-DEFAULT-20261219
+ * (antes dizia default desligado, divergindo do código; comportamento inalterado).
  */
 export async function runBitrixExtractionPurgeSweep(): Promise<BitrixExtractionPurgeResult> {
   const retentionDays = env.BITRIX_EXTRACTION_RETENTION_DAYS;
@@ -101,7 +107,14 @@ export async function runBitrixExtractionPurgeSweep(): Promise<BitrixExtractionP
       { retentionDays },
       '[bitrix] Expurgo de BitrixExtractionRun DESLIGADO (BITRIX_EXTRACTION_PURGE_ENABLED=false) — nenhuma linha consultada nem alterada.',
     );
-    return { enabled: false, purgedCount: 0, organizationsProcessed: 0, retentionDays };
+    return {
+      enabled: false,
+      purgedCount: 0,
+      organizationsProcessed: 0,
+      failedOrganizations: 0,
+      failedCandidates: 0,
+      retentionDays,
+    };
   }
 
   const cutoff = new Date();
@@ -122,6 +135,9 @@ export async function runBitrixExtractionPurgeSweep(): Promise<BitrixExtractionP
   );
 
   let purgedCount = 0;
+  let organizationsProcessed = 0;
+  let failedCandidates = 0;
+  const failures: Array<{ organizationId: string; error: unknown }> = [];
   for (const org of organizations) {
     try {
       const candidates = (await requestContext.run({ tenantId: org.id }, () =>
@@ -133,6 +149,7 @@ export async function runBitrixExtractionPurgeSweep(): Promise<BitrixExtractionP
             purgedAt: null,
           },
           select: { id: true, filters: true, progress: true, errorMessage: true },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           take: PURGE_BATCH_SIZE,
         }),
       )) as (PurgeCandidate & { errorMessage: string | null })[];
@@ -161,7 +178,8 @@ export async function runBitrixExtractionPurgeSweep(): Promise<BitrixExtractionP
 
           await requestContext.run({ tenantId: org.id }, () =>
             prisma.bitrixExtractionRun.update({
-              where: { id: candidate.id },
+              // Tenant explícito além da RLS: id de outra organização nunca é expurgado aqui.
+              where: { id: candidate.id, organizationId: org.id },
               data: {
                 files: null as unknown as Prisma.InputJsonValue,
                 filters: redactFilters(candidate.filters),
@@ -172,23 +190,34 @@ export async function runBitrixExtractionPurgeSweep(): Promise<BitrixExtractionP
             }),
           );
 
-          await AuditService.log({
-            action: 'UPDATE',
-            entity: 'BitrixExtractionRun',
-            entityId: candidate.id,
-            tenantId: org.id,
-            afterState: { purgedAt, reason: 'lgpd-retention-expired', retentionDays },
-          });
-
           purgedCount++;
+          // Auditoria é registro do expurgo já feito: falha aqui não desfaz nem mascara o
+          // expurgo (purgedAt já gravado impede reprocessamento), mas fica logada como erro.
+          try {
+            await AuditService.log({
+              action: 'UPDATE',
+              entity: 'BitrixExtractionRun',
+              entityId: candidate.id,
+              tenantId: org.id,
+              afterState: { purgedAt, reason: 'lgpd-retention-expired', retentionDays },
+            });
+          } catch (auditErr: any) {
+            logger.error(
+              { err: auditErr, organizationId: org.id, runId: candidate.id },
+              '[bitrix] Expurgo feito, mas falhou o registro de auditoria',
+            );
+          }
         } catch (err: any) {
+          failedCandidates++;
           logger.error(
             { err, organizationId: org.id, runId: candidate.id },
             '[bitrix] Falha ao expurgar uma extração — seguindo com as demais desta organização',
           );
         }
       }
+      organizationsProcessed++;
     } catch (err: any) {
+      failures.push({ organizationId: org.id, error: err });
       logger.error(
         { err, organizationId: org.id },
         '[bitrix] Falha ao buscar extrações expiradas desta organização — seguindo com as demais organizações',
@@ -197,21 +226,80 @@ export async function runBitrixExtractionPurgeSweep(): Promise<BitrixExtractionP
   }
 
   logger.info(
-    { purgedCount, organizationsProcessed: organizations.length, retentionDays },
+    {
+      purgedCount,
+      organizationsProcessed,
+      failedOrganizations: failures.length,
+      failedCandidates,
+      retentionDays,
+    },
     '[bitrix] Expurgo LGPD de BitrixExtractionRun concluído',
   );
+  // Falha de TODAS as organizações é falha do job (retry/DLQ), nunca sucesso com zero expurgo.
+  if (failures.length > 0 && organizationsProcessed === 0) {
+    throw failures[0].error;
+  }
   return {
     enabled: true,
     purgedCount,
-    organizationsProcessed: organizations.length,
+    organizationsProcessed,
+    failedOrganizations: failures.length,
+    failedCandidates,
     retentionDays,
   };
+}
+
+/**
+ * Varredura de órfãos disco×banco no mesmo job diário, com flag própria default desligada e
+ * dry-run default ligado (ver extractionOrphans.ts). Independente da flag do expurgo: ligar
+ * um não liga o outro. Org/run consultados nos mesmos contextos do expurgo (bypass só para
+ * listar orgs; runs dentro do tenant).
+ */
+export async function runBitrixExtractionOrphanSweep(): Promise<OrphanSweepResult> {
+  return runExtractionOrphanSweep({
+    enabled: env.BITRIX_EXTRACTION_ORPHAN_SWEEP_ENABLED ?? false,
+    dryRun: env.BITRIX_EXTRACTION_ORPHAN_SWEEP_DRY_RUN ?? true,
+    storageRoot: extractionStorageRoot(),
+    retentionDays: env.BITRIX_EXTRACTION_RETENTION_DAYS,
+    listOrganizationIds: async () => {
+      const organizations = await requestContext.run({ bypassRls: true }, () =>
+        prisma.organization.findMany({ select: { id: true } }),
+      );
+      return organizations.map((org) => org.id);
+    },
+    listRuns: (organizationId, runIds) =>
+      requestContext.run({ tenantId: organizationId }, () =>
+        prisma.bitrixExtractionRun.findMany({
+          where: { organizationId, id: { in: runIds } },
+          select: { id: true, status: true, purgedAt: true },
+        }),
+      ),
+    auditRemoval: async (finding) => {
+      await AuditService.log({
+        action: 'DELETE',
+        entity: 'BitrixExtractionRun',
+        entityId: finding.runId ?? undefined,
+        tenantId: finding.organizationId,
+        afterState: {
+          reason: 'orphan-storage-sweep',
+          orphanClass: finding.orphanClass,
+          entry: finding.entry,
+          bytes: finding.bytes,
+          ageDays: finding.ageDays,
+        },
+      });
+    },
+  });
 }
 
 export function createBitrixExtractionPurgeWorker() {
   const worker = new Worker(
     BITRIX_EXTRACTION_PURGE_QUEUE_NAME,
-    async (_job) => runBitrixExtractionPurgeSweep(),
+    async (_job) => {
+      const purge = await runBitrixExtractionPurgeSweep();
+      const orphans = await runBitrixExtractionOrphanSweep();
+      return { purge, orphans };
+    },
     {
       connection: connection as ConnectionOptions,
     },

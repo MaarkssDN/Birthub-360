@@ -1,7 +1,7 @@
 import { Queue, QueueEvents } from 'bullmq';
-import { connection, queuesEnabled } from './redis.js';
-import { registerQueueForMetrics } from './metrics.js';
 import { logger } from '../logger.js';
+import { registerQueueForMetrics } from './metrics.js';
+import { connection, queuesEnabled } from './redis.js';
 
 export const KNOWLEDGE_INGESTION_QUEUE_NAME = 'knowledge-ingestion-queue';
 
@@ -24,4 +24,9 @@ export const knowledgeIngestionQueue = queuesEnabled
 registerQueueForMetrics(KNOWLEDGE_INGESTION_QUEUE_NAME, knowledgeIngestionQueue);
 knowledgeIngestionQueue?.on('error', (err) =>
   logger.warn({ message: err.message }, 'knowledgeIngestionQueue offline'),
+);
+// QueueEvents também é EventEmitter: 'error' sem listener derruba o processo
+// (waitUntilFinished nas rotas de knowledge depende desta instância).
+knowledgeIngestionQueueEvents?.on('error', (err) =>
+  logger.warn({ message: err.message }, 'knowledgeIngestionQueueEvents offline'),
 );

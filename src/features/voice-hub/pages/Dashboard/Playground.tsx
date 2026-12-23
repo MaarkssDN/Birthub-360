@@ -1,6 +1,7 @@
 import { Mic, MicOff, Play, RotateCcw, Save } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { logger } from '../../../../lib/logger.js';
+import { toast } from '../../../../lib/toast.js';
 
 interface SpeechRecognitionResultLike {
   0: { transcript: string };
@@ -33,6 +34,7 @@ export default function PlaygroundPage() {
   const [input, setInput] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [temperature, setTemperature] = useState(0.7);
   const [enableSearchGrounding, setEnableSearchGrounding] = useState(false);
   const [enableTTS, setEnableTTS] = useState(false);
 
@@ -228,6 +230,7 @@ export default function PlaygroundPage() {
         ...prev,
         { role: 'agent', text: 'Seu navegador não suporta reconhecimento de voz.' },
       ]);
+      toast.error('Seu navegador não suporta reconhecimento de voz.');
       return;
     }
 
@@ -332,6 +335,7 @@ export default function PlaygroundPage() {
                 className="block text-xs font-bold text-slate-500 mb-1"
               >
                 Temperatura (não aplicada)
+                Temperatura ({temperature.toFixed(1)})
               </label>
               <input
                 id={`${fieldId}-temperatura`}
@@ -342,6 +346,9 @@ export default function PlaygroundPage() {
                 min="0"
                 max="1"
                 step="0.1"
+                value={temperature}
+                onChange={(e) => setTemperature(Number(e.target.value))}
+                aria-valuetext={`Temperatura ${temperature.toFixed(1).replace('.', ',')} de 1`}
               />
             </div>
             <div className="pt-2 border-t border-slate-200">
@@ -407,9 +414,9 @@ export default function PlaygroundPage() {
 
           {/* Audio Waveform Real-time Visualizer */}
           {isListening && (
-            <div className="px-6 py-2 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-4 transition-all animate-fade-in">
+            <div className="px-6 py-2 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-4 transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:animate-fade-in">
               <div className="text-xs font-semibold text-slate-500 flex items-center gap-2">
-                <span className="w-2.5 h-2.5 bg-red-500 rounded-full animate-ping"></span>
+                <span className="w-2.5 h-2.5 bg-red-500 rounded-full motion-safe:animate-ping"></span>
                 <span className="text-red-600">Reconhecimento ativo...</span>
               </div>
               <div className="flex-1 max-w-xs flex justify-end">
@@ -418,6 +425,8 @@ export default function PlaygroundPage() {
                   width={240}
                   height={32}
                   className="h-8 w-full rounded bg-slate-50 border border-slate-200"
+                  role="img"
+                  aria-label="Forma de onda do reconhecimento de voz"
                 />
               </div>
             </div>
@@ -446,9 +455,9 @@ export default function PlaygroundPage() {
                 type="button"
                 onClick={toggleListening}
                 aria-label={isListening ? 'Parar de ouvir' : 'Ouvir mensagem'}
-                className={`p-3 rounded-full transition-all ${
+                className={`p-3 rounded-full transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                   isListening
-                    ? 'bg-red-100 text-red-600 hover:bg-red-200 animate-pulse'
+                    ? 'bg-red-100 text-red-600 hover:bg-red-200 motion-safe:animate-pulse'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
