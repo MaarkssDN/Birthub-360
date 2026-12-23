@@ -45,6 +45,24 @@ import { prisma } from '../../../lib/prisma.js';
  * Ordem de delete respeita as FKs `Restrict` que apontam para `AccountIntelligenceSnapshot`
  * (filhos antes do pai).
  */
+/**
+ * Critério de sobrevivente único para prévia e merge (FIX-QUERY-INDICES-2-20261215, Cora 16):
+ * enriquecida primeiro, depois a mais antiga e, em empate de `createdAt`, o menor `id` —
+ * desempate determinístico (antes, empate de createdAt dependia da ordem não especificada
+ * do banco, e prévia/merge podiam divergir).
+ */
+function compareCompanySurvivor(
+  a: { id: string; enrichmentStatus: string; createdAt: Date },
+  b: { id: string; enrichmentStatus: string; createdAt: Date },
+): number {
+  const aEnriched = a.enrichmentStatus === 'Enriquecido' ? 1 : 0;
+  const bEnriched = b.enrichmentStatus === 'Enriquecido' ? 1 : 0;
+  if (aEnriched !== bEnriched) return bEnriched - aEnriched;
+  const byCreatedAt = a.createdAt.getTime() - b.createdAt.getTime();
+  if (byCreatedAt !== 0) return byCreatedAt;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
 export class CompanyDeduplicationService {
   private async clearAccountIntelligence(
     organizationId: string,
@@ -72,12 +90,7 @@ export class CompanyDeduplicationService {
   ): Promise<number> {
     if (companies.length <= 1) return 0;
 
-    const [survivor, ...duplicates] = [...companies].sort((a, b) => {
-      const aEnriched = a.enrichmentStatus === 'Enriquecido' ? 1 : 0;
-      const bEnriched = b.enrichmentStatus === 'Enriquecido' ? 1 : 0;
-      if (aEnriched !== bEnriched) return bEnriched - aEnriched;
-      return a.createdAt.getTime() - b.createdAt.getTime();
-    });
+    const [survivor, ...duplicates] = [...companies].sort(compareCompanySurvivor);
     const duplicateIds = duplicates.map((c) => c.id);
 
     // Limpa a cadeia de Account Intelligence ANTES de mover Contact — ver doc da classe.
@@ -141,8 +154,35 @@ export class CompanyDeduplicationService {
     }>
   > {
     return requestContext.run({ tenantId: organizationId }, async () => {
+      // FIX-QUERY-INDICES-2-20261215 (Cora 16): antes, a descoberta carregava TODAS as
+      // empresas da organização (sem teto, sem ordem especificada) para agrupar em memória.
+      // Agora um groupBy pré-filtra os CNPJs duplicados (usa @@unique([organizationId, cnpj])
+      // / @@index([cnpj])) e o findMany busca só (a) empresas desses CNPJs e (b) empresas sem
+      // CNPJ — únicas candidatas ao agrupamento por tradeName normalizado (trim+lowercase,
+      // que o groupBy do Prisma não expressa). Empresas com CNPJ único nunca são carregadas.
+      // Ressalva declarada: CNPJ que difere só por espaços ao redor não é mais agrupado pelo
+      // trim em memória — o write path normaliza CNPJ para dígitos puros (src/lib/cnpj.ts) e
+      // a unique (organizationId, cnpj) já impede duplicata nova; resíduo legado com espaços
+      // exigiria saneamento próprio, não este merge.
+      const duplicateCnpjs = await prisma.company.groupBy({
+        by: ['cnpj'],
+        where: { organizationId, cnpj: { not: null } },
+        having: { cnpj: { _count: { gt: 1 } } },
+      });
+      const duplicateCnpjValues = duplicateCnpjs
+        .map((row) => row.cnpj)
+        .filter((cnpj): cnpj is string => cnpj !== null);
+
       const companies = await prisma.company.findMany({
-        where: { organizationId },
+        where: {
+          organizationId,
+          OR: [
+            ...(duplicateCnpjValues.length > 0 ? [{ cnpj: { in: duplicateCnpjValues } }] : []),
+            { cnpj: null },
+          ],
+        },
+        // Ordem determinística: mesma entrada para prévia e merge, sempre.
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: {
           id: true,
           legalName: true,
@@ -156,13 +196,20 @@ export class CompanyDeduplicationService {
       const byCnpj = new Map<string, typeof companies>();
       const byTradeName = new Map<string, typeof companies>();
 
+      // push em vez de spread: agrupar grupo de tamanho k era O(k²) em cópias de array.
       for (const company of companies) {
         if (company.cnpj) {
           const key = company.cnpj.trim();
-          if (key) byCnpj.set(key, [...(byCnpj.get(key) ?? []), company]);
+          if (!key) continue;
+          const group = byCnpj.get(key);
+          if (group) group.push(company);
+          else byCnpj.set(key, [company]);
         } else {
           const key = company.tradeName.trim().toLowerCase();
-          if (key) byTradeName.set(key, [...(byTradeName.get(key) ?? []), company]);
+          if (!key) continue;
+          const group = byTradeName.get(key);
+          if (group) group.push(company);
+          else byTradeName.set(key, [company]);
         }
       }
 
@@ -200,12 +247,7 @@ export class CompanyDeduplicationService {
   }> {
     const rawGroups = await this.findGroups(organizationId);
     const groups = rawGroups.map((g) => {
-      const [survivor] = [...g.companies].sort((a, b) => {
-        const aEnriched = a.enrichmentStatus === 'Enriquecido' ? 1 : 0;
-        const bEnriched = b.enrichmentStatus === 'Enriquecido' ? 1 : 0;
-        if (aEnriched !== bEnriched) return bEnriched - aEnriched;
-        return a.createdAt.getTime() - b.createdAt.getTime();
-      });
+      const [survivor] = [...g.companies].sort(compareCompanySurvivor);
       return {
         key: g.key,
         matchedBy: g.matchedBy,
