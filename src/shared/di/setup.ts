@@ -14,6 +14,10 @@ import { ChurnPredictionService } from '../../features/analytics/services/churn-
 import { AttachmentUseCases } from '../../features/attachments/application/AttachmentUseCases.js';
 import { PrismaAttachmentRepository } from '../../features/attachments/infra/PrismaAttachmentRepository.js';
 import { AttachmentController } from '../../features/attachments/presentation/AttachmentController.js';
+// Copiloto comercial contextual (Luca 74): implementação em `ai-copilot`, superfície
+// HTTP em `copiloto-ia`, contrato em `shared/contracts/contextualCopilot.contract.ts`.
+// Só o composition root importa as duas features (no-cross-feature-imports).
+import { createContextualCopilotService } from '../../features/ai-copilot/contextualCopilotGateway.js';
 import { AutomationUseCases } from '../../features/automations/application/AutomationUseCases.js';
 import { automationEngine } from '../../features/automations/automation.engine.js';
 import { PrismaAutomationRepository } from '../../features/automations/infra/PrismaAutomationRepository.js';
@@ -300,7 +304,11 @@ export function setupDI() {
   container.register('FeatureFlagsController', new FeatureFlagsController(featureFlagsUseCases));
   container.register(
     'CopilotoIaController',
-    new CopilotoIaController(copilotoIaUseCases, copilotoBitrixWritebackUseCases),
+    new CopilotoIaController(
+      copilotoIaUseCases,
+      copilotoBitrixWritebackUseCases,
+      createContextualCopilotService(),
+    ),
   );
 
   // Conexão do barramento de eventos do CRM com o motor de automações
