@@ -9381,6 +9381,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
   /integrations/external-crm/{id}/sync:
     parameters:
@@ -9391,23 +9392,25 @@ paths:
     post:
       tags: [CRM Externo]
       summary: Dispara a sincronização/importação manual de leads do CRM externo (somente ADMIN/GESTOR)
+      description: >-
+        A importação de leads ainda não está implementada (sem persistência/dedup); com a conexão
+        existente no tenant a rota responde 501 explícito, sem falso sucesso.
       responses:
-        '200':
-          description: Sincronização executada com sucesso
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '501':
+          description: Importação de leads ainda não disponível
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  success: { type: boolean }
-                  importedCount: { type: integer }
-                  nextCursor: { type: string, nullable: true }
-                  message: { type: string }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '500': { $ref: '#/components/responses/InternalError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+                  success: { type: boolean, example: false }
+                  code: { type: string, example: NOT_IMPLEMENTED }
+                  error: { type: string }
 
   /integrations/{id}/ping:
     parameters:
