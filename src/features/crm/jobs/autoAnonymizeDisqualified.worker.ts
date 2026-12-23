@@ -71,20 +71,41 @@ export async function runAutoAnonymizeSweep(): Promise<AutoAnonymizeSweepResult>
             updatedAt: { lte: ninetyDaysAgo },
           },
           select: { id: true, contactId: true },
+          // FIX-QUERY-INDICES-3-20261215 (Cora 16): ordem estável obrigatória com `take` —
+          // sem orderBy, quais leads entram no teto de 100/rodada era ordem não especificada
+          // do banco (um lead elegível podia ser adiado indefinidamente atrás de outros).
+          // Mais antigos primeiro (updatedAt asc), desempate determinístico por id.
+          orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
           take: MAX_LEADS_PER_ORGANIZATION,
         });
 
+        // FIX-QUERY-INDICES-3-20261215: antes era 1 contact.findFirst POR lead (N+1) e um
+        // mesmo contato com vários leads desqualificados era checado/apagado repetidamente.
+        // Agora: contatos únicos, 1 findMany em lote para os já anonimizados, erase 1×/contato.
+        const contactIds = Array.from(
+          new Set(
+            leads
+              .map((lead) => lead.contactId)
+              .filter((contactId): contactId is string => contactId !== null),
+          ),
+        );
+        if (contactIds.length === 0) return 0;
+
+        const alreadyAnonymized = await prisma.contact.findMany({
+          where: {
+            id: { in: contactIds },
+            organizationId,
+            name: ANONYMIZED_CONTACT_NAME,
+          },
+          select: { id: true },
+        });
+        const anonymizedIds = new Set(alreadyAnonymized.map((contact) => contact.id));
+
         let anonymizedInOrganization = 0;
-        for (const lead of leads) {
-          if (!lead.contactId) continue;
+        for (const contactId of contactIds) {
+          if (anonymizedIds.has(contactId)) continue;
 
-          const alreadyAnonymized = await prisma.contact.findFirst({
-            where: { id: lead.contactId, name: ANONYMIZED_CONTACT_NAME },
-            select: { id: true },
-          });
-          if (alreadyAnonymized) continue;
-
-          await eraseDataSubject({ organizationId, contactId: lead.contactId });
+          await eraseDataSubject({ organizationId, contactId });
           anonymizedInOrganization++;
         }
         return anonymizedInOrganization;
