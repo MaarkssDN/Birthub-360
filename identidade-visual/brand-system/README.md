@@ -11,13 +11,20 @@ Camada de consolidação documental produzida pela OPERAÇÃO GENESIS BRAND SYST
 
 ## Fontes de verdade (ordem de precedência)
 
-1. `identidade-visual/v2/FONTE-DE-VERDADE.md` — decisões pinadas pelo usuário (2026-11-13).
-2. `identidade-visual/README.md` — Brandbook > Manual Visual > Manual Produto > Catálogo (HTMLs oficiais).
-3. `identidade-visual/birthhub360/tokens/*` + `src/styles/official-identity.css` + `src/styles/globals.css` — tokens vivos.
-4. `src/config/brand.ts` — espelho TS.
-5. `DESIGN.md`, `PRODUCT.md`, `docs/BrandConstitution.md` — schemas de produto/design/marca.
-6. `identidade-visual/v2/` — sistema V2 completo (**NÃO HOMOLOGADO** — proposta avançada).
-7. Esta biblioteca (`brand-system/`) — consolidação e governança.
+Hierarquia aprovada em 2026-12-12 (ondas 01–02 da consolidação Genesis):
+
+1. Deliberações humanas D1–D12 (2026-11-19, `.agents/runs/00-deliberacoes-humanas-genesis-brand-system-20261119.md`) + decisões humanas posteriores registradas.
+2. `identidade-visual/v2/FONTE-DE-VERDADE.md` — decisões pinadas, já reconciliadas com D1–D12.
+3. Manuais oficiais de `identidade-visual/` — Brandbook > Manual Visual > Manual Produto > Catálogo.
+4. Esta biblioteca (`identidade-visual/brand-system/`) — **biblioteca oficial única** de consolidação e governança. `docs/brand-system/` é duplicação descontinuada; seus exclusivos (`_inventarios/`, `_tools/`) foram consolidados aqui.
+5. `DESIGN.md`, `PRODUCT.md`, `docs/BrandConstitution.md` — docs operacionais e resumos.
+6. Skills/instruções/referências — nunca autoridade máxima.
+
+Tokens em execução: `src/styles/globals.css` é a autoridade técnica e deve
+refletir o homologado; `identidade-visual/birthhub360/tokens/*`,
+`src/styles/official-identity.css` e `src/config/brand.ts` são os espelhos
+de marca. O sistema `identidade-visual/v2/` é **Referência Arquitetural
+Avançada** (D9), não regra de runtime por si só.
 
 ## Estrutura
 
@@ -48,7 +55,7 @@ Camada de consolidação documental produzida pela OPERAÇÃO GENESIS BRAND SYST
 
 - Documentação baseada em evidência estática (código, tokens, docs, git). A aplicação não foi executada nesta sessão; análise visual apoia-se em HTMLs de referência, snapshots e tokens.
 - Itens **[PENDENTE]** aguardam o Orquestrador Humano — nenhum documento os apresenta como oficiais.
-- O sistema `identidade-visual/v2/` permanece proposta não homologada; esta biblioteca o cita como tal.
+- O sistema `identidade-visual/v2/` é Referência Arquitetural Avançada (D9); esta biblioteca o cita como tal, sem tratá-lo como regra de runtime.
 - Branch `agente/00-paleta-oficial-migracao` (PR #368) pode alterar tokens — evidências datadas de 2026-11-19.
 
 ## Relacionados

@@ -121,7 +121,7 @@ html.light,
 :root.light {
   --color-heading-cyan: color-mix(in srgb, #0284C7 85%, #0D0D0D);
   --color-heading-blue: color-mix(in srgb, #3B82F6 80%, #0D0D0D);
-  --color-heading-gold: #D97706;
+  --color-heading-gold: #92400E; /* AA: #D97706 mede 3.19:1 sobre branco; valor aplicado em runtime (official-identity) */
   --color-heading-pink: #D91B7C;
   --color-heading-iris: color-mix(in srgb, #8B7DFF 65%, #0D0D0D);
   --color-heading-success: color-mix(in srgb, #22C55E 60%, #0D0D0D);
@@ -136,7 +136,7 @@ html.light,
   --palette-surface3: #E2E8F0;
   --palette-surface-hover: #E2E8F0;
   --palette-ink: #0F172A;
-  --palette-muted: #64748B;
+  --palette-muted: #475569; /* AA sobre canvas #F4F7FB: #64748B mede 4.43:1; runtime/DESIGN.md já usam #475569 */
   --palette-muted-subtle: #475569;
   --palette-code-bg: #F8FAFC;
   --palette-success: #22C55E;
@@ -160,7 +160,7 @@ html.light,
   --color-surface-elevated: #EDF2F7;
   --color-surface-hover: #E2E8F0;
   --color-text-primary: #0F172A;
-  --color-text-secondary: #64748B;
+  --color-text-secondary: #475569;
   --color-text-muted: #475569;
   --color-border-subtle: rgba(11, 19, 43, 0.12);
   --color-border-strong: rgba(2, 132, 199, 0.5);

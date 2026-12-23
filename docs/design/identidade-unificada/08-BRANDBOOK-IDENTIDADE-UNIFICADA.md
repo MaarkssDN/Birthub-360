@@ -24,15 +24,15 @@ Legenda de status usada em todo o documento:
 | Item | Conteúdo | Status |
 |---|---|---|
 | Nome de marca | **Birth Hub 360°** (grafia dominante em artefatos voltados ao usuário; `birthhub360` em identificadores) | [PROPOSTO] — grafia `°`×`º` e `Birthub`×`Birth Hub` pendente (ver brandbook Genesis, conflito C-14) |
-| Categoria | "Sistema Operacional de Revenue Intelligence" — não é CRM convencional | [PROPOSTO] — decisão do usuário 2026-11-13 (`v2/FONTE-DE-VERDADE.md §2`, documentada em `docs/brand-system/01-MARCA/brandbook.md`) |
+| Categoria | "Sistema Operacional de Revenue Intelligence" — não é CRM convencional | [PROPOSTO] — decisão do usuário 2026-11-13 (`v2/FONTE-DE-VERDADE.md §2`, documentada em `identidade-visual/brand-system/01-MARCA/brandbook.md`) |
 | Promessa funcional | Dados em movimento, IA ativa, velocidade/foco, resiliência/observabilidade | [PROPOSTO] — derivado de `PRODUCT.md` |
 | Público | SDRs/BDRs/Closers e liderança | [PROPOSTO] |
 | Missão/visão/valores/slogan | Não verificados em fonte aprovada | [NÃO VERIFICADO] — não criar até aprovação humana |
 | Linguagem visual | "Neon Editorial Cinematic": composição editorial, profundidade, glow; **proibida fotografia humana genérica**; texto nunca branco/preto puro | [PROPOSTO] provisória (candidato N1 é referência criativa, não regra) |
 
 Detalhamento de marca (essência, personalidade, identidade verbal, proteção
-de logo, usos incorretos): `docs/brand-system/01-MARCA/brandbook.md` e
-`docs/brand-system/02-IDENTIDADE-VISUAL/*` (repositório principal). Este
+de logo, usos incorretos): `identidade-visual/brand-system/01-MARCA/brandbook.md` e
+`identidade-visual/brand-system/02-IDENTIDADE-VISUAL/*` (repositório principal). Este
 documento **não duplica** esses manuais — consolida a camada visual que a
 implementação efetivamente aplica.
 
@@ -193,7 +193,7 @@ binários novos). [IMPLEMENTADO]
   `src/components/layout/Sidebar.css` consumindo `--icon-3d-accent`.
 
 Ícones de interface: lucide-react nos módulos + `PillarIcons`/`BrandIcons`
-(24×24, traço arredondado) — ver `docs/brand-system/01-MARCA/brandbook.md` §14.
+(24×24, traço arredondado) — ver `identidade-visual/brand-system/01-MARCA/brandbook.md` §14.
 Personagens: 29 SVGs em `identidade-visual/birthhub360/characters/`
 (contagem de agentes diverge entre fontes — decisão pendente do Agente 00).
 
@@ -273,7 +273,7 @@ hex literais fora de `src/styles`).
   confiável; IA como copiloto. Atributos [PROPOSTO] derivados de
   evidência; arquétipo sugerido (Estrategista/Mago) a validar —
   [PENDENTE DE APROVAÇÃO HUMANA].
-- **Regras de UX writing:** `docs/brand-system/08-GUIAS-DE-IMPLEMENTACAO/agentes-de-ia.md`
+- **Regras de UX writing:** `identidade-visual/brand-system/08-GUIAS-DE-IMPLEMENTACAO/agentes-de-ia.md`
   (repositório principal).
 - **Proibições de marca (derivadas):** hex fora de token; texto de marca
   ciano `#00D4FF` sobre fundo claro (usar `#0369A1`); gradiente de marca
@@ -289,7 +289,7 @@ hex literais fora de `src/styles`).
 | Tokens de personagens | `identidade-visual/birthhub360/tokens/characters.*` | [EXISTENTE] |
 | Logos | `identidade-visual/birthhub360/logos/` | [EXISTENTE — não auditados nesta etapa] |
 | Personagens SVG | `identidade-visual/birthhub360/characters/` (29) | [EXISTENTE] |
-| Brandbook/brand-system Genesis | `docs/brand-system/` (repo principal) + `identidade-visual/*.html` | [EXISTENTE — RASCUNHO para aprovação humana] |
+| Brandbook/brand-system Genesis | `identidade-visual/brand-system/` (repo principal) + `identidade-visual/*.html` | [EXISTENTE — biblioteca oficial única, hierarquia Genesis aprovada em 2026-12-12] |
 | Design lab público | `public/design-lab/**` | [PENDENTE] — atualizar somente após homologação (doc 04, Etapa 09) |
 
 ---
@@ -324,7 +324,7 @@ não reintroduzir valores.
    remoção segura após confirmar zero consumidores (registrado em T04).
 5. **Contraste** — validar `.type-*` e neon-200/300/400 contra WCAG AA
    (Agente 34/Ari) antes de homologar; `--neon-*-100` nunca em texto.
-6. **Reconciliação com `docs/brand-system/`** — duas árvores de
+6. **Reconciliação com `identidade-visual/brand-system/`** — duas árvores de
    documentação de marca (Genesis rascunho × identidade-unificada);
    este brandbook referencia ambas sem fundi-las — fusão é decisão do
    coordenador.

@@ -43,7 +43,8 @@ export const BRAND = {
     /** Rosa Neon: Energia, criatividade, atitude. Destaques, tags, inteligência de mercado e gradientes */
     neonPink: '#FF2D9B',
     pink: '#FF2D9B',
-    redViolet: '#FF2D9B',
+    /** Red-violet canônico (decisão 007 Genesis, 2026-12-12): #8B5CF6, alinhado a --red-violet em globals.css. #FF2D9B é só o rosa neon, não alias. */
+    redViolet: '#8B5CF6',
     /** Dourado Neon: Sofisticação, prosperidade, previsibilidade e métricas */
     neonGold: '#FFC107',
     gold: '#FFC107',
@@ -70,7 +71,8 @@ export const BRAND = {
     /** Semânticos complementares */
     sunsetOrange: '#EF4444',
     red: '#EF4444',
-    iris: '#FF2D9B',
+    /** Íris homologada: token separado do red-violet (decisão 007 Genesis). */
+    iris: '#8B7DFF',
     orbitBlue: '#00D4FF',
   },
   /**

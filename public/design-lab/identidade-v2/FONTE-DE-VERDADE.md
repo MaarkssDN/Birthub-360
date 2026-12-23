@@ -1,4 +1,13 @@
-# Fonte de verdade — Identidade Birthub 360° V2.1 (RASCUNHO, não homologado)
+# Fonte de verdade — Identidade Birth Hub 360° V2.1 (Design Lab)
+
+> **Reconciliação Genesis (2026-12-12, ondas 01–02):** esta é a representação
+> no Design Lab; a fonte normativa é
+> `identidade-visual/v2/FONTE-DE-VERDADE.md`, subordinada às deliberações
+> humanas D1–D12 (2026-11-19). Grafia canônica: **Birth Hub 360°** (D1).
+> O sistema V2 é **Referência Arquitetural Avançada** (D9) — os rótulos
+> históricos "rascunho/não homologado" nas páginas do Lab descrevem o estado
+> da entrega V2.1 à época, não a norma vigente. Canvas light `#F4F7FB`
+> (D7), logo 30%/140×24/32×32 (D10), motion operacional 100–250ms (D11).
 V2.1 = V2.0 preservada (baseline em `_baseline-v2.0/`) + errata do N1 + reconciliações. Última atualização: 2026-12-08 (sincronização R-02 com a fonte canônica `identidade-visual/v2/FONTE-DE-VERDADE.md` §3 — fundação do redesign 2026-12-07, base `049d70c96`).
 Autor: Agente 00. Todas as frentes (auditoria, brandbook, design system, motion) DEVEM usar este arquivo e `shared/core.css`.
 Divergir exige registrar na matriz de decisões e avisar o 00.
