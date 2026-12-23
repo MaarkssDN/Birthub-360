@@ -130,3 +130,54 @@ describe('SavedViewService.createSavedView — corpo mal tipado → 400 (nunca T
     ).rejects.toMatchObject({ statusCode: 400 });
   });
 });
+
+describe('[40 · Ravi] SavedViewService — sem filtro/tenant mascarado', () => {
+  it('rejeita filtro desconhecido, malformado ou não-string sem criar', async () => {
+    const service = new SavedViewService(new FakeSavedViewRepository());
+    for (const filters of [{ stage: 'x' }, 'x', [], { owner: 1 }, { q: ' ' }] as never[]) {
+      await expect(
+        service.createSavedView('org-1', 'user-1', { name: 'V', funnel: 'Lead', filters }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+    }
+  });
+
+  it('normaliza filtros e rejeita tenant/usuário vazios', async () => {
+    const service = new SavedViewService(new FakeSavedViewRepository());
+    const created = await service.createSavedView(' org-1 ', ' user-1 ', {
+      name: ' V ',
+      funnel: 'Lead',
+      filters: { q: ' quente ' },
+    });
+    expect(created).toMatchObject({ organizationId: 'org-1', userId: 'user-1', name: 'V', filters: { q: 'quente' } });
+    await expect(service.listSavedViews(' ', 'user-1')).rejects.toMatchObject({ statusCode: 400 });
+    await expect(service.deleteSavedView('org-1', 'user-1', ' ')).rejects.toMatchObject({ statusCode: 400 });
+  });
+});
+
+describe('[40 · Ravi] SavedViewService — artefato de cópia invisível/fullwidth', () => {
+  it('nome/filtro só-invisível rejeita; fullwidth/invisível normaliza nome, funil e filtros', async () => {
+    const service = new SavedViewService(new FakeSavedViewRepository());
+    await expect(
+      service.createSavedView('org-1', 'user-1', { name: '\u200b\ufeff', funnel: 'Lead' }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      service.createSavedView('org-1', 'user-1', {
+        name: 'V',
+        funnel: 'Lead',
+        filters: { owner: '\u200b' },
+      }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    const created = await service.createSavedView('ｏｒｇ-１', 'user\u200b-1', {
+      name: 'Ｑｕｅｎｔｅｓ\u200b',
+      funnel: 'Ｌｅａｄ',
+      filters: { owner: 'ｕｓｅｒ-１', q: 'ｑｕｅｎｔｅ\u200b' },
+    });
+    expect(created).toMatchObject({
+      organizationId: 'org-1',
+      userId: 'user-1',
+      name: 'Quentes',
+      funnel: 'Lead',
+      filters: { owner: 'user-1', q: 'quente' },
+    });
+  });
+});

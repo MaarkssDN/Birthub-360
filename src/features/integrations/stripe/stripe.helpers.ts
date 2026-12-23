@@ -15,6 +15,20 @@ import { validateWebhookTimestamp } from '../../../shared/security/webhookReplay
 
 const DEFAULT_MAX_SKEW_SECONDS = 5 * 60;
 
+/** Artefato de cópia (PDF/planilha/página): NFKC dobra fullwidth/NBSP e zero-width/BOM/hífen
+ * suave saem — variante casa a forma limpa, só-invisível vale ausente. */
+export function cleanStripeWebhookCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+}
+
+function cleanCredential(value: string): string {
+  return cleanStripeWebhookCopyText(value).replace(/\s+/g, '');
+}
+
 export interface StripeSignatureInput {
   rawBody: Buffer;
   signatureHeader: string | undefined;
@@ -33,8 +47,8 @@ function parseSignatureHeader(header: string): {
   for (const part of header.split(',')) {
     const eq = part.indexOf('=');
     if (eq === -1) continue;
-    const key = part.slice(0, eq).trim();
-    const value = part.slice(eq + 1).trim();
+    const key = cleanStripeWebhookCopyText(part.slice(0, eq));
+    const value = cleanCredential(part.slice(eq + 1));
     if (!value) continue;
     if (key === 't') timestamp = value;
     if (key === 'v1') v1Signatures.push(value);
@@ -56,6 +70,8 @@ export function isValidStripeSignature({
   maxSkewSeconds = DEFAULT_MAX_SKEW_SECONDS,
 }: StripeSignatureInput): boolean {
   if (!signatureHeader) return false;
+  const cleanSecret = cleanCredential(secret);
+  if (!cleanSecret) return false;
 
   const { timestamp, v1Signatures } = parseSignatureHeader(signatureHeader);
   if (!timestamp || v1Signatures.length === 0) return false;
@@ -66,7 +82,7 @@ export function isValidStripeSignature({
   // HMAC sobre os BYTES crus do corpo (não a re-codificação UTF-8 da string): a Stripe assina
   // `"{timestamp}." + corpo` byte a byte; converter para string e voltar pode alterar sequências
   // inválidas/multibyte e rejeitar uma entrega legítima (ou aceitar bytes diferentes dos assinados).
-  const expectedHex = createHmac('sha256', secret)
+  const expectedHex = createHmac('sha256', cleanSecret)
     .update(`${timestamp}.`, 'utf8')
     .update(rawBody)
     .digest('hex');
@@ -86,4 +102,19 @@ export interface StripeWebhookEvent {
   id?: string;
   type?: string;
   data?: { object?: Record<string, unknown> };
+}
+
+/** Evento na forma limpa: id/tipo em variante casam o domínio e o fingerprint de replay;
+ * só-invisível vale ausente. O corpo cru segue intacto para a assinatura HMAC. */
+export function normalizeStripeWebhookEvent(event: StripeWebhookEvent): {
+  id: string;
+  type: string;
+  paymentIntentId: string | null;
+} {
+  const objectId = cleanStripeWebhookCopyText(event.data?.object?.id);
+  return {
+    id: cleanStripeWebhookCopyText(event.id),
+    type: cleanStripeWebhookCopyText(event.type),
+    paymentIntentId: objectId || null,
+  };
 }

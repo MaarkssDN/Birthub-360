@@ -87,10 +87,7 @@ describe('AutomationController', () => {
 
     await controller.createAutomation(buildRequest({ body: { name: 'Nova' } }), res, next);
 
-    expect(useCases.createAutomation).toHaveBeenCalledWith('org-1', { name: 'Nova' }, {
-      userId: 'user-1',
-      email: 'user@birthhub360.com.br',
-    });
+    expect(useCases.createAutomation).toHaveBeenCalledWith('org-1', { name: 'Nova' });
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith({ success: true, data: { id: 'auto-2' } });
   });

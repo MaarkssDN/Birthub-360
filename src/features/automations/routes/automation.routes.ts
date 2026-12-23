@@ -3,7 +3,7 @@ import { logger } from '../../../lib/logger.js';
 import { container } from '../../../shared/di/container.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { validateRequest } from '../../../shared/middlewares/validateRequest.js';
-import { automationSchema, automationUpdateSchema } from '../application/AutomationUseCases.js';
+import { automationSchema } from '../application/AutomationUseCases.js';
 import { runStagnationScan } from '../application/stagnation-scanner.service.js';
 import type { AutomationController } from '../presentation/AutomationController.js';
 
@@ -25,7 +25,7 @@ router.post('/', managementRoles, validateRequest(automationSchema), (req, res, 
   container.resolve<AutomationController>('AutomationController').createAutomation(req, res, next),
 );
 
-router.put('/:id', managementRoles, validateRequest(automationUpdateSchema), (req, res, next) =>
+router.put('/:id', managementRoles, validateRequest(automationSchema.partial()), (req, res, next) =>
   container.resolve<AutomationController>('AutomationController').updateAutomation(req, res, next),
 );
 
@@ -39,10 +39,6 @@ router.delete('/:id', managementRoles, (req, res, next) =>
 // de leads/atividades reais da organização.
 router.get('/:id/versions', managementRoles, (req, res, next) =>
   container.resolve<AutomationController>('AutomationController').getVersions(req, res, next),
-);
-
-router.get('/:id/history', managementRoles, (req, res, next) =>
-  container.resolve<AutomationController>('AutomationController').getHistory(req, res, next),
 );
 
 router.post('/:id/dry-run', managementRoles, (req, res, next) =>

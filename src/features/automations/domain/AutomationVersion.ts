@@ -22,7 +22,7 @@ export interface AutomationVersionSnapshot {
 }
 
 /** Motivo pelo qual este snapshot virou histórico: a regra foi editada, ou foi removida. */
-export type AutomationVersionChangeReason = 'create' | 'update' | 'delete';
+export type AutomationVersionChangeReason = 'update' | 'delete';
 
 export interface AutomationVersionRecord extends AutomationVersionSnapshot {
   id: string;

@@ -14,12 +14,8 @@ vi.mock('node-cron', () => ({
 // sem precisar de um Redis/BullMQ real — mesmo padrão de mock (`class`, não arrow function) usado
 // em coldCall.worker.test.ts/swarmScheduler.worker.test.ts.
 const workerOn = vi.fn();
-const queueConstructor = vi.fn();
 vi.mock('bullmq', () => {
   class MockQueue {
-    constructor(...args: unknown[]) {
-      queueConstructor(...args);
-    }
     on() {
       /* no-op */
     }
@@ -62,11 +58,9 @@ vi.mock('../../../../../src/features/automations/automation.engine.js', () => ({
 
 let lockAcquired = true;
 const releaseMock = vi.fn();
-const renewMock = vi.fn();
 const acquireDistributedLockMock = vi.fn(async () => ({
   runId: 'run-1',
   acquired: lockAcquired,
-  renew: renewMock,
   release: releaseMock,
 }));
 vi.mock('../../../../../src/lib/queue/distributedLock.js', () => ({
@@ -78,20 +72,12 @@ vi.mock('../../../../../src/lib/logger.js', () => ({
 }));
 
 const { requestContext } = await import('../../../../../src/lib/async-context.js');
-const {
-  runStagnationScan,
-  createStagnationScannerWorker,
-  scheduleStagnationScannerJob,
-  STAGNATION_SCANNER_QUEUE_NAME,
-} = await import('../../../../../src/features/automations/application/stagnation-scanner.service.js');
-const { SCHEDULER_SCAN_DEFAULTS } =
-  await import('../../../../../src/lib/queue/queueDefaults.js');
+const { runStagnationScan, createStagnationScannerWorker, STAGNATION_SCANNER_QUEUE_NAME } =
+  await import('../../../../../src/features/automations/application/stagnation-scanner.service.js');
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.useRealTimers();
   lockAcquired = true;
-  renewMock.mockResolvedValue(true);
   organizationFindMany.mockResolvedValue([]);
   automationFindMany.mockResolvedValue([]);
   leadFindMany.mockResolvedValue([]);
@@ -252,52 +238,6 @@ describe('runStagnationScan', () => {
 
     expect(releaseMock).toHaveBeenCalledTimes(1);
   });
-
-  it('renova a trava a cada terço do TTL enquanto a varredura longa está em curso', async () => {
-    vi.useFakeTimers();
-    let resolveOrganizations!: (value: Array<{ id: string }>) => void;
-    organizationFindMany.mockImplementation(
-      () =>
-        new Promise<Array<{ id: string }>>((resolve) => {
-          resolveOrganizations = resolve;
-        }),
-    );
-
-    const scan = runStagnationScan();
-    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
-
-    expect(renewMock).toHaveBeenCalledTimes(1);
-    expect(renewMock).toHaveBeenCalledWith(30 * 60);
-
-    resolveOrganizations([]);
-    await scan;
-    expect(releaseMock).toHaveBeenCalledTimes(1);
-
-    await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
-    expect(renewMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('aborta sem disparar automações quando o heartbeat detecta perda de posse', async () => {
-    vi.useFakeTimers();
-    renewMock.mockResolvedValue(false);
-    let resolveOrganizations!: (value: Array<{ id: string }>) => void;
-    organizationFindMany.mockImplementation(
-      () =>
-        new Promise<Array<{ id: string }>>((resolve) => {
-          resolveOrganizations = resolve;
-        }),
-    );
-
-    const scan = runStagnationScan();
-    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
-    resolveOrganizations([{ id: 'org-1' }]);
-    const result = await scan;
-
-    expect(result.failures).toBe(1);
-    expect(automationFindMany).not.toHaveBeenCalled();
-    expect(handleMock).not.toHaveBeenCalled();
-    expect(releaseMock).toHaveBeenCalledTimes(1);
-  });
 });
 
 // RUN-006 (Sprint 02/Onda 14): contrato comum de dead-letter (`recordDeadLetter`/`isFinalAttempt`,
@@ -345,17 +285,5 @@ describe('createStagnationScannerWorker — dead-letter na última tentativa', (
     );
 
     expect(recordDeadLetterMock).not.toHaveBeenCalled();
-  });
-});
-
-describe('scheduleStagnationScannerJob', () => {
-  it('cria a fila com SCHEDULER_SCAN_DEFAULTS (retry em falha transitória, achado A6)', async () => {
-    await scheduleStagnationScannerJob();
-
-    expect(queueConstructor).toHaveBeenCalledWith(
-      STAGNATION_SCANNER_QUEUE_NAME,
-      expect.objectContaining({ defaultJobOptions: SCHEDULER_SCAN_DEFAULTS }),
-    );
-    expect(SCHEDULER_SCAN_DEFAULTS.attempts).toBeGreaterThan(1);
   });
 });

@@ -43,12 +43,23 @@ export const DEFAULT_DISCOUNT_AUTHORITY_THRESHOLDS: DiscountAuthorityThresholds 
  * ADMIN é a "Diretoria" da hierarquia (`ROLE_HIERARCHY` em `src/lib/auth/authorization.ts`) —
  * sem teto de desconto.
  */
+// Cópia de PDF/planilha/página traz papel/chave máquina em largura total ou
+// com zero-width: NFKC dobra fullwidth/NBSP para ASCII e invisível sai —
+// nenhum faz parte de papel ou chave real. Só-invisível vale como ausente.
+function cleanCopyMachine(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+}
+
 export function resolveActorDiscountLimitPercent(
   actorRole: string | undefined,
   thresholds: DiscountAuthorityThresholds = DEFAULT_DISCOUNT_AUTHORITY_THRESHOLDS,
 ): number {
-  if (actorRole === 'ADMIN') return Number.POSITIVE_INFINITY;
-  if (actorRole === 'GESTOR') return thresholds.managerMaxPercent;
+  const role = actorRole === undefined ? '' : cleanCopyMachine(actorRole);
+  if (role === 'ADMIN') return Number.POSITIVE_INFINITY;
+  if (role === 'GESTOR') return thresholds.managerMaxPercent;
   return thresholds.closerMaxPercent;
 }
 
@@ -123,10 +134,21 @@ export function parseDiscountAuthorityThresholds(value: unknown): DiscountAuthor
   const defaults = DEFAULT_DISCOUNT_AUTHORITY_THRESHOLDS;
   if (typeof value !== 'object' || value === null) return defaults;
   const raw = value as Record<string, unknown>;
-  const pct = (v: unknown, fallback: number) =>
-    typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100 ? v : fallback;
+  const pct = (v: unknown): number | null =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100 ? v : null;
+  // Chave copiada (fullwidth/zero-width) casa a chave limpa — ignorá-la
+  // trocaria o teto configurado pela org pelo default, possivelmente mais
+  // frouxo. Mesma chave em duas grafias: vale o menor teto (fail-closed).
+  const canonical = new Map<string, number>();
+  for (const [rawKey, rawValue] of Object.entries(raw)) {
+    const parsed = pct(rawValue);
+    if (parsed === null) continue;
+    const key = cleanCopyMachine(rawKey);
+    const current = canonical.get(key);
+    if (current === undefined || parsed < current) canonical.set(key, parsed);
+  }
   return {
-    closerMaxPercent: pct(raw.closerMaxPercent, defaults.closerMaxPercent),
-    managerMaxPercent: pct(raw.managerMaxPercent, defaults.managerMaxPercent),
+    closerMaxPercent: canonical.get('closerMaxPercent') ?? defaults.closerMaxPercent,
+    managerMaxPercent: canonical.get('managerMaxPercent') ?? defaults.managerMaxPercent,
   };
 }

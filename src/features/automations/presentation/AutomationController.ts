@@ -31,11 +31,8 @@ export class AutomationController {
 
   createAutomation = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { organizationId, id: userId, email } = (req as AuthRequest).user;
-      const created = await this.automationUseCases.createAutomation(organizationId, req.body, {
-        userId,
-        email,
-      });
+      const { organizationId } = (req as AuthRequest).user;
+      const created = await this.automationUseCases.createAutomation(organizationId, req.body);
       res.status(201).json({ success: true, data: created });
     } catch (error: any) {
       next(error);
@@ -95,26 +92,6 @@ export class AutomationController {
         return;
       }
       res.json({ success: true, data: timeline });
-    } catch (error: any) {
-      next(error);
-    }
-  };
-
-  /** GET /api/automations/:id/history — histórico operacional de execução, tenant-scoped. */
-  getHistory = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const { organizationId } = (req as AuthRequest).user;
-      const limit = Number(req.query?.limit);
-      const history = await this.automationUseCases.listExecutionHistory(
-        organizationId,
-        routeParam(req.params.id, 'id'),
-        Number.isFinite(limit) && limit > 0 ? limit : undefined,
-      );
-      if (!history) {
-        res.status(404).json({ success: false, error: 'Automação não encontrada.' });
-        return;
-      }
-      res.json({ success: true, data: history });
     } catch (error: any) {
       next(error);
     }

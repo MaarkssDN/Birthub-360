@@ -1,7 +1,6 @@
 import { logger } from '../../../lib/logger.js';
 import { acquireDistributedLock } from '../../../lib/queue/distributedLock.js';
 import { runColdLeadsScan } from '../application/cold-leads-scanner.service.js';
-import { startScannerLockHeartbeat } from '../application/scanner-lock-heartbeat.js';
 import { runStagnationScan } from '../application/stagnation-scanner.service.js';
 
 export const UNIFIED_SCANNER_LOCK_KEY = 'unified-scanner:lock';
@@ -65,11 +64,6 @@ export class UnifiedScannerService {
     }
 
     logger.info({ runId }, 'Iniciando ciclo unificado de scanners (stagnation + cold leads)...');
-    const heartbeat = startScannerLockHeartbeat(
-      lock,
-      UNIFIED_SCANNER_LOCK_TTL_SECONDS,
-      'unified scanner',
-    );
 
     let stagnationResult = {
       leadsScanned: 0,
@@ -88,65 +82,58 @@ export class UnifiedScannerService {
 
     let overallSuccess = true;
 
+    // 1. Executa Stagnation Scan
     try {
-      // 1. Executa Stagnation Scan
-      try {
-        heartbeat.assertOwnership();
-        logger.info({ runId }, 'Unified scanner: executando scan de estagnação...');
-        const res = await runStagnationScan();
-        stagnationResult = {
-          leadsScanned: res.leadsScanned,
-          automationsEvaluated: res.automationsEvaluated,
-          fired: res.fired,
-          failures: res.failures,
-          executed: true,
-        };
-      } catch (err: any) {
-        logger.error({ err, runId }, 'Unified scanner: falha na varredura de estagnação');
-        overallSuccess = false;
-      }
-
-      // 2. Executa Cold Leads Scan (isolado de falhas da etapa anterior)
-      try {
-        heartbeat.assertOwnership();
-        logger.info({ runId }, 'Unified scanner: executando scan de cold leads...');
-        const res = await runColdLeadsScan();
-        coldLeadsResult = {
-          scanned: res.scanned,
-          organizations: res.organizations,
-          failures: res.failures,
-          executed: true,
-        };
-      } catch (err: any) {
-        logger.error({ err, runId }, 'Unified scanner: falha na varredura de cold leads');
-        overallSuccess = false;
-      }
-
-      const durationMs = Date.now() - started;
-      logger.info(
-        {
-          runId,
-          durationMs,
-          stagnation: stagnationResult,
-          coldLeads: coldLeadsResult,
-          success: overallSuccess,
-        },
-        'Ciclo unificado de scanners concluído.',
-      );
-
-      return {
-        runId,
-        startedAt: new Date(started).toISOString(),
-        completedAt: new Date().toISOString(),
-        durationMs,
-        coldLeads: coldLeadsResult,
-        stagnation: stagnationResult,
-        success: overallSuccess,
+      logger.info({ runId }, 'Unified scanner: executando scan de estagnação...');
+      const res = await runStagnationScan();
+      stagnationResult = {
+        leadsScanned: res.leadsScanned,
+        automationsEvaluated: res.automationsEvaluated,
+        fired: res.fired,
+        failures: res.failures,
+        executed: true,
       };
-    } finally {
-      heartbeat.stop();
-      await lock.release();
+    } catch (err: any) {
+      logger.error({ err, runId }, 'Unified scanner: falha na varredura de estagnação');
+      overallSuccess = false;
     }
+
+    // 2. Executa Cold Leads Scan (isolado de falhas da etapa anterior)
+    try {
+      logger.info({ runId }, 'Unified scanner: executando scan de cold leads...');
+      const res = await runColdLeadsScan();
+      coldLeadsResult = {
+        scanned: res.scanned,
+        organizations: res.organizations,
+        failures: res.failures,
+        executed: true,
+      };
+    } catch (err: any) {
+      logger.error({ err, runId }, 'Unified scanner: falha na varredura de cold leads');
+      overallSuccess = false;
+    }
+
+    const durationMs = Date.now() - started;
+    logger.info(
+      {
+        runId,
+        durationMs,
+        stagnation: stagnationResult,
+        coldLeads: coldLeadsResult,
+        success: overallSuccess,
+      },
+      'Ciclo unificado de scanners concluído.',
+    );
+
+    return {
+      runId,
+      startedAt: new Date(started).toISOString(),
+      completedAt: new Date().toISOString(),
+      durationMs,
+      coldLeads: coldLeadsResult,
+      stagnation: stagnationResult,
+      success: overallSuccess,
+    };
   }
 }
 

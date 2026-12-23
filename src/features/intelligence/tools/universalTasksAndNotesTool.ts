@@ -70,21 +70,21 @@ export async function findForeignTarget(
 ): Promise<string | null> {
   if (leadId) {
     const lead = await prisma.lead.findFirst({
-      where: { id: leadId, organizationId },
+      where: { id: leadId, organizationId, deletedAt: null },
       select: { id: true },
     });
     if (!lead) return `Lead ${leadId}`;
   }
   if (companyId) {
     const company = await prisma.company.findFirst({
-      where: { id: companyId, organizationId },
+      where: { id: companyId, organizationId, deletedAt: null },
       select: { id: true },
     });
     if (!company) return `Empresa ${companyId}`;
   }
   if (contactId) {
     const contact = await prisma.contact.findFirst({
-      where: { id: contactId, organizationId },
+      where: { id: contactId, organizationId, deletedAt: null },
       select: { id: true },
     });
     if (!contact) return `Contato ${contactId}`;

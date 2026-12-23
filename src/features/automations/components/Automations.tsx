@@ -188,7 +188,7 @@ function AutomationForm({
       };
 
       if (editing) {
-        await automationsApi.update(editing.id, { ...draft, expectedUpdatedAt: editing.updatedAt });
+        await automationsApi.update(editing.id, draft);
         toast.success('Automação atualizada.');
       } else {
         await automationsApi.create(draft);
@@ -462,15 +462,7 @@ export function Automations() {
       const anterior = items;
       setItems((prev) => prev.map((a) => (a.id === item.id ? { ...a, enabled: !a.enabled } : a)));
       try {
-        const updated = await automationsApi.update(item.id, {
-          enabled: !item.enabled,
-          expectedUpdatedAt: item.updatedAt,
-          // Clique do gestor no toggle é a confirmação explícita de ativação (G2);
-          // o servidor ainda roda o dry-run antes de ligar.
-          confirmActivation: !item.enabled ? true : undefined,
-        });
-        // Guarda o novo updatedAt para o próximo toggle não nascer em conflito.
-        setItems((prev) => prev.map((a) => (a.id === item.id ? { ...a, ...updated } : a)));
+        await automationsApi.update(item.id, { enabled: !item.enabled });
       } catch (err: any) {
         setItems(anterior);
         toast.error((err as Error).message);

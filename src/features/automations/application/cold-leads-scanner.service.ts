@@ -4,7 +4,6 @@ import { prisma } from '../../../lib/prisma.js';
 import { acquireDistributedLock } from '../../../lib/queue/distributedLock.js';
 import { enabledOrganizations } from '../../intelligence/services/swarmScheduler.service.js';
 import { VectorSearchService } from '../../intelligence/services/vector-search.service.js';
-import { startScannerLockHeartbeat } from './scanner-lock-heartbeat.js';
 
 /**
  * AUTO-001: correções de confiabilidade sobre a primeira versão deste serviço.
@@ -79,7 +78,6 @@ export async function runColdLeadsScan(): Promise<{
   }
 
   logger.info({ runId }, 'Cold leads scan iniciada.');
-  const heartbeat = startScannerLockHeartbeat(lock, LOCK_TTL_SECONDS, 'cold leads scanner');
   let totalScanned = 0;
   let totalFailures = 0;
   let organizationCount = 0;
@@ -96,7 +94,6 @@ export async function runColdLeadsScan(): Promise<{
     }
 
     for (const organizationId of organizationIds) {
-      heartbeat.assertOwnership();
       // A busca de leads frios (`prisma.lead.findMany`) precisa rodar DENTRO do mesmo
       // `requestContext.run` que o processamento — antes desta correção ela rodava fora,
       // sem `app.current_tenant_id` setado na transação da extensão RLS de
@@ -105,7 +102,6 @@ export async function runColdLeadsScan(): Promise<{
       // uso) mesmo com o filtro explícito de `organizationId` no WHERE — mesmo padrão já
       // corrigido em `runBitrixSyncTick` (syncRules.ts).
       const failures = await requestContext.run({ tenantId: organizationId }, async () => {
-        heartbeat.assertOwnership();
         const coldLeads = await prisma.lead.findMany({
           where: { organizationId, temperature: 'Frio' },
           take: SCAN_LIMIT_PER_ORG,
@@ -115,7 +111,6 @@ export async function runColdLeadsScan(): Promise<{
         totalScanned += coldLeads.length;
 
         return withConcurrency(coldLeads, SEARCH_CONCURRENCY, async (lead) => {
-          heartbeat.assertOwnership();
           const query = `Segmento: ${lead.company?.segment ?? 'geral'} Porte: ${lead.company?.size ?? 'geral'} Nome: ${lead.company?.tradeName ?? 'geral'}`;
           const insights = await VectorSearchService.searchChunks(query, organizationId, 3);
           logger.info(
@@ -152,7 +147,6 @@ export async function runColdLeadsScan(): Promise<{
       failures: totalFailures + 1,
     };
   } finally {
-    heartbeat.stop();
     await lock.release();
   }
 }

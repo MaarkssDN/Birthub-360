@@ -82,17 +82,61 @@ export interface CreateProposalVersionInput {
   changeReason: string | null;
 }
 
+/**
+ * FIX-CRM-RECEITA-21: cópia de PDF/planilha/página traz campo máquina/rótulo
+ * em largura total ou com zero-width — moeda/SKU/título gravavam incasáveis
+ * no histórico imutável da versão (agrupamento por moeda e busca por SKU
+ * nunca achavam a proposta) e ator/motivo só-invisível passavam como
+ * presentes. NFKC dobra fullwidth/NBSP para ASCII e zero-width/BOM/hífen
+ * suave saem antes de gravar; acento/caixa do rótulo são preservados e
+ * só-invisível vale como ausente. Nota/termo são texto livre: grafia
+ * preservada, só-invisível vira `null`.
+ */
+function cleanCopyText(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+}
+
+function cleanCopyNullable(value: string | null): string | null {
+  // Chamador direto pode omitir o campo (undefined em runtime): vale como ausente.
+  if (value === null || value === undefined) return null;
+  const clean = cleanCopyText(value);
+  return clean === '' ? null : clean;
+}
+
+function cleanFreeTextNullable(value: string | null): string | null {
+  if (value === null || value === undefined) return null;
+  return cleanCopyText(value) === '' ? null : value.trim();
+}
+
+function cleanSnapshot(snapshot: ProposalSnapshot): ProposalSnapshot {
+  return {
+    ...snapshot,
+    title: cleanCopyText(snapshot.title),
+    currency: cleanCopyText(snapshot.currency),
+    lineItems: snapshot.lineItems.map((item) => ({
+      ...item,
+      name: cleanCopyText(item.name),
+      sku: cleanCopyNullable(item.sku),
+    })),
+    notes: cleanFreeTextNullable(snapshot.notes),
+    terms: cleanFreeTextNullable(snapshot.terms),
+  };
+}
+
 /** Cria a estrutura da próxima versão (sem `id`/`createdAt` — atribuídos pelo repositório real). O histórico nunca é mutado: cada chamada é sempre um novo registro. */
 export function draftNextProposalVersion(
   existingVersions: ProposalVersion[],
   input: CreateProposalVersionInput,
 ): Omit<ProposalVersion, 'id' | 'createdAt'> {
   return {
-    documentId: input.documentId,
+    documentId: cleanCopyText(input.documentId),
     versionNumber: nextVersionNumber(existingVersions),
-    snapshot: input.snapshot,
-    changedBy: input.changedBy,
-    changeReason: input.changeReason,
+    snapshot: cleanSnapshot(input.snapshot),
+    changedBy: cleanCopyNullable(input.changedBy),
+    changeReason: cleanCopyNullable(input.changeReason),
   };
 }
 

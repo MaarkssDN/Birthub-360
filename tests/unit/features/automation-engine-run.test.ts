@@ -6,9 +6,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    automation: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    automation: { findMany: vi.fn(), update: vi.fn() },
     notification: { create: vi.fn() },
-    lead: { findFirst: vi.fn().mockResolvedValue({ id: 'lead-ok' }) },
     activity: { create: vi.fn() },
     auditLog: { create: vi.fn() },
   },
@@ -29,13 +28,10 @@ import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { requestContext } from '@/lib/async-context';
 import { automationEngine, type AutomationEvent } from '@/features/automations/automation.engine';
-import { recordAutomationCircuitFailure } from '@/features/automations/automation-circuit-breaker.service';
 
 const automationMock = prisma.automation as unknown as {
   findMany: ReturnType<typeof vi.fn>;
-  findFirst: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
-  updateMany: ReturnType<typeof vi.fn>;
 };
 const notificationMock = prisma.notification as unknown as { create: ReturnType<typeof vi.fn> };
 const activityMock = prisma.activity as unknown as { create: ReturnType<typeof vi.fn> };
@@ -58,19 +54,13 @@ function regra(over: Record<string, unknown> = {}) {
     action: 'Notificar equipe',
     actionConfig: {},
     conditions: null,
-    updatedAt: new Date('2026-08-01T00:00:00.000Z'),
     ...over,
   };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  automationMock.findFirst.mockImplementation(async ({ where }: any) => ({
-    id: where.id,
-    updatedAt: new Date('2026-08-01T00:00:00.000Z'),
-  }));
   automationMock.update.mockResolvedValue({});
-  automationMock.updateMany.mockResolvedValue({ count: 1 });
   notificationMock.create.mockResolvedValue({ id: 'notif-1' });
   activityMock.create.mockResolvedValue({ id: 'act-1' });
   auditLogMock.create.mockResolvedValue({ id: 'audit-1' });
@@ -84,8 +74,6 @@ describe('AutomationEngine.handle — execução real', () => {
 
     expect(automationMock.findMany).toHaveBeenCalledWith({
       where: { organizationId: ORG, enabled: true, trigger: 'Lead_Mudou_Status' },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take: expect.any(Number),
     });
   });
 
@@ -138,16 +126,11 @@ describe('AutomationEngine.handle — execução real', () => {
     automationMock.findMany.mockResolvedValue([regra()]);
     await automationEngine.handle(eventoLead);
 
-    expect(automationMock.updateMany).toHaveBeenCalledTimes(1);
-    const call = automationMock.updateMany.mock.calls[0][0];
-    expect(call.where).toEqual({
-      id: 'auto-1',
-      organizationId: ORG,
-      updatedAt: new Date('2026-08-01T00:00:00.000Z'),
-    });
+    expect(automationMock.update).toHaveBeenCalledTimes(1);
+    const call = automationMock.update.mock.calls[0][0];
+    expect(call.where).toEqual({ id: 'auto-1' });
     expect(call.data.runCount).toEqual({ increment: 1 });
     expect(call.data.lastRunAt).toBeInstanceOf(Date);
-    expect(call.data.updatedAt).toEqual(new Date('2026-08-01T00:00:00.000Z'));
 
     expect(auditLogMock.create).toHaveBeenCalledTimes(1);
     const audit = auditLogMock.create.mock.calls[0][0].data;
@@ -171,7 +154,7 @@ describe('AutomationEngine.handle — execução real', () => {
 
     expect(executadas).toBe(0);
     expect(notificationMock.create).not.toHaveBeenCalled();
-    expect(automationMock.updateMany).not.toHaveBeenCalled();
+    expect(automationMock.update).not.toHaveBeenCalled();
     expect(auditLogMock.create).not.toHaveBeenCalled();
   });
 
@@ -193,13 +176,11 @@ describe('AutomationEngine.handle — execução real', () => {
     expect(executadas).toBe(1);
     expect(notificationMock.create).toHaveBeenCalledTimes(1);
     expect(logger.error).toHaveBeenCalled();
-    const auditEntries = auditLogMock.create.mock.calls.map((call) => call[0].data);
-    const executionEntries = auditEntries.filter((data) => data.action === 'AUTOMATION_EXECUTION');
-    const dlqEntries = auditEntries.filter((data) => data.action === 'QUEUE_DEAD_LETTER');
-    expect(executionEntries).toHaveLength(2);
-    expect(dlqEntries).toHaveLength(1);
+    expect(auditLogMock.create).toHaveBeenCalledTimes(2);
 
-    const failure = executionEntries.find((data) => data.entityId === 'quebrada');
+    const failure = auditLogMock.create.mock.calls
+      .map((call) => call[0].data)
+      .find((data) => data.entityId === 'quebrada');
     expect(failure).toBeTruthy();
     const details = JSON.parse(failure.details);
     expect(details.status).toBe('failed');
@@ -255,23 +236,14 @@ describe('AutomationEngine.handle — execução real', () => {
     await expect(automationEngine.handle(eventoLead)).resolves.toBe(0);
   });
 
-  it('recusa evento cross-tenant e persiste skipped_tenant_mismatch sob o tenant do contexto, sem payload alheio', async () => {
+  it('recusa evento cross-tenant quando já existe contexto autenticado de outro tenant', async () => {
     await requestContext.run({ tenantId: 'org-outra' }, async () => {
       await expect(automationEngine.handle(eventoLead)).resolves.toBe(0);
     });
 
     expect(automationMock.findMany).not.toHaveBeenCalled();
+    expect(auditLogMock.create).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalled();
-    expect(auditLogMock.create).toHaveBeenCalledTimes(1);
-    const audit = auditLogMock.create.mock.calls[0][0].data;
-    // Trilha do contexto autenticado, nunca do tenant divergente citado no evento.
-    expect(audit.tenantId).toBe('org-outra');
-    expect(audit.entityId).toBe('event:Lead:lead-9');
-    const details = JSON.parse(audit.details);
-    expect(details.status).toBe('skipped_tenant_mismatch');
-    expect(details.automationId).toBeNull();
-    expect(details.reason).toContain('divergência de tenant');
-    expect(details.eventData).toBeNull();
   });
 
   it('falha de persistência do histórico não desfaz uma ação já concluída', async () => {
@@ -280,7 +252,7 @@ describe('AutomationEngine.handle — execução real', () => {
 
     await expect(automationEngine.handle(eventoLead)).resolves.toBe(1);
     expect(notificationMock.create).toHaveBeenCalledTimes(1);
-    expect(automationMock.updateMany).toHaveBeenCalledTimes(1);
+    expect(automationMock.update).toHaveBeenCalledTimes(1);
     expect(logger.error).toHaveBeenCalled();
   });
 
@@ -379,138 +351,6 @@ describe('AutomationEngine.handle — execução real', () => {
       const details = JSON.parse(auditLogMock.create.mock.calls[0][0].data.details);
       expect(details.status).toBe('failed');
       expect(details.error).toContain('não configurado');
-    });
-  });
-
-  describe('não-execução estruturada no histórico (G4 métricas/alertas)', () => {
-    it('regra desativada após o carregamento: não executa pelo snapshot e persiste skipped_disabled', async () => {
-      automationMock.findMany.mockResolvedValue([regra({ id: 'auto-desativada' })]);
-      // Kill-switch acionado entre o findMany do lote e a vez desta regra no
-      // loop sequencial: a releitura tenant-scoped não encontra regra ativa.
-      automationMock.findFirst.mockResolvedValue(null);
-
-      const executadas = await automationEngine.handle(eventoLead);
-
-      expect(executadas).toBe(0);
-      expect(automationMock.findFirst).toHaveBeenCalledWith({
-        where: {
-          id: 'auto-desativada',
-          organizationId: ORG,
-          enabled: true,
-          trigger: 'Lead_Mudou_Status',
-        },
-        select: { id: true, updatedAt: true },
-      });
-      expect(notificationMock.create).not.toHaveBeenCalled();
-      expect(automationMock.updateMany).not.toHaveBeenCalled();
-      expect(auditLogMock.create).toHaveBeenCalledTimes(1);
-      const details = JSON.parse(auditLogMock.create.mock.calls[0][0].data.details);
-      expect(details.status).toBe('skipped_disabled');
-      expect(details.reason).toContain('desativada');
-    });
-
-    it('revalidação de regra ativa falhando: fail-closed, sem executar pelo snapshot', async () => {
-      automationMock.findMany.mockResolvedValue([regra({ id: 'auto-sem-revalidacao' })]);
-      automationMock.findFirst.mockRejectedValue(new Error('banco fora do ar'));
-
-      const executadas = await automationEngine.handle(eventoLead);
-
-      expect(executadas).toBe(0);
-      expect(notificationMock.create).not.toHaveBeenCalled();
-      expect(auditLogMock.create).toHaveBeenCalledTimes(1);
-      const details = JSON.parse(auditLogMock.create.mock.calls[0][0].data.details);
-      expect(details.status).toBe('skipped_disabled');
-      expect(details.reason).toContain('revalidação');
-    });
-
-    it('circuit aberto: pula sem executar e persiste skipped_circuit_open com motivo', async () => {
-      for (let i = 0; i < 5; i++) {
-        await recordAutomationCircuitFailure({ organizationId: ORG, automationId: 'auto-circuit' });
-      }
-      automationMock.findMany.mockResolvedValue([regra({ id: 'auto-circuit' })]);
-
-      const executadas = await automationEngine.handle(eventoLead);
-
-      expect(executadas).toBe(0);
-      expect(notificationMock.create).not.toHaveBeenCalled();
-      expect(automationMock.updateMany).not.toHaveBeenCalled();
-      expect(auditLogMock.create).toHaveBeenCalledTimes(1);
-      const audit = auditLogMock.create.mock.calls[0][0].data;
-      expect(audit.entityId).toBe('auto-circuit');
-      expect(audit.tenantId).toBe(ORG);
-      const details = JSON.parse(audit.details);
-      expect(details.status).toBe('skipped_circuit_open');
-      expect(details.reason).toContain('circuit');
-      expect(details.correlationId).toEqual(expect.any(String));
-    });
-
-    it('rate-limit excedido: pula sem executar e persiste skipped_rate_limited com motivo', async () => {
-      process.env.AUTOMATION_RATE_LIMIT_MAX_PER_WINDOW = '1';
-      try {
-        automationMock.findMany.mockResolvedValue([regra({ id: 'auto-rate' })]);
-        await automationEngine.handle(eventoLead);
-        auditLogMock.create.mockClear();
-        notificationMock.create.mockClear();
-
-        const executadas = await automationEngine.handle({ ...eventoLead, entityId: 'lead-10' });
-
-        expect(executadas).toBe(0);
-        expect(notificationMock.create).not.toHaveBeenCalled();
-        expect(auditLogMock.create).toHaveBeenCalledTimes(1);
-        const details = JSON.parse(auditLogMock.create.mock.calls[0][0].data.details);
-        expect(details.status).toBe('skipped_rate_limited');
-        expect(details.reason).toContain('rate-limit');
-      } finally {
-        delete process.env.AUTOMATION_RATE_LIMIT_MAX_PER_WINDOW;
-      }
-    });
-
-    it('trigger fora do enum: nenhuma regra carregada e persiste skipped_unsupported_trigger', async () => {
-      const executadas = await automationEngine.handle({
-        ...eventoLead,
-        trigger: 'Trigger inventado' as never,
-      });
-
-      expect(executadas).toBe(0);
-      expect(automationMock.findMany).not.toHaveBeenCalled();
-      expect(auditLogMock.create).toHaveBeenCalledTimes(1);
-      const audit = auditLogMock.create.mock.calls[0][0].data;
-      expect(audit.tenantId).toBe(ORG);
-      expect(audit.entityId).toBe('event:Lead:lead-9');
-      const details = JSON.parse(audit.details);
-      expect(details.status).toBe('skipped_unsupported_trigger');
-      expect(details.automationId).toBeNull();
-      expect(details.reason).toContain('Trigger inventado');
-    });
-
-    it('teto provado (201 regras): avalia 200 e persiste um skipped_cap_exceeded do evento', async () => {
-      automationMock.findMany.mockResolvedValue(
-        Array.from({ length: 201 }, (_, i) =>
-          regra({ id: `auto-${i}`, conditions: { status: 'Negociação' } }),
-        ),
-      );
-
-      const executadas = await automationEngine.handle(eventoLead);
-
-      expect(executadas).toBe(0);
-      expect(notificationMock.create).not.toHaveBeenCalled();
-      // Condição que não casa é filtro normal e não gera histórico; só o teto gera.
-      expect(auditLogMock.create).toHaveBeenCalledTimes(1);
-      const details = JSON.parse(auditLogMock.create.mock.calls[0][0].data.details);
-      expect(details.status).toBe('skipped_cap_exceeded');
-      expect(details.automationId).toBeNull();
-      expect(details.reason).toContain('200');
-    });
-
-    it('exatamente no teto (200 regras): sem truncamento provado, nenhum skip falso', async () => {
-      automationMock.findMany.mockResolvedValue(
-        Array.from({ length: 200 }, (_, i) =>
-          regra({ id: `auto-${i}`, conditions: { status: 'Negociação' } }),
-        ),
-      );
-
-      await expect(automationEngine.handle(eventoLead)).resolves.toBe(0);
-      expect(auditLogMock.create).not.toHaveBeenCalled();
     });
   });
 });

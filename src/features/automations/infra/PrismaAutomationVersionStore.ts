@@ -51,20 +51,16 @@ function toRecord(row: {
     actionConfig: row.actionConfig,
     editedByUserId: row.editedByUserId,
     editedByEmail: row.editedByEmail,
-    changeReason:
-      row.changeReason === 'delete' || row.changeReason === 'create' ? row.changeReason : 'update',
+    changeReason: row.changeReason === 'delete' ? 'delete' : 'update',
     createdAt: row.createdAt,
   };
 }
 
-type VersionClient = Pick<typeof prisma, 'automationVersion'>;
-
 export class PrismaAutomationVersionStore implements AutomationVersionStore {
-  async record(input: AutomationVersionInput, client: VersionClient = prisma): Promise<void> {
+  async record(input: AutomationVersionInput): Promise<void> {
     // Append-only — nunca sobrescreve um snapshot existente (sem @default(cuid()) usado
-    // deliberadamente aqui: cada chamada é sempre um create novo). `client` permite gravar
-    // dentro da transação da mutação da regra (atomicidade regra+versão).
-    await client.automationVersion.create({
+    // deliberadamente aqui: cada chamada é sempre um create novo).
+    await prisma.automationVersion.create({
       data: {
         automationId: input.automationId,
         organizationId: input.organizationId,
