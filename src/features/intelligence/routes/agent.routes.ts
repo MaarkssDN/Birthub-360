@@ -489,6 +489,7 @@ import { commercialV3Routes } from '../commercial-v3/routes/commercialV3.routes.
 // motivo (gate de hotspot) e a garantia de que nenhuma URL pública mudou. Montado aqui como
 // sub-router, então os caminhos continuam `/api/agent/commercial-cell/...`.
 import { commercialCellRoutes } from './commercialCell.routes.js';
+import { tacticalCellRoutes } from './tacticalCell.routes.js';
 import { universalEcosystemRoutes } from './universalEcosystem.routes.js';
 
 // Central de Personagens e Agentes — catálogo dos 29 personagens + vínculo
@@ -496,6 +497,7 @@ import { universalEcosystemRoutes } from './universalEcosystem.routes.js';
 router.use('/characters', characterRuntimeRoutes);
 
 router.use(commercialCellRoutes);
+router.use(tacticalCellRoutes);
 router.use('/commercial-v3', commercialV3Routes);
 router.use(universalEcosystemRoutes);
 
