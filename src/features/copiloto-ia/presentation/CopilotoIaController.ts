@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { AuditService } from '../../../lib/audit/audit.service.js';
 import { getUploadUrl } from '../../../lib/storage/index.js';
+import {
+  type ContextualCopilotPort,
+  ContextualCopilotRequestError,
+} from '../../../shared/contracts/contextualCopilot.contract.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
@@ -50,6 +54,7 @@ export class CopilotoIaController {
   constructor(
     private useCases: CopilotoIaUseCases,
     private writebackUseCases: CopilotoBitrixWritebackUseCases,
+    private contextualCopilot?: ContextualCopilotPort,
   ) {}
 
   lookupLead = async (req: Request, res: Response, next: NextFunction) => {
@@ -70,6 +75,29 @@ export class CopilotoIaController {
       const leads = await this.useCases.searchLeads(organizationId, query);
       res.json({ success: true, data: leads });
     } catch (error: any) {
+      next(error);
+    }
+  };
+
+  /**
+   * Copiloto comercial contextual (Luca 74): primeiro chamador HTTP do gateway
+   * com `toolContext` da matriz Ada. Organização/papel saem só da sessão
+   * autenticada; o corpo é validado na porta e campos privilegiados são
+   * rejeitados lá, nunca repassados.
+   */
+  askContextualAssistant = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!this.contextualCopilot) {
+        throw new AppError('Copiloto contextual não configurado neste ambiente.', 503);
+      }
+      const { id: userId, organizationId, role } = (req as AuthRequest).user;
+      const result = await this.contextualCopilot.ask({ userId, organizationId, role }, req.body);
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      if (error instanceof ContextualCopilotRequestError) {
+        next(new AppError(error.message, error.statusCode));
+        return;
+      }
       next(error);
     }
   };

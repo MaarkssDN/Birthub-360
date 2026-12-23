@@ -1,4 +1,5 @@
 import type { FeatureFlagsUseCases } from '../features/feature-flags/application/FeatureFlagsUseCases.js';
+import { registerGatewayCatalogTools } from '../features/intelligence/tools/catalogAutonomy.js';
 import { requestContext } from '../lib/async-context.js';
 import { logger } from '../lib/logger.js';
 import { container } from '../shared/di/container.js';
@@ -12,6 +13,17 @@ import { setupDI } from '../shared/di/setup.js';
  */
 export function bootstrapApplicationServices(): void {
   setupDI();
+
+  // Tool calling (Ada 72): registra o catálogo classificado pela matriz de
+  // autonomia na camada do gateway. Idempotente. Registrar NÃO anuncia tool
+  // a ninguém: o anúncio/execução exige toolContext derivado da sessão/RBAC
+  // no servidor (deriveToolContextFromSession) em cada chamada ao gateway.
+  try {
+    const registered = registerGatewayCatalogTools();
+    logger.info({ tools: registered.length }, 'Catálogo de tools registrado no gateway de IA');
+  } catch (err) {
+    logger.error({ err }, 'Falha ao registrar catálogo de tools no gateway de IA');
+  }
 
   // Sincroniza o catálogo de feature flags (FEATURE_FLAG_REGISTRY) com a tabela FeatureFlag —
   // idempotente, roda a cada boot. Não bloqueia a subida do servidor por um erro aqui (ex.:
