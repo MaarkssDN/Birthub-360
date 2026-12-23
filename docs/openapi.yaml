@@ -4617,7 +4617,8 @@ paths:
         Os agregados persistidos são filtrados pela organização autenticada. O serviço também
         mantém chamadas de referência sintéticas em memória sem organizationId; enquanto presentes,
         elas podem aparecer nos contadores e em recentCalls para diferentes organizações e não
-        representam uso real do tenant.
+        representam uso real do tenant. Falha ao consultar o histórico persistido degrada
+        graciosamente para os agregados em memória, sem erro 500.
       responses:
         '200':
           description: Snapshot da telemetria da Groq
@@ -4633,12 +4634,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           $ref: '#/components/responses/Forbidden'
-        '500':
-          description: Falha ao obter a telemetria
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
 
   /intelligence/studio/stream:
     post:
@@ -6687,8 +6682,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: Contexto de organização (tenant) não inicializado na requisição
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: 'Sem permissão, ou organização sem consentimento/base legal LGPD para enviar dado pessoal a provedor de IA externo' }
         '400': { $ref: '#/components/responses/BadRequest' }
