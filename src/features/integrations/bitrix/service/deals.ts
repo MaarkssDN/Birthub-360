@@ -8,6 +8,7 @@ import { BITRIX_FIELD_MAP } from '../bitrixFieldMap.js';
 import { callBitrix, getConnectionWebhookUrl } from './client.js';
 import { normalizeCustomFieldCode } from './customFieldCode.js';
 import { applyInboundCustomFields, resolveEnumMaps } from './customFields.js';
+import { acquireBitrixSyncLock, releaseBitrixSyncLock } from './idempotentSync.js';
 import { findOwnershipConflict, notifyOwnershipConflict } from './ownershipGuard.js';
 import { type BitrixUserOption, resolveBirthubUserIdByEmail } from './userMapping.js';
 
@@ -328,6 +329,15 @@ export async function importSelectedBitrixDeals(
   const importedLeadIds: string[] = [];
 
   for (const bitrixDealId of bitrixDealIds) {
+    // Paridade com leads.ts: trava por negócio evita que tick automático + importação manual
+    // (ou dois ticks de réplicas distintas no mesmo processo) processem o mesmo deal em
+    // paralelo — o unique [organizationId, bitrixDealId] já impedia o duplicado final, mas
+    // só depois de gastar chamadas Bitrix e abrir transação que sofreria rollback.
+    const lockToken = acquireBitrixSyncLock(organizationId, 'deal', bitrixDealId);
+    if (!lockToken) {
+      skipped++;
+      continue;
+    }
     // Mesmo raciocínio de leads.ts: todo o corpo por item vive dentro deste try/catch externo —
     // uma exceção não-P2002 não derruba mais a importação inteira, só o item atual (contado em
     // `failed`).
@@ -525,6 +535,8 @@ export async function importSelectedBitrixDeals(
         { err, organizationId, bitrixDealId },
         '[bitrix] Falha ao importar item — contabilizado como falha, importação continua para os demais',
       );
+    } finally {
+      releaseBitrixSyncLock(organizationId, 'deal', bitrixDealId, lockToken);
     }
   }
 
