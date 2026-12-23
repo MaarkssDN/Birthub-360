@@ -79,6 +79,17 @@ export const getTenantId = (): string | undefined => {
   return requestContext.getStore()?.tenantId;
 };
 
+// Frente 16/12 14:17 (Nilo 13): fail-closed para caminhos que exigem tenant
+// (ex.: SQL cru via withRlsContext) — sem contexto lança em vez de rodar com
+// tenant vazio/anonimo e depender do default-deny silencioso da RLS.
+export const requireTenantId = (): string => {
+  const tenantId = getTenantId()?.trim();
+  if (!tenantId) {
+    throw new TenantContextMissingError();
+  }
+  return tenantId;
+};
+
 export const getUserId = (): string | undefined => {
   return requestContext.getStore()?.userId;
 };

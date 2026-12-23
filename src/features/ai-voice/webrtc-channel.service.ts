@@ -1,3 +1,4 @@
+import { getTenantId } from '../../lib/async-context.js';
 import { logger } from '../../lib/logger.js';
 import { sipWebRtcBridgeService } from '../voice/sip-webrtc-bridge.service.js';
 import type { AudioPacket, BridgeHandshakeResponse } from '../voice/types.js';
@@ -25,7 +26,18 @@ export class WebRTCChannelService {
     logger.info({ sessionId, targetNumber }, 'Connecting WebRTC channel (LiveKit)...');
 
     const callId = sipOptions?.callId || `sip-call-${sessionId}`;
-    const organizationId = sipOptions?.organizationId || 'default-org';
+    // Lote 42 (Nilo 13): fail-closed — sem organizationId NÃO cai em 'default-org'
+    // (tenant fictício compartilhado entre chamadas sem dono). Contexto da requisição,
+    // quando presente, vence e divergência rejeita.
+    const contextTenantId = getTenantId();
+    const explicitOrgId = sipOptions?.organizationId?.trim() || undefined;
+    if (contextTenantId && explicitOrgId && explicitOrgId !== contextTenantId) {
+      throw new Error('Contexto da organização inválido: organizationId divergente do tenant.');
+    }
+    const organizationId = contextTenantId || explicitOrgId;
+    if (!organizationId) {
+      throw new Error('Contexto da organização ausente: organizationId é obrigatório.');
+    }
 
     const handshakeRes = await sipWebRtcBridgeService.handshake({
       sessionId,
