@@ -148,6 +148,7 @@ router.post('/sessions/revoke-others', async (req: Request, res: Response, next:
         .json({ success: false, error: 'Não foi possível identificar a sessão atual.' });
       return;
     }
+    // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- categoria=auth-pre-tenant model=Session motivo=revogar-sessoes-do-proprio-usuario dono=99/13
     const deleted = await requestContext.run({ bypassRls: true }, () =>
       prisma.session.deleteMany({
         where: { userId: user.id, id: { not: currentId } },
