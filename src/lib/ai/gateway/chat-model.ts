@@ -24,6 +24,7 @@ import { resolveModelName } from './model-routing.js';
 import { toChatCompletionMessages } from './parsing.js';
 import { estimateCostUsd } from './pricing.js';
 import { cloudflareProvider } from './providers/cloudflare.provider.js';
+import { geminiProvider } from './providers/gemini.provider.js';
 import { groqProvider } from './providers/groq.provider.js';
 import { litellmProvider } from './providers/litellm.provider.js';
 import { openaiProvider } from './providers/openai.provider.js';
@@ -51,6 +52,7 @@ const PROVIDER_CHAIN: readonly ProviderAdapter[] = [
   openaiProvider,
   openrouterProvider,
   cloudflareProvider,
+  geminiProvider,
   litellmProvider,
 ];
 
@@ -64,6 +66,7 @@ function buildExhaustedProvidersError(errorsByProvider: Map<string, unknown>): A
     openai: 'OpenAI',
     openrouter: 'OpenRouter',
     cloudflare: 'Cloudflare Workers AI',
+    gemini: 'Gemini',
     litellm: 'Ollama/LiteLLM',
   };
   const configured = PROVIDER_CHAIN.filter((provider) => provider.isConfigured())
@@ -86,9 +89,10 @@ function buildExhaustedProvidersError(errorsByProvider: Map<string, unknown>): A
   const cloudflareMessage = sanitizeProviderMessage(
     describeError(errorsByProvider.get('cloudflare')),
   );
+  const geminiMessage = sanitizeProviderMessage(describeError(errorsByProvider.get('gemini')));
   const litellmMessage = sanitizeProviderMessage(describeError(errorsByProvider.get('litellm')));
   return new AppError(
-    `Os motores de IA estão indisponíveis (${configured}). vLLM: ${vllmMessage}. Groq: ${groqMessage}. OpenAI: ${openaiMessage}. OpenRouter: ${openrouterMessage}. Cloudflare Workers AI: ${cloudflareMessage}. LiteLLM: ${litellmMessage}`,
+    `Os motores de IA estão indisponíveis (${configured}). vLLM: ${vllmMessage}. Groq: ${groqMessage}. OpenAI: ${openaiMessage}. OpenRouter: ${openrouterMessage}. Cloudflare Workers AI: ${cloudflareMessage}. Gemini: ${geminiMessage}. LiteLLM: ${litellmMessage}`,
     503,
   );
 }
